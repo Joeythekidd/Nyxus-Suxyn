@@ -1,0 +1,10 @@
+module Nyxus.UI
+
+singleton Theme 1.0 Theme.qml
+singleton Beat  1.0 Beat.qml
+
+# Symlinks to the real quickshell/ components. They are linked rather than
+# copied so this module cannot silently drift from the shell -- and so that
+# "it runs unmodified outside Quickshell" stays a fact rather than a claim.
+MediaArt 1.0 MediaArt.qml
+MediaViz 1.0 MediaViz.qml

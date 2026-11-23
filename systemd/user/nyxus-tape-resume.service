@@ -1,0 +1,23 @@
+[Unit]
+# Bring the tape back after a reboot, IF he left it armed.
+#
+# Why this exists: nyxus-tape had no unit, no exec-once and no autostart of any
+# kind. Its own arm() docstring says "NO SYSTEMD UNIT ... nothing survives a
+# reboot". So on 2026-09-07 he left it armed, the daemon died with his session
+# at 23:40, the machine rebooted at 03:09, and a song he wanted kept was not
+# kept -- there was no daemon listening. Added 2026-09-08.
+#
+# IT RESUMES, IT DOES NOT ARM. --resume starts the daemon only when the tape
+# was already armed. If he turned recording off, it stays off: arming is his
+# decision and a login must not make it for him.
+Description=NYXUS tape - resume recording if it was left armed
+After=graphical-session.target pipewire.service
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/nyxus-tape --resume
+
+[Install]
+WantedBy=default.target

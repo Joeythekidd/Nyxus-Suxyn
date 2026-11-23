@@ -1,0 +1,32 @@
+# Nyxus Suxyn greetd. Graphical greeter on the live stick and on disk.
+# HARD RULE: never autologin as the baker (gowski), and never leave any
+# autologin on an INSTALLED system. The live stick is the one exception,
+# and it is delimited below so Calamares can cut it out again.
+# The live user is `nyx`; Calamares creates the installed user.
+
+[terminal]
+vt = 1
+
+[default_session]
+command = "/usr/local/bin/nyxus-greeter"
+user = "greeter"
+
+# LIVE-ONLY-AUTOLOGIN
+# greetd runs [initial_session] exactly once, at boot, and uses
+# [default_session] for every login after it. On the live stick that boots
+# the evaluator straight to the desktop so the Install button is reachable.
+#
+# Without this block the stick is a dead end: `nyx` is created by
+# systemd-sysusers, which writes a LOCKED password (`!*`), so the greeter
+# cannot be satisfied by any password and the installer can never be
+# reached. This block and the `nyx` password set in customize_airootfs.sh
+# are what make the live image usable.
+#
+# calamares/modules/shellprocess.conf deletes from the LIVE-ONLY-AUTOLOGIN
+# line through END-LIVE-ONLY-AUTOLOGIN on install, so the installed system
+# keeps only [default_session] and always asks who you are. Keep both
+# delimiter comments at column 0 or that sed silently matches nothing.
+[initial_session]
+command = "/usr/local/bin/nyxus-session-start"
+user = "nyx"
+# END-LIVE-ONLY-AUTOLOGIN

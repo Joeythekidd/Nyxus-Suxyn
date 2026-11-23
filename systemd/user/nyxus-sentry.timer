@@ -1,0 +1,45 @@
+[Unit]
+Description=Look over the machine every ten minutes
+ConditionPathExists=!%h/.config/nyxus/sentry.disabled
+
+[Timer]
+# Fifteen minutes after login, not at login. First boot is already busy —
+# the shell, the wallpaper, the bootstrap and the welcome wizard are all
+# starting — and the readings taken then are the least representative of the
+# day. nyxus-update-check.timer makes the same argument at 20 min.
+OnStartupSec=15min
+
+# ⚠ TEN MINUTES, AND THE NUMBER IS AN ARGUMENT ABOUT COST AND ABOUT LATENCY.
+#
+# COST: one SILENT cycle of nyxus-sentry end to end measured 0.520 s wall /
+# 0.446 s CPU on the owner's machine (ten runs timed together, 2026-09-06,
+# on a box then carrying 10,250 processes at load 7.71 — a ceiling, not a
+# best case). Six cycles an hour is 2.7 s of CPU per hour, 0.074% of one
+# core. A one-minute cadence would be 0.74% for no gain: nothing this
+# watches moves meaningfully in a minute. A one-hour cadence would mean a
+# `warn` needs two hours to be confirmed, which is slower than the problems
+# it is meant to precede.
+#
+# LATENCY: with CONFIRM["warn"] = 2 this puts a warn on screen ~20 min after
+# it becomes true, and a fail ~10 min. That is the right shape — a warn is
+# "this is heading somewhere" and twenty minutes costs nothing; a fail is
+# already urgent and gets the shortest path the cadence allows.
+OnUnitActiveSec=10min
+
+# Do not stack a burst of missed cycles after the machine has been asleep;
+# run once, late, instead. A laptop opened after a week must not fire six
+# catch-up cycles — and the coalescing ceiling in nyxus_sentry.py is the
+# second line of defence for exactly that morning.
+Persistent=false
+AccuracySec=2min
+RandomizedDelaySec=2min
+
+[Install]
+# ⚠ timers.target, NOT graphical-session.target — the trap
+# nyxus-update-check.timer documents. The user manager reaches timers.target
+# on its own at login; whether graphical-session.target is ever reached
+# depends on the session being started under something that pushes it, and
+# this build launches Hyprland directly. The SERVICE still orders itself
+# After=graphical-session.target so a notification is never fired at a
+# session with no notification daemon yet.
+WantedBy=timers.target

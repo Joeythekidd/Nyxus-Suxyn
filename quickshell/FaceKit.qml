@@ -1,0 +1,284 @@
+pragma Singleton
+// Nyxus Suxyn — the widget-theme kit (2026-11-20, widget-themes-20261120.html).
+//
+// The ONE palette and the ONE set of thresholds every themed widget face
+// reads. Faces under faces/<style>/ are views only: they read Sys, the
+// clock, Reminders, the weather cache and the sticky file through their
+// host chip, and they colour what they read through this file. Nothing here
+// polls, times or fetches.
+//
+// Colours follow the look (Theme.lookMagma). Grounds and type come from
+// Theme so high contrast still applies; the warn / hot / gold / seam rungs
+// are the mockup's own per-look values, because the approved design reads
+// its zones off them and Theme carries no single token for "hot on magma".
+//
+// Thresholds are the shell's numbers, to the digit: load 75 / 90, temps
+// 75 / 85 (Sys.tempNear / tempLimit), case 65 / 75, fans Sys.fanNear /
+// fanLimit, battery 20 / 10 when not charging.
+import Quickshell
+import QtQuick
+
+Singleton {
+    id: kit
+
+    readonly property bool magma: Theme.lookMagma
+
+    // widgets-merge (2026-11-22): themed faces sit INSIDE the layered glass
+    // chip. True = the card's ground is the glass (Widgets.qml glassUnder)
+    // and FaceGround draws nothing; false = the old flat FaceSlab plate.
+    readonly property bool glass: true
+
+    // ── grounds + type ──────────────────────────────────────────────
+    readonly property color void_: Theme.void_
+    readonly property color surface: Theme.surface
+    readonly property color elev: Theme.elevated
+    readonly property color shelf: magma ? "#0d0403" : "#03080a"
+    readonly property color text: Theme.text
+    readonly property color muted: Theme.textMuted
+    readonly property color dim: Theme.textDim
+
+    // ── the 7-stop ladder (glacier IS the planet ladder under MAGMA) ──
+    readonly property color l0: Theme.paintLayers.glacier[0]
+    readonly property color l1: Theme.paintLayers.glacier[1]
+    readonly property color l2: Theme.paintLayers.glacier[2]
+    readonly property color l3: Theme.paintLayers.glacier[3]
+    readonly property color l4: Theme.paintLayers.glacier[4]
+    readonly property color l5: Theme.paintLayers.glacier[5]
+    readonly property color l6: Theme.paintLayers.glacier[6]
+
+    // ── state rungs ─────────────────────────────────────────────────
+    readonly property color seam: magma ? "#6a2a1f" : "#4f7fa6"
+    readonly property color warn: magma ? "#ff872e" : "#f47d2b"
+    readonly property color hot: magma ? "#f5d76e" : "#d84e22"
+    readonly property color gold: magma ? "#e8a021" : "#b07a2a"
+    readonly property color ok: Theme.success.body
+    readonly property color okDim: Theme.success.dim
+    readonly property color pipHot: "#d84e22"
+    readonly property color white: "#ffffff"
+    // The deep stop a fluid / body falls to at its foot.
+    readonly property color deep: magma ? l4 : l2
+    // The extrusion / limb colour for slab numerals and planets.
+    readonly property color limb: magma ? l4 : l3
+
+    // ── type ────────────────────────────────────────────────────────
+    readonly property string fUi: Theme.fUi
+    readonly property string fNum: Theme.fNum
+    readonly property string fTech: Theme.fTech
+
+    // ── geometry the faces share ────────────────────────────────────
+    // A themed card is 336 wide (the 348 layer less a 6 px margin each
+    // side). Faces lay out in card coordinates: the mockup's x is card x
+    // + 6, so the mockup's "22" content edge is 16 here, its "326" is 320.
+    readonly property int cardW: 336
+    readonly property int padX: 16
+
+    // ── colour helpers ──────────────────────────────────────────────
+    function c(v) { return (typeof v === "string") ? Qt.color(v) : v; }
+    function a(col, alpha) {
+        var q = kit.c(col);
+        return Qt.rgba(q.r, q.g, q.b, alpha);
+    }
+    function mix(c1, c2, t) {
+        var p = kit.c(c1), q = kit.c(c2);
+        t = Math.max(0, Math.min(1, t));
+        return Qt.rgba(p.r + (q.r - p.r) * t, p.g + (q.g - p.g) * t,
+                       p.b + (q.b - p.b) * t, p.a + (q.a - p.a) * t);
+    }
+    function clamp(x, lo, hi) {
+        if (lo === undefined) lo = 0;
+        if (hi === undefined) hi = 1;
+        return Math.max(lo, Math.min(hi, x));
+    }
+
+    // ── thresholds (0 calm · 1 warn · 2 hot) ────────────────────────
+    // `S` is the host's Sys (the real singleton in the shell, a stand-in in
+    // the face lab). Every Sys read a face makes goes through `host.sys`.
+    function lvLoad(p) { return p >= 90 ? 2 : p >= 75 ? 1 : 0; }
+    function lvTemp(t) { return t >= 85 ? 2 : t >= 75 ? 1 : 0; }     // Sys.tempLimit / tempNear
+    function lvCase(t) { return t >= 75 ? 2 : t >= 65 ? 1 : 0; }
+    function lvFan(rpm, S) {
+        var mx = S ? S.fanMax : 0;                                    // Sys.fanLimit / fanNear
+        return mx > 0 && rpm / mx >= 0.90 ? 2 : mx > 0 && rpm / mx >= 0.75 ? 1 : 0;
+    }
+    function fanFrac(rpm, S) {                                        // Sys.fanBar
+        if (rpm <= 0) return 0;
+        var mx = S && S.fanMax > 0 ? S.fanMax : 7000;
+        return Math.min(1, rpm / mx);
+    }
+    function fanScale(S) { return S && S.fanMax > 0 ? S.fanMax : 7000; }
+    function lvBat(p, charging) { return charging ? 0 : p <= 10 ? 2 : p <= 20 ? 1 : 0; }
+    function tone(l) { return l === 2 ? kit.hot : l === 1 ? kit.warn : kit.l5; }
+    function peak(l) { return l === 0 ? kit.l6 : kit.tone(l); }
+    // Fill for an "off" segment in a warn / hot zone vs a calm one.
+    function zoneOff(zone, alpha) {
+        return zone === 2 ? kit.a(kit.hot, alpha) : zone === 1 ? kit.a(kit.warn, alpha)
+                          : kit.a(kit.l4, alpha);
+    }
+
+    // The heat ramp: °C → colour, ice to magma (or ember to gold).
+    function heat(t) {
+        var st = kit.magma
+            ? [[35, kit.mix(kit.l4, kit.l5, 0.45)], [55, kit.l5], [72, kit.l6], [80, kit.warn], [90, kit.hot]]
+            : [[35, kit.l4], [55, kit.l0], [72, kit.l5], [80, kit.warn], [90, kit.hot]];
+        if (t <= st[0][0])
+            return kit.c(st[0][1]);
+        for (var i = 1; i < st.length; i++) {
+            if (t <= st[i][0])
+                return kit.mix(st[i - 1][1], st[i][1], (t - st[i - 1][0]) / (st[i][0] - st[i - 1][0]));
+        }
+        return kit.c(st[st.length - 1][1]);
+    }
+
+    // ── shared readings ─────────────────────────────────────────────
+    // The SYSTEM card's state light. Same predicate Widgets.qml's classic
+    // vitals body uses (vitalsBody.inBand), so every family agrees.
+    function inBand(S) {
+        return S.cpuPercent < 90 && S.memPercent < 90 && S.diskPercent < 90
+            && !(S.hasGpu && S.gpuPercent >= 90)
+            && !(S.hasTemp && S.tempC >= 85)
+            && !(S.hasBattery && !S.batteryCharging && S.batteryPercent <= 15);
+    }
+    // The out-of-band list, worst first: [label, readout, level].
+    function issues(S) {
+        var L = [];
+        function add(lab, txt, lv) { if (lv > 0) L.push([lab, txt, lv, L.length]); }
+        add(qsTr("PROCESSOR"), S.cpuPercent + "%", kit.lvLoad(S.cpuPercent));
+        if (S.hasGpu) add(qsTr("GRAPHICS"), S.gpuPercent + "%", kit.lvLoad(S.gpuPercent));
+        add(qsTr("MEMORY"), S.memPercent + "%", kit.lvLoad(S.memPercent));
+        add(qsTr("STORAGE"), S.diskPercent + "%", kit.lvLoad(S.diskPercent));
+        if (S.cpuTempC > 0) add(qsTr("CPU TEMP"), S.cpuTempC + "°C", kit.lvTemp(S.cpuTempC));
+        if (S.gpuTempC > 0) add(qsTr("GPU TEMP"), S.gpuTempC + "°C", kit.lvTemp(S.gpuTempC));
+        if (S.memTempC > 0) add(qsTr("RAM TEMP"), S.memTempC + "°C", kit.lvTemp(S.memTempC));
+        if (S.caseTempC > 0) add(qsTr("CASE"), S.caseTempC + "°C", kit.lvCase(S.caseTempC));
+        if (S.cpuFanRpm > 0) add(qsTr("CPU FAN"), S.cpuFanRpm + " RPM", kit.lvFan(S.cpuFanRpm, S));
+        if (S.gpuFanRpm > 0) add(qsTr("GPU FAN"), S.gpuFanRpm + " RPM", kit.lvFan(S.gpuFanRpm, S));
+        if (S.hasBattery)
+            add(qsTr("BATTERY"), S.batteryPercent + "%", kit.lvBat(S.batteryPercent, S.batteryCharging));
+        // V4's sort is not stable: tie-break on reading order.
+        L.sort(function (x, y) { return (y[2] - x[2]) || (x[3] - y[3]); });
+        return L;
+    }
+    // Network detail exactly as the classic RateRow words it.
+    function netDetail(S) {
+        return S.netIfaces > 0 && S.netUp === 0 ? qsTr("down")
+             : (S.netKind === "wired" ? qsTr("Wired")
+                : (S.wifiOn && S.wifiName.length > 0 ? S.wifiName : qsTr("Wired")));
+    }
+    function netOk(S) {
+        return S.netUp > 0 && (S.netKind === "wired" || (S.wifiOn && S.wifiName.length > 0));
+    }
+    function soundName(S) { return S.playbackSink !== null ? S.sinkLabel(S.playbackSink) : ""; }
+    function btNames(S) {
+        var ds = S.btDevices || [], names = [];
+        for (var i = 0; i < ds.length; i++) {
+            if (!ds[i] || !ds[i].connected) continue;
+            var n = S.btLabel(ds[i]);
+            if (n) names.push(n);
+        }
+        return names.join(", ");
+    }
+    // The hottest component temperature that reports.
+    function maxTemp(S) { return Math.max(S.cpuTempC, S.gpuTempC, S.memTempC, S.caseTempC, S.tempC); }
+    // Battery, the classic readout's voice, short form: "71% · 2 h 10 m" / "71% · charging".
+    function batShort(S) {
+        if (!S.hasBattery) return qsTr("unavailable");
+        var bits = [S.batteryPercent + "%"];
+        var t = S.battery ? Number(S.battery.timeToEmpty) : 0;
+        if (S.batteryCharging) bits.push(qsTr("charging"));
+        else if (t > 0) {
+            var m = Math.round(t / 60);
+            bits.push(m >= 60 ? qsTr("%1 h %2 m").arg(Math.floor(m / 60)).arg(m % 60) : qsTr("%1 m").arg(m));
+        }
+        return bits.join(" ");
+    }
+
+    // Sys.netText ("145 KB/s", "8.4 MB/s", "—") as KB/s, for the faces that
+    // scale a picture by throughput (comet tails, flow speed).
+    function netKBps(txt) {
+        var m = String(txt || "").match(/([0-9.]+)\s*([KMG]?)B/i);
+        if (!m) return 0;
+        var v = parseFloat(m[1]), u = m[2].toUpperCase();
+        return u === "G" ? v * 1048576 : u === "M" ? v * 1024 : u === "K" ? v : v / 1024;
+    }
+
+    // ── calendar math (pure, no network) ────────────────────────────
+    function daysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
+    function lead(y, m) { return (new Date(y, m, 1).getDay() + 6) % 7; }   // Monday first
+    function rows(y, m) { return Math.ceil((kit.lead(y, m) + kit.daysInMonth(y, m)) / 7); }
+    function dayOfYear(d) {
+        return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+    }
+    function isoWeek(d) {
+        var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+        var dn = t.getUTCDay() || 7;
+        t.setUTCDate(t.getUTCDate() + 4 - dn);
+        var y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+        return Math.ceil(((t - y0) / 86400000 + 1) / 7);
+    }
+    // 0..1 through the synodic month (0 new, 0.5 full).
+    function moonPhase(d) {
+        var syn = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14);
+        var age = ((((d.getTime() - ref) / 86400000) % syn) + syn) % syn;
+        return age / syn;
+    }
+    function moonName(ph) {
+        return ph < 0.03 ? qsTr("New moon") : ph < 0.22 ? qsTr("Waxing crescent")
+             : ph < 0.28 ? qsTr("First quarter") : ph < 0.47 ? qsTr("Waxing gibbous")
+             : ph < 0.53 ? qsTr("Full moon") : ph < 0.72 ? qsTr("Waning gibbous")
+             : ph < 0.78 ? qsTr("Last quarter") : ph < 0.97 ? qsTr("Waning crescent")
+             : qsTr("New moon");
+    }
+    readonly property var monthNames: [qsTr("January"), qsTr("February"), qsTr("March"),
+        qsTr("April"), qsTr("May"), qsTr("June"), qsTr("July"), qsTr("August"),
+        qsTr("September"), qsTr("October"), qsTr("November"), qsTr("December")]
+    readonly property var dayNames: [qsTr("Sunday"), qsTr("Monday"), qsTr("Tuesday"),
+        qsTr("Wednesday"), qsTr("Thursday"), qsTr("Friday"), qsTr("Saturday")]
+    function pad2(n) { return n < 10 ? "0" + n : String(n); }
+
+    // The next reminder as the faces word it: { ts: Date, text, kind } or null.
+    function nextReminder() {
+        Reminders.items;
+        var u = Reminders.upcoming(1);
+        if (!u || u.length === 0)
+            return null;
+        return { ts: new Date(u[0].ts), text: u[0].text || u[0].title || "", kind: u[0].kind || "" };
+    }
+    // "T-HH:MM" until a Date.
+    function tMinus(ts, now) {
+        var m = Math.max(0, Math.round((ts - now) / 60000));
+        return "T-" + kit.pad2(Math.floor(m / 60)) + ":" + kit.pad2(m % 60);
+    }
+    // Same-day reminders read as a time, later ones as "Fri 21".
+    function when(ts, now) {
+        if (Reminders.dayKey(ts) === Reminders.dayKey(now))
+            return Qt.formatTime(ts, Prefs.timeFmt);
+        return Qt.formatDate(ts, "ddd d");
+    }
+
+    // ── weather cache parsing (big / cond / sub, as nyxus-lock-weather writes) ──
+    // `big` is "<glyph> 48°" — the number is the run of digits (with sign).
+    function wxTemp(big) {
+        var m = String(big || "").match(/-?\d+/);
+        return m ? parseInt(m[0], 10) : NaN;
+    }
+    // `sub` is "feels 44° · ↑61° ↓44° · Place".
+    function wxHi(sub) { var m = String(sub || "").match(/↑\s*(-?\d+)/); return m ? parseInt(m[1], 10) : NaN; }
+    function wxLo(sub) { var m = String(sub || "").match(/↓\s*(-?\d+)/); return m ? parseInt(m[1], 10) : NaN; }
+    function wxFeels(sub) { var m = String(sub || "").match(/feels\s*(-?\d+)/i); return m ? parseInt(m[1], 10) : NaN; }
+    function wxPlace(sub) {
+        var p = String(sub || "").split("·");
+        return p.length > 0 ? p[p.length - 1].trim() : "";
+    }
+    // `cond`: clear partly clouds fog rain snow storm → one of the glyph keys.
+    function wxSky(cond) {
+        var c = String(cond || "").toLowerCase();
+        if (c.indexOf("snow") >= 0) return "snow";
+        if (c.indexOf("rain") >= 0 || c.indexOf("storm") >= 0 || c.indexOf("drizzle") >= 0) return "rain";
+        if (c.indexOf("cloud") >= 0 || c.indexOf("partly") >= 0 || c.indexOf("fog") >= 0 || c.indexOf("overcast") >= 0) return "cloudy";
+        return "clear";
+    }
+    function wxWord(cond) {
+        var c = String(cond || "");
+        return c.length ? c.charAt(0).toUpperCase() + c.slice(1) : "";
+    }
+}

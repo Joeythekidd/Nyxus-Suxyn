@@ -1,0 +1,47 @@
+_state=/var/lib/nyxus/presets-applied
+
+# Apply `systemctl --global preset` to every unit the preset names that has
+# not been preset before. First install: all of them (an ISO install already
+# has them enabled, so this changes nothing there). Upgrade: only units that
+# are new in this version, so a unit an admin turned off stays off.
+_nyxus_preset_new_units() {
+  local preset=/etc/systemd/user-preset/80-nyxus.preset u
+  [[ -r "${preset}" ]] || return 0
+  # Opt-out for machines migrated onto the channel that never ran these
+  # units (the owner's machines): install the unit files, enable nothing.
+  # Units can then be enabled one at a time. Remove the file to opt back in
+  # (the next upgrade presets whatever was never preset).
+  if [[ -e /etc/nyxus/no-auto-preset ]]; then
+    echo ":: nyxus-settings-defaults: /etc/nyxus/no-auto-preset present — unit files installed, none enabled"
+    return 0
+  fi
+  install -d -m755 /var/lib/nyxus
+  touch "${_state}"
+  while read -r verb u _; do
+    [[ "${verb}" == enable || "${verb}" == disable ]] || continue
+    grep -qxF -- "${u}" "${_state}" && continue
+    if [[ -e "/etc/systemd/user/${u}" || -e "/usr/lib/systemd/user/${u}" ]]; then
+      if systemctl --global preset "${u}" >/dev/null 2>&1; then
+        echo ":: nyxus-settings-defaults: preset ${u} (${verb})"
+        printf '%s\n' "${u}" >> "${_state}"
+      else
+        echo ":: nyxus-settings-defaults: could not preset ${u}" >&2
+      fi
+    fi
+  done < "${preset}"
+}
+
+post_install() {
+  _nyxus_preset_new_units
+  echo ":: nyxus-settings-defaults: running sessions pick up unit changes at next login"
+}
+
+post_upgrade() {
+  _nyxus_preset_new_units
+}
+
+pre_remove() {
+  # Leave enablement alone on purpose: removing the package removes the unit
+  # files, and systemd ignores dangling enablement links. Nothing is deleted.
+  :
+}

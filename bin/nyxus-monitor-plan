@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Build or apply Hyprland monitor keywords from a JSON monitor plan.
+
+TRK-4219: Settings needs a drag editor, but the release test must not move the
+owner's live panels. This helper is the seam between the two: QML hands it the
+planned monitor JSON and production may call `--apply`; tests call `--batch`
+or `--dry-run` and inspect the exact command without touching Hyprland.
+
+TRK-4258: mirroring belongs here too. It is the same Hyprland monitor keyword
+and the same black-screen risk, so adding a second generator would fork the one
+place whose round-trip identity test makes Keep/Undo trustworthy.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from typing import Any
+
+
+def die(msg: str, code: int = 1) -> "None":
+    print(f"nyxus-monitor-plan: {msg}", file=sys.stderr)
+    raise SystemExit(code)
+
+
+def load_monitors(raw: str) -> list[dict[str, Any]]:
+    if raw == "-":
+        raw = sys.stdin.read()
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        die(f"invalid monitor JSON: {exc}", 2)
+    if not isinstance(data, list):
+        die("monitor JSON must be a list", 2)
+    out: list[dict[str, Any]] = []
+    for item in data:
+        if isinstance(item, dict):
+            out.append(item)
+    return out
+
+
+def apply_overrides(monitors: list[dict[str, Any]], overrides: list[str]) -> None:
+    by_name = {str(m.get("name", "")): m for m in monitors}
+    for raw in overrides:
+        if "=" not in raw or "x" not in raw.rsplit("=", 1)[-1]:
+            die(f"bad --set {raw!r}; want NAME=XxY", 2)
+        name, pos = raw.split("=", 1)
+        if name not in by_name:
+            die(f"--set names unknown output {name!r}", 2)
+        xs, ys = pos.rsplit("x", 1)
+        try:
+            by_name[name]["x"] = int(round(float(xs)))
+            by_name[name]["y"] = int(round(float(ys)))
+        except ValueError:
+            die(f"bad --set position {pos!r}", 2)
+
+
+def mirror_name(value: Any) -> str:
+    raw = str(value or "").strip()
+    if raw.lower() in ("", "none", "null", "false", "off", "extend", "extended"):
+        return ""
+    return raw
+
+
+def apply_mirror_overrides(monitors: list[dict[str, Any]], overrides: list[str]) -> None:
+    by_name = {str(m.get("name", "")): m for m in monitors}
+    for raw in overrides:
+        if "=" not in raw:
+            die(f"bad --mirror {raw!r}; want NAME=OTHER or NAME=none", 2)
+        name, other = raw.split("=", 1)
+        if name not in by_name:
+            die(f"--mirror names unknown output {name!r}", 2)
+        by_name[name]["mirrorOf"] = mirror_name(other) or "none"
+
+
+def validate_mirrors(monitors: list[dict[str, Any]]) -> None:
+    names = {str(m.get("name", "")).strip() for m in monitors if str(m.get("name", "")).strip()}
+    targets: dict[str, str] = {}
+    for m in monitors:
+        name = str(m.get("name") or "").strip()
+        other = mirror_name(m.get("mirrorOf"))
+        if not other:
+            continue
+        if other == name:
+            die(f"{name} cannot mirror itself", 2)
+        if other not in names:
+            die(f"{name} mirrors unknown output {other!r}", 2)
+        targets[name] = other
+    # A mirror has to end at an output that is drawing its own picture. If the
+    # chain loops back on itself - two panels mirroring each other is the easy
+    # way to do it - then no output in that loop is a source and the user is
+    # left staring at screens with nothing behind them.
+    for start in targets:
+        seen = [start]
+        node = targets[start]
+        # Bounded by construction: a chain can visit each output at most once,
+        # so anything longer is a loop. Belt and braces - an unbounded walk here
+        # would spin forever and eat the machine's memory.
+        for _ in range(len(targets) + 1):
+            if node not in targets:
+                break
+            if node in seen:
+                loop = " -> ".join(seen[seen.index(node):] + [node])
+                die(f"mirror loop: {loop}; one output has to show its own picture", 2)
+            seen.append(node)
+            node = targets[node]
+        else:
+            die(f"mirror chain from {start} does not end at a real output", 2)
+
+
+def spec_for(m: dict[str, Any]) -> str | None:
+    name = str(m.get("name") or "").strip()
+    if not name:
+        return None
+    if m.get("disabled"):
+        return f"{name},disabled"
+    try:
+        width = int(float(m["width"]))
+        height = int(float(m["height"]))
+        hz = float(m["refreshRate"])
+        x = int(round(float(m["x"])))
+        y = int(round(float(m["y"])))
+        scale = float(m["scale"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if width <= 0 or height <= 0 or hz <= 0 or scale <= 0:
+        return None
+    spec = f"{name},{width}x{height}@{hz:.2f},{x}x{y},{scale:.6f}"
+    try:
+        transform = int(float(m.get("transform", 0)))
+    except (TypeError, ValueError):
+        transform = 0
+    if transform > 0:
+        spec += f",transform,{transform}"
+    mirror = mirror_name(m.get("mirrorOf"))
+    if mirror:
+        spec += f",mirror,{mirror}"
+    return spec
+
+
+def batch_for(monitors: list[dict[str, Any]]) -> str:
+    validate_mirrors(monitors)
+    specs = [spec_for(m) for m in monitors]
+    specs = [s for s in specs if s]
+    if not specs:
+        die("no usable monitor specs in plan", 2)
+    return " ; ".join(f"keyword monitor {s}" for s in specs)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--monitors", required=True, help="monitor list JSON, or '-' for stdin")
+    ap.add_argument("--set", action="append", default=[],
+                    help="override one output position as NAME=XxY; may repeat")
+    ap.add_argument("--mirror", action="append", default=[],
+                    help="override mirroring as NAME=OTHER or NAME=none; may repeat")
+    ap.add_argument("--batch", action="store_true", help="print the hyprctl --batch body")
+    ap.add_argument("--apply", action="store_true", help="run hyprctl --batch with the plan")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="print the hyprctl command line that --apply would run")
+    args = ap.parse_args()
+
+    monitors = load_monitors(args.monitors)
+    apply_overrides(monitors, args.set)
+    apply_mirror_overrides(monitors, args.mirror)
+    batch = batch_for(monitors)
+
+    if args.batch or not args.apply:
+        print(batch)
+    if args.dry_run:
+        print("hyprctl --batch " + json.dumps(batch))
+        return 0
+    if args.apply:
+        proc = subprocess.run(["hyprctl", "--batch", batch], text=True)
+        return proc.returncode
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

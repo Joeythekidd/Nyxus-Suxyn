@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# ============================================
+# NYXUS · remove the live `nyx` account from an INSTALLED system (WIP-615)
+# Copyright © 2026 Joseph Sierengowski
+# NYX-J5W-2026-SIERENGOWSKI-LOCKED
+# ============================================
+#
+# Runs from Calamares' shellprocess, INSIDE the target chroot, after the
+# `users` module has created the real account. Argument $1 is the username
+# chosen in the installer (shellprocess passes its $USER variable — one of
+# the only two variables that module defines).
+#
+# WHY: customize_airootfs.sh creates `nyx` (uid 1000, password `nyx`) at
+# BAKE time for the live session, so it sits in the image's /etc/passwd,
+# /etc/shadow and /home — and unpackfs copies all three onto every install.
+# The deleak pass scrubbed live *config* (sudoers drop-in, autologin,
+# installer shortcuts) but never the account itself, so every installed
+# machine shipped a second login with a publicly-known password, and the
+# greeter's user picker offered it first. Found on the 2026-08-14
+# zero-injection re-proof (docs/proof/cala-audit-0813/z-uefi-07-vt2-checks.png).
+#
+# Lives here rather than inline in shellprocess.conf because the module
+# expands $word in command strings and defines only $ROOT/$USER — a stray
+# $var in any command disarms the whole post-install list up front
+# (the 2026-08-13 lesson, documented at length in shellprocess.conf).
+#
+# Non-fatal by design: shipping the account is the status quo this fixes,
+# not a reason to abort an otherwise-good install. Failures WARN loudly so
+# they land in /var/log/Calamares.log (preservefiles keeps it on the target).
+set -u
+
+chosen="${1:-}"
+
+# ── The account is not only in /etc/passwd ──────────────────────────────
+# customize_airootfs.sh is not the only thing that creates `nyx`. The image
+# also ships /etc/sysusers.d/nyxus-live.conf:
+#
+#     u nyx 1000 "Nyxus live user" /home/nyx /usr/bin/bash
+#
+# unpackfs copies that onto the target like everything else, and
+# systemd-sysusers.service runs on every boot. So userdel here was undone
+# the first time the installed system started: `nyx` came back at uid 1000,
+# in wheel, and the real user stayed at 1001 because 1000 was taken.
+# Confirmed on the 2026.09.18 install:
+#
+#     uid=1000(nyx) gid=1000(nyx) groups=1000(nyx),998(wheel),...
+#
+# This file must go FIRST, and unconditionally — it is live-only either way.
+# Deleting the account while leaving its factory running is not a removal.
+if [ -e /etc/sysusers.d/nyxus-live.conf ]; then
+  if rm -f /etc/sysusers.d/nyxus-live.conf; then
+    echo "[remove-live-user] removed /etc/sysusers.d/nyxus-live.conf"
+  else
+    echo "[remove-live-user] WARN could not remove /etc/sysusers.d/nyxus-live.conf — nyx WILL be recreated on first boot"
+  fi
+fi
+if [ -e /etc/sysusers.d/nyxus-live.conf ]; then
+  echo "[remove-live-user] WARN /etc/sysusers.d/nyxus-live.conf still present — nyx WILL be recreated on first boot"
+fi
+
+if [ "$chosen" = "nyx" ]; then
+  # The person deliberately named their account nyx. The users module has
+  # already taken the name over (password, groups, shell are theirs now);
+  # deleting it here would destroy the account they just created.
+  echo "[remove-live-user] chosen username IS nyx — account adopted by the users module, nothing removed"
+  exit 0
+fi
+
+if id nyx >/dev/null 2>&1; then
+  if userdel -r nyx 2>/dev/null || userdel nyx 2>/dev/null; then
+    echo "[remove-live-user] live account nyx removed"
+  else
+    echo "[remove-live-user] WARN userdel nyx failed — the live account may survive on this install"
+  fi
+  # userdel -r can leave the home behind if a mount or stray file blocks it,
+  # and plain userdel never removes it. The group lingers if userdel could
+  # not take it. Both are idempotent no-ops when already gone.
+  rm -rf /home/nyx
+  if getent group nyx >/dev/null 2>&1; then
+    groupdel nyx 2>/dev/null || echo "[remove-live-user] WARN groupdel nyx failed"
+  fi
+  # The greeter remembers the last user; a cache naming nyx would keep
+  # offering a login that no longer exists. Regenerated on first login.
+  rm -f /var/cache/regreet/* 2>/dev/null
+  echo "[remove-live-user] done — passwd, home, group and greeter cache clear of nyx"
+else
+  echo "[remove-live-user] no nyx account present — nothing to do"
+fi
+
+# ── Say plainly whether it worked ───────────────────────────────────────
+# The old version's last word was "done — passwd, home, group and greeter
+# cache clear of nyx", printed whether or not that was true, and it was not
+# true on any install: sysusers put the account straight back. A closing
+# line that reports the actual state is the difference between a log that
+# can be trusted and one that just sounds reassuring.
+if id nyx >/dev/null 2>&1; then
+  echo "[remove-live-user] WARN nyx STILL EXISTS in the target after removal"
+elif [ -e /etc/sysusers.d/nyxus-live.conf ]; then
+  echo "[remove-live-user] WARN nyx is gone now but its sysusers.d rule survives — it returns on first boot"
+else
+  echo "[remove-live-user] verified — nyx is absent and nothing left will recreate it"
+fi
+exit 0

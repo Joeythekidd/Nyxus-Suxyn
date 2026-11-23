@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""List and apply ICC profiles through colord.
+
+TRK-4220: Night Light already had a compositor actor; ICC did not. Keep the
+dangerous part in one helper so Settings can show a real profile list and tests
+can dry-run the exact colormgr calls without touching the owner's display.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Iterable
+
+
+ICC_SUFFIXES = {".icc", ".icm"}
+
+
+def die(msg: str, code: int = 1) -> "None":
+    print(f"nyxus-icc-profile: {msg}", file=sys.stderr)
+    raise SystemExit(code)
+
+
+def xdg_data_home() -> Path:
+    return Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
+
+
+def profile_dirs() -> list[Path]:
+    dirs = [
+        xdg_data_home() / "color" / "icc",
+        Path.home() / ".local" / "share" / "color" / "icc",
+        Path("/usr/local/share/color/icc"),
+        Path("/usr/share/color/icc"),
+    ]
+    seen: set[Path] = set()
+    out: list[Path] = []
+    for d in dirs:
+        if d in seen:
+            continue
+        seen.add(d)
+        out.append(d)
+    return out
+
+
+def iter_profiles() -> Iterable[Path]:
+    for root in profile_dirs():
+        if not root.is_dir():
+            continue
+        for path in sorted(root.rglob("*")):
+            if path.is_file() and path.suffix.lower() in ICC_SUFFIXES:
+                yield path
+
+
+def list_profiles(json_out: bool) -> int:
+    rows = []
+    for path in iter_profiles():
+        label = path.stem.replace("_", " ").replace("-", " ").strip() or path.name
+        rows.append({"path": str(path), "label": label, "where": str(path.parent)})
+    if json_out:
+        print(json.dumps(rows, ensure_ascii=False))
+    else:
+        for row in rows:
+            print(f"{row['path']}\t{row['label']}")
+    return 0
+
+
+def have_colormgr() -> bool:
+    return subprocess.run(
+        ["sh", "-c", "command -v colormgr >/dev/null 2>&1"],
+        check=False,
+    ).returncode == 0
+
+
+def run(args: list[str], dry_run: bool) -> subprocess.CompletedProcess[str]:
+    if dry_run:
+        print(" ".join([json.dumps(a) for a in args]))
+        return subprocess.CompletedProcess(args, 0, "", "")
+    return subprocess.run(args, capture_output=True, text=True, check=False)
+
+
+def find_device(output: str, dry_run: bool) -> str:
+    names = [output]
+    if not output.startswith("xrandr-"):
+        names.append("xrandr-" + output)
+    if not output.startswith("wayland-"):
+        names.append("wayland-" + output)
+    for name in names:
+        proc = run(["colormgr", "find-device", name], dry_run)
+        if dry_run:
+            return "$DEVICE"
+        if proc.returncode == 0 and proc.stdout.strip():
+            return proc.stdout.strip().splitlines()[-1].strip()
+    die(f"no colord device found for {output!r}", 2)
+
+
+def import_profile(profile: Path, dry_run: bool) -> str:
+    proc = run(["colormgr", "import-profile", str(profile)], dry_run)
+    if dry_run:
+        return "$PROFILE"
+    if proc.returncode != 0:
+        die(proc.stderr.strip() or f"could not import {profile}", 2)
+    out = proc.stdout.strip()
+    if out:
+        return out.splitlines()[-1].strip()
+    proc = run(["colormgr", "find-profile-by-filename", str(profile)], False)
+    if proc.returncode == 0 and proc.stdout.strip():
+        return proc.stdout.strip().splitlines()[-1].strip()
+    die(f"colord imported {profile} but did not report a profile id", 2)
+
+
+def apply_profile(output: str, profile_raw: str, dry_run: bool) -> int:
+    if not output:
+        die("--output is required", 2)
+    if not dry_run and not have_colormgr():
+        die("colormgr is not installed", 2)
+    device = find_device(output, dry_run)
+    if profile_raw == "":
+        proc = run(["colormgr", "device-set-enabled", device, "false"], dry_run)
+        if proc.returncode != 0:
+            die(proc.stderr.strip() or "could not disable device colour profile", 2)
+        return 0
+    profile = Path(profile_raw).expanduser()
+    if not dry_run and (not profile.is_file() or profile.suffix.lower() not in ICC_SUFFIXES):
+        die(f"{profile} is not an ICC/ICM profile", 2)
+    prof_id = import_profile(profile, dry_run)
+    for cmd in (
+        ["colormgr", "device-set-enabled", device, "true"],
+        ["colormgr", "device-add-profile", device, prof_id],
+        ["colormgr", "device-make-profile-default", device, prof_id],
+    ):
+        proc = run(cmd, dry_run)
+        if proc.returncode != 0:
+            die(proc.stderr.strip() or f"{cmd[1]} failed", 2)
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    lp = sub.add_parser("list", help="list available ICC/ICM files")
+    lp.add_argument("--json", action="store_true", help="emit JSON for QML")
+
+    st = sub.add_parser("status", help="check whether colormgr exists")
+
+    aply = sub.add_parser("apply", help="apply or clear one output profile")
+    aply.add_argument("--output", required=True, help="Hyprland output name")
+    aply.add_argument("--profile", default="", help="ICC/ICM path; empty clears")
+    aply.add_argument("--dry-run", action="store_true", help="print colormgr calls only")
+
+    args = ap.parse_args()
+    if args.cmd == "list":
+        return list_profiles(args.json)
+    if args.cmd == "status":
+        if have_colormgr():
+            print("ok")
+            return 0
+        print("colormgr is not installed", file=sys.stderr)
+        return 1
+    if args.cmd == "apply":
+        return apply_profile(args.output, args.profile, args.dry_run)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

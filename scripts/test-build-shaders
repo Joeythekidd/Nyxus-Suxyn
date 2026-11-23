@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Regression test: rebuilt qsb resources must not inherit mktemp's 0600 mode.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+FIXTURE="$TMP/repo"
+mkdir -p "$FIXTURE/scripts" "$FIXTURE/quickshell/shaders" "$TMP/bin"
+cp "$ROOT/scripts/build-shaders.sh" "$FIXTURE/scripts/"
+printf 'void main() {}\n' > "$FIXTURE/quickshell/shaders/sample.frag"
+printf 'stale bundle\n' > "$FIXTURE/quickshell/shaders/sample.frag.qsb"
+
+# The production script only needs qsb's dump count and output path. This fake
+# keeps the test independent of Qt while preserving mktemp's private mode.
+cat > "$TMP/bin/qsb" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [ "${1:-}" = --dump ]; then
+  printf '  Shader 0\n  Shader 1\n'
+  exit 0
+fi
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = --output ]; then
+    shift
+    printf 'rebuilt bundle\n' > "$1"
+    exit 0
+  fi
+  shift
+done
+exit 2
+EOF
+chmod 0755 "$TMP/bin/qsb"
+
+PATH="$TMP/bin:$PATH" bash "$FIXTURE/scripts/build-shaders.sh" sample >/dev/null
+[ "$(stat -c '%a' "$FIXTURE/quickshell/shaders/sample.frag.qsb")" = 644 ] || {
+  echo "FAIL: rebuilt shader inherited mktemp's private mode" >&2
+  exit 1
+}
+
+echo "build-shaders: rebuilt resources are mode 0644"

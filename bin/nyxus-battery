@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# NYXUS Battery Health launcher — Copyright © 2026 Joseph A. Sierengowski
+_g="$(dirname "$(readlink -f "$0")")/nyxus-app-guard.sh"
+# shellcheck source=/dev/null
+[ -r "$_g" ] && . "$_g" || nyxus_require_app() { :; }
+nyxus_require_app "${NYXUS_APP_DIR:-/opt/nyxus}/nyxus_battery.py" "NYXUS Battery"
+exec python3 "${NYXUS_APP_DIR:-/opt/nyxus}"/nyxus_battery.py "$@"

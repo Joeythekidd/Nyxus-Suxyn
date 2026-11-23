@@ -1,0 +1,123 @@
+# ════════════════════════════════════════════════════════════════════
+#  NYXUS · btop · ROSE · rev 2026-08-17 (WIP-757)
+#  Repinned off theme/accent.json. Every value below is a STRUCTURAL
+#  value in that file — teal, azure, indigo, violet, plum and gold, each
+#  band taken from its own ladder (_swirl._emission.ladders) so a graph
+#  runs deep → body → glow rather than a flat fill. That is the _ramps
+#  rule: an accent is never one hex, it is three tones bleeding into
+#  each other. Load and temperature keep their meaning: cool is teal,
+#  hot is gold then red.
+#
+#  Edges and text take the GLOW rung, darks take the DEEP rung — the
+#  split _palette_fixed states outright ("a glow (light, for edges and
+#  text) and a deep (dark, for shadow and pressed states)").
+#
+#  Before this revision the file was still on the pre-rose galaxy sweep:
+#  28 lines carried hexes on gate 13q4's pre-rose list, and it survived
+#  every bake because 13q4 filters by file EXTENSION and `.theme` is not
+#  in its list. The two grey rungs were worse than off-palette — they sat
+#  at saturation 0.171, under HORIZON §3.5's 0.18 floor, and accent.json
+#  `_terminal._replaced` already recorded that value as retired.
+#
+#  (The filename still says "galaxy". Renaming it would need btop.conf,
+#  qt5ct, qt6ct and the verify gates moved in one pass — see docs.)
+#  © 2026 Joseph A. Sierengowski · NYX-J5W-2026-SIERENGOWSKI-LOCKED
+# ════════════════════════════════════════════════════════════════════
+
+# Main background (empty = terminal default, keeps frosted glass)
+theme[main_bg]=""
+
+# Main text color
+theme[main_fg]="#edf1ff"
+
+# Title color for boxes
+theme[title]="#ffffff"
+
+# Highlight color for keyboard shortcuts — teal glow, 10.44:1
+theme[hi_fg]="#5cc6ea"
+
+# Background color of selected item in processes box (indigo, a fill —
+# so the DEEP end of the band; white on it reads 12.56:1)
+theme[selected_bg]="#1e03ad"
+
+# Foreground color of selected item in processes box
+theme[selected_fg]="#ffffff"
+
+# Color of inactive/disabled text. The retired grey's recorded
+# successor: saturation 0.256, clears HORIZON §3.5, and 4.67:1 still
+# clears the 4.5:1 text floor.
+theme[inactive_fg]="#6c76a8"
+
+# Color of text appearing on top of graphs. This renders TEXT, so the 4.5:1
+# floor applies and it follows the text ladder, not the rim. It used to hold the
+# OLD text_muted value that _chrome.rim_light still keeps under its edge role,
+# and it was missed — not exempted — when WIP-232 and then WIP-250 lifted
+# text_muted twice. Now on the current rung, _palette_fixed.text_muted:
+# 9.87 → 13.31:1 on the void. No retired rung is named here as a literal,
+# because the intermediate WIP-232 value is not canonical in accent.json.
+theme[graph_text]="#c9d0e8"
+
+# Background color of the percentage meters
+theme[meter_bg]="#03040c"
+
+# Misc colors for processes box (mini-graphs, details) — azure glow
+theme[proc_misc]="#52a0ea"
+
+# Box outline colors — the glow rung of four bands in sweep order,
+# teal → azure → violet → plum. Outlines are edges, so they take glow:
+# 10.44 / 7.38 / 5.68 / 6.11:1, all clear the 3:1 component floor.
+theme[cpu_box]="#5cc6ea"
+theme[mem_box]="#52a0ea"
+theme[net_box]="#aa6ece"
+theme[proc_box]="#d765a2"
+
+# Box divider line and small boxes — the dim rim, same successor as
+# inactive_fg above (_chrome.rim_dim, the rung kept for lighting edges)
+theme[div_line]="#6c76a8"
+
+# Temperature graph gradient (cool → hot). Semantic: gold then red.
+theme[temp_start]="#0aa2d6"
+theme[temp_mid]="#d8a464"
+theme[temp_end]="#ff2d55"
+
+# CPU graph gradient (cool → loaded): teal → indigo glow → plum glow
+theme[cpu_start]="#0aa2d6"
+theme[cpu_mid]="#7a63f0"
+theme[cpu_end]="#d765a2"
+
+# Mem/Disk free meter — green family, because free is the good state.
+# The terminal green column, which is hue-locked by construction.
+theme[free_start]="#09c36c"
+theme[free_mid]="#2cf597"
+theme[free_end]="#77f9bc"
+
+# Mem/Disk cached meter — azure ladder, deep → body → glow
+theme[cached_start]="#01203e"
+theme[cached_mid]="#145ea6"
+theme[cached_end]="#52a0ea"
+
+# Mem/Disk available meter — teal ladder, deep → body → glow
+theme[available_start]="#026282"
+theme[available_mid]="#1481a6"
+theme[available_end]="#5cc6ea"
+
+# Mem/Disk used meter — violet ladder, deep → body → glow
+theme[used_start]="#280c3a"
+theme[used_mid]="#6e14a6"
+theme[used_end]="#aa6ece"
+
+# Download graph gradient — teal ladder (matches the available meter,
+# as it did before this revision)
+theme[download_start]="#026282"
+theme[download_mid]="#1481a6"
+theme[download_end]="#5cc6ea"
+
+# Upload graph gradient — plum ladder, deep → body → glow
+theme[upload_start]="#630e3c"
+theme[upload_mid]="#a61462"
+theme[upload_end]="#d765a2"
+
+# Process box gradient (idle → busy) — indigo ladder, deep → body → glow
+theme[process_start]="#0e0153"
+theme[process_mid]="#2b14a6"
+theme[process_end]="#7a63f0"

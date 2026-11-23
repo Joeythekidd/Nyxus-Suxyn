@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""NYXUS Settings ▸ Sharing backend: GVFS browsing and guarded SMB serving."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import quote, urlparse
+
+REPO = Path(__file__).resolve().parent.parent
+PACKAGES = [REPO / "iso-builder" / "packages.x86_64", REPO / "iso-builder" / "profile" / "packages.x86_64"]
+SHARE_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+BROWSE_SCHEMES = {"network", "smb", "sftp", "nfs"}
+
+
+def run(argv: list[str], *, timeout: int = 20) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)
+
+
+def have(cmd: str) -> bool:
+    return shutil.which(cmd) is not None
+
+
+def packages() -> set[str]:
+    out: set[str] = set()
+    for path in PACKAGES:
+        if not path.exists():
+            continue
+        for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if line:
+                out.add(line)
+    return out
+
+
+def result(ok: bool, note: str = "", **extra) -> int:
+    print(json.dumps({"ok": ok, "note": note, **extra}, indent=2, sort_keys=True))
+    return 0 if ok else 1
+
+
+def smb_active() -> bool:
+    for unit in ("smb.service", "smbd.service"):
+        p = run(["systemctl", "is-active", "--quiet", unit], timeout=5)
+        if p.returncode == 0:
+            return True
+    return False
+
+
+def usershares() -> list[dict]:
+    if not have("net"):
+        return []
+    p = run(["net", "usershare", "info"], timeout=8)
+    if p.returncode != 0:
+        return []
+    shares: list[dict] = []
+    current: dict[str, str] = {}
+    for raw in p.stdout.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            if current:
+                shares.append(current)
+            current = {"name": line[1:-1]}
+        elif "=" in line and current:
+            k, v = line.split("=", 1)
+            current[k.strip()] = v.strip()
+    if current:
+        shares.append(current)
+    return shares
+
+
+def enable_commands() -> list[list[str]]:
+    return [
+        ["systemctl", "enable", "--now", "smb.service"],
+        ["systemctl", "enable", "--now", "nmb.service"],
+        ["firewall-cmd", "--add-service=samba"],
+        ["firewall-cmd", "--permanent", "--add-service=samba"],
+    ]
+
+
+def cmd_status(_args: argparse.Namespace) -> int:
+    pkgs = packages()
+    tools = {c: have(c) for c in ("gio", "smbclient", "ssh", "net", "smbd", "nmbd", "wsdd")}
+    packaged = {p: p in pkgs for p in ("gvfs", "gvfs-smb", "gvfs-nfs", "gvfs-wsdd", "gvfs-dnssd", "openssh", "samba", "avahi")}
+    serving_possible = packaged["samba"] and tools["net"] and (tools["smbd"] or os.environ.get("NYXUS_SHARE_ASSUME_SAMBA") == "1")
+    note = "GVFS can browse SMB/SFTP/NFS shares" if packaged["gvfs-smb"] else "SMB browsing backend is missing"
+    if not packaged["samba"]:
+        note += "; serving this computer needs the samba package"
+    return result(True, note, tools=tools, packaged=packaged,
+                  servingPossible=serving_possible, servingActive=smb_active(),
+                  shares=usershares())
+
+
+def normalize_uri(uri: str) -> str:
+    uri = uri.strip()
+    if uri == "network:///":
+        return uri
+    parsed = urlparse(uri)
+    if parsed.scheme not in BROWSE_SCHEMES:
+        raise SystemExit(result(False, "Use network:///, smb://, sftp:// or nfs://"))
+    if parsed.scheme != "network" and not parsed.netloc:
+        raise SystemExit(result(False, "A host name is required"))
+    return uri
+
+
+def browse_command(uri: str) -> list[str]:
+    return ["gio", "open", normalize_uri(uri)]
+
+
+def share_folder(path_text: str) -> Path:
+    expanded = Path(path_text).expanduser()
+    if not expanded.is_absolute():
+        raise SystemExit(result(False, "Use an absolute folder path"))
+    folder = expanded.resolve()
+    home = Path.home().resolve()
+    if not folder.exists() or not folder.is_dir():
+        raise SystemExit(result(False, "Choose an existing folder to share"))
+    if folder in (Path("/").resolve(), home):
+        raise SystemExit(result(False, "Refusing to share / or the whole home directory"))
+    # Some folders are never worth a confirmation prompt. A share is reachable by
+    # every machine on the network, so anything holding keys, credentials or the
+    # system's own configuration is refused outright rather than gated behind a
+    # phrase someone can talk themselves into typing.
+    forbidden_roots = [Path(p) for p in ("/etc", "/root", "/boot", "/sys", "/proc", "/dev", "/var/lib")]
+    forbidden_roots += [home / n for n in (".ssh", ".gnupg", ".config", ".local", ".pki", ".password-store")]
+    for bad in forbidden_roots:
+        try:
+            bad_resolved = bad.resolve()
+        except OSError:
+            continue
+        if folder == bad_resolved or bad_resolved in folder.parents:
+            raise SystemExit(result(
+                False,
+                f"Refusing to share {folder}: {bad_resolved} holds keys, credentials or system configuration"))
+    return folder
+
+
+def serve_command(name: str, folder: Path) -> list[str]:
+    return ["net", "usershare", "add", name, str(folder),
+            "NYXUS explicit per-folder share", "Everyone:R", "guest_ok=n"]
+
+
+def stop_command(name: str) -> list[str]:
+    return ["net", "usershare", "delete", name]
+
+
+def cmd_browse(args: argparse.Namespace) -> int:
+    argv = browse_command(args.uri)
+    if args.dry_run:
+        return result(True, "Command generation only; no share mounted", argv=argv)
+    if not have("gio"):
+        return result(False, "gio is not installed")
+    p = run(argv, timeout=20)
+    return result(p.returncode == 0, (p.stderr or p.stdout or "Opened network location").strip()[-400:], argv=argv)
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    if not SHARE_NAME_RE.match(args.name):
+        return result(False, "Share name must be 1-32 letters, numbers, underscore or dash")
+    folder = share_folder(args.folder)
+    phrase = f"SHARE {args.name} {folder}"
+    if args.confirm != phrase:
+        return result(False, f"Confirmation must be exactly: {phrase}", confirmPhrase=phrase)
+    argv = serve_command(args.name, folder)
+    if args.dry_run:
+        return result(True, "Command generation only; no folder shared", argv=argv, confirmPhrase=phrase)
+    if not have("net"):
+        return result(False, "Serving needs Samba's net command")
+    if not smb_active():
+        return result(False, "Samba is not running; serving stays off until explicitly enabled")
+    p = run(argv, timeout=30)
+    return result(p.returncode == 0, (p.stderr or p.stdout or "Share created").strip()[-400:], argv=argv)
+
+
+def cmd_stop(args: argparse.Namespace) -> int:
+    if not SHARE_NAME_RE.match(args.name):
+        return result(False, "Invalid share name")
+    phrase = f"STOP SHARE {args.name}"
+    if args.confirm != phrase:
+        return result(False, f"Confirmation must be exactly: {phrase}", confirmPhrase=phrase)
+    argv = stop_command(args.name)
+    if args.dry_run:
+        return result(True, "Command generation only; no share removed", argv=argv, confirmPhrase=phrase)
+    if not have("net"):
+        return result(False, "Samba's net command is not installed")
+    p = run(argv, timeout=30)
+    return result(p.returncode == 0, (p.stderr or p.stdout or "Share removed").strip()[-400:], argv=argv)
+
+
+def cmd_enable(args: argparse.Namespace) -> int:
+    phrase = "ENABLE FILE SHARING"
+    if args.confirm != phrase:
+        return result(False, f"Confirmation must be exactly: {phrase}", confirmPhrase=phrase)
+    argv = ["pkexec", str(Path(__file__).resolve()), "enable-serving-root"]
+    if args.dry_run:
+        return result(True, "Command generation only; Samba service not started",
+                      argv=argv, rootCommands=enable_commands(), confirmPhrase=phrase)
+    if not have("pkexec"):
+        return result(False, "pkexec is not installed")
+    p = run(argv, timeout=120)
+    return result(p.returncode == 0, (p.stderr or p.stdout or "File sharing enabled").strip()[-400:], argv=argv)
+
+
+def cmd_enable_root(_args: argparse.Namespace) -> int:
+    if os.geteuid() != 0:
+        return result(False, "Root helper must run through pkexec")
+    if not have("smbd"):
+        return result(False, "Samba server is not installed")
+    notes: list[str] = []
+    ok = True
+    for argv in enable_commands():
+        if argv[0] == "firewall-cmd" and not have("firewall-cmd"):
+            notes.append("firewall-cmd missing; firewall unchanged")
+            continue
+        p = run(argv, timeout=60)
+        if p.returncode != 0 and argv[0] != "firewall-cmd":
+            ok = False
+        msg = (p.stderr or p.stdout or "ok").strip()
+        notes.append(f"{' '.join(argv)}: {msg[-160:]}")
+    return result(ok, "File sharing enabled" if ok else "Could not enable Samba",
+                  commands=enable_commands(), details=notes)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status").set_defaults(func=cmd_status)
+    p = sub.add_parser("browse")
+    p.add_argument("uri")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_browse)
+    p = sub.add_parser("serve")
+    p.add_argument("name")
+    p.add_argument("folder")
+    p.add_argument("--confirm", default="")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_serve)
+    p = sub.add_parser("stop")
+    p.add_argument("name")
+    p.add_argument("--confirm", default="")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_stop)
+    p = sub.add_parser("enable-serving")
+    p.add_argument("--confirm", default="")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_enable)
+    sub.add_parser("enable-serving-root").set_defaults(func=cmd_enable_root)
+    args = parser.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

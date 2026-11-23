@@ -1,0 +1,741 @@
+pragma ComponentBehavior: Bound
+// Nyxus Suxyn — Settings ▸ Devices ▸ Keyboard shortcuts.
+// TRK-3204 made this a searchable list of the common binds, typed by hand.
+// to-do S2 (2026-11-20) makes it the REAL list and an editor:
+//
+//   · READ   every bind Hyprland has right now (`hyprctl binds -j`, through
+//            settings-io.py `binds-list`), grouped and searchable. On 0.57
+//            `binds -j` only says `HL.Dispatcher(exec_cmd)`, so the helper
+//            reads what each chord does from the Lua config files.
+//   · WRITE  only the USER's own binds: add, edit, switch off. They live in
+//            ~/.config/nyxus/user-binds.json and are written out as BOTH
+//            conf.d/nyxus-user-binds.conf (0.56) and
+//            lua/nyxus/nyxus-user-binds.lua (0.57). The main config is never
+//            rewritten. Every save is also applied to the running compositor,
+//            and UserBinds.qml puts them back after a reload, so they work
+//            even before the main config includes the file.
+//   · REFUSE a chord something else already holds (here, as you type, and
+//            again in the helper) — 0.56 would fire both, 0.57 refuses the
+//            second bind of a chord in its config.
+//
+// Nothing here opens a terminal and nothing asks for a password.
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+
+SetPage {
+    id: page
+    property var entry: null
+    title: qsTr("Keyboard shortcuts")
+    blurb: qsTr("Every shortcut Hyprland has right now, and your own. Search, add, change or switch off yours.")
+
+    readonly property string io: decodeURIComponent(
+        String(Qt.resolvedUrl("settings-io.py")).replace(/^file:\/\//, ""))
+
+    property string query: ""
+    property var binds: []
+    property var userBinds: []
+    property var conflicts: []
+    property var info: ({})
+    property bool probed: false
+    property string loadError: ""
+    property string saveNote: ""
+    property bool saveBad: false
+
+    // ── the editor ─────────────────────────────────────────────────────
+    property bool editing: false
+    property string edId: ""             // "" = a new bind
+    property var edMods: []
+    property string edKey: ""
+    property string edAction: "exec"
+    property string edArg: ""
+    property string edLabel: ""
+    property bool edEnabled: true
+    property bool capturing: false
+
+    readonly property var modOrder: ["SUPER", "CTRL", "ALT", "SHIFT"]
+    readonly property var modBits: ({ "SUPER": 64, "CTRL": 4, "ALT": 8, "SHIFT": 1 })
+    readonly property var groupOrder: ["Your shortcuts", "Apps & commands", "Windows & focus",
+                                       "Workspaces", "Screenshots & recording",
+                                       "Media & hardware keys", "Session", "Mouse"]
+
+    function groupTitle(g) {
+        switch (g) {
+        case "Your shortcuts": return qsTr("Your shortcuts — live");
+        case "Apps & commands": return qsTr("Apps & commands");
+        case "Windows & focus": return qsTr("Windows & focus");
+        case "Workspaces": return qsTr("Workspaces");
+        case "Screenshots & recording": return qsTr("Screenshots & recording");
+        case "Media & hardware keys": return qsTr("Media & hardware keys");
+        case "Session": return qsTr("Session");
+        case "Mouse": return qsTr("Mouse");
+        }
+        return g;
+    }
+
+    function cidOf(mods, key) {
+        var m = 0;
+        for (var i = 0; i < mods.length; ++i)
+            m += page.modBits[mods[i]] || 0;
+        return m + ":" + String(key).trim().toLowerCase();
+    }
+
+    function chordText(mods, key) {
+        var names = { "SUPER": "Super", "CTRL": "Ctrl", "ALT": "Alt", "SHIFT": "Shift" };
+        var out = [];
+        for (var i = 0; i < page.modOrder.length; ++i)
+            if (mods.indexOf(page.modOrder[i]) >= 0)
+                out.push(names[page.modOrder[i]]);
+        if (key !== "")
+            out.push(key.length === 1 ? key.toUpperCase() : key);
+        return out.join(" + ");
+    }
+
+    function actionText(act, arg) {
+        switch (act) {
+        case "exec": return qsTr("Run %1").arg(arg);
+        case "workspace": return qsTr("Go to workspace %1").arg(arg);
+        case "movetoworkspace": return qsTr("Move window to workspace %1").arg(arg);
+        case "killactive": return qsTr("Close window");
+        case "togglefloating": return qsTr("Float or tile window");
+        case "fullscreen": return qsTr("Fullscreen");
+        }
+        return act;
+    }
+
+    function reload() {
+        if (!listProc.running)
+            listProc.running = true;
+    }
+    Component.onCompleted: page.reload()
+
+    Process {
+        id: listProc
+        running: false
+        command: ["python3", page.io, "binds-list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = null;
+                try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
+                page.probed = true;
+                if (!v) { page.loadError = qsTr("No readable answer from the helper."); return; }
+                page.loadError = v.ok ? "" : String(v.error || "");
+                page.binds = v.binds || [];
+                page.userBinds = v.user || [];
+                page.conflicts = v.conflicts || [];
+                page.info = v;
+            }
+        }
+    }
+
+    // ── search + grouping ──────────────────────────────────────────────
+    readonly property var shown: {
+        var q = page.query.trim().toLowerCase();
+        var out = [];
+        for (var i = 0; i < page.binds.length; ++i) {
+            var r = page.binds[i];
+            if (r.submap !== "")
+                continue;
+            if (q !== "") {
+                var hay = (r.chord + " " + r.action + " " + r.description + " " + r.group).toLowerCase();
+                if (hay.indexOf(q) < 0)
+                    continue;
+            }
+            out.push(r);
+        }
+        return out;
+    }
+
+    readonly property var groups: {
+        var by = ({});
+        for (var i = 0; i < page.shown.length; ++i) {
+            var r = page.shown[i];
+            if (!by[r.group])
+                by[r.group] = [];
+            by[r.group].push(r);
+        }
+        var out = [];
+        for (var j = 0; j < page.groupOrder.length; ++j) {
+            var g = page.groupOrder[j];
+            if (by[g] && by[g].length)
+                out.push({ name: g, rows: by[g] });
+        }
+        return out;
+    }
+
+    // what already holds the chord being edited (system binds and the other
+    // user binds; the bind being edited does not conflict with itself)
+    readonly property string edConflict: {
+        if (!page.editing || page.edKey === "" || !page.edEnabled)
+            return "";
+        var cid = page.cidOf(page.edMods, page.edKey);
+        for (var i = 0; i < page.userBinds.length; ++i) {
+            var u = page.userBinds[i];
+            if (u.id !== page.edId && u.enabled !== false && u.cid === cid)
+                return qsTr("Your shortcut “%1” already uses %2").arg(u.label).arg(u.chord);
+        }
+        for (var j = 0; j < page.binds.length; ++j) {
+            var b = page.binds[j];
+            if (b.submap !== "" || b.cid !== cid)
+                continue;
+            if (b.user !== "")
+                continue;   // a live user bind is covered by the list above
+            return qsTr("%1 already does “%2”").arg(b.chord).arg(b.description !== "" ? b.description : b.action);
+        }
+        return "";
+    }
+
+    readonly property string edProblem: {
+        if (page.edKey === "")
+            return qsTr("Press the keys, or type a key name");
+        if (!/^(code:\d{1,3}|[A-Za-z0-9_]{1,32})$/.test(page.edKey))
+            return qsTr("“%1” is not a key name Hyprland knows").arg(page.edKey);
+        if (page.edMods.length === 0 && !/^(F\d{1,2}|Print|XF86\w+|Pause|Scroll_Lock)$/.test(page.edKey))
+            return qsTr("Add at least one of Super, Ctrl or Alt — a plain key would stop typing it");
+        if (page.edAction === "exec" && page.edArg.trim() === "")
+            return qsTr("Say which command to run");
+        if ((page.edAction === "workspace" || page.edAction === "movetoworkspace")
+                && !/^(-?\d{1,3}|[A-Za-z][\w-]{0,30})$/.test(page.edArg.trim()))
+            return qsTr("A workspace is a number like 3, or a short name");
+        return "";
+    }
+
+    function startAdd() {
+        page.edId = "";
+        page.edMods = ["SUPER"];
+        page.edKey = "";
+        page.edAction = "exec";
+        page.edArg = "";
+        page.edLabel = "";
+        page.edEnabled = true;
+        page.saveNote = "";
+        page.editing = true;
+    }
+
+    function startEdit(u) {
+        page.edId = u.id;
+        page.edMods = (u.mods || []).slice();
+        page.edKey = u.key;
+        page.edAction = u.action;
+        page.edArg = u.arg || "";
+        page.edLabel = u.label || "";
+        page.edEnabled = u.enabled !== false;
+        page.saveNote = "";
+        page.editing = true;
+    }
+
+    function toggleMod(m) {
+        var l = page.edMods.slice();
+        var i = l.indexOf(m);
+        if (i >= 0) l.splice(i, 1); else l.push(m);
+        page.edMods = l;
+    }
+
+    function plain(u) {
+        return { id: u.id, mods: u.mods, key: u.key, action: u.action, arg: u.arg || "",
+                 label: u.label || "", enabled: u.enabled !== false };
+    }
+
+    function saveList(list) {
+        if (saveProc.running)
+            return;
+        page.saveNote = "";
+        saveProc.command = ["python3", page.io, "binds-save", JSON.stringify(list)];
+        saveProc.running = true;
+    }
+
+    function commitEdit() {
+        if (page.edProblem !== "" || page.edConflict !== "")
+            return;
+        var me = { id: page.edId !== "" ? page.edId : "u" + Date.now(), mods: page.edMods.slice(),
+                   key: page.edKey, action: page.edAction,
+                   arg: (page.edAction === "exec" || page.edAction === "workspace"
+                         || page.edAction === "movetoworkspace") ? page.edArg.trim() : "",
+                   label: page.edLabel.trim(), enabled: page.edEnabled };
+        var list = [];
+        var found = false;
+        for (var i = 0; i < page.userBinds.length; ++i) {
+            if (page.userBinds[i].id === me.id) { list.push(me); found = true; }
+            else list.push(page.plain(page.userBinds[i]));
+        }
+        if (!found)
+            list.push(me);
+        page.saveList(list);
+    }
+
+    function setEnabled(id, on) {
+        var list = [];
+        for (var i = 0; i < page.userBinds.length; ++i) {
+            var u = page.plain(page.userBinds[i]);
+            if (u.id === id)
+                u.enabled = on;
+            list.push(u);
+        }
+        page.saveList(list);
+    }
+
+    Process {
+        id: saveProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = null;
+                try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
+                if (!v) {
+                    page.saveBad = true;
+                    page.saveNote = qsTr("No readable answer; nothing is assumed saved.");
+                } else if (!v.ok) {
+                    page.saveBad = true;
+                    page.saveNote = (v.refused ? qsTr("Not saved: ") : qsTr("Save failed: ")) + String(v.error || "");
+                } else {
+                    page.saveBad = (v.live && v.live.errors && v.live.errors.length > 0);
+                    page.saveNote = page.saveBad
+                        ? qsTr("Saved, but Hyprland said: %1").arg(v.live.errors.join(" · "))
+                        : qsTr("Saved and active now.");
+                    page.editing = false;
+                }
+            }
+        }
+        onRunningChanged: if (!saveProc.running) page.reload()
+    }
+
+    Process {
+        id: copyProc
+        running: false
+    }
+
+    // Qt key -> Hyprland key name, for the "press the keys" capture
+    function keyName(ev) {
+        var k = ev.key;
+        if (k >= Qt.Key_A && k <= Qt.Key_Z)
+            return String.fromCharCode(k);
+        if (k >= Qt.Key_0 && k <= Qt.Key_9)
+            return String.fromCharCode(k);
+        if (k >= Qt.Key_F1 && k <= Qt.Key_F35)
+            return "F" + (k - Qt.Key_F1 + 1);
+        var map = {};
+        map[Qt.Key_Return] = "Return"; map[Qt.Key_Enter] = "Return";
+        map[Qt.Key_Space] = "space"; map[Qt.Key_Tab] = "Tab"; map[Qt.Key_Escape] = "Escape";
+        map[Qt.Key_Backspace] = "BackSpace"; map[Qt.Key_Delete] = "Delete"; map[Qt.Key_Insert] = "Insert";
+        map[Qt.Key_Home] = "Home"; map[Qt.Key_End] = "End";
+        map[Qt.Key_PageUp] = "Prior"; map[Qt.Key_PageDown] = "Next";
+        map[Qt.Key_Left] = "left"; map[Qt.Key_Right] = "right"; map[Qt.Key_Up] = "up"; map[Qt.Key_Down] = "down";
+        map[Qt.Key_Print] = "Print"; map[Qt.Key_Pause] = "Pause";
+        map[Qt.Key_Slash] = "slash"; map[Qt.Key_Comma] = "comma"; map[Qt.Key_Period] = "period";
+        map[Qt.Key_Minus] = "minus"; map[Qt.Key_Equal] = "equal"; map[Qt.Key_Semicolon] = "semicolon";
+        map[Qt.Key_BracketLeft] = "bracketleft"; map[Qt.Key_BracketRight] = "bracketright";
+        map[Qt.Key_Apostrophe] = "apostrophe"; map[Qt.Key_Backslash] = "backslash"; map[Qt.Key_QuoteLeft] = "grave";
+        return map[k] || "";
+    }
+
+    // ══ STATUS ═════════════════════════════════════════════════════════
+    SetCard {
+        heading: qsTr("Where your shortcuts live")
+        tone: page.tone
+        note: qsTr("Your shortcuts are kept in their own file, written for both the classic and the new Hyprland, and never in the main config. ")
+              + qsTr("Every change is applied right away, and the shell puts them back after Hyprland reloads its config.")
+
+        SetRow {
+            glyph: ""
+            title: !page.probed ? qsTr("Asking Hyprland…")
+                   : page.info.version ? qsTr("Hyprland %1").arg(page.info.version)
+                   : qsTr("Hyprland is not answering")
+            sub: !page.probed ? "" : page.info.lua
+                 ? qsTr("Lua config (%1)").arg(page.info.config || "")
+                 : qsTr("hyprland.conf (%1)").arg(page.info.config || "")
+            valueText: page.probed ? qsTr("%1 shortcuts").arg(page.binds.length) : ""
+        }
+        SetRow {
+            visible: page.probed && page.info.userFile !== undefined
+            glyph: page.info.linked ? "" : ""
+            title: page.info.linked ? qsTr("Loaded at sign-in") : qsTr("Not included by your config yet")
+            sub: page.info.linked
+                 ? qsTr("%1 is included by your config.").arg(page.info.userFile)
+                 : qsTr("They work now and after reloads. To load them with Hyprland itself, add this line to %1:  %2")
+                   .arg(page.info.config || "").arg(page.info.includeLine || "")
+            SetButton {
+                visible: !page.info.linked
+                text: qsTr("Copy line")
+                glyph: ""
+                tone: page.tone
+                onClicked: {
+                    copyProc.command = ["wl-copy", "--", String(page.info.includeLine || "")];
+                    copyProc.running = true;
+                }
+            }
+        }
+        SetRow {
+            visible: page.loadError !== ""
+            glyph: ""
+            title: qsTr("Could not read the shortcuts")
+            sub: page.loadError
+        }
+    }
+
+    // ══ YOUR SHORTCUTS + EDITOR ════════════════════════════════════════
+    SetCard {
+        heading: qsTr("Your shortcuts")
+        tone: page.tone
+        note: page.saveNote
+
+        SetRow {
+            visible: page.userBinds.length === 0 && !page.editing
+            glyph: ""
+            title: qsTr("None yet")
+            sub: qsTr("Add one: pick the keys and what they do")
+        }
+
+        Repeater {
+            model: page.userBinds
+            delegate: SetRow {
+                id: uRow
+                required property var modelData
+                readonly property var u: modelData
+                glyph: ""
+                title: u.label !== "" ? u.label : u.actionText
+                sub: {
+                    var bits = [u.actionText];
+                    if (u.enabled === false) bits.push(qsTr("switched off"));
+                    else if (!u.live) bits.push(qsTr("not active in this session"));
+                    return bits.join(" · ");
+                }
+                valueText: u.chord
+
+                RowLayout {
+                    spacing: Theme.s4
+                    SetButton {
+                        text: qsTr("Edit")
+                        glyph: ""
+                        tone: page.tone
+                        enabled: !saveProc.running
+                        onClicked: page.startEdit(uRow.u)
+                    }
+                    SetSwitch {
+                        checked: uRow.u.enabled !== false
+                        tone: page.tone
+                        enabled: !saveProc.running
+                        onToggled: function (v) { page.setEnabled(uRow.u.id, v); }
+                    }
+                }
+            }
+        }
+
+        SetRow {
+            visible: !page.editing
+            glyph: ""
+            title: qsTr("Add a shortcut")
+            sub: qsTr("Run an app or command, switch workspace, or act on a window")
+            SetButton {
+                text: qsTr("Add")
+                primary: true
+                tone: page.tone
+                enabled: page.probed && !saveProc.running
+                onClicked: page.startAdd()
+            }
+        }
+
+        // the editor, inline
+        Item {
+            visible: page.editing
+            Layout.fillWidth: true
+            implicitHeight: ed.implicitHeight + 2 * Theme.s6
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: Theme.s3
+                radius: Theme.r1
+                color: Theme.soften(Theme.paintLayers.glacier[3], 0.10)
+                border.width: 1
+                border.color: Theme.soften(Theme.tokenAccentInteractive, 0.45)
+            }
+
+            GridLayout {
+                id: ed
+                x: Theme.s6
+                y: Theme.s6
+                width: parent.width - 2 * Theme.s6
+                columns: 2
+                columnSpacing: Theme.s5
+                rowSpacing: Theme.s4
+
+                Text {
+                    Layout.columnSpan: 2
+                    text: page.edId === "" ? qsTr("New shortcut") : qsTr("Change shortcut")
+                    color: Theme.text
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tBody
+                    font.weight: Font.DemiBold
+                }
+
+                Text {
+                    text: qsTr("Keys")
+                    color: Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tLabel
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s3
+
+                    Repeater {
+                        model: page.modOrder
+                        delegate: Rectangle {
+                            id: chip
+                            required property string modelData
+                            readonly property bool on: page.edMods.indexOf(modelData) >= 0
+                            implicitWidth: chipText.implicitWidth + 2 * Theme.s4
+                            implicitHeight: 28
+                            radius: Theme.r1
+                            color: on ? Theme.soften(Theme.tokenAccentInteractive, 0.30) : "transparent"
+                            border.width: 1
+                            border.color: on ? Theme.soften(Theme.tokenAccentInteractive, 0.8)
+                                             : Theme.soften(Theme.text, 0.18)
+                            Text {
+                                id: chipText
+                                anchors.centerIn: parent
+                                text: chip.modelData.charAt(0) + chip.modelData.slice(1).toLowerCase()
+                                color: chip.on ? Theme.text : Theme.textDim
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tLabel
+                            }
+                            TapHandler { onTapped: page.toggleMod(chip.modelData) }
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        }
+                    }
+                    Text {
+                        text: "+"
+                        color: Theme.textDim
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tLabel
+                    }
+                    SetField {
+                        Layout.preferredWidth: 110
+                        Layout.fillWidth: false
+                        placeholder: qsTr("key, e.g. T")
+                        text: page.edKey
+                        invalid: page.edKey !== "" && !/^(code:\d{1,3}|[A-Za-z0-9_]{1,32})$/.test(page.edKey)
+                        onEdited: function (t) { page.edKey = t.trim(); }
+                    }
+                    // press-the-keys capture
+                    Rectangle {
+                        id: cap
+                        implicitWidth: capText.implicitWidth + 2 * Theme.s4
+                        implicitHeight: 28
+                        radius: Theme.r1
+                        color: page.capturing ? Theme.soften(Theme.paintLayers.glacier[0], 0.25) : "transparent"
+                        border.width: 1
+                        border.color: page.capturing ? Theme.paintLayers.glacier[0] : Theme.soften(Theme.text, 0.18)
+                        focus: page.capturing
+                        Text {
+                            id: capText
+                            anchors.centerIn: parent
+                            text: page.capturing ? qsTr("Press the keys…") : qsTr("Record")
+                            color: Theme.text
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tLabel
+                        }
+                        TapHandler {
+                            onTapped: { page.capturing = true; cap.forceActiveFocus(); }
+                        }
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        onActiveFocusChanged: if (!activeFocus) page.capturing = false
+                        Keys.onPressed: function (ev) {
+                            if (!page.capturing)
+                                return;
+                            ev.accepted = true;
+                            var name = page.keyName(ev);
+                            if (name === "")
+                                return;   // a bare modifier: wait for the key
+                            var mods = [];
+                            if (ev.modifiers & Qt.MetaModifier) mods.push("SUPER");
+                            if (ev.modifiers & Qt.ControlModifier) mods.push("CTRL");
+                            if (ev.modifiers & Qt.AltModifier) mods.push("ALT");
+                            if (ev.modifiers & Qt.ShiftModifier) mods.push("SHIFT");
+                            page.edMods = mods;
+                            page.edKey = name;
+                            page.capturing = false;
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+
+                Text {
+                    text: qsTr("Does")
+                    color: Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tLabel
+                }
+                SetChoice {
+                    segmentLimit: 0
+                    options: [
+                        { value: "exec", label: qsTr("Run a command or app") },
+                        { value: "workspace", label: qsTr("Go to workspace") },
+                        { value: "movetoworkspace", label: qsTr("Move window to workspace") },
+                        { value: "killactive", label: qsTr("Close window") },
+                        { value: "togglefloating", label: qsTr("Float or tile window") },
+                        { value: "fullscreen", label: qsTr("Fullscreen") }
+                    ]
+                    value: page.edAction
+                    tone: page.tone
+                    onChosen: function (v) { page.edAction = v; }
+                }
+
+                Text {
+                    visible: page.edAction === "exec" || page.edAction === "workspace"
+                             || page.edAction === "movetoworkspace"
+                    text: page.edAction === "exec" ? qsTr("Command") : qsTr("Workspace")
+                    color: Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tLabel
+                }
+                SetField {
+                    visible: page.edAction === "exec" || page.edAction === "workspace"
+                             || page.edAction === "movetoworkspace"
+                    placeholder: page.edAction === "exec" ? qsTr("e.g. firefox, or qs ipc call nyxus notes")
+                                                          : qsTr("e.g. 3")
+                    text: page.edArg
+                    onEdited: function (t) { page.edArg = t; }
+                }
+
+                Text {
+                    text: qsTr("Name")
+                    color: Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tLabel
+                }
+                SetField {
+                    placeholder: qsTr("Optional — shown in this list, e.g. Open Firefox")
+                    text: page.edLabel
+                    maximumLength: 60
+                    onEdited: function (t) { page.edLabel = t; }
+                }
+
+                Text {
+                    Layout.columnSpan: 2
+                    Layout.fillWidth: true
+                    visible: page.edConflict !== "" || page.edProblem !== ""
+                    text: page.edConflict !== "" ? qsTr("Conflict: ") + page.edConflict : page.edProblem
+                    color: page.edConflict !== "" ? Theme.warn : Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tLabel
+                    wrapMode: Text.WordWrap
+                }
+                Text {
+                    Layout.columnSpan: 2
+                    visible: page.edConflict === "" && page.edProblem === ""
+                    text: qsTr("%1  →  %2").arg(page.chordText(page.edMods, page.edKey))
+                                            .arg(page.actionText(page.edAction, page.edArg.trim()))
+                    color: Theme.tokenAccentInteractive
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tLabel
+                }
+
+                RowLayout {
+                    Layout.columnSpan: 2
+                    spacing: Theme.s4
+                    SetButton {
+                        text: qsTr("Save")
+                        primary: true
+                        tone: page.tone
+                        enabled: page.edProblem === "" && page.edConflict === ""
+                        busy: saveProc.running
+                        busyText: qsTr("Saving…")
+                        onClicked: page.commitEdit()
+                    }
+                    SetButton {
+                        text: qsTr("Cancel")
+                        tone: page.tone
+                        enabled: !saveProc.running
+                        onClicked: { page.editing = false; page.capturing = false; }
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+            }
+        }
+    }
+
+    // ══ FIND ═══════════════════════════════════════════════════════════
+    SetCard {
+        heading: qsTr("Find a key")
+        tone: page.tone
+        SetRow {
+            glyph: ""
+            title: qsTr("Search")
+            sub: page.query === "" ? qsTr("By key, by what it does, or by group")
+                                   : qsTr("%1 of %2 shown").arg(page.shown.length).arg(page.binds.length)
+            SetField {
+                Layout.preferredWidth: 300
+                implicitWidth: 300
+                placeholder: qsTr("Search Super, screenshot, workspace…")
+                onEdited: function (t) { page.query = t; }
+            }
+        }
+    }
+
+    SetCard {
+        visible: page.conflicts.length > 0
+        heading: qsTr("Conflicts")
+        tone: page.tone
+        note: qsTr("Two binds hold the same chord. Hyprland runs both on 0.56; this page shows the collision instead of pretending one wins.")
+
+        Repeater {
+            model: page.conflicts
+            delegate: SetRow {
+                required property var modelData
+                glyph: ""
+                title: modelData.chord
+                sub: modelData.rows.join(" · ")
+                valueText: qsTr("conflict")
+            }
+        }
+    }
+
+    // ══ EVERY BIND, GROUPED ════════════════════════════════════════════
+    Repeater {
+        model: page.groups
+        delegate: SetCard {
+            id: grp
+            required property var modelData
+            heading: page.groupTitle(modelData.name) + "  ·  " + modelData.rows.length
+            tone: page.tone
+
+            Repeater {
+                model: grp.modelData.rows
+                delegate: SetRow {
+                    required property var modelData
+                    title: modelData.description !== "" ? modelData.description : modelData.action
+                    sub: {
+                        var bits = [];
+                        if (modelData.description !== "" && modelData.action !== modelData.description)
+                            bits.push(modelData.action);
+                        if (modelData.locked) bits.push(qsTr("works on the lock screen"));
+                        if (modelData.repeat) bits.push(qsTr("repeats while held"));
+                        if (modelData.release) bits.push(qsTr("on release"));
+                        return bits.join(" · ");
+                    }
+                    valueText: modelData.chord
+                }
+            }
+        }
+    }
+
+    SetCard {
+        visible: page.probed && page.shown.length === 0
+        tone: page.tone
+        SetRow {
+            title: qsTr("No matches")
+            sub: qsTr("Nothing matches that search")
+        }
+    }
+
+    SetCard {
+        tone: page.tone
+        SetRow {
+            title: qsTr("Keyboard")
+            sub: qsTr("Layout and repeat")
+            navigates: true
+            onActivated: Bus.openSettings("keyboard")
+        }
+    }
+}

@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# nyxus-bake-watch — put a remote ISO bake on the release board.
+#
+# The bake runs on the MSI as a systemd unit so it survives an ssh drop.
+# That is good for the bake and bad for watching it, because nothing on
+# this machine knows it is happening. This polls the unit and feeds the
+# board, so the television shows the bake instead of a stale task.
+#
+#   nyxus-bake-watch              follow until the unit stops
+#   nyxus-bake-watch --once       print one status line and exit
+#   nyxus-bake-watch --stop       stop a follower started earlier
+#
+# It reports what the log actually says. When it cannot reach the host it
+# says so on the board rather than leaving the last good status up, which
+# would read as progress that is not happening.
+set -uo pipefail
+
+HOST="${NYXUS_BAKE_HOST:-msi}"
+UNIT="${NYXUS_BAKE_UNIT:-nyxus-bake}"
+LOG="${NYXUS_BAKE_LOG:-${HOME}/nyxus-build/bake.log}"
+INTERVAL="${NYXUS_BAKE_INTERVAL:-10}"
+PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/nyxus-bake-watch.pid"
+# Only the follower claims the pidfile. --once used to write it and then
+# delete it on exit, which quietly erased a running follower's claim and
+# left --stop with nothing to find — a follower that could not be stopped
+# by its own stop flag.
+OWNS_PIDFILE=0
+SAY="$(command -v nyxus-board-say || true)"
+
+say() { [[ -n "$SAY" ]] && "$SAY" "$@" >/dev/null 2>&1; }
+
+# Reuse one ssh connection. A poll every 10s that pays full handshake
+# cost each time is a lot of noise on the remote host for no reason.
+SSHCTL="${XDG_RUNTIME_DIR:-/tmp}/nyxus-bake-watch.ssh"
+SSH=(ssh -o ControlMaster=auto -o "ControlPath=${SSHCTL}" -o ControlPersist=60
+     -o ConnectTimeout=8 -o BatchMode=yes)
+
+case "${1:-}" in
+  --stop)
+      if [[ -f "$PIDFILE" ]] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+          kill "$(cat "$PIDFILE")" 2>/dev/null
+          echo "bake-watch: stopped"
+      else
+          echo "bake-watch: nothing running"
+      fi
+      rm -f "$PIDFILE"
+      exit 0
+      ;;
+esac
+
+cleanup() { (( OWNS_PIDFILE )) && rm -f "$PIDFILE"; "${SSH[@]}" -O exit "$HOST" 2>/dev/null; }
+# A bare `trap cleanup EXIT INT TERM` runs the handler on a signal and
+# then carries on with the loop, which is how the boards became
+# unkillable. Signals get a handler that actually exits.
+on_signal() { cleanup; exit 0; }
+trap cleanup EXIT
+trap on_signal INT TERM HUP
+
+# Pull state in one round trip. The headline is searched across the whole
+# log, not just the tail: during package retrieval thousands of pacman
+# lines scroll past and a tail-only search finds no build-iso line at all,
+# which made the board report "starting up" through the entire download.
+probe() {
+    "${SSH[@]}" "$HOST" "
+        systemctl is-active ${UNIT} 2>/dev/null || true
+        echo '::F::'
+        grep -anE '^build-iso: ' '${LOG}' 2>/dev/null | tail -1
+        echo '::F::'
+        grep -anE '^\[mkarchiso\] INFO: ' '${LOG}' 2>/dev/null | tail -1
+        echo '::F::'
+        tail -c 8000 '${LOG}' 2>/dev/null | tr '\r' '\n' | grep -avE '^[[:space:]]*\$' | tail -1
+        echo '::F::'
+        wc -l < '${LOG}' 2>/dev/null
+    " 2>/dev/null
+}
+
+field() { printf '%s' "$1" | awk -v n="$2" 'BEGIN{RS="::F::\n"} NR==n' | tr -d '\r' | head -1; }
+
+render() {
+    local raw="$1" state stage_raw info_raw last count head_line
+    local stage stage_n info info_n
+    state="$(field "$raw" 1 | tr -d '[:space:]')"
+    stage_raw="$(field "$raw" 2)"
+    info_raw="$(field "$raw" 3)"
+    last="$(field "$raw" 4)"
+    count="$(field "$raw" 5 | tr -d '[:space:]')"
+
+    # Both greps carry their line number so the headline can be whichever
+    # narration came last. build-iso prints its banner lines early and then
+    # hands off to mkarchiso for the long stretch, so preferring build-iso
+    # unconditionally pinned a stale headline ("will not upload to GitHub")
+    # over an hour of package installation.
+    stage_n="${stage_raw%%:*}"; stage="${stage_raw#*:}"; stage="${stage#build-iso: }"
+    info_n="${info_raw%%:*}";  info="${info_raw#*:}";  info="${info#\[mkarchiso\] INFO: }"
+    [[ "$stage_n" =~ ^[0-9]+$ ]] || stage_n=0
+    [[ "$info_n"  =~ ^[0-9]+$ ]] || info_n=0
+    [[ "$stage_n" == 0 ]] && stage=""
+    [[ "$info_n"  == 0 ]] && info=""
+
+    if (( info_n > stage_n )) && [[ -n "$info" ]]; then
+        head_line="$info"
+    else
+        head_line="${stage:-starting up}"
+    fi
+
+    local lines=()
+    [[ -n "$info" && "$info" != "$head_line" ]] && lines+=("${info:0:90}")
+    [[ -n "$last" && "$last" != "$info" ]] && lines+=("${last:0:90}")
+    lines+=("${count:-0} log lines · unit ${UNIT} on ${HOST}: ${state:-unknown}")
+
+    case "$state" in
+      active)
+          say task "Baking ISO — ${head_line}" "${lines[@]}"
+          printf 'bake: active — %s | %s\n' "$head_line" "$last"
+          return 0 ;;
+      inactive)
+          # Ask systemd how it ended rather than guessing from the log.
+          local res
+          res="$("${SSH[@]}" "$HOST" "systemctl show -p Result --value ${UNIT} 2>/dev/null" 2>/dev/null | tr -d '[:space:]')"
+          if [[ "$res" == "success" ]]; then
+              say done "ISO bake finished" "$head_line" "${count:-0} log lines"
+              printf 'bake: finished — %s\n' "$head_line"
+          else
+              say fail "ISO bake stopped (${res:-unknown})" "$head_line" "${last:0:90}"
+              printf 'bake: stopped (%s) — %s\n' "${res:-unknown}" "$head_line"
+          fi
+          return 1 ;;
+      failed)
+          say fail "ISO bake FAILED" "$head_line" "${last:0:90}"
+          printf 'bake: FAILED — %s | %s\n' "$head_line" "$last"
+          return 1 ;;
+      "")
+          say fail "Lost contact with ${HOST}" "cannot read unit ${UNIT}" \
+              "the bake may still be running — this is a reporting failure"
+          printf 'bake: unreachable\n'
+          return 0 ;;
+      *)
+          say task "Baking ISO — ${state}" "${lines[@]}"
+          printf 'bake: %s — %s\n' "$state" "$head_line"
+          return 0 ;;
+    esac
+}
+
+if [[ "${1:-}" == "--once" ]]; then
+    render "$(probe)"
+    exit $?
+fi
+
+OWNS_PIDFILE=1
+echo $$ > "$PIDFILE"
+
+while :; do
+    render "$(probe)" || break
+    sleep "$INTERVAL"
+done

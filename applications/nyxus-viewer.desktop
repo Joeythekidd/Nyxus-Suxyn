@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Viewer
+GenericName=Image Viewer
+Comment=Look at pictures — glass Viewer, same look as the widgets
+Exec=nyxus-viewer %f
+TryExec=nyxus-viewer
+Icon=nyxus-viewer
+Terminal=false
+Categories=Graphics;Viewer;
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;image/avif;image/svg+xml;image/x-icon;
+Keywords=NYXUS;NYX;Viewer;image;photo;picture;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=viewer

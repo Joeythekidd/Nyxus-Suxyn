@@ -1,0 +1,27 @@
+# Nyxus Suxyn · user-unit preset (systemd.preset(5))
+#
+# The generic nyxus-* user units every account should get. build-iso.sh
+# enables exactly this list with `systemctl --global enable` at bake time
+# (preset files alone are only applied when someone runs
+# `systemctl --user preset-all`), and this file keeps `preset` agreeing with
+# that, so a user who resets their units lands on the same set.
+#
+# Not here, on purpose:
+#   nyxus-trash-empty.timer   empties Trash weekly: opt-in from Settings only
+#   nyxus-tape-resume, nyxus-window-cover, nyxus-ws-wallpaperd,
+#   nyxus-portal-filechooser  optional features, enabled from their own pages
+#   nyxus-hemera-*.service, nyxus-sentry.service, nyxus-trust-watch.service,
+#   nyxus-update-check.service, nyxus-quiet-hours.service
+#                             started by their timers
+enable nyxus-update-check.timer
+enable nyxus-usb-watch.service
+enable nyxus-sentry.timer
+enable nyxus-crashd.service
+enable nyxus-trust-watch.timer
+enable nyxus-trash-tidy.timer
+enable nyxus-quiet-hours.timer
+enable nyxus-portal-watch.service
+enable nyxus-kanshi.service
+enable nyxus-selfcheck-notify.service
+enable nyxus-hemera-defs.timer
+enable nyxus-hemera-scan.timer

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# The Quickshell greeter itself. Exits non-zero on any failure so the wrapper
+# above it can fall through to ReGreet.
+#
+# NYXUS_GREET_USER used to default to a hardcoded literal: the original
+# author's own account. That meant the greeter on a stranger's machine offered
+# a name that did not exist there. greetd runs us as its own unprivileged user,
+# so $USER describes the greeter and is no help; nyxus-greet-users reads the
+# account database and login history instead. Empty output is legitimate on a
+# fresh ISO with no user yet, and leaves the name field blank to be typed.
+if [ -z "${NYXUS_GREET_USER:-}" ]; then
+    for _exe in /usr/local/bin/nyxus-greet-users "$(dirname "$0")/nyxus-greet-users" \
+                "$(command -v nyxus-greet-users 2>/dev/null)"; do
+        [ -n "$_exe" ] && [ -x "$_exe" ] || continue
+        NYXUS_GREET_USERS=$("$_exe" 2>/dev/null)
+        break
+    done
+    if [ -z "${NYXUS_GREET_USERS:-}" ]; then
+        # Resolver not installed: plain scan of the account database. Loses the
+        # most-recent-login ordering, still beats offering no name at all.
+        NYXUS_GREET_USERS=$(getent passwd 2>/dev/null | awk -F: '
+            $3 >= 1000 && $3 < 60000 &&
+            $7 !~ /\/(nologin|false|sync)$/ && $7 != "" &&
+            $1 != "greeter" && $1 != "greetd" && $1 != "nobody" { print $3 ":" $1 }' \
+            | sort -t: -k1,1n | cut -d: -f2)
+    fi
+    NYXUS_GREET_USER=$(printf '%s\n' "${NYXUS_GREET_USERS:-}" | head -n1)
+fi
+export NYXUS_GREET_USER
+export NYXUS_GREET_USERS="${NYXUS_GREET_USERS:-}"
+export NYXUS_GREET_AUTH=/usr/local/libexec/nyxus-greet-auth
+export QT_LOGGING_RULES='qt.qpa.*=false'
+exec qs -p /usr/share/nyxus-greeter/shell.qml

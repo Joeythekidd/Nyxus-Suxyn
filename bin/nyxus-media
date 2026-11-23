@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# ════════════════════════════════════════════════════════════════════
+# nyxus-media — open Media: the standalone player, not the old one
+#
+# WHY THIS WAS REWRITTEN (2026-09-17)
+#   This script used to call `qs ipc call media engage`, which raises the
+#   QML Media app living inside the shell. That app is backed by
+#   media-io.py -- the Python layer that takes ~30 seconds to walk the
+#   library. The real player is engine/: a C++ media engine (TagLib +
+#   SQLite, 2.1s across 2,371 files) with its own UI, including the
+#   equaliser page. Opening Media got you the old one, every time.
+#
+#   The launcher was not the only thing pointing at the past. The desktop
+#   entry hardcoded Exec=/usr/local/bin/nyxus-media, so the menu bypassed
+#   $PATH entirely and ran a copy from nine days earlier no matter what
+#   was installed in ~/.local/bin. Absolute paths to a second copy of a
+#   program are how a fix stops applying without anyone being told.
+#
+# SO THIS RESOLVES, IT DOES NOT DUPLICATE
+#   There is deliberately no installed copy of the binary. It is run from
+#   the build tree, which is the only place it is ever rebuilt. A second
+#   copy under ~/.local/bin would be correct exactly once and then rot,
+#   which is the defect this rewrite exists to end.
+#
+#   It also refuses to fall back. If the player is missing or stale, that
+#   is said out loud. Silently opening the older app instead is what hid
+#   this for a day.
+#
+#   nyxus-media            open the player
+#   nyxus-media --shell    open the old in-shell QML app on purpose
+#
+# © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
+# ════════════════════════════════════════════════════════════════════
+set -uo pipefail
+
+REPO="${NYXUS_REPO:-${HOME}/Nyxus-Suxyn}"
+APP="${NYXUS_MEDIA_APP:-${REPO}/engine/build/nyxus-media-app}"
+SRC="${REPO}/engine"
+
+# The old in-shell app, kept reachable but no longer the default. The bar's
+# music popup is a different component again (MediaCrest.qml) and is not
+# affected by any of this.
+if [[ "${1:-}" == "--shell" ]]; then
+    command -v qs >/dev/null 2>&1 || { echo "nyxus-media: the shell (qs) is not running." >&2; exit 2; }
+    out="$(qs ipc call media engage 2>&1)" || true
+    if [[ "${out}" == *"Target not found."* ]]; then
+        echo "nyxus-media: the shell is running but has no 'media' target." >&2
+        printf '%s\n' "${out}" >&2
+        exit 2
+    fi
+    printf '%s\n' "${out}"
+    exit 0
+fi
+
+# An installed system is not a development checkout: there is no engine/
+# tree and no build of the C++ player, because the image does not ship one.
+# The "refuse to fall back" rule below is about a developer's stale build.
+# For a user with no checkout at all it meant the Media pin, the Start tile
+# and the default music app opened nothing (VM install test, 2026-11-20).
+# With no source tree there is nothing stale to hide, so open the in-shell
+# Media app, which is the one the image ships.
+if [[ ! -x "${APP}" && ! -d "${SRC}" ]]; then
+    exec "$0" --shell
+fi
+if [[ ! -x "${APP}" ]]; then
+    cat >&2 <<EOF
+nyxus-media: the media player is not built.
+
+Looked for: ${APP}
+
+Build it with:
+  cmake -S ${SRC} -B ${SRC}/build
+  cmake --build ${SRC}/build
+
+Refusing to open the old in-shell app instead -- that substitution is
+why this looked fine for a day while being wrong. If you actually want
+it, ask for it: nyxus-media --shell
+EOF
+    exit 127
+fi
+
+# A binary older than its own sources is the same lie in a smaller form, so
+# say it and carry on rather than pretending the build is current.
+if [[ -d "${SRC}" ]]; then
+    newest="$(find "${SRC}/src" "${SRC}/standalone" "${SRC}/CMakeLists.txt" \
+                -newer "${APP}" -print -quit 2>/dev/null)"
+    if [[ -n "${newest}" ]]; then
+        echo "nyxus-media: warning -- ${newest} is newer than the built player." >&2
+        echo "nyxus-media: rebuild with  cmake --build ${SRC}/build" >&2
+    fi
+fi
+
+# Wayland + this NVIDIA/Qt stack SIGSEGVs (coredump). XWayland is stable.
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
+exec "${APP}" "$@"

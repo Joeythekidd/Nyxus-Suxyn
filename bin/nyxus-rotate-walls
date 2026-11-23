@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# ============================================================
+#  NYXUS — wallpaper rotator
+#  Rotates the CURATED ALIEN THEME ONLY wall set
+#  (see ~/.config/nyxus/wall-rotation.list) across three surfaces:
+#
+#    nyxus-rotate-walls desktop   set a random curated wall as the desktop bg
+#    nyxus-rotate-walls lock      stage a random curated wall for hyprlock
+#    nyxus-rotate-walls print     print a random curated wall path (for hooks)
+#    nyxus-rotate-walls daemon    desktop loop (started from hyprland exec-once)
+#
+#  The login screen rotates separately (nyxus-greeter, runs as the greeter
+#  user). Everything degrades quietly: an empty/missing list falls back to a
+#  built-in curated set, and a missing file is skipped.
+#  © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
+# ============================================================
+set -u
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+
+LIST="${NYXUS_WALL_LIST:-${CONFIG_HOME}/nyxus/wall-rotation.list}"
+# rotation/ dropped 2026-08-08 with the urban-alien set it searched for.
+WALLDIRS=("${CONFIG_HOME}/hypr/walls" "/usr/share/backgrounds/nyxus")
+CACHE="${CACHE_HOME}/nyxus"
+LOCK_WALL="${CACHE}/lock-wall.png"
+INTERVAL="${NYXUS_WALL_INTERVAL:-1200}"   # desktop daemon: rotate every 20 min
+
+# Built-in fallback set (used only if the list file is missing/empty).
+#
+# The comment that stood here warned that "a fallback naming a deleted file
+# silently costs you a rotation slot" -- and then the list did exactly that.
+# FOUR of its seven entries named files that do not exist anywhere in the
+# build: nyxus-rot-saucer-alley, nyxus-rot-subway-cosmos, nyxus-hacker-mode-a
+# and nyxus-hacker-mode-b. So whenever this fallback was reached the rotation
+# was silently running on three images out of a declared seven.
+#
+# It was also a generation behind. This build's wallpaper set is declared in
+# theme/wall-rotation.list, and none of the old entries were in it. The
+# fallback now mirrors that list (the WIP-620/WIP-647 curated 15), so the
+# no-config path and the configured path show the same build.
+#
+# RULE for whoever edits this next: every name here must exist as a .png in
+# /usr/share/backgrounds/nyxus. verify-profile gate 13uc asserts exactly that
+# for configured wallpapers -- do not add a name it cannot find.
+FALLBACK=(suxyn-planetfall suxyn-starfield suxyn-starlight-galaxy suxyn-concrete-rose suxyn-twin-moons suxyn-tatra-nocturne suxyn-urban-astronaut suxyn-liquid-horizon suxyn-voyage-galaxy suxyn-voyage-starfield suxyn-voyage-rings suxyn-ember-reach suxyn-glacier-tide suxyn-violet-rapture suxyn-confluence)
+
+resolve() {  # slug -> first existing file path
+  local slug="$1" d ext
+  for d in "${WALLDIRS[@]}"; do
+    for ext in png jpg jpeg svg; do
+      [ -f "${d}/${slug}.${ext}" ] && { printf '%s\n' "${d}/${slug}.${ext}"; return 0; }
+    done
+  done
+  return 1
+}
+
+pool() {  # print resolved wall paths, one per line
+  local slugs=() line slug p
+  if [ -r "${LIST}" ]; then
+    while IFS= read -r line; do
+      line="${line%%#*}"                       # strip comments
+      slug="$(printf '%s' "${line}" | awk '{print $1}')"
+      [ -n "${slug}" ] && slugs+=("${slug}")
+    done < "${LIST}"
+  fi
+  [ "${#slugs[@]}" -eq 0 ] && slugs=("${FALLBACK[@]}")
+  for slug in "${slugs[@]}"; do
+    p="$(resolve "${slug}")" && printf '%s\n' "${p}"
+  done
+}
+
+pick() {  # one random resolved wall
+  local all; all="$(pool)"
+  [ -z "${all}" ] && return 1
+  printf '%s\n' "${all}" | shuf -n1 2>/dev/null || printf '%s\n' "${all}" | head -n1
+}
+
+case "${1:-print}" in
+  desktop)
+    w="$(pick)" || { echo "nyxus-rotate-walls: no curated wall resolved" >&2; exit 0; }
+    if command -v nyxus-set-wallpaper >/dev/null 2>&1; then
+      exec nyxus-set-wallpaper "${w}"
+    else
+      pkill -x swaybg 2>/dev/null || true
+      exec swaybg -i "${w}" -m fill -c "#000000"
+    fi
+    ;;
+  lock)
+    mkdir -p "${CACHE}"
+    if w="$(pick)"; then cp -f "${w}" "${LOCK_WALL}" 2>/dev/null || true; fi
+    # guarantee the file exists so hyprlock never hits a missing path
+    if [ ! -f "${LOCK_WALL}" ]; then
+      d="$(resolve nyxus-login-wall)" && cp -f "${d}" "${LOCK_WALL}" 2>/dev/null || true
+    fi
+    ;;
+  print)
+    pick || exit 1
+    ;;
+  daemon)
+    # rotate the desktop wall on a loop; safe to run once (exec-once).
+    while :; do "$0" desktop >/dev/null 2>&1 || true; sleep "${INTERVAL}"; done
+    ;;
+  *)
+    echo "usage: $(basename "$0") desktop|lock|print|daemon" >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# NYXUS SAGE — GUI launcher
+_g="$(dirname "$(readlink -f "$0")")/nyxus-app-guard.sh"
+# shellcheck source=/dev/null
+[ -r "$_g" ] && . "$_g" || nyxus_require_app() { :; }
+SAGE_HOME="${NYXUS_SAGE_HOME:-/opt/nyxus-sage}"
+nyxus_require_app "${SAGE_HOME}/sage/main.py" "NYXUS Sage"
+export PYTHONPATH="${SAGE_HOME}:${PYTHONPATH:-}"
+export GTK_THEME="${GTK_THEME:-adw-gtk3-dark}"
+if [[ -z "${NYXUS_DEBUG:-}" ]]; then
+  exec python3 -m sage.main "$@" 2> >(grep -vE "Theme parser error|gtk-dark\.css|adwaita.*does not exist" >&2)
+else
+  exec python3 -m sage.main "$@"
+fi

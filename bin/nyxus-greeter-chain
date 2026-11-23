@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# greetd runs THIS. It tries the Quickshell greeter and falls through to the
+# greeter that was working before if anything at all goes wrong.
+#
+# Order matters and is deliberate: Quickshell is the target; ReGreet is the first
+# fallback because it is what he has been using and is known good on this machine;
+# tuigreet and agreety come after it because a text login is still a login. The
+# last line can only be reached if all four are broken, which would be a far
+# larger problem than this change.
+LOG=/var/log/nyxus-greeter-chain.log
+
+log() {
+  echo "$(date -Is) $*" >>"$LOG" 2>&1 || true
+}
+
+run_greeter() {
+  local name="$1"
+  local next="$2"
+  shift 2
+
+  log "starting ${name} greeter"
+  if : >>"$LOG" 2>/dev/null; then
+    "$@" >>"$LOG" 2>&1
+  else
+    "$@"
+  fi
+  local rc=$?
+  if [ "$rc" -eq 0 ]; then
+    exit 0
+  fi
+
+  log "${name} greeter FAILED (rc=${rc}) — falling back to ${next}"
+}
+
+# Release checklist 17/18, 2026-09-16: the wrapper used to `exec` ReGreet after
+# Quickshell, so tuigreet/agreety were unreachable here; its failure log also
+# read `$?` after `fi`, which proves only the if-statement status. Keep each
+# greeter's rc before any logging command can overwrite it.
+SESSIONS=/usr/share/wayland-sessions:/usr/share/xsessions
+CMD=nyxus-session-start
+
+run_greeter quickshell regreet /usr/local/bin/nyxus-greeter-qs
+run_greeter regreet tuigreet /usr/local/bin/nyxus-greeter
+run_greeter tuigreet agreety tuigreet --time --remember --remember-session \
+  --sessions "$SESSIONS" --cmd "$CMD"
+run_greeter agreety "nothing; all four greeters failed" agreety --cmd "$CMD"
+
+log "FATAL: quickshell, regreet, tuigreet, and agreety all failed"
+exit 1

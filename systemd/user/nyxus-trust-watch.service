@@ -1,0 +1,18 @@
+[Unit]
+Description=Weekly Nyxus trust notices (firewall / doctor / Hemera vault)
+Documentation=file:///usr/local/bin/nyxus-trust-watch
+# TRK-3160. Not a realtime daemon. Hemera's own scan timer is Sunday 03:00;
+# this is later so a finding can already have been toasted once.
+After=graphical-session.target
+ConditionPathExists=!%h/.config/nyxus/trust-watch.disabled
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nyxus-trust-watch
+TimeoutStartSec=120
+Nice=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=timers.target

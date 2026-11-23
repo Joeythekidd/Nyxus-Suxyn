@@ -1,0 +1,15 @@
+NAME="Nyxus Suxyn"
+PRETTY_NAME="Nyxus Suxyn"
+ID=nyxus
+ID_LIKE=arch
+BUILD_ID=@GIT_COMMIT@
+ANSI_COLOR="38;5;51"
+HOME_URL="https://github.com/Joeythekidd/Nyxus-Suxyn"
+DOCUMENTATION_URL="https://Joeythekidd.github.io/Nyxus-Suxyn/"
+SUPPORT_URL="https://github.com/Joeythekidd/Nyxus-Suxyn"
+BUG_REPORT_URL="https://github.com/Joeythekidd/Nyxus-Suxyn/issues"
+LOGO=nyxus
+VARIANT="Suxyn Live ISO"
+VARIANT_ID=suxyn-live
+IMAGE_ID=nyxus-suxyn
+IMAGE_VERSION=@ISO_DATE@

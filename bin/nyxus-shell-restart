@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# nyxus-shell-restart — restart the live Quickshell ONLY while the session is unlocked.
+#
+# WHY (msi-lock-regress, 2026-11-21): on 2026-11-20 the MSI's qs was SIGTERM'd
+# at 19:14:16 to pick up a Launcher.qml change. That qs had held the Nyxus lock
+# (WlSessionLock, secure) since 08:56:47 — the loginctl verification lock that
+# nobody had unlocked. Killing a session-lock client while it holds the lock
+# leaves Hyprland locked with NO client, by protocol design. The fresh qs
+# cannot inherit that lock (PersistentProperties survive reloads, not
+# processes). Ten idle minutes later its Screensaver idle lock ran
+# nyxus-lock-guard, which correctly saw "locked, no client alive" and started
+# hyprlock over the dead lock. Quickshell was not at fault; the restart was.
+#
+# This is the one way to restart the shell. It refuses unless ALL of:
+#   · the REAL session's Hyprland (taken from the running qs's own
+#     environment, never "newest instance" or --instance 0, which can be a
+#     nested test compositor) answers `locked` with exactly "false";
+#   · the shell's lock IPC answers `state` with exactly "open";
+#   · no hyprlock is running on the session's WAYLAND_DISPLAY.
+# Anything unknown counts as locked. Checks are repeated right before the kill.
+#
+#   nyxus-shell-restart          check, then SIGTERM qs (the supervisor respawns it)
+#   nyxus-shell-restart --check  check only; exit 0 = safe to restart, 1 = not
+set -uo pipefail
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export LANG="${LANG:-C.UTF-8}" LC_ALL="${LC_ALL:-C.UTF-8}"   # without a UTF-8 locale qs prints a warning into its stdout answer
+QS_CONFIG="${NYXUS_QS_CONFIG:-$HOME/.config/quickshell/shell.qml}"
+HYPRCTL=/usr/bin/hyprctl   # the system client; ~/.local/bin may hold a pinned 0.56.2 wrapper
+
+say() { printf 'nyxus-shell-restart: %s\n' "$*" >&2; }
+
+# Alienware: the supervisor is started from ~/.local/bin by hyprland.conf's exec-once
+# (the MSI runs the /usr/local/bin copy), so match either location.
+sup_pid() { pgrep -f '^bash (/usr/local/bin|/usr/bin|/home/[^/ ]+/\.local/bin)/nyxus-shell-supervisor' | head -1; }
+live_qs_pid() {
+  local s p; s="$(sup_pid)"; [[ -n "$s" ]] || return 1
+  for p in $(pgrep -x qs); do
+    [[ "$(ps -o ppid= -p "$p" | tr -d ' ')" == "$s" ]] && { echo "$p"; return 0; }
+  done
+  return 1
+}
+envof() { tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | sed -n "s/^$2=//p" | head -1; }
+
+safe_now() {   # prints a reason and returns 1 when NOT safe
+  local qp his wl hl st p e
+  qp="$(live_qs_pid)" || { echo "no live qs under the supervisor"; return 1; }
+  his="$(envof "$qp" HYPRLAND_INSTANCE_SIGNATURE)"
+  wl="$(envof "$qp" WAYLAND_DISPLAY)"
+  [[ -n "$his" && -n "$wl" ]] || { echo "cannot read the live qs environment"; return 1; }
+  hl="$(HYPRLAND_INSTANCE_SIGNATURE="$his" timeout 3 "$HYPRCTL" locked 2>/dev/null)"
+  [[ "$hl" == "false" ]] || { echo "Hyprland ($his) says locked='${hl:-no answer}'"; return 1; }
+  st="$(WAYLAND_DISPLAY="$wl" timeout 5 qs -p "$QS_CONFIG" ipc call lock state 2>/dev/null | tail -n1)"
+  [[ "$st" == "open" ]] || { echo "shell lock state='${st:-no answer}'"; return 1; }
+  for p in $(pgrep -x hyprlock); do
+    e="$(envof "$p" WAYLAND_DISPLAY)"
+    [[ -z "$e" || "$e" == "$wl" ]] && { echo "hyprlock $p is running on $wl"; return 1; }
+  done
+  echo "unlocked (hyprctl locked=false, shell state=open, no hyprlock) qs=$qp his=$his"
+  return 0
+}
+
+r="$(safe_now)"; ok=$?
+if (( ok != 0 )); then
+  say "NOT restarting — ${r}. Restart the shell only while the session is unlocked."
+  exit 1
+fi
+say "$r"
+[[ "${1:-}" == "--check" ]] && exit 0
+
+old="$(live_qs_pid)"
+# Re-check immediately before the kill: an idle lock could have fired meanwhile.
+r="$(safe_now)" || { say "NOT restarting — ${r} (changed during the check)"; exit 1; }
+kill -TERM "$old" || { say "kill failed"; exit 1; }
+say "sent SIGTERM to qs $old; waiting for the supervisor to respawn it"
+new=""
+for _ in $(seq 1 100); do
+  sleep 0.2
+  new="$(live_qs_pid)" && [[ "$new" != "$old" ]] && break
+  new=""
+done
+[[ -n "$new" ]] || { say "no new qs after 20 s — check ~/.cache/nyxus/shell.log"; exit 1; }
+wl="$(envof "$new" WAYLAND_DISPLAY)"
+for _ in $(seq 1 60); do
+  [[ "$(WAYLAND_DISPLAY="$wl" timeout 3 qs -p "$QS_CONFIG" ipc call lock ready 2>/dev/null | tail -n1)" == "ready" ]] \
+    && { say "new qs $new is up and its lock answers ready"; exit 0; }
+  sleep 0.5
+done
+say "new qs $new started but the lock IPC did not answer ready in 30 s (guard will fall back to hyprlock)"
+exit 1

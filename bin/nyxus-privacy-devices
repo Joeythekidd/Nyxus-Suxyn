@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""Nyxus camera/microphone privacy status and honest mute helper.
+
+Release item 60, 2026-09-17: a privacy control that only mutes PipeWire is not
+allowed to call itself a block. This helper therefore separates three facts:
+
+  * in-use indicators, read from PipeWire/PulseAudio and /proc fd owners;
+  * the convenience microphone mute, which applications may be able to undo;
+  * the real block state, currently unavailable until a privileged backend
+    owns device ACL/sysfs/WirePlumber policy. The UI must say that plainly.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+def have(cmd: str) -> bool:
+    path = os.environ.get("PATH", "")
+    return any(os.access(Path(p) / cmd, os.X_OK) for p in path.split(os.pathsep) if p)
+
+
+def sh(cmd: list[str], timeout: int = 5) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(cmd, text=True, capture_output=True, timeout=timeout)
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(cmd, 127, "", f"{cmd[0]}: not found")
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", f"{cmd[0]}: timed out")
+
+
+def unique_rows(rows: list[dict]) -> list[dict]:
+    seen: set[tuple] = set()
+    out: list[dict] = []
+    for row in rows:
+        key = tuple((k, str(row.get(k, ""))) for k in sorted(row))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(row)
+    return out
+
+
+def video_paths() -> list[Path]:
+    root = Path(os.environ.get("NYXUS_PRIVACY_DEV_DIR", "/dev"))
+    return sorted(root.glob("video*"), key=lambda p: p.name)
+
+
+def proc_name(pid_dir: Path) -> str:
+    for name in ("comm", "cmdline"):
+        try:
+            data = (pid_dir / name).read_bytes()
+        except OSError:
+            continue
+        if name == "cmdline":
+            data = data.replace(b"\0", b" ").strip()
+            if data:
+                return Path(data.decode("utf-8", "replace").split()[0]).name
+        else:
+            text = data.decode("utf-8", "replace").strip()
+            if text:
+                return text
+    return pid_dir.name
+
+
+def fd_video_users(devices: list[Path]) -> list[dict]:
+    wanted = {str(p): p.name for p in devices}
+    if not wanted:
+        return []
+    proc = Path(os.environ.get("NYXUS_PRIVACY_PROC_DIR", "/proc"))
+    rows: list[dict] = []
+    for pid_dir in proc.iterdir() if proc.exists() else []:
+        if not pid_dir.name.isdigit():
+            continue
+        fd_dir = pid_dir / "fd"
+        try:
+            fds = list(fd_dir.iterdir())
+        except OSError:
+            continue
+        for fd in fds:
+            try:
+                target = os.readlink(fd)
+            except OSError:
+                continue
+            dev = wanted.get(target)
+            if not dev:
+                continue
+            rows.append({"app": proc_name(pid_dir), "pid": int(pid_dir.name), "device": dev, "source": "proc-fd"})
+    return unique_rows(rows)
+
+
+def read_pw_dump() -> list[dict]:
+    fixture = os.environ.get("NYXUS_PRIVACY_PW_DUMP")
+    if fixture:
+        try:
+            return json.loads(Path(fixture).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return []
+    if not have("pw-dump"):
+        return []
+    r = sh(["pw-dump"], timeout=6)
+    if r.returncode != 0 or not r.stdout.strip():
+        return []
+    try:
+        data = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        return []
+    return data if isinstance(data, list) else []
+
+
+def props_of(obj: dict) -> dict:
+    return ((obj.get("info") or {}).get("props") or {}) if isinstance(obj, dict) else {}
+
+
+def app_label(props: dict, clients: dict[int, str] | None = None) -> str:
+    cid = props.get("client.id")
+    for key in ("application.name", "media.name", "node.description", "node.name", "application.process.binary"):
+        val = props.get(key)
+        if val:
+            return str(val)
+    if clients and cid is not None:
+        try:
+            return clients.get(int(cid), "PipeWire client")
+        except (TypeError, ValueError):
+            pass
+    return "PipeWire client"
+
+
+def pipewire_in_use() -> tuple[list[dict], list[dict]]:
+    objs = read_pw_dump()
+    clients: dict[int, str] = {}
+    nodes: dict[int, dict] = {}
+    camera_sources: set[int] = set()
+    mic_sources: set[int] = set()
+    for obj in objs:
+        props = props_of(obj)
+        oid = obj.get("id")
+        typ = str(obj.get("type") or "")
+        if oid is None:
+            continue
+        try:
+            iid = int(oid)
+        except (TypeError, ValueError):
+            continue
+        if typ.endswith(":Client"):
+            clients[iid] = app_label(props)
+        if typ.endswith(":Node"):
+            nodes[iid] = obj
+            media_class = str(props.get("media.class") or "")
+            node_name = str(props.get("node.name") or "").lower()
+            if media_class == "Video/Source" or "v4l2" in node_name:
+                camera_sources.add(iid)
+            if media_class == "Audio/Source":
+                mic_sources.add(iid)
+
+    camera: list[dict] = []
+    mic: list[dict] = []
+    for iid, obj in nodes.items():
+        props = props_of(obj)
+        media_class = str(props.get("media.class") or "")
+        role = str(props.get("media.role") or "").lower()
+        state = str((obj.get("info") or {}).get("state") or props.get("node.state") or "")
+        label = app_label(props, clients)
+        active = state.lower() in {"running", "active"}
+        if media_class.startswith("Stream/") and "Video" in media_class and (active or role == "camera"):
+            camera.append({"app": label, "pid": props.get("application.process.id", ""), "source": "pipewire"})
+        if media_class.startswith("Stream/") and "Audio" in media_class and "Input" in media_class and active:
+            mic.append({"app": label, "pid": props.get("application.process.id", ""), "source": "pipewire"})
+
+    for obj in objs:
+        typ = str(obj.get("type") or "")
+        if not typ.endswith(":Link"):
+            continue
+        info = obj.get("info") or {}
+        props = props_of(obj)
+        out_id = info.get("output-node-id") or props.get("link.output.node")
+        in_id = info.get("input-node-id") or props.get("link.input.node")
+        try:
+            left, right = int(out_id), int(in_id)
+        except (TypeError, ValueError):
+            continue
+        if left in camera_sources and right in nodes:
+            camera.append({"app": app_label(props_of(nodes[right]), clients), "pid": props_of(nodes[right]).get("application.process.id", ""), "source": "pipewire-link"})
+        if left in mic_sources and right in nodes:
+            mic.append({"app": app_label(props_of(nodes[right]), clients), "pid": props_of(nodes[right]).get("application.process.id", ""), "source": "pipewire-link"})
+    return unique_rows(camera), unique_rows(mic)
+
+
+def pactl_mic_users() -> list[dict]:
+    if not have("pactl"):
+        return []
+    r = sh(["pactl", "-f", "json", "list", "source-outputs"], timeout=5)
+    if r.returncode != 0 or not r.stdout.strip():
+        return []
+    try:
+        data = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        return []
+    rows: list[dict] = []
+    if isinstance(data, list):
+        for item in data:
+            props = item.get("properties") or {}
+            rows.append({
+                "app": str(props.get("application.name") or props.get("application.process.binary") or "PulseAudio client"),
+                "pid": props.get("application.process.id", ""),
+                "source": "pactl-source-output",
+            })
+    return unique_rows(rows)
+
+
+def mic_muted() -> bool | None:
+    if have("wpctl"):
+        r = sh(["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"], timeout=4)
+        if r.returncode == 0:
+            return "[MUTED]" in r.stdout
+    if have("pactl"):
+        r = sh(["pactl", "get-source-mute", "@DEFAULT_SOURCE@"], timeout=4)
+        if r.returncode == 0:
+            t = r.stdout.lower()
+            if "yes" in t:
+                return True
+            if "no" in t:
+                return False
+    return None
+
+
+def block_state(kind: str) -> dict:
+    return {
+        "available": False,
+        "kind": kind,
+        "label": "No enforceable block backend installed",
+        "reason": "PipeWire mute/suspend is reversible by applications in this user session; a real block needs a privileged device-policy backend.",
+    }
+
+
+def status() -> dict:
+    devices = video_paths()
+    pw_camera, pw_mic = pipewire_in_use()
+    mic_users = unique_rows(pw_mic + pactl_mic_users())
+    camera_users = unique_rows(fd_video_users(devices) + pw_camera)
+    return {
+        "camera": {
+            "devices": [str(p) for p in devices],
+            "in_use": camera_users,
+            "active": bool(camera_users),
+            "block": block_state("camera"),
+        },
+        "microphone": {
+            "muted": mic_muted(),
+            "mute_available": have("wpctl") or have("pactl"),
+            "in_use": mic_users,
+            "active": bool(mic_users),
+            "block": block_state("microphone"),
+        },
+        "summary": {
+            "camera_active": bool(camera_users),
+            "microphone_active": bool(mic_users),
+            "real_block_available": False,
+        },
+    }
+
+
+def set_mic_mute(mode: str, dry_run: bool = False) -> int:
+    if mode not in {"on", "off", "toggle"}:
+        print("mode must be on, off or toggle", file=sys.stderr)
+        return 2
+    value = "toggle" if mode == "toggle" else ("1" if mode == "on" else "0")
+    if have("wpctl"):
+        cmd = ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", value]
+    elif have("pactl"):
+        cmd = ["pactl", "set-source-mute", "@DEFAULT_SOURCE@", value]
+    else:
+        print("no PipeWire/PulseAudio mute command found", file=sys.stderr)
+        return 1
+    if dry_run or os.environ.get("NYXUS_PRIVACY_DRY_RUN") == "1":
+        print(json.dumps({"dry_run": True, "command": cmd}))
+        return 0
+    r = sh(cmd, timeout=5)
+    if r.returncode != 0:
+        print((r.stderr or r.stdout or "mute command failed").strip(), file=sys.stderr)
+    return r.returncode
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Nyxus camera/microphone privacy status")
+    sub = ap.add_subparsers(dest="cmd")
+    sp = sub.add_parser("status")
+    sp.add_argument("--json", action="store_true")
+    mp = sub.add_parser("mic-mute")
+    mp.add_argument("mode", choices=("on", "off", "toggle"))
+    mp.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args()
+
+    if args.cmd in (None, "status"):
+        print(json.dumps(status(), indent=2, sort_keys=True))
+        return 0
+    if args.cmd == "mic-mute":
+        return set_mic_mute(args.mode, args.dry_run)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

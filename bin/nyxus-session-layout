@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Save and restore Nyxus workspace layouts through Hyprland IPC.
+
+TRK-4242: this is deliberately a layout helper, not a session freezer. Hyprland
+can tell us windows, workspaces and geometry, and can dispatch launches/moves;
+it cannot serialize browser tabs, editor buffers, game state or in-app document
+contents. The UI says that limit out loud.
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+SAFE_NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
+DEFAULT_NAMES = ("work", "gaming")
+
+
+def config_dir() -> Path:
+    override = os.environ.get("NYXUS_SESSION_LAYOUT_DIR")
+    if override:
+        return Path(override).expanduser()
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg).expanduser() if xdg else Path.home() / ".config"
+    return base / "nyxus" / "session-layouts"
+
+
+def profile_path(name: str) -> Path:
+    if not SAFE_NAME.match(name):
+        raise SystemExit(f"bad profile name: {name!r}")
+    return config_dir() / f"{name}.json"
+
+
+def read_json_file(path: str | None) -> Any:
+    if path:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    raise FileNotFoundError
+
+
+def hypr_json(kind: str, fixture: str | None = None) -> Any:
+    try:
+        return read_json_file(fixture)
+    except FileNotFoundError:
+        pass
+    r = subprocess.run(["hyprctl", kind, "-j"], capture_output=True, text=True, timeout=5)
+    if r.returncode != 0:
+        raise SystemExit((r.stderr or r.stdout or f"hyprctl {kind} failed").strip())
+    return json.loads(r.stdout or "[]")
+
+
+def desktop_execs() -> dict[str, str]:
+    roots = []
+    xdg_home = os.environ.get("XDG_DATA_HOME")
+    roots.append(Path(xdg_home).expanduser() / "applications" if xdg_home else Path.home() / ".local/share/applications")
+    for root in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":"):
+        roots.append(Path(root) / "applications")
+    out: dict[str, str] = {}
+    for root in roots:
+        for path in glob.glob(str(root / "*.desktop")):
+            data: dict[str, str] = {}
+            try:
+                for line in Path(path).read_text(errors="ignore").splitlines():
+                    if "=" in line and not line.startswith("["):
+                        k, v = line.split("=", 1)
+                        data.setdefault(k, v)
+            except OSError:
+                continue
+            if data.get("NoDisplay") == "true" or data.get("Hidden") == "true":
+                continue
+            exe = data.get("Exec", "").strip()
+            if not exe:
+                continue
+            exe = re.sub(r"\s+%[fFuUdDnNickvm]", "", exe).strip()
+            names = {Path(path).stem.lower()}
+            for key in ("StartupWMClass", "Name"):
+                if data.get(key):
+                    names.add(data[key].strip().lower())
+            for name in names:
+                out.setdefault(name, exe)
+    return out
+
+
+def command_for(client: dict[str, Any], execs: dict[str, str]) -> str:
+    for key in ("initialClass", "class", "title", "initialTitle"):
+        val = str(client.get(key) or "").strip().lower()
+        if val and val in execs:
+            return execs[val]
+    cls = str(client.get("class") or client.get("initialClass") or "").strip()
+    if cls and shutil_which(cls.lower()):
+        return cls.lower()
+    return ""
+
+
+def shutil_which(name: str) -> str | None:
+    for part in os.environ.get("PATH", "").split(os.pathsep):
+        p = Path(part) / name
+        if p.exists() and os.access(p, os.X_OK):
+            return str(p)
+    return None
+
+
+def capture(name: str, clients_path: str | None, workspaces_path: str | None) -> dict[str, Any]:
+    clients = hypr_json("clients", clients_path)
+    workspaces = hypr_json("workspaces", workspaces_path)
+    execs = desktop_execs()
+    windows = []
+    for c in clients:
+        if c.get("mapped") is False:
+            continue
+        cls = str(c.get("class") or c.get("initialClass") or "").strip()
+        if not cls:
+            continue
+        ws = c.get("workspace") or {}
+        mon = str(c.get("monitor") or "")
+        windows.append({
+            "class": cls,
+            "title": str(c.get("title") or ""),
+            "workspace": ws.get("id"),
+            "workspaceName": ws.get("name", ""),
+            "monitor": mon,
+            "floating": bool(c.get("floating", False)),
+            "fullscreen": int(c.get("fullscreen", 0) or 0),
+            "at": c.get("at") or [0, 0],
+            "size": c.get("size") or [0, 0],
+            "command": command_for(c, execs),
+        })
+    windows.sort(key=lambda w: (w.get("workspace") or 0, w.get("class") or "", w.get("title") or ""))
+    return {
+        "name": name,
+        "version": 1,
+        "createdBy": "nyxus-session-layout",
+        "limit": "Restores applications, workspaces and geometry only; app-internal state is not available from Hyprland.",
+        "workspaces": sorted(workspaces, key=lambda w: w.get("id", 0)),
+        "windows": windows,
+    }
+
+
+def target_for(window: dict[str, Any]) -> str:
+    cls = str(window.get("class") or "")
+    return f"class:^(" + re.escape(cls) + ")$"
+
+
+def plan(layout: dict[str, Any]) -> tuple[list[list[str]], list[str]]:
+    commands: list[list[str]] = []
+    warnings: list[str] = []
+    seen_workspaces: set[int] = set()
+    for workspace in layout.get("workspaces", []):
+        ws = int(workspace.get("id") or 0)
+        monitor = str(workspace.get("monitor") or "").strip()
+        if ws > 0 and monitor and ws not in seen_workspaces:
+            commands.append(["hyprctl", "dispatch", "moveworkspacetomonitor", f"{ws} {monitor}"])
+            seen_workspaces.add(ws)
+    windows = layout.get("windows", [])
+    # A class selector cannot tell two windows of the same app apart, so a layout
+    # holding two terminals would aim both sets of geometry at whichever one
+    # matched first. Launched windows therefore carry their placement as exec
+    # rules, which Hyprland binds to the window it just spawned.
+    class_counts: dict[str, int] = {}
+    for w in windows:
+        cls = str(w.get("class") or "")
+        class_counts[cls] = class_counts.get(cls, 0) + 1
+    placed_by_class: set[str] = set()
+    for w in windows:
+        cls = str(w.get("class") or "")
+        label = cls or "window"
+        ws = int(w.get("workspace") or 1)
+        cmd = str(w.get("command") or "").strip()
+        at = w.get("at") or [0, 0]
+        size = w.get("size") or [0, 0]
+        has_size = len(size) >= 2 and int(size[0]) > 0 and int(size[1]) > 0
+        has_at = len(at) >= 2
+        if cmd:
+            rules = [f"workspace {ws} silent"]
+            if w.get("floating"):
+                rules.append("float")
+                if has_size:
+                    rules.append(f"size {int(size[0])} {int(size[1])}")
+                if has_at:
+                    rules.append(f"move {int(at[0])} {int(at[1])}")
+            commands.append(["hyprctl", "dispatch", "exec", f"[{';'.join(rules)}] {cmd}"])
+        else:
+            warnings.append(f"No launch command for {label}; will only move an already-open matching window.")
+            if class_counts.get(cls, 0) > 1:
+                if cls in placed_by_class:
+                    warnings.append(f"Skipped another {label} window: with no launch command Hyprland can only address it by class, and placing both would scramble them.")
+                    continue
+                placed_by_class.add(cls)
+                warnings.append(f"{label} appears more than once with no launch command; only one of them can be placed.")
+            tgt = target_for(w)
+            commands.append(["hyprctl", "dispatch", "movetoworkspacesilent", f"{ws},{tgt}"])
+            if w.get("floating"):
+                commands.append(["hyprctl", "dispatch", "setfloating", tgt])
+                if has_size:
+                    commands.append(["hyprctl", "dispatch", "resizewindowpixel", f"exact {int(size[0])} {int(size[1])},{tgt}"])
+                if has_at:
+                    commands.append(["hyprctl", "dispatch", "movewindowpixel", f"exact {int(at[0])} {int(at[1])},{tgt}"])
+        if int(w.get("fullscreen") or 0):
+            warnings.append(f"Fullscreen state for {label} is recorded but not replayed; Hyprland exposes it as focused-window state.")
+    return commands, warnings
+
+
+def load_layout(name: str) -> dict[str, Any]:
+    return json.loads(profile_path(name).read_text(encoding="utf-8"))
+
+
+def cmd_list(_: argparse.Namespace) -> None:
+    root = config_dir()
+    names = set(DEFAULT_NAMES)
+    if root.exists():
+        names.update(p.stem for p in root.glob("*.json") if SAFE_NAME.match(p.stem))
+    profiles = []
+    for name in sorted(names):
+        path = profile_path(name)
+        profiles.append({"name": name, "saved": path.exists(), "path": str(path)})
+    json.dump({"ok": True, "dir": str(root), "profiles": profiles}, sys.stdout)
+
+
+def cmd_save(args: argparse.Namespace) -> None:
+    layout = capture(args.name, args.clients, args.workspaces)
+    if args.dry_run:
+        json.dump({"ok": True, "layout": layout}, sys.stdout)
+        return
+    path = profile_path(args.name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(layout, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    json.dump({"ok": True, "path": str(path), "windows": len(layout.get("windows", []))}, sys.stdout)
+
+
+def cmd_restore(args: argparse.Namespace) -> None:
+    layout = load_layout(args.name)
+    commands, warnings = plan(layout)
+    if args.dry_run:
+        json.dump({"ok": True, "commands": commands, "warnings": warnings, "limit": layout.get("limit", "")}, sys.stdout)
+        return
+    failed = []
+    for i, cmd in enumerate(commands):
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+        if r.returncode != 0:
+            failed.append({"command": cmd, "error": (r.stderr or r.stdout).strip()})
+        if i == 0 or cmd[2] == "exec":
+            time.sleep(args.settle)
+    json.dump({"ok": not failed, "commands": len(commands), "warnings": warnings, "failed": failed}, sys.stdout)
+
+
+def cmd_show(args: argparse.Namespace) -> None:
+    layout = load_layout(args.name)
+    commands, warnings = plan(layout)
+    json.dump({"ok": True, "layout": layout, "commands": commands, "warnings": warnings}, sys.stdout)
+
+
+def main(argv: list[str]) -> int:
+    p = argparse.ArgumentParser(description="save/restore Hyprland session layouts")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("list").set_defaults(func=cmd_list)
+    s = sub.add_parser("save")
+    s.add_argument("name")
+    s.add_argument("--clients")
+    s.add_argument("--workspaces")
+    s.add_argument("--dry-run", action="store_true")
+    s.set_defaults(func=cmd_save)
+    r = sub.add_parser("restore")
+    r.add_argument("name")
+    r.add_argument("--dry-run", action="store_true")
+    r.add_argument("--settle", type=float, default=0.8)
+    r.set_defaults(func=cmd_restore)
+    sh = sub.add_parser("show")
+    sh.add_argument("name")
+    sh.set_defaults(func=cmd_show)
+    args = p.parse_args(argv)
+    args.func(args)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

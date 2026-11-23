@@ -1,0 +1,90 @@
+# Third-party commands Nyxus Suxyn launches, and the package that provides each.
+#
+# WHY THIS FILE EXISTS
+# --------------------
+# build-iso.sh already guards the nyxus-* tools: it checks that every one the
+# QML spawns is staged into the image. Nothing guarded the OTHER half — the
+# stock commands the shell shells out to. Those all resolve on the developer's
+# machine, so an undeclared one is invisible until somebody else boots the ISO
+# and a feature is quietly dead. That is how `gio` got in: nothing in
+# packages.x86_64 asked for glib2, it simply arrived as a dependency of GTK,
+# and the file manager integration was one unrelated package removal away from
+# disappearing with no error message.
+#
+# FORMAT
+#   <command>  <package>  <tier>  <what breaks without it>
+#
+#   tier = hard      the shell spawns it with no fallback. Missing means a
+#                    feature silently does nothing. The ISO must not build.
+#          base      provided by the `base` meta-package, which is a hard
+#                    dependency of every Arch install and is listed in
+#                    packages.x86_64. Declared here so the dependency is
+#                    written down, not assumed.
+#          optional  every call site is guarded by `command -v`, so the
+#                    feature degrades on purpose. Documented, not enforced.
+#
+# scripts/check-deps.py enforces this file, and build-iso.sh runs it.
+# If you add a new command to a QML Process, add it here or the build stops.
+
+# ── hard: spawned from quickshell/*.qml with no fallback ────────────────
+gio                 glib2                   hard      Open-in-file-manager, trash, and mount actions from the file dialogs.
+gdbus               glib2                   hard      Files: asks the session bus (FileManager1/portals) to reveal and open items.
+cava                cava                    hard      The spectrum analyser behind the bar visualiser and the media app.
+cliphist            cliphist                hard      Clipboard history panel. Without it the panel opens empty forever.
+notify-send         libnotify               hard      Every toast the shell raises about its own actions.
+pkexec              polkit                  hard      The privileged half of Settings (firmware, disks, snapshots).
+powerprofilesctl    power-profiles-daemon   hard      Power profile switching in Settings and the battery menu.
+snapper             snapper                 hard      Snapshot list and rollback in Settings.
+nmcli               networkmanager          hard      The whole network panel: scan, connect, forget.
+hyprctl             hyprland                hard      Monitors, workspaces, window rules, and every live keyword write.
+python3             python                  hard      The quickshell/*-io.py helper processes the shell talks to.
+playerctl           playerctl               hard      Media transport: play/pause, next, previous, metadata.
+grim                grim                    hard      Screenshots.
+slurp               slurp                   hard      Region select for screenshots and recording.
+wl-copy             wl-clipboard            hard      Copying anything out of the shell.
+jq                  jq                      hard      JSON parsing in the helper scripts the shell spawns.
+ffmpeg              ffmpeg                  hard      Screen recording, album-art extraction, audio conversion.
+curl                curl                    hard      Weather on the lock screen and the update checker.
+paplay              libpulse                hard      UI sounds.
+canberra-gtk-play   libcanberra             hard      Fallback UI sounds when paplay is unavailable.
+cage                cage                    hard      The kiosk wrapper the arcade front-end runs under.
+socat               socat                   hard      Reading the Hyprland event socket.
+qs                  quickshell              hard      The shell itself.
+colormgr            colord                  hard      Applying ICC profiles selected in Settings ▸ Display.
+
+# ── base: guaranteed by the `base` meta-package ─────────────────────────
+timeout             base                    base      Bounding every external call the shell makes.
+stdbuf              base                    base      Line-buffering cava and the event tails, or output arrives in lumps.
+mkdir               base                    base      Creating the cache and state directories the shell writes into.
+cat                 base                    base      Reading ~/ToonCabinet/index.html for the Movies page.
+lsblk               base                    base      Disk and partition list in Settings.
+cp                  base                    base      Settings > Account copies a chosen picture in as the avatar.
+mv                  base                    base      Settings > Account swaps the avatar file into place atomically.
+nice                base                    base      Settings > Storage runs the size scan at low priority.
+udevadm             base                    base      Device change detection.
+hostnamectl         base                    base      Reading and setting the machine name.
+timedatectl         base                    base      Clock, timezone, and NTP state.
+systemd-inhibit     base                    base      Holding off sleep during recording and updates.
+systemctl           base                    base      Service state shown and toggled in Settings.
+
+# ── optional: every call site checks first ──────────────────────────────
+ffprobe             ffmpeg                  optional  Media duration probing; falls back to the player's own metadata.
+sbctl               sbctl                   optional  Secure Boot panel hides itself when absent.
+zenity              zenity                  optional  Settings > Account "Choose a picture" file dialog; the button hides when absent.
+cryptsetup          cryptsetup              optional  LUKS panel hides itself when absent.
+tpm2_pcrread        tpm2-tools              optional  TPM measurements panel hides itself when absent.
+cpupower            cpupower                optional  CPU governor row hides itself when absent.
+usbguard            usbguard                optional  USB policy panel hides itself when absent.
+magick              imagemagick             optional  Wallpaper thumbnailing; falls back to full-size loads.
+zbarimg             zbar                    optional  QR decoding in the screenshot tool.
+tesseract           tesseract               optional  Text extraction from screenshots.
+wf-recorder         wf-recorder             optional  Alternative recorder when ffmpeg's pipewire path fails.
+mpvpaper            mpvpaper                optional  Animated wallpapers; still wallpapers do not need it.
+dunstctl            dunst                   optional  Only used if dunst is the notification daemon instead of ours.
+makoctl             mako                    optional  Only used if mako is the notification daemon instead of ours.
+tuigreet            greetd-tuigreet         optional  Text greeter fallback when the Quickshell greeter is disabled.
+yay                 yay                     optional  AUR updates in the update checker.
+net                 samba                   optional  File Sharing creates and removes explicit per-folder SMB usershares.
+smbd                samba                   optional  File Sharing can opt in to serving this computer over SMB.
+nmbd                samba                   optional  NetBIOS discovery for the explicit SMB serving opt-in.
+firewall-cmd        firewalld               optional  File Sharing opens the Samba firewall service only after opt-in.

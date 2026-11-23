@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Recover from a failed install
+Comment=Release a half-finished install so the installer can run again
+Exec=nyxus-install-recover
+TryExec=nyxus-install-recover
+Icon=drive-harddisk
+Terminal=true
+Categories=System;Settings;
+NoDisplay=false
+Keywords=install;recover;failed;unmount;retry;

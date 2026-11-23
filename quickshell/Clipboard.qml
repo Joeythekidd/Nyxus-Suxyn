@@ -1,0 +1,327 @@
+pragma ComponentBehavior: Bound
+// Nyxus Suxyn — CLIPBOARD. Native cliphist browser with search, pins and
+// image previews. Secrets are not guessed here: `bin/nyxus-clipboard store`
+// preserves wl-paste's CLIPBOARD_STATE=sensitive hint and lets cliphist's own
+// store path reject password-manager offers before they ever reach this list.
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+
+AppWindow {
+    id: win
+
+    titleText: qsTr("Clipboard")
+    iconName: "nyxus-clipboard"
+    subtitleText: qsTr("Search, pin and restore history")
+    open: true
+    onDismissed: Qt.quit()
+    implicitWidth: 920
+    implicitHeight: 660
+    minimumSize: Qt.size(680, 460)
+
+    property var entries: []
+    property string query: ""
+    property string status: qsTr("Secrets with a sensitive clipboard hint are excluded before storage.")
+
+    readonly property color ice: Theme.tokenAccentPrimary
+    readonly property color iceHair: Theme.tokenAccentHairline
+    readonly property color magma: Theme.paintLayers.magma[5]
+    readonly property int historyCount: {
+        var n = 0;
+        for (var i = 0; i < win.entries.length; i++)
+            if (!win.entries[i].pinned)
+                n++;
+        return n;
+    }
+    readonly property var shown: {
+        var q = win.query.trim().toLowerCase();
+        var out = [];
+        for (var i = 0; i < win.entries.length; i++) {
+            var e = win.entries[i];
+            var hay = String((e.text || "") + " " + (e.detail || "") + " " + (e.kind || "")).toLowerCase();
+            if (q.length && hay.indexOf(q) < 0)
+                continue;
+            out.push(e);
+        }
+        return out;
+    }
+
+    function run(args, message) {
+        if (message)
+            win.status = message;
+        actProc.command = ["nyxus-clipboard"].concat(args);
+        actProc.running = false;
+        actProc.running = true;
+    }
+    function copyEntry(e) {
+        if (e.pinned)
+            win.run(["copy-pin", e.pinKey], qsTr("Pinned item copied."));
+        else
+            win.run(["copy", e.id], qsTr("Clipboard entry copied."));
+    }
+    function pinEntry(e) {
+        if (e.pinned)
+            win.run(["unpin", e.pinKey], qsTr("Pin removed."));
+        else
+            win.run(["pin", e.id], qsTr("Pinned."));
+    }
+    function refresh() {
+        listProc.running = false;
+        listProc.running = true;
+    }
+
+    Component.onCompleted: win.refresh()
+
+    Process {
+        id: listProc
+        running: false
+        command: ["nyxus-clipboard", "json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    win.entries = j.entries || [];
+                    win.status = win.entries.length
+                        ? qsTr("%1 entries").arg(win.entries.length)
+                        : qsTr("Nothing copied yet.");
+                } catch (e) {
+                    win.entries = [];
+                    win.status = qsTr("Clipboard history could not be read.");
+                }
+            }
+        }
+    }
+    Process {
+        id: actProc
+        running: false
+        command: ["true"]
+        onExited: win.refresh()
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        spacing: Theme.s5
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: Theme.s4
+
+            Row {
+                spacing: Theme.s3
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 7; height: 7; radius: 3.5
+                    color: win.ice
+                }
+                Text {
+                    text: qsTr("CLIPHIST")
+                    color: Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tCaption
+                    font.weight: Theme.wStrong
+                    font.letterSpacing: Theme.trackMicro
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 34
+                radius: Theme.r1
+                color: Theme.soften(Theme.void_, searchHov.hovered ? 0.70 : 0.62)
+                border.width: 1
+                border.color: Theme.soften(win.iceHair, searchField.activeFocus ? 0.82 : 0.45)
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.s4
+                    anchors.rightMargin: Theme.s4
+                    spacing: Theme.s3
+                    Text {
+                        text: ""
+                        color: searchField.activeFocus ? win.ice : Theme.textDim
+                        font.family: Theme.fIcon
+                        font.pixelSize: Theme.tCaption
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        TextInput {
+                            id: searchField
+                            anchors.fill: parent
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: Theme.text
+                            selectionColor: Theme.soften(win.ice, 0.55)
+                            selectedTextColor: Theme.void_
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            onTextChanged: win.query = text
+                        }
+                        Text {
+                            anchors.fill: searchField
+                            verticalAlignment: Text.AlignVCenter
+                            visible: searchField.text.length === 0 && !searchField.activeFocus
+                            text: qsTr("Search clipboard")
+                            color: Theme.textDim
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            enabled: false
+                        }
+                    }
+                }
+                HoverHandler { id: searchHov; cursorShape: Qt.IBeamCursor }
+            }
+
+            Flickable {
+                id: clipList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                contentWidth: width
+                contentHeight: rows.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollRail { flick: clipList }
+
+                ColumnLayout {
+                    id: rows
+                    width: clipList.width
+                    spacing: Theme.s3
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: win.shown.length === 0
+                        text: win.query.length ? qsTr("No matches.") : qsTr("Nothing copied yet.")
+                        color: Theme.textDim
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tBody
+                    }
+
+                    Repeater {
+                        model: win.shown
+                        delegate: Pane {
+                            id: row
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: modelData.kind === "image" ? 104 : 60
+                            elevation: 1
+                            livingPaint: true
+                            radius: Theme.r1
+                            fill: Theme.soften(Theme.void_, rowHov.hovered ? 0.66 : 0.34)
+                            focusLevel: rowHov.hovered ? 0.45 : 0.0
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.margins: Theme.s4
+                                spacing: Theme.s4
+
+                                Rectangle {
+                                    Layout.preferredWidth: row.modelData.kind === "image" ? 92 : 32
+                                    Layout.preferredHeight: row.modelData.kind === "image" ? 72 : 32
+                                    radius: Theme.r1
+                                    color: Theme.soften(Theme.void_, 0.54)
+                                    border.width: 1
+                                    border.color: Theme.soften(row.modelData.pinned ? win.magma : win.iceHair, 0.55)
+                                    clip: true
+                                    Image {
+                                        id: thumb
+                                        anchors.fill: parent
+                                        anchors.margins: 1
+                                        source: row.modelData.imagePath ? "file://" + row.modelData.imagePath : ""
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        smooth: true
+                                        visible: row.modelData.kind === "image" && status === Image.Ready
+                                    }
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: row.modelData.kind === "image" ? ""
+                                             : (row.modelData.pinned ? "" : "")
+                                        color: row.modelData.pinned ? win.magma : Theme.textDim
+                                        font.family: Theme.fIcon
+                                        font.pixelSize: Theme.tHead
+                                        visible: row.modelData.kind !== "image" || thumb.status !== Image.Ready
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    spacing: Theme.s1
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: row.modelData.text || qsTr("Clipboard item")
+                                        color: Theme.text
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tLabel
+                                        wrapMode: Text.WordWrap
+                                        maximumLineCount: row.modelData.kind === "image" ? 2 : 1
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: (row.modelData.pinned ? qsTr("Pinned") + " · " : "")
+                                              + (row.modelData.kind || qsTr("text"))
+                                        color: Theme.textDim
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tMicro
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                SetButton {
+                                    text: row.modelData.pinned ? qsTr("Unpin") : qsTr("Pin")
+                                    glyph: ""
+                                    danger: row.modelData.pinned
+                                    confirmText: qsTr("Unpin")
+                                    onClicked: win.pinEntry(row.modelData)
+                                }
+                                SetButton {
+                                    text: qsTr("Copy")
+                                    glyph: ""
+                                    primary: true
+                                    onClicked: win.copyEntry(row.modelData)
+                                }
+                                SetButton {
+                                    visible: !row.modelData.pinned
+                                    text: qsTr("Delete")
+                                    glyph: ""
+                                    danger: true
+                                    confirmText: qsTr("Delete")
+                                    onClicked: win.run(["delete", row.modelData.id], qsTr("Entry deleted."))
+                                }
+                            }
+                            HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
+                            HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s4
+                Text {
+                    Layout.fillWidth: true
+                    text: win.status
+                    color: Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tCaption
+                    elide: Text.ElideRight
+                }
+                SetButton {
+                    text: qsTr("Refresh")
+                    glyph: ""
+                    onClicked: win.refresh()
+                }
+                SetButton {
+                    visible: win.historyCount > 0
+                    text: qsTr("Clear history")
+                    glyph: ""
+                    danger: true
+                    confirmText: qsTr("Wipe clipboard history")
+                    onClicked: win.run(["wipe"], qsTr("History wiped."))
+                }
+            }
+        }
+    }
+}

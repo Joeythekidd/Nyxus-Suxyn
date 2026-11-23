@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# nyxus-greet-users — list the human accounts a greeter should offer, best first.
+#
+# WHY THIS EXISTS
+# ---------------
+# Every entry point into the greeter used to fall back to the literal string
+# the original author's own account. On anyone else's machine that means the
+# greeter shows a stranger's name and then tries to authenticate an account
+# that does not exist. This is the single place that answers "who lives here?",
+# so the answer cannot drift between the wrapper, the launcher and the QML.
+#
+# The greeter runs as greetd's own unprivileged user, so $USER, $HOME and
+# $LOGNAME all describe the *greeter*, not the person logging in. The only
+# honest sources are the account database and the login history.
+#
+# ORDER
+# -----
+# Most-recently-logged-in first, then by ascending uid. On a single-user
+# machine — which is nearly all of them — both rules agree and the one real
+# account comes out on top. On a shared machine the person who used it last is
+# overwhelmingly the person standing in front of it now.
+#
+# OUTPUT
+# ------
+# One username per line. Empty output is a legitimate answer (a freshly built
+# ISO with no user yet); callers must cope with it by leaving the name field
+# blank rather than inventing a name.
+set -uo pipefail
+
+# UID_MIN/UID_MAX define "human" on this system. Fall back to the shadow-utils
+# defaults rather than guessing, and ignore anything non-numeric in the file.
+read_login_def() {
+    local key="$1" fallback="$2" val
+    val=$(awk -v k="$key" '$1 == k { print $2; exit }' /etc/login.defs 2>/dev/null)
+    case "$val" in
+        ''|*[!0-9]*) printf '%s\n' "$fallback" ;;
+        *)           printf '%s\n' "$val" ;;
+    esac
+}
+
+UID_MIN=$(read_login_def UID_MIN 1000)
+UID_MAX=$(read_login_def UID_MAX 60000)
+
+# Accounts that sit in the human uid range but are never logged into at a
+# greeter. `nobody` is 65534 on most systems and so already excluded, but it is
+# listed because some distributions place it lower.
+EXCLUDE="nobody greeter greetd nyxus-greeter systemd-oom"
+
+candidates() {
+    getent passwd 2>/dev/null | awk -F: -v lo="$UID_MIN" -v hi="$UID_MAX" \
+        -v excl=" $EXCLUDE " '
+        $3 >= lo && $3 <= hi {
+            # A login shell is the difference between a person and a daemon
+            # that happens to own files. nologin/false/sync are never people.
+            shell = $7
+            n = split(shell, seg, "/")
+            base = seg[n]
+            if (base == "nologin" || base == "false" || base == "sync" || shell == "")
+                next
+            if (index(excl, " " $1 " ") > 0)
+                next
+            print $3 ":" $1
+        }' | sort -t: -k1,1n | cut -d: -f2
+}
+
+mapfile -t users < <(candidates)
+[ "${#users[@]}" -eq 0 ] && exit 0
+
+# Login history, newest first. `last` reads wtmp, which a freshly installed
+# system does not have yet; lastlog2 is the systemd-era replacement and is
+# tried second. Either failing is fine — the uid order below still stands.
+recent() {
+    if command -v last >/dev/null 2>&1; then
+        last -w 2>/dev/null | awk '$1 != "reboot" && $1 != "wtmp" && NF > 3 { print $1 }'
+    fi
+    if command -v lastlog2 >/dev/null 2>&1; then
+        lastlog2 2>/dev/null | awk 'NR > 1 && NF > 2 { print $1 }'
+    fi
+}
+
+# Stable "seen first wins" merge: walk the history, emit any name that is a
+# real candidate and has not been printed, then drain the rest in uid order.
+{
+    recent
+    printf '%s\n' "${users[@]}"
+} | awk -v list="$(printf '%s ' "${users[@]}")" '
+    BEGIN { n = split(list, a, " "); for (i = 1; i <= n; i++) if (a[i] != "") ok[a[i]] = 1 }
+    ($0 in ok) && !seen[$0]++ { print }
+'

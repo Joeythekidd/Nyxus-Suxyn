@@ -1,0 +1,41 @@
+#%PAM-1.0
+# ============================================================
+#  NYXUS — PAM stack for the greetd login (installed to /etc/pam.d/greetd)
+#  © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
+#
+#  Password-only. This deliberately does NOT include system-local-login,
+#  which carries `auth sufficient pam_fprintd.so`. With fprintd in the stack
+#  the greetd IPC auth conversation emits a "Place your finger on the reader"
+#  PAM prompt, and regreet renders it as a wide bar across the bottom of the
+#  login screen (the "place your fingerprint" design flaw). Using system-login
+#  (which has no fprintd) gives a clean themed password card with no stray bar.
+#
+#  Fingerprint auth is untouched everywhere else — sudo and TTY `login` keep
+#  their own pam_fprintd entries (see /etc/pam.d/sudo, system-local-login).
+#
+#  KEYRING AT LOGIN (CS-1056 / TRK-1210, 2026-08-22). The two pam_gnome_keyring
+#  lines are what make the login password unlock the user's secret store:
+#    auth    — pam_gnome_keyring captures the password the user just typed
+#              (it must sit AFTER the auth module that checked it);
+#    session — `auto_start` starts gnome-keyring-daemon inside the session
+#              and unlocks the "login" keyring with that captured password.
+#  Without them, gnome-keyring-daemon is started later by Hyprland (see
+#  conf.d/nyxus-services.conf) but the keyring is LOCKED, so every browser
+#  password save and every libsecret token prompts for a keyring password
+#  forever. Both lines are `optional`: a missing gnome-keyring package can
+#  never fail a login. The auth line is the only reason the session line has
+#  a password to unlock with — remove either and the whole thing degrades to
+#  "daemon running, keyring locked", silently.
+#
+#  WHERE IT LIVES: iso-builder/profile/airootfs/etc/pam.d/greetd in the repo
+#  (added 2026-11-20: the image had shipped greetd's stock file, so a new
+#  user's first Chromium launch asked to create a keyring password).
+#  /etc/pam.d/greetd is in greetd's backup=() list, so airootfs may ship it
+#  (verify-profile 13q8) and pacstrap treats it as a local edit.
+# ============================================================
+auth       include    system-login
+auth       optional   pam_gnome_keyring.so
+account    include    system-login
+password   include    system-login
+session    include    system-login
+session    optional   pam_gnome_keyring.so auto_start

@@ -1,0 +1,122 @@
+/* NYXUS GLASS — what a rofi theme can and cannot wear (2026-08-05, WIP-57/58)
+ *
+ * The body and every ground in this file moved onto the material's green-teal
+ * axis with the rest of the build. The RIM is now the Crown's own colour
+ * rgba(31, 227, 214, 0.44) — the same hairline that runs along the top of the
+ * bar, the Start menu and every app window — instead of the azure
+ * rgba(39, 153, 230, 0.35) it inherited.
+ *
+ * The ceiling, stated rather than papered over: rasi has one border colour per
+ * widget, no multi-layer backgrounds and no gradient fills, so a rofi surface
+ * can carry the body and ONE edge. The Lip, the Sheen and the Glaze are not
+ * expressible here. Faking them with filler widgets would change the layout of
+ * a surface nobody in this session can look at, which is a worse trade than an
+ * honest limit. Same class of ceiling as spec §8.2's foreign apps.
+ */
+/* NYXUS · GALAXY — window switcher (Super+Tab)
+ * Palette: teal #0aa2d6 · indigo #1e03ad · violet #521e72 · gold #9b621b */
+
+* {
+    bg:         #020506;
+    bar-bg:     rgba(2, 5, 6, 0.90);
+    widget-bg:  rgba(4, 11, 14, 0.85);
+    active:     #0aa2d6;
+    inactive:   rgba(237, 241, 255, 0.35);
+    highlight:  #521e72;
+    violet:     #521e72;
+    gold:       #9b621b;
+    text:       #edf1ff;
+    sep:        rgba(79, 127, 166, 0.35);   /* glacier border, matches bar */
+    selected-bg:rgba(183, 230, 242, 0.18);  /* ice accent, matches widgets */
+    glass-line: rgba(79, 127, 166, 0.45);   /* glacier border, matches bar */
+
+    font:                   "JetBrainsMono Nerd Font 12";
+    background-color:       transparent;
+    text-color:             @text;
+}
+
+window {
+    width:                  560px;
+    background-color:       @bar-bg;
+    border:                 2px;
+    border-color:           @glass-line;
+    border-radius:          16px;
+    padding:                16px;
+    location:               center;
+    anchor:                 center;
+}
+
+mainbox {
+    background-color:       transparent;
+    spacing:                10px;
+    children:               [ inputbar, listview ];
+}
+
+inputbar {
+    background-color:       @widget-bg;
+    border-radius:          10px;
+    border:                 1px;
+    border-color:           @glass-line;
+    padding:                10px 14px;
+    spacing:                8px;
+    children:               [ prompt, entry ];
+}
+
+prompt {
+    background-color:       transparent;
+    text-color:             @gold;
+    font:                   "JetBrainsMono Nerd Font Bold 12";
+    vertical-align:         0.5;
+}
+
+entry {
+    background-color:       transparent;
+    text-color:             @text;
+    placeholder:            "switch to...";
+    placeholder-color:      @inactive;
+    vertical-align:         0.5;
+    cursor:                 text;
+}
+
+listview {
+    background-color:       transparent;
+    padding:                2px;
+    spacing:                2px;
+    lines:                  10;
+    columns:                1;
+    cycle:                  true;
+    dynamic:                true;
+    scrollbar:              false;
+}
+
+element {
+    background-color:       transparent;
+    text-color:             @text;
+    padding:                9px 12px;
+    spacing:                10px;
+    border-radius:          10px;
+    cursor:                 pointer;
+}
+
+element selected.normal,
+element selected.alternate.normal,
+element selected.active,
+element selected.urgent {
+    background-color:       @selected-bg;
+    text-color:             @active;
+    border:                 1px;
+    border-color:           @sep;
+    border-radius:          10px;
+}
+
+element-text {
+    background-color:       transparent;
+    text-color:             inherit;
+    font:                   "JetBrainsMono Nerd Font 11";
+    vertical-align:         0.5;
+}
+
+element-icon {
+    background-color:       transparent;
+    size:                   22px;
+}

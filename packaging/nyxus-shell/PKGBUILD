@@ -1,0 +1,43 @@
+# Nyxus OS — the Quickshell desktop, as a system default.
+# Built by tools/nyxus-release (see packaging/common.sh). Do not bump by hand.
+#
+# Layout
+#   /usr/share/nyxus/quickshell        the desktop (shell.qml + everything)
+#   /etc/xdg/quickshell -> ^           so a bare `qs` finds it
+#
+# How a user ends up running it: Quickshell registers
+# <xdg dir>/quickshell/shell.qml as the "default" config and searches
+# $XDG_CONFIG_HOME before $XDG_CONFIG_DIRS (default /etc/xdg). So:
+#   ~/.config/quickshell/shell.qml exists  -> the user's own copy runs,
+#                                            untouched (legacy full copies,
+#                                            people who customise)
+#   it does not                           -> the packaged desktop runs and
+#                                            follows every update
+# `qs ipc call nyxus ...` resolves the same way, so the hyprland.conf binds
+# keep working in both modes. This package never writes under /home.
+# `nyxus-shell-mode` (nyxus-tools) switches a user between the two.
+source "${startdir}/common.sh"
+
+pkgname=nyxus-shell
+pkgver=0
+pkgrel=1
+pkgdesc='Nyxus OS desktop shell (Quickshell config) installed as the system default'
+arch=(any)
+url='https://nyxus.invalid/'
+license=(MIT)
+depends=(quickshell python nyxus-tools)
+optdepends=('nyxus-apps: the GTK application suite the shell opens')
+install=nyxus-shell.install
+changelog=nyxus-shell.changelog
+source=(nyxus-src.tar)
+sha256sums=(SKIP)
+options=(!strip !debug)
+
+package() {
+  nyxus_copy_tree quickshell "${pkgdir}/usr/share/nyxus/quickshell"
+  # The translator's C++ source is a build input, not part of the desktop.
+  rm -rf "${pkgdir}/usr/share/nyxus/quickshell/i18n/loader"
+  install -d "${pkgdir}/etc/xdg"
+  ln -s /usr/share/nyxus/quickshell "${pkgdir}/etc/xdg/quickshell"
+  nyxus_license
+}

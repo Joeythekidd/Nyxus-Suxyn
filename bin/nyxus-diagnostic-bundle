@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# nyxus-diagnostic-bundle — privacy-previewed support bundle.
+#
+# Release item 54, 2026-09-16: the old Health button jumped straight to a tarball.
+# This script has one manifest for BOTH preview and write, so the UI can show the
+# exact files before collection. Anything shaped like a token, key, password,
+# MAC address or Wi-Fi SSID is redacted; Wi-Fi scans and NetworkManager
+# connection names are not collected at all because SSIDs commonly live there.
+set -euo pipefail
+
+exec python3 - "$@" <<'PY'
+from __future__ import annotations
+import argparse, json, os, re, shutil, subprocess, tarfile
+from datetime import datetime
+from pathlib import Path
+
+HOME = Path.home()
+OUTDIR = HOME / "Downloads"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "nyxus"
+
+ITEMS = [
+    ("README.txt", "Generated explanation and privacy rules shown in the preview."),
+    ("doctor.json", "nyxus-doctor --json --fast, after redaction."),
+    ("status.json", "nyxus-status --json, after redaction."),
+    ("hardware-checklist.json", "nyxus-hardware-checklist --json, after redaction."),
+    ("network-devices.txt", "nmcli DEVICE,TYPE,STATE only; SSID/CONNECTION fields are deliberately excluded."),
+    ("system.txt", "Kernel, OS release, uptime and disk usage; no environment dump."),
+]
+REDACTIONS = [
+    "password/passphrase/psk lines or values",
+    "token/secret/api-key/private-key lines or values",
+    "MAC addresses",
+    "Wi-Fi SSID fields and NetworkManager connection names",
+    "IPv4/IPv6 addresses",
+]
+
+SENSITIVE_LINE = re.compile(r"(?i)(password|passwd|passphrase|psk|token|secret|api[_-]?key|private[_-]?key|ssid)")
+MAC = re.compile(r"(?i)\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b")
+IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+IPV6 = re.compile(r"(?i)\b(?:[0-9a-f]{0,4}:){2,}[0-9a-f]{0,4}\b")
+PEM = re.compile(r"-----BEGIN [^-]*(?:PRIVATE KEY|TOKEN|SECRET)[^-]*-----.*?-----END [^-]*-----", re.I | re.S)
+
+
+def sh(cmd, timeout=10):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(cmd, 127, "", f"{cmd[0]}: not found")
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", f"{cmd[0]}: timed out")
+
+
+def have(cmd: str) -> bool:
+    return shutil.which(cmd) is not None
+
+
+def redact(text: str) -> str:
+    text = PEM.sub("[redacted private block]", text)
+    out = []
+    for line in text.splitlines():
+        if SENSITIVE_LINE.search(line):
+            key = re.split(r"[:=]", line, maxsplit=1)[0].strip()
+            out.append((key or "sensitive") + ": [redacted]")
+        else:
+            out.append(line)
+    text = "\n".join(out)
+    text = MAC.sub("[redacted-mac]", text)
+    text = IPV4.sub("[redacted-ipv4]", text)
+    text = IPV6.sub("[redacted-ipv6]", text)
+    return text + ("\n" if text and not text.endswith("\n") else "")
+
+
+def command_text(cmd, timeout=10) -> str:
+    r = sh(cmd, timeout=timeout)
+    header = "$ " + " ".join(cmd) + f"\n# rc={r.returncode}\n"
+    return redact(header + (r.stdout or "") + (("\n# stderr\n" + r.stderr) if r.stderr else ""))
+
+
+def read_os_release() -> str:
+    try:
+        return Path("/etc/os-release").read_text()
+    except OSError:
+        return "os-release unavailable\n"
+
+
+def content_for(name: str) -> str:
+    if name == "README.txt":
+        return (
+            "Nyxus diagnostic bundle\n\n"
+            "The Health page showed this privacy preview before creating the archive.\n"
+            "Included files:\n"
+            + "".join(f"- {n}: {desc}\n" for n, desc in ITEMS)
+            + "\nRedactions/exclusions:\n"
+            + "".join(f"- {r}\n" for r in REDACTIONS)
+            + "\nNot collected: Wi-Fi scan results, NetworkManager saved connection profiles, "
+              "environment variables, shell history, browser data, SSH/GPG keys and settings.json.\n"
+        )
+    if name == "doctor.json":
+        return command_text(["nyxus-doctor", "--json", "--fast"] if have("nyxus-doctor")
+                            else ["nyxus", "doctor", "--json", "--fast"], timeout=12)
+    if name == "status.json":
+        return command_text(["nyxus-status", "--json"] if have("nyxus-status")
+                            else ["nyxus", "status", "--json"], timeout=12)
+    if name == "hardware-checklist.json":
+        return command_text(["nyxus-hardware-checklist", "--json"], timeout=12)
+    if name == "network-devices.txt":
+        if have("nmcli"):
+            return command_text(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device", "status"], timeout=8)
+        return "nmcli not installed\n"
+    if name == "system.txt":
+        parts = [
+            command_text(["uname", "-srmo"], timeout=4),
+            redact(read_os_release()),
+            command_text(["uptime"], timeout=4),
+            command_text(["df", "-h", "/"], timeout=4),
+        ]
+        return "\n".join(parts)
+    raise KeyError(name)
+
+
+def preview() -> dict:
+    return {
+        "title": "Nyxus diagnostic bundle privacy preview",
+        "includes": [{"file": n, "source": d} for n, d in ITEMS],
+        "redactions": REDACTIONS,
+        "excludes": [
+            "Wi-Fi scan results and saved NetworkManager connection profiles",
+            "environment variables",
+            "shell history",
+            "browser data",
+            "SSH/GPG/private keys",
+            "settings.json",
+        ],
+    }
+
+
+def write_bundle() -> dict:
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    base = CACHE / f"nyxus-diagnostics-{stamp}"
+    OUTDIR.mkdir(parents=True, exist_ok=True)
+    base.mkdir(parents=True, exist_ok=False)
+    for name, _desc in ITEMS:
+        (base / name).write_text(content_for(name), encoding="utf-8")
+    archive = OUTDIR / f"{base.name}.tar.gz"
+    with tarfile.open(archive, "w:gz") as tf:
+        for name, _desc in ITEMS:
+            tf.add(base / name, arcname=f"{base.name}/{name}")
+    shutil.rmtree(base, ignore_errors=True)
+    return {"bundle": str(archive), "preview": preview()}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--preview", action="store_true")
+    ap.add_argument("--write", action="store_true")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args()
+    obj = write_bundle() if args.write else preview()
+    if args.json or args.preview or args.write:
+        print(json.dumps(obj, indent=2, sort_keys=True))
+    return 0
+
+
+raise SystemExit(main())
+PY

@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# nyxus-bake — run an ISO bake that cannot take the machine down with it.
+#
+# The previous bake made the build host unusable. The compositor kept
+# animating because it was already running, while nothing new could fork: no
+# terminal, no sshd, no way in over three separate network paths. The only
+# recovery left was a VT switch or the power button. A build that cannot be
+# stopped without walking over to the machine is not a build that can be run
+# remotely, which is the whole point of doing this over SSH.
+#
+# `nice` was the only limit in place, and nice does not bound memory -- it
+# only decides who runs first, not who gets to allocate. Under memory
+# pressure the nicest process on the box still takes the last page.
+#
+# So the bake runs inside a transient systemd scope with a hard MemoryMax.
+# When it reaches the ceiling the kernel kills something inside the scope,
+# which is the bake, instead of picking a victim across the whole system and
+# landing on the session. MemoryHigh sits below it so the bake is throttled
+# and pushed to reclaim first -- it slows down before anything dies.
+#
+# The cap is derived from what the machine actually has rather than hardcoded,
+# because this runs on more than one box and a number that is comfortable on
+# 64 GB is fatal on 14 GB.
+#
+#   nyxus-bake            bake at the current HEAD
+#   nyxus-bake --status   is one running, and how far along
+#   nyxus-bake --stop     stop it
+#   nyxus-bake --logs     follow the output
+set -euo pipefail
+
+REPO="${NYXUS_REPO:-$HOME/Nyxus-Suxyn}"
+UNIT="${NYXUS_BAKE_UNIT:-nyxus-bake}"
+
+die() { printf '\033[1;31m✗\033[0m %s\n' "$*" >&2; exit 1; }
+say() { printf '\033[1;35m▸\033[0m %s\n' "$*"; }
+
+# `pgrep -f` matches against whole command lines, including this script's own
+# ancestry -- a shell running `nyxus-bake --status` has the pattern sitting in
+# its argv and reports itself as a bake in progress. First cut of this did
+# exactly that and claimed a bake was running on an idle machine. So walk up
+# our own parent chain and exclude it before believing any pid.
+_bake_pids() {
+  local chain=" " p="$$"
+  while [[ -n "$p" && "$p" != "1" && "$p" != "0" ]]; do
+    chain+="$p "
+    p="$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')"
+  done
+  local pid out=()
+  for pid in $(pgrep -f 'iso-builder/build-iso\.sh|bin/mkarchiso|^mksquashfs' 2>/dev/null || true); do
+    [[ "$chain" == *" $pid "* ]] && continue
+    out+=("$pid")
+  done
+  (( ${#out[@]} )) && printf '%s\n' "${out[@]}"
+  return 0
+}
+
+case "${1:-}" in
+  --status)
+    _running="$(_bake_pids | tr '\n' ' ')"
+    if systemctl --user is-active --quiet "$UNIT" 2>/dev/null || [[ -n "$_running" ]]; then
+      say "bake is running (pids:${_running:- none in scope})"
+      tail -c 400 "$(ls -t "$HOME"/nyxus-iso/bake-*.log 2>/dev/null | head -1)" 2>/dev/null \
+        | tr '\r' '\n' | tail -3
+    else
+      say "no bake running"
+    fi
+    exit 0
+    ;;
+  --stop)
+    # `systemctl --user stop` alone is not enough and used to report success
+    # anyway. build-iso.sh re-execs itself under sudo, so mkarchiso and
+    # mksquashfs run as root inside a *user* scope -- and an unprivileged
+    # user manager is not permitted to signal root processes. The scope went
+    # to `inactive`, this printed "asked the bake to stop", and a 12-thread
+    # mksquashfs carried on eating the machine. The stop verb was a placebo.
+    systemctl --user stop "$UNIT" 2>/dev/null || true
+
+    for _sig in TERM TERM KILL; do
+      mapfile -t _pids < <(_bake_pids)
+      (( ${#_pids[@]} )) || break
+      sudo kill -"$_sig" "${_pids[@]}" 2>/dev/null || true
+      sleep 3
+    done
+
+    # Never claim this worked without looking. That is the whole defect.
+    mapfile -t _left < <(_bake_pids)
+    if (( ${#_left[@]} )); then
+      die "the bake is STILL running (pids: ${_left[*]}) — kill these by hand"
+    fi
+    say "bake stopped — verified no build processes remain"
+    exit 0
+    ;;
+  --logs)
+    _log="$(ls -t "$HOME"/nyxus-iso/bake-*.log 2>/dev/null | head -1)"
+    [[ -n "$_log" ]] || die "no bake log in $HOME/nyxus-iso"
+    exec tail -f "$_log"
+    ;;
+esac
+
+[[ -d "$REPO" ]] || die "no repo at $REPO"
+[[ -x "$REPO/iso-builder/build-iso.sh" ]] || die "no build-iso.sh in $REPO/iso-builder"
+
+systemctl --user is-active --quiet "$UNIT" 2>/dev/null \
+  && die "a bake is already running — nyxus-bake --status"
+
+# build-iso.sh re-execs itself as root. Left to itself that inner sudo prompts
+# on a terminal, and a bake started over ssh or from a scope has none -- the
+# build dies at the first line instead of an hour in, which is at least honest
+# but means it never runs unattended.
+#
+# sudo's credential cache does not solve it either: the default timestamp is
+# per-terminal, so validating here does not carry into the scope, which has a
+# different one. The bake would stall waiting for a password nobody can type.
+#
+# So root is taken here, in the foreground, before the scope is created, via
+# an askpass helper that lives in $XDG_RUNTIME_DIR -- tmpfs, mode 0700, owned
+# by this user, never on disk -- and is removed the moment it has been used.
+# The build then starts already root and needs no inner sudo at all.
+#
+# Reads the password from stdin so it is never an argument (arguments are
+# world-readable in /proc) and never an environment variable (inherited by
+# every child, including the build).
+SUDO_PREFIX=()
+if [[ $EUID -ne 0 ]]; then
+  if sudo -n true 2>/dev/null; then
+    SUDO_PREFIX=(sudo -n)
+  else
+    askpass="${XDG_RUNTIME_DIR:-/tmp}/.nyxus-bake-askpass.$$"
+    ( umask 077; : > "$askpass" )
+    chmod 0700 "$askpass"
+    trap 'rm -f "$askpass" 2>/dev/null || true' EXIT INT TERM
+
+    if [[ -t 0 ]]; then
+      read -rsp "sudo password for $(id -un): " _pw; echo
+    else
+      read -rs _pw || true
+    fi
+    [[ -n "${_pw:-}" ]] || die "no password given, and the build cannot run unprivileged"
+
+    printf '#!/bin/sh\nprintf "%%s\\n" %q\n' "$_pw" > "$askpass"
+    chmod 0700 "$askpass"
+    unset _pw
+
+    if ! SUDO_ASKPASS="$askpass" sudo -A -v 2>/dev/null; then
+      rm -f "$askpass"
+      die "that password was not accepted"
+    fi
+    SUDO_PREFIX=(sudo -A)
+    export SUDO_ASKPASS="$askpass"
+  fi
+fi
+
+# Leave the machine enough to stay usable. Reserving a fixed 4 GB rather than
+# a percentage: what a desktop session needs to keep answering is roughly
+# constant, while a percentage of a small machine leaves too little and a
+# percentage of a large one wastes headroom the build could have used.
+total_mb=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
+reserve_mb=4096
+max_mb=$(( total_mb - reserve_mb ))
+(( max_mb < 2048 )) && die "only ${total_mb}MB of RAM — not enough to bake safely"
+high_mb=$(( max_mb * 85 / 100 ))
+
+say "machine has ${total_mb}MB; capping the bake at ${max_mb}MB (throttling from ${high_mb}MB)"
+say "baking at $(git -C "$REPO" rev-parse --short HEAD)"
+
+# Assigned here rather than inside the redirection below: a redirection on a
+# backgrounded command is set up in the child, so `${LOGFILE:=...}` there
+# would name the file correctly for the build and leave the variable unset in
+# this shell -- which is exactly what happened, and under `set -u` the very
+# next line died reporting where the log was.
+mkdir -p "$HOME/nyxus-iso"
+LOGFILE="$HOME/nyxus-iso/bake-$(date +%Y%m%d-%H%M%S).log"
+
+# --scope with --user so it survives an ssh drop but still dies with the
+# session if the machine is logged out; the bake is not something that should
+# outlive the person watching it.
+systemd-run --user --unit="$UNIT" --scope --collect \
+  -p MemoryMax="${max_mb}M" \
+  -p MemoryHigh="${high_mb}M" \
+  -p MemorySwapMax=8G \
+  -p CPUWeight=50 \
+  --same-dir \
+  -- "${SUDO_PREFIX[@]}" bash "$REPO/iso-builder/build-iso.sh" "$@" \
+  > "$LOGFILE" 2>&1 &
+
+bake_pid=$!
+sleep 6
+rm -f "${askpass:-/nonexistent}" 2>/dev/null || true
+unset SUDO_ASKPASS
+
+if kill -0 "$bake_pid" 2>/dev/null; then
+  say "started — log: $LOGFILE"
+  say "follow it with: tail -f $LOGFILE"
+else
+  die "the bake exited immediately — see $LOGFILE"
+fi
+

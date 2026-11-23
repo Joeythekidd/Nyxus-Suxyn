@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""NYXUS Settings ▸ Storage backend: UDisks2 actions and SMART facts."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+CRITICAL_MOUNTS = {"/", "/boot", "/boot/efi", "/efi", "/home"}
+FORMAT_TYPES = {"exfat", "vfat", "ext4"}
+
+
+def have(cmd: str) -> bool:
+    return shutil.which(cmd) is not None
+
+
+def run(argv: list[str], *, timeout: int = 20, text: str | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(argv, input=text, capture_output=True, text=True, timeout=timeout, check=False)
+
+
+def size_text(n: int) -> str:
+    units = (("TB", 1024 ** 4), ("GB", 1024 ** 3), ("MB", 1024 ** 2), ("KB", 1024))
+    for unit, div in units:
+        if n >= div:
+            v = n / div
+            return f"{v:.0f} {unit}" if v >= 10 else f"{v:.1f} {unit}"
+    return f"{n} B"
+
+
+def root_disk_names() -> set[str]:
+    names: set[str] = set()
+    try:
+        src = run(["findmnt", "-n", "-o", "SOURCE", "/"], timeout=6).stdout.strip()
+    except Exception:
+        src = ""
+    src = src.split("[", 1)[0]
+    if src.startswith("/dev/"):
+        cur = src
+        for _ in range(8):
+            name = Path(cur).name
+            if not name or name in names:
+                break
+            names.add(name)
+            try:
+                pk_out = run(["lsblk", "-no", "PKNAME", cur], timeout=6).stdout
+                pk = (pk_out.splitlines() or [""])[0].strip()
+            except Exception:
+                pk = ""
+            if not pk:
+                break
+            cur = "/dev/" + pk
+    return names
+
+
+def mount_list(value) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return [str(v) for v in value if v]
+    return [str(value)] if str(value) else []
+
+
+def lsblk_tree() -> list[dict]:
+    cmd = ["lsblk", "-J", "-b", "-o",
+           "NAME,PATH,TYPE,FSTYPE,SIZE,FSAVAIL,MOUNTPOINTS,RM,RO,MODEL,TRAN,PKNAME,LABEL,UUID"]
+    try:
+        out = run(cmd, timeout=10).stdout
+        data = json.loads(out or "{}")
+        return data.get("blockdevices") or []
+    except Exception:
+        return []
+
+
+def flatten(nodes: list[dict], roots: set[str], top: str = "") -> list[dict]:
+    out: list[dict] = []
+    for node in nodes:
+        name = str(node.get("name") or "")
+        path = str(node.get("path") or ("/dev/" + name if name else ""))
+        kind = str(node.get("type") or "")
+        top_name = top or name
+        mounts = mount_list(node.get("mountpoints", node.get("mountpoint")))
+        child_recs = flatten(node.get("children") or [], roots, top_name)
+        child_mounted = any(bool(r.get("mounted")) for r in child_recs)
+        child_system = any(bool(r.get("system")) for r in child_recs)
+        critical = any(m in CRITICAL_MOUNTS for m in mounts)
+        system = (critical or child_system or name in roots or top_name in roots
+                  or str(node.get("pkname") or "") in roots)
+        mounted = len(mounts) > 0 or child_mounted
+        rec = {
+            "name": name,
+            "path": path,
+            "type": kind,
+            "fstype": str(node.get("fstype") or ""),
+            "size": int(node.get("size") or 0),
+            "sizeText": size_text(int(node.get("size") or 0)),
+            "free": int(node.get("fsavail") or 0),
+            "freeText": size_text(int(node.get("fsavail") or 0)) if node.get("fsavail") else "",
+            "mounts": mounts,
+            "mounted": mounted,
+            "removable": bool(int(node.get("rm") or 0)) or str(node.get("tran") or "") in ("usb", "mmc"),
+            "readonly": bool(int(node.get("ro") or 0)),
+            "model": str(node.get("model") or ""),
+            "tran": str(node.get("tran") or ""),
+            "label": str(node.get("label") or ""),
+            "uuid": str(node.get("uuid") or ""),
+            "system": system,
+            "canMount": kind in ("part", "crypt") and bool(node.get("fstype")) and not mounts,
+            "canUnmount": bool(mounts) and not critical,
+            "canUnlock": str(node.get("fstype") or "") == "crypto_LUKS",
+            "canFormat": kind in ("part", "disk") and not system and not mounted and not bool(int(node.get("ro") or 0)),
+            "canSmart": kind == "disk",
+        }
+        out.append(rec)
+        out.extend(child_recs)
+    return out
+
+
+def fake_record(dev: str) -> dict | None:
+    fake = os.environ.get("NYXUS_STORAGE_FAKE_DEVICE")
+    if not fake or fake != dev:
+        return None
+    size = int(os.environ.get("NYXUS_STORAGE_FAKE_SIZE", str(8 * 1024 ** 3)))
+    return {
+        "name": Path(dev).name, "path": dev, "type": "part", "fstype": "exfat",
+        "size": size, "sizeText": size_text(size), "mounts": [], "mounted": False,
+        "system": os.environ.get("NYXUS_STORAGE_FAKE_SYSTEM") == "1",
+        "canFormat": os.environ.get("NYXUS_STORAGE_FAKE_SYSTEM") != "1",
+    }
+
+
+def records() -> list[dict]:
+    return flatten(lsblk_tree(), root_disk_names())
+
+
+def find_record(dev: str) -> dict | None:
+    if fake := fake_record(dev):
+        return fake
+    for rec in records():
+        if rec.get("path") == dev or rec.get("name") == dev:
+            return rec
+    return None
+
+
+def udisks_object(dev: str) -> str:
+    if os.environ.get("NYXUS_STORAGE_FAKE_DEVICE") == dev:
+        return "/org/freedesktop/UDisks2/block_devices/nyxus_test"
+    try:
+        out = run(["udisksctl", "info", "-b", dev], timeout=8).stdout
+        m = re.search(r"^\s*Object:\s*(\S+)", out, re.M)
+        if m:
+            return m.group(1)
+    except Exception:
+        pass
+    name = Path(dev).name.replace("-", "_2d")
+    return "/org/freedesktop/UDisks2/block_devices/" + name
+
+
+def result(ok: bool, note: str, **extra) -> int:
+    print(json.dumps({"ok": ok, "note": note, **extra}, indent=2, sort_keys=True))
+    return 0 if ok else 1
+
+
+def ensure_device(dev: str) -> dict:
+    rec = find_record(dev)
+    if not rec:
+        raise SystemExit(result(False, f"{dev} is not a known block device"))
+    return rec
+
+
+def command_for(action: str, dev: str, fs: str = "") -> list[str]:
+    if action == "mount":
+        return ["udisksctl", "mount", "-b", dev]
+    if action == "unmount":
+        return ["udisksctl", "unmount", "-b", dev]
+    if action == "unlock":
+        return ["udisksctl", "unlock", "-b", dev]
+    if action == "smart":
+        return ["smartctl", "-H", "-A", "-j", dev]
+    if action == "format":
+        return ["gdbus", "call", "--system",
+                "--dest", "org.freedesktop.UDisks2",
+                "--object-path", udisks_object(dev),
+                "--method", "org.freedesktop.UDisks2.Block.Format",
+                fs, "{}"]
+    raise ValueError(action)
+
+
+def cmd_list(_args: argparse.Namespace) -> int:
+    print(json.dumps({
+        "ok": True,
+        "tools": {
+            "udisksctl": have("udisksctl"),
+            "gdbus": have("gdbus"),
+            "smartctl": have("smartctl"),
+        },
+        "devices": records(),
+    }, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_action(args: argparse.Namespace) -> int:
+    rec = ensure_device(args.device)
+    if rec.get("system") and args.action in ("mount", "unmount", "unlock", "format"):
+        return result(False, f"Refusing {args.action}: {args.device} is on the system disk", device=rec)
+    if args.action == "format":
+        fs = args.fs
+        if fs not in FORMAT_TYPES:
+            return result(False, "Format type must be exfat, vfat or ext4", device=rec)
+        phrase = f"FORMAT {rec['path']} {rec['sizeText']}"
+        if args.confirm != phrase:
+            return result(False, f"Confirmation must be exactly: {phrase}", device=rec,
+                          confirmPhrase=phrase)
+        if rec.get("mounted"):
+            return result(False, "Refusing format: unmount this volume first", device=rec)
+    argv = command_for(args.action, rec["path"], getattr(args, "fs", ""))
+    if args.dry_run:
+        return result(True, "Command generation only; nothing executed", argv=argv, device=rec,
+                      confirmPhrase=f"FORMAT {rec['path']} {rec['sizeText']}" if args.action == "format" else "")
+    if args.action in ("mount", "unmount"):
+        if not have("udisksctl"):
+            return result(False, "udisksctl is not installed")
+        p = run(argv, timeout=60)
+        return result(p.returncode == 0, (p.stderr or p.stdout or "").strip()[-400:], argv=argv)
+    if args.action == "unlock":
+        if not have("udisksctl"):
+            return result(False, "udisksctl is not installed")
+        if not have("zenity"):
+            return result(False, "Unlock needs zenity for a passphrase prompt")
+        z = run(["zenity", "--password", "--title", f"Unlock {rec['path']}"], timeout=300)
+        if z.returncode != 0 or not z.stdout:
+            return result(False, "Unlock cancelled")
+        p = run(argv, timeout=120, text=z.stdout)
+        return result(p.returncode == 0, (p.stderr or p.stdout or "").strip()[-400:], argv=argv)
+    if args.action == "format":
+        if not have("gdbus"):
+            return result(False, "gdbus is not installed")
+        p = run(argv, timeout=300)
+        return result(p.returncode == 0, (p.stderr or p.stdout or "").strip()[-400:], argv=argv)
+    if args.action == "smart":
+        if not have("smartctl"):
+            return result(False, "smartctl is not installed")
+        p = run(argv, timeout=45)
+        try:
+            data = json.loads(p.stdout or "{}")
+        except Exception:
+            data = {}
+        passed = ((data.get("smart_status") or {}).get("passed"))
+        note = "SMART passed" if passed is True else "SMART warning" if passed is False else (p.stderr or "SMART read complete")
+        return result(p.returncode in (0, 4), note, argv=argv, smart=data)
+    return result(False, "Unknown action")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("list").set_defaults(func=cmd_list)
+    for name in ("mount", "unmount", "unlock", "smart"):
+        p = sub.add_parser(name)
+        p.add_argument("device")
+        p.add_argument("--dry-run", action="store_true")
+        p.set_defaults(func=cmd_action)
+    p = sub.add_parser("format")
+    p.add_argument("device")
+    p.add_argument("fs", choices=sorted(FORMAT_TYPES))
+    p.add_argument("--confirm", default="")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_action)
+    args = parser.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

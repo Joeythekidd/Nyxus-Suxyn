@@ -1,0 +1,1836 @@
+pragma ComponentBehavior: Bound
+// Nyxus Suxyn — Settings ▸ Devices ▸ Wi-Fi.
+//
+// Quickshell.Networking for the radio and the scan list (same graph as the
+// flyout). nmcli only for a NEW network's password, rescan, forget, and
+// the IPv4 line. GUI fields, not a terminal. No NetworkManager secret
+// agent (TRK-3114) — unknown SSIDs join from this page.
+// TRK-4300: airplane mode, VPN import/remove, connection details, IP/DNS/
+// metered editing, Wi-Fi password, hotspot and Ethernet status — see the
+// block comment above `hotspotName`.
+import Quickshell
+import Quickshell.Io
+import Quickshell.Networking
+import QtQuick
+import QtQuick.Layouts
+
+SetPage {
+    id: page
+    property var entry: null
+    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
+    // SetPageBackup.qml.
+    readonly property string execPath: "PATH="
+        + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
+        + ":" + Quickshell.env("PATH")
+
+    title: qsTr("Wi-Fi")
+    blurb: qsTr("Scan, join, and forget wireless networks. Ethernet is a fact on this page too.")
+
+    property string joinName: ""
+    property string joinPass: ""
+    property string forgetName: ""
+    property string lastNote: ""
+    property string ipv4: ""
+    property string linkSpeed: ""
+    property string actSsid: ""
+    property bool portal: false
+    property string portalNote: ""
+    property string connectivityState: ""
+    property bool connectivityCheck: false
+    property string proxyMode: "none"
+    property string proxyHttpHost: ""
+    property string proxyHttpPort: ""
+    property string proxyHttpsHost: ""
+    property string proxyHttpsPort: ""
+    property string proxyIgnore: "localhost,127.0.0.1,::1"
+    property string proxyNote: ""
+    property string proxyEnvFile: ""
+
+    // ══ TRK-4300 (items 6, 11, airplane) · NO TERMINAL FOR THE NETWORK ══
+    // Airplane mode is the flyout's own mechanism (SidePanel.qml "Airplane"
+    // pill): `nmcli radio all off|on` plus the BlueZ adapter, and the state
+    // is read back the same way (both radios off). VPN rows come from
+    // `nyxus-vpn --json` (both shipped copies: /usr/local/bin reports
+    // `state: activated`, ~/.local/bin adds `active`), files come from the
+    // shell's own picker (Files.qml `pick` IPC — the same one
+    // nyxus-portal-filechooser drives). Details are read-only nmcli/iw.
+    // Edits are `nmcli connection modify <UUID>` and, only when that
+    // connection is the live one, `nmcli connection up <UUID>` — behind an
+    // explicit two-tap Apply that says the link drops for a moment. Secrets
+    // never sit in argv where nmcli allows otherwise: the hotspot password
+    // goes in on stdin to a tiny sh, and an empty field lets NetworkManager
+    // generate one (no secret in any argv at all). See the hotspot note.
+    readonly property string hotspotName: "Nyxus hotspot"
+    property string airNote: ""
+    property bool airWant: false
+    readonly property bool airplaneOn: !Sys.wifiOn && !Sys.btOn
+    readonly property bool airAvailable: Sys.hasWifi || Sys.btAdapter !== null
+
+    property var vpnRows: []
+    property bool vpnRead: false
+    property bool vpnTool: true
+    property string vpnNote: ""
+    property string vpnBusyName: ""
+    property string vpnKind: ""          // "wg" | "ovpn" while importing
+
+    property var det: ({})               // active connection details
+    property bool detRead: false
+    property var conns: []               // [{ name, uuid, type, device }]
+    property var ethDevs: []             // [{ dev, state, conn }]
+    property string wifiIf: ""
+    property string editUuid: ""
+    property var editCur: ({})           // what NetworkManager has stored
+    property string ipMethod: "auto"
+    property string ipAddr: ""
+    property string ipPrefix: "24"
+    property string ipGw: ""
+    property string ipDns: ""
+    property string metered: "unknown"
+    property string editNote: ""
+    property string pskUuid: ""
+    property string pskText: ""
+    property string pskNote: ""
+    property string hsSsid: ""
+    property string hsPass: ""
+    property string hsNote: ""
+
+    readonly property var editConn: {
+        for (var i = 0; i < page.conns.length; ++i)
+            if (page.conns[i].uuid === page.editUuid)
+                return page.conns[i];
+        return null;
+    }
+    readonly property bool editActive: page.editConn !== null && page.editConn.device !== ""
+    readonly property bool hotspotOn: {
+        for (var i = 0; i < page.conns.length; ++i)
+            if (page.conns[i].name === page.hotspotName && page.conns[i].device !== "")
+                return true;
+        return false;
+    }
+    readonly property var connOptions: page.conns.filter(function (c) {
+        return c.name !== page.hotspotName;
+    }).map(function (c) {
+        return { value: c.uuid,
+                 label: c.name + (c.device !== "" ? qsTr(" · connected") : ""),
+                 sub: c.type === "802-3-ethernet" ? qsTr("Ethernet") : qsTr("Wi-Fi") };
+    })
+
+    // `nmcli -t` escapes ':' and '\' inside values; split on bare colons only.
+    function nmSplit(line) {
+        var out = [], cur = "";
+        for (var i = 0; i < line.length; ++i) {
+            var ch = line[i];
+            if (ch === "\\" && i + 1 < line.length) { cur += line[i + 1]; ++i; }
+            else if (ch === ":") { out.push(cur); cur = ""; }
+            else cur += ch;
+        }
+        out.push(cur);
+        return out;
+    }
+    function nmUnescape(v) { return String(v).replace(/\\(.)/g, "$1"); }
+
+    function validIp4(s) {
+        var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(s).trim());
+        if (!m)
+            return false;
+        for (var i = 1; i <= 4; ++i)
+            if (parseInt(m[i], 10) > 255)
+                return false;
+        return true;
+    }
+    function dnsList(s) {
+        var parts = String(s).split(/[\s,;]+/).filter(function (x) { return x !== ""; });
+        return parts;
+    }
+    readonly property bool dnsOk: page.dnsList(page.ipDns).every(page.validIp4)
+    readonly property bool editValid: {
+        if (page.editConn === null || !page.dnsOk)
+            return false;
+        if (page.ipMethod !== "manual")
+            return true;
+        var p = parseInt(page.ipPrefix, 10);
+        return page.validIp4(page.ipAddr) && /^\d{1,2}$/.test(page.ipPrefix.trim()) && p >= 1 && p <= 32
+               && (page.ipGw.trim() === "" || page.validIp4(page.ipGw))
+               && page.dnsList(page.ipDns).length > 0;
+    }
+    readonly property string editProblem: {
+        if (page.editConn === null)
+            return qsTr("Pick a saved connection first");
+        if (!page.dnsOk)
+            return qsTr("DNS servers must be IPv4 addresses, separated by commas");
+        if (page.ipMethod !== "manual")
+            return "";
+        if (!page.validIp4(page.ipAddr))
+            return qsTr("Enter an IPv4 address such as 192.168.1.50");
+        var p = parseInt(page.ipPrefix, 10);
+        if (!/^\d{1,2}$/.test(page.ipPrefix.trim()) || p < 1 || p > 32)
+            return qsTr("Prefix is a number from 1 to 32 (24 = 255.255.255.0)");
+        if (page.ipGw.trim() !== "" && !page.validIp4(page.ipGw))
+            return qsTr("Gateway must be an IPv4 address");
+        if (page.dnsList(page.ipDns).length === 0)
+            return qsTr("Manual setup needs at least one DNS server");
+        return "";
+    }
+
+    function loadEdit(c) {
+        page.editCur = c;
+        page.ipMethod = c.method === "manual" ? "manual" : "auto";
+        var a = String(c.addresses || "").split(",")[0].trim();
+        var slash = a.indexOf("/");
+        page.ipAddr = slash > 0 ? a.slice(0, slash) : a;
+        page.ipPrefix = slash > 0 ? a.slice(slash + 1) : "24";
+        page.ipGw = String(c.gateway || "");
+        page.ipDns = page.dnsList(c.dns || "").join(", ");
+        page.metered = c.metered === "yes" || c.metered === "no" ? c.metered : "unknown";
+    }
+
+    function readEdit() {
+        if (page.editUuid === "")
+            return;
+        editRead.command = ["nmcli", "-t", "-f",
+            "connection.id,connection.metered,ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns",
+            "connection", "show", page.editUuid];
+        editRead.running = true;
+    }
+
+    function applyEdit() {
+        if (!page.editValid || editWrite.running || editUp.running)
+            return;
+        var dns = page.dnsList(page.ipDns).join(",");
+        var cmd = ["nmcli", "connection", "modify", page.editUuid];
+        if (page.ipMethod === "manual")
+            cmd = cmd.concat(["ipv4.method", "manual",
+                              "ipv4.addresses", page.ipAddr.trim() + "/" + parseInt(page.ipPrefix, 10),
+                              "ipv4.gateway", page.ipGw.trim(),
+                              "ipv4.dns", dns,
+                              "ipv4.ignore-auto-dns", "yes"]);
+        else
+            cmd = cmd.concat(["ipv4.method", "auto",
+                              "ipv4.addresses", "",
+                              "ipv4.gateway", "",
+                              "ipv4.dns", dns,
+                              "ipv4.ignore-auto-dns", dns !== "" ? "yes" : "no"]);
+        cmd = cmd.concat(["connection.metered", page.metered]);
+        page.editNote = "";
+        editWrite.command = cmd;
+        editWrite.running = true;
+    }
+
+    function refreshNet() {
+        vpnProbe.running = true;
+        detailsProc.running = true;
+        connList.running = true;
+    }
+
+    // Shell file picker → one path, or "" on cancel. Same IPC the portal uses.
+    function pickFile(kind) {
+        if (picker.running)
+            return;
+        page.vpnKind = kind;
+        page.vpnNote = qsTr("Choose the file in the Files window…");
+        picker.running = true;
+    }
+
+    LiveMark { id: wifiMark; visible: false; actual: Sys.wifiOn }
+    LiveMark { id: netActMark; visible: false; actual: page.ssidConnected(page.actSsid) }
+
+    property bool wifiLive: Sys.wifiOn
+    onWifiLiveChanged: {
+        page.refreshNet();
+        if (page.wifiLive)
+            ipProc.running = true;
+        else {
+            page.ipv4 = "";
+            page.linkSpeed = "";
+        }
+    }
+
+    function ssidConnected(name) {
+        if (!name)
+            return false;
+        for (var i = 0; i < page.nets.length; ++i)
+            if (String(page.nets[i].name) === name)
+                return !!page.nets[i].connected;
+        return false;
+    }
+
+    function linkBits(ip, speed) {
+        var bits = [];
+        if (ip)
+            bits.push(ip);
+        if (speed)
+            bits.push(speed);
+        return bits.length ? bits.join(" · ") : qsTr("On this machine now");
+    }
+
+    readonly property var wifiDevs: {
+        var out = [];
+        var devs = Networking.devices ? Networking.devices.values : [];
+        for (var i = 0; i < devs.length; ++i)
+            if (devs[i] && devs[i].type === DeviceType.Wifi)
+                out.push(devs[i]);
+        return out;
+    }
+
+    readonly property var wiredDevs: {
+        var out = [];
+        var devs = Networking.devices ? Networking.devices.values : [];
+        for (var i = 0; i < devs.length; ++i)
+            if (devs[i] && devs[i].type !== DeviceType.Wifi)
+                out.push(devs[i]);
+        return out;
+    }
+
+    readonly property var nets: {
+        var out = [];
+        for (var i = 0; i < page.wifiDevs.length; ++i) {
+            var list = page.wifiDevs[i].networks
+                       ? page.wifiDevs[i].networks.values : [];
+            for (var j = 0; j < list.length; ++j)
+                if (list[j] && list[j].name)
+                    out.push(list[j]);
+        }
+        out.sort(function (a, b) {
+            if (a.connected !== b.connected)
+                return a.connected ? -1 : 1;
+            if (!!a.known !== !!b.known)
+                return a.known ? -1 : 1;
+            return (b.signalStrength || 0) - (a.signalStrength || 0);
+        });
+        return out;
+    }
+
+    readonly property var knownNets: page.nets.filter(function (n) {
+        return n.connected || n.known;
+    })
+    readonly property var freshNets: page.nets.filter(function (n) {
+        return !n.connected && !n.known;
+    })
+
+    // ── audit-0908 · TWO SOURCES, TWO UNITS, ONE FORMAT STRING ──────────
+    //
+    // Quickshell's Networking module reports `signalStrength` as a FRACTION
+    // on 0–1. nmcli's SIGNAL column is an INTEGER on 0–100. Both were being
+    // rendered with `signalStrength + "%"`, so the connected network — the
+    // one row anybody actually looks at — read **"0.78%"** on the owner's
+    // screen while `nmcli … dev wifi list` said `example-wifi:100`.
+    //
+    // Normalise here, at the single place the number is read, and decide by
+    // the entry's ORIGIN, never by guessing from the value: 1 is a legal
+    // reading in both units (1% and 100%), so no threshold can tell them
+    // apart. Any entry this page synthesises from nmcli must stamp
+    // `sigUnit: "pct"` on itself; anything without that stamp came from the
+    // module and is a fraction.
+    function sigPct(n) {
+        if (!n)
+            return -1;
+        var v = Number(n.signalStrength);
+        if (!isFinite(v) || v < 0)
+            return -1;
+        var p = Math.round(n.sigUnit === "pct" ? v : v * 100);
+        return p > 100 ? 100 : p;
+    }
+
+    function sigText(n) {
+        var p = page.sigPct(n);
+        return p >= 0 ? (p + "%") : "";
+    }
+
+    function wiredLabel(d) {
+        if (!d)
+            return qsTr("Wired");
+        if (d.connected)
+            return qsTr("Connected");
+        return qsTr("Unplugged");
+    }
+
+    Process {
+        id: joiner
+        running: false
+        command: ["nmcli", "device", "wifi", "connect", page.joinName, "password", page.joinPass]
+        onExited: function (code) {
+            page.joinPass = "";
+            if (code === 0) {
+                page.lastNote = qsTr("Connected to %1").arg(page.joinName);
+                page.joinName = "";
+                ipProc.running = true;
+            } else {
+                page.lastNote = qsTr("Could not join — wrong password, or NetworkManager refused.");
+                netActMark.fail();
+            }
+        }
+    }
+
+    Process {
+        id: forgetter
+        running: false
+        command: ["nmcli", "connection", "delete", "id", page.forgetName]
+        onExited: function (code) {
+            page.lastNote = code === 0
+                ? qsTr("Forgot %1").arg(page.forgetName)
+                : qsTr("Could not forget that network.");
+            page.forgetName = "";
+        }
+    }
+
+    Process {
+        id: rescan
+        running: false
+        command: ["nmcli", "device", "wifi", "rescan"]
+        onExited: function (code) {
+            if (code !== 0)
+                page.lastNote = qsTr("Rescan did not run (no Wi-Fi device, or nmcli refused).");
+        }
+    }
+
+    Process {
+        id: ipProc
+        running: false
+        // audit-0908 · THE LOOPBACK BUG. `nmcli -t -f a,b,c device show` prints
+        // the fields in the order `-f` ASKS for them, not in block-header
+        // order, so GENERAL.TYPE arrives AFTER the IP4.ADDRESS it describes:
+        //
+        //     IP4.ADDRESS[1]:192.0.2.197/24
+        //     GENERAL.CONNECTION:example-wifi
+        //     GENERAL.TYPE:wifi
+        //
+        //     IP4.ADDRESS[1]:127.0.0.1/8
+        //     GENERAL.CONNECTION:lo
+        //     GENERAL.TYPE:loopback
+        //
+        // The old line-at-a-time `w` flag therefore lagged one device — wlan0's
+        // address was read while w was still 0, the wifi line then set w=1, and
+        // the LOOPBACK's address is what got printed. Measured on the owner's
+        // machine 2026-09-08: old program → 127.0.0.1, this one → the wifi
+        // address. (Addresses and SSID above are RFC 5737 documentation
+        // placeholders; the real capture is not in a public repository.)
+        //
+        // Read whole device BLOCKS (awk paragraph mode) so the type and the
+        // address are looked at together, and never trust field order again.
+        // The type test is an exact string compare so `wifi-p2p` cannot match.
+        command: ["sh", "-c",
+            // Measured 2026-09-10: GENERAL.SPEED is not a `device show` field
+            // (nmcli rejects the whole -f list, so IPv4 went blank too).
+            // CAPABILITIES.SPEED is the link readout this nmcli actually has.
+            'nmcli -t -f IP4.ADDRESS,GENERAL.CONNECTION,CAPABILITIES.SPEED,GENERAL.TYPE device show 2>/dev/null '
+          + '| awk \'BEGIN { RS = ""; FS = "\\n" } '
+          + '{ t = ""; a = ""; s = ""; '
+          + 'for (i = 1; i <= NF; i++) { '
+          + 'if ($i == "GENERAL.TYPE:wifi") t = "wifi"; '
+          + 'if (a == "" && $i ~ /^IP4\\.ADDRESS/) '
+          + '{ a = $i; sub(/^[^:]*:/, "", a); sub(/\\/.*$/, "", a) } '
+          + 'if (s == "" && $i ~ /^CAPABILITIES\\.SPEED/) '
+          + '{ s = $i; sub(/^[^:]*:/, "", s) } } '
+          + 'if (t == "wifi" && a != "") { print a "\\t" s; exit } }\'']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var line = String(this.text).trim();
+                var tab = line.indexOf("\t");
+                if (tab < 0) {
+                    page.ipv4 = line;
+                    page.linkSpeed = "";
+                    return;
+                }
+                page.ipv4 = line.slice(0, tab);
+                var sp = line.slice(tab + 1).trim();
+                if (sp === "" || sp === "unknown" || sp === "0"
+                        || sp === "0 Mb/s" || sp === "0 Mbit/s")
+                    sp = "";
+                page.linkSpeed = sp;
+            }
+        }
+    }
+
+    Process {
+        id: portalProbe
+        running: false
+        command: ["env", page.execPath, "nyxus-portal-watch", "--json"]   // TRK-3435
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var raw = String(this.text || "").trim();
+                try {
+                    var d = JSON.parse(raw);
+                    page.portal = !!(d.portal || d.state === "PORTAL"
+                                     || d.connectivity === "PORTAL");
+                    page.connectivityState = String(d.state || "");
+                    page.connectivityCheck = !!d.check_enabled;
+                } catch (e) {
+                    page.portal = false;
+                    page.connectivityState = "";
+                    page.connectivityCheck = false;
+                }
+            }
+        }
+    }
+
+    Process {
+        id: portalOpen
+        running: false
+        command: ["env", page.execPath, "nyxus-portal-watch", "--open"]   // TRK-3435
+        onExited: function (code) {
+            page.portalNote = code === 0
+                              ? qsTr("Opened the sign-in page")
+                              : qsTr("Could not open the sign-in page");
+            portalProbe.running = true;
+        }
+    }
+
+    Component.onCompleted: {
+        ipProc.running = true;
+        portalProbe.running = true;
+        proxyRead.running = true;
+        page.refreshNet();
+    }
+
+    function applyProxy() {
+        if (proxyApply.running)
+            return;
+        proxyApply.command = ["env", page.execPath, "nyxus-proxy", "apply",
+                              "--mode", page.proxyMode,
+                              "--http-host", page.proxyHttpHost,
+                              "--http-port", page.proxyHttpPort,
+                              "--https-host", page.proxyHttpsHost,
+                              "--https-port", page.proxyHttpsPort,
+                              "--ignore", page.proxyIgnore];
+        proxyApply.running = true;
+    }
+
+    Process {
+        id: proxyRead
+        running: false
+        command: ["env", page.execPath, "nyxus-proxy", "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text || "{}"));
+                    page.proxyMode = j.mode || "none";
+                    page.proxyHttpHost = j.httpHost || "";
+                    page.proxyHttpPort = j.httpPort || "";
+                    page.proxyHttpsHost = j.httpsHost || "";
+                    page.proxyHttpsPort = j.httpsPort || "";
+                    page.proxyIgnore = j.ignoreHosts || "localhost,127.0.0.1,::1";
+                    page.proxyEnvFile = j.envFile || "";
+                } catch (e) {
+                    page.proxyNote = qsTr("Could not read proxy settings.");
+                }
+            }
+        }
+    }
+
+    Process {
+        id: proxyApply
+        running: false
+        command: ["env", page.execPath, "nyxus-proxy", "status"]
+        onExited: function (_code) {
+            proxyRead.running = true;
+        }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text || "{}"));
+                    page.proxyNote = j.note || "";
+                } catch (e) {
+                    page.proxyNote = qsTr("Proxy update finished.");
+                }
+            }
+        }
+    }
+
+    Process {
+        id: radioProc
+        running: false
+        stderr: StdioCollector { id: radioErr }
+        onExited: function (code) {
+            page.airNote = code === 0 ? ""
+                : qsTr("NetworkManager refused the radio change: %1").arg(
+                      String(radioErr.text || "").trim() || ("exit " + code));
+            airCheck.restart();
+        }
+    }
+    // Read back after the radios settle; say so if the state did not move.
+    Timer {
+        id: airCheck
+        interval: 1500
+        onTriggered: {
+            if (page.airplaneOn !== page.airWant && page.airNote === "")
+                page.airNote = page.airWant
+                    ? qsTr("A radio is still on — a hardware switch or another app may be holding it.")
+                    : qsTr("A radio is still off — check for a hardware Wi-Fi switch or key.");
+            page.refreshNet();
+        }
+    }
+
+    Process {
+        id: vpnProbe
+        running: false
+        command: ["env", page.execPath, "sh", "-c",
+            "command -v nyxus-vpn >/dev/null 2>&1 || { echo __NOVPN__; exit 0; }; exec nyxus-vpn --json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(this.text).trim();
+                page.vpnRead = true;
+                if (t.indexOf("__NOVPN__") >= 0) {
+                    page.vpnTool = false;
+                    page.vpnRows = [];
+                    return;
+                }
+                page.vpnTool = true;
+                try {
+                    var rows = JSON.parse(t || "[]");
+                    page.vpnRows = rows.map(function (r) {
+                        var on = r.active === true || r.state === "up" || r.state === "activated";
+                        return { name: String(r.name || ""), type: String(r.type || ""), on: on,
+                                 busyState: r.state === "activating" || r.state === "deactivating" };
+                    });
+                } catch (e) {
+                    page.vpnRows = [];
+                    page.vpnNote = qsTr("Could not read the VPN list.");
+                }
+            }
+        }
+    }
+
+    Process {
+        id: vpnAct
+        running: false
+        stderr: StdioCollector { id: vpnActErr }
+        onExited: function (code) {
+            var err = String(vpnActErr.text || "").trim().replace(/^nyxus-vpn: /, "");
+            if (code !== 0)
+                page.vpnNote = qsTr("%1 — %2").arg(page.vpnBusyName).arg(err !== "" ? err : ("exit " + code));
+            else
+                page.vpnNote = "";
+            page.vpnBusyName = "";
+            page.refreshNet();
+        }
+    }
+
+    Process {
+        id: picker
+        running: false
+        // A single reused result file under the runtime dir, truncated before
+        // each pick (no temp litter, no rm). Files.qml writes the chosen
+        // path, or __CANCEL__. Gives up after 10 minutes like the portal.
+        command: ["sh", "-c",
+            'out="${XDG_RUNTIME_DIR:-/tmp}/nyxus-settings-pick"; : > "$out" || exit 3; '
+          + 'start="$HOME/Downloads"; [ -d "$start" ] || start="$HOME"; '
+          + 'qs ipc call files pick "$out" "$start" 0 >/dev/null 2>&1 || { '
+          + '  qs ipc call nyxus files >/dev/null 2>&1; sleep 0.4; '
+          + '  qs ipc call files pick "$out" "$start" 0 >/dev/null 2>&1 || { echo __NOPICKER__; exit 0; }; }; '
+          + 'i=0; while [ $i -lt 4000 ]; do [ -s "$out" ] && { head -n 1 "$out"; : > "$out"; exit 0; }; '
+          + 'sleep 0.15; i=$((i+1)); done; echo __CANCEL__']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var p = String(this.text).trim();
+                if (p === "" || p === "__CANCEL__") {
+                    page.vpnNote = qsTr("Import cancelled.");
+                    return;
+                }
+                if (p === "__NOPICKER__") {
+                    page.vpnNote = qsTr("The Files picker did not open, so nothing was imported.");
+                    return;
+                }
+                if (p.indexOf("file://") === 0)
+                    p = decodeURIComponent(p.slice(7));
+                var lower = p.toLowerCase();
+                if (page.vpnKind === "wg" && !/\.conf$/.test(lower)) {
+                    page.vpnNote = qsTr("A WireGuard file ends in .conf — %1 was not imported.").arg(p);
+                    return;
+                }
+                if (page.vpnKind === "ovpn" && !/\.(ovpn|conf)$/.test(lower)) {
+                    page.vpnNote = qsTr("An OpenVPN file ends in .ovpn — %1 was not imported.").arg(p);
+                    return;
+                }
+                page.vpnNote = qsTr("Importing %1…").arg(p);
+                vpnImport.command = ["env", page.execPath, "nyxus-vpn",
+                                     page.vpnKind === "wg" ? "--import-wg" : "--import-ovpn", p];
+                vpnImport.running = true;
+            }
+        }
+    }
+
+    Process {
+        id: vpnImport
+        running: false
+        stderr: StdioCollector { id: vpnImportErr }
+        stdout: StdioCollector { id: vpnImportOut }
+        onExited: function (code) {
+            var err = String(vpnImportErr.text || "").trim();
+            page.vpnNote = code === 0
+                ? qsTr("Imported. It is listed below — connect when you are ready.")
+                : qsTr("Import failed: %1").arg(err !== "" ? err.split("\n").slice(-2).join(" ") : ("exit " + code))
+                  + (page.vpnKind === "wg"
+                     ? qsTr(" (WireGuard names the connection after the file, so the name must be a short interface name like wg0.conf.)")
+                     : "");
+            page.refreshNet();
+        }
+    }
+
+    // The connection carrying the default route, and its live facts.
+    Process {
+        id: detailsProc
+        running: false
+        command: ["sh", "-c",
+            'd=$(ip route show default 2>/dev/null | awk \'{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}\'); '
+          + '[ -n "$d" ] || { echo none; exit 0; }; '
+          + 'nmcli -t -f GENERAL.DEVICE,GENERAL.TYPE,GENERAL.HWADDR,GENERAL.CONNECTION,GENERAL.CON-UUID,'
+          + 'IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS,CAPABILITIES.SPEED device show "$d" 2>/dev/null; '
+          + 'command -v iw >/dev/null 2>&1 && iw dev "$d" link 2>/dev/null '
+          + '| sed -n \'s/^[[:space:]]*tx bitrate: \\([0-9.]* [A-Za-z/]*\\).*/TXRATE:\\1/p; '
+          + 's/^[[:space:]]*signal: \\(-\\{0,1\\}[0-9]* dBm\\).*/SIGNAL:\\1/p\'']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var lines = String(this.text).split("\n");
+                var d = { dns: [], ip6: [] };
+                for (var i = 0; i < lines.length; ++i) {
+                    var l = lines[i];
+                    var c = l.indexOf(":");
+                    if (c < 0)
+                        continue;
+                    var k = l.slice(0, c), v = page.nmUnescape(l.slice(c + 1)).trim();
+                    if (k === "GENERAL.DEVICE") d.dev = v;
+                    else if (k === "GENERAL.TYPE") d.type = v;
+                    else if (k === "GENERAL.HWADDR") d.mac = v;
+                    else if (k === "GENERAL.CONNECTION") d.name = v;
+                    else if (k === "GENERAL.CON-UUID") d.uuid = v;
+                    else if (k.indexOf("IP4.ADDRESS") === 0 && !d.ip4) d.ip4 = v;
+                    else if (k === "IP4.GATEWAY") d.gw = v;
+                    else if (k.indexOf("IP4.DNS") === 0) d.dns.push(v);
+                    else if (k.indexOf("IP6.ADDRESS") === 0 && v.indexOf("fe80") !== 0) d.ip6.push(v);
+                    else if (k === "CAPABILITIES.SPEED") d.cap = v;
+                    else if (k === "TXRATE") d.rate = v;
+                    else if (k === "SIGNAL") d.signal = v;
+                }
+                page.det = d;
+                page.detRead = true;
+                if (page.editUuid === "" && d.uuid) {
+                    page.editUuid = d.uuid;
+                    page.readEdit();
+                }
+            }
+        }
+    }
+
+    // Saved Wi-Fi + Ethernet profiles, and Ethernet device states.
+    Process {
+        id: connList
+        running: false
+        command: ["sh", "-c",
+            'nmcli -t -f NAME,UUID,TYPE,DEVICE connection show 2>/dev/null | sed "s/^/C:/"; '
+          + 'nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device status 2>/dev/null | sed "s/^/D:/"; '
+          + 'printf "H:%s\\n" "$(cat /etc/hostname 2>/dev/null)"']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var lines = String(this.text).split("\n");
+                var cs = [], es = [], wif = "";
+                for (var i = 0; i < lines.length; ++i) {
+                    var l = lines[i];
+                    if (l.indexOf("C:") === 0) {
+                        var f = page.nmSplit(l.slice(2));
+                        if (f.length >= 4 && (f[2] === "802-11-wireless" || f[2] === "802-3-ethernet"))
+                            cs.push({ name: f[0], uuid: f[1], type: f[2], device: f[3] });
+                    } else if (l.indexOf("D:") === 0) {
+                        var g = page.nmSplit(l.slice(2));
+                        if (g.length >= 4 && g[1] === "ethernet")
+                            es.push({ dev: g[0], state: g[2], conn: g[3] });
+                        if (g.length >= 2 && g[1] === "wifi" && wif === "")
+                            wif = g[0];
+                    } else if (l.indexOf("H:") === 0 && page.hsSsid === "" && l.slice(2).trim() !== "") {
+                        page.hsSsid = l.slice(2).trim() + " hotspot";
+                    }
+                }
+                cs.sort(function (a, b) {
+                    if ((a.device !== "") !== (b.device !== ""))
+                        return a.device !== "" ? -1 : 1;
+                    return a.name.localeCompare(b.name);
+                });
+                page.conns = cs;
+                page.ethDevs = es;
+                page.wifiIf = wif;
+            }
+        }
+    }
+
+    Process {
+        id: editRead
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var lines = String(this.text).split("\n");
+                var c = {};
+                for (var i = 0; i < lines.length; ++i) {
+                    var l = lines[i];
+                    var k = l.indexOf(":");
+                    if (k < 0)
+                        continue;
+                    var key = l.slice(0, k), v = page.nmUnescape(l.slice(k + 1)).trim();
+                    if (key === "connection.id") c.name = v;
+                    else if (key === "connection.metered") c.metered = v;
+                    else if (key === "ipv4.method") c.method = v;
+                    else if (key === "ipv4.addresses") c.addresses = v;
+                    else if (key === "ipv4.gateway") c.gateway = v;
+                    else if (key === "ipv4.dns") c.dns = v;
+                }
+                page.loadEdit(c);
+            }
+        }
+    }
+
+    Process {
+        id: editWrite
+        running: false
+        stderr: StdioCollector { id: editWriteErr }
+        onExited: function (code) {
+            if (code !== 0) {
+                page.editNote = qsTr("NetworkManager refused the change: %1").arg(
+                    String(editWriteErr.text || "").trim() || ("exit " + code));
+                page.readEdit();
+                return;
+            }
+            if (page.editActive) {
+                page.editNote = qsTr("Saved. Reconnecting…");
+                editUp.command = ["nmcli", "-w", "30", "connection", "up", page.editUuid];
+                editUp.running = true;
+            } else {
+                page.editNote = qsTr("Saved. It takes effect the next time this connection is used.");
+                page.readEdit();
+            }
+        }
+    }
+
+    Process {
+        id: editUp
+        running: false
+        stderr: StdioCollector { id: editUpErr }
+        onExited: function (code) {
+            page.editNote = code === 0
+                ? qsTr("Saved and reconnected with the new settings.")
+                : qsTr("Saved, but reconnecting failed: %1").arg(
+                      String(editUpErr.text || "").trim() || ("exit " + code));
+            page.readEdit();
+            page.refreshNet();
+            ipProc.running = true;
+        }
+    }
+
+    // Read-only; NetworkManager may ask polkit before it hands a secret out.
+    Process {
+        id: pskProc
+        running: false
+        stdout: StdioCollector { id: pskOut }
+        stderr: StdioCollector { id: pskErr }
+        onExited: function (code) {
+            var v = page.nmUnescape(String(pskOut.text || "").replace(/\n$/, ""));
+            if (code === 0 && v !== "") {
+                page.pskText = v;
+                page.pskNote = "";
+            } else {
+                page.pskText = "";
+                page.pskNote = code === 0
+                    ? qsTr("No password is stored for this network (it may be open, or kept in a keyring).")
+                    : qsTr("NetworkManager did not hand the password out: %1").arg(
+                          String(pskErr.text || "").trim() || ("exit " + code));
+            }
+        }
+    }
+
+    Process {
+        id: hsStart
+        running: false
+        stdinEnabled: true
+        // The password (if any) arrives on stdin, never on this argv. nmcli
+        // has no stdin form for `hotspot`, so a typed password does reach
+        // nmcli's own argv for the second it runs; leave the field empty and
+        // NetworkManager generates one, then "Show" reads it back.
+        command: ["sh", "-c",
+            'IFS= read -r p || p=""; '
+          + 'if [ -n "$p" ]; then exec nmcli -w 30 device wifi hotspot ifname "$1" con-name "$2" ssid "$3" password "$p"; '
+          + 'else exec nmcli -w 30 device wifi hotspot ifname "$1" con-name "$2" ssid "$3"; fi',
+            "sh", page.wifiIf, page.hotspotName, page.hsSsid]
+        onStarted: {
+            hsStart.write(page.hsPass + "\n");
+            hsStart.stdinEnabled = false;
+            page.hsPass = "";
+        }
+        stderr: StdioCollector { id: hsErr }
+        onExited: function (code) {
+            page.hsNote = code === 0
+                ? qsTr("Hotspot is on. Use Show password below to see what other devices need.")
+                : qsTr("The hotspot did not start: %1").arg(String(hsErr.text || "").trim() || ("exit " + code));
+            page.refreshNet();
+        }
+    }
+
+    Process {
+        id: hsStop
+        running: false
+        command: ["nmcli", "connection", "down", "id", page.hotspotName]
+        stderr: StdioCollector { id: hsStopErr }
+        onExited: function (code) {
+            page.hsNote = code === 0
+                ? qsTr("Hotspot stopped. Wi-Fi will rejoin a saved network on its own.")
+                : qsTr("Could not stop the hotspot: %1").arg(String(hsStopErr.text || "").trim() || ("exit " + code));
+            page.refreshNet();
+        }
+    }
+
+    SetInstWifi {}
+
+    SetCard {
+        heading: qsTr("Airplane mode")
+        tone: page.tone
+        note: qsTr("Turns off Wi-Fi and Bluetooth together — the same switch as the flyout. Turning it off brings both back.")
+
+        SetRow {
+            glyph: "\uf072"
+            title: qsTr("Airplane mode")
+            sub: page.airNote !== "" ? page.airNote
+                 : (page.airplaneOn ? qsTr("Wi-Fi and Bluetooth are off") : qsTr("Radios are on"))
+            available: page.airAvailable
+            unavailableReason: qsTr("No Wi-Fi or Bluetooth radio on this machine")
+
+            SetSwitch {
+                checked: page.airplaneOn
+                enabled: page.airAvailable && !radioProc.running
+                tone: page.tone
+                onToggled: function (v) {
+                    page.airWant = v;
+                    page.airNote = "";
+                    radioProc.command = ["nmcli", "radio", "all", v ? "off" : "on"];
+                    radioProc.running = true;
+                    if (Sys.btAdapter)
+                        Sys.btAdapter.enabled = !v;
+                }
+            }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Sign in to this network")
+        tone: page.tone
+        visible: page.portal
+        note: qsTr("Hotel and cafe Wi-Fi can look connected until you sign in on a page. This opens that page. It never opens a browser by itself.")
+
+        SetIceFace {
+            kicker: qsTr("PORTAL")
+            reading: qsTr("NEEDED")
+            caption: qsTr("This network is waiting for a sign-in")
+            selected: true
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.s4
+            Layout.rightMargin: Theme.s4
+
+            SetButton {
+                text: qsTr("Sign in…")
+                tone: page.tone
+                busy: portalOpen.running
+                enabled: !portalOpen.running
+                onClicked: portalOpen.running = true
+            }
+        }
+
+        SetIceFace {
+            visible: page.portalNote !== ""
+            compact: true
+            kicker: qsTr("NOTE")
+            caption: page.portalNote
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Captive portal")
+        tone: page.tone
+        note: qsTr("NetworkManager's own connectivity state is the source of truth; NYXUS does not invent a second web probe.")
+        visible: !page.portal
+
+        SetIceFace {
+            compact: true
+            kicker: qsTr("NETWORKMANAGER")
+            reading: page.connectivityState !== "" ? page.connectivityState : qsTr("Unknown")
+            caption: page.connectivityCheck
+                     ? qsTr("Connectivity checking is enabled")
+                     : qsTr("Connectivity checking is off or unavailable")
+            selected: page.connectivityState === "online"
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Proxy")
+        tone: page.tone
+        note: qsTr("Writes GNOME system proxy keys and exports http_proxy/https_proxy for new systemd and D-Bus launched apps. Already-running apps need a restart; apps that ignore system proxy still need their own setting.")
+
+        SetRow {
+            title: qsTr("Mode")
+            sub: qsTr("Manual proxy is for offices and hotels that require one.")
+
+            SetChoice {
+                tone: page.tone
+                defaultValue: page.proxyMode
+                options: [
+                    { value: "none",   label: qsTr("Off") },
+                    { value: "manual", label: qsTr("Manual") }
+                ]
+                onChosen: function (v) { page.proxyMode = String(v); }
+            }
+        }
+
+        SetRow {
+            title: qsTr("HTTP host")
+            sub: qsTr("Example: proxy.office.local")
+            available: page.proxyMode === "manual"
+            unavailableReason: qsTr("Manual proxy is off")
+
+            TextInput {
+                width: Theme.s10 + Theme.s10 + Theme.s10 + Theme.s9 + Theme.s8
+                height: Theme.s9
+                color: Theme.text
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                clip: true
+                text: page.proxyHttpHost
+                onTextChanged: page.proxyHttpHost = text
+            }
+        }
+
+        SetRow {
+            title: qsTr("HTTP port")
+            sub: qsTr("Used for http_proxy and, by default, all_proxy.")
+            available: page.proxyMode === "manual"
+            unavailableReason: qsTr("Manual proxy is off")
+
+            TextInput {
+                width: Theme.s10 + Theme.s10 + Theme.s5
+                height: Theme.s9
+                color: Theme.text
+                font.family: Theme.fNum
+                font.pixelSize: Theme.tCaption
+                clip: true
+                text: page.proxyHttpPort
+                onTextChanged: page.proxyHttpPort = text
+            }
+        }
+
+        SetRow {
+            title: qsTr("HTTPS host")
+            sub: qsTr("Leave blank to reuse the HTTP proxy.")
+            available: page.proxyMode === "manual"
+            unavailableReason: qsTr("Manual proxy is off")
+
+            TextInput {
+                width: Theme.s10 + Theme.s10 + Theme.s10 + Theme.s9 + Theme.s8
+                height: Theme.s9
+                color: Theme.text
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                clip: true
+                text: page.proxyHttpsHost
+                onTextChanged: page.proxyHttpsHost = text
+            }
+        }
+
+        SetRow {
+            title: qsTr("HTTPS port")
+            sub: qsTr("Leave blank to reuse the HTTP port.")
+            available: page.proxyMode === "manual"
+            unavailableReason: qsTr("Manual proxy is off")
+
+            TextInput {
+                width: Theme.s10 + Theme.s10 + Theme.s5
+                height: Theme.s9
+                color: Theme.text
+                font.family: Theme.fNum
+                font.pixelSize: Theme.tCaption
+                clip: true
+                text: page.proxyHttpsPort
+                onTextChanged: page.proxyHttpsPort = text
+            }
+        }
+
+        SetRow {
+            title: qsTr("Ignore hosts")
+            sub: qsTr("Comma-separated no_proxy list.")
+            available: page.proxyMode === "manual"
+            unavailableReason: qsTr("Manual proxy is off")
+
+            TextInput {
+                width: Theme.s10 + Theme.s10 + Theme.s10 + Theme.s10 + Theme.s10 + Theme.s7
+                height: Theme.s9
+                color: Theme.text
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                clip: true
+                text: page.proxyIgnore
+                onTextChanged: page.proxyIgnore = text
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.s4
+            Layout.rightMargin: Theme.s4
+
+            SetButton {
+                text: qsTr("Apply proxy")
+                primary: true
+                tone: page.tone
+                busy: proxyApply.running
+                enabled: !proxyApply.running
+                         && (page.proxyMode === "none"
+                             || (page.proxyHttpHost !== "" && page.proxyHttpPort !== ""))
+                onClicked: page.applyProxy()
+            }
+        }
+
+        SetIceFace {
+            visible: page.proxyNote !== ""
+            compact: true
+            kicker: qsTr("NOTE")
+            caption: page.proxyNote
+            detail: page.proxyEnvFile
+        }
+    }
+
+    SetCard {
+        heading: qsTr("This machine")
+        tone: page.tone
+        note: page.wiredDevs.length === 0 && !Sys.hasWifi
+              ? qsTr("No network devices reported.")
+              : qsTr("Wi-Fi is the same radio the flyout toggles.")
+
+        // TRK-4300: the nmcli Ethernet rows below say WHY a port is down
+        // (no cable / unmanaged); this module face is the fallback when
+        // nmcli reported no Ethernet device.
+        Repeater {
+            model: page.ethDevs.length === 0 ? page.wiredDevs : []
+            delegate: SetIceFace {
+                required property var modelData
+                compact: true
+                kicker: qsTr("ETHERNET")
+                reading: page.wiredLabel(modelData)
+                caption: String(modelData.name || modelData.iface || qsTr("Wired"))
+                detail: modelData.connected && Sys.netKind !== "wifi" && Sys.netLinkMbps > 0
+                        ? Sys.netLinkText : ""
+                selected: !!modelData.connected
+            }
+        }
+
+        SetIceFace {
+            visible: page.wiredDevs.length === 0 && page.ethDevs.length === 0
+            compact: true
+            kicker: qsTr("ETHERNET")
+            caption: qsTr("No wired interface")
+        }
+
+        Repeater {
+            model: page.ethDevs
+            delegate: SetRow {
+                id: erow
+                required property var modelData
+                glyph: "\uf796"
+                title: qsTr("Ethernet · %1").arg(String(erow.modelData.dev))
+                sub: erow.modelData.state === "connected"
+                     ? qsTr("Connected · %1").arg(String(erow.modelData.conn))
+                     : (erow.modelData.state === "unavailable" ? qsTr("No cable plugged in")
+                        : (erow.modelData.state === "unmanaged" ? qsTr("Not managed by NetworkManager")
+                           : (erow.modelData.state === "disconnected" ? qsTr("Cable in, not connected")
+                              : String(erow.modelData.state))))
+                valueText: erow.modelData.state === "connected" ? qsTr("Connected") : qsTr("Not connected")
+            }
+        }
+
+        SetIceFace {
+            kicker: qsTr("WI-FI")
+            reading: !Sys.hasWifi ? qsTr("None") : (Sys.wifiOn ? qsTr("On") : qsTr("Off"))
+            caption: !Sys.hasWifi
+                     ? qsTr("No wireless adapter")
+                     : (Sys.wifiOn
+                        ? (page.ipv4 !== ""
+                           ? qsTr("On this machine · %1").arg(page.linkBits(page.ipv4, page.linkSpeed))
+                           : qsTr("Scanning and connecting"))
+                        : qsTr("Radio off"))
+            selected: Sys.hasWifi && Sys.wifiOn
+            interactive: Sys.hasWifi
+            attention: wifiMark.pending || wifiMark.failed
+            onActivated: {
+                if (!Sys.hasWifi)
+                    return;
+                wifiMark.request(!Sys.wifiOn);
+                Sys.toggleWifi();
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.s4
+            Layout.rightMargin: Theme.s4
+            visible: Sys.hasWifi && Sys.wifiOn
+
+            SetButton {
+                text: qsTr("Rescan")
+                tone: page.tone
+                busy: rescan.running
+                enabled: !rescan.running
+                onClicked: rescan.running = true
+            }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Known networks")
+        tone: page.tone
+        visible: Sys.hasWifi && Sys.wifiOn
+        note: qsTr("Tap a saved plate to connect or disconnect. Forget drops the remembered password.")
+
+        SetIceFace {
+            visible: page.knownNets.length === 0
+            compact: true
+            kicker: qsTr("SAVED")
+            caption: qsTr("Nothing remembered yet")
+            detail: qsTr("Join a network below and it will appear here.")
+        }
+
+        Repeater {
+            model: page.knownNets
+            delegate: ColumnLayout {
+                id: kn
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: Theme.s2
+
+                SetIceFace {
+                    Layout.fillWidth: true
+                    compact: true
+                    // TRK-3428: connected = the FILLED GROUND, the build's
+                    // own state language — the word alone did not read.
+                    // TRK-3506: `selected` was bound TWICE on this object (here
+                    // and again below `fillPct`). QML does not merge duplicate
+                    // bindings, it rejects the whole object — which made the
+                    // TYPE unavailable, so Settings > Wi-Fi loaded nothing at
+                    // all and clicking it in the sidebar showed an empty page.
+                    // The `!!` coercion from the duplicate is kept here, so the
+                    // rendered state is unchanged; only the second binding goes.
+                    selected: !!kn.modelData.connected
+                    kicker: kn.modelData.connected ? qsTr("CONNECTED") : qsTr("SAVED")
+                    reading: page.sigText(kn.modelData)
+                    caption: String(kn.modelData.name)
+                    detail: kn.modelData.connected
+                            ? page.linkBits(page.ipv4, page.linkSpeed)
+                            : qsTr("Password remembered")
+                    fillPct: page.sigPct(kn.modelData)
+                    interactive: true
+                    attention: (netActMark.pending || netActMark.failed)
+                               && page.actSsid === String(kn.modelData.name)
+                    onActivated: {
+                        page.actSsid = String(kn.modelData.name);
+                        netActMark.request(!kn.modelData.connected);
+                        if (kn.modelData.connected)
+                            kn.modelData.disconnect();
+                        else
+                            kn.modelData.connect();
+                        ipProc.running = true;
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.s4
+                    Layout.rightMargin: Theme.s4
+                    visible: !!kn.modelData.known || !!kn.modelData.connected
+
+                    SetButton {
+                        text: qsTr("Forget")
+                        danger: true
+                        confirmText: qsTr("Forget %1").arg(String(kn.modelData.name))
+                        tone: page.tone
+                        busy: forgetter.running && page.forgetName === String(kn.modelData.name)
+                        onClicked: {
+                            page.forgetName = String(kn.modelData.name);
+                            forgetter.command = ["nmcli", "connection", "delete", "id", page.forgetName];
+                            forgetter.running = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Available")
+        tone: page.tone
+        visible: Sys.hasWifi && Sys.wifiOn
+        note: qsTr("A new network asks for the password here, and NetworkManager keeps it for next time.")
+
+        Repeater {
+            model: page.freshNets
+            delegate: SetIceFace {
+                required property var modelData
+                compact: true
+                kicker: qsTr("AVAILABLE")
+                reading: page.sigText(modelData)
+                caption: String(modelData.name)
+                detail: qsTr("Needs password")
+                fillPct: page.sigPct(modelData)
+                interactive: true
+                onActivated: page.joinName = String(modelData.name)
+            }
+        }
+
+        SetIceFace {
+            visible: page.freshNets.length === 0 && page.nets.length === 0
+            compact: true
+            kicker: qsTr("SCAN")
+            caption: qsTr("Looking for networks…")
+            attention: rescan.running
+        }
+
+        SetIceFace {
+            visible: page.freshNets.length === 0 && page.nets.length > 0
+            compact: true
+            kicker: qsTr("IN RANGE")
+            caption: qsTr("Everything in range is already saved, or the scan is quiet.")
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Join a network")
+        tone: page.tone
+        visible: page.joinName !== ""
+        note: qsTr("Password stays in this window. nmcli is the backend, not the UI.")
+
+        SetIceFace {
+            kicker: qsTr("JOIN")
+            caption: page.joinName
+            detail: qsTr("Network password")
+            attention: (netActMark.pending || netActMark.failed)
+                       && page.actSsid === page.joinName
+        }
+
+        TextInput {
+            id: pw
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.s4
+            Layout.rightMargin: Theme.s4
+            Layout.preferredHeight: 28
+            echoMode: TextInput.Password
+            color: Theme.text
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tLabel
+            text: page.joinPass
+            onTextChanged: page.joinPass = text
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.s4
+            Layout.rightMargin: Theme.s4
+            spacing: Theme.s3
+
+            SetButton {
+                text: qsTr("Connect")
+                tone: page.tone
+                busy: joiner.running
+                enabled: page.joinPass.length > 0 && !joiner.running
+                onClicked: {
+                    page.actSsid = page.joinName;
+                    netActMark.request(true);
+                    joiner.running = true;
+                }
+            }
+            SetButton {
+                text: qsTr("Cancel")
+                tone: page.tone
+                onClicked: { page.joinName = ""; page.joinPass = ""; }
+            }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Connection details")
+        tone: page.tone
+        note: qsTr("Live facts for the connection your internet goes through. Read-only.")
+
+        SetIceFace {
+            visible: page.detRead && !page.det.dev
+            compact: true
+            kicker: qsTr("OFFLINE")
+            caption: qsTr("No connection carries internet traffic right now")
+        }
+
+        SetRow {
+            visible: !!page.det.dev
+            glyph: "\uf1eb"
+            title: qsTr("Connection")
+            sub: String(page.det.name || "") + " · " + String(page.det.dev || "")
+            valueText: page.det.type === "wifi" ? qsTr("Wi-Fi")
+                       : (page.det.type === "ethernet" ? qsTr("Ethernet") : String(page.det.type || ""))
+        }
+        SetRow {
+            visible: !!page.det.dev
+            glyph: "\uf0e8"
+            title: qsTr("IP address")
+            sub: page.det.ip6 && page.det.ip6.length ? qsTr("IPv6 %1").arg(page.det.ip6[0]) : qsTr("No global IPv6 address")
+            valueText: String(page.det.ip4 || qsTr("none"))
+        }
+        SetRow {
+            visible: !!page.det.dev
+            glyph: "\uf6ff"
+            title: qsTr("Gateway")
+            valueText: String(page.det.gw || qsTr("none"))
+        }
+        SetRow {
+            visible: !!page.det.dev
+            glyph: "\uf0ac"
+            title: qsTr("DNS servers")
+            valueText: page.det.dns && page.det.dns.length ? page.det.dns.join(", ") : qsTr("none")
+        }
+        SetRow {
+            visible: !!page.det.dev
+            glyph: "\uf2db"
+            title: qsTr("Hardware address (MAC)")
+            sub: qsTr("Can differ per network when MAC randomisation is on")
+            valueText: String(page.det.mac || qsTr("unknown"))
+        }
+        SetRow {
+            visible: !!page.det.dev
+            glyph: "\uf3fd"
+            title: qsTr("Link speed")
+            sub: page.det.type === "wifi"
+                 ? (page.det.signal ? qsTr("Current transmit rate · signal %1").arg(page.det.signal)
+                                    : qsTr("Current transmit rate"))
+                 : qsTr("Negotiated with the switch or router")
+            valueText: page.det.type === "wifi"
+                       ? String(page.det.rate || page.det.cap || qsTr("unknown"))
+                       : String(page.det.cap || qsTr("unknown"))
+        }
+        SetRow {
+            visible: !!page.det.dev && page.det.type === "wifi"
+            glyph: "\uf084"
+            title: qsTr("Wi-Fi password")
+            sub: page.pskNote !== "" ? page.pskNote
+                 : (page.pskText !== "" && page.pskUuid === page.det.uuid
+                    ? page.pskText : qsTr("Hidden. Show may ask for your password first."))
+            SetButton {
+                text: page.pskText !== "" && page.pskUuid === page.det.uuid ? qsTr("Hide") : qsTr("Show")
+                glyph: "\uf06e"
+                tone: page.tone
+                busy: pskProc.running
+                onClicked: {
+                    if (page.pskText !== "" && page.pskUuid === page.det.uuid) {
+                        page.pskText = "";
+                        return;
+                    }
+                    page.pskUuid = String(page.det.uuid || "");
+                    page.pskNote = "";
+                    pskProc.command = ["nmcli", "-s", "-g", "802-11-wireless-security.psk",
+                                       "connection", "show", page.pskUuid];
+                    pskProc.running = true;
+                }
+            }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Connection settings")
+        tone: page.tone
+        note: qsTr("IP address, DNS and metered for one saved network. Nothing changes until you press Apply.")
+
+        SetRow {
+            glyph: "\uf013"
+            title: qsTr("Network to edit")
+            sub: page.editConn ? (page.editActive ? qsTr("Connected now") : qsTr("Saved, not connected")) : ""
+            available: page.connOptions.length > 0
+            unavailableReason: qsTr("No saved Wi-Fi or Ethernet connections")
+            SetChoice {
+                id: drvEditUuid
+                tone: page.tone
+                value: page.editUuid
+                options: page.connOptions
+                onChosen: function (v) {
+                    page.editUuid = String(v);
+                    page.editNote = "";
+                    page.readEdit();
+                    // A pick assigns `value` inside SetChoice and cuts this
+                    // binding; restore it so reloads still move the control.
+                    drvEditUuid.value = Qt.binding(function () { return page.editUuid; });
+                }
+            }
+        }
+
+        SetRow {
+            glyph: "\uf0e8"
+            title: qsTr("IP settings")
+            sub: page.ipMethod === "manual" ? qsTr("You type the address, gateway and DNS")
+                                            : qsTr("The router hands out the address (DHCP)")
+            available: page.editConn !== null
+            unavailableReason: qsTr("Pick a network first")
+            SetChoice {
+                id: drvIpMethod
+                tone: page.tone
+                value: page.ipMethod
+                options: [ { value: "auto", label: qsTr("Automatic") },
+                           { value: "manual", label: qsTr("Manual") } ]
+                onChosen: function (v) {
+                    page.ipMethod = String(v);
+                    // Restore the binding a pick cuts (see drvEditUuid).
+                    drvIpMethod.value = Qt.binding(function () { return page.ipMethod; });
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.ipMethod === "manual"
+            glyph: "\uf3c5"
+            title: qsTr("Address and prefix")
+            sub: qsTr("Prefix 24 means 255.255.255.0")
+            RowLayout {
+                spacing: Theme.s3
+                NyxField { implicitWidth: 150; text: page.ipAddr; placeholder: "192.168.1.50"; numeric: true
+                           onEdited: function (t) { page.ipAddr = t; } }
+                Text { text: "/"; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
+                NyxField { implicitWidth: 50; text: page.ipPrefix; placeholder: "24"; numeric: true
+                           onEdited: function (t) { page.ipPrefix = t; } }
+            }
+        }
+
+        SetRow {
+            visible: page.ipMethod === "manual"
+            glyph: "\uf6ff"
+            title: qsTr("Gateway")
+            sub: qsTr("Usually your router, for example 192.168.1.1")
+            NyxField { implicitWidth: 150; text: page.ipGw; placeholder: "192.168.1.1"; numeric: true
+                       onEdited: function (t) { page.ipGw = t; } }
+        }
+
+        SetRow {
+            glyph: "\uf0ac"
+            title: qsTr("DNS servers")
+            sub: page.ipMethod === "manual" ? qsTr("Comma-separated, for example 1.1.1.1, 9.9.9.9")
+                                            : qsTr("Leave empty to use the router's DNS")
+            available: page.editConn !== null
+            unavailableReason: qsTr("Pick a network first")
+            NyxField { implicitWidth: 220; text: page.ipDns; placeholder: qsTr("automatic"); numeric: true
+                       onEdited: function (t) { page.ipDns = t; } }
+        }
+
+        SetRow {
+            glyph: "\uf624"
+            title: qsTr("Metered connection")
+            sub: qsTr("Yes tells apps that respect it to hold back big downloads")
+            available: page.editConn !== null
+            unavailableReason: qsTr("Pick a network first")
+            SetChoice {
+                id: drvMetered
+                tone: page.tone
+                value: page.metered
+                options: [ { value: "unknown", label: qsTr("Automatic") },
+                           { value: "yes", label: qsTr("Yes") },
+                           { value: "no", label: qsTr("No") } ]
+                onChosen: function (v) {
+                    page.metered = String(v);
+                    // A pick assigns `value` inside SetChoice and cuts this
+                    // binding; restore it so Undo and reloads still move it.
+                    drvMetered.value = Qt.binding(function () { return page.metered; });
+                }
+            }
+        }
+
+        SetRow {
+            glyph: "\uf00c"
+            title: qsTr("Apply connection settings")
+            sub: page.editProblem !== "" ? page.editProblem
+                 : (page.editActive ? qsTr("This network is in use: it disconnects for a few seconds and reconnects")
+                                    : qsTr("Saved now, used the next time this network connects"))
+            available: page.editConn !== null
+            unavailableReason: qsTr("Pick a network first")
+            RowLayout {
+                spacing: Theme.s3
+                SetButton {
+                    text: qsTr("Undo edits")
+                    tone: page.tone
+                    enabled: !editWrite.running && !editUp.running
+                    onClicked: page.loadEdit(page.editCur)
+                }
+                SetButton {
+                    text: qsTr("Apply")
+                    primary: !page.editActive
+                    danger: page.editActive
+                    confirmText: qsTr("Click again — connection drops briefly")
+                    tone: page.tone
+                    busy: editWrite.running || editUp.running
+                    enabled: page.editValid && !editWrite.running && !editUp.running
+                    onClicked: page.applyEdit()
+                }
+            }
+        }
+
+        SetIceFace {
+            visible: page.editNote !== ""
+            compact: true
+            kicker: qsTr("NOTE")
+            caption: page.editNote
+            attention: editWrite.running || editUp.running
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Mobile hotspot")
+        tone: page.tone
+        note: qsTr("Shares this PC's connection over Wi-Fi. Most laptop Wi-Fi cards have one radio, so starting the hotspot disconnects you from your current Wi-Fi — other devices only get internet if this PC is on Ethernet.")
+
+        SetRow {
+            glyph: "\uf519"
+            title: qsTr("Hotspot")
+            sub: page.hotspotOn ? qsTr("On — other devices can join %1").arg(page.hsSsid !== "" ? page.hsSsid : page.hotspotName)
+                                : qsTr("Off")
+            available: page.wifiIf !== "" && Sys.wifiOn
+            unavailableReason: page.wifiIf === "" ? qsTr("No Wi-Fi adapter") : qsTr("Wi-Fi is off")
+            SetButton {
+                text: page.hotspotOn ? qsTr("Stop hotspot") : qsTr("Start hotspot")
+                danger: !page.hotspotOn && page.det.type === "wifi"
+                primary: !page.hotspotOn && page.det.type !== "wifi"
+                confirmText: qsTr("Click again — your Wi-Fi disconnects")
+                tone: page.tone
+                busy: hsStart.running || hsStop.running
+                enabled: !hsStart.running && !hsStop.running
+                         && (page.hotspotOn || (page.hsSsid.trim() !== ""
+                             && (page.hsPass === "" || page.hsPass.length >= 8)))
+                onClicked: {
+                    if (page.hotspotOn) {
+                        hsStop.running = true;
+                    } else {
+                        page.hsNote = "";
+                        hsStart.stdinEnabled = true;
+                        hsStart.running = true;
+                    }
+                }
+            }
+        }
+
+        SetRow {
+            visible: !page.hotspotOn
+            glyph: "\uf1eb"
+            title: qsTr("Hotspot name")
+            sub: qsTr("What other devices see in their Wi-Fi list")
+            NyxField { implicitWidth: 200; text: page.hsSsid; placeholder: qsTr("network name")
+                       onEdited: function (t) { page.hsSsid = t; } }
+        }
+
+        SetRow {
+            visible: !page.hotspotOn
+            glyph: "\uf084"
+            title: qsTr("Hotspot password")
+            sub: page.hsPass !== "" && page.hsPass.length < 8 ? qsTr("At least 8 characters")
+                 : qsTr("Leave empty and NetworkManager makes a strong one for you")
+            NyxField { implicitWidth: 200; text: page.hsPass; placeholder: qsTr("optional"); secret: true
+                       onEdited: function (t) { page.hsPass = t; } }
+        }
+
+        SetRow {
+            visible: page.hotspotOn
+            glyph: "\uf084"
+            title: qsTr("Hotspot password")
+            sub: page.pskNote !== "" && page.pskUuid === page.hotspotName ? page.pskNote
+                 : (page.pskText !== "" && page.pskUuid === page.hotspotName ? page.pskText : qsTr("Hidden"))
+            SetButton {
+                text: page.pskText !== "" && page.pskUuid === page.hotspotName ? qsTr("Hide") : qsTr("Show")
+                glyph: "\uf06e"
+                tone: page.tone
+                busy: pskProc.running
+                onClicked: {
+                    if (page.pskText !== "" && page.pskUuid === page.hotspotName) {
+                        page.pskText = "";
+                        return;
+                    }
+                    page.pskUuid = page.hotspotName;
+                    page.pskNote = "";
+                    pskProc.command = ["nmcli", "-s", "-g", "802-11-wireless-security.psk",
+                                       "connection", "show", "id", page.hotspotName];
+                    pskProc.running = true;
+                }
+            }
+        }
+
+        SetIceFace {
+            visible: page.hsNote !== ""
+            compact: true
+            kicker: qsTr("NOTE")
+            caption: page.hsNote
+        }
+    }
+
+    SetCard {
+        heading: qsTr("VPN")
+        tone: page.tone
+        note: qsTr("WireGuard and OpenVPN connections kept by NetworkManager. Import the file your VPN provider gave you.")
+
+        SetRow {
+            visible: !page.vpnTool || (page.vpnRead && page.vpnRows.length === 0)
+            glyph: "\uf3ed"
+            title: qsTr("No VPN connections yet")
+            sub: qsTr("Import a WireGuard .conf or an OpenVPN .ovpn file below")
+            available: page.vpnTool
+            unavailableReason: qsTr("nyxus-vpn is not installed")
+        }
+
+        Repeater {
+            model: page.vpnRows
+            delegate: SetRow {
+                id: vrow
+                required property var modelData
+                glyph: "\uf3ed"
+                title: String(vrow.modelData.name)
+                sub: (vrow.modelData.type === "wireguard" ? "WireGuard" : "OpenVPN")
+                     + " · " + (vrow.modelData.on ? qsTr("Connected") : qsTr("Not connected"))
+                RowLayout {
+                    spacing: Theme.s3
+                    SetButton {
+                        text: vrow.modelData.on ? qsTr("Disconnect") : qsTr("Connect")
+                        primary: !vrow.modelData.on
+                        tone: page.tone
+                        busy: vpnAct.running && page.vpnBusyName === String(vrow.modelData.name)
+                        enabled: !vpnAct.running
+                        onClicked: {
+                            page.vpnBusyName = String(vrow.modelData.name);
+                            vpnAct.command = ["env", page.execPath, "nyxus-vpn",
+                                              vrow.modelData.on ? "--down" : "--up", page.vpnBusyName];
+                            vpnAct.running = true;
+                        }
+                    }
+                    SetButton {
+                        text: qsTr("Remove")
+                        danger: true
+                        confirmText: qsTr("Click again — deletes this VPN profile")
+                        tone: page.tone
+                        enabled: !vpnAct.running
+                        onClicked: {
+                            page.vpnBusyName = String(vrow.modelData.name);
+                            vpnAct.command = ["env", page.execPath, "nyxus-vpn", "--rm", page.vpnBusyName];
+                            vpnAct.running = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        SetRow {
+            glyph: "\uf56f"
+            title: qsTr("Import a VPN file")
+            sub: qsTr("Opens Files to pick it. The file is copied into NetworkManager; the original stays put.")
+            available: page.vpnTool
+            unavailableReason: qsTr("nyxus-vpn is not installed")
+            RowLayout {
+                spacing: Theme.s3
+                SetButton {
+                    text: qsTr("WireGuard…")
+                    tone: page.tone
+                    busy: (picker.running || vpnImport.running) && page.vpnKind === "wg"
+                    enabled: !picker.running && !vpnImport.running
+                    onClicked: page.pickFile("wg")
+                }
+                SetButton {
+                    text: qsTr("OpenVPN…")
+                    tone: page.tone
+                    busy: (picker.running || vpnImport.running) && page.vpnKind === "ovpn"
+                    enabled: !picker.running && !vpnImport.running
+                    onClicked: page.pickFile("ovpn")
+                }
+            }
+        }
+
+        SetIceFace {
+            visible: page.vpnNote !== ""
+            compact: true
+            kicker: qsTr("NOTE")
+            caption: page.vpnNote
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Also on this machine")
+        tone: page.tone
+
+        SetRow {
+            title: qsTr("Firewall")
+            sub: qsTr("Inbound policy — same switch as Security")
+            navigates: true
+            onActivated: Bus.openSettings("firewall")
+        }
+        SetRow {
+            title: qsTr("Bluetooth")
+            navigates: true
+            onActivated: Bus.openSettings("bluetooth")
+        }
+        SetRow {
+            title: qsTr("Sound")
+            sub: qsTr("Default output — tap a stone, no terminal")
+            navigates: true
+            onActivated: Bus.openSettings("sound")
+        }
+        SetRow {
+            title: qsTr("Display")
+            sub: qsTr("Monitors and Night Light")
+            navigates: true
+            onActivated: Bus.openSettings("display")
+        }
+        SetRow {
+            title: qsTr("USB & removable")
+            sub: qsTr("Mount, eject, automount")
+            navigates: true
+            onActivated: Bus.openSettings("usb")
+        }
+        SetRow {
+            title: qsTr("Printers & scanners")
+            navigates: true
+            onActivated: Bus.openSettings("printers")
+        }
+
+        SetIceFace {
+            visible: page.lastNote !== ""
+            compact: true
+            kicker: qsTr("NOTE")
+            caption: page.lastNote
+        }
+    }
+
+    // A plain framed one-line field. Theme tokens only.
+    component NyxField: Rectangle {
+        id: fld
+        property alias text: inp.text
+        property string placeholder: ""
+        property bool numeric: false
+        property bool secret: false
+        signal edited(string t)
+        implicitWidth: 200
+        implicitHeight: 30
+        radius: Theme.r1
+        color: Theme.surface
+        border.width: 1
+        border.color: inp.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
+        TextInput {
+            id: inp
+            anchors.fill: parent
+            anchors.leftMargin: Theme.s4
+            anchors.rightMargin: Theme.s4
+            verticalAlignment: TextInput.AlignVCenter
+            clip: true
+            color: Theme.text
+            echoMode: fld.secret ? TextInput.Password : TextInput.Normal
+            font.family: fld.numeric ? Theme.fNum : Theme.fUi
+            font.pixelSize: Theme.tLabel
+            selectByMouse: true
+            onTextEdited: fld.edited(text)
+        }
+        Text {
+            anchors.fill: inp
+            verticalAlignment: Text.AlignVCenter
+            visible: inp.text === "" && !inp.activeFocus
+            text: fld.placeholder
+            color: Theme.textDim
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tLabel
+        }
+    }
+}

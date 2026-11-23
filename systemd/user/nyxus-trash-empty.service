@@ -1,0 +1,7 @@
+[Unit]
+Description=Nyxus Suxyn — empty Trash (opt-in weekly timer)
+Documentation=file:///usr/share/doc/nyxus
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/gio trash --empty

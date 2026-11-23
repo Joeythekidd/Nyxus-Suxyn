@@ -1,0 +1,61 @@
+[Unit]
+Description=NYXUS captive-portal watch (offers a sign-in when Wi-Fi wants one)
+Documentation=file:///etc/NetworkManager/conf.d/99-nyxus.conf
+# Ordering only, and inert today for the same reason nyxus-crashd.service
+# records: nothing on this build pushes graphical-session.target, and
+# systemd ignores an After= on a target that is not in the transaction.
+# These two lines are NOT what starts this unit — [Install] is.
+After=graphical-session.target
+PartOf=graphical-session.target
+# Off switch that needs no Settings page and no admin password. Note it
+# only stops the NOTIFICATION; NetworkManager's connectivity check is a
+# separate thing with its own switch, documented in 99-nyxus.conf.
+ConditionPathExists=!%h/.config/nyxus/portal-watch.disabled
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/nyxus-portal-watch
+# The whole point of this unit is a notify-send that BLOCKS until the
+# person clicks (notify-send -A implies --wait), so no start timeout may
+# apply to it — the same reason the nyxus-hemera units carry this.
+TimeoutStartSec=infinity
+Restart=on-failure
+RestartSec=15
+StandardOutput=null
+StandardError=journal
+
+# ⚠ CC's 2026-08-15 lesson, applied to a unit that is NEW rather than
+#   dormant: a unit's sandbox is unreviewed code until something runs it.
+#   nyxus-usb-watch.service shipped for three years with
+#   ReadWritePaths=%h/.cache/nyxus pointed at a directory nothing creates,
+#   and nobody found out because nothing ever started it. This unit writes
+#   exactly one file — the "already told them" marker under
+#   $XDG_CACHE_HOME/nyxus — so it takes systemd's own answer for that
+#   rather than a ProtectHome/ReadWritePaths pair that has to be right:
+#   CacheDirectory= creates the directory BEFORE the namespace is built and
+#   grants it read-write unconditionally.
+CacheDirectory=nyxus
+
+[Install]
+# ⚠ default.target, NOT graphical-session.target. The class defect is
+# WIP-529 / GAP-943 and the precedent is nyxus-crashd.service, whose
+# [Install] block carries the full argument. Short version: the user
+# manager reaches default.target at login unaided; nothing on this build
+# ever reaches graphical-session.target.
+#
+# Safe for THIS unit specifically because it needs no Wayland handle. It
+# reads one D-Bus property off the SYSTEM bus and calls notify-send and
+# xdg-open on the SESSION bus, both of which the user manager already has.
+# WAYLAND_DISPLAY only arrives later, from hyprland.conf's
+# dbus-update-activation-environment line — which is why hot corners and
+# night light (WIP-681) need more than a target swap and this does not.
+#
+# Enabled by a committed wants-symlink in the skel
+# (.config/systemd/user/default.target.wants/), because the bake cannot
+# `systemctl --user enable` against a user manager that does not exist
+# yet. The symlink is RELATIVE: an absolute one is what
+# `systemctl --global enable` writes and is correct on a booted system,
+# but it resolves against the BUILD HOST from inside the profile tree and
+# ships dangling. CC hit exactly that on 2026-08-15 and gate 13q34's -e
+# check caught it; 13q39 carries the same check for this one.
+WantedBy=default.target

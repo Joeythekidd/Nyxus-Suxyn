@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Isolated regression test for greeter composition, pruning, and permissions.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+FIXTURE="$TMP/repo"
+SRC="$FIXTURE/quickshell"
+OVERLAY="$SRC/greeter"
+DEST="$TMP/installed"
+mkdir -p "$FIXTURE/scripts" "$OVERLAY" "$SRC/shaders" "$FIXTURE/hypr/walls"
+cp "$ROOT/scripts/install-greeter.sh" "$FIXTURE/scripts/"
+
+printf 'module Nyxus\nBase 1.0 Base.qml\n' > "$SRC/qmldir"
+printf 'import QtQuick\nItem {}\n' > "$SRC/Base.qml"
+printf 'import Quickshell\nShellRoot {}\n' > "$SRC/shell.qml"
+for name in Greeter GreeterChrome NyxusMark OcularMark; do
+  printf 'import QtQuick\nItem {}\n' > "$OVERLAY/$name.qml"
+done
+printf 'import Quickshell\nShellRoot {}\n' > "$OVERLAY/shell.qml"
+
+for wall in suxyn-nebula-veil suxyn-magma-world; do
+  for half in bg fg; do
+    printf '%s-%s\n' "$wall" "$half" > "$FIXTURE/hypr/walls/$wall-$half.png"
+  done
+done
+
+# This is the failure mode that reached /usr/share: qsb replaces its output
+# with a 0600 mktemp file immediately before the greeter installer runs.
+printf 'compiled shader\n' > "$SRC/shaders/private.frag.qsb"
+chmod 0600 "$SRC/shaders/private.frag.qsb"
+printf '#!/bin/sh\nexit 0\n' > "$SRC/helper.sh"
+chmod 0700 "$SRC/helper.sh"
+
+NYXUS_GREETER_DEST="$DEST" bash "$FIXTURE/scripts/install-greeter.sh" --install >/dev/null
+
+[ "$(stat -c '%a' "$DEST/shaders/private.frag.qsb")" = 644 ] || {
+  echo "FAIL: private shader was not normalized to 0644" >&2
+  exit 1
+}
+[ "$(stat -c '%a' "$DEST/helper.sh")" = 755 ] || {
+  echo "FAIL: executable helper was not normalized to 0755" >&2
+  exit 1
+}
+NYXUS_GREETER_DEST="$DEST" bash "$FIXTURE/scripts/install-greeter.sh" --check >/dev/null
+
+chmod 0600 "$DEST/shaders/private.frag.qsb"
+if NYXUS_GREETER_DEST="$DEST" bash "$FIXTURE/scripts/install-greeter.sh" --check >"$TMP/check.out" 2>&1; then
+  echo "FAIL: --check accepted an installed shader unreadable by greeter" >&2
+  exit 1
+fi
+grep -q 'private.frag.qsb has mode 600' "$TMP/check.out" || {
+  echo "FAIL: --check did not explain the unreadable installed shader" >&2
+  cat "$TMP/check.out" >&2
+  exit 1
+}
+
+NYXUS_GREETER_DEST="$DEST" bash "$FIXTURE/scripts/install-greeter.sh" --install >/dev/null
+printf 'stale\n' > "$DEST/stale.qml"
+chmod 0644 "$DEST/stale.qml"
+if NYXUS_GREETER_DEST="$DEST" bash "$FIXTURE/scripts/install-greeter.sh" --check >"$TMP/check.out" 2>&1; then
+  echo "FAIL: --check accepted a stale installed file" >&2
+  exit 1
+fi
+grep -q 'Only in <installed>: stale.qml' "$TMP/check.out" || {
+  echo "FAIL: --check did not explain the stale installed file" >&2
+  cat "$TMP/check.out" >&2
+  exit 1
+}
+
+echo "install-greeter: permissions, exact sync, and drift checks passed"

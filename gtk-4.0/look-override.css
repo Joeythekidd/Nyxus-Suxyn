@@ -1,0 +1,25 @@
+/* look-override.css — the accent half of the ICE/MAGMA switch, for GTK4.
+ *
+ * REWRITTEN AT RUNTIME. Prefs.applyHyprLook() (quickshell/Prefs.qml) truncates
+ * and rewrites this file every time the look changes, and on every shell start.
+ * Editing it by hand is pointless; edit the two arms of applyHyprLook instead.
+ *
+ * It is committed anyway, with the ICE values, for one reason: gtk.css ends
+ * with `@import url("look-override.css")`, and on a machine where the shell has
+ * not run yet that import has nothing to point at. GTK reports
+ *
+ *     Failed to import: Error opening file .../look-override.css
+ *
+ * on a fresh install — a parse error in the very first GTK application the new
+ * owner opens. Shipping the ICE default means the import always resolves, and
+ * the first shell start simply overwrites it with the same values.
+ *
+ * ICE is the correct default here: Prefs.qml defaults look_set to "ice".
+ * TRK-4211 added the GTK3 twin after GTK3 was found keeping ICE accents under
+ * MAGMA; keep the @define-color values in lockstep. GTK3 intentionally omits
+ * the `:root` line because its parser rejects GTK4/libadwaita CSS variables.
+ */
+:root { --accent-color: #7fe8ff; --accent-fg-color: #020506; }
+@define-color accent_color #7fe8ff;
+@define-color accent_bg_color #040b0e;
+@define-color theme_selected_bg_color #274b7a;

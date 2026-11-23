@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# NYXUS_APP_DIR lets the preview session (scripts/suxyn-session) run the copy
+# in git instead of the one installed at /opt/nyxus. On a real install the
+# variable is unset and this is exactly the path it always was.
+_g="$(dirname "$(readlink -f "$0")")/nyxus-app-guard.sh"
+# shellcheck source=/dev/null
+[ -r "$_g" ] && . "$_g" || nyxus_require_app() { :; }
+APP_DIR="${NYXUS_APP_DIR:-/opt/nyxus}"
+export PYTHONPATH="${APP_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
+nyxus_require_app "${APP_DIR}/nyxus_notepad.py" "NYXUS Notepad"
+exec python3 "${APP_DIR}/nyxus_notepad.py" "$@"

@@ -1,0 +1,682 @@
+#!/usr/bin/env bash
+# ============================================================
+#  NYXUS — greetd greeter chain (never-lock-out fallback)
+#  © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
+#
+#  greetd runs this as the 'greeter' user. It walks a fallback chain so the
+#  machine can NEVER be left at a frozen/blank screen the way SDDM's X11
+#  greeter was on this hybrid Intel+NVIDIA GPU:
+#
+#    1. quickshell greeter under cage    (the shell itself — owner 09-15)
+#    2. nyxus-radial-greeter under cage  (glass hub on the stars — owner 08-18)
+#    3. regreet under cage               (fallback if the radial greeter dies)
+#    4. regreet under cage with pixman
+#    5. regreet under cage, shipped CSS
+#    6. tuigreet                         (text)
+#    7. agreety                          (bare)
+#
+#  On a NORMAL successful login greetd tears this process down before it can
+#  fall through, so the chain only advances on a real startup failure.
+# ============================================================
+set +e
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+LOG="/tmp/nyxus-greeter.log"
+echo "[$(date -Iseconds)] nyxus-greeter start (user=$(id -un))" >>"$LOG" 2>&1
+
+# ── ANTI-FLASH #1 · give the greeter a writable HOME + caches ───────────────
+# greetd runs us as 'greeter' with no HOME, so $HOME was empty ("//"). That
+# made wlroots and GTK fail to create their GL/pipeline/shader caches every
+# single login ("Failed to create //.cache for shader cache" /
+# "Failed to create pipeline cache directory" in this log) — so the whole GL
+# pipeline was recompiled from scratch on EVERY boot, lengthening the window
+# where a blank/unstyled greeter is on screen (the "default login flash").
+# Point HOME/XDG at the greeter-owned dirs the setup script provisions
+# (/var/lib/greetd, /var/cache/regreet) so the caches persist and warm up.
+export HOME="${HOME:-/var/lib/greetd}"
+[ -d "$HOME" ] && [ -w "$HOME" ] || HOME=/var/lib/greetd
+export XDG_CACHE_HOME="/var/cache/regreet"
+export XDG_DATA_HOME="${HOME}/.local/share"
+mkdir -p "$XDG_CACHE_HOME" "$XDG_DATA_HOME" 2>/dev/null
+
+# ── FIX (2026-07-23) · black/untextured login screen ────────────────────────
+# regreet.toml points its [background] at /var/cache/regreet/nyxus-login-bg.png
+# and the comment there claims this script "drops a random curated alien wall"
+# into that cache path — but nothing ever actually did that, so the file never
+# existed and regreet always rendered with NO background (plain dark/black).
+# Seed it from the baked-in alien wall every start (cheap, idempotent; a
+# future rotator can still refresh /var/cache/regreet/nyxus-login-bg.png with
+# a different curated wall without touching this fallback).
+SEED_BG="/etc/greetd/nyxus-login-bg.png"
+CACHE_BG="${XDG_CACHE_HOME}/nyxus-login-bg.png"
+if [ -s "$SEED_BG" ] && [ ! -s "$CACHE_BG" ]; then
+  cp -f "$SEED_BG" "$CACHE_BG" 2>/dev/null \
+    && echo "[$(date -Iseconds)] seeded login background from $SEED_BG" >>"$LOG" 2>&1
+fi
+
+# ── ANTI-FLASH #2 · dark GTK theme so the first paint is not a light flash ──
+# regreet maps its window, THEN applies /etc/greetd/regreet.css. For the frame
+# in between GTK falls back to its default LIGHT theme — a white box flashes
+# before the themed dark card. Force the shipping dark theme so the first
+# paint is already dark (adw-gtk3-dark, same as environment.d / hyprland).
+# Adwaita:dark overrode that and painted stock GNOME for the flash frame.
+export GTK_THEME="${GTK_THEME:-adw-gtk3-dark}"
+export ADW_DISABLE_PORTAL=1
+
+# ── TRK-4231 · make the login screen match the look the user is actually on ──
+# This build ships two complete looks, ICE and MAGMA, switched like light/dark,
+# and the greeter has a full MAGMA lane of its own: GreeterChrome's ember arms,
+# Greeter.qml's `suxyn-magma-world` wall and the TRK-4199 photo suppression.
+# None of it had ever rendered. The greeter is the same Quickshell tree as the
+# desktop, so it resolves the look through Prefs.lookSet -> the FileView on
+# $HOME/.config/nyxus/settings.json -- but $HOME here is /var/lib/greetd (set
+# above), no such file has ever been created there by the bake, the installer
+# or this script, and the JsonAdapter default is "ice". So `Theme.lookMagma`
+# was false for the whole life of the process: you switch the desktop to MAGMA
+# and the login screen still comes up ICE, every time, permanently.
+#
+# The greeter CANNOT go and read the user's preference, and that is not a
+# permissions bug to be worked around: settings.json is mode 0600 inside a 0700
+# home, which is correct. Measured on the owner's own machine rather than
+# assumed. So the session publishes the look instead (nyxus-publish-look, on
+# every switch and at login) and this reads the published value:
+#
+#   /var/lib/nyxus/look   root:users 0664   (etc/tmpfiles.d/nyxus-look.conf)
+#
+# Validated, not trusted -- anything that is not exactly ice|magma is ignored
+# and we fall through to the stored greeter preference, so a corrupt or hostile
+# write cannot do more than pick a colour that is already on offer.
+_nyxus_read_look() {  # $1 = file → prints ice|magma on stdout, else nothing
+  [ -r "$1" ] || return 1
+  _v="$(tr -d '[:space:]' <"$1" 2>/dev/null)"
+  case "$_v" in ice|magma) printf '%s' "$_v" ;; *) return 1 ;; esac
+}
+if [ "${NYXUS_LOOK:-}" = "ice" ] || [ "${NYXUS_LOOK:-}" = "magma" ]; then
+  echo "[$(date -Iseconds)] look: ${NYXUS_LOOK} (inherited from environment)" \
+    >>"$LOG" 2>&1
+elif _look="$(_nyxus_read_look "${NYXUS_LOOK_FILE:-/var/lib/nyxus/look}")"; then
+  export NYXUS_LOOK="$_look"
+  echo "[$(date -Iseconds)] look: ${_look} (published by the session)" >>"$LOG" 2>&1
+else
+  # Deliberately NOT falling back to scanning /home/*/.config/nyxus. That path
+  # cannot succeed on a real machine (0600 in a 0700 home) and a fallback that
+  # never fires is worse than none: it reads like the case is handled.
+  echo "[$(date -Iseconds)] look: no published look at ${NYXUS_LOOK_FILE:-/var/lib/nyxus/look} — leaving NYXUS_LOOK unset, QML will use its stored/default look" \
+    >>"$LOG" 2>&1
+fi
+unset _look _v
+
+# ── ANTI-FLASH #3 · render the greeter on the GPU that drives the panel ────
+# Left to itself, cage inits every GPU and prefers the NVIDIA proprietary
+# path. On a hybrid machine the laptop panel is the other GPU (Intel i915/xe,
+# or AMD amdgpu on this Alienware) and the TV is NVIDIA HDMI. Driving both
+# makes the HDMI atomic commit fail with EPERM, logind drops the seat, and
+# every graphical greeter in this chain dies — the owner is left on a TTY.
+# Pin to the card that owns a connected eDP panel. One connected panel only;
+# if the lid is shut or this is a VM with no eDP, fall back to a single
+# i915/xe card, then to cage's own multi-GPU default.
+if [ -z "${WLR_DRM_DEVICES:-}" ]; then
+  panel=""
+  for conn in /sys/class/drm/card[0-9]*-eDP-[0-9]*; do
+    [ -e "$conn/status" ] || continue
+    [ "$(cat "$conn/status" 2>/dev/null)" = "connected" ] || continue
+    _name="$(basename "$conn")"
+    _card="${_name%%-*}"
+    _dev="/dev/dri/${_card}"
+    [ -e "$_dev" ] || continue
+    if [ -z "$panel" ]; then
+      panel="$_dev"
+    elif [ "$panel" != "$_dev" ]; then
+      panel="MULTI"
+    fi
+  done
+  if [ -n "$panel" ] && [ "$panel" != "MULTI" ]; then
+    export WLR_DRM_DEVICES="$panel"
+    echo "[$(date -Iseconds)] pinning greeter to panel GPU $panel" >>"$LOG" 2>&1
+  else
+    igpu=""
+    for d in /dev/dri/card[0-9]*; do
+      [ -e "$d" ] || continue
+      drv="$(basename "$(readlink -f "/sys/class/drm/$(basename "$d")/device/driver" 2>/dev/null)" 2>/dev/null)"
+      if [ "$drv" = "i915" ] || [ "$drv" = "xe" ]; then
+        if [ -z "$igpu" ]; then igpu="$d"; else igpu="MULTI"; fi
+      fi
+    done
+    if [ -n "$igpu" ] && [ "$igpu" != "MULTI" ]; then
+      export WLR_DRM_DEVICES="$igpu"
+      echo "[$(date -Iseconds)] pinning greeter to iGPU $igpu" >>"$LOG" 2>&1
+    fi
+  fi
+fi
+
+# ── LOGIN-LOOP FIX (2026-07-15) ─────────────────────────────────────────────
+# When the user logs in successfully, greetd tears the greeter session down by
+# KILLING cage (signal). cage then exits non-zero, which this chain used to
+# misread as a *crash* — so it immediately spawned a SECOND greeter on VT1
+# while the user's Hyprland session was starting. The user saw: log in →
+# login screen comes BACK → console text flashes → desktop ("login loop").
+# A signal-death (exit status >= 128, e.g. 143=SIGTERM / 137=SIGKILL) is
+# greetd's normal post-auth teardown, NEVER a startup failure — treat it as
+# success and stop the chain. Real crashes exit 1 and still fall through.
+trap 'echo "[$(date -Iseconds)] got TERM (greetd teardown) — exiting chain" >>"$LOG" 2>&1; [ -n "${_pid:-}" ] && kill -TERM "$_pid" 2>/dev/null; exit 0' TERM INT
+
+# ── CARD PLACEMENT · scale the login card to the panel (rev 2026-08-12) ─────
+# regreet.css positions the credential card with ABSOLUTE pixel margins, because
+# GTK4 CSS has no percentage margins and no halign. This block used to aim the
+# card's centre at 0.845*W — the right margin of the centre-composed alien on
+# suxyn-concrete-rose.png. WIP-109 removed that art, but nothing moved the
+# placement target: it kept aiming at a wallpaper that no longer ships, and
+# the clamp meant to protect the right edge hardcoded the card at 520px wide —
+# narrower than the owner's actual card — so the clamp mis-measured its own
+# protection and the card clipped off the edge on real hardware (WIP-550).
+#
+# Two fixes, both here:
+#   (a) the placement target is TRUE CENTRING, not "beside art that is gone".
+#   (b) CARD_W_GUESS is a deliberately GENEROUS upper bound on the card's real
+#       width (up from the old 520 floor). When even that generous guess
+#       cannot fit the panel, fall back to a small flat margin on both sides
+#       instead of trying to centre a card that cannot be centred — a fallback
+#       that can still overhang is not a fallback.
+#
+# So: read the panel's preferred mode straight from DRM (no compositor is up
+# yet), recompute the two horizontal margins for that width, and hand regreet
+# the generated sheet with -s. FULLY GUARDED — any failure here leaves
+# REGREET_STYLE empty and regreet falls back to /etc/greetd/regreet.css, which
+# is why that file's OWN defaults must also be safe on an unknown panel (see
+# theme/regreet.css) rather than tuned for one specific width of vanished art.
+CARD_W_GUESS=420
+MARGIN_MIN=48
+REGREET_STYLE=""
+{
+  _src="/etc/greetd/regreet.css"
+  _gen="${XDG_CACHE_HOME}/regreet.css"
+  _cand_edp=""
+  _cand_any=""
+  # Walk EVERY DRM connector rather than stopping at the first connected one.
+  # On this hybrid Intel+NVIDIA laptop the dGPU's card node can enumerate
+  # BEFORE the iGPU's in /sys/class/drm, so "first connected + first valid
+  # mode wins" could pick whichever card the kernel registered first, not the
+  # card actually driving the panel. Log every candidate (name, status, first
+  # mode) so a stuck rescale is diagnosable from $LOG in one read — nobody has
+  # had to do that yet to settle WIP-550 (brief §9).
+  for _c in /sys/class/drm/card*-*; do
+    [ -e "$_c" ] || continue   # glob did not expand: no DRM connectors at all
+    _st="$(cat "$_c/status" 2>/dev/null)"
+    _mode="$(head -1 "$_c/modes" 2>/dev/null)"
+    echo "[$(date -Iseconds)] drm probe: $(basename "$_c") status=${_st:-<none>} mode=${_mode:-<none>}" >>"$LOG" 2>&1
+    case "$_mode" in
+      [0-9]*x[0-9]*) : ;;
+      *) continue ;;
+    esac
+    [ "$_st" = "connected" ] || continue
+    case "$(basename "$_c")" in
+      *-eDP-*|*-DSI-*) [ -z "$_cand_edp" ] && _cand_edp="${_mode%%x*}" ;;
+    esac
+    [ -z "$_cand_any" ] && _cand_any="${_mode%%x*}"
+  done
+  # Prefer the laptop's own internal panel connector over any other output
+  # that happens to also read "connected".
+  _w="${_cand_edp:-$_cand_any}"
+  if [ -s "$_src" ] && [ -n "$_w" ] && [ "$_w" -gt 0 ] 2>/dev/null; then
+    if [ "$_w" -ge $(( CARD_W_GUESS + 2 * MARGIN_MIN )) ] 2>/dev/null; then
+      _side=$(( (_w - CARD_W_GUESS) / 2 ))
+    else
+      _side=$MARGIN_MIN
+    fi
+    _ml=$_side
+    _mr=$_side
+    if sed -E "s/^([[:space:]]*)margin-left:[[:space:]]*[0-9]+px;/\1margin-left: ${_ml}px;/; \
+               s/^([[:space:]]*)margin-right:[[:space:]]*[0-9]+px;/\1margin-right: ${_mr}px;/" \
+           "$_src" >"$_gen" 2>/dev/null && [ -s "$_gen" ]; then
+      REGREET_STYLE="$_gen"
+      echo "[$(date -Iseconds)] login card centred for ${_w}px panel (margin-left ${_ml}, margin-right ${_mr})" >>"$LOG" 2>&1
+    else
+      echo "[$(date -Iseconds)] DRM probe found ${_w}px but writing ${_gen} failed — falling back to shipped regreet.css" >>"$LOG" 2>&1
+    fi
+  else
+    echo "[$(date -Iseconds)] DRM probe found no connected output with a usable mode (w=${_w:-<empty>}) — falling back to shipped regreet.css defaults" >>"$LOG" 2>&1
+  fi
+} >>"$LOG" 2>&1 || true
+
+# ── FALL-THROUGH RULE (rev 2026-07-30) ──────────────────────────────────────
+# A layer only counts as "worked" if it stayed up long enough to have HOSTED a
+# login. Until 2026-07-30 this chain fell through on a non-zero status only, so
+# a greeter that exited **0** immediately — an unreadable `-s` sheet, a missing
+# config, cage failing to take DRM master — was read as success. The chain then
+# exited 0, greetd respawned default_session, it exited 0 again, and the machine
+# sat in a blank-screen respawn loop with tuigreet and agreety NEVER reached.
+# That is the exact lockout the four layers exist to prevent, so the runtime
+# guard the 2026-07-09 ancestor carried (STARTUP_OK_SECS / MAX_CRASHES) is back.
+#
+#   rc >= 128                  → killed by greetd after a real login: stop.
+#   rc == 0, ran >= OK_SECS    → a real greeter session ended: stop.
+#   anything else              → startup failure: record it, fall through.
+#
+# MAX_CRASHES demotes a layer for the rest of the boot (markers under
+# STATE_DIR) so greetd's respawn loop converges on a working layer instead of
+# flapping on a broken one.
+STARTUP_OK_SECS=5
+MAX_CRASHES=2
+# How long the quickshell layer may take to put something on screen before the
+# watchdog in run_qs() gives up on it. Nested and warm it reports ready in well
+# under 25s; 45s leaves generous room for a cold shader cache and a second
+# display coming up, while still leaving the rest of the chain time to produce a
+# login prompt before anyone reaches for Ctrl+Alt+F2. Override in the
+# environment if a machine is genuinely slower.
+#
+# Only the quickshell layers get a watchdog, and that is deliberate. It is safe
+# here because it waits for a POSITIVE signal ("Configuration Loaded") — once
+# that arrives the timer is irrelevant and the layer may sit at the prompt all
+# day, exactly as before. radial and regreet print nothing on startup (radial
+# has no print() at all in its 984 lines), so the only thing we could time out
+# on is silence — and a greeter idling at a login prompt looks identical to a
+# wedged one. Timing out on silence would yank a working prompt away from
+# someone who walked off to make coffee. Do not add one without first giving
+# those layers a real readiness marker to watch for.
+QS_READY_SECS="${QS_READY_SECS:-45}"
+
+# ── LOGIN A11Y · on-screen keyboard inside cage ───────────── item 46 ──
+# The package list already ships `squeekboard` from Arch [extra], but a session
+# app helps only AFTER login. Start it inside the same cage compositor as each
+# graphical greeter so a touch/no-hardware-keyboard user can type the password.
+# This is intentionally best-effort: ReGreet/GTK and Quickshell/Qt still decide
+# whether their focused text field advertises Wayland text-input correctly, and
+# the text TTY fallbacks cannot host a Wayland OSK at all.
+cage_with_login_osk() {
+  # Supervisor's hardening. This function sits directly in the boot path of the
+  # machine, so it is written to deviate from the proven `cage -s -- CMD` call
+  # as little as possible:
+  #
+  #  1. If there is no OSK to start, run the ORIGINAL command line. No extra
+  #     bash layer, nothing new between cage and the greeter. A user who never
+  #     needed a keyboard is on exactly the code path that shipped before.
+  #  2. The OSK is never allowed to outlive or block the greeter. A blind
+  #     `wait` on it would hang the login forever if squeekboard ignored TERM,
+  #     which would be a lockout caused by an accessibility feature. It gets
+  #     2 seconds to leave, then SIGKILL, then we stop caring.
+  #
+  #  3. OFF by default (2026-11-20). cage implements no wlr-layer-shell, and
+  #     squeekboard aborts without it ("ERROR: No layer shell global
+  #     available", SIGABRT). On every boot of every machine the OSK
+  #     crashed and left a coredump while the greeter carried on without it;
+  #     reproduced with a nested cage in the VM install test. Set
+  #     NYXUS_LOGIN_OSK=1 only with a greeter compositor that has
+  #     layer-shell.
+  if [ "${NYXUS_LOGIN_OSK:-0}" != 1 ] || ! command -v squeekboard >/dev/null 2>&1; then
+    cage -s -- "$@"
+    return $?
+  fi
+  cage -s -- bash -c '
+    _osk=
+    _greeter=
+    _reap() {
+      [ -n "${_osk}" ] || return 0
+      kill -TERM "${_osk}" 2>/dev/null || true
+      _n=0
+      while [ "${_n}" -lt 20 ] && kill -0 "${_osk}" 2>/dev/null; do
+        sleep 0.1
+        _n=$((_n + 1))
+      done
+      kill -KILL "${_osk}" 2>/dev/null || true
+      _osk=
+    }
+    _cleanup() {
+      _rc=$?
+      [ -n "${_greeter}" ] && kill -TERM "${_greeter}" 2>/dev/null || true
+      _reap
+      exit "${_rc}"
+    }
+    trap _cleanup TERM INT
+    echo "[$(date -Iseconds)] starting login on-screen keyboard (squeekboard)"
+    squeekboard >/dev/null 2>&1 &
+    _osk=$!
+    "$@" &
+    _greeter=$!
+    wait "${_greeter}"
+    _rc=$?
+    trap - TERM INT
+    _reap
+    exit "${_rc}"
+  ' nyxus-greeter-cage "$@"
+}
+
+# ── WHO ARE WE OFFERING TO LOG IN? ──────────────────────────────── item 1 ──
+# This used to be a hardcoded literal — the original author's own account — baked in
+# as the fallback. On anyone else's machine the greeter came up showing a
+# stranger's name and then tried to authenticate an account that did not exist.
+#
+# greetd runs us as its own unprivileged user, so $USER/$HOME/$LOGNAME all
+# describe the GREETER, not the person at the keyboard. nyxus-greet-users reads
+# the account database and the login history instead, and is the single place
+# that answers this so the three entry points cannot drift apart.
+#
+# Empty is a legitimate answer on a freshly built ISO that has no user yet. In
+# that case we export nothing and the greeter shows an empty name field, which
+# is correct: better to ask than to guess wrong.
+nyxus_resolve_greet_users() {
+    local exe
+    for exe in /usr/local/bin/nyxus-greet-users "$(dirname "$0")/nyxus-greet-users"; do
+        [ -x "$exe" ] && { "$exe" 2>/dev/null; return 0; }
+    done
+    command -v nyxus-greet-users >/dev/null 2>&1 && { nyxus-greet-users 2>/dev/null; return 0; }
+    # Last resort if the resolver did not get installed: a plain scan of the
+    # account database. Loses the most-recent-login ordering, which only
+    # matters on a multi-user machine, and still beats offering no name at all.
+    getent passwd 2>/dev/null | awk -F: '
+        $3 >= 1000 && $3 < 60000 &&
+        $7 !~ /\/(nologin|false|sync)$/ && $7 != "" &&
+        $1 != "greeter" && $1 != "greetd" && $1 != "nobody" { print $3 ":" $1 }' \
+        | sort -t: -k1,1n | cut -d: -f2
+}
+
+if [ -z "${NYXUS_GREET_USER:-}" ]; then
+    NYXUS_GREET_USERS=$(nyxus_resolve_greet_users)
+    NYXUS_GREET_USER=$(printf '%s\n' "$NYXUS_GREET_USERS" | head -n1)
+    export NYXUS_GREET_USERS
+    echo "[$(date -Iseconds)] greet user resolved to '${NYXUS_GREET_USER:-<none>}'" >>"$LOG" 2>&1
+fi
+export NYXUS_GREET_USER
+
+STATE_DIR="/tmp/nyxus-greeter"
+mkdir -p "$STATE_DIR" 2>/dev/null || STATE_DIR="/tmp"
+
+layer_demoted() {  # layer_demoted NAME → 0 if it has already failed MAX_CRASHES times
+  _f="${STATE_DIR}/crash-${1}"
+  [ -f "$_f" ] || return 1
+  [ "$(wc -l <"$_f" 2>/dev/null || echo 0)" -ge "$MAX_CRASHES" ]
+}
+
+note_crash() {  # note_crash NAME RC RAN
+  printf '%s %s rc=%s after=%ss\n' "$(date -Iseconds 2>/dev/null)" "$1" "$2" "$3" \
+    >>"${STATE_DIR}/crash-$1" 2>/dev/null || true
+  echo "[$(date -Iseconds)] layer $1 failed (rc=$2 after ${3}s) — falling through" >>"$LOG" 2>&1
+}
+
+run_regreet() {  # $1 = layer name / renderer description
+  if layer_demoted "$1"; then
+    echo "[$(date -Iseconds)] layer $1 demoted this boot — skipping" >>"$LOG" 2>&1
+    return 1
+  fi
+  echo "[$(date -Iseconds)] trying regreet ($1)" >>"$LOG" 2>&1
+  _start=$SECONDS
+  if [ -n "$REGREET_STYLE" ]; then
+    cage_with_login_osk regreet -s "$REGREET_STYLE" >>"$LOG" 2>&1
+  else
+    cage_with_login_osk regreet >>"$LOG" 2>&1
+  fi
+  rc=$?
+  _ran=$(( SECONDS - _start ))
+  if [ "$rc" -ge 128 ]; then
+    echo "[$(date -Iseconds)] regreet ($1) ended by signal ($rc) — greetd teardown, chain stops" >>"$LOG" 2>&1
+    exit 0
+  fi
+  if [ "$rc" -eq 0 ] && [ "$_ran" -ge "$STARTUP_OK_SECS" ]; then
+    echo "[$(date -Iseconds)] regreet ($1) hosted a session for ${_ran}s and exited cleanly — chain stops" >>"$LOG" 2>&1
+    exit 0
+  fi
+  note_crash "$1" "$rc" "$_ran"
+  return 1
+}
+
+# ── NYXUS login background — session stars (rev 2026-08-20 11:16) ──
+# Owner: GRUB → login must be the same picture as the session field they
+# call "the stars". Preview sky_mode=headliner covers wallpaper.json's
+# suxyn-glacier-altitude.png; the matching PNG is the Starlight still
+# GRUB already loads (WIP-892 headliner-still.png → background.png).
+# Copying the glacier hero over the cache (11:06) made login a different
+# picture from GRUB. Do not do that.
+#
+# Seed /etc/greetd/nyxus-login-bg.png is last-resort only (same bytes as
+# GRUB today; kept, never deleted). Do not use `_pick="$_wdir/..."` —
+# 13uh treats that form as the 08-11 clobber. `_hero=` is the pin.
+{
+  _login_bg="${XDG_CACHE_HOME}/nyxus-login-bg.png"
+  _seed="/etc/greetd/nyxus-login-bg.png"
+  _hero="/usr/share/grub/themes/nyxus/background.png"
+  if [ -f "$_hero" ]; then
+    cp -f "$_hero" "$_login_bg" 2>/dev/null
+  elif [ -f "$_seed" ]; then
+    cp -f "$_seed" "$_login_bg" 2>/dev/null
+  fi
+} >>"$LOG" 2>&1 || true
+
+# ── RADIAL LOGIN (2026-08-18) ──────────────────────────────────────────────
+# Owner: glass hub on the stars, obsidian chrome. regreet cannot draw it, so
+# this is layer 0. A failure here still falls through to regreet, then text.
+run_radial() {
+  if layer_demoted "$1"; then
+    echo "[$(date -Iseconds)] layer $1 demoted this boot — skipping" >>"$LOG" 2>&1
+    return 1
+  fi
+  if ! command -v nyxus-radial-greeter >/dev/null 2>&1; then
+    echo "[$(date -Iseconds)] nyxus-radial-greeter not on PATH — skipping $1" >>"$LOG" 2>&1
+    return 1
+  fi
+  echo "[$(date -Iseconds)] trying radial greeter ($1)" >>"$LOG" 2>&1
+  _start=$SECONDS
+  cage_with_login_osk nyxus-radial-greeter >>"$LOG" 2>&1
+  rc=$?
+  _ran=$(( SECONDS - _start ))
+  if [ "$rc" -ge 128 ]; then
+    echo "[$(date -Iseconds)] radial ($1) ended by signal ($rc) — greetd teardown, chain stops" >>"$LOG" 2>&1
+    exit 0
+  fi
+  if [ "$rc" -eq 0 ] && [ "$_ran" -ge "$STARTUP_OK_SECS" ]; then
+    echo "[$(date -Iseconds)] radial ($1) hosted a session for ${_ran}s and exited cleanly — chain stops" >>"$LOG" 2>&1
+    exit 0
+  fi
+  note_crash "$1" "$rc" "$_ran"
+  return 1
+}
+
+# ── QUICKSHELL LOGIN (2026-09-15) ══════════════════════ TRK-4155 ══════════
+# Owner: "my main login or greeter i should say thats suppose to be quickshell
+# but last agent locked me out ... i wanted it to be quickshell to follow the
+# family of things so if you mess with it read everything first and look at it
+# so you know whats going on iwth it becsause theres been alot of issues with
+# it before and make sure i have a way back in other then tty".
+#
+# ── what actually went wrong last time, from the log, not from memory ───────
+# A previous attempt shipped this as a SEPARATE wrapper, `nyxus-greeter-chain`,
+# which called `nyxus-greeter-qs`, which was one line:
+#
+#     exec qs -p /usr/share/nyxus-greeter/shell.qml
+#
+# /var/log/nyxus-greeter-chain.log, 2026-09-11T02:50:12, records what that did:
+#
+#     FATAL: This application failed to start because no Qt platform plugin
+#     could be initialized.
+#
+# Quickshell is a Wayland layer-shell CLIENT. It cannot start without a
+# compositor, and that line started it with no compositor at all -- every other
+# graphical layer in this file runs `cage -s -- <thing>` and that one did not.
+# It was never a Quickshell problem, a GPU problem or a theming problem. It was
+# one missing word, and it cost him his login screen.
+#
+# Verified before this was written, by running the greeter nested on his
+# desktop under exactly the invocation below: it reached "Configuration
+# Loaded" with no fatal, and it was photographed rendering completely --
+# galaxy field, the MAGMA-edged card, his username filled in, live clock,
+# link speed, charge, and the power/restart/sleep row.
+#
+# ── why it is HERE and not in a second chain ───────────────────────────────
+# `nyxus-greeter-chain` reimplemented the fallback badly: it treated any
+# non-zero exit as failure, so a normal greetd teardown by SIGTERM looked like
+# a crash, and it logged `rc=$?` AFTER an echo, so it reported rc=0 for a run
+# that had failed. This file already solves all of that and has been proven
+# on his hardware: signal-vs-crash, STARTUP_OK_SECS so a fast exit is not read
+# as a hosted session, per-boot demotion via MAX_CRASHES so a repeatedly
+# crashing layer stops being retried, iGPU pinning, and the anti-flash work.
+#
+# So Quickshell becomes LAYER 0 of the chain that already works, and inherits
+# every one of those protections. What sits underneath it is unchanged and is
+# the whole answer to "a way back in no matter what": radial, then regreet on
+# GPU, then regreet on software rendering, then regreet with the shipped CSS,
+# then tuigreet, then agreety. Six ways back in before a TTY is ever needed,
+# and each one is only reached because the one above it actually failed.
+#
+# ⚠ It is also opt-OUT at the file level: drop a file at
+# /etc/nyxus/no-qs-greeter and this layer is skipped entirely on the next boot,
+# without editing greetd's config or this script. That is a rescue hatch that
+# works from a TTY, from another machine over SSH, or from a live stick.
+run_qs() {  # $1 = layer name / renderer description
+  if layer_demoted "$1"; then
+    echo "[$(date -Iseconds)] layer $1 demoted this boot — skipping" >>"$LOG" 2>&1
+    return 1
+  fi
+  if [ -e /etc/nyxus/no-qs-greeter ]; then
+    echo "[$(date -Iseconds)] /etc/nyxus/no-qs-greeter present — skipping $1" >>"$LOG" 2>&1
+    return 1
+  fi
+  if ! command -v qs >/dev/null 2>&1; then
+    echo "[$(date -Iseconds)] qs not on PATH — skipping $1" >>"$LOG" 2>&1
+    return 1
+  fi
+  if [ ! -s "$QS_GREETER_SHELL" ]; then
+    echo "[$(date -Iseconds)] $QS_GREETER_SHELL missing — skipping $1" >>"$LOG" 2>&1
+    return 1
+  fi
+  echo "[$(date -Iseconds)] trying quickshell greeter ($1)" >>"$LOG" 2>&1
+  _start=$SECONDS
+  # Anchor the readiness search at the current end of the log, so a marker
+  # left by an earlier layer (or an earlier boot's tail) cannot satisfy it.
+  _mark=$(wc -c <"$LOG" 2>/dev/null || echo 0)
+  cage_with_login_osk env \
+    NYXUS_GREET_USER="${NYXUS_GREET_USER:-}" \
+    NYXUS_GREET_USERS="${NYXUS_GREET_USERS:-}" \
+    NYXUS_GREET_AUTH=/usr/local/libexec/nyxus-greet-auth \
+    QT_LOGGING_RULES='qt.qpa.*=false' \
+    qs -p "$QS_GREETER_SHELL" >>"$LOG" 2>&1 &
+  _pid=$!
+  # Startup watchdog. A wedged quickshell holds a black screen forever and the
+  # chain below never runs, which is exactly the lockout this script exists to
+  # prevent — the owner had to Ctrl+Alt+F2 and start Hyprland by hand. Give it
+  # QS_READY_SECS to say "Configuration Loaded"; if it cannot, take the screen
+  # away from it and let regreet have a turn. A plainer greeter that appears is
+  # worth more than a beautiful one that does not.
+  _ready=0
+  _waited=0
+  # Fail safe: the watchdog's only evidence is the log. If we cannot write it
+  # we will never see the readiness marker either, and killing a greeter on a
+  # signal we are structurally unable to observe would be worse than the hang
+  # this guards against -- it would take out a HEALTHY quickshell every time.
+  # In that case degrade silently to the pre-watchdog behaviour and just wait.
+  if [ ! -w "$LOG" ]; then
+    echo "[$(date -Iseconds)] $LOG not writable — watchdog disabled for $1, waiting unconditionally" >&2
+    _ready=1
+  fi
+  while [ "$_ready" -eq 0 ] && [ "$_waited" -lt "$QS_READY_SECS" ]; do
+    kill -0 "$_pid" 2>/dev/null || { _ready=1; break; }  # exited on its own: let rc decide
+    if tail -c "+$(( _mark + 1 ))" "$LOG" 2>/dev/null | grep -q 'Configuration Loaded'; then
+      _ready=1
+      echo "[$(date -Iseconds)] quickshell ($1) ready after ${_waited}s" >>"$LOG" 2>&1
+      break
+    fi
+    sleep 1
+    _waited=$(( _waited + 1 ))
+  done
+  if [ "$_ready" -eq 0 ]; then
+    echo "[$(date -Iseconds)] quickshell ($1) drew nothing in ${QS_READY_SECS}s — stopping it so the chain can continue" >>"$LOG" 2>&1
+    kill -TERM "$_pid" 2>/dev/null
+    _grace=0
+    while [ "$_grace" -lt 5 ] && kill -0 "$_pid" 2>/dev/null; do
+      sleep 1
+      _grace=$(( _grace + 1 ))
+    done
+    kill -KILL "$_pid" 2>/dev/null
+    wait "$_pid" 2>/dev/null
+    note_crash "$1" "watchdog" "$(( SECONDS - _start ))"
+    return 1
+  fi
+  wait "$_pid"
+  rc=$?
+  _ran=$(( SECONDS - _start ))
+  if [ "$rc" -ge 128 ]; then
+    echo "[$(date -Iseconds)] quickshell ($1) ended by signal ($rc) — greetd teardown, chain stops" >>"$LOG" 2>&1
+    exit 0
+  fi
+  if [ "$rc" -eq 0 ] && [ "$_ran" -ge "$STARTUP_OK_SECS" ]; then
+    echo "[$(date -Iseconds)] quickshell ($1) hosted a session for ${_ran}s and exited cleanly — chain stops" >>"$LOG" 2>&1
+    exit 0
+  fi
+  note_crash "$1" "$rc" "$_ran"
+  return 1
+}
+
+QS_GREETER_SHELL="${QS_GREETER_SHELL:-/usr/share/nyxus-greeter/shell.qml}"
+
+# ── GPU LAYER GATE (rev 2026-09-17) ─────────────────────────────────────────
+# run_qs guards "is quickshell installed" and "is the shell file there", but
+# never asked "is there a GPU to render WITH". On a machine with no DRM render
+# node the accelerated layer cannot possibly draw, yet it still held the screen
+# for the whole QS_READY_SECS watchdog plus the TERM/KILL grace — ~52s of black
+# before the SAME greeter came up on software rendering. That is what made the
+# live ISO look like it "fell back to a default login": it did not, it was the
+# accelerated layer timing out in a VM whose virtio-gpu has no render node
+# (nyxus-vm-tv runs -vga virtio WITHOUT gl=on, so the guest gets a dumb
+# framebuffer: card0 but no renderD*).
+#
+# DELIBERATELY EXISTENCE-ONLY, NOT READABILITY. If a node exists but this user
+# cannot open it we still try the GPU, exactly as before. Testing -r here would
+# silently drop hardware acceleration on any box where 'greeter' is outside the
+# render/video group — trading a slow greeter for a permanently downgraded one.
+# Skip only when there is provably nothing to accelerate with.
+gpu_render_node_present() {
+  [ "${NYXUS_FORCE_GPU_LAYER:-0}" = "1" ] && return 0
+  for _n in /dev/dri/renderD*; do
+    [ -e "$_n" ] && return 0
+  done
+  return 1
+}
+
+if command -v cage >/dev/null 2>&1; then
+  if gpu_render_node_present; then
+    run_qs "quickshell-gpu"
+  else
+    echo "[$(date -Iseconds)] no DRM render node (/dev/dri/renderD*) — skipping quickshell-gpu, straight to software rendering" >>"$LOG" 2>&1
+  fi
+  WLR_RENDERER=pixman run_qs "quickshell-pixman"
+fi
+
+if command -v cage >/dev/null 2>&1 && command -v nyxus-radial-greeter >/dev/null 2>&1; then
+  if gpu_render_node_present; then
+    run_radial "radial-gpu"
+  else
+    echo "[$(date -Iseconds)] no DRM render node — skipping radial-gpu" >>"$LOG" 2>&1
+  fi
+  WLR_RENDERER=pixman run_radial "radial-pixman"
+  echo "[$(date -Iseconds)] radial greeter failed every renderer -> regreet fallback" >>"$LOG" 2>&1
+fi
+
+if command -v cage >/dev/null 2>&1 && command -v regreet >/dev/null 2>&1; then
+  run_regreet "gpu"
+  WLR_RENDERER=pixman run_regreet "pixman/software"
+  # The generated per-panel sheet is the newest and least-proven thing in this
+  # script. If regreet cannot start with `-s`, that must NOT cost us the themed
+  # greeter: retry with no -s at all, which makes regreet read the shipped
+  # /etc/greetd/regreet.css. A mis-scaled card is survivable; a blank screen is
+  # not, and DRM /sys layout is the one input here we cannot test before boot.
+  if [ -n "$REGREET_STYLE" ]; then
+    echo "[$(date -Iseconds)] retrying regreet with the SHIPPED stylesheet (no -s)" >>"$LOG" 2>&1
+    REGREET_STYLE=""
+    run_regreet "shipped-css"
+  fi
+  echo "[$(date -Iseconds)] regreet failed every renderer -> text fallback" >>"$LOG" 2>&1
+fi
+
+if command -v tuigreet >/dev/null 2>&1; then
+  echo "[$(date -Iseconds)] launching tuigreet (text)" >>"$LOG" 2>&1
+  exec tuigreet --time --remember --remember-session \
+       --greeting "Nyxus Suxyn · fallback login" \
+       --cmd nyxus-session-start
+fi
+
+# agreety ships inside the greetd package itself, so if greetd is running this
+# always exists — gate 13va asserts it. Guarded anyway: exiting non-zero with a
+# reason in the log beats exec'ing a session with no authentication behind it.
+if command -v agreety >/dev/null 2>&1; then
+  echo "[$(date -Iseconds)] launching agreety (bare)" >>"$LOG" 2>&1
+  exec agreety --cmd nyxus-session-start
+fi
+
+echo "[$(date -Iseconds)] FATAL: no greeter of any kind is installed (regreet/cage, tuigreet, agreety all absent)" >>"$LOG" 2>&1
+exit 1

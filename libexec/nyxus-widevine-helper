@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# nyxus-widevine-helper — copy a user-fetched Widevine tree into Chromium.
+#
+# Invoked exclusively via:
+#   pkexec /usr/local/libexec/nyxus-widevine-helper
+#
+# No arguments. Does NOT download. The user-facing nyxus-watch fetched
+# Chrome's .deb into /run/user/$UID/nyxus-widevine-stage; this copies that
+# tree to /usr/lib/chromium/WidevineCdm (the path extra/chromium actually
+# loads). Baking the CDM onto the ISO is redistribution (WIP-500). This is
+# a use of the component on this machine.
+set -euo pipefail
+
+if (( $# > 0 )); then
+  echo "nyxus-widevine-helper: this helper takes no arguments" >&2
+  exit 2
+fi
+
+if [[ -z ${PKEXEC_UID:-} ]]; then
+  echo "nyxus-widevine-helper: run via pkexec" >&2
+  exit 2
+fi
+
+uid="$PKEXEC_UID"
+[[ "$uid" =~ ^[0-9]+$ ]] || { echo "nyxus-widevine-helper: bad PKEXEC_UID" >&2; exit 2; }
+
+stage="/run/user/${uid}/nyxus-widevine-stage"
+so="${stage}/_platform_specific/linux_x64/libwidevinecdm.so"
+man="${stage}/manifest.json"
+dest="/usr/lib/chromium/WidevineCdm"
+
+if [[ ! -d /usr/lib/chromium ]]; then
+  echo "nyxus-widevine-helper: Chromium is not installed at /usr/lib/chromium" >&2
+  exit 2
+fi
+
+stage_real=$(realpath -e "$stage") || {
+  echo "nyxus-widevine-helper: stage missing ($stage)" >&2
+  exit 2
+}
+want="/run/user/${uid}/nyxus-widevine-stage"
+[[ "$stage_real" == "$want" ]] || {
+  echo "nyxus-widevine-helper: stage path refused" >&2
+  exit 2
+}
+
+so_real=$(realpath -e "$so") || {
+  echo "nyxus-widevine-helper: libwidevinecdm.so missing" >&2
+  exit 2
+}
+[[ "$so_real" == "$stage_real"/* ]] || {
+  echo "nyxus-widevine-helper: .so escaped the stage" >&2
+  exit 2
+}
+
+# ELF magic — refuse a swapped-in script.
+hdr=$(head -c 4 "$so_real" || true)
+[[ "$hdr" == $'\x7fELF' ]] || {
+  echo "nyxus-widevine-helper: libwidevinecdm.so is not an ELF" >&2
+  exit 2
+}
+
+[[ -f "$man" ]] || {
+  echo "nyxus-widevine-helper: manifest.json missing" >&2
+  exit 2
+}
+
+install -d -m 0755 "${dest}/_platform_specific/linux_x64"
+install -m 0644 "$man" "${dest}/manifest.json"
+if [[ -f "${stage}/LICENSE" ]]; then
+  install -m 0644 "${stage}/LICENSE" "${dest}/LICENSE"
+fi
+install -m 0644 "$so_real" "${dest}/_platform_specific/linux_x64/libwidevinecdm.so"
+
+echo "Widevine installed for Chromium"
+exit 0

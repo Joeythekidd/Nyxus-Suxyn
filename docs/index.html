@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en" data-look="ice">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Nyxus Suxyn — a Hyprland desktop with two faces</title>
+  <meta name="description" content="Nyxus Suxyn is a complete Hyprland + Quickshell desktop on Arch Linux: a shader sky, a bar painted by a fluid simulation, a beat-predicting audio engine, music-reactive window borders, a glass lock screen and 48 pages of settings — in two switchable looks, ICE and MAGMA." />
+  <meta name="theme-color" content="#020506" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Nyxus Suxyn — a Hyprland desktop with two faces" />
+  <meta property="og:description" content="A complete Hyprland + Quickshell desktop on Arch Linux. Shader sky, living bar, beat-reactive borders, glass lock. Two looks, one switch." />
+  <meta property="og:image" content="https://Joeythekidd.github.io/Nyxus-Suxyn/assets/magma-desktop.jpg" />
+  <meta property="og:url" content="https://Joeythekidd.github.io/Nyxus-Suxyn/" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- No web fonts, no CDN, no analytics, no external JS. Everything this page
+       needs is either inline or sits next to it on disk, so it renders the same
+       from file://, from GitHub Pages, and from a machine with no network. -->
+  <style>
+    :root {
+      --void: #020506;
+      --ink: #e8f4f8;
+      --dim: #9db4c0;
+      --hair: #4f7fa6;
+      --magma: #ff7847;
+      --ice: #b7e6f2;
+      --panel: rgba(8, 16, 20, 0.72);
+      --panel-solid: #061116;
+      --accent: #7fe8ff;
+      --edge: rgba(79,127,166,.35);
+      --edge-soft: rgba(79,127,166,.18);
+      --btn-ink: #04080a;
+
+      --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+                   "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+                   "Liberation Mono", "Courier New", monospace;
+
+      --pad: clamp(16px, 4vw, 40px);
+    }
+    /* TRK-3403. The page itself switches look, because a page that only TELLS
+       you the desktop has two faces is weaker than one that HAS two faces. */
+    html[data-look="magma"] {
+      --ink: #f6ece2;
+      --dim: #c1ab98;
+      --hair: #a8642f;
+      --ice: #f7a83b;
+      --accent: #ffb347;
+      --panel: rgba(20, 10, 5, 0.72);
+      --panel-solid: #140a05;
+      --edge: rgba(168,100,47,.40);
+      --edge-soft: rgba(168,100,47,.20);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 66px; -webkit-text-size-adjust: 100%; }
+    html, body {
+      margin: 0; background: var(--void); color: var(--ink);
+      font-family: var(--font-body);
+    }
+    body { line-height: 1.6; overflow-x: hidden; }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { color: #fff; }
+    a:focus-visible, button:focus-visible {
+      outline: 2px solid var(--magma); outline-offset: 2px; border-radius: 3px;
+    }
+    .skip {
+      position: absolute; left: -9999px; top: 0; background: var(--magma);
+      color: #020506; padding: 12px 18px; font-weight: 700; z-index: 100;
+    }
+    .skip:focus { left: 0; }
+    img, video { max-width: 100%; height: auto; display: block; }
+    .wrap { width: min(1320px, calc(100% - (var(--pad) * 2))); margin: 0 auto; }
+
+    /* ── hero ─────────────────────────────────────────────────────────── */
+    header.hero {
+      position: relative; min-height: 100vh; min-height: 100svh;
+      display: flex; flex-direction: column; justify-content: flex-end;
+      overflow: hidden;
+    }
+    header.hero > img {
+      position: absolute; inset: 0; width: 100%; height: 100% !important;
+      object-fit: cover; object-position: center;
+    }
+    header.hero .veil {
+      position: absolute; inset: 0;
+      background:
+        linear-gradient(180deg, rgba(2,5,6,.30) 0%, rgba(2,5,6,.18) 30%, rgba(2,5,6,.96) 100%);
+    }
+    header.hero .copy { position: relative; padding: clamp(40px, 8vh, 72px) 0 clamp(36px, 7vh, 64px); }
+
+    .mark {
+      letter-spacing: .22em; font-size: clamp(10px, 2.4vw, 12px); color: var(--accent);
+      text-transform: uppercase; font-weight: 600;
+    }
+    h1 {
+      font-size: clamp(40px, 10vw, 78px); font-weight: 700;
+      margin: 10px 0 16px; letter-spacing: -.01em; line-height: 1.02;
+    }
+    h1 .glyph { color: var(--accent); }
+    .lede { max-width: 62ch; color: var(--dim); font-size: clamp(16px, 2.2vw, 19px); }
+    .lede em { color: var(--ink); font-style: normal; font-weight: 600; }
+
+    /* primary actions */
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+    .btn {
+      display: inline-flex; flex-direction: column; justify-content: center;
+      align-items: flex-start; gap: 2px;
+      min-height: 52px; padding: 9px 22px; border-radius: 10px;
+      border: 1px solid var(--edge); background: var(--panel);
+      color: var(--ink); font-size: 15px; font-weight: 600;
+      backdrop-filter: blur(10px);
+      transition: transform .16s ease, background .16s ease, border-color .16s ease;
+    }
+    .btn:hover { color: var(--ink); transform: translateY(-1px); border-color: var(--accent); }
+    .btn small { font-weight: 400; font-size: 11.5px; color: var(--dim); letter-spacing: .04em; }
+    .btn.primary {
+      background: var(--accent); border-color: var(--accent); color: var(--btn-ink);
+    }
+    .btn.primary small { color: rgba(4,8,10,.72); }
+    .btn.primary:hover { background: #fff; border-color: #fff; color: var(--btn-ink); }
+
+    .ids { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+    .ids span {
+      border: 1px solid var(--edge); background: var(--panel); padding: 6px 11px;
+      border-radius: 999px; font-size: 12px; color: var(--accent); letter-spacing: .03em;
+      backdrop-filter: blur(8px);
+    }
+
+    /* ── nav ──────────────────────────────────────────────────────────── */
+    nav {
+      position: sticky; top: 0; z-index: 20; backdrop-filter: blur(16px);
+      background: rgba(2,5,6,.86); border-bottom: 1px solid var(--edge-soft);
+    }
+    html[data-look="magma"] nav { background: rgba(12,6,3,.86); }
+    nav .wrap {
+      display: flex; align-items: center; gap: 20px; padding: 11px 0;
+      font-size: 13px; color: var(--dim);
+      overflow-x: auto; scrollbar-width: none;
+    }
+    nav .wrap::-webkit-scrollbar { display: none; }
+    nav a { color: var(--dim); white-space: nowrap; padding: 4px 0; }
+    nav a:hover { color: var(--ink); }
+
+    .look { margin-left: auto; display: flex; align-items: center; gap: 9px; flex: none; }
+    .look-label { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+    .look-btns {
+      display: flex; border: 1px solid var(--edge); border-radius: 999px;
+      overflow: hidden; background: var(--panel);
+    }
+    .look-btns button {
+      appearance: none; border: 0; cursor: pointer; font: inherit; font-size: 12px;
+      letter-spacing: .10em; text-transform: uppercase; padding: 8px 16px;
+      min-height: 36px; background: transparent; color: var(--dim);
+      transition: background .18s, color .18s;
+    }
+    .look-btns button[aria-pressed="true"] { color: #04080a; font-weight: 700; }
+    .look-btns button[data-set="ice"][aria-pressed="true"] { background: #7fe8ff; }
+    .look-btns button[data-set="magma"][aria-pressed="true"] { background: #f7a83b; }
+    .look-btns button:focus-visible { outline: 2px solid var(--magma); outline-offset: -3px; }
+
+    /* ── sections ─────────────────────────────────────────────────────── */
+    section { padding: clamp(52px, 9vw, 84px) 0; border-top: 1px solid var(--edge-soft); }
+    h2 {
+      font-size: clamp(24px, 4.4vw, 31px); font-weight: 700; margin: 0 0 14px;
+      letter-spacing: -.01em; line-height: 1.18;
+    }
+    h3 { font-size: clamp(15px, 2.6vw, 17px); font-weight: 700; margin: 0 0 8px; color: var(--accent); }
+    .sub { color: var(--dim); max-width: 74ch; margin-bottom: 30px; font-size: clamp(15px, 2vw, 16.5px); }
+    .sub + .sub { margin-top: -18px; }
+    .eyebrow {
+      font-size: 11px; letter-spacing: .2em; text-transform: uppercase;
+      color: var(--dim); font-weight: 600; margin: 0 0 10px;
+    }
+
+    .frame {
+      border: 1px solid var(--edge); border-radius: 12px; overflow: hidden;
+      background: #000; box-shadow: 0 24px 80px rgba(0,0,0,.45);
+    }
+    .cap { margin-top: 12px; color: var(--dim); font-size: 14px; max-width: 74ch; }
+    .cap strong { color: var(--ink); font-weight: 600; }
+
+    .grid { display: grid; gap: 28px; }
+    @media (min-width: 880px) {
+      .grid.two  { grid-template-columns: 1fr 1fr; }
+      .grid.lead { grid-template-columns: 1.7fr 1fr; }
+      .grid.three { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    table.spec { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.spec th, table.spec td {
+      text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--edge-soft);
+      vertical-align: top;
+    }
+    table.spec th { color: var(--dim); font-weight: 500; width: 36%; }
+    table.spec caption { text-align: left; color: var(--dim); font-size: 13px; padding-bottom: 10px; }
+    /* A table has a hard minimum width its content will not go below. Rather
+       than let that push the whole document sideways on a narrow phone, the
+       table scrolls inside its own box and the page stays put. */
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .table-wrap table.spec { min-width: 0; }
+    .magma { color: var(--magma); }
+
+    .pull {
+      border-left: 2px solid var(--magma); padding: 6px 0 6px 18px; margin: 0 0 30px;
+      color: var(--ink); font-size: clamp(16px, 2.4vw, 19px); max-width: 62ch;
+    }
+
+    .stack { display: grid; gap: 12px; font-size: 13.5px; margin: 0 0 28px; }
+    .stack div {
+      display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 12px 14px;
+      border: 1px solid var(--edge-soft); border-radius: 9px; background: var(--panel);
+    }
+    .stack b { color: var(--accent); font-weight: 700; }
+
+    .pair { display: grid; gap: 14px; }
+    @media (min-width: 760px) { .pair { grid-template-columns: 1fr 1fr; } }
+    .pair figure { margin: 0; }
+    .pair figcaption {
+      margin-top: 9px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+      color: var(--dim); font-weight: 600;
+    }
+    .pair .t-ice { color: #7fe8ff; }
+    .pair .t-magma { color: #f7a83b; }
+
+    .note {
+      border: 1px solid var(--edge); border-radius: 10px; background: var(--panel);
+      padding: 16px 18px; font-size: 14px; color: var(--dim); margin-top: 26px;
+    }
+    .note b { color: var(--ink); }
+    .note.warn { border-color: rgba(255,120,71,.45); }
+
+    ul.plain { list-style: none; padding: 0; margin: 0 0 26px; }
+    ul.plain li {
+      padding: 10px 0 10px 24px; position: relative; color: var(--dim);
+      font-size: 15px; border-bottom: 1px solid var(--edge-soft);
+    }
+    ul.plain li::before { content: "\25B8"; position: absolute; left: 0; color: var(--accent); }
+    ul.plain li b { color: var(--ink); font-weight: 600; }
+
+    code, kbd, samp { font-family: var(--font-mono); font-size: .92em; }
+    kbd {
+      border: 1px solid var(--edge); border-radius: 5px; padding: 2px 7px;
+      background: var(--panel); color: var(--ink); font-size: 12px; white-space: nowrap;
+    }
+    pre {
+      background: #01080b; border: 1px solid var(--edge-soft); border-radius: 10px;
+      padding: 15px 17px; overflow-x: auto; font-size: 13px; color: var(--ink);
+      line-height: 1.7;
+    }
+    html[data-look="magma"] pre { background: #0b0603; }
+    pre code { white-space: pre; }
+
+    /* ── release / download ───────────────────────────────────────────── */
+    .release {
+      border: 1px solid var(--edge); border-radius: 14px; background: var(--panel);
+      padding: clamp(18px, 3.4vw, 28px); margin-bottom: 26px;
+    }
+    .release h3 { margin-top: 0; }
+    .release .file {
+      font-family: var(--font-mono); font-size: clamp(14px, 2.6vw, 18px);
+      color: var(--ink); font-weight: 600; word-break: break-all; line-height: 1.4;
+    }
+    .facts { display: grid; gap: 0; margin: 20px 0 0; font-size: 14px; }
+    .facts > div {
+      display: grid; grid-template-columns: 190px 1fr; gap: 6px 18px;
+      padding: 11px 0; border-top: 1px solid var(--edge-soft);
+    }
+    .facts dt, .facts .k { color: var(--dim); font-weight: 500; }
+    .facts dd, .facts .v { margin: 0; color: var(--ink); }
+    /* the checksum is 64 characters and MUST wrap rather than blow out the
+       layout on a phone — this is the single most likely overflow on the page */
+    .hash {
+      font-family: var(--font-mono); font-size: 12.5px; line-height: 1.75;
+      word-break: break-all; overflow-wrap: anywhere; color: var(--accent);
+    }
+
+    footer { padding: 46px 0 76px; color: var(--dim); font-size: 13px; border-top: 1px solid var(--edge-soft); }
+    footer a { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
+
+    #progress {
+      position: fixed; top: 0; left: 0; height: 2px; width: 0;
+      background: linear-gradient(90deg, var(--accent), var(--magma));
+      z-index: 30; transition: width .1s linear;
+    }
+
+    /* ── narrow screens ───────────────────────────────────────────────── */
+    @media (max-width: 760px) {
+      header.hero { min-height: 88vh; min-height: 88svh; }
+      nav .wrap { gap: 15px; font-size: 12.5px; }
+      .stack div { grid-template-columns: 1fr; gap: 3px; }
+      .facts > div { grid-template-columns: 1fr; gap: 3px; }
+      table.spec th { width: 46%; }
+      .look-label { display: none; }
+      .cta { gap: 10px; }
+      .btn { flex: 1 1 100%; align-items: center; text-align: center; }
+    }
+    @media (max-width: 420px) {
+      .ids span { font-size: 11px; padding: 5px 9px; }
+      table.spec { font-size: 13px; }
+      table.spec th, table.spec td { padding: 9px 8px; }
+      pre { padding: 13px 13px; font-size: 12px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      #progress { transition: none; }
+      .btn { transition: none; }
+      video { /* still shown, but the page never auto-scrolls to them */ }
+    }
+    @media print {
+      nav, #progress, .cta, video { display: none; }
+      html, body { background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div id="progress" aria-hidden="true"></div>
+
+<header class="hero">
+  <img id="hero-shot"
+       src="assets/ice-desktop.jpg"
+       data-ice="assets/ice-desktop.jpg"
+       data-magma="assets/magma-desktop.jpg"
+       alt="The Nyxus Suxyn desktop: a shader star-field sky filling the screen, a stack of translucent glass widgets down the right-hand side, and a wide bar along the bottom edge."
+       width="1920" height="1200" fetchpriority="high" />
+  <div class="veil"></div>
+  <div class="copy wrap">
+    <p class="mark">Arch Linux &middot; Hyprland &middot; Quickshell</p>
+    <h1>Nyxus&nbsp;Suxyn</h1>
+    <p class="lede">
+      A complete Linux desktop built from scratch — not a theme dropped on top of
+      someone else's shell. The sky is a live shader. The bar is painted by a fluid
+      simulation. The window borders pulse on the beat of whatever is playing. And
+      the whole thing has <em>two faces</em>, swapped by one setting.
+    </p>
+
+    <div class="cta">
+      <a class="btn primary" href="#download">
+        Download ISO
+        <small>2026.09.18 &middot; x86_64 &middot; 5.49&nbsp;GB</small>
+      </a>
+      <a class="btn" href="https://github.com/Joeythekidd/Nyxus-Suxyn">
+        View on GitHub
+        <small>source for the whole desktop</small>
+      </a>
+      <a class="btn" href="#looks">
+        See it running
+        <small>screenshots &amp; clips, both looks</small>
+      </a>
+    </div>
+
+    <p class="lede" style="margin-top:26px;font-size:15px">
+      Use the <strong>ICE / MAGMA</strong> switch in the bar below — every themed
+      screenshot on this page, and the page itself, changes with it.
+    </p>
+
+    <div class="ids">
+      <span>220 QML files</span>
+      <span>104,985 lines of QML</span>
+      <span>43 shader sources</span>
+      <span>48 Settings pages</span>
+      <span>223 tools in bin/</span>
+      <span>322 icon/cursor SVGs</span>
+      <span>65 wallpapers</span>
+    </div>
+  </div>
+</header>
+
+<nav aria-label="Section navigation">
+  <div class="wrap">
+    <a href="#what">What it is</a>
+    <a href="#looks">Two looks</a>
+    <a href="#sky">Sky</a>
+    <a href="#bar">Bar</a>
+    <a href="#beat">Beat</a>
+    <a href="#apps">Apps</a>
+    <a href="#lock">Lock</a>
+    <a href="#numbers">Numbers</a>
+    <a href="#download">Download</a>
+    <div class="look">
+      <span class="look-label" id="look-label">Look</span>
+      <div class="look-btns" role="group" aria-labelledby="look-label">
+        <button type="button" data-set="ice" aria-pressed="true">Ice</button>
+        <button type="button" data-set="magma" aria-pressed="false">Magma</button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+
+<section id="what">
+  <div class="wrap">
+    <p class="eyebrow">What this actually is</p>
+    <h2>A desktop environment, not a colour scheme</h2>
+    <p class="sub">
+      Most "Linux ricing" projects are a palette and a config file. This is a desktop
+      environment. Hyprland handles the windows; everything you can see or click —
+      the bar, the menus, the widgets, the lock screen, the settings app, the music
+      player, the notifications — is one Quickshell program written for this machine,
+      in QML and GLSL.
+    </p>
+
+    <p class="pull">
+      It is one shell process. The bar, the lock screen and the Settings window are
+      not three apps that agree on a palette — they are three surfaces of the same
+      running program, so they cannot drift out of sync.
+    </p>
+
+    <h3>If you've never seen a desktop like this, here's the short version</h3>
+    <ul class="plain">
+      <li><b>The wallpaper is running code.</b> The background is a GLSL shader drawing a star-field and cloud layers in real time, not a JPEG.</li>
+      <li><b>The bar is painted by fluid dynamics.</b> A Navier&ndash;Stokes solver runs continuously and its output is the bar's texture — it visibly rolls and curls even when nothing is happening.</li>
+      <li><b>It listens to your music.</b> A Python engine reads the audio stream, phase-locks to the tempo to predict where the next beat lands, and drives the analyser, the window borders and the lock-screen glow from it.</li>
+      <li><b>One settings app for everything.</b> 48 catalogued pages covering appearance, display, sound, network, power, notifications, apps and more.</li>
+      <li><b>Two complete looks.</b> ICE (glacier cyan and plum) and MAGMA (ember gold and crust) — one key in one JSON file swaps the whole desktop.</li>
+    </ul>
+
+    <div class="stack">
+      <div><b>Compositor</b><span>Hyprland (Wayland) — tiling and floating, animations, per-monitor workspaces</span></div>
+      <div><b>Shell</b><span>Quickshell — QML / Qt&nbsp;6. Bar, dock, widgets, launcher, flyout, OSD, notifications, lock, screensaver</span></div>
+      <div><b>Rendering</b><span>43 GLSL shader sources — sky, fluid bar, lock weather, Earth, moon, spectrum, glass blur</span></div>
+      <div><b>Audio</b><span>PipeWire, with <code>nyxus-beat-engine</code> — a Python phase-locked-loop beat predictor feeding spectrum and beat events to the shell</span></div>
+      <div><b>Glue</b><span>223 files in <code>bin/</code> for wallpapers, updates, hardware profiles, media, capture and ISO verification</span></div>
+      <div><b>Base</b><span>Arch Linux. Shipped as a bootable hybrid ISO built with archiso</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="looks">
+  <div class="wrap">
+    <p class="eyebrow">Theme showcase</p>
+    <h2>Two looks, one switch</h2>
+    <p class="sub">
+      ICE is glacier cyan over plum. MAGMA is ember gold over a dark crust. This is
+      not a hue rotation — the palettes, the gradients, the icon treatments, the bar's
+      fluid tint and the window border colours are all defined separately. Flipping
+      <code>look_set</code> in <code>~/.config/nyxus/settings.json</code> repaints the
+      running desktop. No logout, no restart.
+    </p>
+
+    <div class="frame">
+      <video autoplay loop muted playsinline
+             poster="assets/poster-themeswitch.jpg" width="1280" height="800"
+             aria-label="Screen recording: the whole desktop changes from the ICE look to the MAGMA look while running.">
+        <source src="assets/themeswitch.webm" type="video/webm" />
+        <img src="assets/poster-themeswitch.jpg" width="1280" height="800"
+             alt="The desktop mid-way through changing from the ICE look to the MAGMA look." />
+      </video>
+    </div>
+    <p class="cap">
+      <strong>The switch, live.</strong> A single unedited take. The widgets, the bar's
+      fluid texture, the icon glows and the calendar accents all cross over together.
+      Recorded with music paused so the analyser and lyrics don't distract.
+    </p>
+
+    <h3 style="margin-top:48px">The same surfaces, side by side</h3>
+    <div class="pair" style="margin-top:16px">
+      <figure>
+        <div class="frame"><img src="assets/ice-widgets.jpg"
+          alt="Widget stack in the ICE look: clock, calendar, system monitor, weather and notes rendered in cyan and plum."
+          width="640" height="760" loading="lazy" /></div>
+        <figcaption class="t-ice">Ice — glacier cyan + plum</figcaption>
+      </figure>
+      <figure>
+        <div class="frame"><img src="assets/magma-widgets.jpg"
+          alt="The same widget stack in the MAGMA look, rendered in ember gold over a dark crust."
+          width="640" height="760" loading="lazy" /></div>
+        <figcaption class="t-magma">Magma — ember gold + crust</figcaption>
+      </figure>
+    </div>
+    <p class="cap">
+      <strong>Widgets, both looks.</strong> Clock, calendar, live system monitor, weather
+      and a notes pad. Same layout, same data, entirely different material. The meter
+      bars, the sparkline and the date ring all recolour — these are themed components,
+      not tinted images.
+    </p>
+
+    <div class="pair" style="margin-top:36px">
+      <figure>
+        <div class="frame"><img src="assets/ice-desktop.jpg"
+          alt="The complete ICE desktop: cyan-and-plum shader sky, glass widget stack at the right, bar along the bottom."
+          width="1920" height="1200" loading="lazy" /></div>
+        <figcaption class="t-ice">Ice — the whole desktop</figcaption>
+      </figure>
+      <figure>
+        <div class="frame"><img src="assets/magma-desktop.jpg"
+          alt="The complete MAGMA desktop: the same layout rendered in ember gold over a dark crust."
+          width="1920" height="1200" loading="lazy" /></div>
+        <figcaption class="t-magma">Magma — the whole desktop</figcaption>
+      </figure>
+    </div>
+    <p class="cap">
+      <strong>Nothing moved.</strong> Same shell, same widget stack, same bar — only the
+      look changed. Both frames were captured from the live machine at 1920&times;1200.
+    </p>
+
+    <div class="grid two" style="margin-top:44px">
+      <div>
+        <div class="frame"><img src="ice-vs-magma.png"
+          alt="A colour reference chart titled ICE vs MAGMA: four labelled rows of colour swatches showing ICE swirl colours in pale glacier blues, ICE widget rims running cyan to plum, MAGMA swirl colours in ember oranges and reds, and MAGMA widget rims in ember with no plum."
+          width="1280" height="720" loading="lazy" /></div>
+        <p class="cap"><strong>The two palettes, laid out flat.</strong> The swirl dye and the widget rims are defined as separate colour ramps per look — which is why the switch reads as a different material rather than a filter.</p>
+      </div>
+      <div>
+        <div class="frame"><img src="swirl-preview.png"
+          alt="A colour reference chart titled Swirl dye preview, showing five labelled palette rows of seven swatches each: GLACIER house, ROSE teal to plum, MAGMA ember, VIOLET orchid, and WINE."
+          width="1400" height="820" loading="lazy" /></div>
+        <p class="cap"><strong>Swirl dye ramps.</strong> The fluid simulation behind the bar is dyed from a named ramp — glacier, rose, magma, violet and wine are the ones drawn here.</p>
+      </div>
+    </div>
+
+    <div class="grid lead" style="margin-top:44px">
+      <div>
+        <div class="frame"><img src="assets/ice-appearance.jpg"
+          data-ice="assets/ice-appearance.jpg" data-magma="assets/magma-appearance.jpg"
+          alt="The Appearance page of the Settings app, showing the ICE and MAGMA look cards side by side."
+          width="1920" height="1200" loading="lazy" /></div>
+        <p class="cap"><strong>Where the switch lives.</strong> Settings &rarr; Appearance. Two cards, and the desktop follows immediately.</p>
+      </div>
+      <div>
+        <div class="frame"><img src="assets/ice-bar.jpg"
+          data-ice="assets/ice-bar.jpg" data-magma="assets/magma-bar.jpg"
+          alt="Close crop of the bar showing launcher icons, workspace pips, clock, system tray and media controls."
+          width="1920" height="84" loading="lazy" /></div>
+        <p class="cap"><strong>The bar, close up.</strong> Launcher, pinned apps, workspace pips, clock, tray and media readout, over the fluid texture.</p>
+        <div class="frame" style="margin-top:20px"><img src="assets/ice-visualizer.jpg"
+          data-ice="assets/ice-visualizer.jpg" data-magma="assets/magma-visualizer.jpg"
+          alt="The bar's music spectrum analyser drawn across its full width."
+          width="1920" height="92" loading="lazy" /></div>
+        <p class="cap"><strong>The analyser</strong> spans the whole bar while music plays.</p>
+      </div>
+    </div>
+
+    <div class="note">
+      <b>How far the switch reaches.</b> One setting repaints the entire shell — every
+      panel, menu, card, shader and window border — and it also rewrites the GTK4 accent
+      colour and Hyprland's border colours, so the change carries past Quickshell and into
+      the rest of the session. No logout, no restart, no reloading your apps.
+    </div>
+  </div>
+</section>
+
+<section id="sky">
+  <div class="wrap">
+    <p class="eyebrow">The desktop</p>
+    <h2>The sky is a shader</h2>
+    <p class="sub">
+      The desktop background is a GLSL program, not an image. It draws a drifting
+      star-field with parallax layers and soft nebula banding, and it keeps moving
+      whether or not anything is focused. Because it is generated, it costs a few
+      kilobytes rather than a few megabytes, and it can be tinted by the current look
+      instead of needing two wallpapers.
+    </p>
+    <div class="frame">
+      <img src="assets/ice-desktop.jpg"
+           data-ice="assets/ice-desktop.jpg" data-magma="assets/magma-desktop.jpg"
+           alt="The full desktop: shader sky filling the screen, glass widget stack on the right, bar along the bottom."
+           width="1920" height="1200" loading="lazy" />
+    </div>
+    <p class="cap">
+      <strong>A full desktop, untouched.</strong> The widget stack on the right is always
+      available; the bar runs the width of the screen. There are 65 wallpapers in
+      <code>hypr/walls/</code> as well — but the default surface is the shader.
+    </p>
+  </div>
+</section>
+
+<section id="bar">
+  <div class="wrap">
+    <p class="eyebrow">The bar</p>
+    <h2>Painted by a fluid simulation</h2>
+    <p class="sub">
+      The texture behind the bar is a real fluid simulation — a Navier&ndash;Stokes solver
+      running every frame, advecting dye through a velocity field. It is never a loop
+      and never a video. Left alone with no music playing, it still rolls, folds and
+      curls. It is the single most-seen surface in the desktop, so it was given the
+      most expensive treatment.
+    </p>
+    <div class="frame">
+      <video autoplay loop muted playsinline
+             poster="assets/poster-swirl.jpg" width="1280" height="56"
+             aria-label="Screen recording of the bar's fluid texture slowly churning while idle.">
+        <source src="assets/swirl.webm" type="video/webm" />
+        <img src="assets/poster-swirl.jpg" width="1280" height="56"
+             alt="A still frame of the bar's fluid texture, showing curled bands of ember dye." />
+      </video>
+    </div>
+    <p class="cap">
+      <strong>Idle, with music paused.</strong> Nothing is driving this but the solver.
+      Recorded in the MAGMA look, where the motion reads most clearly; the ICE look runs
+      the same simulation in cyan and plum.
+    </p>
+
+    <div class="frame" style="margin-top:34px">
+      <video autoplay loop muted playsinline
+             poster="assets/poster-borders.jpg" width="1000" height="652"
+             aria-label="Screen recording of a window's border brightening and dimming in time with music.">
+        <source src="assets/borders.webm" type="video/webm" />
+        <img src="assets/poster-borders.jpg" width="1000" height="652"
+             alt="A still frame of a focused window with a brightly lit border." />
+      </video>
+    </div>
+    <p class="cap">
+      <strong>Music-reactive window borders.</strong> The focused window's rim is driven
+      by the beat engine — Hyprland's border gradient is rewritten live. It is a pulse,
+      not a strobe: noticeable in motion, subtle in a still.
+    </p>
+  </div>
+</section>
+
+<section id="beat">
+  <div class="wrap">
+    <p class="eyebrow">Audio</p>
+    <h2>It moves to the music</h2>
+    <p class="sub">
+      <code>bin/nyxus-beat-engine</code> reads the audio stream from PipeWire, runs an
+      FFT, and — rather than only reacting after the fact — phase-locks to the tempo so
+      it can <em>predict</em> where the next beat lands and hit on time instead of
+      trailing. The predicted beat train stops the moment the music stops; it never
+      free-runs over silence. That one signal drives three different surfaces.
+    </p>
+
+    <div class="grid lead">
+      <div>
+        <div class="frame"><img src="assets/ice-media.jpg"
+          data-ice="assets/ice-media.jpg" data-magma="assets/magma-media.jpg"
+          alt="The built-in music player showing album art, track information and transport controls."
+          width="1920" height="1200" loading="lazy" /></div>
+        <p class="cap"><strong>The player.</strong> Album art, transport, queue and timed lyrics, built into the shell rather than shelled out to another app.</p>
+      </div>
+      <div>
+        <div class="frame"><img src="assets/ice-visualizer.jpg"
+          data-ice="assets/ice-visualizer.jpg" data-magma="assets/magma-visualizer.jpg"
+          alt="The bar spectrum analyser rendered across the full width of the bar."
+          width="1920" height="92" loading="lazy" /></div>
+        <p class="cap"><strong>The analyser</strong> renders the engine's spectrum across the bar. The bar's media readout also scrolls synchronised lyrics when a track supplies them.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="apps">
+  <div class="wrap">
+    <p class="eyebrow">Surfaces</p>
+    <h2>The things you actually use</h2>
+    <p class="sub">
+      Everything below is part of the same shell process. None of it is a separate
+      application that had to be themed into agreement.
+    </p>
+
+    <div class="grid two">
+      <div>
+        <div class="frame"><img src="assets/ice-start.jpg"
+          data-ice="assets/ice-start.jpg" data-magma="assets/magma-start.jpg"
+          alt="The application launcher, showing a search field and a grid of application results."
+          width="1920" height="1200" loading="lazy" /></div>
+        <p class="cap"><strong>Launcher.</strong> Fuzzy search across applications, keyboard-first. Opens on the focused monitor.</p>
+      </div>
+      <div>
+        <div class="frame"><img src="assets/ice-flyout.jpg"
+          data-ice="assets/ice-flyout.jpg" data-magma="assets/magma-flyout.jpg"
+          alt="The quick-settings flyout panel with Wi-Fi, Bluetooth, night light and volume controls."
+          width="1920" height="1200" loading="lazy" /></div>
+        <p class="cap"><strong>Quick settings flyout.</strong> Wi-Fi, Bluetooth, airplane mode, night light, do-not-disturb, mute, mic, and the sound and brightness sliders.</p>
+      </div>
+    </div>
+
+    <div class="frame" style="margin-top:32px">
+      <video autoplay loop muted playsinline
+             poster="assets/poster-flyout.jpg" width="740" height="705"
+             style="max-height:78vh;object-fit:contain"
+             aria-label="Screen recording of the quick-settings flyout sliding open over the widget stack and closing again.">
+        <source src="assets/flyout.webm" type="video/webm" />
+        <img src="assets/poster-flyout.jpg" width="740" height="705"
+             alt="A still frame of the quick-settings flyout open over a dimmed widget stack." />
+      </video>
+    </div>
+    <p class="cap">
+      <strong>The flyout, in motion.</strong> It slides in and the widget stack behind it
+      dims and blurs rather than simply being covered. Cropped to exclude the bar so the
+      animation is the only thing moving.
+    </p>
+
+    <div class="grid two" style="margin-top:44px">
+      <div>
+        <div class="frame"><img src="assets/ice-settings.jpg"
+          data-ice="assets/ice-settings.jpg" data-magma="assets/magma-settings.jpg"
+          alt="The Settings application window showing a category sidebar and a settings panel."
+          width="1920" height="1200" loading="lazy" /></div>
+        <p class="cap"><strong>Settings.</strong> 48 catalogued pages — appearance, display, sound, notifications, apps, notes, network, power and more.</p>
+      </div>
+      <div>
+        <div class="frame"><img src="assets/ice-media.jpg"
+          data-ice="assets/ice-media.jpg" data-magma="assets/magma-media.jpg"
+          alt="The media player window with album artwork and playback controls."
+          width="1920" height="1200" loading="lazy" /></div>
+        <p class="cap"><strong>Media.</strong> A full player surface, not a tray popup — artwork, scrubbing, queue and lyrics.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="lock">
+  <div class="wrap">
+    <p class="eyebrow">Lock &amp; login</p>
+    <h2>Lock screen and greeter</h2>
+    <p class="sub">
+      The lock screen draws a live Earth — rendered through a shader with a weather
+      layer over it — behind a glass card carrying the clock, the date, the current
+      track and the password field. The now-playing rim on that card glows on the beat,
+      same engine as the window borders.
+    </p>
+
+    <div class="frame">
+      <img src="assets/ice-lock.jpg"
+           data-ice="assets/ice-lock.jpg" data-magma="assets/magma-lock.jpg"
+           alt="The lock screen: a rendered Earth behind a translucent glass card carrying a clock, the date and a password field."
+           width="1920" height="1200" loading="lazy" />
+    </div>
+    <p class="cap">
+      <strong>Locked.</strong> A live-rendered Earth turns behind a sheet of frosted
+      glass, and the card, type and accents follow whichever look you are running.
+    </p>
+
+    <h3 style="margin-top:48px">Before you even log in</h3>
+    <div class="pair" style="margin-top:16px">
+      <figure>
+        <div class="frame"><img src="assets/ice-greeter.jpg"
+          alt="The login greeter in the ICE look, with a purple galaxy background behind the username and password fields."
+          width="1280" height="720" loading="lazy" /></div>
+        <figcaption class="t-ice">Greeter — Ice</figcaption>
+      </figure>
+      <figure>
+        <div class="frame"><img src="assets/magma-greeter.jpg"
+          alt="The login greeter in the MAGMA look, with a molten planet background behind the username and password fields."
+          width="1280" height="720" loading="lazy" /></div>
+        <figcaption class="t-magma">Greeter — Magma</figcaption>
+      </figure>
+    </div>
+    <p class="cap">
+      <strong>The greeter matches too.</strong> The look reaches the display manager, so
+      the machine is themed from power-on rather than from login.
+    </p>
+  </div>
+</section>
+
+<section id="numbers">
+  <div class="wrap">
+    <p class="eyebrow">Scale</p>
+    <h2>By the numbers</h2>
+    <p class="sub">
+      Every figure here was counted on this repository, by command, on
+      18&nbsp;September&nbsp;2026. Nothing below is estimated.
+    </p>
+    <div class="table-wrap">
+    <table class="spec">
+      <caption>Counted with <code>find</code> / <code>grep</code> over the working tree.</caption>
+      <tbody>
+        <tr><th scope="row">QML source files</th><td>220</td></tr>
+        <tr><th scope="row">Lines of QML</th><td>104,985</td></tr>
+        <tr><th scope="row">Shader sources</th><td>43 <span class="magma">(42 <code>.frag</code> / 1 <code>.vert</code>)</span></td></tr>
+        <tr><th scope="row">Settings pages</th><td>48 <span class="magma">(catalogued entries in <code>SettingsCatalog.qml</code>)</span></td></tr>
+        <tr><th scope="row">Files in <code>bin/</code></th><td>223 <span class="magma">(221 with shebangs)</span></td></tr>
+        <tr><th scope="row">Wallpapers in <code>hypr/walls/</code></th><td>65</td></tr>
+        <tr><th scope="row">Icon / cursor SVGs</th><td>322</td></tr>
+        <tr><th scope="row">Audio files</th><td>68 <code>.wav</code></td></tr>
+        <tr><th scope="row">Compositor</th><td>Hyprland on Wayland</td></tr>
+        <tr><th scope="row">Shell runtime</th><td>Quickshell (Qt&nbsp;6 / QML)</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <p class="eyebrow">Download</p>
+    <h2>Get Nyxus Suxyn</h2>
+    <p class="sub">
+      Nyxus Suxyn ships as a bootable hybrid ISO built on Arch Linux with archiso.
+      It is a full desktop, so it expects to own the session rather than sit alongside
+      another shell.
+    </p>
+
+    <div class="release">
+      <h3>Current image</h3>
+      <p class="file">nyxus-suxyn-2026.09.18-x86_64.iso</p>
+      <dl class="facts">
+        <div>
+          <dt>Size</dt>
+          <dd>5,486,188,544 bytes <span class="magma">(5.49&nbsp;GB)</span></dd>
+        </div>
+        <div>
+          <dt>SHA256</dt>
+          <dd class="hash">c403dc0d1f3462fd61a9e2f4ca6baddf8d81f1fb4b15fd855fe1acb1a3c9375f</dd>
+        </div>
+        <div>
+          <dt>Volume label</dt>
+          <dd><code>NYXUS_SUXYN</code></dd>
+        </div>
+        <div>
+          <dt>Architecture</dt>
+          <dd>x86_64</dd>
+        </div>
+        <div>
+          <dt>Boot</dt>
+          <dd>Bootable hybrid ISO — UEFI and BIOS/CSM</dd>
+        </div>
+        <div>
+          <dt>Base</dt>
+          <dd>Arch Linux &middot; Hyprland + Quickshell</dd>
+        </div>
+        <div>
+          <dt>Verification</dt>
+          <dd>Verified byte-for-byte against a flashed USB stick</dd>
+        </div>
+      </dl>
+    </div>
+
+    <div class="note warn">
+      <b>Honest status: there is no public download link on this page yet.</b>
+      ISO&nbsp;#6 (<code>2026.09.18</code>) is built, checksummed and verified against
+      a flashed stick. Hosting is independent of any one git forge — this page will
+      link the file when a stable public URL exists, and not before. Until then the
+      facts below are how you prove a copy is this image.
+    </div>
+
+    <h3 style="margin-top:44px">Check what you were given</h3>
+    <p class="sub">
+      Run this against any copy of the ISO. If the hash does not match the one above,
+      the file you have is not this image — stop and get another copy.
+    </p>
+    <pre><code>sha256sum nyxus-suxyn-2026.09.18-x86_64.iso
+# expect:
+# c403dc0d1f3462fd61a9e2f4ca6baddf8d81f1fb4b15fd855fe1acb1a3c9375f
+
+# and confirm the size in bytes
+stat -c %s nyxus-suxyn-2026.09.18-x86_64.iso
+# expect: 5486188544</code></pre>
+
+    <h3 style="margin-top:38px">Write it to a USB stick</h3>
+    <p class="sub">
+      It is a hybrid image, so it is written directly to the device — not to a
+      partition on it, and not copied onto a filesystem.
+    </p>
+    <pre><code># find the device first, and be certain. dd does not ask twice.
+lsblk -dpno NAME,SIZE,MODEL
+
+sudo dd if=nyxus-suxyn-2026.09.18-x86_64.iso of=/dev/sdX \
+        bs=4M status=progress oflag=direct conv=fsync</code></pre>
+    <div class="note warn">
+      <b><code>/dev/sdX</code> is a placeholder.</b> Writing to the wrong device
+      destroys whatever is on it. Confirm the target with <code>lsblk</code> before
+      running <code>dd</code>, and make sure it is the whole disk
+      (<code>/dev/sdb</code>), not a partition (<code>/dev/sdb1</code>).
+    </div>
+
+    <h3 style="margin-top:44px">What it needs</h3>
+    <div class="table-wrap">
+    <table class="spec">
+      <caption>Measured on the package closure and a running desktop, not estimated. See <a href="ISO.md">ISO.md</a> for the method.</caption>
+      <thead>
+        <tr><th scope="col">&nbsp;</th><th scope="col">Minimum</th><th scope="col">Recommended</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">RAM (live USB)</th><td>4&nbsp;GB</td><td>8&nbsp;GB</td></tr>
+        <tr><th scope="row">RAM (installed)</th><td>4&nbsp;GB</td><td>8&nbsp;GB</td></tr>
+        <tr><th scope="row">Disk</th><td>25&nbsp;GB</td><td>40&nbsp;GB+</td></tr>
+        <tr><th scope="row">Firmware</th><td>UEFI or BIOS/CSM</td><td>UEFI</td></tr>
+        <tr><th scope="row">Graphics</th><td colspan="2">Anything with a KMS driver — Intel, AMD or NVIDIA</td></tr>
+        <tr><th scope="row">USB stick</th><td>8&nbsp;GB</td><td>16&nbsp;GB</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3 style="margin-top:44px">Or just take the shell</h3>
+    <p class="sub">
+      If you already run Arch with Hyprland and only want the desktop itself, the
+      repository is the shell without the operating system around it.
+    </p>
+    <pre><code>git clone https://github.com/Joeythekidd/Nyxus-Suxyn.git
+cd Nyxus-Suxyn
+
+# review first — this installs a whole desktop
+less README.md
+
+# check the machine before changing anything
+./tools/apply-shell.sh --preflight-only</code></pre>
+    <p class="sub" style="margin-top:22px">
+      The shell lives in <code>quickshell/</code>, the compositor configuration in
+      <code>hypr/</code>, and the supporting tools in <code>bin/</code>. Switching the
+      look after install is one key:
+    </p>
+    <pre><code># ~/.config/nyxus/settings.json
+{ "look_set": "magma" }   # or "ice"</code></pre>
+
+    <h3 style="margin-top:38px">A few keys worth knowing</h3>
+    <ul class="plain">
+      <li><kbd>Super</kbd> + <kbd>Space</kbd> — open the launcher</li>
+      <li><kbd>Super</kbd> + <kbd>L</kbd> — lock</li>
+      <li><kbd>Super</kbd> + <kbd>Return</kbd> — terminal</li>
+      <li><kbd>Super</kbd> + <kbd>1&hellip;9</kbd> — switch workspace</li>
+      <li><kbd>Super</kbd> + <kbd>/</kbd> — the live binding list; Settings &rarr; Keyboard shortcuts is the searchable reference</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>
+      <strong>Nyxus Suxyn</strong> — a Hyprland + Quickshell desktop by
+      Joseph&nbsp;&ldquo;Nyxus&rdquo;&nbsp;Sierengowski.
+      Source: <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">github.com/Joeythekidd/Nyxus-Suxyn</a>.
+    </p>
+    <p style="margin-top:10px">
+      Screenshots and clips captured from the live machine on 15&nbsp;September&nbsp;2026,
+      in both looks, at 1920&times;1200. Release facts for
+      <code>nyxus-suxyn-2026.09.18-x86_64.iso</code> are reproduced from the build and
+      verification record in <a href="RELEASE-CHECKLIST.md">RELEASE-CHECKLIST.md</a>.
+    </p>
+    <p style="margin-top:10px">
+      This page loads no fonts, scripts, trackers or images from anywhere but this
+      repository. Further reading: <a href="ISO.md">ISO.md</a> &middot;
+      <a href="ASSET-MANIFEST.md">ASSET-MANIFEST.md</a> &middot;
+      <a href="FLOOR-LOOK.md">FLOOR-LOOK.md</a>.
+    </p>
+  </div>
+</footer>
+
+<script>
+/* TRK-3403 — the look switch.
+   Every themed image carries data-ice and data-magma. Switching sets the
+   attribute on <html> (which retints the page through CSS custom properties)
+   and rewrites those img srcs. Images that exist in only one look — the
+   side-by-side comparison pairs, the greeter shots and the palette charts —
+   deliberately carry NO data-ice/data-magma, so they are left alone and keep
+   showing both. */
+(function () {
+  var root = document.documentElement;
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('.look-btns button'));
+  var themed = Array.prototype.slice.call(document.querySelectorAll('img[data-ice][data-magma]'));
+
+  function apply(look, persist) {
+    if (look !== 'ice' && look !== 'magma') look = 'ice';
+    root.setAttribute('data-look', look);
+    themed.forEach(function (img) {
+      var next = img.getAttribute('data-' + look);
+      if (next && img.getAttribute('src') !== next) img.setAttribute('src', next);
+    });
+    buttons.forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.set === look));
+    });
+    if (persist) { try { localStorage.setItem('nyxus-look', look); } catch (e) {} }
+  }
+
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { apply(b.dataset.set, true); });
+  });
+
+  var saved = null;
+  try { saved = localStorage.getItem('nyxus-look'); } catch (e) {}
+  apply(saved || 'ice', false);
+})();
+
+/* scroll progress */
+(function () {
+  var bar = document.getElementById('progress');
+  if (!bar) return;
+  function tick() {
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    bar.style.width = (h > 0 ? Math.min(100, (window.scrollY / h) * 100) : 0) + '%';
+  }
+  window.addEventListener('scroll', tick, { passive: true });
+  window.addEventListener('resize', tick);
+  tick();
+})();
+</script>
+</body>
+</html>

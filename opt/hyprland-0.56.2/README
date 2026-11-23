@@ -1,0 +1,65 @@
+Hyprland 0.56.2 — INTERIM system-wide pin for Nyxus Suxyn (2026-11-20)
+=====================================================================
+
+Why
+  Arch's hyprland 0.57+ dropped the hyprlang `hyprland.conf` format and reads
+  only `hyprland.lua`. On first login it ignores the whole Nyxus config
+  (hypr/hyprland.conf + conf.d/) and writes a stock Lua default, so a new
+  install shows a bare default desktop instead of Nyxus.
+
+What ships (build-iso.sh stages this directory)
+  bin/       Hyprland, hyprctl, start-hyprland 0.56.2
+             (from the official hyprland-0.56.2-4 Arch package)
+  lib/       private copies of the libraries 0.56.2 was built against:
+             libaquamarine.so.14, libhyprgraphics.so.4 (Arch archive
+             aquamarine-0.15.1-1 / hyprgraphics-0.5.1-4, signatures verified
+             when the owner's per-user pin was assembled on 2026-11-05) and
+             same-SONAME libhyprutils.so.13 / libhyprlang.so.2 /
+             libhyprcursor.so.0
+             libjxl.so.0.12, libjxl_threads.so.0.12, libjxl_cms.so.0.12
+             (+ their .0.12.0 files): Arch moved libjxl to 0.13 (SONAME
+             bump) and libhyprgraphics.so.4 needs 0.12. Taken from the
+             Arch archive package libjxl-0.12.0-1 (signature by
+             dbermond@archlinux.org verified 2026-11-20; byte-identical to
+             the MSI's pacman-verified /usr/lib copies). sha256:
+               e16f4bf9...2f6a libjxl.so.0.12.0
+               7c3179df...d58e libjxl_threads.so.0.12.0
+               f67a4a5e...ea308 libjxl_cms.so.0.12.0
+             build-iso.sh ldd-checks every pinned ELF inside the built
+             airootfs and fails the bake on any "not found".
+  wrappers/  /usr/local/bin/{Hyprland,hyprctl,start-hyprland,hyprland}:
+             set LD_LIBRARY_PATH to /opt/hyprland-0.56.2/lib and exec the
+             pinned binary; fall through to /usr/bin if the pin is missing.
+  SHA256SUMS checked by build-iso.sh before staging.
+
+  On the image: /opt/hyprland-0.56.2/{bin,lib} + the wrappers in
+  /usr/local/bin. The system hyprland package (0.57) stays installed for
+  its data files and dependants; /usr/local/bin precedes /usr/bin on PATH
+  and nyxus-session-start puts it first explicitly.
+
+  Same arrangement as the owner's machines (~/.local/opt/hyprland-0.56.2 +
+  ~/.local/bin wrappers), moved system-wide. Per-user ~/.local/bin wrappers
+  still win, because nyxus-session-start puts ~/.local/bin ahead of
+  /usr/local/bin.
+
+Known limits
+  - LD_LIBRARY_PATH is inherited by the session, so apps that link
+    libhyprutils/libhyprlang (hyprlock, xdg-desktop-portal-hyprland) load the
+    bundled copies. Same as the owner's machines today.
+  - Hyprland and hyprctl also link system libraries (libdisplay-info,
+    libhyprwire, libinput, ...). A future SONAME bump in one of those breaks
+    the pin. It gets no security fixes.
+  - The stock "Hyprland" session that the 0.57 package installs
+    (/usr/share/wayland-sessions/hyprland.desktop) runs /usr/bin directly
+    and is still 0.57. The Nyxus session (nyxus-hyprland.desktop ->
+    nyxus-session-start) is the one that uses the pin.
+
+Replacement
+  The Lua conversion of the config on branch feat/hypr-lua replaces this.
+  When that merges: delete opt/hyprland-0.56.2/, its staging block in
+  iso-builder/build-iso.sh (search "HYPRLAND PIN") and the profiledef.sh
+  file_permissions entry.
+
+License
+  Hyprland, aquamarine, hyprgraphics, hyprutils, hyprlang, hyprcursor:
+  BSD-3-Clause (hyprwm). Binaries are unmodified upstream Arch builds.

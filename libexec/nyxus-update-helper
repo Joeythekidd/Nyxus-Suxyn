@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+# ============================================================================
+#  NYXUS · update rollback privileged helper       2026-08-22 (SELFCHECK)
+#  Installed at /usr/local/libexec/nyxus-update-helper (single committed
+#  copy — airootfs; usr/local is the two-copy rule's inversion and this is
+#  a leaf with no nyxus-scripts twin, the nyxus-undo precedent).
+#  Invoked via pkexec from `nyxus-update --rollback` / `nyxus update rollback`
+#  (polkit action com.nyxus.update-helper, auth_admin_keep, allow_gui).
+#
+#  CS-1053 / TRK-1081, rows TRK-1312/TRK-1313. THE DESIGN RULING HONOURED
+#  HERE: nyxus-undo's `_run_undochange` is THE ONLY code in this build that
+#  reverts anything (WIP-730, gate 13q40). This helper therefore never
+#  spells the revert itself — it FINDS the updater's snapshot pair and
+#  drives `nyxus-undo apply --confirm --pair PRE..POST`, inheriting the
+#  whole safety order: plan rebuilt from scratch, kernel guard, pre-undo
+#  snapshot before the revert, initramfs regeneration after it.
+#
+#  WHICH ROLLBACK, and why (the WIP-730 ruling applied):
+#    default        UNDO ONE TRANSACTION — snapper undochange of the
+#                   pre-update-<stamp>..post-update-<stamp> pair the updater
+#                   took around pacman. Work done after the update survives.
+#    --full         the sledgehammer: snapper rollback to the pre-update
+#                   snapshot (via nyxus-backup-helper snapper-rollback, the
+#                   Backup page's own path). DISCARDS everything after the
+#                   snapshot on the root subvolume and needs a reboot, so it
+#                   is REFUSED unless the recorded self-check verdict says
+#                   boot_critical (or --force says the person insisted).
+#
+#  Verbs
+#    rollback [--dry-run] [--full] [--force] [--json]
+#    selfcheck [--json]        run nyxus-selfcheck as root and RECORD it
+#
+#  Exit codes (rollback): 0 done · 2 usage · 13 no pre-update snapshot
+#  exists · 14 pre exists but the matching post does not (updater did not
+#  finish; --full may still restore the pre snapshot whole) · 22 --full refused
+#  (verdict not boot-critical and no --force) · anything else is nyxus-undo's
+#  own exit, passed through unchanged (its refusals keep their sentences).
+#
+#  TEST HOOKS (gate 13s32 runs the real logic against the WIP-730 stub
+#  snapper in a scratch dir; pkexec strips the environment so none of these
+#  survives into the privileged path):
+#    NYXUS_UPDATE_SNAPPER · NYXUS_UPDATE_STATE_DIR · NYXUS_UPDATE_UNDO ·
+#    NYXUS_UPDATE_BACKUP_HELPER
+# ============================================================================
+set -uo pipefail
+
+SNAPPER="${NYXUS_UPDATE_SNAPPER:-snapper}"
+STATE_DIR="${NYXUS_UPDATE_STATE_DIR:-/var/lib/nyxus/update}"
+UNDO="${NYXUS_UPDATE_UNDO:-/usr/local/bin/nyxus-undo}"
+BACKUP_HELPER="${NYXUS_UPDATE_BACKUP_HELPER:-/usr/local/libexec/nyxus-backup-helper}"
+STATE_FILE="${STATE_DIR}/last.json"
+
+usage() {
+  sed -n '2,45p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+[[ $# -ge 1 ]] || { usage; exit 2; }
+VERB="$1"; shift
+
+DRY=0; FULL=0; FORCE=0; AS_JSON=0
+while (( $# )); do
+  case "$1" in
+    --dry-run) DRY=1 ;;
+    --full)    FULL=1 ;;
+    --force)   FORCE=1 ;;
+    --json)    AS_JSON=1 ;;
+    *) printf 'nyxus-update-helper: unknown argument %s\n' "$1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+jmsg() { # $1 exit  $2 headline  $3 detail
+  if (( AS_JSON )); then
+    python3 - "$1" "$2" "$3" <<'PY'
+import json, sys
+print(json.dumps({"ok": sys.argv[1] == "0", "exit": int(sys.argv[1]),
+                  "headline": sys.argv[2], "detail": sys.argv[3]}))
+PY
+  else
+    printf '%s\n%s\n' "$2" "$3"
+  fi
+}
+
+# ── find the updater's own pair, by the descriptions nyxus-update writes ──
+# Newest pre-update-<stamp>; its post is post-update-<stamp> with a HIGHER
+# number. Matching by description stamp, never by adjacency — another
+# snapshot (snap-pac's, a timeline one) can land between the two.
+find_pair() { # sets PRE / POST / STAMP; returns 13 or 14 on refusal
+  PRE=""; POST=""; STAMP=""
+  local csv
+  csv="$("${SNAPPER}" --csvout -c root list --columns number,description 2>/dev/null)" || csv=""
+  [[ -n "${csv}" ]] || return 13
+  local out
+  out="$(NYXUS_UPDATE_CSV="${csv}" python3 - <<'PY'
+import csv, io, os
+rows = list(csv.DictReader(io.StringIO(os.environ.get("NYXUS_UPDATE_CSV", ""))))
+best = None
+for r in rows:
+    d = (r.get("description") or "").strip()
+    n = (r.get("number") or "").strip()
+    if d.startswith("pre-update-") and n.isdigit():
+        if best is None or int(n) > int(best[0]):
+            best = (n, d[len("pre-update-"):])
+if best is None:
+    print("none")
+else:
+    pre, stamp = best
+    post = ""
+    for r in rows:
+        if (r.get("description") or "").strip() == "post-update-" + stamp:
+            n = (r.get("number") or "").strip()
+            if n.isdigit() and int(n) > int(pre):
+                post = n
+    print("%s %s %s" % (pre, post or "-", stamp))
+PY
+)" || return 13
+  [[ "${out}" == "none" || -z "${out}" ]] && return 13
+  read -r PRE POST STAMP <<< "${out}"
+  [[ "${POST}" == "-" ]] && { POST=""; return 14; }
+  return 0
+}
+
+mark_rolled_back() { # $1 method
+  [[ -f "${STATE_FILE}" ]] || return 0
+  python3 - "${STATE_FILE}" "$1" <<'PY' 2>/dev/null || true
+import json, os, sys, tempfile, datetime
+path, method = sys.argv[1:3]
+try:
+    s = json.load(open(path))
+except Exception:
+    sys.exit(0)
+s["rolled_back"] = True
+s["rolled_back_when"] = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+s["rolled_back_method"] = method
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".last-")
+with os.fdopen(fd, "w") as fh:
+    json.dump(s, fh, indent=2); fh.write("\n")
+os.chmod(tmp, 0o644)
+os.replace(tmp, path)
+PY
+}
+
+case "${VERB}" in
+  selfcheck)
+    _sc="$(command -v nyxus-selfcheck || echo /usr/local/bin/nyxus-selfcheck)"
+    _a=(--record --source manual)
+    (( AS_JSON )) && _a+=(--json)
+    exec "${_sc}" "${_a[@]}"
+    ;;
+
+  rollback)
+    find_pair; _prc=$?
+    if (( _prc == 13 )); then
+      jmsg 13 "No pre-update snapshot exists — there is nothing here to roll back." \
+        "nyxus-update takes a snapshot pair around every update it runs; none is on this system. A plain pacman run is covered by nyxus-undo (snap-pac pair) or Settings > System > Backup."
+      exit 13
+    fi
+    # A pre with no post half means the updater DIED mid-transaction. The
+    # precise one-transaction undo has no bound then, so it refuses (14) —
+    # but --full stays available: restoring the pre snapshot whole is
+    # exactly the remedy for a machine an interrupted update broke.
+    if (( _prc == 14 )) && (( ! FULL )); then
+      jmsg 14 "The pre-update snapshot (#${PRE}) exists but its post-update half does not." \
+        "The updater did not finish, so the update cannot be bounded to one transaction. nyxus-update --rollback --full can restore snapshot ${PRE} whole (boot-critical verdicts only), Settings > System > Backup lists it too, and nyxus-undo covers the snap-pac pair."
+      exit 14
+    fi
+
+    if (( FULL )); then
+      # The sledgehammer needs the verdict to justify it.
+      _bc="false"
+      if [[ -r "${STATE_FILE}" ]]; then
+        _bc="$(python3 -c 'import json,sys; print("true" if json.load(open(sys.argv[1])).get("boot_critical") else "false")' "${STATE_FILE}" 2>/dev/null || echo false)"
+      fi
+      if [[ "${_bc}" != "true" ]] && (( ! FORCE )); then
+        jmsg 22 "Full rollback refused — the last self-check did not fail boot-critically." \
+          "The precise undo is the default: nyxus-update --rollback reverts the one update and keeps everything since. A full rollback to snapshot ${PRE} discards everything after it; pass --force only if that is really wanted."
+        exit 22
+      fi
+      if (( DRY )); then
+        jmsg 0 "DRY RUN — full rollback plan." \
+          "Would run: nyxus-backup-helper snapper-rollback ${PRE} (restore snapshot ${PRE} as the next boot's root, keeping a read-only copy of the current state), then ask for a reboot. Nothing was changed."
+        exit 0
+      fi
+      if "${BACKUP_HELPER}" snapper-rollback "${PRE}"; then
+        mark_rolled_back "snapper-rollback"
+        jmsg 0 "Full rollback prepared — reboot to boot into the pre-update system." \
+          "snapper rollback ${PRE} succeeded. The current state was kept as a read-only snapshot; reboot to finish."
+        exit 0
+      fi
+      jmsg 19 "Full rollback failed." "nyxus-backup-helper snapper-rollback ${PRE} exited non-zero; nothing to reboot into. Settings > System > Backup lists the restore points."
+      exit 19
+    fi
+
+    # The default: undo the ONE transaction, through nyxus-undo's engine.
+    _ua=(preview --pair "${PRE}..${POST}")
+    (( ! DRY )) && _ua=(apply --confirm --pair "${PRE}..${POST}")
+    (( AS_JSON )) && _ua+=(--json)
+    if (( DRY )); then
+      (( ! AS_JSON )) && printf 'DRY RUN — the plan below is what nyxus-update --rollback would revert (snapshots %s -> %s, stamp %s). Nothing is changed.\n' "${PRE}" "${POST}" "${STAMP}"
+      exec "${UNDO}" "${_ua[@]}"
+    fi
+    "${UNDO}" "${_ua[@]}"; _urc=$?
+    if (( _urc == 0 )); then
+      mark_rolled_back "undo-pair"
+      (( ! AS_JSON )) && printf 'Rolled back the %s update (snapshots %s -> %s). Log out and back in; reboot if this was a kernel update.\n' "${STAMP}" "${PRE}" "${POST}"
+    fi
+    exit "${_urc}"
+    ;;
+
+  *) usage; exit 2 ;;
+esac

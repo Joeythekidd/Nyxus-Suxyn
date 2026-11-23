@@ -1,0 +1,251 @@
+#!/usr/bin/env bash
+# nyxus-release — build the Nyxus OS packages from a committed tree and stage
+# them into a signed [nyxus] pacman repository.
+#
+#   tools/nyxus-release [--repo DIR] [--only PKG]... [--force] [--allow-dirty]
+#                       [--publish] [--dry-run]
+#
+# One run, in order:
+#   1. versions   every package's pkgver comes from git: <N>.<YYYYMMDD>, where
+#                 N = number of commits that touched the package's paths and
+#                 the date is the newest of those commits. A package whose files
+#                 did not change keeps its version and is NOT rebuilt, so users
+#                 only download what changed. Never edit pkgver by hand.
+#   2. source     `git archive HEAD` (committed content only; uncommitted edits
+#                 are never released — the tree must be clean unless
+#                 --allow-dirty, which still releases HEAD and only warns)
+#   3. changelog  `git log` of the package's paths since the last released
+#                 commit (recorded in the repo's nyxus.changelog.json); goes
+#                 into the package (pacman -Qc) and into nyxus.changelog.json
+#   4. makepkg    --sign with the Nyxus packaging key
+#   5. repo-add   --sign --include-sigs into DIR/x86_64/nyxus.db
+#   6. changelog  DIR/x86_64/nyxus.changelog.json + detached .sig
+#   7. --publish  rsync DIR to the repo host (default msi:nyxus-repo/), never
+#                 with --delete. The host serves it over Tailscale only.
+#
+# Old package files are kept in the repo directory (pacman can downgrade
+# from them; nothing is deleted). Snapshots (snap-pac) are the rollback on
+# the installed side.
+#
+# The signing key lives OUTSIDE the repo: $NYXUS_SIGNING_HOME
+# (default ~/.nyxus-signing, mode 700) with nyxus-signing.conf naming
+# NYXUS_SIGNING_FPR. The public half is packaging/keys/.
+set -euo pipefail
+
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+PKGROOT="${REPO_ROOT}/packaging"
+SIGN_HOME="${NYXUS_SIGNING_HOME:-$HOME/.nyxus-signing}"
+REPO_DIR="${NYXUS_REPO_DIR:-$HOME/nyxus-repo}"
+PUBLISH_TO="${NYXUS_REPO_HOST:-msi:nyxus-repo/}"
+DB=nyxus
+ONLY=()
+FORCE=0; ALLOW_DIRTY=0; PUBLISH=0; DRY=0
+
+ALL_PKGS=(nyxus-keyring nyxus-tools nyxus-settings-defaults nyxus-apps nyxus-shell nyxus-hyprland056)
+declare -A PATHS=(
+  [nyxus-keyring]="packaging/keys packaging/nyxus-keyring"
+  [nyxus-tools]="bin libexec polkit/actions packaging/nyxus-tools"
+  [nyxus-settings-defaults]="skel/nyxus systemd/user systemd/user-preset polkit/rules.d packaging/nyxus-settings-defaults"
+  [nyxus-apps]="opt/nyxus packaging/nyxus-apps"
+  [nyxus-shell]="quickshell packaging/nyxus-shell"
+  [nyxus-hyprland056]="opt/hyprland-0.56.2 packaging/nyxus-hyprland056"
+)
+COMMON_PATHS="packaging/common.sh LICENSE"
+
+log() { printf 'nyxus-release: %s\n' "$*"; }
+die() { printf 'nyxus-release: ERROR %s\n' "$*" >&2; exit 1; }
+
+while (( $# )); do
+  case "$1" in
+    --repo)        shift; REPO_DIR="${1:?--repo needs a directory}" ;;
+    --repo=*)      REPO_DIR="${1#--repo=}" ;;
+    --only)        shift; ONLY+=("${1:?--only needs a package}") ;;
+    --only=*)      ONLY+=("${1#--only=}") ;;
+    --force)       FORCE=1 ;;
+    --allow-dirty) ALLOW_DIRTY=1 ;;
+    --publish)     PUBLISH=1 ;;
+    --dry-run)     DRY=1 ;;
+    -h|--help)     sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) die "unknown argument $1 (see --help)" ;;
+  esac
+  shift
+done
+(( ${#ONLY[@]} )) || ONLY=("${ALL_PKGS[@]}")
+for p in "${ONLY[@]}"; do [[ -n "${PATHS[$p]:-}" ]] || die "unknown package ${p}"; done
+
+for c in git makepkg repo-add gpg python3 sha256sum; do
+  command -v "${c}" >/dev/null 2>&1 || die "${c} is not installed"
+done
+
+cd "${REPO_ROOT}"
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+  (( ALLOW_DIRTY )) || die "the working tree has uncommitted changes; commit first (only HEAD is ever released)"
+  log "WARNING: uncommitted changes are NOT part of this release (HEAD only)"
+fi
+HEAD_COMMIT="$(git rev-parse HEAD)"
+HEAD_SHORT="$(git rev-parse --short HEAD)"
+
+# ── signing key ──────────────────────────────────────────────────────────
+[[ -d "${SIGN_HOME}" ]] || die "no signing home ${SIGN_HOME} (see MAINTAINING.md: Release key)"
+[[ "$(stat -c %a "${SIGN_HOME}")" == 700 ]] || die "${SIGN_HOME} must be mode 700"
+# shellcheck source=/dev/null
+[[ -r "${SIGN_HOME}/nyxus-signing.conf" ]] && . "${SIGN_HOME}/nyxus-signing.conf"
+FPR="${NYXUS_SIGNING_FPR:-}"
+[[ -n "${FPR}" ]] || die "NYXUS_SIGNING_FPR is not set in ${SIGN_HOME}/nyxus-signing.conf"
+export GNUPGHOME="${SIGN_HOME}"
+gpg --batch --list-secret-keys "${FPR}" >/dev/null 2>&1 || die "secret key ${FPR} is not in ${SIGN_HOME}"
+[[ "$(cat "${PKGROOT}/keys/FINGERPRINT")" == "${FPR}" ]] \
+  || die "packaging/keys/FINGERPRINT does not match the signing key; the published keyring would not verify"
+
+ARCHDIR="${REPO_DIR}/x86_64"
+CHANGELOG_JSON="${ARCHDIR}/nyxus.changelog.json"
+install -d "${ARCHDIR}"
+
+version_of() { # $1 pkg
+  local paths="${PATHS[$1]} ${COMMON_PATHS}" n d
+  # shellcheck disable=SC2086
+  n="$(git rev-list --count HEAD -- ${paths})"
+  # shellcheck disable=SC2086
+  d="$(git log -1 --format=%cd --date=format:%Y%m%d -- ${paths})"
+  printf '%s.%s' "${n}" "${d}"
+}
+
+last_commit_of() { # $1 pkg — newest commit touching its paths
+  # shellcheck disable=SC2086
+  git log -1 --format=%H -- ${PATHS[$1]} ${COMMON_PATHS}
+}
+
+prev_released_commit() { # $1 pkg
+  [[ -f "${CHANGELOG_JSON}" ]] || return 0
+  python3 - "${CHANGELOG_JSON}" "$1" <<'PY'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+    print(d.get("packages", {}).get(sys.argv[2], {}).get("commit", ""))
+except Exception:
+    pass
+PY
+}
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/nyxus-release.XXXXXX")"
+trap 'rm -rf "${WORK}"' EXIT
+SRC_TAR="${WORK}/nyxus-src.tar"
+git archive --format=tar --prefix=nyxus/ -o "${SRC_TAR}" HEAD
+SRC_SUM="$(sha256sum "${SRC_TAR}" | awk '{print $1}')"
+
+BUILT=()
+declare -A NEWVER NEWCOMMIT NEWLOG
+for pkg in "${ONLY[@]}"; do
+  ver="$(version_of "${pkg}")"
+  rel=1
+  existing=( "${ARCHDIR}/${pkg}-${ver}-${rel}-"*.pkg.tar.zst )
+  if [[ -e "${existing[0]}" ]] && (( ! FORCE )); then
+    log "${pkg} ${ver}-${rel} is already in the repo (no change) — skipped"
+    continue
+  fi
+  if [[ -e "${existing[0]}" ]] && (( FORCE )); then
+    # Same content version rebuilt: bump pkgrel past what is there.
+    while compgen -G "${ARCHDIR}/${pkg}-${ver}-${rel}-*.pkg.tar.zst" >/dev/null; do rel=$((rel + 1)); done
+  fi
+  log "${pkg}: building ${ver}-${rel}"
+
+  # Changelog since the last release of this package.
+  prev="$(prev_released_commit "${pkg}")"
+  range="HEAD"; [[ -n "${prev}" ]] && git cat-file -e "${prev}^{commit}" 2>/dev/null && range="${prev}..HEAD"
+  # shellcheck disable=SC2086
+  clog="$(git log --no-merges --format='%h %cd %s' --date=short -n 40 ${range} -- ${PATHS[$pkg]} ${COMMON_PATHS})"
+  [[ -n "${clog}" ]] || clog="(rebuild, no source changes)"
+
+  B="${WORK}/build/${pkg}"
+  install -d "${B}"
+  cp "${PKGROOT}/common.sh" "${B}/"
+  cp "${PKGROOT}/${pkg}/"* "${B}/"
+  ln -s "${SRC_TAR}" "${B}/nyxus-src.tar"
+  {
+    printf '%s %s-%s  (commit %s)\n\n' "${pkg}" "${ver}" "${rel}" "${HEAD_SHORT}"
+    printf '%s\n' "${clog}" | sed 's/^/  * /'
+  } > "${B}/${pkg}.changelog"
+  sed -i -e "s/^pkgver=.*/pkgver=${ver}/" -e "s/^pkgrel=.*/pkgrel=${rel}/" \
+         -e "s/^sha256sums=(SKIP)/sha256sums=('${SRC_SUM}')/" "${B}/PKGBUILD"
+  if grep -q '^#NYXUS_SKEL_BACKUP#' "${B}/PKGBUILD"; then
+    mapfile -t _skel < <(git ls-files skel/nyxus | sed 's#^skel/nyxus/#etc/skel/.config/nyxus/#')
+    { printf 'backup+=('; printf '%q ' "${_skel[@]}"; printf ')\n'; } > "${WORK}/skel-backup"
+    sed -i -e "/^#NYXUS_SKEL_BACKUP#/r ${WORK}/skel-backup" -e '/^#NYXUS_SKEL_BACKUP#/d' "${B}/PKGBUILD"
+  fi
+
+  if (( DRY )); then
+    log "  (dry run) would makepkg in ${B}"; cat "${B}/${pkg}.changelog" | head -8
+    continue
+  fi
+  ( cd "${B}" && PKGDEST="${WORK}/out" SRCDEST="${B}" BUILDDIR="${WORK}/bd" \
+      PKGEXT=.pkg.tar.zst GPGKEY="${FPR}" \
+      makepkg -f --nodeps --noconfirm --sign >"${B}/makepkg.log" 2>&1 ) \
+    || { tail -30 "${B}/makepkg.log" >&2; die "makepkg failed for ${pkg}"; }
+  f="$(ls "${WORK}/out/${pkg}-${ver}-${rel}-"*.pkg.tar.zst)"
+  [[ -f "${f}.sig" ]] || die "makepkg produced no signature for ${pkg}"
+  gpg --batch --verify "${f}.sig" "${f}" 2>/dev/null || die "signature of ${f##*/} does not verify"
+  install -m644 "${f}" "${f}.sig" "${ARCHDIR}/"
+  BUILT+=("${ARCHDIR}/${f##*/}")
+  NEWVER[$pkg]="${ver}-${rel}"; NEWCOMMIT[$pkg]="$(last_commit_of "${pkg}")"; NEWLOG[$pkg]="${clog}"
+  log "${pkg}: ${f##*/} signed"
+done
+
+if (( DRY )); then log "dry run: nothing built"; exit 0; fi
+
+if (( ${#BUILT[@]} )); then
+  log "repo-add (signed) → ${ARCHDIR}/${DB}.db"
+  repo-add --sign --key "${FPR}" --include-sigs --verify \
+    "${ARCHDIR}/${DB}.db.tar.gz" "${BUILT[@]}" >"${WORK}/repo-add.log" 2>&1 \
+    || { cat "${WORK}/repo-add.log" >&2; die "repo-add failed"; }
+  gpg --batch --verify "${ARCHDIR}/${DB}.db.tar.gz.sig" "${ARCHDIR}/${DB}.db.tar.gz" 2>/dev/null \
+    || die "the database signature does not verify"
+
+  # The changelog the Updates page shows BEFORE installing (pacman -Qc only
+  # works after). History is kept, newest first, 20 versions per package.
+  _tmpjson="${WORK}/changelog.json"
+  {
+    for pkg in "${!NEWVER[@]}"; do
+      printf '%s\t%s\t%s\n' "${pkg}" "${NEWVER[$pkg]}" "${NEWCOMMIT[$pkg]}"
+      printf '%s\n' "${NEWLOG[$pkg]}" | sed 's/^/\t\t\t/'
+    done
+  } > "${WORK}/newlog.tsv"
+  python3 - "${CHANGELOG_JSON}" "${WORK}/newlog.tsv" "${HEAD_COMMIT}" > "${_tmpjson}" <<'PY'
+import json, sys, datetime
+path, tsv, head = sys.argv[1:4]
+try:
+    data = json.load(open(path))
+except Exception:
+    data = {}
+pkgs = data.setdefault("packages", {})
+cur = None
+for line in open(tsv, encoding="utf-8"):
+    line = line.rstrip("\n")
+    if line.startswith("\t\t\t"):
+        if cur is not None:
+            cur["changes"].append(line[3:])
+        continue
+    name, ver, commit = line.split("\t")
+    entry = pkgs.setdefault(name, {"history": []})
+    cur = {"version": ver, "commit": commit, "changes": []}
+    entry["version"], entry["commit"] = ver, commit
+    entry["history"].insert(0, cur)
+    del entry["history"][20:]
+data["generated"] = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+data["release_commit"] = head
+json.dump(data, sys.stdout, indent=1, sort_keys=True)
+sys.stdout.write("\n")
+PY
+  install -m644 "${_tmpjson}" "${CHANGELOG_JSON}"
+  gpg --batch --yes --detach-sign --local-user "${FPR}" -o "${CHANGELOG_JSON}.sig" "${CHANGELOG_JSON}"
+  # Publish the public key next to the repo too (for hand verification).
+  install -m644 "${PKGROOT}/keys/nyxus-signing.asc" "${REPO_DIR}/nyxus-signing.asc"
+  log "staged ${#BUILT[@]} package(s) in ${ARCHDIR}"
+else
+  log "nothing new to stage"
+fi
+
+if (( PUBLISH )); then
+  log "publishing ${REPO_DIR}/ → ${PUBLISH_TO} (no --delete)"
+  rsync -a "${REPO_DIR}/" "${PUBLISH_TO}"
+fi
+ls -1 "${ARCHDIR}" | sed 's/^/  /'

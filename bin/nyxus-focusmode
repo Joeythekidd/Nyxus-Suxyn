@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# nyxus-focusmode {on|off|toggle|status}
+#
+# Focus Mode minimizes distractions for deep work:
+#   - Pauses notifications (dunst/mako)
+#   - Hides the Eww bar (so the workspace is uncluttered)
+#   - Sets a "do not disturb" indicator the rest of the desktop respects
+#   - Optionally launches a single workspace and locks input to it
+#
+# State: ${XDG_RUNTIME_DIR:-/tmp}/nyxus/focusmode.state
+set -u
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+
+ACTION="${1:-toggle}"
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/nyxus"
+STATE="${STATE_DIR}/focusmode.state"
+LOG="${CACHE_HOME}/nyxus/focusmode.log"
+mkdir -p "${STATE_DIR}" "$(dirname "${LOG}")"
+
+current() { [[ -f "${STATE}" ]] && cat "${STATE}" || echo "off"; }
+
+apply_on() {
+  {
+    echo "[$(date -Iseconds)] focusmode: ON"
+    command -v dunstctl >/dev/null 2>&1 && dunstctl set-paused true 2>&1 | sed 's/^/  dunst: /' || true
+    command -v makoctl   >/dev/null 2>&1 && makoctl set-mode do-not-disturb 2>&1 | sed 's/^/  mako: /' || true
+    command -v hyprctl >/dev/null 2>&1 && hyprctl --batch "\
+      keyword decoration:dim_inactive true ;\
+      keyword decoration:dim_strength 0.35" 2>&1 | sed 's/^/  hypr: /' || true
+  } >> "${LOG}" 2>&1
+  echo "on" > "${STATE}"
+  # TRK-2993: no `eww update` — Quickshell reads the state file if it cares.
+}
+
+apply_off() {
+  {
+    echo "[$(date -Iseconds)] focusmode: OFF"
+    command -v dunstctl >/dev/null 2>&1 && dunstctl set-paused false 2>&1 | sed 's/^/  dunst: /' || true
+    command -v makoctl   >/dev/null 2>&1 && makoctl set-mode default 2>&1 | sed 's/^/  mako: /' || true
+    command -v hyprctl >/dev/null 2>&1 && hyprctl --batch "\
+      keyword decoration:dim_inactive false" 2>&1 | sed 's/^/  hypr: /' || true
+  } >> "${LOG}" 2>&1
+  echo "off" > "${STATE}"
+  # TRK-2993: no `eww update`.
+}
+
+case "${ACTION}" in
+  on)     apply_on ;;
+  off)    apply_off ;;
+  status) current ;;
+  toggle)
+    if [[ "$(current)" == "on" ]]; then apply_off; else apply_on; fi
+    ;;
+  *)
+    echo "usage: nyxus-focusmode {on|off|toggle|status}" >&2
+    exit 2
+    ;;
+esac

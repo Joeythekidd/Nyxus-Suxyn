@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!--
+  NYXUS Settings — the polkit actions for the programs the Settings app
+  actually elevates.                                       TRK-3976, audit-0908
+
+  WHY THIS FILE EXISTS, AND WHY THE EXISTING ONES DID NOT COVER IT
+
+  Settings runs `pkexec nyxus-secure` (Firewall and Security), `pkexec
+  nyxus-autotz` (Date & time ▸ automatic time zone) and `pkexec
+  nyxus-guest-create` (Your account ▸ guest session). Three com.nyxus.*
+  actions already shipped and NONE of them names any of those programs:
+
+    com.nyxus.account.helper   → /usr/local/libexec/nyxus-account-helper
+    com.nyxus.security.helper  → /usr/local/libexec/nyxus-security-helper
+    com.nyxus.firewall.helper  → /usr/bin/firewall-cmd
+
+  polkit matches a pkexec request by the PROGRAM PATH in
+  `org.freedesktop.policykit.exec.path`, not by the name of the action or the
+  subsystem it belongs to. Those three describe a helper-binary architecture
+  that the shipped scripts do not use, so every elevation from the Settings
+  app fell through to the stock `org.freedesktop.policykit.exec` action and
+  the person was asked
+
+      "Authentication is required to run a program as another user"
+
+  — untranslated, contextless, at `auth_admin`, so a full password every
+  single time with no indication of what was about to happen. A prompt that
+  does not say what it is for is a prompt people learn to click through, which
+  is the whole security value of the prompt gone.
+
+  The paths below are `/usr/local/bin/...` because that is where these three
+  ship and therefore what pkexec resolves them to. If one of them ever moves,
+  this file has to move with it: an exec.path that does not match is not an
+  error, it is a silent fall back to the generic prompt — exactly the failure
+  being fixed here. Gate 13r83 in iso-builder/verify-profile.sh computes the
+  match from the QML rather than trusting this comment.
+
+  `auth_admin_keep` on an active local session, `auth_admin` otherwise, which
+  is what every other com.nyxus.* action here already does. `keep` is a
+  deliberate choice and not a loosening of the two that matter: the firewall
+  and security pages apply a whole spec in one call, so a person adjusting two
+  settings in a row was being asked for the same password twice for the same
+  intent. The `snapper` action below is the exception and says why.
+
+  ⚠ ELEMENT ORDER IS LOAD-BEARING. policyconfig-1.dtd declares
+  `action (vendor?, vendor_url?, description+, message+, icon_name?, defaults,
+  annotate*)`, so `icon_name` goes AFTER `message`, not first. Written the
+  other way round this file is well-formed XML that fails DTD validation, and
+  the shape of that failure is the one this file exists to fix: nothing
+  errors, the action just is not there, and the prompt goes back to the
+  generic one. Gate 13r83 asserts the order; xmllint validating against
+  /usr/share/polkit-1/policyconfig-1.dtd is the same check by hand.
+
+  (And note that an XML comment may not contain a double hyphen, so no flag
+  can be spelled out in here. The first draft of this file failed to parse
+  for exactly that reason, which 13r83 and 13qp both caught.)
+-->
+<policyconfig>
+  <vendor>Nyxus Suxyn</vendor>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
+
+  <action id="com.nyxus.settings.secure">
+    <description>Change this machine's firewall and security settings</description>
+    <message>Authentication is required to change the firewall and security settings of this machine.</message>
+    <icon_name>security-high</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/nyxus-secure</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.settings.autotz">
+    <description>Set this machine's time zone automatically</description>
+    <message>Authentication is required to let this machine set its own time zone from its location.</message>
+    <icon_name>preferences-system-time</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/nyxus-autotz</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <!--
+    snapper is DELIBERATELY not auth_admin_keep, and it is the one action here
+    that differs. The others name a NYXUS helper that does exactly one job;
+    this names a general tool. Settings only ever runs `snapper … list`, but
+    an exec.path action covers every invocation of that path, so `keep` would
+    hand five minutes of unattended rollback and delete to anything that can
+    call pkexec. The auth level therefore stays exactly where the generic
+    fallback had it — what this action adds is the sentence, which is the
+    whole complaint: the prompt now says it is about reading snapshots
+    instead of "run a program as another user".
+  -->
+  <action id="com.nyxus.settings.snapper">
+    <description>Read this machine's system snapshots</description>
+    <message>Authentication is required to read this machine's system snapshots.</message>
+    <icon_name>drive-harddisk</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/snapper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.settings.guest">
+    <description>Create the guest session account</description>
+    <message>Authentication is required to create the guest account on this machine.</message>
+    <icon_name>user-info</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/nyxus-guest-create</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

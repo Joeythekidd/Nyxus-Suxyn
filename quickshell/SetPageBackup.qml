@@ -1,0 +1,1484 @@
+pragma ComponentBehavior: Bound
+// Nyxus Suxyn — Settings ▸ Accounts ▸ Backup & rollback.
+// snapper list in this window. Take a snapshot through polkit. No terminal.
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+
+SetPage {
+    id: page
+    property var entry: null
+    title: qsTr("Backup & rollback")
+    blurb: qsTr("Snapshots on this disk, and the backup that lives off it.")
+
+    property var snaps: []
+    property bool readable: false
+    property string lastNote: ""      // the last ACTION's result — never the list's
+    property string listNote: ""      // why the list is empty or missing
+    property bool refused: false      // snapper answered "No permissions."
+
+    function reload() { listProc.running = true; }
+    // TRK-4300: the readable /.snapshots list first; snapper is the fallback
+    // (diskProc calls reload() itself when /.snapshots cannot be read).
+    Component.onCompleted: { diskProc.running = true; undoCheckProc.running = true; bkProbe.running = true; }
+
+    // ── TRK-3745 · one parser, two callers ──────────────────────────────
+    // The bare list below and the elevated one further down produce exactly
+    // the same text, so they must not read it two different ways.
+    //
+    // `refusalIn` is the important half. snapper answers a caller who is not
+    // in the config's ALLOW_USERS with the words "No permissions." — and the
+    // 2026-09-08 audit recorded it doing so while EXITING 0. It exits 1 when
+    // measured here, so the exit code alone may or may not be a lie
+    // depending on version and dbus path; either way a caller that trusts it
+    // reads a refusal as an empty list, and "you have no restore points" is
+    // the most dangerous sentence this page could get wrong. So the text is
+    // checked as well as the status, and a refusal is a refusal from either.
+    function refusalIn(t) {
+        var s = String(t);
+        return s.indexOf("No permissions") >= 0 || s.indexOf("no permissions") >= 0;
+    }
+
+    // ── audit-0908 · TRK-3963 · CLI text is not UI copy ─────────────────
+    //
+    // Seven places on this page assigned `String(v.error)` straight into the
+    // note under a control. `nyxus-backup`'s messages are written for a
+    // terminal and are correct there — the restore preview showed
+    //
+    //     no reachable target (plug the drive in, or pass --from DIR)
+    //
+    // to somebody who has no terminal open and no way to pass a flag,
+    // elided mid-sentence because the row is not that wide
+    // (docs/proof/audit-0908/shots/28-backup.png).
+    //
+    // The fix is NOT to hide the tool's output — an error nobody can see is
+    // worse than an ugly one. It is to answer the question the person on this
+    // page is actually asking ("what do I do now?") for the causes we know,
+    // and to be plain about the provenance of the rest. An unrecognised
+    // message is still shown, prefixed so it reads as a report FROM the tool
+    // rather than as an instruction from this page, with any "(pass --x …)"
+    // aside removed — that aside is advice for a caller who has a command
+    // line, and this page is the reason they do not.
+    //
+    // Matched on substrings rather than exact text on purpose: these strings
+    // carry drive names and paths, and a table of exact sentences would be a
+    // second copy of the helper's wording to keep in step.
+    function bkSay(raw) {
+        var s = String(raw || "").trim();
+        if (s === "")
+            return "";
+        if (s.indexOf("no reachable target") >= 0)
+            return qsTr("No backup destination is reachable — plug in the drive you set up, or add one below.");
+        if (s.indexOf("is plugged in") >= 0 && s.indexOf("no drive labelled") >= 0)
+            return qsTr("The drive this destination points at is not plugged in.");
+        if (s.indexOf("not mounted") >= 0)
+            return qsTr("The drive is plugged in but not mounted, so nothing can be written to it.");
+        if (s.indexOf("is not a NyxusBackup folder") >= 0)
+            return qsTr("That folder holds no NYXUS backup — there is no NyxusBackup directory inside it.");
+        if (s.indexOf("holds no backups") >= 0)
+            return qsTr("That destination has no backups on it yet.");
+        if (s.indexOf("is not a folder that exists right now") >= 0)
+            return qsTr("That destination folder does not exist right now.");
+        if (s.indexOf("same filesystem as your home") >= 0)
+            return qsTr("That destination is on the same disk as your home folder, so it would not survive that disk failing. Pick somewhere else.");
+        if (s.indexOf("snapshot") >= 0 && s.indexOf("no ") === 0)
+            return qsTr("There is no snapshot on that destination to restore from.");
+        if (s.indexOf("rsync is not installed") >= 0)
+            return qsTr("The copying tool (rsync) is not installed, so backups cannot run on this machine.");
+        if (s.indexOf("rsync exit") >= 0)
+            return qsTr("The copy stopped part-way. The backup tool reported: %1")
+                       .arg(s.replace(/^rsync exit [0-9]+:\s*/, ""));
+        // Unknown. Say where it came from, and drop the terminal advice.
+        return qsTr("The backup tool reported: %1")
+                   .arg(s.replace(/\s*\((?:[^()]*--[^()]*)\)\s*/g, " ").trim());
+    }
+
+    function parseList(text) {
+        var out = [];
+        var lines = String(text).split("\n");
+        for (var i = 0; i < lines.length; ++i) {
+            var l = lines[i].trim();
+            if (l === "" || l.indexOf("current") >= 0) continue;
+            out.push({ line: l });
+        }
+        return out;
+    }
+
+    Process {
+        id: listProc
+        running: false
+        command: ["snapper", "--no-headers", "-c", "root", "list", "--columns", "number,date,description"]
+        property string outText: ""
+        property string errText: ""
+        onRunningChanged: if (running) { outText = ""; errText = ""; }
+        stdout: StdioCollector {
+            onStreamFinished: { listProc.outText = String(this.text); }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: { listProc.errText = String(this.text); }
+        }
+        onExited: function (code) {
+            var refused = page.refusalIn(listProc.outText)
+                          || page.refusalIn(listProc.errText);
+            page.refused = refused;
+            page.readable = code === 0 && !refused;
+            page.snaps = page.readable ? page.parseList(listProc.outText) : [];
+            if (page.readable)
+                page.listNote = "";
+            else if (refused)
+                // Name the actual cause. This is not "snapper is broken" and
+                // it is not "you have no snapshots": snapper ships
+                // ALLOW_USERS empty, so it refuses to list for anyone but
+                // root. Installs made after TRK-3745 set it during
+                // postinstall; this machine predates that.
+                page.listNote = qsTr("snapper will not list snapshots for this account — its root config allows nobody but the administrator to read it. The button below asks for a password and shows them anyway.");
+            else
+                page.listNote = qsTr("Snapshots could not be listed (snapper missing, or this machine's root is not btrfs).");
+        }
+    }
+
+    // The way out that does not need a terminal and does not need the config
+    // changed: ask once, with a password, on purpose. Not run automatically —
+    // a page that raises a polkit prompt just by being opened trains people
+    // to click through them.
+    Process {
+        id: elevListProc
+        running: false
+        command: ["env", page.execPath, "timeout", "-k", "5", "60",
+                  "pkexec", "snapper", "--no-headers", "-c", "root", "list",
+                  "--columns", "number,date,description"]
+        property string outText: ""
+        onRunningChanged: if (running) outText = "";
+        stdout: StdioCollector {
+            onStreamFinished: { elevListProc.outText = String(this.text); }
+        }
+        onExited: function (code) {
+            if (code === 0 && !page.refusalIn(elevListProc.outText)) {
+                page.snaps = page.parseList(elevListProc.outText);
+                page.readable = true;
+                page.listNote = "";
+            } else {
+                page.lastNote = qsTr("Could not read the snapshot list even with a password.");
+            }
+        }
+    }
+
+    Process {
+        id: takeProc
+        running: false
+        // TRK-4300: bounded like HardwareCaps — a dismissed prompt no longer
+        // leaves the button busy forever. 124 = timed out, 126/127 = cancelled.
+        command: ["env", page.execPath, "timeout", "-k", "5", "60",
+                  "pkexec", "snapper", "-c", "root", "create", "--description", "Settings"]
+        onExited: function (code) {
+            page.lastNote = code === 0 ? qsTr("Snapshot taken.")
+                          : (code === 126 || code === 127
+                             ? qsTr("The password prompt was cancelled, so no snapshot was taken.")
+                             : qsTr("Could not take a snapshot."));
+            if (page.diskRead)
+                page.diskReload();
+            else
+                page.reload();
+        }
+    }
+
+    // ══ TRK-4300 · RESTORE FROM A SNAPSHOT, WITHOUT A TERMINAL ═══════════
+    //
+    // The list. snapper will not `list` for this account (ALLOW_USERS is
+    // empty), but on this layout /.snapshots/N/info.xml is world-readable, so
+    // settings-io.py `snapshots-list` reads the records straight from disk and
+    // the page shows them with no password. The old snapper path above stays
+    // as the fallback for a machine where /.snapshots is closed.
+    //
+    // What each snapshot offers is only what the installed tools do safely —
+    // checked against this machine on 2026-11-20, not assumed:
+    //
+    //   Browse files        /.snapshots/N/snapshot is a read-only copy of the
+    //                       system; Files opens it (`qs ipc call files at`)
+    //                       and a person copies back what they need. Nothing
+    //                       else changes. /home is its own subvolume with its
+    //                       own root-only snapshots, so this is system files.
+    //   Undo this change    a snap-pac pre/post pair → nyxus-undo --pair
+    //                       PRE..POST. One transaction; later work survives.
+    //   Roll back to here   nyxus-undo --pair N..LATEST: every root-subvolume
+    //                       file changed since N goes back. NOT `snapper
+    //                       rollback` — this machine boots `rootflags=subvol=@`
+    //                       with `subvol=/@` in fstab, so snapper's default-
+    //                       subvolume switch would never take effect. Running
+    //                       programs keep the new files until a restart, so the
+    //                       page says it finishes at the next restart.
+    //   Start from it       grub-btrfs lists bootable snapshots in the start-up
+    //                       menu (grub-btrfsd is enabled); the page says so per
+    //                       snapshot and does not try to drive GRUB.
+    //
+    // Both writes go through nyxus-undo (safety snapshot first, kernel guard,
+    // initramfs rebuild), preview first, then a danger confirm. Timeouts are
+    // the tool's documented ones: 180 s preview, 3900 s apply.
+    readonly property string io: decodeURIComponent(
+        String(Qt.resolvedUrl("settings-io.py")).replace(/^file:\/\//, ""))
+
+    property var disk: []              // every snapshot record, newest first
+    property bool diskRead: false
+    property int latest: 0
+    property bool grubBtrfs: false
+    property bool snapAll: false
+    property int chosen: 0             // snapshot number picked below
+    property bool undoReady: false     // nyxus-undo check said yes
+    property string undoWhy: ""
+    property string rbMode: ""         // "pair" | "rollback" — what the plan is for
+    property var rbPlan: null
+    property string rbHead: ""
+    property string rbDetail: ""
+    property bool rbDone: false
+    property string browseNote: ""
+
+    function snapByNum(n) {
+        for (var i = 0; i < page.disk.length; ++i)
+            if (page.disk[i].num === n)
+                return page.disk[i];
+        return null;
+    }
+
+    // The rows people read: a snap-pac PRE is folded into its POST, so a
+    // package change is one line, not two.
+    readonly property var shownSnaps: {
+        var posts = {};
+        for (var i = 0; i < page.disk.length; ++i)
+            if (page.disk[i].type === "post" && page.disk[i].pre > 0)
+                posts[page.disk[i].pre] = true;
+        var out = [];
+        for (var j = 0; j < page.disk.length; ++j)
+            if (!(page.disk[j].type === "pre" && posts[page.disk[j].num]))
+                out.push(page.disk[j]);
+        return out;
+    }
+
+    function snapTitle(s) {
+        var d = String(s.description || "");
+        if (s.type === "post")
+            return qsTr("Package change: %1").arg(d !== "" ? d : qsTr("pacman"));
+        if (d === "timeline")
+            return qsTr("Hourly restore point");
+        if (d === "")
+            return qsTr("Restore point");
+        return d;
+    }
+
+    function snapKind(s) {
+        if (s.type === "post" || s.type === "pre") return qsTr("Package change");
+        if (s.cleanup === "timeline") return qsTr("Automatic");
+        if (/update/i.test(String(s.description))) return qsTr("Before update");
+        return qsTr("Saved");
+    }
+
+    readonly property var choiceOptions: {
+        var out = [];
+        for (var i = 0; i < page.shownSnaps.length; ++i) {
+            var s = page.shownSnaps[i];
+            out.push({ value: s.num, label: s.date + " — " + page.snapTitle(s),
+                       sub: "#" + s.num });
+        }
+        return out;
+    }
+
+    readonly property var chosenSnap: page.snapByNum(page.chosen)
+
+    function exitText(code) {
+        if (code === 124 || code === 137)
+            return qsTr("No answer in time — either the password prompt was not answered or the work ran past its limit. Nothing was changed.");
+        if (code === 126 || code === 127)
+            return qsTr("The password prompt was cancelled or refused, so nothing was changed.");
+        return "";
+    }
+
+    function diskReload() { if (!diskProc.running) diskProc.running = true; }
+
+    Process {
+        id: diskProc
+        running: false
+        command: ["python3", page.io, "snapshots-list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = null;
+                try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
+                page.diskRead = !!(v && v.ok && v.readable);
+                if (!page.diskRead) {
+                    page.reload();          // fall back to the snapper path
+                    return;
+                }
+                page.disk = v.snapshots || [];
+                page.latest = v.latest || 0;
+                page.grubBtrfs = !!v.grubBtrfs;
+                page.readable = true;
+                page.listNote = "";
+                if (page.chosen === 0 && page.shownSnaps.length > 0)
+                    page.chosen = page.shownSnaps[0].num;
+            }
+        }
+    }
+
+    Process {
+        id: undoCheckProc
+        running: false
+        command: ["env", page.execPath, "nyxus-undo", "check", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = null;
+                try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
+                page.undoReady = !!(v && v.ok === true && !v.refusal);
+                page.undoWhy = page.undoReady ? ""
+                             : (v && v.headline ? String(v.headline)
+                                                : qsTr("nyxus-undo is not installed, so nothing can be put back from here."));
+            }
+        }
+        onExited: function (code) {
+            if (code === 127) {
+                page.undoReady = false;
+                page.undoWhy = qsTr("nyxus-undo is not installed, so nothing can be put back from here.");
+            }
+        }
+    }
+
+    function pairFor(mode) {
+        var s = page.chosenSnap;
+        if (!s) return "";
+        if (mode === "pair")
+            return s.type === "post" && s.pre > 0 ? (s.pre + ".." + s.num) : "";
+        return s.num < page.latest ? (s.num + ".." + page.latest) : "";
+    }
+
+    function rbPreview(mode) {
+        if (rbPreviewProc.running || rbApplyProc.running)
+            return;
+        var pair = page.pairFor(mode);
+        if (pair === "")
+            return;
+        page.rbMode = mode;
+        page.rbPlan = null;
+        page.rbDone = false;
+        page.rbHead = "";
+        page.rbDetail = "";
+        rbPreviewProc.command = ["env", page.execPath, "timeout", "-k", "5", "180",
+                                 "pkexec", "nyxus-undo", "preview", "--pair", pair, "--json"];
+        rbPreviewProc.running = true;
+    }
+
+    function rbApply() {
+        if (rbApplyProc.running || !page.rbPlan)
+            return;
+        var pair = String(page.rbPlan.pre) + ".." + String(page.rbPlan.post);
+        rbApplyProc.command = ["env", page.execPath, "timeout", "-k", "5", "3900",
+                               "pkexec", "nyxus-undo", "apply", "--pair", pair,
+                               "--confirm", "--json"];
+        rbApplyProc.running = true;
+    }
+
+    function planLine(p) {
+        var d = new Date(String(p.when).replace(" ", "T") + "Z");
+        var when = isNaN(d.getTime()) ? String(p.when) : Qt.formatDateTime(d, "ddd d MMM yyyy, HH:mm");
+        return qsTr("%1 · snapshots #%2 → #%3 · %4 package(s) · %5 file(s) would change back")
+            .arg(when).arg(p.pre).arg(p.post).arg(p.package_count).arg(p.files);
+    }
+
+    Process {
+        id: rbPreviewProc
+        running: false
+        property string outText: ""
+        onRunningChanged: if (running) outText = ""
+        stdout: StdioCollector { onStreamFinished: rbPreviewProc.outText = String(this.text) }
+        onExited: function (code) {
+            var v = null;
+            try { v = JSON.parse(rbPreviewProc.outText); } catch (e) { v = null; }
+            if (v && v.ok && v.plan) {
+                page.rbPlan = v.plan;
+                page.rbHead = page.rbMode === "pair"
+                    ? qsTr("Undoing this would revert: %1").arg(String(v.plan.label))
+                    : qsTr("Rolling back would put the system back to #%1").arg(v.plan.pre);
+                page.rbDetail = page.planLine(v.plan);
+                return;
+            }
+            page.rbPlan = null;
+            page.rbHead = v && v.headline ? String(v.headline) : qsTr("Could not check what would change");
+            page.rbDetail = v && v.detail ? String(v.detail)
+                          : (page.exitText(code) !== "" ? page.exitText(code)
+                             : qsTr("nyxus-undo exited %1 without a readable answer.").arg(code));
+        }
+    }
+
+    Process {
+        id: rbApplyProc
+        running: false
+        property string outText: ""
+        onRunningChanged: if (running) outText = ""
+        stdout: StdioCollector { onStreamFinished: rbApplyProc.outText = String(this.text) }
+        onExited: function (code) {
+            var v = null;
+            try { v = JSON.parse(rbApplyProc.outText); } catch (e) { v = null; }
+            page.rbPlan = null;
+            page.rbDone = !!(v && v.ok === true);
+            page.rbHead = v && v.headline ? String(v.headline) : qsTr("The change did not report back");
+            page.rbDetail = v && v.detail ? String(v.detail)
+                          : (page.exitText(code) !== "" ? page.exitText(code)
+                             : qsTr("nyxus-undo exited %1 without a readable answer.").arg(code));
+            page.diskReload();
+        }
+    }
+
+    // Backstops in case `timeout` itself is missing or stuck.
+    Timer { interval: 200000; running: rbPreviewProc.running
+            onTriggered: if (rbPreviewProc.running) rbPreviewProc.running = false }
+    Timer { interval: 3960000; running: rbApplyProc.running
+            onTriggered: if (rbApplyProc.running) rbApplyProc.running = false }
+
+    Process {
+        id: browseProc
+        running: false
+        onExited: function (code) {
+            page.browseNote = code === 0 ? ""
+                : qsTr("Files did not open (exit %1). The snapshot is at %2").arg(code)
+                      .arg(page.chosenSnap ? page.chosenSnap.path : "");
+        }
+    }
+
+    Process {
+        id: rebootProc
+        running: false
+        command: ["systemctl", "reboot"]
+    }
+
+    SetCard {
+        heading: qsTr("Restore points")
+        tone: page.tone
+        note: qsTr("Snapshots of the system on this disk: one every hour, and a pair around every package change. Your home folder is not part of them. Off-disk copies of your files are further down.")
+
+        // ── the snapper fallback, only when /.snapshots cannot be read ──
+        SetIceFace {
+            visible: !page.diskRead && !page.readable
+            compact: true
+            kicker: qsTr("SNAPSHOTS")
+            caption: page.refused
+                     ? qsTr("Snapshots are on this disk, but not readable from here")
+                     : qsTr("Snapshots could not be listed")
+            detail: page.listNote
+        }
+
+        SetRow {
+            visible: !page.diskRead && page.refused
+            title: qsTr("Show restore points")
+            sub: qsTr("Asks for your password once and lists them")
+
+            SetButton {
+                text: qsTr("Show restore points")
+                tone: page.tone
+                busy: elevListProc.running
+                enabled: !elevListProc.running
+                onClicked: elevListProc.running = true
+            }
+        }
+
+        Repeater {
+            model: page.diskRead ? [] : page.snaps
+            delegate: SetRow {
+                required property var modelData
+                glyph: "\uf1da"
+                title: modelData.line
+            }
+        }
+
+        // ── the readable list ───────────────────────────────────────────
+        SetRow {
+            visible: page.diskRead
+            glyph: "\uf1da"
+            title: page.shownSnaps.length === 0 ? qsTr("No snapshots yet")
+                   : qsTr("%1 restore points on this disk").arg(page.shownSnaps.length)
+            sub: page.shownSnaps.length > 0
+                 ? qsTr("Newest %1").arg(page.shownSnaps[0].date) : ""
+            valueText: page.grubBtrfs ? qsTr("Also in the start-up menu") : ""
+        }
+
+        Repeater {
+            model: page.diskRead ? (page.snapAll ? page.shownSnaps : page.shownSnaps.slice(0, 6)) : []
+            delegate: SetRow {
+                required property var modelData
+                glyph: modelData.type === "post" ? "\uf466"
+                     : (modelData.cleanup === "timeline" ? "\uf017" : "\uf0c7")
+                title: page.snapTitle(modelData)
+                sub: modelData.date + " · #" + modelData.num
+                     + (modelData.type === "post" ? " (pair #" + modelData.pre + ")" : "")
+                     + (modelData.important ? qsTr(" · kept longer") : "")
+                valueText: page.snapKind(modelData)
+            }
+        }
+
+        SetRow {
+            visible: page.diskRead && page.shownSnaps.length > 6
+            title: page.snapAll ? qsTr("Showing all %1").arg(page.shownSnaps.length)
+                                : qsTr("%1 more").arg(page.shownSnaps.length - 6)
+
+            SetButton {
+                text: page.snapAll ? qsTr("Show fewer") : qsTr("Show all")
+                tone: page.tone
+                onClicked: page.snapAll = !page.snapAll
+            }
+        }
+
+        SetRow {
+            glyph: "\uf030"
+            title: qsTr("Take a snapshot now")
+            sub: qsTr("Polkit will ask. Nothing opens a terminal.")
+
+            SetButton {
+                text: qsTr("Snapshot")
+                tone: page.tone
+                busy: takeProc.running
+                enabled: !takeProc.running
+                onClicked: takeProc.running = true
+            }
+        }
+
+        SetRow {
+            visible: page.lastNote !== ""
+            glyph: "\uf05a"
+            title: page.lastNote
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Restore from a snapshot")
+        tone: page.tone
+        visible: page.diskRead && page.shownSnaps.length > 0
+        note: qsTr("Browsing changes nothing. Undo and roll back show you what would change first, take a fresh restore point, and only then act — and both ask for your password.")
+
+        SetRow {
+            title: qsTr("Snapshot")
+            sub: page.chosenSnap
+                 ? (page.chosenSnap.bootable && page.grubBtrfs
+                    ? qsTr("#%1 · can also be started from the start-up menu").arg(page.chosenSnap.num)
+                    : "#" + page.chosenSnap.num)
+                 : ""
+
+            SetChoice {
+                tone: page.tone
+                segmentLimit: 0
+                value: page.chosen
+                options: page.choiceOptions
+                onChosen: function (v) {
+                    page.chosen = Number(v);
+                    page.rbPlan = null;
+                    page.rbHead = "";
+                    page.rbDetail = "";
+                    page.rbDone = false;
+                }
+            }
+        }
+
+        SetRow {
+            glyph: "\uf07c"
+            title: qsTr("Restore files from this snapshot")
+            sub: qsTr("Opens it read-only in Files. Copy back what you need; nothing else changes.")
+            available: !!page.chosenSnap && page.chosenSnap.browsable
+            unavailableReason: qsTr("This snapshot's files are not readable from this account.")
+
+            SetButton {
+                text: qsTr("Browse files")
+                tone: page.tone
+                enabled: !!page.chosenSnap && !browseProc.running
+                onClicked: {
+                    page.browseNote = "";
+                    browseProc.command = ["python3", page.io, "browse", page.chosenSnap.path];
+                    browseProc.running = true;
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.browseNote !== ""
+            title: page.browseNote
+        }
+
+        SetRow {
+            visible: !!page.chosenSnap && page.chosenSnap.type === "post"
+            glyph: "\uf2ea"
+            title: qsTr("Undo just this package change")
+            sub: qsTr("Puts back what this one change altered. Everything you did since is kept.")
+            available: page.undoReady
+            unavailableReason: page.undoWhy
+
+            SetButton {
+                text: qsTr("Check first")
+                tone: page.tone
+                busy: rbPreviewProc.running && page.rbMode === "pair"
+                busyText: qsTr("Waiting for password…")
+                enabled: page.undoReady && !rbPreviewProc.running && !rbApplyProc.running
+                onClicked: page.rbPreview("pair")
+            }
+        }
+
+        SetRow {
+            glyph: "\uf1da"
+            title: qsTr("Roll back the system to this snapshot")
+            sub: page.chosenSnap && page.chosenSnap.num >= page.latest
+                 ? qsTr("This is the newest snapshot, so there is nothing to roll back to.")
+                 : qsTr("Every system file changed since #%1 goes back. Your home folder is not touched. It finishes when you restart.")
+                       .arg(page.chosenSnap ? page.chosenSnap.num : 0)
+            available: page.undoReady
+            unavailableReason: page.undoWhy
+
+            SetButton {
+                text: qsTr("Check first")
+                tone: page.tone
+                busy: rbPreviewProc.running && page.rbMode === "rollback"
+                busyText: qsTr("Waiting for password…")
+                enabled: page.undoReady && !rbPreviewProc.running && !rbApplyProc.running
+                         && page.pairFor("rollback") !== ""
+                onClicked: page.rbPreview("rollback")
+            }
+        }
+
+        SetRow {
+            visible: page.rbHead !== ""
+            glyph: page.rbDone ? "\uf00c" : (page.rbPlan ? "\uf05a" : "\uf071")
+            title: page.rbHead
+            sub: page.rbDetail
+        }
+
+        Repeater {
+            model: page.rbPlan ? page.rbPlan.packages.slice(0, 10) : []
+            delegate: SetRow {
+                required property var modelData
+                title: modelData.name
+                sub: modelData.versions
+                valueText: modelData.verb
+            }
+        }
+
+        SetRow {
+            visible: !!page.rbPlan && page.rbPlan.package_count > 10
+            title: qsTr("And %1 more packages").arg(page.rbPlan ? page.rbPlan.package_count - 10 : 0)
+        }
+
+        SetRow {
+            visible: !!page.rbPlan
+            glyph: "\uf071"
+            title: page.rbMode === "pair" ? qsTr("Undo this change") : qsTr("Roll back now")
+            sub: page.rbMode === "pair"
+                 ? qsTr("A restore point of the system as it is now is taken first, so this can be undone too.")
+                 : qsTr("A restore point of the system as it is now is taken first. Changes made after #%1 are kept. Restart when it finishes — open programs keep the newer files until then.")
+                       .arg(page.latest)
+
+            SetButton {
+                text: page.rbMode === "pair" ? qsTr("Undo this change") : qsTr("Roll back")
+                tone: page.tone
+                danger: true
+                confirmText: page.rbMode === "pair"
+                             ? qsTr("Undo now — #%1 → #%2").arg(page.rbPlan ? page.rbPlan.pre : 0)
+                                                          .arg(page.rbPlan ? page.rbPlan.post : 0)
+                             : qsTr("Roll back to #%1 — restart after").arg(page.rbPlan ? page.rbPlan.pre : 0)
+                busy: rbApplyProc.running
+                busyText: qsTr("Working — do not turn off…")
+                enabled: !!page.rbPlan && !rbApplyProc.running
+                onClicked: page.rbApply()
+            }
+        }
+
+        SetRow {
+            visible: page.rbDone && page.rbMode === "rollback"
+            glyph: "\uf2f9"
+            title: qsTr("Restart to finish")
+            sub: qsTr("Save your work first. The system starts up with the rolled-back files.")
+
+            SetButton {
+                text: qsTr("Restart now")
+                tone: page.tone
+                danger: true
+                confirmText: qsTr("Restart now — open apps close")
+                onClicked: rebootProc.running = true
+            }
+        }
+
+        SetRow {
+            visible: page.grubBtrfs
+            glyph: "\uf05a"
+            title: qsTr("Just want to look?")
+            sub: qsTr("Restart and pick the snapshots entry in the start-up menu to try an older system without changing this one.")
+        }
+    }
+
+    // ══ TRK-1353 / TRK-1601 · the OFF-DISK half ═══════════════════════════
+    //
+    // Snapper (above) keeps snapshots ON this disk; they die with the drive.
+    // `nyxus-backup` writes to a place that is NOT this disk and reads it back
+    // on any machine. Everything below is that CLI and nothing else — every
+    // control here runs a verb and every reading is parsed out of that verb's
+    // own `--json`. Nothing on this page records a preference that nothing
+    // reads (the `Prefs.launcherStyle` defect); the schedule switch is
+    // `schedule on|off` against the real user timer and its readback is
+    // `systemctl --user is-enabled`, quoted through `status --json`.
+    //
+    // Arguments are passed as argv, never through `sh -c`: a destination path
+    // is text a person typed, and a shell would be an injection.
+
+    property bool bkPresent: false
+    property bool bkProbed: false
+    property var bkTargets: []
+    property bool bkScheduled: false
+    property bool bkActive: false
+    property var bkDrives: []
+    property string bkNext: ""
+    property string bkNote: ""
+    property var bkSets: ({})
+    property var bkSetNames: []
+    property string bkListNote: ""
+
+    // the add-a-destination form
+    property string bkNewName: ""
+    property string bkNewWhere: ""
+    property bool bkNewIsLabel: true
+
+    // the restore flow: nothing is written until a dry run has been read
+    property string bkRestoreSet: ""
+    property var bkPreview: []
+    property bool bkPreviewed: false
+    property string bkPreviewLine: ""
+
+    function bkReload() {
+        if (!bkStatusProc.running)
+            bkStatusProc.running = true;
+    }
+
+    function bkReloadList() {
+        if (!bkListProc.running)
+            bkListProc.running = true;
+    }
+
+    // ── TRK-3435 · SHIPPED-FIRST RESOLUTION, the whole batch ─────────────
+    // Every `nyxus-*` shell-out on this page (and its nine sibling pages)
+    // used to exec by BARE NAME through qs's PATH, which starts with
+    // `~/.local/bin` — the TRK-3367 trap: a stale preview copy, or a
+    // different product wearing the same name (`nyxus-settings` IS the old
+    // Panel there), silently wins over the shipped tool. The rule now:
+    // the PATH is COMPOSED IN QML and applied through `env`, so an argv
+    // command stays argv end to end —
+    //
+    //     ["env", page.execPath, "nyxus-backup", …]
+    //
+    // never `sh -c` (13z11: a destination path is text a person typed, and
+    // this page's own header rules a shell out for it). Installed system:
+    // `/usr/local/bin` (where every one of these tools ships) wins over any
+    // shadow. Dev checkout that WANTS its own copy: set NYXUS_BIN_DIR — the
+    // same override-wins/shipped-default shape TRK-3394 gave the app modules
+    // with NYXUS_APP_DIR. Machine where the preferred dir lacks the tool
+    // (this dev box has no /usr/local/bin nyxus-* at all): the entry
+    // contributes nothing and resolution falls through to the ordinary
+    // PATH, byte-for-byte the old behaviour. Probe/dispatcher SCRIPTS that
+    // carry no person-typed text keep the same rule as an in-script
+    // PATH=… line instead.
+    readonly property string execPath: "PATH="
+        + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
+        + ":" + Quickshell.env("PATH")
+
+    Process {
+        id: bkProbe
+        running: false
+        command: ["sh", "-c",
+            'PATH="${NYXUS_BIN_DIR:-/usr/local/bin}:$PATH"; '
+          + 'command -v nyxus-backup >/dev/null 2>&1 && echo yes || echo no']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                page.bkProbed = true;
+                page.bkPresent = String(this.text).trim() === "yes";
+                if (page.bkPresent) {
+                    page.bkReload();
+                    page.bkReloadList();
+                    bkDrivesProc.running = true;
+                }
+            }
+        }
+    }
+
+    // TRK-4300 · "Choose the backup drive" — labelled filesystems that are
+    // not on the disk this system runs from (settings-io.py drives-list).
+    Process {
+        id: bkDrivesProc
+        running: false
+        command: ["python3", page.io, "drives-list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = null;
+                try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
+                page.bkDrives = (v && v.drives) ? v.drives : [];
+            }
+        }
+    }
+
+    // ── status: targets, last run, schedule ──────────────────────────────
+    Process {
+        id: bkStatusProc
+        running: false
+        command: ["env", page.execPath, "nyxus-backup", "status", "--json"]   // TRK-3435
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var raw = String(this.text).trim();
+                if (raw === "")
+                    return;
+                var v = null;
+                try {
+                    v = JSON.parse(raw);
+                } catch (e) {
+                    page.bkNote = qsTr("Backup status could not be read.");
+                    return;
+                }
+                page.bkTargets = v.targets || [];
+                page.bkScheduled = !!(v.schedule && v.schedule.enabled);
+                page.bkActive = !!(v.schedule && v.schedule.active);
+                page.bkNext = String((v.schedule && v.schedule.next) || "");
+            }
+        }
+    }
+
+    // ── list: what is already on the destination ─────────────────────────
+    Process {
+        id: bkListProc
+        running: false
+        command: ["env", page.execPath, "nyxus-backup", "list", "--json"]   // TRK-3435
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var raw = String(this.text).trim();
+                if (raw === "") {
+                    page.bkSets = ({});
+                    page.bkSetNames = [];
+                    return;
+                }
+                var v = null;
+                try {
+                    v = JSON.parse(raw);
+                } catch (e) {
+                    page.bkListNote = qsTr("The destination's contents could not be read.");
+                    return;
+                }
+                if (v.error) {
+                    page.bkListNote = page.bkSay(v.error);
+                    page.bkSets = ({});
+                    page.bkSetNames = [];
+                    return;
+                }
+                page.bkListNote = "";
+                page.bkSets = v.sets || ({});
+                var names = [];
+                for (var k in page.bkSets)
+                    names.push(k);
+                page.bkSetNames = names;
+                // Restore is the product act: pick the first set that
+                // actually has a snapshot so Preview/Restore are live
+                // without an extra tap.
+                if (page.bkRestoreSet === "") {
+                    for (var i = 0; i < names.length; ++i) {
+                        var snaps = (page.bkSets[names[i]] || {}).snapshots || [];
+                        if (snaps.length > 0) {
+                            page.bkRestoreSet = names[i];
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── target add / remove ──────────────────────────────────────────────
+    Process {
+        id: bkAddProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = null;
+                try {
+                    v = JSON.parse(String(this.text).trim());
+                } catch (e) {
+                    page.bkNote = qsTr("The destination could not be added.");
+                    return;
+                }
+                if (v.error) {
+                    page.bkNote = page.bkSay(v.error);
+                    return;
+                }
+                var t = v.target || {};
+                page.bkNote = t.reachable
+                    ? qsTr("Added %1 — reachable now (%2, %3 mode).")
+                          .arg(String(v.added)).arg(String(t.fstype)).arg(String(t.mode))
+                    : qsTr("Added %1 — not reachable right now: %2")
+                          .arg(String(v.added)).arg(String(t.why || ""));
+                page.bkNewName = "";
+                page.bkNewWhere = "";
+                page.bkReload();
+                page.bkReloadList();
+            }
+        }
+    }
+
+    function bkAddTarget() {
+        if (bkAddProc.running)
+            return;
+        var name = String(page.bkNewName).trim();
+        var where = String(page.bkNewWhere).trim();
+        if (name === "" || where === "") {
+            page.bkNote = qsTr("Give the destination a name and a place.");
+            return;
+        }
+        bkAddProc.command = ["env", page.execPath,   // TRK-3435 — argv, no shell
+                             "nyxus-backup", "target", "add", name,
+                             page.bkNewIsLabel ? "--label" : "--path", where,
+                             "--json"];
+        bkAddProc.running = true;
+    }
+
+    Process {
+        id: bkRemoveProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = null;
+                try {
+                    v = JSON.parse(String(this.text).trim());
+                } catch (e) {
+                    page.bkNote = qsTr("The destination could not be removed.");
+                    return;
+                }
+                page.bkNote = v.error
+                    ? page.bkSay(v.error)
+                    : qsTr("Removed %1. The files already on it are untouched.").arg(String(v.removed));
+                page.bkReload();
+                page.bkReloadList();
+            }
+        }
+    }
+
+    function bkRemoveTarget(name) {
+        if (bkRemoveProc.running)
+            return;
+        bkRemoveProc.command = ["env", page.execPath,   // TRK-3435
+                                "nyxus-backup", "target", "remove", String(name), "--json"];
+        bkRemoveProc.running = true;
+    }
+
+    // ── run ──────────────────────────────────────────────────────────────
+    property bool bkRunDry: false
+
+    Process {
+        id: bkRunProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = null;
+                try {
+                    v = JSON.parse(String(this.text).trim());
+                } catch (e) {
+                    page.bkNote = qsTr("The backup produced no readable report.");
+                    return;
+                }
+                if (v.error) {
+                    page.bkNote = page.bkSay(v.error);
+                    return;
+                }
+                var files = 0;
+                var ran = v.ran || [];
+                for (var i = 0; i < ran.length; ++i)
+                    files += (ran[i].stats && ran[i].stats.files_transferred) || 0;
+                if (ran.length === 0) {
+                    var sk = v.skipped || [];
+                    page.bkNote = sk.length > 0
+                        ? qsTr("Nothing ran — %1: %2").arg(String(sk[0].target)).arg(String(sk[0].why))
+                        : qsTr("Nothing ran — no destination was reachable.");
+                } else if (v.dry_run) {
+                    page.bkNote = qsTr("Dry run: %1 file(s) would be copied. Nothing was written.").arg(files);
+                } else {
+                    page.bkNote = v.ok
+                        ? qsTr("Backup finished: %1 file(s) copied.").arg(files)
+                        : qsTr("Backup had a problem — see ~/.cache/nyxus/backup.log.");
+                }
+                page.bkReload();
+                page.bkReloadList();
+            }
+        }
+    }
+
+    function bkRun(dry) {
+        if (bkRunProc.running)
+            return;
+        page.bkRunDry = dry === true;
+        var cmd = ["env", page.execPath, "nyxus-backup", "run", "--json"];   // TRK-3435
+        if (page.bkRunDry)
+            cmd.push("--dry-run");
+        bkRunProc.command = cmd;
+        page.bkNote = page.bkRunDry ? qsTr("Working out what would copy…")
+                                    : qsTr("Copying…");
+        bkRunProc.running = true;
+    }
+
+    // ── schedule ─────────────────────────────────────────────────────────
+    Process {
+        id: bkSchedProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = null;
+                try {
+                    v = JSON.parse(String(this.text).trim());
+                } catch (e) {
+                    page.bkNote = qsTr("The schedule could not be changed.");
+                    page.bkReload();
+                    return;
+                }
+                // Readback is the unit's own state, not the click.
+                page.bkScheduled = !!v.enabled;
+                page.bkActive = !!v.active;
+                page.bkNext = String(v.next || "");
+                if (!v.ok && v.error)
+                    page.bkNote = page.bkSay(v.error);
+                else
+                    page.bkNote = v.enabled ? qsTr("Daily backup is on.")
+                                            : qsTr("Daily backup is off.");
+                page.bkReload();
+            }
+        }
+    }
+
+    function bkSchedule(on) {
+        if (bkSchedProc.running)
+            return;
+        bkSchedProc.command = ["env", page.execPath,   // TRK-3435
+                               "nyxus-backup", "schedule", on ? "on" : "off", "--json"];
+        bkSchedProc.running = true;
+    }
+
+    // ── restore, dry run first ───────────────────────────────────────────
+    Process {
+        id: bkRestoreProc
+        running: false
+        property bool dry: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = null;
+                try {
+                    v = JSON.parse(String(this.text).trim());
+                } catch (e) {
+                    page.bkNote = qsTr("The restore produced no readable report.");
+                    return;
+                }
+                if (v.error) {
+                    page.bkNote = page.bkSay(v.error);
+                    page.bkPreviewed = false;
+                    return;
+                }
+                var files = (v.stats && v.stats.files_transferred) || 0;
+                if (bkRestoreProc.dry) {
+                    var lines = v.would_change || [];
+                    if (v.packages !== undefined) {
+                        lines = (v.missing || []).map(function (p) { return p; });
+                        page.bkPreviewLine =
+                            qsTr("%1 package(s) in the manifest, %2 not installed here.")
+                                .arg(v.packages).arg((v.missing || []).length);
+                    } else {
+                        page.bkPreviewLine =
+                            qsTr("Would restore %1 file(s) from snapshot %2 into %3.")
+                                .arg(files).arg(String(v.snapshot)).arg(String(v.to || ""));
+                    }
+                    page.bkPreview = lines.slice(0, 24);
+                    page.bkPreviewed = true;
+                } else {
+                    page.bkPreviewed = false;
+                    page.bkPreview = [];
+                    page.bkNote = v.ok
+                        ? qsTr("Restored %1 from snapshot %2. Log out and back in so the desktop re-reads its settings.")
+                              .arg(String(v.what)).arg(String(v.snapshot))
+                        : qsTr("Restore failed: %1").arg(String(v.error || ""));
+                }
+            }
+        }
+    }
+
+    function bkRestore(setName, dry) {
+        if (bkRestoreProc.running)
+            return;
+        page.bkRestoreSet = String(setName);
+        bkRestoreProc.dry = dry === true;
+        var cmd = ["env", page.execPath,   // TRK-3435
+                   "nyxus-backup", "restore", String(setName), "--json"];
+        if (bkRestoreProc.dry)
+            cmd.push("--dry-run");
+        bkRestoreProc.command = cmd;
+        page.bkNote = bkRestoreProc.dry
+            ? qsTr("Working out what would change…")
+            : qsTr("Bringing files back…");
+        bkRestoreProc.running = true;
+    }
+
+    // ── the faces ────────────────────────────────────────────────────────
+
+    SetCard {
+        heading: qsTr("Off this disk")
+        tone: page.tone
+        visible: page.bkProbed && !page.bkPresent
+        note: qsTr("Snapshots above live on this drive and die with it. The off-disk backup is a separate tool.")
+
+        SetIceFace {
+            compact: true
+            kicker: qsTr("NOT INSTALLED")
+            caption: qsTr("nyxus-backup is not on this system")
+            detail: qsTr("Nothing on this half of the page can run without it.")
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Where backups go")
+        tone: page.tone
+        visible: page.bkPresent
+        note: qsTr("A second drive, a network folder, or a USB stick named by its filesystem label. A stick can be read back on any machine, including a fresh install.")
+
+        SetRow {
+            visible: page.bkTargets.length === 0
+            glyph: "\uf0a0"
+            title: qsTr("No backup drive chosen yet")
+            sub: qsTr("Plug in a USB drive or second disk, then pick it below.")
+        }
+
+        Repeater {
+            model: page.bkTargets
+            delegate: SetRow {
+                id: tgRow
+                required property var modelData
+                glyph: "\uf0a0"
+                title: String(tgRow.modelData.name)
+                sub: (tgRow.modelData.label ? qsTr("Drive labelled %1").arg(String(tgRow.modelData.label))
+                                            : String(tgRow.modelData.path || ""))
+                     + " · "
+                     + (tgRow.modelData.reachable
+                        ? qsTr("plugged in (%1)").arg(String(tgRow.modelData.fstype))
+                        : page.bkSay(String(tgRow.modelData.why || "")))
+                valueText: tgRow.modelData.reachable ? qsTr("Ready") : qsTr("Not here")
+
+                SetButton {
+                    text: qsTr("Forget")
+                    tone: page.tone
+                    danger: true
+                    confirmText: qsTr("Click again — the files on it stay")
+                    busy: bkRemoveProc.running
+                    enabled: !bkRemoveProc.running
+                    onClicked: page.bkRemoveTarget(tgRow.modelData.name)
+                }
+            }
+        }
+
+        SetRow {
+            glyph: "\uf067"
+            title: qsTr("Add a backup drive")
+            sub: qsTr("A USB drive is found by its label, so any port works")
+
+            SetChoice {
+                tone: page.tone
+                value: page.bkNewIsLabel ? "label" : "path"
+                options: [{ value: "label", label: qsTr("USB drive") },
+                          { value: "path", label: qsTr("Folder") }]
+                onChosen: function (v) {
+                    page.bkNewIsLabel = v === "label";
+                    page.bkNewWhere = "";
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.bkNewIsLabel
+            title: qsTr("Drive")
+            sub: page.bkDrives.length > 0
+                 ? qsTr("Drives plugged in now, other than the system disk")
+                 : qsTr("No other drive with a label is plugged in")
+
+            RowLayout {
+                spacing: Theme.s3
+
+                SetChoice {
+                    tone: page.tone
+                    segmentLimit: 0
+                    value: page.bkNewWhere
+                    options: page.bkDrives
+                    emptyText: qsTr("None plugged in")
+                    onChosen: function (v) {
+                        page.bkNewWhere = String(v);
+                        if (page.bkNewName === "")
+                            page.bkNewName = String(v);
+                    }
+                }
+
+                SetButton {
+                    text: qsTr("Look again")
+                    tone: page.tone
+                    busy: bkDrivesProc.running
+                    onClicked: bkDrivesProc.running = true
+                }
+            }
+        }
+
+        SetRow {
+            title: page.bkNewIsLabel ? qsTr("Drive label") : qsTr("Folder")
+            sub: page.bkNewIsLabel ? qsTr("Filled in when you pick a drive; type it if it is not listed")
+                                   : qsTr("A folder that is already mounted, e.g. /run/media/you/Backup")
+
+            Pane {
+                width: 240
+                height: 28
+                elevation: 1
+                radius: Theme.r1
+                fill: Theme.soften(Theme.void_, 0.50)
+                focusLevel: bkWhereField.activeFocus ? 1.0 : 0.0
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.r1
+                    color: "transparent"
+                    border.width: 1
+                    border.color: bkWhereField.activeFocus ? Theme.paintLayers.glacier[0]
+                                                           : Theme.soften(Theme.text, 0.14)
+                }
+
+                TextInput {
+                    id: bkWhereField
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.s4
+                    anchors.rightMargin: Theme.s4
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: Theme.text
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tLabel
+                    selectByMouse: true
+                    clip: true
+                    text: page.bkNewWhere
+                    onTextChanged: page.bkNewWhere = text
+                }
+            }
+        }
+
+        SetRow {
+            title: qsTr("Name")
+            sub: qsTr("A short name you will recognise, like Blue stick")
+
+            Pane {
+                width: 240
+                height: 28
+                elevation: 1
+                radius: Theme.r1
+                fill: Theme.soften(Theme.void_, 0.50)
+                focusLevel: bkNameField.activeFocus ? 1.0 : 0.0
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.r1
+                    color: "transparent"
+                    border.width: 1
+                    border.color: bkNameField.activeFocus ? Theme.paintLayers.glacier[0]
+                                                          : Theme.soften(Theme.text, 0.14)
+                }
+
+                TextInput {
+                    id: bkNameField
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.s4
+                    anchors.rightMargin: Theme.s4
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: Theme.text
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tLabel
+                    selectByMouse: true
+                    clip: true
+                    text: page.bkNewName
+                    onTextChanged: page.bkNewName = text
+                }
+            }
+        }
+
+        SetRow {
+            title: qsTr("Use this place for backups")
+            sub: page.bkNewName !== "" && page.bkNewWhere !== ""
+                 ? qsTr("%1 → %2").arg(page.bkNewName).arg(page.bkNewWhere)
+                 : qsTr("Pick a drive or folder and give it a name first")
+
+            SetButton {
+                text: qsTr("Add destination")
+                primary: true
+                tone: page.tone
+                busy: bkAddProc.running
+                enabled: !bkAddProc.running
+                       && page.bkNewName !== "" && page.bkNewWhere !== ""
+                onClicked: page.bkAddTarget()
+            }
+        }
+
+        SetRow {
+            visible: page.bkNote !== ""
+            glyph: "\uf05a"
+            title: page.bkNote
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Restore")
+        tone: page.tone
+        visible: page.bkPresent
+        note: qsTr("The product act. Preview is rsync's own dry run; Restore writes only after that preview and a second tap. A registered USB stick toasts through nyxus-backup offer — the same tool, not a second copy.")
+
+        SetIceFace {
+            visible: page.bkListNote !== ""
+            compact: true
+            kicker: qsTr("DESTINATION")
+            caption: page.bkListNote
+        }
+
+        Repeater {
+            model: page.bkSetNames
+            delegate: SetIceFace {
+                required property string modelData
+                compact: true
+                kicker: qsTr("SET")
+                reading: String(((page.bkSets[modelData] || {}).snapshots || []).length)
+                caption: modelData
+                detail: (page.bkSets[modelData] || {}).latest
+                        ? qsTr("newest: %1").arg(String(page.bkSets[modelData].latest))
+                        : qsTr("nothing backed up yet")
+                selected: page.bkRestoreSet === modelData
+                interactive: ((page.bkSets[modelData] || {}).snapshots || []).length > 0
+                onActivated: {
+                    page.bkRestoreSet = modelData;
+                    page.bkPreviewed = false;
+                    page.bkPreview = [];
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.s4
+            Layout.rightMargin: Theme.s4
+            spacing: Theme.s4
+            visible: page.bkRestoreSet !== ""
+
+            SetButton {
+                text: qsTr("Preview restore")
+                tone: page.tone
+                busy: bkRestoreProc.running && bkRestoreProc.dry
+                enabled: !bkRestoreProc.running
+                onClicked: page.bkRestore(page.bkRestoreSet, true)
+            }
+
+            SetButton {
+                text: qsTr("Restore %1").arg(page.bkRestoreSet)
+                tone: page.tone
+                danger: true
+                confirmText: qsTr("Restore now — writes these files back")
+                busy: bkRestoreProc.running && !bkRestoreProc.dry
+                // The dry run is not advice, it is the gate: nothing is
+                // written until this window has shown what would change.
+                enabled: !bkRestoreProc.running && page.bkPreviewed
+                onClicked: page.bkRestore(page.bkRestoreSet, false)
+            }
+        }
+
+        SetIceFace {
+            visible: page.bkPreviewed
+            compact: true
+            kicker: qsTr("WOULD CHANGE")
+            caption: page.bkPreviewLine
+            detail: page.bkPreview.length === 0
+                    ? qsTr("Nothing would change — this machine already matches the snapshot.")
+                    : ""
+        }
+
+        Repeater {
+            model: page.bkPreview
+            delegate: SetIceFace {
+                required property string modelData
+                compact: true
+                kicker: qsTr("ITEM")
+                caption: modelData
+            }
+        }
+
+        SetIceFace {
+            visible: page.bkNote !== ""
+            compact: true
+            kicker: qsTr("NOTE")
+            caption: page.bkNote
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Back up now")
+        tone: page.tone
+        visible: page.bkPresent
+        // Owner ruling 2026-08-22, "split the console, keep the config":
+        // starting a backup is an ACTION and stays; the run history and the
+        // last result CHANGE WITHOUT YOU and are Condition's (TRK-1609).
+        // `status --json` still feeds this page — for the targets and the
+        // schedule, which are configuration — and its `last_run` / `summary`
+        // are deliberately not read here.
+        note: qsTr("Your files, your desktop settings, and a list of the packages you installed on purpose. A dry run writes nothing. What each run copied is recorded, and is not shown on this page.")
+
+        // TRK-4300: the schedule is a real switch now, and its sub line is the
+        // timer's own state (`systemctl --user is-enabled / is-active
+        // nyxus-backup.timer`, quoted by `nyxus-backup status --json`), not
+        // the click.
+        SetRow {
+            glyph: "\uf017"
+            title: qsTr("Back up every day")
+            sub: !page.bkScheduled
+                 ? qsTr("Off — the daily timer (nyxus-backup.timer) is disabled")
+                 : (page.bkActive
+                    ? (page.bkNext !== "" && page.bkNext !== "n/a"
+                       ? qsTr("On — next run %1. A day the drive is not plugged in is skipped quietly.").arg(page.bkNext)
+                       : qsTr("On — the daily timer is running"))
+                    : qsTr("On — the timer is enabled but not running yet; it starts at your next sign-in"))
+            available: page.bkTargets.length > 0 || page.bkScheduled
+            unavailableReason: qsTr("Add a backup drive first")
+
+            SetSwitch {
+                tone: page.tone
+                checked: page.bkScheduled
+                pending: bkSchedProc.running
+                enabled: !bkSchedProc.running
+                onToggled: function (v) { page.bkSchedule(v); }
+            }
+        }
+
+        SetRow {
+            glyph: "\uf0c7"
+            title: qsTr("Back up now")
+            sub: page.bkTargets.length > 0 ? qsTr("Try a dry run first to see what would be copied")
+                                           : qsTr("Add a backup drive first")
+
+            RowLayout {
+                spacing: Theme.s3
+
+                SetButton {
+                    text: qsTr("Dry run")
+                    tone: page.tone
+                    busy: bkRunProc.running && page.bkRunDry
+                    enabled: !bkRunProc.running && page.bkTargets.length > 0
+                    onClicked: page.bkRun(true)
+                }
+
+                SetButton {
+                    text: qsTr("Back up now")
+                    primary: true
+                    tone: page.tone
+                    busy: bkRunProc.running && !page.bkRunDry
+                    enabled: !bkRunProc.running && page.bkTargets.length > 0
+                    onClicked: page.bkRun(false)
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.bkNote !== ""
+            glyph: "\uf05a"
+            title: page.bkNote
+        }
+    }
+}

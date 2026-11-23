@@ -1,0 +1,34 @@
+# never ship these
+*.bak
+*.bak-*
+*~
+*.swp
+*.orig
+*.pyc
+__pycache__/
+.qmlcache/
+*.qslog
+crashes/
+*.trk*-backup
+*.cells-bak
+.setpage-bak-*
+.tape-bak-*
+.env
+*token*
+*.pem
+id_rsa*
+github_pat_*
+
+# nyxus-gen-wall intermediates: shader presses and star plates are
+# regenerated on demand by bin/nyxus-gen-wall and are not source.
+tools/wallgen/*.png
+tools/wallgen/out/
+tools/wallgen/run.qml
+
+# Root-only snapshot pulled by tools/unblock-iso-vm.sh; never commit it.
+.polkit-rules-snapshot/
+
+# Agent handoff notes — local only. Never the distro.
+HANDOFF.txt
+HANDOFF.md
+HANDOFF-prev-*.txt

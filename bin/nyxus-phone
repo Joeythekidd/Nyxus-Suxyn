@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""NYXUS Settings ▸ Phone backend for KDE Connect over D-Bus."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import quote
+
+BUS = "org.kde.kdeconnect"
+ROOT = "/modules/kdeconnect"
+DAEMON = "org.kde.kdeconnect.daemon"
+DEVICE = "org.kde.kdeconnect.device"
+DEVICE_ID_RE = re.compile(r"^[A-Za-z0-9_]+$")
+PLUGIN_DIR = Path("/usr/lib/qt6/plugins/kdeconnect")
+
+PLUGINS = {
+    "share": ("org.kde.kdeconnect.device.share", "shareUrl"),
+    "clipboard": ("org.kde.kdeconnect.device.clipboard", "sendClipboard"),
+    "findmyphone": ("org.kde.kdeconnect.device.findmyphone", "ring"),
+    "sftp": ("org.kde.kdeconnect.device.sftp", "startBrowsing"),
+    "notifications": ("org.kde.kdeconnect.device.notifications", ""),
+    "mprisremote": ("org.kde.kdeconnect.device.mprisremote", ""),
+}
+
+
+def run(argv: list[str], *, timeout: int = 12) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)
+
+
+def have(cmd: str) -> bool:
+    return shutil.which(cmd) is not None
+
+
+def gdbus(argv: list[str], *, timeout: int = 12) -> subprocess.CompletedProcess[str]:
+    return run(["gdbus", *argv], timeout=timeout)
+
+
+def result(ok: bool, note: str = "", **extra) -> int:
+    print(json.dumps({"ok": ok, "note": note, **extra}, indent=2, sort_keys=True))
+    return 0 if ok else 1
+
+
+def parse_strings(text: str) -> list[str]:
+    return [bytes(m, "utf-8").decode("unicode_escape") for m in re.findall(r"'((?:\\'|[^'])*)'", text)]
+
+
+def parse_bool(text: str) -> bool:
+    return "<true>" in text or " true" in text or text.strip() in ("true", "(<true>,)")
+
+
+def parse_string_variant(text: str) -> str:
+    vals = parse_strings(text)
+    return vals[0] if vals else ""
+
+
+def device_path(device_id: str) -> str:
+    if not DEVICE_ID_RE.match(device_id):
+        raise SystemExit(result(False, "Invalid KDE Connect device id"))
+    return f"{ROOT}/devices/{device_id}"
+
+
+def property_get(path: str, iface: str, prop: str) -> str:
+    if not have("gdbus"):
+        return ""
+    p = gdbus(["call", "--session", "--dest", BUS, "--object-path", path,
+               "--method", "org.freedesktop.DBus.Properties.Get", iface, prop])
+    return p.stdout if p.returncode == 0 else ""
+
+
+def daemon_call(method: str, *args: str) -> str:
+    if not have("gdbus"):
+        return ""
+    p = gdbus(["call", "--session", "--dest", BUS, "--object-path", ROOT,
+               "--method", f"{DAEMON}.{method}", *args])
+    return p.stdout if p.returncode == 0 else ""
+
+
+def plugin_available(device_id: str, plugin: str) -> bool:
+    iface, method = PLUGINS[plugin]
+    if not have("gdbus"):
+        return False
+    p = gdbus(["introspect", "--session", "--dest", BUS,
+               "--object-path", f"{device_path(device_id)}/{plugin}"])
+    if p.returncode != 0:
+        return False
+    return iface in p.stdout and (method == "" or method in p.stdout)
+
+
+def installed_plugins() -> dict[str, bool]:
+    return {name: (PLUGIN_DIR / f"kdeconnect_{name}.so").exists() for name in PLUGINS}
+
+
+def fake_status() -> dict:
+    return {
+        "ok": True,
+        "daemon": True,
+        "tools": {"gdbus": True, "kdeconnectApp": True},
+        "installedPlugins": {name: True for name in PLUGINS},
+        "pairingRequests": ["nyxus_phone"],
+        "devices": [{
+            "id": "nyxus_phone", "name": "NYXUS test phone", "type": "phone",
+            "reachable": True, "paired": False, "pairRequested": False,
+            "pairRequestedByPeer": True, "capabilities": {name: True for name in PLUGINS},
+        }],
+    }
+
+
+def cmd_status(_args: argparse.Namespace) -> int:
+    if os.environ.get("NYXUS_PHONE_FAKE") == "1":
+        print(json.dumps(fake_status(), indent=2, sort_keys=True))
+        return 0
+    tools = {"gdbus": have("gdbus"), "kdeconnectApp": have("kdeconnect-app")}
+    if not tools["gdbus"]:
+        return result(False, "gdbus is not installed", tools=tools, devices=[])
+    ids = parse_strings(daemon_call("devices", "false", "false"))
+    name_pairs = {}
+    names_out = daemon_call("deviceNames", "false", "false")
+    for key, value in re.findall(r"'((?:\\'|[^'])*)'\s*:\s*'((?:\\'|[^'])*)'", names_out):
+        name_pairs[bytes(key, "utf-8").decode("unicode_escape")] = bytes(value, "utf-8").decode("unicode_escape")
+    requests = parse_strings(property_get(ROOT, DAEMON, "pairingRequests"))
+    devices = []
+    for did in ids:
+        path = device_path(did)
+        name = parse_string_variant(property_get(path, DEVICE, "name")) or name_pairs.get(did, did)
+        dtype = parse_string_variant(property_get(path, DEVICE, "type"))
+        devices.append({
+            "id": did,
+            "name": name,
+            "type": dtype,
+            "reachable": parse_bool(property_get(path, DEVICE, "isReachable")),
+            "paired": parse_bool(property_get(path, DEVICE, "isPaired")),
+            "pairRequested": parse_bool(property_get(path, DEVICE, "isPairRequested")),
+            "pairRequestedByPeer": parse_bool(property_get(path, DEVICE, "isPairRequestedByPeer")) or did in requests,
+            "capabilities": {name: plugin_available(did, name) for name in PLUGINS},
+        })
+    return result(True, "KDE Connect status read", daemon=True, tools=tools,
+                  installedPlugins=installed_plugins(), pairingRequests=requests,
+                  devices=devices)
+
+
+def file_url(path_text: str) -> str:
+    p = Path(path_text).expanduser()
+    if not p.exists() or not p.is_file():
+        raise SystemExit(result(False, "Choose an existing file to send"))
+    return p.resolve().as_uri()
+
+
+def command_for(args: argparse.Namespace) -> list[str]:
+    if args.action == "open-app":
+        return ["kdeconnect-app"]
+    path = device_path(args.device)
+    if args.action == "pair":
+        return ["gdbus", "call", "--session", "--dest", BUS, "--object-path", path,
+                "--method", f"{DEVICE}.requestPairing"]
+    if args.action == "accept":
+        return ["gdbus", "call", "--session", "--dest", BUS, "--object-path", path,
+                "--method", f"{DEVICE}.acceptPairing"]
+    if args.action == "cancel":
+        return ["gdbus", "call", "--session", "--dest", BUS, "--object-path", path,
+                "--method", f"{DEVICE}.cancelPairing"]
+    if args.action == "unpair":
+        return ["gdbus", "call", "--session", "--dest", BUS, "--object-path", path,
+                "--method", f"{DEVICE}.unpair"]
+    if args.action == "find":
+        return ["gdbus", "call", "--session", "--dest", BUS, "--object-path", f"{path}/findmyphone",
+                "--method", "org.kde.kdeconnect.device.findmyphone.ring"]
+    if args.action == "clipboard":
+        return ["gdbus", "call", "--session", "--dest", BUS, "--object-path", f"{path}/clipboard",
+                "--method", "org.kde.kdeconnect.device.clipboard.sendClipboard"]
+    if args.action == "browse":
+        return ["gdbus", "call", "--session", "--dest", BUS, "--object-path", f"{path}/sftp",
+                "--method", "org.kde.kdeconnect.device.sftp.startBrowsing"]
+    if args.action == "send-file":
+        url = args.file_url if args.dry_run and args.file_url.startswith("file://") else file_url(args.file_url)
+        return ["gdbus", "call", "--session", "--dest", BUS, "--object-path", f"{path}/share",
+                "--method", "org.kde.kdeconnect.device.share.shareUrl", url]
+    raise SystemExit(result(False, "Unknown phone action"))
+
+
+def cmd_action(args: argparse.Namespace) -> int:
+    argv = command_for(args)
+    if args.dry_run:
+        return result(True, "D-Bus command generation only; nothing executed", argv=argv)
+    if args.action == "open-app":
+        if not have("kdeconnect-app"):
+            return result(False, "kdeconnect-app is not installed")
+        p = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return result(True, "Opened KDE Connect", pid=p.pid)
+    if not have("gdbus"):
+        return result(False, "gdbus is not installed")
+    p = run(argv, timeout=60)
+    note = (p.stderr or p.stdout or "KDE Connect action finished").strip()[-400:]
+    return result(p.returncode == 0, note, argv=argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("status").set_defaults(func=cmd_status)
+    sub.add_parser("open-app").add_argument("--dry-run", action="store_true")
+    for action in ("pair", "accept", "cancel", "unpair", "find", "clipboard", "browse"):
+        p = sub.add_parser(action)
+        p.add_argument("device")
+        p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser("send-file")
+    p.add_argument("device")
+    p.add_argument("file_url")
+    p.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    if not hasattr(args, "func"):
+        args.func = cmd_action
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

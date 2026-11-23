@@ -1,0 +1,52 @@
+/*
+ * NYXUS Suxyn · live installer polkit rule
+ *
+ * WHY THIS FILE EXISTS
+ * --------------------
+ * com.nyxus.install.policy defaults to auth_admin for allow_any,
+ * allow_inactive AND allow_active, deliberately: that is the same shape as
+ * Calamares' own upstream policy, so an installed system never inherits a
+ * weakened rule. The prompt-free behaviour the live ISO wants is granted
+ * HERE instead, narrowly, and only here.
+ *
+ * That policy file has said so in its own header since 2026-08-15 -- and
+ * this rule was not in the repository. The 2026-09-17 audit found it
+ * referenced by four files and tracked by none, and nothing under
+ * iso-builder/ wrote to rules.d at all. The consequence on a freshly baked
+ * image: pkexec matches com.nyxus.install, polkit finds no rule, falls back
+ * to auth_admin, and the one button the entire ISO exists for asks a live
+ * user for an administrator password.
+ *
+ * It is not fatal -- the live account is nyx:nyx and it is in wheel, so a
+ * person who knows that can type it -- but nothing on screen says so, and
+ * the design intent recorded in the policy header is explicitly "the live
+ * user gets no prompt". Sudo's NOPASSWD in /etc/sudoers.d/99-nyxus-live
+ * does not help: polkit does not read sudoers.
+ *
+ * SCOPE
+ * -----
+ * Exactly one action id, and only for a subject that is BOTH local and
+ * active -- a seat at this machine's own console, not a remote or
+ * background session -- and either the live account or a member of wheel.
+ * Anything else falls through to the policy defaults untouched.
+ *
+ * LIFETIME
+ * --------
+ * Live-only. Calamares deletes this file during install via
+ * modules/shellprocess.conf, the same way it deletes
+ * /etc/sudoers.d/99-nyxus-live, so the installed system carries neither the
+ * rule nor the passwordless sudo. Calamares itself is not installed to the
+ * target, so the action it authorises does not exist there either.
+ */
+
+polkit.addRule(function (action, subject) {
+    if (action.id !== "com.nyxus.install") {
+        return;
+    }
+    if (!subject.local || !subject.active) {
+        return;
+    }
+    if (subject.user === "nyx" || subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});

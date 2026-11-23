@@ -1,0 +1,33 @@
+# Nyxus OS — the [nyxus] repository signing key, archlinux-keyring style.
+# Built by tools/nyxus-release (see packaging/common.sh). Do not bump by hand.
+#   /usr/share/pacman/keyrings/nyxus{.gpg,-trusted,-revoked}
+#       `pacman-key --populate nyxus` imports and locally signs the key
+#   /usr/share/nyxus/keys/nyxus-signing.asc
+#       the same public key, for verifying the signed changelog the Updates
+#       page shows (gpgv, no keyring changes)
+# The private key never enters this repo: it lives in ~/.nyxus-signing on the
+# release machine (see MAINTAINING.md).
+source "${startdir}/common.sh"
+
+pkgname=nyxus-keyring
+pkgver=0
+pkgrel=1
+pkgdesc='Nyxus OS pacman repository signing key'
+arch=(any)
+url='https://nyxus.invalid/'
+license=(MIT)
+depends=(pacman)
+install=nyxus-keyring.install
+changelog=nyxus-keyring.changelog
+source=(nyxus-src.tar)
+sha256sums=(SKIP)
+
+package() {
+  local k="${srcdir}/nyxus/packaging/keys"
+  install -Dm644 "${k}/nyxus.gpg"     "${pkgdir}/usr/share/pacman/keyrings/nyxus.gpg"
+  install -Dm644 "${k}/nyxus-trusted" "${pkgdir}/usr/share/pacman/keyrings/nyxus-trusted"
+  install -Dm644 "${k}/nyxus-revoked" "${pkgdir}/usr/share/pacman/keyrings/nyxus-revoked"
+  install -Dm644 "${k}/nyxus-signing.asc" "${pkgdir}/usr/share/nyxus/keys/nyxus-signing.asc"
+  install -Dm644 "${k}/nyxus.gpg" "${pkgdir}/usr/share/nyxus/keys/nyxus.gpg"
+  nyxus_license
+}

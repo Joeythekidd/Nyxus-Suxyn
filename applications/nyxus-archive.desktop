@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Archive
+GenericName=Archive Manager
+Comment=Open, extract and create archives — glass Archive
+Exec=nyxus-archive %f
+TryExec=nyxus-archive
+Icon=nyxus-archive
+Terminal=false
+Categories=Utility;Archiving;Compression;
+MimeType=application/zip;application/x-tar;application/x-compressed-tar;application/gzip;application/x-bzip2;application/x-xz;application/zstd;application/x-7z-compressed;application/vnd.rar;application/x-rar;
+Keywords=NYXUS;NYX;Archive;zip;tar;extract;compress;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=archive

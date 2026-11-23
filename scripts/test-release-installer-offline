@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Exercise installer cleanup/lifetimes in temporary fixtures, without root."""
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+SUPERVISOR = ROOT / "opt/nyxus/nyxus_install_awake.py"
+PROFILE = ROOT / "iso-builder/profile/airootfs"
+
+
+def fake(role):
+    import socket
+
+    def record(event):
+        with open(os.environ["TEST_EVENTS"], "a") as out:
+            out.write(json.dumps([event, os.getpid(), sys.argv[3:]]) + "\n")
+
+    def terminated(_signum, _frame):
+        record(role + "-stopped")
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, terminated)
+    record(role + "-started")
+    if role == "qs":
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+            peer.connect(os.environ["NYXUS_INSTALLER_SOCKET"])
+            if os.environ.get("TEST_BAD_READY"):
+                peer.sendall(b"failed\n")
+            else:
+                peer.sendall(b"ready\n")
+            peer.recv(1)
+    elif role == "systemd-inhibit":
+        if os.environ.get("TEST_INHIBIT_FAIL"):
+            return 1
+        # Preserve the requested command and its real exit status.
+        os.execv(sys.argv[-1], [sys.argv[-1]])
+    elif role == "calamares":
+        time.sleep(float(os.environ.get("TEST_INSTALL_SECONDS", "0.1")))
+        return int(os.environ.get("TEST_INSTALL_EXIT", "0"))
+    return 0
+
+
+class InstallerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="nyxus-installer-test-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.events = self.root / "events"
+        self.env = dict(os.environ, TEST_EVENTS=str(self.events),
+                        TMPDIR=str(self.root), PATH=str(self.root) + ":" + os.environ["PATH"])
+        for role in ("qs", "systemd-inhibit", "calamares"):
+            command = self.root / role
+            import shlex
+            command.write_text("#!/bin/sh\nexec " + " ".join(map(shlex.quote, [
+                sys.executable, str(Path(__file__).resolve()), "--fake", role])) + ' "$@"\n')
+            command.chmod(0o755)
+
+    def records(self):
+        return [json.loads(line) for line in self.events.read_text().splitlines()]
+
+    def launch(self, **env):
+        return subprocess.Popen([sys.executable, str(SUPERVISOR), str(self.root / "calamares")],
+                                env=dict(self.env, **env), stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True)
+
+    def assert_released(self):
+        self.assertEqual(list(self.root.glob("nyxus-installer-*")), [])
+        for event, pid, _ in self.records():
+            if event.endswith("-started"):
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(pid, 0)
+
+    def finish(self, child, expected):
+        stdout, stderr = child.communicate(timeout=15)
+        self.assertEqual(child.returncode, expected, (stdout, stderr))
+        self.assert_released()
+
+    def test_success_and_installer_failure(self):
+        for result in (0, 37):
+            with self.subTest(result=result):
+                self.finish(self.launch(TEST_INSTALL_EXIT=str(result)), result)
+        call = next(args for event, _, args in self.records() if event == "systemd-inhibit-started")
+        self.assertIn("--what=idle:sleep", call)
+        self.assertIn("--mode=block", call)
+
+    def test_inhibitor_failure_never_starts_installer(self):
+        self.finish(self.launch(TEST_INHIBIT_FAIL="1"), 1)
+        self.assertNotIn("calamares-started", [row[0] for row in self.records()])
+
+    def test_wayland_start_failure_never_starts_installer(self):
+        self.finish(self.launch(TEST_BAD_READY="1"), 1)
+        self.assertNotIn("systemd-inhibit-started", [row[0] for row in self.records()])
+
+    def test_termination_reaps_installer_and_releases_inhibitors(self):
+        for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(signal=signum):
+                if self.events.exists():
+                    self.events.unlink()
+                child = self.launch(TEST_INSTALL_SECONDS="30")
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    if self.events.exists() and any(r[0] == "calamares-started" for r in self.records()):
+                        break
+                    time.sleep(0.02)
+                else:
+                    child.kill()
+                    self.fail("fake installer did not start")
+                child.send_signal(signum)
+                self.finish(child, 128 + signum)
+
+    def test_target_unit_cleanup_is_exact_and_idempotent(self):
+        config = yaml.safe_load((PROFILE / "etc/calamares/modules/shellprocess.conf").read_text())
+        self.assertFalse(config["dontChroot"])
+        commands = [step["command"] for step in config["script"]
+                    if "/etc/systemd/system/nyxus-live-ssh.service" in step["command"]]
+        self.assertEqual(len(commands), 2)
+        target = self.root / "target"
+        system = target / "etc/systemd/system"
+        wants = system / "multi-user.target.wants"
+        wants.mkdir(parents=True)
+        for unit in ("nyxus-live-ssh.service", "nyxus-live-user.service"):
+            shutil.copyfile(PROFILE / "etc/systemd/system" / unit, system / unit)
+            (wants / unit).symlink_to("../" + unit)
+        unrelated = system / "nyxus-firstboot.service"
+        unrelated.write_text("preserve this")
+        for _ in range(2):
+            for command in commands:
+                # Only these two inspected unit-cleanup commands run, with
+                # their absolute target paths relocated into this fixture.
+                result = subprocess.run(["bash", "-c", command.replace(
+                    "/etc/systemd/system/", str(system) + "/")], capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(list(wants.iterdir()), [])
+        self.assertEqual(list(system.glob("nyxus-live-*")), [])
+        self.assertEqual(unrelated.read_text(), "preserve this")
+        # A dangling enablement link must fail the postcondition too.
+        (wants / "nyxus-live-ssh.service").symlink_to("../missing")
+        result = subprocess.run(["bash", "-c", commands[1].replace(
+            "/etc/systemd/system/", str(system) + "/")])
+        self.assertNotEqual(result.returncode, 0)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--fake":
+        sys.exit(fake(sys.argv[2]))
+    unittest.main()

@@ -1,0 +1,39 @@
+[Unit]
+Description=NYXUS Hemera weekly full scan (low priority — isolates, never deletes)
+Documentation=man:clamscan(1)
+# A notification with no notification daemon is a no-op, and the desktop's
+# daemon comes up with the graphical session. Same reasoning as
+# nyxus-update-check.service, which is the unit this one is patterned on.
+After=graphical-session.target
+# Switched off by the person with:
+#   touch ~/.config/nyxus/hemera-scan.disabled
+ConditionPathExists=!%h/.config/nyxus/hemera-scan.disabled
+# No scanner, no scan. If clamav is ever removed from the image or by the
+# person, this unit stays silent rather than failing every week in the
+# journal for something that is not broken.
+ConditionPathExists=/usr/bin/clamscan
+# A full read of the home directory on battery is exactly the kind of thing
+# that makes a laptop feel slow and hot for no reason the person can see.
+# Persistent=true below means a skipped week is not a lost week — it runs
+# once the machine is plugged in again.
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nyxus-hemera scan full --low
+# The CRITICAL notification uses `notify-send -A`, which implies --wait: the
+# process stays alive until the person dismisses it or clicks Review. That
+# is deliberate — it is what makes the Review button work without this
+# script owning a DBus main loop — so systemd must NOT SIGTERM it out from
+# under an unread threat notice. nyxus-update-check.service carries the
+# identical clause for the identical reason.
+TimeoutStartSec=infinity
+# "at low priority" is the owner's own word for this scan, and it is three
+# knobs, not one: CPU niceness, the CPU scheduling class, and the I/O class.
+# A full-home scan is I/O bound, so the third one is the one that actually
+# keeps the desktop responsive.
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+StandardOutput=null
+StandardError=journal

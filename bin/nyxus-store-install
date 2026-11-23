@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# nyxus-store-install [--dry-run] [install|remove] <source> <pkg> [pkg...]
+#
+# Install one or more packages. GAP-7: this used to always open a terminal.
+# The Store itself never called this wrapper (it has its own in-window
+# runner), but anything that still execs it must stay no-terminal.
+# Ghostty remains the fallback terminal only if the pkg-helper is missing.
+set -u
+
+DRY_RUN=0
+if [[ "${1:-}" == "--dry-run" ]]; then
+  DRY_RUN=1
+  shift
+fi
+
+ACTION="install"
+if [[ "${1:-}" == "install" || "${1:-}" == "remove" ]]; then
+  ACTION="$1"
+  shift
+fi
+
+if (( $# < 2 )); then
+  echo "usage: nyxus-store-install [--dry-run] [install|remove] <pacman|aur|flatpak> <pkg> [pkg...]" >&2
+  exit 2
+fi
+
+SRC="$1"; shift
+PKGS=("$@")
+HELPER="/usr/local/libexec/nyxus-pkg-helper"
+
+for pkg in "${PKGS[@]}"; do
+  if [[ -z "${pkg}" || "${pkg}" == -* || "${pkg}" == */* || "${pkg}" == *\\* || "${pkg}" == *$'\n'* ]]; then
+    echo "bad package: ${pkg}" >&2
+    exit 2
+  fi
+done
+
+quoted_pkgs() {
+  local q=()
+  local pkg
+  for pkg in "${PKGS[@]}"; do
+    printf -v pkg "%q" "${pkg}"
+    q+=("${pkg}")
+  done
+  printf "%s" "${q[*]}"
+}
+
+if [[ "${SRC}" == "pacman" && "${ACTION}" == "install" && -x "${HELPER}" ]]; then
+  if (( DRY_RUN )); then
+    printf "pkexec %q install %s\n" "${HELPER}" "$(quoted_pkgs)"
+    exit 0
+  fi
+  exec pkexec "${HELPER}" install "${PKGS[@]}"
+fi
+
+term() {
+  for t in ghostty; do
+    if command -v "$t" >/dev/null 2>&1; then
+      echo "$t -e"; return 0
+    fi
+  done
+  echo ""
+}
+
+build_cmd() {
+  local qp
+  qp="$(quoted_pkgs)"
+  case "${SRC}" in
+    pacman)
+      if [[ "${ACTION}" == "remove" ]]; then
+        echo "sudo pacman -Rns ${qp}; echo; echo 'Press Enter to close…'; read"
+      else
+        echo "sudo pacman -S --needed ${qp}; echo; echo 'Press Enter to close…'; read"
+      fi
+      ;;
+    aur)
+      if [[ "${ACTION}" == "remove" ]]; then
+        echo "sudo pacman -Rns ${qp}; echo; echo 'Press Enter to close…'; read"
+      elif command -v yay >/dev/null 2>&1; then
+        echo "yay -S --needed ${qp}; echo; echo 'Press Enter to close…'; read"
+      elif command -v paru >/dev/null 2>&1; then
+        echo "paru -S --needed ${qp}; echo; echo 'Press Enter to close…'; read"
+      else
+        echo "echo 'No AUR helper installed (yay/paru). Falling back to pacman.'; sudo pacman -S --needed ${qp}; echo; echo 'Press Enter to close…'; read"
+      fi
+      ;;
+    flatpak|flathub)
+      if [[ "${ACTION}" == "remove" ]]; then
+        echo "flatpak uninstall ${qp}; echo; echo 'Press Enter to close…'; read"
+      else
+        echo "flatpak install flathub ${qp}; echo; echo 'Press Enter to close…'; read"
+      fi
+      ;;
+    *)
+      echo "echo 'Unknown source: ${SRC}'; sleep 3"
+      ;;
+  esac
+}
+
+CMD="$(build_cmd)"
+if (( DRY_RUN )); then
+  printf "%s\n" "${CMD}"
+  exit 0
+fi
+TERM_CMD="$(term)"
+if [[ -z "${TERM_CMD}" ]]; then
+  echo "no terminal emulator found on PATH" >&2
+  exit 1
+fi
+
+# shellcheck disable=SC2086
+exec ${TERM_CMD} bash -c "${CMD}"

@@ -1,0 +1,72 @@
+{
+  "_comment": "NYXUS Suxyn Store curated catalog (v2). Daily-driver first: one-click installs a new user actually wants. Prefer pacman over AUR. Chromium/Thunderbird already ship on the ISO — listed here only when useful as rediscoverable entries.",
+  "version": 2,
+  "featured": ["firefox", "libreoffice", "vlc", "code", "steam", "obsidian"],
+  "categories": [
+    {
+      "id": "essentials",
+      "name": "Essentials",
+      "apps": [
+        { "id": "firefox", "name": "Firefox", "summary": "Private browser", "pkgs": ["firefox"], "source": "pacman" },
+        { "id": "libreoffice", "name": "LibreOffice", "summary": "Documents, spreadsheets, slides", "pkgs": ["libreoffice-fresh"], "source": "pacman" },
+        { "id": "vlc", "name": "VLC", "summary": "Plays almost any video or audio", "pkgs": ["vlc"], "source": "pacman" },
+        { "id": "gimp", "name": "GIMP", "summary": "Photo and image editor", "pkgs": ["gimp"], "source": "pacman" }
+      ]
+    },
+    {
+      "id": "comms",
+      "name": "Communication",
+      "apps": [
+        { "id": "thunderbird", "name": "Thunderbird", "summary": "Mail + calendar (also on ISO)", "pkgs": ["thunderbird"], "source": "pacman" },
+        { "id": "signal", "name": "Signal", "summary": "Encrypted messaging", "pkgs": ["signal-desktop"], "source": "pacman" },
+        { "id": "telegram", "name": "Telegram", "summary": "Cloud messenger", "pkgs": ["telegram-desktop"], "source": "pacman" },
+        { "id": "discord", "name": "Discord", "summary": "Voice + text for communities", "pkgs": ["discord"], "source": "pacman" }
+      ]
+    },
+    {
+      "id": "dev",
+      "name": "Developer",
+      "apps": [
+        { "id": "code", "name": "VS Code (OSS)", "summary": "Code editor", "pkgs": ["code"], "source": "pacman" },
+        { "id": "neovim", "name": "Neovim", "summary": "Terminal editor", "pkgs": ["neovim"], "source": "pacman" },
+        { "id": "git", "name": "Git + LFS", "summary": "Version control", "pkgs": ["git", "git-lfs"], "source": "pacman" },
+        { "id": "docker", "name": "Docker", "summary": "Containers", "pkgs": ["docker", "docker-compose"], "source": "pacman" }
+      ]
+    },
+    {
+      "id": "media",
+      "name": "Media",
+      "apps": [
+        { "id": "mpv", "name": "mpv", "summary": "Minimal video player", "pkgs": ["mpv"], "source": "pacman" },
+        { "id": "obs", "name": "OBS Studio", "summary": "Record and stream", "pkgs": ["obs-studio"], "source": "pacman" },
+        { "id": "audacity", "name": "Audacity", "summary": "Audio editor", "pkgs": ["audacity"], "source": "pacman" },
+        { "id": "spotify", "name": "Spotify", "summary": "Music streaming (AUR)", "pkgs": ["spotify"], "source": "aur" }
+      ]
+    },
+    {
+      "id": "creative",
+      "name": "Creative",
+      "apps": [
+        { "id": "krita", "name": "Krita", "summary": "Digital painting", "pkgs": ["krita"], "source": "pacman" },
+        { "id": "inkscape", "name": "Inkscape", "summary": "Vector graphics", "pkgs": ["inkscape"], "source": "pacman" },
+        { "id": "blender", "name": "Blender", "summary": "3D modelling", "pkgs": ["blender"], "source": "pacman" }
+      ]
+    },
+    {
+      "id": "games",
+      "name": "Games",
+      "apps": [
+        { "id": "steam", "name": "Steam", "summary": "Valve game store", "pkgs": ["steam"], "source": "pacman" },
+        { "id": "lutris", "name": "Lutris", "summary": "Linux game launcher", "pkgs": ["lutris"], "source": "pacman" },
+        { "id": "retroarch", "name": "RetroArch", "summary": "Emulator frontend", "pkgs": ["retroarch"], "source": "pacman" }
+      ]
+    },
+    {
+      "id": "office",
+      "name": "Notes & docs",
+      "apps": [
+        { "id": "obsidian", "name": "Obsidian", "summary": "Markdown knowledge base (AUR)", "pkgs": ["obsidian"], "source": "aur" }
+      ]
+    }
+  ]
+}

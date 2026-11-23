@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# NYXUS Studio launcher
+_g="$(dirname "$(readlink -f "$0")")/nyxus-app-guard.sh"
+# shellcheck source=/dev/null
+[ -r "$_g" ] && . "$_g" || nyxus_require_app() { :; }
+export NYXUS_STUDIO_HOME="${NYXUS_STUDIO_HOME:-/opt/nyxus-studio}"
+nyxus_require_app "${NYXUS_STUDIO_HOME}/studio/main.py" "NYXUS Studio"
+export PYTHONPATH="${NYXUS_STUDIO_HOME}:${PYTHONPATH:-}"
+# Same shipping theme as environment.d / hyprland. Adwaita:dark overrode
+# the palette and painted stock GNOME.
+export GTK_THEME="${GTK_THEME:-adw-gtk3-dark}"
+# silence noisy non-fatal GTK warnings unless user opted in via NYXUS_DEBUG
+if [[ -z "${NYXUS_DEBUG:-}" ]]; then
+  exec python3 -m studio.main "$@" 2> >(grep -vE "Theme parser error|gtk-dark\.css|adwaita.*does not exist" >&2)
+else
+  exec python3 -m studio.main "$@"
+fi

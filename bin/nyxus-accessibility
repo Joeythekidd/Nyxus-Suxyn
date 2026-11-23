@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# nyxus-accessibility — keyboard-reachable accessibility helpers.
+#
+# Release item 46, 2026-09-16: packages alone were not accessibility. Orca and
+# squeekboard need a command a keyboard user can launch, and Hyprland has no
+# native AccessX sticky/slow/bounce switches. keyd is the smallest real sticky
+# modifier path because it sits below Wayland and TTYs; the script validates the
+# config before enabling it, because a bad key daemon can be its own lockout.
+set -euo pipefail
+
+KEYD_CONF=/etc/keyd/nyxus-accessibility.conf
+
+usage() {
+  cat <<'EOF'
+Usage:
+  nyxus-accessibility osk
+  nyxus-accessibility screen-reader
+  nyxus-accessibility sticky {on|off|status}
+
+Notes:
+  osk             starts squeekboard, the Wayland on-screen keyboard.
+  screen-reader   starts/replaces Orca for this session.
+  sticky on       enables keyd oneshot modifiers system-wide.
+                  Slow keys and bounce keys are not provided by Hyprland/keyd.
+EOF
+}
+
+need_cmd() {
+  command -v "$1" >/dev/null 2>&1 || {
+    echo "nyxus-accessibility: missing command: $1" >&2
+    exit 1
+  }
+}
+
+need_root() {
+  [ "$(id -u)" -eq 0 ] || {
+    echo "nyxus-accessibility: sticky keys change system input; run as root" >&2
+    exit 1
+  }
+}
+
+sticky_on() {
+  need_root
+  need_cmd keyd
+  install -d -m755 /etc/keyd
+  # Supervisor's hardening: validate BEFORE installing, not after. The original
+  # wrote the live config and then ran `keyd check` on it, so a config keyd
+  # rejected was already sitting at its real path — inert until the next keyd
+  # start, which would then load it. A key daemon that mangles every modifier
+  # is its own lockout, and this file exists to prevent lockouts, not cause
+  # them. Build it in a temp file, check that, and only then move it into place.
+  _tmp=$(mktemp /tmp/nyxus-a11y-keyd.XXXXXX)
+  trap 'rm -f "$_tmp"' RETURN
+  cat >"$_tmp" <<'CONF'
+# Nyxus accessibility sticky modifiers.
+# keyd panic escape, if this ever misbehaves: Backspace + Escape + Enter.
+[ids]
+*
+
+[global]
+oneshot_timeout = 5000ms
+
+[main]
+control = oneshot(control)
+shift = oneshot(shift)
+meta = oneshot(meta)
+leftalt = oneshot(alt)
+rightalt = oneshot(altgr)
+
+[control]
+control = toggle(control)
+
+[shift]
+shift = toggle(shift)
+
+[meta]
+meta = toggle(meta)
+
+[alt]
+leftalt = toggle(alt)
+
+[altgr]
+rightalt = toggle(altgr)
+CONF
+  if ! keyd check "$_tmp"; then
+    echo "nyxus-accessibility: keyd rejected the sticky config; nothing installed" >&2
+    exit 1
+  fi
+  install -m644 "$_tmp" "$KEYD_CONF"
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl enable --now keyd.service
+  fi
+  keyd reload
+  echo "sticky keys enabled through keyd ($KEYD_CONF)"
+  echo "panic escape if input ever misbehaves: Backspace + Escape + Enter"
+}
+
+sticky_off() {
+  need_root
+  rm -f "$KEYD_CONF"
+  if command -v keyd >/dev/null 2>&1; then
+    keyd reload || true
+  fi
+  echo "sticky keys disabled; keyd left installed for any other mappings"
+}
+
+sticky_status() {
+  if [ -f "$KEYD_CONF" ]; then
+    echo "sticky keys: configured ($KEYD_CONF)"
+    if command -v keyd >/dev/null 2>&1; then
+      keyd check "$KEYD_CONF" 2>/dev/null || true
+    else
+      echo "keyd: not installed"
+    fi
+  else
+    echo "sticky keys: not configured"
+  fi
+}
+
+screen_reader_on() {
+  need_cmd orca
+  # Orca ships /etc/xdg/autostart/orca-autostart.desktop; this GSettings key is
+  # the mouse-free way to make the screen reader come back in later sessions.
+  if command -v gsettings >/dev/null 2>&1; then
+    gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled true \
+      >/dev/null 2>&1 || true
+  fi
+  exec orca --replace
+}
+
+case "${1:-}" in
+  osk)
+    need_cmd squeekboard
+    exec squeekboard
+    ;;
+  screen-reader|orca)
+    screen_reader_on
+    ;;
+  sticky)
+    case "${2:-}" in
+      on) sticky_on ;;
+      off) sticky_off ;;
+      status) sticky_status ;;
+      *) usage >&2; exit 2 ;;
+    esac
+    ;;
+  -h|--help|"")
+    usage
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

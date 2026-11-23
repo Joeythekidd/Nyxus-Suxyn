@@ -1,0 +1,482 @@
+#!/usr/bin/env bash
+# nyxus-clipboard — native Clipboard app + cliphist/wl-clipboard wrapper.
+#
+# Usage:
+#   nyxus-clipboard app                     Open the native Clipboard app (default)
+#   nyxus-clipboard pick                    Open the rofi picker
+#   nyxus-clipboard list                    Print the history (id  text)
+#   nyxus-clipboard json                    Print native-app history JSON
+#   nyxus-clipboard copy ID                 Copy one cliphist entry
+#   nyxus-clipboard pin ID                  Pin one cliphist entry
+#   nyxus-clipboard unpin KEY               Unpin one native-app pin
+#   nyxus-clipboard delete ID               Delete one cliphist entry
+#   nyxus-clipboard wipe                    Wipe the entire history
+#   nyxus-clipboard watch                   Start the watcher (text + image)
+#   nyxus-clipboard watch-text              Foreground text watcher
+#   nyxus-clipboard watch-image             Foreground image watcher
+#   nyxus-clipboard store                   cliphist store with secret hints intact
+#   nyxus-clipboard stop                    Kill the watcher
+#   nyxus-clipboard restart                 Stop + start
+#   nyxus-clipboard status                  Print "running" or "stopped"
+#   nyxus-clipboard plain                   Rewrite clipboard as text/plain
+#   nyxus-clipboard plain-paste             Strip, then ask Hyprland to paste
+#
+# Settings honored from ~/.config/nyxus/settings.json (clipboard.* keys):
+#   picker_theme   (string, default "nyxus")  — rofi theme name under
+#                                                ~/.config/rofi/<theme>.rasi
+#
+# Hard contract:
+#   · Never edits /etc.
+#   · Never asks for sudo.
+#   · Always exits 0 on graceful no-ops; non-zero only on real failures.
+set -euo pipefail
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+
+CONF="${CONFIG_HOME}/nyxus/settings.json"
+
+read_pref() {
+  # read_pref <key> <default> — extract clipboard.<key> from settings.json
+  local key="$1" default="$2"
+  if [[ ! -f "$CONF" ]] || ! command -v jq >/dev/null 2>&1; then
+    printf '%s' "$default"; return 0
+  fi
+  local v
+  v="$(jq -r --arg k "$key" '.clipboard[$k] // empty' "$CONF" 2>/dev/null || true)"
+  if [[ -z "$v" || "$v" == "null" ]]; then
+    printf '%s' "$default"
+  else
+    printf '%s' "$v"
+  fi
+}
+
+require() {
+  for c in "$@"; do
+    if ! command -v "$c" >/dev/null 2>&1; then
+      echo "nyxus-clipboard: missing required tool: $c" >&2
+      return 1
+    fi
+  done
+}
+
+cmd_watch() {
+  require wl-paste cliphist || exit 1
+  # Don't double-spawn.
+  if pgrep -f "wl-paste --type text --watch .*nyxus-clipboard store" >/dev/null; then
+    echo "watcher already running"; return 0
+  fi
+  nohup "$0" watch-text  >/dev/null 2>&1 &
+  nohup "$0" watch-image >/dev/null 2>&1 &
+  disown -a 2>/dev/null || true
+  echo "watcher started"
+}
+
+cmd_watch_text() {
+  require wl-paste cliphist || exit 1
+  exec wl-paste --type text --watch "$0" store
+}
+
+cmd_watch_image() {
+  require wl-paste cliphist || exit 1
+  exec wl-paste --type image --watch "$0" store
+}
+
+cmd_store() {
+  require cliphist || exit 1
+  # REL-38: no content guessing. wl-paste marks password-manager offers with
+  # CLIPBOARD_STATE=sensitive when it sees x-kde-passwordManagerHint, and
+  # cliphist 0.7.0's own store path drops that state (proved against a
+  # repo-local db: sensitive text did not appear, normal text did). Preserve
+  # stdin and the environment exactly so cliphist's exclusion stays in charge.
+  cliphist store
+}
+
+cmd_stop() {
+  local pids pid
+  pids="$(pgrep -f "wl-paste --type (text|image) --watch .*nyxus-clipboard store" || true)"
+  for pid in $pids; do
+    [[ "$pid" == "$$" ]] && continue
+    kill "$pid" 2>/dev/null || true
+  done
+  echo "stopped"
+}
+
+cmd_restart() {
+  cmd_stop
+  sleep 0.2
+  cmd_watch
+}
+
+cmd_status() {
+  if pgrep -f "wl-paste --type text --watch .*nyxus-clipboard store" >/dev/null; then
+    echo "running"
+  else
+    echo "stopped"
+  fi
+}
+
+cmd_list() {
+  require cliphist || exit 1
+  cliphist list
+}
+
+cmd_wipe() {
+  require cliphist || exit 1
+  cliphist wipe
+  echo "wiped"
+}
+
+cmd_pick() {
+  require cliphist wl-copy || exit 1
+  local theme; theme="$(read_pref picker_theme nyxus)"
+  local theme_arg=()
+  if command -v rofi >/dev/null 2>&1; then
+    if [[ -f "${CONFIG_HOME}/rofi/${theme}.rasi" ]]; then
+      theme_arg=(-theme "${CONFIG_HOME}/rofi/${theme}.rasi")
+    fi
+    local list
+    list="$(cliphist list)"
+    # REL-38: no password-shaped heuristics here. Secrets are excluded before
+    # they ever enter cliphist, via wl-paste's sensitive MIME hint and
+    # cliphist's store path; filtering visible history by "looks like a
+    # password" both misses real secrets and hides harmless short tokens.
+    local sel
+    sel="$(printf '%s\n' "$list" \
+      | rofi -dmenu -i "${theme_arg[@]}" -p clipboard || true)"
+    [[ -z "$sel" ]] && exit 0
+    printf '%s\n' "$sel" | cliphist decode | wl-copy
+  else
+    echo "rofi not installed — falling back to plain copy of latest entry" >&2
+    cliphist list | head -n 1 | cliphist decode | wl-copy
+  fi
+}
+
+_plain_mime() {
+  wl-paste --list-types 2>/dev/null \
+    | awk '$0=="text/plain;charset=utf-8" { print; exit }
+           $0=="text/plain" { print; exit }'
+}
+
+cmd_plain() {
+  require wl-paste wl-copy || exit 1
+  local mime
+  mime="$(_plain_mime)"
+  if [[ -z "$mime" ]]; then
+    echo "nyxus-clipboard: clipboard has no text/plain payload" >&2
+    return 1
+  fi
+  # Item 56, 2026-09-17: Wayland does not give Hyprland a global "paste this
+  # as plain text" transform. The honest compositor-level primitive is a
+  # clipboard strip: keep the source text, re-offer only text/plain, then a
+  # keybind may send Ctrl+V. This deliberately changes the clipboard owner;
+  # wl-clipboard cannot restore a rich multi-MIME offer after the paste.
+  if ! wl-paste --type "$mime" | wl-copy --type "text/plain;charset=utf-8"; then
+    echo "nyxus-clipboard: could not rewrite clipboard as plain text" >&2
+    return 1
+  fi
+  echo "clipboard stripped to plain text"
+}
+
+cmd_plain_paste() {
+  cmd_plain
+  if ! command -v hyprctl >/dev/null 2>&1; then
+    echo "nyxus-clipboard: hyprctl missing; clipboard is plain text but was not pasted" >&2
+    return 1
+  fi
+  sleep 0.05
+  # Terminals paste with Ctrl+Shift+V, not Ctrl+V. Sending Ctrl+V to a
+  # terminal does not paste -- in a TUI it is a stray control code. Pick the
+  # chord from the focused window's class so the dispatch actually pastes.
+  local cls chord
+  cls="$(hyprctl activewindow -j 2>/dev/null \
+        | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("class",""))
+except Exception: print("")' 2>/dev/null)"
+  case "${cls,,}" in
+    *ghostty*|*foot*|*kitty*|*alacritty*|*wezterm*|*termite*|*konsole*|\
+    *xterm*|*urxvt*|*terminator*|*tilix*|*org.gnome.*terminal*)
+      chord="CTRL SHIFT,V" ;;
+    *) chord="CTRL,V" ;;
+  esac
+  hyprctl dispatch sendshortcut "$chord,activewindow" >/dev/null 2>&1 || {
+    echo "nyxus-clipboard: Hyprland paste dispatch failed; clipboard is plain text" >&2
+    return 1
+  }
+}
+
+clip_app_py() {
+  python3 - "$@" <<'PY'
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path.home()
+CACHE_HOME = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache")
+STATE_HOME = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state")
+PIN_DIR = STATE_HOME / "nyxus" / "clipboard-pins"
+PIN_FILE = PIN_DIR / "pins.json"
+CACHE_DIR = CACHE_HOME / "nyxus" / "clipboard-previews"
+
+
+def run(args, data=None, check=False):
+    return subprocess.run(args, input=data, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, check=check)
+
+
+def load_pins():
+    try:
+        data = json.loads(PIN_FILE.read_text())
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def save_pins(rows):
+    PIN_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = PIN_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rows[:200], ensure_ascii=False, indent=2))
+    tmp.replace(PIN_FILE)
+
+
+def parse_list():
+    try:
+        text = run(["cliphist", "list"], check=True).stdout.decode("utf-8", "replace")
+    except Exception:
+        return []
+    rows = []
+    for line in text.splitlines():
+        if not line:
+            continue
+        if "\t" in line:
+            ident, preview = line.split("\t", 1)
+        else:
+            parts = line.split(None, 1)
+            ident = parts[0]
+            preview = parts[1] if len(parts) > 1 else ""
+        rows.append((ident.strip(), preview))
+    return rows
+
+
+def preview_kind(preview):
+    m = re.search(r"\[\[ binary data .*?\b(png|jpe?g|webp|gif)\b", preview, re.I)
+    if m:
+        ext = m.group(1).lower()
+        if ext == "jpg":
+            ext = "jpeg"
+        return ("image", f"image/{ext}", ext)
+    if preview.startswith("[[ binary data"):
+        return ("binary", "application/octet-stream", "bin")
+    return ("text", "text/plain;charset=utf-8", "txt")
+
+
+def decode_entry(ident):
+    return run(["cliphist", "decode"], data=str(ident).encode()).stdout
+
+
+def pin_key(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def text_preview(data, fallback=""):
+    try:
+        s = data.decode("utf-8").replace("\r\n", "\n")
+    except UnicodeDecodeError:
+        return fallback
+    s = " ".join(s.split())
+    return s[:160]
+
+
+def cache_image(ident, data, ext):
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", str(ident))
+    path = CACHE_DIR / f"{safe}.{ext}"
+    path.write_bytes(data)
+    return str(path)
+
+
+def list_json():
+    history = parse_list()
+    pins = load_pins()
+    out = []
+    for p in pins:
+        key = str(p.get("key", ""))
+        if not key:
+            continue
+        item = {
+            "id": "",
+            "pinKey": key,
+            "pinned": True,
+            "kind": p.get("kind", "text"),
+            "mime": p.get("mime", "text/plain;charset=utf-8"),
+            "text": p.get("preview", "Pinned item"),
+            "detail": "Pinned"
+        }
+        if item["kind"] == "image":
+            item["imagePath"] = p.get("path", "")
+        out.append(item)
+
+    for ident, preview in history[:120]:
+        kind, mime, ext = preview_kind(preview)
+        item = {
+            "id": ident,
+            "pinKey": "",
+            "pinned": False,
+            "kind": kind,
+            "mime": mime,
+            "text": preview,
+            "detail": ident
+        }
+        if kind == "image":
+            try:
+                item["imagePath"] = cache_image(ident, decode_entry(ident), ext)
+            except Exception:
+                item["imagePath"] = ""
+        out.append(item)
+    json.dump({"ok": True, "entries": out}, sys.stdout)
+
+
+def copy_data(data, mime):
+    args = ["wl-copy"]
+    if mime:
+        args += ["--type", mime]
+    subprocess.run(args, input=data, check=True)
+
+
+def copy_entry(ident):
+    rows = dict(parse_list())
+    kind, mime, _ = preview_kind(rows.get(str(ident), ""))
+    copy_data(decode_entry(ident), mime if kind != "binary" else "")
+
+
+def copy_pin(key):
+    for p in load_pins():
+        if p.get("key") == key:
+            path = Path(p.get("path", ""))
+            copy_data(path.read_bytes(), p.get("mime", ""))
+            return
+    raise SystemExit(1)
+
+
+def pin_entry(ident):
+    rows = dict(parse_list())
+    preview = rows.get(str(ident), "")
+    kind, mime, ext = preview_kind(preview)
+    data = decode_entry(ident)
+    key = pin_key(data)
+    PIN_DIR.mkdir(parents=True, exist_ok=True)
+    data_path = PIN_DIR / f"{key}.{ext}"
+    data_path.write_bytes(data)
+    if kind == "text":
+        preview = text_preview(data, preview)
+    pins = [p for p in load_pins() if p.get("key") != key]
+    pins.insert(0, {
+        "key": key,
+        "kind": kind,
+        "mime": mime,
+        "preview": preview or "Pinned item",
+        "path": str(data_path),
+        "pinned_at": int(time.time())
+    })
+    save_pins(pins)
+
+
+def unpin(key):
+    save_pins([p for p in load_pins() if p.get("key") != key])
+
+
+def delete_entry(ident):
+    run(["cliphist", "delete"], data=str(ident).encode(), check=True)
+
+
+cmd = sys.argv[1] if len(sys.argv) > 1 else "json"
+arg = sys.argv[2] if len(sys.argv) > 2 else ""
+try:
+    if cmd == "json":
+        list_json()
+    elif cmd == "copy":
+        copy_entry(arg)
+    elif cmd == "copy-pin":
+        copy_pin(arg)
+    elif cmd == "pin":
+        pin_entry(arg)
+    elif cmd == "unpin":
+        unpin(arg)
+    elif cmd == "delete":
+        delete_entry(arg)
+except subprocess.CalledProcessError as e:
+    print(json.dumps({"ok": False, "error": str(e)}), file=sys.stderr)
+    raise SystemExit(e.returncode or 1)
+PY
+}
+
+# Open the real Clipboard application.
+#
+# REL-38: the "app" is QML now, because there was no app file in this repo —
+# only a rofi picker and a stale comment claiming /opt/nyxus had one. This
+# launcher resolves the installed shell copy first and the repo copy in a
+# preview checkout second, so the native surface is the default without
+# writing anything under ~/.config.
+cmd_app() {
+  require qs || { cmd_pick; return; }
+  local script_dir qml
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  for qml in \
+    "${NYXUS_QS_DIR:-}/Clipboard.qml" \
+    "${CONFIG_HOME}/quickshell/Clipboard.qml" \
+    "${script_dir}/../quickshell/Clipboard.qml" \
+    "/usr/share/nyxus/shell/Clipboard.qml"; do
+    [[ -n "$qml" && -f "$qml" ]] || continue
+    exec qs -n -d -p "$qml"
+  done
+  cmd_pick
+}
+
+main() {
+  local sub="${1:-app}"
+  # ⚠ `shift` with no positional arguments returns 1, and this script runs
+  # under `set -e`. So EVERY no-argument invocation — which is what the Start
+  # menu tile, the .desktop entry and the keybind all do — died right here,
+  # silently, with status 1, before reaching any sub-command. The default
+  # branch of this dispatcher had never once run. `|| :` is the whole fix.
+  shift || :
+  case "$sub" in
+    app)     cmd_app     "$@" ;;
+    pick)    cmd_pick    "$@" ;;
+    list)    cmd_list    "$@" ;;
+    json)    require cliphist python3 || exit 1; clip_app_py json ;;
+    copy)    require cliphist wl-copy python3 || exit 1; clip_app_py copy "${1:-}" ;;
+    pin)     require cliphist python3 || exit 1; clip_app_py pin "${1:-}" ;;
+    unpin)   require python3 || exit 1; clip_app_py unpin "${1:-}" ;;
+    copy-pin) require wl-copy python3 || exit 1; clip_app_py copy-pin "${1:-}" ;;
+    delete)  require cliphist python3 || exit 1; clip_app_py delete "${1:-}" ;;
+    wipe)    cmd_wipe    "$@" ;;
+    watch)   cmd_watch   "$@" ;;
+    watch-text)
+             cmd_watch_text ;;
+    watch-image)
+             cmd_watch_image ;;
+    store)   cmd_store ;;
+    stop)    cmd_stop    "$@" ;;
+    restart) cmd_restart "$@" ;;
+    status)  cmd_status  "$@" ;;
+    plain)   cmd_plain   "$@" ;;
+    plain-paste|paste-plain)
+             cmd_plain_paste "$@" ;;
+    -h|--help|help)
+      sed -n '2,/^set -euo/p' "$0" | sed 's/^# \{0,1\}//;/^set -euo/d'
+      ;;
+    *)
+      echo "nyxus-clipboard: unknown sub-command: $sub" >&2
+      echo "try: nyxus-clipboard --help" >&2
+      exit 2
+      ;;
+  esac
+}
+
+main "$@"

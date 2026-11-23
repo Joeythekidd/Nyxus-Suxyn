@@ -1,0 +1,43 @@
+[Unit]
+Description=NYXUS Hemera — ask once whether to download virus definitions
+Documentation=man:freshclam(1)
+# The owner ruled on 2026-08-15 (WIP-665): the definition download is
+# PROMPTED. Not bundled into the ISO, not fetched silently in the background.
+# This unit is the ASK, and nothing else — `defs prompt` downloads only if
+# the person clicks "Download now", and writes its answer down so that no
+# later run of this unit ever asks again.
+#
+# A notification with no notification daemon is a no-op, and the desktop's
+# daemon comes up with the graphical session. Same reasoning as
+# nyxus-update-check.service and nyxus-hemera-scan.service.
+After=graphical-session.target
+# Switched off by the person with:
+#   touch ~/.config/nyxus/hemera-defs.disabled
+ConditionPathExists=!%h/.config/nyxus/hemera-defs.disabled
+# No scanner, nothing to fetch signatures FOR. If clamav is ever removed from
+# the image or by the person, this unit stays silent rather than offering a
+# 300 MB download for a program that is not installed.
+ConditionPathExists=/usr/bin/clamscan
+# ⚠ No ConditionACPower here, deliberately — unlike the weekly scan. A
+# question is cheap; refusing to ASK on battery would mean a laptop that is
+# never plugged in is never offered the definitions at all, which is exactly
+# the hollow-capability state this unit exists to end. The person decides
+# whether now is a good time to spend the bandwidth; that is the whole point
+# of prompting.
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nyxus-hemera defs prompt
+# `notify-send -A` implies --wait: the process stays alive until the person
+# answers or dismisses the notice. That is what makes the two buttons work
+# without this script owning a DBus main loop, so systemd must NOT SIGTERM it
+# out from under an unanswered question — and if the download is accepted,
+# this same invocation carries the fetch. nyxus-hemera-scan.service and
+# nyxus-update-check.service both carry the identical clause.
+TimeoutStartSec=infinity
+# The prompt is a question, not work: it must never be the reason a first
+# boot feels slow.
+Nice=10
+IOSchedulingClass=idle
+StandardOutput=null
+StandardError=journal

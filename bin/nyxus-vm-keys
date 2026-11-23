@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Type into a running Nyxus VM through QEMU's QMP socket.
+
+Keys sent this way are injected into the guest's virtual keyboard. They do
+not depend on which window the host has focused, and a guest VT switch
+(ctrl-alt-f2) cannot reach the host's virtual terminals.
+
+    nyxus-vm-keys type 'root'        send a literal string
+    nyxus-vm-keys key ret            send one named key
+    nyxus-vm-keys key ctrl-alt-f2    send a chord
+    nyxus-vm-keys line 'whoami'      send a string then Enter
+"""
+import json
+import os
+import socket
+import sys
+import time
+
+SOCK = os.environ.get(
+    "NYXUS_VM_QMP",
+    os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "nyxus-vm", "qmp.sock"),
+)
+
+# qemu names keys by "qcode", which is not the character it produces.
+NAMED = {
+    " ": "spc", "-": "minus", "=": "equal", "[": "bracket_left",
+    "]": "bracket_right", ";": "semicolon", "'": "apostrophe",
+    "`": "grave_accent", "\\": "backslash", ",": "comma", ".": "dot",
+    "/": "slash", "\t": "tab", "\n": "ret",
+}
+# Characters that need shift, mapped to the unshifted key that makes them.
+SHIFTED = {
+    "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7",
+    "*": "8", "(": "9", ")": "0", "_": "minus", "+": "equal",
+    "{": "bracket_left", "}": "bracket_right", ":": "semicolon",
+    '"': "apostrophe", "~": "grave_accent", "|": "backslash",
+    "<": "comma", ">": "dot", "?": "slash",
+}
+
+
+def qcodes(ch):
+    """Return the list of qcodes that together produce one character."""
+    if ch.isalpha() and ch.isupper():
+        return ["shift", ch.lower()]
+    if ch in SHIFTED:
+        return ["shift", SHIFTED[ch]]
+    if ch in NAMED:
+        return [NAMED[ch]]
+    if ch.isalnum():
+        return [ch]
+    raise SystemExit("nyxus-vm-keys: no qcode for %r" % ch)
+
+
+class QMP:
+    def __init__(self, path):
+        if not os.path.exists(path):
+            raise SystemExit(
+                "nyxus-vm-keys: no QMP socket at %s — is the VM running?" % path
+            )
+        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.s.settimeout(10)
+        self.s.connect(path)
+        self.f = self.s.makefile("rw", encoding="utf-8", newline="\n")
+        self.f.readline()  # greeting
+        self.cmd("qmp_capabilities")
+
+    def cmd(self, name, args=None):
+        msg = {"execute": name}
+        if args:
+            msg["arguments"] = args
+        self.f.write(json.dumps(msg) + "\n")
+        self.f.flush()
+        while True:
+            line = self.f.readline()
+            if not line:
+                raise SystemExit("nyxus-vm-keys: QMP closed the connection")
+            reply = json.loads(line)
+            if "event" in reply:
+                continue  # asynchronous notice, not our answer
+            if "error" in reply:
+                raise SystemExit("nyxus-vm-keys: %s" % reply["error"]["desc"])
+            return reply
+
+    def send(self, codes):
+        # QMP spells this "hold-time"; a Python keyword argument cannot
+        # contain a dash, so the arguments are built as a dict.
+        self.cmd(
+            "send-key",
+            {
+                "keys": [{"type": "qcode", "data": c} for c in codes],
+                "hold-time": 60,
+            },
+        )
+
+
+def main():
+    if len(sys.argv) < 3:
+        raise SystemExit(__doc__)
+    action, payload = sys.argv[1], sys.argv[2]
+    q = QMP(SOCK)
+
+    if action == "key":
+        q.send(payload.split("-"))
+    elif action in ("type", "line"):
+        for ch in payload:
+            q.send(qcodes(ch))
+            time.sleep(0.05)  # a guest tty drops keys sent faster than this
+        if action == "line":
+            q.send(["ret"])
+    else:
+        raise SystemExit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

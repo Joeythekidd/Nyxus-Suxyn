@@ -1,0 +1,10 @@
+[Unit]
+Description=Nyxus Files as xdg-desktop-portal FileChooser
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/nyxus-portal-filechooser
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Welcome-note launcher RETIRED (WIP-36). Stamp marker and exit.
+set -euo pipefail
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+MARKER="${CONFIG_HOME}/nyxus/welcome-note.done"
+mkdir -p "$(dirname "$MARKER")"
+echo retired >"$MARKER"
+exit 0

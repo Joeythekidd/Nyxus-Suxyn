@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!--
+  NYXUS Security Center polkit policy   rev 2026-05-13 r1
+
+  SUPERSEDED, AND KEPT ON PURPOSE. 2026-09-17 audit.
+
+  This file authorizes /usr/local/libexec/nyxus-security-helper, which is a
+  Nyxus-Core path. Suxyn does not have that helper and does not want it: the
+  Security Center was rewritten around bin/nyxus-secure, and both QML pages
+  that drive it (SetPageSecurity.qml and SetPageFirewall.qml) spawn
+  `nyxus-secure` and nothing else. nyxus-secure does not mention the helper
+  anywhere. The feature was rebuilt, not lost.
+
+  polkit matches an exec.path action by the PATH, so an action whose path
+  does not exist simply never matches. This action is therefore inert: it
+  grants nothing, because there is no binary at the end of it. It is left
+  here rather than deleted so the record stays intact and so the next reader
+  does not go hunting for a missing helper the way this audit did.
+
+  The LIVE authorization for the same feature is com.nyxus.settings.secure
+  in com.nyxus.settings.policy, annotated to /usr/local/bin/nyxus-secure,
+  which does exist and is staged.
+
+  Do not "fix" this by importing Core's helper. Doing that would add 311
+  lines of root-privileged shell that nothing in this build calls, which is
+  attack surface bought for no feature.
+
+  The helper itself enforces strict subcommand whitelisting and argument
+  validation; this policy controls the auth UX (require admin password,
+  cache for 5 minutes per session).
+
+  Installed at /usr/share/polkit-1/actions/com.nyxus.security.policy.
+-->
+<policyconfig>
+  <vendor>Nyxus Suxyn</vendor>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
+  <icon_name>security-high</icon_name>
+
+  <action id="com.nyxus.security.helper">
+    <description>NYXUS Security Center privileged action</description>
+    <message>NYXUS Security needs administrator access to apply this change.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-security-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

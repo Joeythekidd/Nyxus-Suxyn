@@ -1,0 +1,10 @@
+Generic desktop entries for the Nyxus apps. build-iso.sh installs them to
+/usr/share/applications on the image, and profile/airootfs/etc/xdg/mimeapps.list
+makes them the defaults (folders open Files, text opens Notes, PDFs open
+Reader, pictures open Viewer, music opens Media).
+
+Exec lines are bare command names resolved on PATH (/usr/local/bin on the
+image). Never an absolute home path: the owner's own copies in
+~/.local/share/applications use /home/<user>/.local/bin and still win for
+that user, because ~/.local/share comes first in XDG_DATA_DIRS lookup.
+Personal apps (Helm, cards, studio tools, games) do not belong here.

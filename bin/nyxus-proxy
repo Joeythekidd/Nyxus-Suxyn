@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# NYXUS Settings ▸ Network proxy backend.
+set -euo pipefail
+
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+ENV_DIR="${CONFIG_HOME}/environment.d"
+ENV_FILE="${ENV_DIR}/90-nyxus-proxy.conf"
+VARS=(http_proxy https_proxy all_proxy no_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY)
+
+json_escape() {
+  python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))'
+}
+
+die_json() {
+  local msg="$1"
+  printf '{"ok": false, "note": %s}\n' "$(printf '%s' "$msg" | json_escape)"
+  exit 1
+}
+
+gget() {
+  command -v gsettings >/dev/null 2>&1 || return 1
+  gsettings get "$@" 2>/dev/null | sed "s/^'//;s/'$//"
+}
+
+ignore_array() {
+  python3 - "$1" <<'PY'
+import sys
+items = [x.strip() for x in (sys.argv[1] or "").split(",") if x.strip()]
+if not items:
+    items = ["localhost", "127.0.0.1", "::1"]
+print("[" + ", ".join(repr(x) for x in items) + "]")
+PY
+}
+
+env_uri() {
+  local host="$1" port="$2"
+  [[ -n "$host" && -n "$port" ]] || { printf ''; return; }
+  printf 'http://%s:%s/' "$host" "$port"
+}
+
+status_json() {
+  local mode http_host http_port https_host https_port ignore
+  mode="$(gget org.gnome.system.proxy mode || printf none)"
+  http_host="$(gget org.gnome.system.proxy.http host || true)"
+  http_port="$(gget org.gnome.system.proxy.http port || true)"
+  https_host="$(gget org.gnome.system.proxy.https host || true)"
+  https_port="$(gget org.gnome.system.proxy.https port || true)"
+  ignore="$(gget org.gnome.system.proxy ignore-hosts || true)"
+  python3 - "$mode" "$http_host" "$http_port" "$https_host" "$https_port" "$ignore" "$ENV_FILE" <<'PY'
+import ast, json, pathlib, sys
+mode, hh, hp, sh, sp, ignore, env_file = sys.argv[1:]
+try:
+    parsed = ast.literal_eval(ignore)
+    if isinstance(parsed, list):
+        ignore = ",".join(str(x) for x in parsed)
+except Exception:
+    pass
+print(json.dumps({
+    "ok": True,
+    "mode": mode or "none",
+    "httpHost": hh,
+    "httpPort": hp if hp not in ("uint32 0", "0") else "",
+    "httpsHost": sh,
+    "httpsPort": sp if sp not in ("uint32 0", "0") else "",
+    "ignoreHosts": ignore,
+    "envFile": env_file,
+    "envFileExists": pathlib.Path(env_file).is_file(),
+    "gsettings": bool(mode),
+}, indent=2, sort_keys=True))
+PY
+}
+
+valid_port() {
+  [[ "$1" =~ ^[0-9]+$ ]] && (( 10#$1 > 0 && 10#$1 <= 65535 ))
+}
+
+write_env() {
+  local http="$1" https="$2" no_proxy="$3"
+  mkdir -p "$ENV_DIR"
+  cat >"$ENV_FILE" <<EOF
+# Written by NYXUS Settings ▸ Network. Read by systemd --user on next login.
+http_proxy=${http}
+HTTP_PROXY=${http}
+https_proxy=${https}
+HTTPS_PROXY=${https}
+all_proxy=${http}
+ALL_PROXY=${http}
+no_proxy=${no_proxy}
+NO_PROXY=${no_proxy}
+EOF
+}
+
+import_now() {
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user import-environment "${VARS[@]}" >/dev/null 2>&1 || true
+  fi
+  if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd "${VARS[@]}" >/dev/null 2>&1 || true
+  fi
+  if command -v hyprctl >/dev/null 2>&1; then
+    for v in "${VARS[@]}"; do
+      hyprctl keyword env "${v},${!v:-}" >/dev/null 2>&1 || true
+    done
+  fi
+}
+
+unset_now() {
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user unset-environment "${VARS[@]}" >/dev/null 2>&1 || true
+  fi
+  if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    local empty=() v
+    for v in "${VARS[@]}"; do empty+=("${v}="); done
+    dbus-update-activation-environment --systemd "${empty[@]}" >/dev/null 2>&1 || true
+  fi
+  if command -v hyprctl >/dev/null 2>&1; then
+    local v
+    for v in "${VARS[@]}"; do
+      hyprctl keyword env "${v}," >/dev/null 2>&1 || true
+    done
+  fi
+}
+
+apply_proxy() {
+  local mode="none" http_host="" http_port="" https_host="" https_port="" ignore="localhost,127.0.0.1,::1" dry=0
+  while (($#)); do
+    case "$1" in
+      --mode) mode="${2:-}"; shift 2 ;;
+      --http-host) http_host="${2:-}"; shift 2 ;;
+      --http-port) http_port="${2:-}"; shift 2 ;;
+      --https-host) https_host="${2:-}"; shift 2 ;;
+      --https-port) https_port="${2:-}"; shift 2 ;;
+      --ignore) ignore="${2:-}"; shift 2 ;;
+      --dry-run) dry=1; shift ;;
+      *) die_json "unknown option: $1" ;;
+    esac
+  done
+  [[ "$mode" == "none" || "$mode" == "manual" ]] || die_json "mode must be none or manual"
+  if [[ "$mode" == "manual" ]]; then
+    [[ -n "$http_host" ]] || die_json "HTTP proxy host is required"
+    valid_port "$http_port" || die_json "HTTP proxy port must be 1-65535"
+    [[ -n "$https_host" ]] || https_host="$http_host"
+    [[ -n "$https_port" ]] || https_port="$http_port"
+    valid_port "$https_port" || die_json "HTTPS proxy port must be 1-65535"
+  fi
+
+  local http https
+  http="$(env_uri "$http_host" "$http_port")"
+  https="$(env_uri "$https_host" "$https_port")"
+  if ((dry)); then
+    python3 - "$mode" "$http" "$https" "$ignore" "$ENV_FILE" <<'PY'
+import json, sys
+mode, http, https, ignore, env_file = sys.argv[1:]
+print(json.dumps({
+    "ok": True, "dryRun": True, "mode": mode, "http_proxy": http,
+    "https_proxy": https, "no_proxy": ignore, "envFile": env_file,
+    "note": "Command generation only; no settings written",
+}, indent=2, sort_keys=True))
+PY
+    return
+  fi
+
+  if [[ "$mode" == "none" ]]; then
+    rm -f "$ENV_FILE"
+    if command -v gsettings >/dev/null 2>&1; then
+      gsettings set org.gnome.system.proxy mode 'none' >/dev/null 2>&1 || true
+    fi
+    unset_now
+    printf '{"ok": true, "note": "Proxy disabled"}\n'
+    return
+  fi
+
+  write_env "$http" "$https" "$ignore"
+  export http_proxy="$http" HTTP_PROXY="$http"
+  export https_proxy="$https" HTTPS_PROXY="$https"
+  export all_proxy="$http" ALL_PROXY="$http"
+  export no_proxy="$ignore" NO_PROXY="$ignore"
+  if command -v gsettings >/dev/null 2>&1; then
+    gsettings set org.gnome.system.proxy mode 'manual' >/dev/null 2>&1 || true
+    gsettings set org.gnome.system.proxy.http host "$http_host" >/dev/null 2>&1 || true
+    gsettings set org.gnome.system.proxy.http port "$http_port" >/dev/null 2>&1 || true
+    gsettings set org.gnome.system.proxy.https host "$https_host" >/dev/null 2>&1 || true
+    gsettings set org.gnome.system.proxy.https port "$https_port" >/dev/null 2>&1 || true
+    gsettings set org.gnome.system.proxy ignore-hosts "$(ignore_array "$ignore")" >/dev/null 2>&1 || true
+  fi
+  import_now
+  printf '{"ok": true, "note": "Proxy saved and exported for new apps"}\n'
+}
+
+case "${1:-status}" in
+  status|--json) status_json ;;
+  apply) shift; apply_proxy "$@" ;;
+  *) die_json "usage: nyxus-proxy status|apply" ;;
+esac

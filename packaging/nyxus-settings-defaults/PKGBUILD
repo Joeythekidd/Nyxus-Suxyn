@@ -1,0 +1,57 @@
+# Nyxus OS — default settings for new accounts, user units, presets, polkit rules.
+# Built by tools/nyxus-release (see packaging/common.sh). Do not bump by hand.
+#
+# Paths match what iso-builder/build-iso.sh stages, so an ISO install can be
+# adopted by this package without leaving a second, shadowing copy:
+#   /etc/skel/.config/nyxus/*            new-account defaults      (backup=)
+#   /etc/systemd/user/nyxus-*            generic user units + drop-ins
+#   /etc/systemd/user-preset/80-nyxus.preset                       (backup=)
+#   /etc/polkit-1/rules.d/50-nyxus-udisks.rules                     (backup=)
+# Units are vendor files and are replaced on upgrade (local changes belong in
+# drop-ins). skel only seeds NEW accounts; nothing under /home is touched.
+# nyxus-settings-defaults.install applies the preset with
+# `systemctl --global preset` once per unit (new units on upgrade only), so a
+# unit an admin disabled globally stays disabled.
+source "${startdir}/common.sh"
+
+pkgname=nyxus-settings-defaults
+pkgver=0
+pkgrel=1
+pkgdesc='Nyxus OS defaults: skel settings, user units, systemd presets, polkit rules'
+arch=(any)
+url='https://nyxus.invalid/'
+license=(MIT)
+depends=(systemd polkit nyxus-tools)
+install=nyxus-settings-defaults.install
+changelog=nyxus-settings-defaults.changelog
+source=(nyxus-src.tar)
+sha256sums=(SKIP)
+options=(!strip !debug)
+# backup= is filled in by tools/nyxus-release from the files in skel/nyxus,
+# because the list follows the repo. The fixed entries:
+backup=(etc/systemd/user-preset/80-nyxus.preset
+        etc/polkit-1/rules.d/50-nyxus-udisks.rules)
+#NYXUS_SKEL_BACKUP#
+
+package() {
+  cd "${srcdir}/nyxus"
+  nyxus_copy_tree skel/nyxus "${pkgdir}/etc/skel/.config/nyxus"
+  # skel files are data, never executable.
+  find "${pkgdir}/etc/skel" -type f -exec chmod 644 {} +
+  nyxus_copy_tree systemd/user "${pkgdir}/etc/systemd/user"
+  find "${pkgdir}/etc/systemd/user" -type f -exec chmod 644 {} +
+  # Masks are symlinks to /dev/null (swaync.service: Quickshell owns the
+  # notification name), which nyxus_copy_tree skips. Ship them as links,
+  # the same as build-iso.sh's rsync -a does.
+  local _l
+  while IFS= read -r -d '' _l; do
+    _l="${_l#./}"
+    install -d "${pkgdir}/etc/systemd/user/$(dirname -- "${_l}")"
+    ln -sfn -- "$(readlink -- "systemd/user/${_l}")" "${pkgdir}/etc/systemd/user/${_l}"
+  done < <(cd systemd/user && find . -type l -print0)
+  install -Dm644 systemd/user-preset/80-nyxus.preset \
+    "${pkgdir}/etc/systemd/user-preset/80-nyxus.preset"
+  install -d -m750 "${pkgdir}/etc/polkit-1/rules.d"
+  install -m644 polkit/rules.d/*.rules "${pkgdir}/etc/polkit-1/rules.d/"
+  nyxus_license
+}

@@ -1,0 +1,150 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   NYXUS · wlogout · GALAXY · rev 2026-07-07
+   Palette: teal #0aa2d6 · azure #064f95 · indigo #1e03ad · violet #521e72 ·
+   plum #ae206c · gold #9b621b (sparks only) · red #ff2d55 (destructive)
+   Deep-void frosted glass with sweep rims. Matches the Quickshell power
+   menu, rofi power.rasi, and the Hyprland emission border loop.
+   NOTE: wlogout's GTK CSS parser does NOT follow @import — all colors
+   are inlined below. Keep in lockstep with theme/accent.json.
+   © 2026 Joseph A. Sierengowski · NYX-J5W-2026-SIERENGOWSKI-LOCKED
+   ════════════════════════════════════════════════════════════════════════════ */
+
+* {
+    font-family: 'JetBrains Mono Nerd Font', monospace;
+    font-size:   15px;
+    font-weight: 700 ;
+    letter-spacing: 0.18em;
+}
+
+/* ── CANVAS · frosted glass over the theme hero wall ───────────── */
+window {
+    background-color: rgba(2, 5, 6, 0.72) ;
+    background-image: url("/usr/share/backgrounds/nyxus/suxyn-starlight-galaxy.png");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    color: #edf1ff                          ;
+}
+
+/* ── BUTTON BASE · galaxy glass tile ──────────────────────────────── */
+/* Each tile is a small pane of NYXUS GLASS (2026-08-05, WIP-57). It was a
+ * flat fill with a 1 px rim and an inset white hairline standing in for a
+ * highlight; the hairline is a decoration, the Crown and the Lip are the pane
+ * seen edge-on, and only the second one gives a tile thickness. Same four
+ * cues, same pixel sizes, as the bar and every app window — a 20 px radius
+ * clips them at the corners, which is correct: it is one slab, cut round.
+ *
+ * background-image was `none`, and no per-button rule in this file sets an
+ * icon, so nothing is being displaced here. If icons are ever added they must
+ * be APPENDED to these lists rather than replacing the property. */
+button {
+    /* ── 0 · THE OPAQUE FLOOR · Theme.elevated (TRK-3372) ──────────────── *
+     * Was rgba(4, 11, 14, 0.88): a flat near-opaque fill, which is neither
+     * a token nor a floor. */
+    background-color: #071318;
+    background-image:
+        /* ── 3 · THE GLASS EDGE · crown, lip, sheen, glaze, bleed ──────── *
+         * The crown was the five-stop galaxy sweep at 0.44; `pane.frag:116`
+         * draws it as plain light. The bleed was absent entirely. */
+        linear-gradient(to bottom,
+            rgba(209, 224, 255, 0.38),
+            rgba(209, 224, 255, 0.38)),
+        linear-gradient(to bottom,
+            rgba(  3,  10,  12, 0.52),
+            rgba(  3,  10,  12, 0.00)),
+        linear-gradient(to bottom,
+            rgba(237, 241, 255, 0.055),
+            rgba(237, 241, 255, 0.000)),
+        linear-gradient(to bottom,
+            rgba(153, 219, 235, 0.050)   0%,
+            rgba( 76, 140, 153, 0.012)  30%,
+            rgba(  3,  12,  14, 0.130) 100%),
+        radial-gradient(ellipse 62% 48% at 17% 11%,
+            rgba(174,  32, 108, 0.100)   0%,
+            rgba(174,  32, 108, 0.000)  70%),
+        radial-gradient(ellipse 44% 58% at 83% 74%,
+            rgba( 10, 162, 214, 0.070)   0%,
+            rgba( 10, 162, 214, 0.000)  72%),
+        radial-gradient(ellipse 72% 38% at 52% 97%,
+            rgba(137,  25,  85, 0.085)   0%,
+            rgba(137,  25,  85, 0.000)  68%),
+        /* ── 2 · THE GROUND RAMP, then 1 · THE PAINT — both were missing ── */
+        linear-gradient(to bottom,
+            rgba(  2,   4,   5, 0.84)   0%,
+            rgba(  1,   3,   4, 0.89)  50%,
+            rgba(  1,   2,   4, 0.93) 100%),
+        linear-gradient(to bottom,
+            rgba(  3,   7,   9, 0.34),
+            rgba(  3,   7,   9, 0.34));
+    background-repeat: no-repeat;
+    background-position: 0 0, 0 1px, 0 4px, 0 0,
+                         0 0, 0 0, 0 0,
+                         0 0, 0 0;
+    background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
+                     100% 100%, 100% 100%, 100% 100%,
+                     100% 100%, 100% 100%;
+
+    /* ── 4 · THE SEAM · glacier[4], and the glow in its own hue ────────── *
+     * Was azure rgba(6, 79, 149, 0.35), and the box-shadow carried an
+     * `inset 0 1px 0 rgba(255, 255, 255, 0.06)` — white at low alpha over a
+     * dark ground, which is the grey HORIZON sec.3.5 bans outright. The
+     * crown above is the highlight that hairline was standing in for. */
+    border-style:  solid                              ;
+    border-width:  1px                                ;
+    border-color:  rgba(79, 127, 166, 0.55)         ;
+    border-radius: 20px                               ;
+
+    color:        #c9d0e8                             ;
+    box-shadow:   0 8px 28px rgba(2, 5, 6, 0.55),
+                  0 0 20px rgba(79, 127, 166, 0.14);
+    outline:      none                                ;
+
+    margin:       36px;
+    transition:     all 200ms ease;
+}
+
+/* Hover is LIGHT, never a second body (`shell/Pane.qml` §4.4). TRK-3372:
+ * this set `background-color: rgba(7, 18, 22, 0.92)`, a TRANSLUCENT flat,
+ * which replaced layer 0 with something that is neither opaque nor a token —
+ * so hovering a tile put the wallpaper back through it. The floor from
+ * `button` stands now and only the light moves. The
+ * `inset 0 1px 0 rgba(255, 255, 255, 0.14)` is gone with it: white at low
+ * alpha over a dark ground is the grey HORIZON §3.5 bans, and the crown is
+ * the highlight it was standing in for. */
+button:focus,
+button:active,
+button:hover {
+    border-color:     rgba(255, 45, 85, 0.60);
+    color:            #ffffff                 ;
+    box-shadow:       0 12px 36px rgba(0, 0, 0, 0.60),
+                      0 0 26px rgba(255, 45, 85, 0.35),
+                      0 0 34px rgba(82, 30, 114, 0.25);
+    outline:          none                    ;
+}
+
+/* ── SOFT ACTIONS · lock / logout / suspend / hibernate ──────────── */
+#lock:hover,     button#lock:hover,     .lock:hover,     button.lock:hover,
+#suspend:hover,  button#suspend:hover,  .suspend:hover,  button.suspend:hover,
+#hibernate:hover,button#hibernate:hover,.hibernate:hover,button.hibernate:hover,
+#logout:hover,   button#logout:hover,   .logout:hover,   button.logout:hover {
+    border-color: rgba(255, 45, 85, 0.60);
+    color:        #ff2d55                 ;
+}
+
+/* ── DESTRUCTIVE · reboot / shutdown read as danger ──────────────── */
+/* Danger is the EDGE and the LABEL, never a field — the same ruling the
+ * Quickshell power menu carries ("Danger is gold on the label, never a
+ * field"). TRK-3372: this tinted the BODY, rgba(24, 9, 16, 0.88), which is
+ * both a second material and a translucent replacement for layer 0. */
+#reboot, button#reboot, .reboot, button.reboot,
+#shutdown, button#shutdown, .shutdown, button.shutdown {
+    border-color: rgba(255, 84, 112, 0.35) ;
+}
+
+#reboot:hover,   button#reboot:hover,   .reboot:hover,   button.reboot:hover,
+#shutdown:hover, button#shutdown:hover, .shutdown:hover, button.shutdown:hover {
+    border-color:     rgba(255, 84, 112, 0.85);
+    color:            #ff5c7a                 ;
+    box-shadow:       0 12px 36px rgba(0, 0, 0, 0.60),
+                      0 0 34px rgba(255, 84, 112, 0.45);
+}

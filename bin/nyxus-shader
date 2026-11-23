@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# ════════════════════════════════════════════════════════════════════
+# nyxus-shader <ember|night|vignette|crt|noir|off|next|status|colorblind>
+#                                    ·   rev 2026-07-11 r2 (Comet-Fire)
+#
+# NYXUS Filters — full-screen GLSL post-processing via Hyprland's
+# decoration:screen_shader. Pure compositor: no daemon, no plugin,
+# nothing to break on update.
+#
+#   ember     comet-fire: warm vibrance + gentle highlight glow
+#   night     warm 3800K color temperature
+#   vignette  cinematic edge falloff
+#   crt       scanlines + chromatic aberration (emulation workspace)
+#   noir      GALAXY: blue-steel grayscale, lifted contrast
+#   colorblind <mode> <severity>
+#             protanopia / deuteranopia / tritanopia correction, severity 0..1
+#   off       back to clean output
+#   next      cycle off → ember → night → vignette → crt → noir → off
+#   status    print the active filter
+#
+# State persists in ~/.config/nyxus/shader.state and is reapplied at
+# session start by nyxus-signature.conf.
+#
+# Bound: Super+O = next · Super+Shift+O = off
+# © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
+# ════════════════════════════════════════════════════════════════════
+set -u
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export PATH="${HOME}/.local/bin:${PATH}"
+
+SHADER_DIR="${CONFIG_HOME}/hypr/shaders"
+STATE="${CONFIG_HOME}/nyxus/shader.state"
+CB_SHADER="${SHADER_DIR}/nyxus-colour-vision.glsl"
+CYCLE=(off ember night vignette crt noir)
+
+current() { cat "${STATE}" 2>/dev/null || echo off; }
+
+usage() {
+  echo "usage: nyxus-shader <ember|night|vignette|crt|noir|off|next|status|restore|colorblind MODE SEVERITY|generate-colorblind MODE SEVERITY>" >&2
+}
+
+state_dir() { dirname "${STATE}"; }
+
+normalise_severity() {
+  awk -v v="${1:-1}" 'BEGIN {
+    if (v !~ /^[-+]?[0-9]*\.?[0-9]+$/) v = 1;
+    if (v < 0) v = 0;
+    if (v > 1) v = 1;
+    printf "%.2f", v;
+  }'
+}
+
+matrix_for() {
+  case "$1" in
+    # Fidaner/Lin/Ozguven LMS daltonization correction matrices, as shipped
+    # by the open `daltonize` implementations, are used here as a compositor
+    # pre-compensation pass. The user's severity blends identity -> matrix so
+    # partial colour blindness is not over-corrected.
+    protanopia)
+      printf '%s\n' \
+        '0.0 1.05118294 -0.05116099' \
+        '0.0 1.0 0.0' \
+        '0.0 0.0 1.0'
+      ;;
+    deuteranopia)
+      printf '%s\n' \
+        '1.0 0.0 0.0' \
+        '0.9513092 0.0 0.04866992' \
+        '0.0 0.0 1.0'
+      ;;
+    tritanopia)
+      printf '%s\n' \
+        '1.0 0.0 0.0' \
+        '0.0 1.0 0.0' \
+        '-0.86744736 1.86727089 0.0'
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+write_colorblind() {
+  local mode="$1" severity="$2" rows r0 r1 r2
+  rows="$(matrix_for "${mode}")" || {
+    echo "nyxus-shader: unknown colour-vision mode '${mode}'" >&2
+    exit 2
+  }
+  r0="$(printf '%s\n' "${rows}" | sed -n '1p')"
+  r1="$(printf '%s\n' "${rows}" | sed -n '2p')"
+  r2="$(printf '%s\n' "${rows}" | sed -n '3p')"
+  # shellcheck disable=SC2086
+  set -- ${r0} ${r1} ${r2}
+  mkdir -p "${SHADER_DIR}"
+  cat > "${CB_SHADER}" <<EOF
+// Nyxus Suxyn — colour-vision correction shader.
+// Source: Fidaner/Lin/Ozguven daltonization correction matrices (as used by
+// the open daltonize implementations). Severity ${severity} blends clean
+// output toward the selected correction matrix for partial colour blindness.
+precision mediump float;
+varying vec2 v_texcoord;
+uniform sampler2D tex;
+
+const float severity = ${severity};
+const mat3 correction = mat3(
+    ${1}, ${4}, ${7},
+    ${2}, ${5}, ${8},
+    ${3}, ${6}, ${9}
+);
+
+void main() {
+    vec4 px = texture2D(tex, v_texcoord);
+    vec3 corrected = clamp(correction * px.rgb, 0.0, 1.0);
+    gl_FragColor = vec4(mix(px.rgb, corrected, severity), px.a);
+}
+EOF
+  echo "${CB_SHADER}"
+}
+
+apply_path() {
+  local state="$1" path="$2" label="$3"
+  hyprctl keyword decoration:screen_shader "${path}" >/dev/null
+  mkdir -p "$(state_dir)"
+  echo "${state}" > "${STATE}"
+  notify-send -u low -t 2000 "◤ NYXUS ◥ FILTER" "${label}" 2>/dev/null
+  echo "filter: ${state}"
+}
+
+apply_colorblind() {
+  local mode="${1:-off}" severity path pct
+  severity="$(normalise_severity "${2:-1}")"
+  if [[ "${mode}" == "off" || "${severity}" == "0.00" ]]; then
+    apply off
+    return
+  fi
+  path="$(write_colorblind "${mode}" "${severity}")"
+  pct="$(awk -v s="${severity}" 'BEGIN { printf "%d", s * 100 + 0.5 }')"
+  apply_path "colorblind:${mode}:${severity}" "${path}" "colour vision: ${mode} ${pct}%"
+}
+
+apply() {
+  local name="$1"
+  if [[ "${name}" == "off" ]]; then
+    hyprctl keyword decoration:screen_shader "[[EMPTY]]" >/dev/null
+  else
+    [[ -r "${SHADER_DIR}/${name}.glsl" ]] || {
+      echo "nyxus-shader: no shader '${name}'" >&2; exit 1; }
+    hyprctl keyword decoration:screen_shader "${SHADER_DIR}/${name}.glsl" >/dev/null
+  fi
+  mkdir -p "$(state_dir)"
+  echo "${name}" > "${STATE}"
+  notify-send -u low -t 2000 "◤ NYXUS ◥ FILTER" \
+    "$([[ ${name} == off ]] && echo 'filters off' || echo "${name^^} engaged")" 2>/dev/null
+  echo "filter: ${name}"
+}
+
+case "${1:-status}" in
+  status) current ;;
+  restore)
+    # NIGHT is a transient comfort toggle (Hub "Night" tile / quick-settings
+    # night-light), NOT a persistent look. Restoring it at session start gave
+    # every login an orange/yellow haze (rev 2026-07-15 regression). Logins
+    # always start clean; artistic filters (ember/vignette/crt/noir) still
+    # persist by design.
+    saved="$(current)"
+    if [[ "${saved}" == "night" ]]; then
+      echo "off" > "${STATE}"
+      saved="off"
+    fi
+    if [[ "${saved}" == colorblind:* ]]; then
+      IFS=: read -r _ mode severity <<< "${saved}"
+      apply_colorblind "${mode}" "${severity}"
+    else
+      apply "${saved}"
+    fi
+    ;;
+  generate-colorblind)
+    mode="${2:-off}"
+    severity="$(normalise_severity "${3:-1}")"
+    [[ "${mode}" == "off" ]] && { echo "[[EMPTY]]"; exit 0; }
+    write_colorblind "${mode}" "${severity}" >/dev/null
+    echo "${CB_SHADER}"
+    ;;
+  colorblind)
+    apply_colorblind "${2:-off}" "${3:-1}"
+    ;;
+  protanopia|deuteranopia|tritanopia) apply_colorblind "$1" "${2:-1}" ;;
+  next)
+    cur="$(current)"; idx=0
+    for i in "${!CYCLE[@]}"; do [[ "${CYCLE[$i]}" == "${cur}" ]] && idx=$i; done
+    apply "${CYCLE[$(( (idx + 1) % ${#CYCLE[@]} ))]}"
+    ;;
+  ember|night|vignette|crt|noir|off) apply "$1" ;;
+  *) usage; exit 2 ;;
+esac

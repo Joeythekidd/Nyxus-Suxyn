@@ -1,0 +1,369 @@
+/* NYXUS · swaync · GALAXY
+ *
+ * ── B2-c 2026-08-17 · CLASSIFICATION FIRST, THEN THE THREE FIXES ────────────
+ *
+ * WHAT THIS SURFACE IS. A notification is FLOATING CHROME, not a control — no
+ * states, nothing to operate, nothing that must be identified to be used. So
+ * `.control-center` and `.notification` frames are SEAMS
+ * (`_tokens.edges.seams`), which WCAG 1.4.11 EXEMPTS; their 1.3:1 is CORRECT
+ * and is not to be lifted. The URGENCY BAR is the exception and it is the whole
+ * point of the surface: it is the visual information that identifies which kind
+ * of notification this is, so it takes the 3:1 component floor with no
+ * exemption. The scrollbar SLIDER is a control you drag — also 3:1, no
+ * exemption. Those two, and only those two, are held to a floor here.
+ *
+ * THE BED, said out loud because a ratio without its ground is not a
+ * measurement: this card is `rgba(2,5,6,0.97)` — 97% opaque — so its bed is the
+ * void whatever is behind it. Measured L 0.00130 over the darkest and L 0.00319
+ * over the BRIGHTEST 110x380 region of any of the 23 shipped wallpapers. That
+ * 2.5x spread in the ground moves every ratio below by under 4%, which is why
+ * this surface can be held to a fixed number at all. (`shell/Toasts.qml`, the
+ * translucent Quickshell toast, cannot — see its own note.)
+ *
+ *  1. THE SCROLLBAR SLIDER WAS `#891955`. That is `_tokens.accent-hairline`,
+ *     the rung accent.json DEMOTED to "1px dividers only, NEVER a fill", and it
+ *     was the background of a draggable control. It is also the worst possible
+ *     choice on the merits: bisected against this bed, #891955 REACHES 3:1 AT
+ *     NO ALPHA AND ON NO GROUND — 2.28:1 solid, and compositing it over
+ *     anything only lowers that. Now the same ladder `theme/regreet.css`
+ *     already landed for the identical role under WIP-820, value for value,
+ *     because this file's own comment asks for exactly that:
+ *         rest   #891955 2.28:1  ->  #d765a2 6.12:1
+ *         hover  #ae206c 3.15:1  ->  #ffb3d9 12.40:1
+ *         drag   #d765a2 6.12:1  ->  #0aa2d6 6.98:1
+ *     `#ae206c` had to go from `:hover` for the reason the owner already ruled
+ *     on the greeter: it measures 2.86-3.04:1 on a glass-over-art bed and NO
+ *     FILL ALPHA RESCUES IT (bisected: it needs alpha >= 0.976 — effectively
+ *     opaque — to hold 3:1 over a bright ground).
+ *
+ *  2. FOUR NEAR-WHITE BORDER DECLARATIONS. `rgba(237,241,255,0.22)` is banned
+ *     outright by `_tokens.edges._deleted_vocabulary` — near-white at low alpha
+ *     over a dark ground IS a grey and HORIZON section 3.5 bans a neutral dark.
+ *     The uniform substitution that ruling defines is applied, ALPHA PRESERVED:
+ *     237,241,255 -> 10,162,214. Saturation 0.07 -> 0.95; the ratio is
+ *     unchanged at 1.31:1 because only the hue moved, and teal at 0.22 IS the
+ *     published `seams.idle` rung (1.32:1).
+ *     ⚠ THE PUBLISHED COUNT OF THESE IS WRONG, and this is the correction worth
+ *     keeping: `_deleted_vocabulary._counts_2026_08_17` reports 76 achromatic
+ *     edges replaced and "Count after: 0". It counted gtk-3.0/gtk.css,
+ *     gtk-4.0/gtk.css and nyxus_chrome.py ONLY. This file had four and
+ *     `nyxus-dunstrc` had three; none were in the census, so the "0" was true
+ *     of three sheets and not of the build.
+ *
+ *  3. THE URGENCY BAR WAS NOT KEYED TO URGENCY. `low` was `#071318` — the
+ *     `elevated` SURFACE token used as an accent, measuring 1.09:1, i.e. an
+ *     invisible bar — and `normal` was near-white, which is not a hue and
+ *     carries no role. Section 4.12 wants the bar keyed to urgency; section 1.2
+ *     requires one colour per role. So the non-critical tiers take the PRIMARY
+ *     INTERACTIVE cyan and the step between them is WIDTH, not a fourth colour
+ *     (`_tokens.edges.hover_is_a_delta`: a delta on the ladder, never a new
+ *     rung), and critical keeps DESTRUCTIVE red at section 4.12's stated 4px:
+ *         low       #071318 1.09:1  ->  #0aa2d6 6.98:1  2px
+ *         normal    #edf1ff 18.15:1 ->  #0aa2d6 6.98:1  3px
+ *         critical  #ff2d55 5.61:1  ->  unchanged        4px
+ *     `normal` therefore MEASURES LOWER than before (18.15 -> 6.98) and that is
+ *     not a regression being hidden: near-white was a banned neutral with no
+ *     role, 6.98:1 clears the 3:1 component floor by 2.3x, and the bar now
+ *     means something. `#ff2d55` is left exactly as it was — it is
+ *     `_palette_fixed.red` in the one role section 1.2 reserves for it.
+ *
+ * NOT FIXED, REPORTED — these are CONTROL WIDGETS and B2-b owns those rules:
+ * `.widget-dnd > switch:checked` and `slider trough highlight` fill with
+ * `#edf1ff`. `_deleted_vocabulary` covers border/outline declarations only, so
+ * neither is banned by it, but near-white as a control FILL is a role question
+ * for the lane that owns switches and sliders, not for this file.
+ */
+
+* {
+    font-family: "Inter", sans-serif;
+    border-radius: 3px;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+/* ── TRK-3371 · THE WIDGET FACE ──────────────────────────────────────────
+ * The flat rgba(2,5,6,0.97) fill below was the defect the owner named on
+ * 2026-08-27: a flat fill is a different object from a widget no matter how
+ * close its colour is, because the widget is TWO layers. These cards now
+ * carry the stack transcribed from nyxus_glass.widget_face() (this sheet is
+ * static CSS — it cannot import): the swellGround ramp listed FIRST (first
+ * listed paints on top) over the panelMid paint, seamed in glacier[4]
+ * rgba(79,127,166,0.55). Layout, sizes and the urgency bars are untouched;
+ * the head-of-file classification (seams exempt, urgency bar at the 3:1
+ * floor) still stands — only the seam's ladder moved, teal -> glacier. */
+.control-center {
+    /* 0 · the OPAQUE FLOOR (was `transparent` — layer 0 missing). */
+    background: #071318;
+    background-image:
+        /* 3 · the GLASS EDGE, `GlassEdge.qml` at `body: 0`: crown, lip,
+         * sheen, glaze, bleed. TRK-3372 — this sheet had the paint and the
+         * ramp and none of the edge. */
+        linear-gradient(to bottom,
+            rgba(209, 224, 255, 0.38),
+            rgba(209, 224, 255, 0.38)),
+        linear-gradient(to bottom,
+            rgba(3, 10, 12, 0.52),
+            rgba(3, 10, 12, 0.00)),
+        linear-gradient(to bottom,
+            rgba(237, 241, 255, 0.055),
+            rgba(237, 241, 255, 0.000)),
+        linear-gradient(to bottom,
+            rgba(153, 219, 235, 0.050) 0%,
+            rgba(76, 140, 153, 0.012) 30%,
+            rgba(3, 12, 14, 0.130) 100%),
+        radial-gradient(ellipse 62% 48% at 17% 11%,
+            rgba(174, 32, 108, 0.100) 0%,
+            rgba(174, 32, 108, 0.000) 70%),
+        radial-gradient(ellipse 44% 58% at 83% 74%,
+            rgba(10, 162, 214, 0.070) 0%,
+            rgba(10, 162, 214, 0.000) 72%),
+        radial-gradient(ellipse 72% 38% at 52% 97%,
+            rgba(137, 25, 85, 0.085) 0%,
+            rgba(137, 25, 85, 0.000) 68%),
+        /* 2 · the GROUND ramp, then 1 · the PAINT */
+        linear-gradient(to bottom,
+            rgba(2, 4, 5, 0.84) 0%,
+            rgba(1, 3, 4, 0.89) 50%,
+            rgba(1, 2, 4, 0.93) 100%),
+        linear-gradient(to bottom, rgba(3, 7, 9, 0.34), rgba(3, 7, 9, 0.34));
+    background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
+                     100% 100%, 100% 100%, 100% 100%,
+                     100% 100%, 100% 100%;
+    background-position: 0 0, 0 1px, 0 4px, 0 0,
+                         0 0, 0 0, 0 0,
+                         0 0, 0 0;
+    background-repeat: no-repeat;
+    border: 1px solid rgba(79, 127, 166, 0.55);
+    box-shadow: 0 0 0 1px rgba(79, 127, 166, 0.14);
+    color: #edf1ff;
+    padding: 14px;
+    margin: 6px;
+}
+
+.control-center-list { background: transparent; }
+.notification-row { background: transparent; padding: 4px 0; }
+
+/* Inside the control-center card: same stack, but the glow-less variant —
+ * two shadows nested on one panel is a smear (widget_face glow=False). */
+.notification {
+    /* 0 · the OPAQUE FLOOR (was `transparent` — layer 0 missing). */
+    background: #071318;
+    background-image:
+        /* 3 · the GLASS EDGE, `GlassEdge.qml` at `body: 0`: crown, lip,
+         * sheen, glaze, bleed. TRK-3372 — this sheet had the paint and the
+         * ramp and none of the edge. */
+        linear-gradient(to bottom,
+            rgba(209, 224, 255, 0.38),
+            rgba(209, 224, 255, 0.38)),
+        linear-gradient(to bottom,
+            rgba(3, 10, 12, 0.52),
+            rgba(3, 10, 12, 0.00)),
+        linear-gradient(to bottom,
+            rgba(237, 241, 255, 0.055),
+            rgba(237, 241, 255, 0.000)),
+        linear-gradient(to bottom,
+            rgba(153, 219, 235, 0.050) 0%,
+            rgba(76, 140, 153, 0.012) 30%,
+            rgba(3, 12, 14, 0.130) 100%),
+        radial-gradient(ellipse 62% 48% at 17% 11%,
+            rgba(174, 32, 108, 0.100) 0%,
+            rgba(174, 32, 108, 0.000) 70%),
+        radial-gradient(ellipse 44% 58% at 83% 74%,
+            rgba(10, 162, 214, 0.070) 0%,
+            rgba(10, 162, 214, 0.000) 72%),
+        radial-gradient(ellipse 72% 38% at 52% 97%,
+            rgba(137, 25, 85, 0.085) 0%,
+            rgba(137, 25, 85, 0.000) 68%),
+        /* 2 · the GROUND ramp, then 1 · the PAINT */
+        linear-gradient(to bottom,
+            rgba(2, 4, 5, 0.84) 0%,
+            rgba(1, 3, 4, 0.89) 50%,
+            rgba(1, 2, 4, 0.93) 100%),
+        linear-gradient(to bottom, rgba(3, 7, 9, 0.34), rgba(3, 7, 9, 0.34));
+    background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
+                     100% 100%, 100% 100%, 100% 100%,
+                     100% 100%, 100% 100%;
+    background-position: 0 0, 0 1px, 0 4px, 0 0,
+                         0 0, 0 0, 0 0,
+                         0 0, 0 0;
+    background-repeat: no-repeat;
+    border: 1px solid rgba(79, 127, 166, 0.55);
+    box-shadow: 0 0 0 1px rgba(79, 127, 166, 0.14);
+    margin: 6px 0;
+    padding: 12px;
+}
+.notification.low { border-left: 2px solid #0aa2d6; }
+.notification.normal { border-left: 3px solid #0aa2d6; }
+.notification.critical { border-color: #ff2d55; border-left: 4px solid #ff2d55; }
+
+.summary { color: #edf1ff; font-weight: 700; font-size: 13px; letter-spacing: 1px; }
+.body { color: #edf1ff; opacity: 0.92; font-size: 12px; margin-top: 4px; }
+.time { color: rgba(237, 241, 255, 0.55); font-size: 10px; letter-spacing: 1px; }
+
+.close-button {
+    background: transparent;
+    color: rgba(237, 241, 255, 0.55);
+    border: 1px solid #071318;
+    min-width: 22px;
+    min-height: 22px;
+}
+.close-button:hover {
+    color: #020506;
+    background: #ff2d55;
+    border-color: #ff2d55;
+}
+
+.widget-title > label {
+    color: #edf1ff;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+.widget-title > button {
+    background: transparent;
+    color: rgba(237, 241, 255, 0.55);
+    border: 1px solid #071318;
+    padding: 4px 14px;
+}
+.widget-title > button:hover {
+    color: #020506;
+    background: #edf1ff;
+    border-color: #edf1ff;
+}
+
+.widget-dnd > switch { background: #071318; }
+.widget-dnd > switch:checked { background: #edf1ff; }
+.widget-dnd > switch slider { background: #020506; }
+
+.floating-notifications { background: transparent; }
+.floating-notifications.background .notification {
+    /* Free-floating popup — full face with the glow, it has no parent card. */
+    /* 0 · the OPAQUE FLOOR (was `transparent` — layer 0 missing). */
+    background: #071318;
+    background-image:
+        /* 3 · the GLASS EDGE, `GlassEdge.qml` at `body: 0`: crown, lip,
+         * sheen, glaze, bleed. TRK-3372 — this sheet had the paint and the
+         * ramp and none of the edge. */
+        linear-gradient(to bottom,
+            rgba(209, 224, 255, 0.38),
+            rgba(209, 224, 255, 0.38)),
+        linear-gradient(to bottom,
+            rgba(3, 10, 12, 0.52),
+            rgba(3, 10, 12, 0.00)),
+        linear-gradient(to bottom,
+            rgba(237, 241, 255, 0.055),
+            rgba(237, 241, 255, 0.000)),
+        linear-gradient(to bottom,
+            rgba(153, 219, 235, 0.050) 0%,
+            rgba(76, 140, 153, 0.012) 30%,
+            rgba(3, 12, 14, 0.130) 100%),
+        radial-gradient(ellipse 62% 48% at 17% 11%,
+            rgba(174, 32, 108, 0.100) 0%,
+            rgba(174, 32, 108, 0.000) 70%),
+        radial-gradient(ellipse 44% 58% at 83% 74%,
+            rgba(10, 162, 214, 0.070) 0%,
+            rgba(10, 162, 214, 0.000) 72%),
+        radial-gradient(ellipse 72% 38% at 52% 97%,
+            rgba(137, 25, 85, 0.085) 0%,
+            rgba(137, 25, 85, 0.000) 68%),
+        /* 2 · the GROUND ramp, then 1 · the PAINT */
+        linear-gradient(to bottom,
+            rgba(2, 4, 5, 0.84) 0%,
+            rgba(1, 3, 4, 0.89) 50%,
+            rgba(1, 2, 4, 0.93) 100%),
+        linear-gradient(to bottom, rgba(3, 7, 9, 0.34), rgba(3, 7, 9, 0.34));
+    background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
+                     100% 100%, 100% 100%, 100% 100%,
+                     100% 100%, 100% 100%;
+    background-position: 0 0, 0 1px, 0 4px, 0 0,
+                         0 0, 0 0, 0 0,
+                         0 0, 0 0;
+    background-repeat: no-repeat;
+    border: 1px solid rgba(79, 127, 166, 0.55);
+    box-shadow: 0 0 0 1px rgba(79, 127, 166, 0.14);
+    border-left: 3px solid #0aa2d6;
+}
+.floating-notifications.background .notification.critical {
+    border: 1px solid #ff2d55;
+    /* 4px, matching `.notification.critical` — the popup and the list entry are
+     * the same notification and must not disagree about how urgent it is. */
+    border-left: 4px solid #ff2d55;
+}
+
+.widget-mpris,
+.widget-volume,
+.widget-backlight {
+    /* Tiles inside the control-center card — glow-less stack, like the
+     * list notifications above. Was a flat #020506 on an invisible
+     * #071318 edge. TRK-3371. */
+    /* 0 · the OPAQUE FLOOR (was `transparent` — layer 0 missing). */
+    background: #071318;
+    background-image:
+        /* 3 · the GLASS EDGE, `GlassEdge.qml` at `body: 0`: crown, lip,
+         * sheen, glaze, bleed. TRK-3372 — this sheet had the paint and the
+         * ramp and none of the edge. */
+        linear-gradient(to bottom,
+            rgba(209, 224, 255, 0.38),
+            rgba(209, 224, 255, 0.38)),
+        linear-gradient(to bottom,
+            rgba(3, 10, 12, 0.52),
+            rgba(3, 10, 12, 0.00)),
+        linear-gradient(to bottom,
+            rgba(237, 241, 255, 0.055),
+            rgba(237, 241, 255, 0.000)),
+        linear-gradient(to bottom,
+            rgba(153, 219, 235, 0.050) 0%,
+            rgba(76, 140, 153, 0.012) 30%,
+            rgba(3, 12, 14, 0.130) 100%),
+        radial-gradient(ellipse 62% 48% at 17% 11%,
+            rgba(174, 32, 108, 0.100) 0%,
+            rgba(174, 32, 108, 0.000) 70%),
+        radial-gradient(ellipse 44% 58% at 83% 74%,
+            rgba(10, 162, 214, 0.070) 0%,
+            rgba(10, 162, 214, 0.000) 72%),
+        radial-gradient(ellipse 72% 38% at 52% 97%,
+            rgba(137, 25, 85, 0.085) 0%,
+            rgba(137, 25, 85, 0.000) 68%),
+        /* 2 · the GROUND ramp, then 1 · the PAINT */
+        linear-gradient(to bottom,
+            rgba(2, 4, 5, 0.84) 0%,
+            rgba(1, 3, 4, 0.89) 50%,
+            rgba(1, 2, 4, 0.93) 100%),
+        linear-gradient(to bottom, rgba(3, 7, 9, 0.34), rgba(3, 7, 9, 0.34));
+    background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
+                     100% 100%, 100% 100%, 100% 100%,
+                     100% 100%, 100% 100%;
+    background-position: 0 0, 0 1px, 0 4px, 0 0,
+                         0 0, 0 0, 0 0,
+                         0 0, 0 0;
+    background-repeat: no-repeat;
+    border: 1px solid rgba(79, 127, 166, 0.55);
+    box-shadow: 0 0 0 1px rgba(79, 127, 166, 0.14);
+    padding: 10px 12px;
+    color: #edf1ff;
+}
+.widget-mpris-title { color: #edf1ff; font-weight: 700; }
+.widget-mpris-subtitle { color: rgba(237, 241, 255, 0.55); font-size: 11px; }
+
+slider trough {
+    background: #071318;
+    min-height: 4px;
+}
+slider trough highlight { background: #edf1ff; }
+slider { background: transparent; color: #edf1ff; }
+
+/* Scrollbar — the one unthemed element in this surface (2026-08-14): the
+ * control-center list scrolls whenever notifications overflow, on a stock
+ * grey bar. Same solid-rose rail as both gtk.css sheets, value for value. */
+scrollbar { background-color: transparent; }
+scrollbar trough { background-color: transparent; border: none; }
+scrollbar slider {
+    background-color: #b7e6f2;
+    border-radius: 4px;
+    min-width: 8px;
+    min-height: 32px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+scrollbar slider:hover  { background-color: #7fe8ff; }
+scrollbar slider:active { background-color: #eefcff; }

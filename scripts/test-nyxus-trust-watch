@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+watcher="${repo_root}/bin/nyxus-trust-watch"
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+
+system_bin="${tmp}/usr-bin"
+local_bin="${tmp}/local-bin"
+config_home="${tmp}/config"
+notifications="${tmp}/notifications"
+mkdir -p "$system_bin" "$local_bin" "$config_home"
+
+ln -s /usr/bin/timeout "${system_bin}/timeout"
+
+cat >"${system_bin}/notify-send" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\0' "$@" >>"$NYXUS_TEST_NOTIFICATIONS"
+printf '\n' >>"$NYXUS_TEST_NOTIFICATIONS"
+EOF
+chmod +x "${system_bin}/notify-send"
+
+fail() {
+  printf 'FAIL: %s\n' "$*" >&2
+  exit 1
+}
+
+run_watcher() {
+  : >"$notifications"
+  XDG_CONFIG_HOME="$config_home" \
+  NYXUS_TRUST_WATCH_SYSTEM_BIN="$system_bin" \
+  NYXUS_TRUST_WATCH_LOCAL_BIN="$local_bin" \
+  NYXUS_TEST_NOTIFICATIONS="$notifications" \
+    "$watcher"
+}
+
+notification_has() {
+  tr '\0' '\n' <"$notifications" | grep -Fqx -- "$1"
+}
+
+install_firewall_stub() {
+  cat >"${system_bin}/firewall-cmd"
+  chmod +x "${system_bin}/firewall-cmd"
+}
+
+# A successful "running" reply is daemon liveness only. The watcher makes no
+# positive protection claim and emits no firewall notice.
+install_firewall_stub <<'EOF'
+#!/usr/bin/env bash
+[[ "${1:-}" == --state ]] || exit 2
+printf 'running\n'
+EOF
+run_watcher
+[[ ! -s "$notifications" ]] || fail "running firewalld emitted a notice"
+
+# firewalld writes its NOT_RUNNING reply to stderr with exit 252. This models
+# that completed, exact response; the common no-D-Bus-service path retries for
+# ten seconds and therefore reaches the watcher's five-second unknown state.
+install_firewall_stub <<'EOF'
+#!/usr/bin/env bash
+printf 'not running\n' >&2
+exit 252
+EOF
+run_watcher
+notification_has "Nyxus firewall is not running" \
+  || fail "explicit not-running reply did not emit the stopped notice"
+notification_has "Firewall status unavailable" \
+  && fail "explicit not-running reply was classified unknown"
+notification_has "Firewall is off" \
+  && fail "stopped notice made the old overbroad claim"
+
+# Even with exit 252, additional diagnostics make the combined response
+# ambiguous and must not be reduced to the final two words.
+install_firewall_stub <<'EOF'
+#!/usr/bin/env bash
+printf 'Waiting on dbus connection...\nnot running\n' >&2
+exit 252
+EOF
+run_watcher
+notification_has "Firewall status unavailable" \
+  || fail "multi-line not-running diagnostic was accepted as exact"
+notification_has "Nyxus firewall is not running" \
+  && fail "multi-line not-running diagnostic was classified stopped"
+
+# A hung D-Bus client must be killed by the watcher's five-second deadline and
+# classified unknown, never stopped.
+install_firewall_stub <<'EOF'
+#!/usr/bin/env bash
+sleep 30
+EOF
+start=$SECONDS
+run_watcher
+elapsed=$((SECONDS - start))
+(( elapsed < 10 )) || fail "hung firewall query was not bounded (${elapsed}s)"
+notification_has "Firewall status unavailable" \
+  || fail "hung firewall query did not emit the unavailable notice"
+notification_has "Nyxus firewall is not running" \
+  && fail "hung firewall query was classified stopped"
+
+# Missing tooling is also unknown; it is not evidence of an off firewall.
+rm -f "${system_bin}/firewall-cmd"
+run_watcher
+notification_has "Firewall status unavailable" \
+  || fail "missing firewall-cmd did not emit the unavailable notice"
+notification_has "Nyxus firewall is not running" \
+  && fail "missing firewall-cmd was classified stopped"
+
+# A successful but empty response carries no state information.
+install_firewall_stub <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+run_watcher
+notification_has "Firewall status unavailable" \
+  || fail "empty firewall reply did not emit the unavailable notice"
+notification_has "Nyxus firewall is not running" \
+  && fail "empty firewall reply was classified stopped"
+
+# A failed command that happens to print "running" must not be accepted as a
+# reliable running result.
+install_firewall_stub <<'EOF'
+#!/usr/bin/env bash
+printf 'running\n'
+exit 1
+EOF
+run_watcher
+notification_has "Firewall status unavailable" \
+  || fail "failed running reply was accepted"
+
+# Text alone is not authoritative when the process returns an unrelated
+# failure; accepting it could turn a partial/hung response into a false state.
+install_firewall_stub <<'EOF'
+#!/usr/bin/env bash
+printf 'not running\n'
+exit 1
+EOF
+run_watcher
+notification_has "Firewall status unavailable" \
+  || fail "failed not-running reply was accepted"
+notification_has "Nyxus firewall is not running" \
+  && fail "failed not-running reply was classified stopped"
+
+printf 'PASS: nyxus-trust-watch firewall states\n'

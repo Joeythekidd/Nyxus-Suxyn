@@ -1,0 +1,5 @@
+#!/bin/bash
+# Isolate GTK accent so Chromium's omnibox/CSD does not pick glacier ice.
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_CONFIG_HOME="${CONFIG_HOME}/nyxus/chromium-xdg"
+exec /usr/bin/chromium --user-data-dir="${CONFIG_HOME}/chromium" "$@"

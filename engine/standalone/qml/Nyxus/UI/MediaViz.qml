@@ -1,0 +1,1 @@
+../../../../../quickshell/MediaViz.qml

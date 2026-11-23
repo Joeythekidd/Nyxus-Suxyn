@@ -1,0 +1,10 @@
+# ENGINEERING DECK local parts (widget themes, 2026-11-20). Quickshell's
+# qs:@ scheme does not register same-directory types implicitly, so the
+# deck faces' helpers are declared here.
+DeckCard     1.0 DeckCard.qml
+Bracket      1.0 Bracket.qml
+SectionLabel 1.0 SectionLabel.qml
+Leaders      1.0 Leaders.qml
+Chamfer      1.0 Chamfer.qml
+Seg7Str      1.0 Seg7Str.qml
+Tach         1.0 Tach.qml

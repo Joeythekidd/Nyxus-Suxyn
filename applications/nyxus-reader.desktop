@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Reader
+GenericName=Document Reader
+Comment=Read PDFs — glass Reader, same look as the widgets
+Exec=nyxus-reader %f
+TryExec=nyxus-reader
+Icon=nyxus-reader
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;application/postscript;application/epub+zip;
+Keywords=NYXUS;NYX;Reader;pdf;document;ebook;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=reader

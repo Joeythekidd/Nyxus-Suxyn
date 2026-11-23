@@ -1,0 +1,9 @@
+[Unit]
+Description=Nyxus Suxyn — empty Trash weekly (off until Settings enables it)
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,21 @@
+# Nyxus OS — the GTK application suite (/opt/nyxus).
+# Built by tools/nyxus-release (see packaging/common.sh). Do not bump by hand.
+source "${startdir}/common.sh"
+
+pkgname=nyxus-apps
+pkgver=0
+pkgrel=1
+pkgdesc='Nyxus OS application suite (Settings, Store, Updater, Files, ...) in /opt/nyxus'
+arch=(any)
+url='https://nyxus.invalid/'
+license=(MIT)
+depends=(python python-gobject gtk4 libadwaita nyxus-tools)
+changelog=nyxus-apps.changelog
+source=(nyxus-src.tar)
+sha256sums=(SKIP)
+options=(!strip !debug)
+
+package() {
+  nyxus_copy_tree opt/nyxus "${pkgdir}/opt/nyxus"
+  nyxus_license
+}

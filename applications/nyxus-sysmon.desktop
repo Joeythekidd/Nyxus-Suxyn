@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Monitor
+Comment=CPU, memory, processes — glass Monitor
+Exec=nyxus-sysmon
+Icon=nyxus-sysmon-gtk
+Terminal=false
+Categories=System;
+StartupNotify=true
+StartupWMClass=org.quickshell

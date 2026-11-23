@@ -1,0 +1,1574 @@
+#!/usr/bin/env bash
+# ============================================================================
+# Nyxus Suxyn ISO baker
+#
+# This image is for ANYONE — different systems, different hardware.
+# The machine that runs this script is only the build host.
+# Do NOT copy Nyxus-Core. Do NOT clone this Alienware into the squashfs.
+#
+# HARD RULES (live stick):
+#   - Stock Arch `linux` + full `linux-firmware` (do not strip
+#     intel/nvidia/amd/atheros/realtek).
+#   - Live initramfs MODULES: common GPU set
+#       (i915 amdgpu nvidia nvidia_modeset nvidia_drm)
+#     OR empty without autodetect. NEVER this laptop's
+#     /etc/mkinitcpio.conf.d/20-nyxus-hardware.conf
+#     (amdgpu nvidia … from the baker's PCI bus).
+#   - Hyprland: `monitor = , preferred, auto, 1`
+#     NEVER `eDP-1, 1920x1200@165`. That 165 Hz line stays on the owner's
+#     laptop locally, not in the ISO tree.
+#   - GPU env (LIBVA, __GLX_VENDOR) is detected per machine. Not NVIDIA-only.
+#   - Live user is `nyx`. Calamares creates the real user.
+#     NEVER bake `gowski`, this hostname, Wi-Fi secrets, weather
+#     lat/lon 42.511/-83.616, or personal Brain/notes.
+#   - Do NOT localmodconfig / strip kernel modules.
+#
+# INSTALLED system:
+#   - nyxus-hwdetect writes MODULES from THAT machine's PCI bus
+#   - first boot runs /etc/nyxus-firstboot.d/03-hardware-initramfs.sh
+#   - nyxus-hwcaps drives Settings ▸ Hardware (hide fans if none)
+#   - Shell from this repo (quickshell/hypr) with generic monitors
+# ============================================================================
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
+PROFILE_SRC="${SCRIPT_DIR}/profile"
+BRANDING_SRC="${REPO_ROOT}/installer/calamares/branding/nyxus"
+OUTDIR="${NYXUS_OUTDIR:-${SCRIPT_DIR}/out}"
+# ── WHERE THE BUILD ACTUALLY HAPPENS ────────────────────────────────────
+# This defaulted to /tmp/suxyn-iso. On Arch /tmp is tmpfs -- RAM -- sized at
+# half of physical memory. mkarchiso unpacks the entire airootfs here, which
+# is tens of gigabytes, so the build was writing the image into memory and
+# calling it a disk. That is what took the MSI down mid-pacstrap (it read as
+# a mysterious OOM) and what aborted the local bake with "Write failed"
+# extracting lib32-nvidia-utils once tmpfs hit 100%.
+#
+# /var/tmp is the correct home for large, long-lived intermediate data --
+# it is disk-backed and, unlike /tmp, is not cleared on reboot.
+WORKDIR="${WORKDIR:-/var/tmp/suxyn-iso}"
+STAGE="${WORKDIR}/profile"
+
+# ── THE VERSION STAMP ───────────────────────────────────────────────────
+# This was a bare `date`, so two builds of the same commit produced two
+# differently named ISOs and neither name tied back to a tree state.
+# SOURCE_DATE_EPOCH is the cross-distro convention for exactly this. When
+# it is not set we derive it from the HEAD commit date rather than the wall
+# clock, so the same commit stamps the same way on any machine on any day.
+#
+# This does NOT make mkarchiso bit-for-bit reproducible, and saying it did
+# would be the dishonest version of this change. It pins what the build
+# controls; the .buildinfo written beside the ISO records the rest, and
+# docs/ISO.md states the limit plainly.
+if [[ -z "${SOURCE_DATE_EPOCH:-}" ]] && git -C "${REPO_ROOT}" -c safe.directory="${REPO_ROOT}" rev-parse HEAD >/dev/null 2>&1; then
+    SOURCE_DATE_EPOCH="$(git -C "${REPO_ROOT}" -c safe.directory="${REPO_ROOT}" log -1 --pretty=%ct 2>/dev/null || true)"
+fi
+if [[ -n "${SOURCE_DATE_EPOCH:-}" ]]; then
+    export SOURCE_DATE_EPOCH
+    ISO_DATE="$(date -u -d "@${SOURCE_DATE_EPOCH}" +%Y.%m.%d)"
+    BUILD_TIME="$(date -u -d "@${SOURCE_DATE_EPOCH}" +'%Y-%m-%d %H:%M:%S UTC')"
+else
+    ISO_DATE="$(date -u +%Y.%m.%d)"
+    BUILD_TIME="$(date -u +'%Y-%m-%d %H:%M:%S UTC')"
+fi
+GIT_COMMIT="unknown"
+GIT_BRANCH="unknown"
+# The bake runs as root over a checkout owned by the build user, and git
+# refuses that as "dubious ownership". Under sudo it still worked, because
+# sudo keeps HOME and git found root's config; under a systemd unit HOME is
+# empty, git reads no config at all, and the check fires. The failure was
+# swallowed and the ISO was stamped commit=unknown — an ISO that cannot be
+# traced back to the source that produced it, saying nothing about it.
+#
+# safe.directory is passed explicitly so ownership is not the deciding
+# factor. Reading a commit is not a privileged operation.
+if [[ -e "${REPO_ROOT}/.git" ]]; then
+    if git -C "${REPO_ROOT}" -c safe.directory="${REPO_ROOT}" rev-parse --short HEAD >/dev/null 2>&1; then
+        GIT_COMMIT="$(git -C "${REPO_ROOT}" -c safe.directory="${REPO_ROOT}" rev-parse --short HEAD)"
+        GIT_BRANCH="$(git -C "${REPO_ROOT}" -c safe.directory="${REPO_ROOT}" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+    else
+        # There is a repository here and we still cannot read it. That is a
+        # fault worth stopping for: an unidentifiable release ISO is worse
+        # than no ISO, because it looks finished.
+        die "there is a git repository at ${REPO_ROOT} but its HEAD cannot be read, so the ISO could not be stamped with the commit that built it.
+  git said: $(git -C "${REPO_ROOT}" rev-parse --short HEAD 2>&1 | head -1)"
+    fi
+else
+    log "WARNING: no git repository at ${REPO_ROOT} — this ISO will not be traceable to a commit"
+fi
+
+die() { printf 'build-iso: %s\n' "$*" >&2; exit 1; }
+# `pacman -Q x | awk '{print $2}' || echo unknown` does NOT fall back: awk
+# exits 0 on empty input, so a missing package yields an empty field rather
+# than the word it was supposed to yield. A build record with a blank where
+# a version belongs is worse than one that admits it does not know.
+pkgver() { local v; v="$(pacman -Q "$1" 2>/dev/null | awk '{print $2}')"; printf '%s' "${v:-unknown}"; }
+log() { printf 'build-iso: %s\n' "$*"; }
+
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+    cat <<EOF
+Bake nyxus-suxyn-${ISO_DATE}-x86_64.iso (label NYXUS_SUXYN).
+
+  sudo ${SCRIPT_DIR}/build-iso.sh
+
+Needs archiso on the host:
+  sudo pacman -S archiso
+
+Work dir : ${WORKDIR}
+Output   : ${OUTDIR}
+Profile  : ${PROFILE_SRC}
+
+This stick is for unknown PCs. The baker's laptop is not the target.
+Do not upload the ISO to GitHub (release cap 2 GB; this image is ~8 GB).
+EOF
+    exit 0
+fi
+
+# Refuse to run from a Core tree.
+if [[ "${REPO_ROOT}" == *Nyxus-Core* ]] || [[ -d "${REPO_ROOT}/../Nyxus-Core/iso-builder" && "${SCRIPT_DIR}" == *Nyxus-Core* ]]; then
+    die "this is the Suxyn baker — do not copy or run Nyxus-Core's builder"
+fi
+
+if ! command -v mkarchiso >/dev/null 2>&1; then
+    cat >&2 <<EOF
+build-iso: mkarchiso is not installed.
+
+Install the baker, then re-run this script as root:
+
+  sudo pacman -S archiso
+  sudo ${SCRIPT_DIR}/build-iso.sh
+EOF
+    exit 1
+fi
+
+if [[ "$(id -u)" -ne 0 ]]; then
+    if command -v sudo >/dev/null 2>&1; then
+        log "re-executing as root via sudo"
+        exec sudo --preserve-env=WORKDIR,SOURCE_DATE_EPOCH,NYXUS_LIVE_SSH_KEY,NYXUS_CHANNEL,NYXUS_SIGN_KEY,NYXUS_OVERLAY,NYXUS_OUTDIR -- "$0" "$@"
+    fi
+    die "must run as root (or with sudo)"
+fi
+
+[[ -d "${PROFILE_SRC}" ]] || die "missing profile: ${PROFILE_SRC}"
+[[ -f "${PROFILE_SRC}/profiledef.sh" ]] || die "missing ${PROFILE_SRC}/profiledef.sh"
+[[ -e "${PROFILE_SRC}/packages.x86_64" ]] || die "missing ${PROFILE_SRC}/packages.x86_64"
+[[ -d "${BRANDING_SRC}" ]] || die "missing Calamares branding: ${BRANDING_SRC}"
+
+mkdir -p "${OUTDIR}"
+rm -rf "${WORKDIR}"
+mkdir -p "${STAGE}"
+
+# ── THE WORK DIR MUST BE REAL DISK ──────────────────────────────────────
+# Checked after the directory exists so we measure the filesystem that will
+# actually receive the airootfs, not whatever a parent path resolves to.
+#
+# Two separate builds died here before this guard existed, and neither
+# failure named its own cause: on the MSI the kernel OOM-killed the session
+# (tmpfs pages are charged as memory), and locally pacman reported "Write
+# failed" on a random package as tmpfs hit 100%. Both looked like a memory
+# bug. Both were a build writing an ISO into RAM.
+_work_fstype="$(findmnt -no FSTYPE --target "${WORKDIR}")"
+if [[ "${_work_fstype}" == "tmpfs" || "${_work_fstype}" == "ramfs" ]]; then
+    die "work dir ${WORKDIR} is on ${_work_fstype} (RAM, not disk).
+     mkarchiso unpacks the whole airootfs there and would consume memory
+     until this machine dies. Point WORKDIR at a disk-backed path, e.g.
+       WORKDIR=/var/tmp/suxyn-iso sudo ${BASH_SOURCE[0]}"
+fi
+
+# 30 GB is not a guess: the airootfs plus the squashfs built from it plus
+# the ISO assembled from that all live here at once.
+_work_free_gb=$(( $(stat -f -c '%a' "${WORKDIR}") * $(stat -f -c '%S' "${WORKDIR}") / 1024 / 1024 / 1024 ))
+if (( _work_free_gb < 30 )); then
+    die "work dir ${WORKDIR} has only ${_work_free_gb}GB free; the build needs ~30GB"
+fi
+log "work dir ${WORKDIR} — ${_work_fstype}, ${_work_free_gb}GB free"
+
+# Stage a writeable copy so bake stamps never dirty the git profile.
+rsync -a --delete \
+    --exclude '.git/' \
+    --exclude 'packages.x86_64' \
+    "${PROFILE_SRC}/" "${STAGE}/"
+cp --dereference --remove-destination \
+    "${PROFILE_SRC}/packages.x86_64" "${STAGE}/packages.x86_64"
+
+# ONE package list. iso-builder/packages.x86_64 is the source; the profile
+# entry is a symlink to it, so check-deps.py, the .buildinfo digest and
+# pacstrap all read the same file. Two copies drifted apart before
+# (wireless-regdb, keyd and glib2 were in one and not the one baked).
+if [[ ! -L "${PROFILE_SRC}/packages.x86_64" ]] \
+   || [[ "$(readlink -f "${PROFILE_SRC}/packages.x86_64")" != "$(readlink -f "${SCRIPT_DIR}/packages.x86_64")" ]]; then
+    die "profile/packages.x86_64 must be a symlink to ../packages.x86_64 (one package list)"
+fi
+# Required package names must survive the copy.
+for pkg in linux linux-firmware mkinitcpio mkinitcpio-archiso grub calamares \
+           wireless-regdb glib2 zram-generator; do
+    grep -qx "${pkg}" "${STAGE}/packages.x86_64" \
+        || die "packages.x86_64 is missing required package: ${pkg}"
+done
+for banned in kage-ryu steam qemu virt-manager vscode code; do
+    if grep -qx "${banned}" "${STAGE}/packages.x86_64"; then
+        die "packages.x86_64 must not list ${banned}"
+    fi
+done
+# Full firmware — never a stripped subset.
+if grep -E '^linux-firmware-(amdgpu|intel|nvidia)$' "${STAGE}/packages.x86_64" \
+    && ! grep -qx 'linux-firmware' "${STAGE}/packages.x86_64"; then
+    die "do not ship a stripped linux-firmware subset without the meta package"
+fi
+
+# Calamares branding from THIS repo (not Core, not the baker's /etc).
+install -d "${STAGE}/airootfs/etc/calamares/branding/nyxus"
+rsync -a --delete \
+    --exclude 'README.md' \
+    "${BRANDING_SRC}/" \
+    "${STAGE}/airootfs/etc/calamares/branding/nyxus/"
+
+BRANDING_DESC="${STAGE}/airootfs/etc/calamares/branding/nyxus/branding.desc"
+[[ -f "${BRANDING_DESC}" ]] || die "branding.desc missing after copy"
+sed -i \
+    -e "s/^    version:.*/    version:             \"Nyxus Suxyn · ${ISO_DATE}\"/" \
+    -e "s/^    shortVersion:.*/    shortVersion:        \"${ISO_DATE}\"/" \
+    -e "s/^    versionedName:.*/    versionedName:       \"Nyxus Suxyn · ${ISO_DATE}\"/" \
+    "${BRANDING_DESC}"
+if grep -E '^    (version|shortVersion|versionedName):' "${BRANDING_DESC}" | grep -vq "${ISO_DATE}"; then
+    die "branding.desc version strings still have a stale date after substitution"
+fi
+
+# Hardware helpers come from THIS REPO only (repo/bin, else the profile
+# seed). This used to prefer the build machine's /usr/local/bin,
+# /usr/local/sbin/nyxus-firstboot and /etc/nyxus-firstboot.d copies, so the
+# ISO carried whatever happened to be installed on the baker, unreviewed.
+# NEVER read /usr/local or /etc of the build host here, and NEVER copy
+# /etc/mkinitcpio.conf.d/20-nyxus-hardware.conf from the baker.
+install -d "${STAGE}/airootfs/usr/local/bin" "${STAGE}/airootfs/usr/local/sbin"
+install -d "${STAGE}/airootfs/etc/nyxus-firstboot.d"
+for bin in nyxus-hwdetect nyxus-hwcaps nyxus-gpu-probe; do
+    if [[ -f "${REPO_ROOT}/bin/${bin}" ]]; then
+        install -m755 "${REPO_ROOT}/bin/${bin}" "${STAGE}/airootfs/usr/local/bin/${bin}"
+        log "staged repo bin/${bin}"
+    elif [[ -x "${STAGE}/airootfs/usr/local/bin/${bin}" ]]; then
+        log "using profile copy of ${bin}"
+    else
+        die "${bin} missing from repo/bin and the profile — install-time hardware detection will not work"
+    fi
+done
+[[ -x "${STAGE}/airootfs/usr/local/sbin/nyxus-firstboot" ]] \
+    || die "missing profile usr/local/sbin/nyxus-firstboot"
+[[ -x "${STAGE}/airootfs/etc/nyxus-firstboot.d/03-hardware-initramfs.sh" ]] \
+    || die "missing 03-hardware-initramfs.sh"
+# repo/bin is staged wholesale below and overwrites any same-named profile
+# copy, so a profile copy that differs is dead code that reads as the truth.
+for _pbin in "${PROFILE_SRC}/airootfs/usr/local/bin"/*; do
+    [[ -f "${_pbin}" && -f "${REPO_ROOT}/bin/$(basename "${_pbin}")" ]] || continue
+    cmp -s "${_pbin}" "${REPO_ROOT}/bin/$(basename "${_pbin}")" \
+        || die "profile usr/local/bin/$(basename "${_pbin}") differs from repo/bin (repo/bin wins at bake time) — sync them"
+done
+
+
+# ══ THE TOOLING ════════════════════════════════════════════ TRK-4131 ══
+#
+# Same audit finding as tools/apply-shell.sh. This script used to copy
+# binaries out of the BAKER'S /usr/local/bin — and only three of them by
+# name. Everything else the shell calls was inherited from whatever
+# happened to be installed on the machine doing the bake. That is not a
+# build; that is a photograph of one laptop.
+#
+# repo/bin is now the source of truth and it is staged wholesale, so the
+# ISO carries the same tools the repo does, on any machine.
+if [[ -d "${REPO_ROOT}/bin" ]]; then
+    install -d "${STAGE}/airootfs/usr/local/bin"
+    # Regular files only. A bare glob hands install any directory that
+    # happens to sit under repo/bin, install refuses it with "omitting
+    # directory", and set -e takes the whole bake down. __pycache__
+    # appears there the moment anything imports a repo script, so this
+    # was a bake that broke on a side effect of running the tools.
+    while IFS= read -r -d '' _tool; do
+        install -m755 "${_tool}" "${STAGE}/airootfs/usr/local/bin/"
+    done < <(find "${REPO_ROOT}/bin" -maxdepth 1 -type f -print0)
+    log "staged $(find "${REPO_ROOT}/bin" -maxdepth 1 -type f | wc -l) tools from repo/bin"
+else
+    die "repo/bin is missing — the shell's tooling would not ship"
+fi
+
+# ══ THE APP DESKTOP ENTRIES ════════════════════════════════════════════
+#
+# The image shipped no nyxus-*.desktop at all: the owner's live in
+# ~/.local/share/applications with /home/<user> Exec paths and were never in
+# the repo. On a fresh install folders opened ranger, PDFs and photos opened
+# Chromium and text opened Helix, while Settings ▸ Apps & defaults said
+# "Folders open Files" (VM install test, 2026-11-20). repo/applications holds
+# generic entries; etc/xdg/mimeapps.list in the profile makes them default.
+# Gate: no home path, and every Exec command is staged on the image.
+if [[ -d "${REPO_ROOT}/applications" ]]; then
+    install -d "${STAGE}/airootfs/usr/share/applications"
+    for _de in "${REPO_ROOT}"/applications/*.desktop; do
+        grep -qE '/home/' "${_de}" && die "$(basename "${_de}") contains a home path"
+        _cmd="$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' "${_de}" | head -1)"
+        [[ -x "${STAGE}/airootfs/usr/local/bin/${_cmd}" ]] \
+            || die "$(basename "${_de}") runs ${_cmd}, which is not staged in /usr/local/bin"
+        install -m644 "${_de}" "${STAGE}/airootfs/usr/share/applications/"
+    done
+    log "staged $(ls "${REPO_ROOT}"/applications/*.desktop | wc -l) app desktop entries from repo/applications"
+else
+    die "repo/applications is missing — Files, Notes, Viewer and Reader would not be default apps"
+fi
+
+# ══ THE PRIVILEGED HELPERS ═════════════════════════════════════════════
+#
+# Same finding again, one directory over. Six helpers live at
+# /usr/local/libexec and do the things the desktop is not allowed to do
+# itself: authenticate at the greeter, install a package for the Store,
+# run an update, take a pre-update snapshot, set the system sound
+# default, apply the welcome screen's security toggles.
+#
+# Nothing staged them. They existed on the baker's disk, so every bake
+# quietly inherited them and no test ever noticed. On a fresh install
+# built anywhere else the Store could not install, updates could not
+# run, and the Quickshell greeter had no way to check a password.
+#
+# They are root-owned and world-readable by design — they are the
+# privilege boundary, so they must be auditable. They are now in
+# repo/libexec and staged from there, like everything else.
+if [[ -d "${REPO_ROOT}/libexec" ]]; then
+    install -d "${STAGE}/airootfs/usr/local/libexec"
+    # Same glob hazard as repo/bin above.
+    while IFS= read -r -d '' _helper; do
+        install -m755 "${_helper}" "${STAGE}/airootfs/usr/local/libexec/"
+    done < <(find "${REPO_ROOT}/libexec" -maxdepth 1 -type f -print0)
+    log "staged $(find "${REPO_ROOT}/libexec" -maxdepth 1 -type f | wc -l) privileged helpers from repo/libexec"
+else
+    die "repo/libexec is missing — the greeter could not authenticate and the Store could not install"
+fi
+
+# ══ THE APPLICATION SUITE ═══════════════════════════════════════════════
+#
+# Same finding a third time, this time under /opt. Thirty-one bin/ entries
+# reference /opt/nyxus, and the wrappers for the GTK apps exec Python
+# payloads from there. Before this block the repo staged none of it, so the
+# ISO only worked on a machine that already had the author's local suite.
+#
+# The repo copy is now the source of truth. Generated pycache and local backup
+# files are deliberately not a source: they appear as a side effect of running
+# or editing the suite, not as payloads to publish.
+if [[ -d "${REPO_ROOT}/opt/nyxus" ]]; then
+    install -d "${STAGE}/airootfs/opt/nyxus"
+    _suite_source_count=0
+    while IFS= read -r -d '' _payload; do
+        _rel="${_payload#"${REPO_ROOT}/opt/nyxus/"}"
+        _mode=644
+        [[ -x "${_payload}" ]] && _mode=755
+        install -D -m "${_mode}" "${_payload}" "${STAGE}/airootfs/opt/nyxus/${_rel}"
+        _suite_source_count=$((_suite_source_count + 1))
+    done < <(find "${REPO_ROOT}/opt/nyxus" \
+        -path '*/__pycache__' -prune -o \
+        -type f \
+        ! -name '*.pyc' \
+        ! -name '*.pyo' \
+        ! -name '*.bak' \
+        ! -name '*.bak-*' \
+        ! -name '*.trk*-backup' \
+        -print0)
+    _suite_staged_count=$(find "${STAGE}/airootfs/opt/nyxus" -type f | wc -l)
+    [[ "${_suite_staged_count}" == "${_suite_source_count}" ]] \
+        || die "application suite staging copied ${_suite_staged_count} of ${_suite_source_count} files"
+    _suite_py_count=$(find "${STAGE}/airootfs/opt/nyxus" -type f -name '*.py' | wc -l)
+    [[ "${_suite_py_count}" -gt 0 ]] \
+        || die "repo/opt/nyxus contains no Python payloads — the application suite would not ship"
+    log "staged ${_suite_source_count} application suite files (${_suite_py_count} Python payloads) from repo/opt/nyxus"
+else
+    die "repo/opt/nyxus is missing — 31 bin wrappers would point at absent app payloads"
+fi
+# ══ HYPRLAND PIN (interim) ═════════════════════════════════════════════
+# Arch's hyprland 0.57+ reads only hyprland.lua and ignores the Nyxus
+# hyprland.conf, so a fresh install logged into a stock default desktop.
+# Until the Lua config (branch feat/hypr-lua) lands, the image carries
+# Hyprland 0.56.2 at /opt/hyprland-0.56.2 with wrappers in /usr/local/bin.
+# See opt/hyprland-0.56.2/README. Remove this block when the Lua branch merges.
+_HPIN="${REPO_ROOT}/opt/hyprland-0.56.2"
+if [[ -d "${_HPIN}" ]]; then
+    ( cd "${_HPIN}" && sha256sum --quiet -c SHA256SUMS ) \
+        || die "opt/hyprland-0.56.2 does not match its SHA256SUMS"
+    install -d "${STAGE}/airootfs/opt/hyprland-0.56.2/bin" "${STAGE}/airootfs/opt/hyprland-0.56.2/lib"
+    install -m755 "${_HPIN}/bin/"* "${STAGE}/airootfs/opt/hyprland-0.56.2/bin/"
+    # cp -P, not install: lib/ carries SONAME symlinks (libjxl.so.0.12 ->
+    # libjxl.so.0.12.0) and install would copy each target twice.
+    cp -P --no-preserve=ownership "${_HPIN}/lib/"* "${STAGE}/airootfs/opt/hyprland-0.56.2/lib/"
+    chmod 755 "${STAGE}/airootfs/opt/hyprland-0.56.2/lib/"*.so.*[0-9] 2>/dev/null || true
+    install -m644 "${_HPIN}/README" "${STAGE}/airootfs/opt/hyprland-0.56.2/README"
+    for _w in Hyprland hyprctl start-hyprland; do
+        install -m755 "${_HPIN}/wrappers/${_w}" "${STAGE}/airootfs/usr/local/bin/${_w}"
+    done
+    ln -sfn Hyprland "${STAGE}/airootfs/usr/local/bin/hyprland"
+    log "staged Hyprland 0.56.2 pin → /opt/hyprland-0.56.2 + /usr/local/bin wrappers"
+else
+    die "opt/hyprland-0.56.2 is missing — new installs would run Hyprland 0.57, which ignores hyprland.conf"
+fi
+
+# ══ THE [nyxus] UPDATE CHANNEL (feat/updates) ══════════════════════════════
+# The public signing key always ships, so an installed system can trust the
+# channel the moment it is switched on (shellprocess.conf populates it into
+# the installed keyring). The repo entry itself stays COMMENTED unless this
+# bake is given a server: NYXUS_CHANNEL_SERVER='https://<host>/nyxus/$arch'.
+# A tailnet (100.64.0.0/10) address is refused: that is the private test host
+# and must never reach an image somebody else boots.
+_NKEYS="${REPO_ROOT}/packaging/keys"
+for _k in nyxus.gpg nyxus-trusted nyxus-revoked; do
+    [[ -f "${_NKEYS}/${_k}" ]] || die "packaging/keys/${_k} is missing — the [nyxus] channel key would not ship"
+    install -Dm644 "${_NKEYS}/${_k}" "${STAGE}/airootfs/usr/share/pacman/keyrings/${_k}"
+done
+install -Dm644 "${_NKEYS}/nyxus.gpg" "${STAGE}/airootfs/usr/share/nyxus/keys/nyxus.gpg"
+install -Dm644 "${_NKEYS}/nyxus-signing.asc" "${STAGE}/airootfs/usr/share/nyxus/keys/nyxus-signing.asc"
+log "staged the [nyxus] signing key ($(cat "${_NKEYS}/FINGERPRINT"))"
+if [[ -n "${NYXUS_CHANNEL_SERVER:-}" ]]; then
+    [[ "${NYXUS_CHANNEL_SERVER}" =~ ^https?://100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\. ]] \
+        && die "NYXUS_CHANNEL_SERVER is a Tailscale address — the test host is never baked into an image"
+    sed -i -e 's|^#\[nyxus\]$|[nyxus]|' \
+           -e 's|^#SigLevel = Required DatabaseRequired$|SigLevel = Required DatabaseRequired|' \
+           -e "s|^#Server = NYXUS_CHANNEL_SERVER\$|Server = ${NYXUS_CHANNEL_SERVER}|" \
+        "${STAGE}/airootfs/etc/pacman.conf"
+    grep -q '^\[nyxus\]$' "${STAGE}/airootfs/etc/pacman.conf" \
+        || die "could not enable [nyxus] in the staged pacman.conf"
+    log "[nyxus] channel ENABLED in the image: ${NYXUS_CHANNEL_SERVER}"
+else
+    grep -q '^\[nyxus\]' "${STAGE}/airootfs/etc/pacman.conf" \
+        && die "the profile pacman.conf has [nyxus] enabled without NYXUS_CHANNEL_SERVER"
+    log "[nyxus] channel left disabled (no NYXUS_CHANNEL_SERVER) — key shipped, repo commented"
+fi
+
+missing_apps=()
+while read -r _app_ref; do
+    [[ -z "${_app_ref}" ]] && continue
+    case "${_app_ref}" in /opt/nyxus/*) ;; *) continue ;; esac
+    _rel="${_app_ref#/opt/nyxus/}"
+    [[ -f "${STAGE}/airootfs/opt/nyxus/${_rel}" ]] && continue
+    missing_apps+=("${_rel}")
+done < <(grep -RhoE '(/opt/nyxus|\$\{NYXUS_APP_DIR:-/opt/nyxus\})/?[A-Za-z0-9_./-]+\.py' \
+             "${REPO_ROOT}/bin" "${REPO_ROOT}/quickshell" "${REPO_ROOT}/hypr" \
+             "${REPO_ROOT}/rofi" "${REPO_ROOT}/scripts" "${REPO_ROOT}/iso-builder" \
+             2>/dev/null \
+         | sed -E 's|\$\{NYXUS_APP_DIR:-/opt/nyxus\}|/opt/nyxus|g' \
+         | sort -u || true)
+if (( ${#missing_apps[@]} )); then
+    die "application suite payloads are referenced but not staged: ${missing_apps[*]}"
+fi
+log "application-suite guard: every referenced /opt/nyxus Python payload is staged"
+
+# ══ THE POLKIT ACTIONS ═════════════════════════════════════ WIP-631 ══
+#
+# Staging a libexec helper without its polkit action ships half a
+# privilege boundary. pkexec matches on the annotated exec.path, so an
+# unannotated helper cannot be invoked at all, and Calamares' own Install
+# button had no com.nyxus.install action to match — the single reason the
+# ISO exists did not work anywhere but the author's disk.
+if [[ -d "${REPO_ROOT}/polkit/actions" ]]; then
+    install -d "${STAGE}/airootfs/usr/share/polkit-1/actions"
+    install -m644 "${REPO_ROOT}/polkit/actions"/*.policy \
+        "${STAGE}/airootfs/usr/share/polkit-1/actions/"
+    log "staged $(find "${REPO_ROOT}/polkit/actions" -maxdepth 1 -name '*.policy' | wc -l) polkit actions from repo/polkit"
+else
+    die "repo/polkit/actions is missing — every privileged Settings control and the Install button would be refused"
+fi
+
+# Every staged policy must be well-formed XML. polkit does not complain about
+# a malformed action file, it just ignores it, so a stray character turns a
+# privileged control into a button that does nothing and says nothing: the
+# same silence as an exec.path that is not there. This guard exists because
+# the 2026-09-17 audit broke one of these files while editing a comment (an
+# XML comment cannot contain a double hyphen) and nothing in the build
+# noticed. Caught by hand that time.
+for _pol in "${STAGE}/airootfs/usr/share/polkit-1/actions"/*.policy; do
+    [[ -e "${_pol}" ]] || continue
+    python3 -c "import sys,xml.dom.minidom; xml.dom.minidom.parse(sys.argv[1])" "${_pol}" 2>/dev/null \
+        || die "staged polkit policy is not well-formed XML: $(basename "${_pol}") — polkit would ignore it silently"
+done
+log "polkit policies validated as XML"
+
+# The live installer RULE, as opposed to the actions above. com.nyxus.install
+# defaults to auth_admin on purpose so an installed system never inherits a
+# weakened rule; the prompt-free live behaviour is granted only by
+# 49-nyxus-calamares.rules. That file was referenced by four places in this
+# repo and tracked by none, and nothing here wrote rules.d at all, so a baked
+# image asked the live user for an administrator password on the one button
+# the ISO exists for. It lives in the committed profile now. This guard is
+# here because the failure is invisible: polkit falls back to the policy
+# default silently, and the button still "works", just not the way it should.
+# Repo-tracked polkit RULES (polkit/rules.d). 50-nyxus-udisks.rules
+# (2026-11-19) lets the local active seat mount/eject USB disks without a
+# prompt, because UsbWatch.qml is the shell's only automounter and calls
+# udisksctl --no-user-interaction (udiskie is no longer started).
+if compgen -G "${REPO_ROOT}/polkit/rules.d/*.rules" >/dev/null; then
+    install -d -m755 "${STAGE}/airootfs/etc/polkit-1/rules.d"
+    install -m644 "${REPO_ROOT}/polkit/rules.d"/*.rules \
+        "${STAGE}/airootfs/etc/polkit-1/rules.d/"
+    log "staged $(find "${REPO_ROOT}/polkit/rules.d" -maxdepth 1 -name '*.rules' | wc -l) polkit rule(s) from repo/polkit/rules.d"
+fi
+[[ -s "${STAGE}/airootfs/etc/polkit-1/rules.d/50-nyxus-udisks.rules" ]] \
+    || die "50-nyxus-udisks.rules is not staged — USB disks would never mount from the shell"
+[[ -s "${STAGE}/airootfs/etc/polkit-1/rules.d/49-nyxus-calamares.rules" ]] \
+    || die "49-nyxus-calamares.rules is not staged — the live Install button would prompt for a password"
+grep -q 'com.nyxus.install' "${STAGE}/airootfs/etc/polkit-1/rules.d/49-nyxus-calamares.rules" \
+    || die "the staged installer rule does not name com.nyxus.install — it would grant nothing"
+grep -q '49-nyxus-calamares.rules' \
+    "${STAGE}/airootfs/etc/calamares/modules/shellprocess.conf" \
+    || die "shellprocess.conf does not remove the installer rule — it would outlive the live session"
+grep -q 'rm -rf /etc/ssh/authorized_keys /etc/ssh/sshd_config.d/10-nyxus-live.conf' \
+    "${STAGE}/airootfs/etc/calamares/modules/shellprocess.conf" \
+    || die "shellprocess.conf does not remove the live SSH policy — installed users' ~/.ssh keys would be ignored"
+for _live_only in volatile-storage.conf pacman-init.service etc-pacman.d-gnupg.mount 'pacman-key --populate archlinux'; do
+    grep -qF -- "${_live_only}" "${STAGE}/airootfs/etc/calamares/modules/shellprocess.conf" \
+        || die "shellprocess.conf does not handle ${_live_only} — a live-only RAM journal/keyring would reach installs"
+done
+
+# ══ THE POLKIT EXEC-PATH GUARD ═════════════════════════════ WIP-631 ══
+#
+# A polkit action authorises exactly one absolute path. If that path is
+# not in the image, the action is dead weight and the button it backs
+# does nothing — silently, because polkit simply finds no match.
+#
+# com.nyxus.security.policy is the reason this guard exists: it annotates
+# /usr/local/libexec/nyxus-security-helper, which is not in this repo and
+# does not exist on the author's machine either. It is declared dormant
+# below rather than quietly tolerated, so it stays a known gap.
+_pk_dormant=" /usr/local/libexec/nyxus-security-helper "
+_pk_bad=0
+while read -r _p; do
+    [[ -z "${_p}" ]] && continue
+    case "${_p}" in /usr/bin/*|/usr/sbin/*) continue ;; esac
+    [[ "${_pk_dormant}" == *" ${_p} "* ]] && continue
+    if [[ ! -e "${STAGE}/airootfs${_p}" ]]; then
+        log "ERROR polkit action annotates ${_p}, which is not staged in the image"
+        _pk_bad=$((_pk_bad + 1))
+    fi
+done < <(grep -h '<annotate[^>]*exec\.path' "${STAGE}/airootfs/usr/share/polkit-1/actions"/*.policy \
+         | sed 's/.*<annotate[^>]*>\(.*\)<\/annotate>.*/\1/' | sort -u)
+if [[ "${_pk_bad}" -gt 0 ]]; then
+    die "${_pk_bad} polkit action(s) point at paths this image does not contain"
+fi
+log "polkit exec-path guard: every annotated path is staged (nyxus-security-helper declared dormant)"
+
+# ══ THE REFERENCED-BINARY GUARD ════════════════════════════ TRK-4129 ══
+#
+# Audit 2026-09-14: three binaries — nyxus-fde-wire, nyxus-fde-check and
+# nyxus-hibernate — were named by Calamares module configs but were never
+# staged into the profile and were never copied by this script. They only
+# worked because they happened to exist in /usr/local/bin ON THIS ONE
+# MACHINE. Baked anywhere else, the ISO still built and still installed;
+# full-disk-encryption wiring and hibernate setup just quietly did not
+# happen. The FDE shellprocess ends in `|| true`, so there was not even
+# an installer error to notice. They are now committed to the profile.
+#
+# This guard exists so that cannot come back. Every /usr/local/{bin,sbin}
+# nyxus-* path mentioned ANYWHERE under iso-builder/ must resolve to a
+# file staged in the image. Adding a new module config that calls a tool
+# you only have locally now fails the bake instead of shipping a silently
+# broken installer.
+#
+# Deliberately scans the SOURCE tree, not the stage: the point is to
+# catch a reference the moment it is written, and the reference is what
+# defines the requirement.
+#
+# 2026-09-17 (audit): widened twice, because it missed a whole directory.
+# It used to check only /usr/local/{bin,sbin} and only under iso-builder/.
+# The shell's references to /usr/local/libexec live in bin/ and quickshell/,
+# so six privileged helpers — greeter auth, the Store's installer, updates,
+# snapshots, sound default, welcome toggles — were referenced by name,
+# staged by nothing, and inherited from the baker's disk. Exactly the bug
+# this guard was written to stop, one directory outside its blind spot.
+#
+# 2026-09-17 (bake): the widening above made this guard see the polkit
+# annotation for nyxus-security-helper, and the bake died. That helper is
+# the SAME deliberate gap the polkit exec-path guard declares dormant ten
+# lines up: the feature was rewritten around bin/nyxus-secure, the old
+# root helper was never imported, and its action is annotated as
+# superseded rather than deleted. Two guards reading the same reference
+# must reach the same verdict, so the exemption is named here too - as an
+# explicit entry that stays visible, never a softened rule.
+_ref_dormant=" nyxus-security-helper "
+missing_refs=()
+while read -r ref; do
+    [[ -z "${ref}" ]] && continue
+    [[ "${_ref_dormant}" == *" ${ref} "* ]] && continue
+    [[ -e "${STAGE}/airootfs/usr/local/bin/${ref}"     ]] && continue
+    [[ -e "${STAGE}/airootfs/usr/local/sbin/${ref}"    ]] && continue
+    [[ -e "${STAGE}/airootfs/usr/local/libexec/${ref}" ]] && continue
+    missing_refs+=("${ref}")
+# tools/harvest.list and harvest.exclude name LIVE paths on the owner's
+# machines (e.g. the MSI cooler-boost helper) that are harvested into
+# machines/, which never ships; they are not image requirements.
+# iso-builder/homebase/ is excluded: its tools ship only in the private
+# variant's overlay, which build-homebase.sh adds after these gates.
+done < <(grep -rhoE --exclude=harvest.list --exclude=harvest.exclude --exclude-dir=homebase \
+             '/usr/local/(bin|sbin|libexec)/nyxus-[a-zA-Z0-9_-]+' \
+             "${REPO_ROOT}/iso-builder" "${REPO_ROOT}/bin" \
+             "${REPO_ROOT}/quickshell" "${REPO_ROOT}/tools" 2>/dev/null \
+         | sed 's|.*/||' | sort -u)
+if (( ${#missing_refs[@]} )); then
+    die "referenced binaries are not staged in the image: ${missing_refs[*]}"
+fi
+log "referenced-binary guard: all /usr/local nyxus-* references are staged"
+
+# ══ THE SAME GUARD, FOR NAMES WITHOUT A PATH ═══════════════════════════
+#
+# The guard above only sees references spelled as a full path. The two
+# files that decide whether a session starts at all do not spell them
+# that way:
+#
+#   usr/share/wayland-sessions/nyxus-hyprland.desktop   Exec=nyxus-session-start
+#   hypr/conf.d/nyxus-services.conf                     exec-once = nyxus-beat
+#
+# A bare name is resolved against PATH by whoever runs it. For a session
+# file that is the GREETER, before any user profile is read, so a missing
+# tool there is not a degraded feature - it is a login that returns to the
+# greeter with nothing on screen to say why. The baker never sees it,
+# because on the baker's disk the tool is in ~/.local/bin and works.
+#
+# 15 such names ship today and all 15 resolve. This keeps it that way.
+missing_bare=()
+while read -r ref; do
+    [[ -z "${ref}" ]] && continue
+    [[ -e "${STAGE}/airootfs/usr/local/bin/${ref}"     ]] && continue
+    [[ -e "${STAGE}/airootfs/usr/local/sbin/${ref}"    ]] && continue
+    [[ -e "${STAGE}/airootfs/usr/local/libexec/${ref}" ]] && continue
+    missing_bare+=("${ref}")
+done < <(grep -rhE '^[[:space:]]*(Exec|ExecStart)[[:space:]]*=|^[[:space:]]*exec-once[[:space:]]*=' \
+             "${REPO_ROOT}/iso-builder/profile/airootfs" "${REPO_ROOT}/hypr" 2>/dev/null \
+         | grep -oE '(^|[[:space:]=])nyxus-[a-zA-Z0-9-]+' \
+         | sed -E 's|^[[:space:]=]+||' | sort -u)
+if (( ${#missing_bare[@]} )); then
+    die "startup files launch tools that are not staged: ${missing_bare[*]}"
+fi
+log "bare-name guard: every Exec/exec-once nyxus-* target is on the image PATH"
+
+# The README states how many nyxus-* programs ship, in four places. A number
+# written by hand in prose rots the moment a tool is added, and a README that
+# undercounts its own contents is the small end of the same problem as a
+# CONTRIBUTING that describes a different project (item 8). Warn rather than
+# die: a stale count is embarrassing, not a broken image.
+if [[ -f "${REPO_ROOT}/README.md" ]]; then
+    _bin_count=$(find "${REPO_ROOT}/bin" -maxdepth 1 -type f -name 'nyxus-*' | wc -l)
+    _readme_count=$(grep -oE '[0-9]+ `nyxus-\*` programs' "${REPO_ROOT}/README.md" \
+                    | head -1 | grep -oE '^[0-9]+' || true)
+    if [[ -n "${_readme_count}" && "${_readme_count}" != "${_bin_count}" ]]; then
+        log "WARN README says ${_readme_count} nyxus-* programs; repo/bin has ${_bin_count}"
+    fi
+fi
+
+# ── THE SPAWNED-COMMAND GUARD ───────────────────────────────────────────
+# Every nyxus-* program the QML actually launches must exist in the
+# image. This is the check that would have caught the original problem:
+# on the baker's machine all of them resolve on PATH, so nothing looks
+# wrong until someone else installs the result.
+#
+# ⚠ TWO spawn styles, and the guard MUST cover both. A first version
+# scanned only `command: [...]` arrays and silently passed while
+# nyxus-beat-engine was deleted from the stage — the visualizer's engine
+# is launched from inside a shell string (`... exec nyxus-beat-engine
+# --tap "$1"`), not from a command array. A guard with a blind spot over
+# the exact binary that started this audit is worse than no guard,
+# because it reads as proof.
+missing_cmds=()
+while read -r cmd; do
+    [[ -z "${cmd}" ]] && continue
+    [[ -e "${STAGE}/airootfs/usr/local/bin/${cmd}" ]] && continue
+    missing_cmds+=("${cmd}")
+done < <( { grep -rhoE 'command:[[:space:]]*\[[^]]*' "${REPO_ROOT}/quickshell"/*.qml 2>/dev/null \
+                | grep -oE '"nyxus-[a-z0-9-]+"' | tr -d '"'
+            grep -rhoE '\bexec[[:space:]]+nyxus-[a-z0-9-]+' "${REPO_ROOT}/quickshell"/*.qml 2>/dev/null \
+                | grep -oE 'nyxus-[a-z0-9-]+'
+          } | sort -u )
+if (( ${#missing_cmds[@]} )); then
+    die "the shell spawns commands that are not in the image: ${missing_cmds[*]}"
+fi
+log "spawned-command guard: every nyxus-* command the shell launches is staged"
+
+# ── THE PERSONAL-BRAND GUARD ────────────────────────────────────────────
+# "Blast From The Past" is the owner's personal arcade cabinet build. It was
+# shipping as a wayland-sessions entry, so it was the SECOND thing printed on
+# the login screen of an ISO meant for strangers, above the session picker.
+# The greeter entry is gone and the on-screen labels now read "Nyxus Arcade".
+# The hyphenated `blast-from-the-past` COMMAND is deliberately still allowed:
+# it is a real executable that FloorPageGames.qml launches, and a path is not
+# a name on a screen. This guard is for the displayed phrase only.
+personal_hits="$(grep -ril "blast from the past" "${STAGE}/airootfs" 2>/dev/null || true)"
+if [[ -n "${personal_hits}" ]]; then
+    log "personal-brand guard: found the phrase in:"
+    printf '  %s\n' ${personal_hits} >&2
+    die "a personal build name is on the shipped image"
+fi
+if [[ -e "${STAGE}/airootfs/usr/share/wayland-sessions/nyxus-arcade.desktop" ]]; then
+    die "the personal arcade session is being offered by the greeter"
+fi
+log "personal-brand guard: no personal build name on the image"
+
+# ── THE THIRD-PARTY COMMAND GUARD ───────────────────────────────────────
+# The guard above covers our own tools. It says nothing about the stock
+# commands the shell also shells out to — gio, cava, cliphist, pkexec,
+# snapper, nmcli and the rest. Those resolve on the machine doing the bake
+# whether or not anything asked for them, so an undeclared one is invisible
+# until a stranger boots the result and a feature is quietly dead with no
+# error in the log.
+#
+# gio was exactly that: nothing in packages.x86_64 requested glib2. It
+# arrived as a dependency of GTK, and the file-manager integration was one
+# unrelated package change away from disappearing.
+#
+# iso-builder/required-commands.txt is the declaration; scripts/check-deps.py
+# enforces it in both directions, so adding a Process without declaring what
+# it needs stops the build instead of shipping.
+if [[ -x "${REPO_ROOT}/scripts/check-deps.py" ]]; then
+    if ! _deps_out=$("${REPO_ROOT}/scripts/check-deps.py" 2>&1); then
+        printf '%s\n' "${_deps_out}" >&2
+        die "undeclared runtime dependencies — see iso-builder/required-commands.txt"
+    fi
+    log "${_deps_out##*$'\n'}"
+else
+    die "scripts/check-deps.py is missing — runtime dependencies would go unchecked"
+fi
+
+# The resolver stack is three files that have to agree with each other, and
+# they drifted apart silently: /etc/resolv.conf pointed into systemd-resolved's
+# runtime directory while nothing enabled systemd-resolved, so the live image
+# had no DNS at all. That is not visible in the profile, only on a booted
+# machine, which is why it is gated here rather than left to a boot test.
+if [[ -x "${REPO_ROOT}/scripts/check-resolver.py" ]]; then
+    if ! _res_out=$("${REPO_ROOT}/scripts/check-resolver.py" 2>&1); then
+        printf '%s\n' "${_res_out}" >&2
+        die "the image's name resolution is inconsistent — see the failures above"
+    fi
+    log "${_res_out##*$'\n'}"
+else
+    die "scripts/check-resolver.py is missing — the image's DNS would go unchecked"
+fi
+
+# This image now starts sshd so an install can be driven remotely, and the
+# live account is `nyx` with the password `nyx`, in wheel. The single thing
+# standing between those two facts and a root shell for anyone on the network
+# is a drop-in that turns password authentication off. A file that important
+# does not get to depend on nobody having edited it, so the build refuses to
+# produce an image where it has gone missing or been reversed.
+if [[ -x "${REPO_ROOT}/scripts/check-live-ssh.py" ]]; then
+    if ! _ssh_out=$("${REPO_ROOT}/scripts/check-live-ssh.py" 2>&1); then
+        printf '%s\n' "${_ssh_out}" >&2
+        die "the image would accept a password over SSH — see the failures above"
+    fi
+    log "${_ssh_out##*$'\n'}"
+else
+    die "scripts/check-live-ssh.py is missing — refusing to ship a listening sshd unchecked"
+fi
+
+# ── OPT-IN LIVE SSH KEY ─────────────────────────────────────────────────
+# The generic image carries NO authorised key (check-live-ssh.py fails the
+# build if one is committed). A builder who wants to drive installs remotely
+# points NYXUS_LIVE_SSH_KEY at a PUBLIC key file outside the repo; it goes
+# into the stage only, never the profile, and nyxus-live-ssh.service is
+# conditioned on it. Calamares deletes /etc/ssh/authorized_keys on install.
+if [[ -n "${NYXUS_LIVE_SSH_KEY:-}" ]]; then
+    [[ -s "${NYXUS_LIVE_SSH_KEY}" ]] || die "NYXUS_LIVE_SSH_KEY=${NYXUS_LIVE_SSH_KEY} is not a readable, non-empty file"
+    case "$(readlink -f "${NYXUS_LIVE_SSH_KEY}")" in
+        "${REPO_ROOT}"/*) die "NYXUS_LIVE_SSH_KEY must live outside the repo" ;;
+    esac
+    if grep -q 'PRIVATE KEY' "${NYXUS_LIVE_SSH_KEY}"; then
+        die "NYXUS_LIVE_SSH_KEY points at a PRIVATE key — pass the .pub file"
+    fi
+    grep -qE '^(ssh-(ed25519|rsa)|ecdsa-sha2-|sk-)' "${NYXUS_LIVE_SSH_KEY}" \
+        || die "NYXUS_LIVE_SSH_KEY does not look like an OpenSSH public key"
+    install -D -m644 "${NYXUS_LIVE_SSH_KEY}" "${STAGE}/airootfs/etc/ssh/authorized_keys/nyx"
+    log "live SSH: staged opt-in key from NYXUS_LIVE_SSH_KEY (this ISO is NOT generic)"
+else
+    log "live SSH: no key staged (generic image; nyxus-live-ssh is skipped on boot)"
+fi
+
+# ══ THE THEME AND THE APPS ═════════════════════════════════════════════
+#
+# check-theme-switch.py has existed for a long time and was never wired in
+# here, which made it a check in name only: it could be green on a machine,
+# red in the repo, and the build would not care either way. That is exactly
+# how the `users`-group defect shipped -- the greeter look silently failed
+# on every installed system while the test that would have caught it sat
+# unrun. A test that the build does not run does not protect anything.
+#
+# It now also carries the two app suites' no-inline-colour rule, so a
+# hardcoded hex in Hardware or Sysmon fails the build rather than quietly
+# breaking one of the two looks.
+if [[ -x "${REPO_ROOT}/scripts/check-theme-switch.py" ]]; then
+    if ! _theme_out=$("${REPO_ROOT}/scripts/check-theme-switch.py" 2>&1); then
+        printf '%s\n' "${_theme_out}" >&2
+        die "the ICE/MAGMA switch is broken — see the failures above"
+    fi
+    log "  ${_theme_out##*$'\n'}"
+else
+    die "scripts/check-theme-switch.py is missing — the two looks would go unchecked"
+fi
+
+if [[ -x "${REPO_ROOT}/scripts/check-sysmon-app.py" ]]; then
+    if ! _sysmon_out=$("${REPO_ROOT}/scripts/check-sysmon-app.py" 2>&1); then
+        printf '%s\n' "${_sysmon_out}" >&2
+        die "the system monitor would ship incomplete — see the failures above"
+    fi
+    log "  ${_sysmon_out##*$'\n'}"
+else
+    die "scripts/check-sysmon-app.py is missing — the monitor app would go unchecked"
+fi
+
+if [[ -x "${REPO_ROOT}/scripts/check-readout-labels.py" ]]; then
+    if ! _label_out=$("${REPO_ROOT}/scripts/check-readout-labels.py" 2>&1); then
+        printf '%s\n' "${_label_out}" >&2
+        die "a readout is labelled as something it is not — see the failures above"
+    fi
+    log "  ${_label_out##*$'\n'}"
+else
+    die "scripts/check-readout-labels.py is missing — readout labels would go unchecked"
+fi
+
+# ══ THE ICON THEME ═════════════════════════════════════════ TRK-4132 ══
+#
+# gtk-3.0/settings.ini, gtk-4.0/settings.ini and the firstboot
+# 05-icon-cache.sh hook all name NYXUS-Dark. Nothing installed it. The
+# packages list ships papirus-icon-theme and hicolor-icon-theme, which
+# NYXUS-Dark inherits FROM — they are its fallbacks, not the theme.
+#
+# So every install except the build machine's own booted with GTK pointed
+# at a theme that was not there, and all 51 Nyxus app glyphs resolved to
+# application-x-executable. The dock still drew its magma stone correctly
+# and etched a generic gear into the face of every tile.
+if [[ -d "${REPO_ROOT}/icons" ]]; then
+    install -d "${STAGE}/airootfs/usr/share/icons"
+    cp -a "${REPO_ROOT}/icons/." "${STAGE}/airootfs/usr/share/icons/"
+    log "staged icon theme(s) from repo/icons"
+else
+    die "repo/icons is missing — every Nyxus app glyph would fall back"
+fi
+[[ -f "${STAGE}/airootfs/usr/share/icons/NYXUS-Dark/index.theme" ]] \
+    || die "NYXUS-Dark is not staged — gtk settings.ini names it and would miss"
+
+# The CURSOR theme is named in five places — hyprland.conf sets XCURSOR_THEME
+# and HYPRCURSOR_THEME and runs `hyprctl setcursor`, and both gtk settings.ini
+# files set gtk-cursor-theme-name — but it shipped in none. NYXUS-Aurora
+# inherits Adwaita, so a missing theme does not error: every galaxy cursor
+# silently becomes a stock Adwaita one, which is the quietest possible way for
+# a build to stop looking like itself.
+[[ -f "${STAGE}/airootfs/usr/share/icons/NYXUS-Aurora/index.theme" ]] \
+    || die "NYXUS-Aurora is not staged — the cursor theme would fall back to Adwaita"
+
+# ── the sound theme ────────────────────────────────────────────────────────
+# bin/nyxus-sound.sh resolves /usr/share/sounds/nyxus/<event>.oga and then
+# falls through to `canberra-gtk-play -i <event>`, and the theme's own
+# index.theme carries Inherits=freedesktop. So an unstaged sound theme is the
+# third member of the family this bake keeps finding: it does not error, it
+# just quietly plays somebody else's sounds. The ice bell -- near-harmonic
+# partials, ui events 16 dB under system events -- is composed in the repo and
+# was reaching the image not at all.
+#
+# stereo/ is the only directory index.theme declares. The .bak-* trees that
+# exist on the author's installed copy are his own rebuild backups and are
+# deliberately not in the repo; compose_nyxus.py is the source, not an asset.
+if [[ -d "${REPO_ROOT}/sounds/nyxus" ]]; then
+    install -d "${STAGE}/airootfs/usr/share/sounds"
+    rsync -a --exclude '*.py' --exclude '__pycache__' --exclude '*.bak-*' \
+        "${REPO_ROOT}/sounds/nyxus" \
+        "${STAGE}/airootfs/usr/share/sounds/"
+    log "staged sound theme → /usr/share/sounds/nyxus ($(find "${STAGE}/airootfs/usr/share/sounds/nyxus" -name '*.oga' | wc -l) events)"
+else
+    die "repo/sounds/nyxus is missing — every UI sound would fall back to freedesktop"
+fi
+[[ -f "${STAGE}/airootfs/usr/share/sounds/nyxus/index.theme" ]] \
+    || die "sound theme staged without index.theme — canberra would not find it"
+[[ -d "${STAGE}/airootfs/usr/share/sounds/nyxus/stereo" ]] \
+    || die "sound theme staged without stereo/ — index.theme declares it"
+
+# ── the three character faces ──────────────────────────────────────────────
+# quickshell/Theme.qml says these "ship in the profile at usr/share/fonts/
+# nyxus/". They did not -- no font file was tracked at all, and the package
+# list covers JetBrains Mono, FiraCode, Inter, Noto and Font Awesome but none
+# of these. Theme.qml resolves families through fam([...]) fallback chains, so
+# the wordmark just quietly became Inter Display. Fourth member of the family.
+#
+# No Arch package provides them and pacman -Qo reports no owner for the
+# installed copies, so they cannot be pulled in as dependencies. Licences are
+# recorded in docs/ASSET-MANIFEST.md, read from each font's own name table.
+if [[ -d "${REPO_ROOT}/fonts/nyxus" ]]; then
+    install -d "${STAGE}/airootfs/usr/share/fonts/nyxus"
+    cp -a "${REPO_ROOT}/fonts/nyxus/." "${STAGE}/airootfs/usr/share/fonts/nyxus/"
+    log "staged fonts → /usr/share/fonts/nyxus ($(find "${STAGE}/airootfs/usr/share/fonts/nyxus" -name '*.ttf' | wc -l) faces)"
+else
+    die "repo/fonts/nyxus is missing — the wordmark would fall back to Inter"
+fi
+for _face in Orbitron.ttf Caveat.ttf PermanentMarker-Regular.ttf; do
+    [[ -f "${STAGE}/airootfs/usr/share/fonts/nyxus/${_face}" ]] \
+        || die "font ${_face} is not staged — Theme.qml names it and would fall back"
+done
+
+# Desktop overlay from THIS REPO, never ~/.config (no gowski, no 165 Hz pin).
+install -d "${STAGE}/airootfs/etc/skel/.config"
+if [[ -d "${REPO_ROOT}/quickshell" ]]; then
+    rsync -a --delete \
+        --exclude '*.bak' --exclude '__pycache__' --exclude '*.qmlc' \
+        "${REPO_ROOT}/quickshell/" \
+        "${STAGE}/airootfs/etc/skel/.config/quickshell/"
+    log "staged repo quickshell → /etc/skel/.config/quickshell"
+fi
+
+# ── the login screen ───────────────────────────────────────────────────────
+# /etc/greetd/config.toml runs /usr/local/bin/nyxus-greeter, which execs
+#     qs -p /usr/share/nyxus-greeter/shell.qml
+# That directory is COMPOSED, not copied: quickshell/ plus the four overlay
+# components, with a merged qmldir (once a qmldir exists Qt turns off implicit
+# same-directory registration, so the two manifests must not drift). The
+# script that knows how is scripts/install-greeter.sh, so call it rather than
+# duplicating the recipe here -- it takes its destination from the
+# environment and needs no root to write into a staging tree.
+#
+# Without this the bake still boots: nyxus-greeter walks its never-lock-out
+# chain and lands on regreet under cage. Nobody is locked out -- the image
+# just shows a stock login instead of this one, which is the first thing
+# anyone ever sees of NYXUS.
+if [[ -x "${REPO_ROOT}/scripts/install-greeter.sh" ]] \
+   || [[ -f "${REPO_ROOT}/scripts/install-greeter.sh" ]]; then
+    NYXUS_GREETER_DEST="${STAGE}/airootfs/usr/share/nyxus-greeter" \
+        bash "${REPO_ROOT}/scripts/install-greeter.sh" --install >/dev/null \
+        || die "greeter composition failed — the ISO would fall back to regreet"
+    [[ -f "${STAGE}/airootfs/usr/share/nyxus-greeter/shell.qml" ]] \
+        || die "greeter staged without shell.qml — nyxus-greeter has nothing to exec"
+    [[ -f "${STAGE}/airootfs/usr/share/nyxus-greeter/qmldir" ]] \
+        || die "greeter staged without qmldir — components fail as 'not a type'"
+    log "composed greeter → /usr/share/nyxus-greeter ($(find "${STAGE}/airootfs/usr/share/nyxus-greeter" -type f | wc -l) files)"
+else
+    die "scripts/install-greeter.sh is missing — cannot stage the login screen"
+fi
+
+if [[ -d "${REPO_ROOT}/hypr" ]]; then
+    rsync -a --delete \
+        --exclude 'walls/live/' \
+        "${REPO_ROOT}/hypr/" \
+        "${STAGE}/airootfs/etc/skel/.config/hypr/"
+fi
+# FORCE the ISO monitor line. Copilot's fallback is correct FOR THE STICK.
+install -d "${STAGE}/airootfs/etc/skel/.config/hypr"
+cat > "${STAGE}/airootfs/etc/skel/.config/hypr/nyxus-monitors.conf" <<'MON'
+# ISO default: any panel. Do not bake the build laptop's eDP-1 @ 165.
+# Owner machine keeps its 165 Hz line locally, not in this image.
+monitor = , preferred, auto, 1
+MON
+log "forced generic Hyprland monitor line"
+
+# ── GTK THEMING ───────────────────────────────────────────── item 2 ──
+# The 2026-09-16 audit found 3,427 lines of GTK theming that existed only on
+# the author's machine. The repo shipped settings.ini and nothing else, and
+# nothing here, in installer/ or in scripts/ ever mentioned gtk.css — so every
+# GTK application on an installed Nyxus fell back to plain adw-gtk3-dark while
+# the shell around it was fully themed. The desktop looked half-finished and
+# the cause was invisible, because on the baker's machine it all looked right.
+#
+# Staged from the repo for the same reason quickshell/ is: ~/.config is one
+# laptop's opinion, the repo is the product.
+for gtkdir in gtk-3.0 gtk-4.0; do
+    if [[ -d "${REPO_ROOT}/${gtkdir}" ]]; then
+        rsync -a --delete \
+            "${REPO_ROOT}/${gtkdir}/" \
+            "${STAGE}/airootfs/etc/skel/.config/${gtkdir}/"
+        log "staged repo ${gtkdir} → /etc/skel/.config/${gtkdir}"
+    fi
+done
+# A gate, not a hope. settings.ini alone is the exact state this item fixed,
+# so "the directory exists" is not good enough to pass.
+for required in \
+    gtk-3.0/gtk.css gtk-3.0/settings.ini \
+    gtk-4.0/gtk.css gtk-4.0/settings.ini gtk-4.0/look-override.css
+do
+    [[ -s "${STAGE}/airootfs/etc/skel/.config/${required}" ]] \
+        || die "${required} is not staged — GTK apps would fall back to adw-gtk3-dark"
+done
+# gtk.css ends with @import url("look-override.css"); if that file is absent
+# the first GTK app on a fresh install logs a parse error. It is generated at
+# runtime by Prefs.applyHyprLook(), so an ICE-valued default must ship.
+log "GTK theming staged for both toolkits"
+
+# ── the ten other config directories ───────────────────────────────────────
+# tools/apply-shell.sh installs rofi, wlogout, dunst, swaync, alacritty,
+# kitty, cava, btop, qt5ct and qt6ct into ~/.config and writes up exactly why:
+# twenty-five accent targets lived only on the build machine, and two keybinds
+# were dead because the scripts behind them were never in the repo. That was
+# fixed for the repo and for a live apply -- and not here. The bake staged
+# quickshell, hypr and the two GTK trees into skel and stopped, so a fresh
+# install got the shell themed and everything around it stock.
+#
+# Super+/ is the visible one. hyprland.conf binds it to the shortcut cheat
+# sheet, which is how a new user discovers every other key, and Help promises
+# in so many words that it "shows every keyboard shortcut this machine
+# actually has". On an image built before this block it opened nothing.
+for cfgdir in ghostty rofi wlogout dunst swaync alacritty kitty cava btop qt5ct qt6ct; do
+    [[ -d "${REPO_ROOT}/${cfgdir}" ]] || continue
+    install -d "${STAGE}/airootfs/etc/skel/.config/${cfgdir}"
+    rsync -a --delete --exclude '__pycache__' \
+        "${REPO_ROOT}/${cfgdir}/" \
+        "${STAGE}/airootfs/etc/skel/.config/${cfgdir}/"
+    log "staged repo ${cfgdir} → /etc/skel/.config/${cfgdir}"
+done
+# Gates on the two files a keybind actually executes. A themed rofi that
+# cannot answer Super+/ is the state this block exists to end.
+[[ -x "${STAGE}/airootfs/etc/skel/.config/rofi/cheatsheet.sh" ]] \
+    || die "rofi/cheatsheet.sh is not staged executable — Super+/ would open nothing"
+[[ -s "${STAGE}/airootfs/etc/skel/.config/wlogout/layout" ]] \
+    || die "wlogout/layout is not staged — Super+Shift+E would open an empty menu"
+[[ -s "${STAGE}/airootfs/etc/skel/.config/cava/config" ]] \
+    || die "cava/config is not staged — the visualiser would use package defaults"
+# Ghostty is the terminal three keybinds open, Super+Return first among them,
+# and packages.x86_64 installs it -- so it was guaranteed to run and
+# guaranteed to run unthemed. Neither this script nor apply-shell.sh mentioned
+# it. Eighth instance of the pattern, and the same silence: a terminal with no
+# config is a working terminal, so nothing ever complained.
+[[ -s "${STAGE}/airootfs/etc/skel/.config/ghostty/config" ]] \
+    || die "ghostty/config is not staged — Super+Return would open a stock terminal"
+# Its material background is a file the config names, not something Ghostty
+# ships. The image carried the config without the picture, so every new
+# terminal logged FileNotFound and opened on a flat fill (VM QA, 2026-11-20).
+_gbg="$(sed -n 's|^background-image *= *~/\.config/ghostty/||p' "${STAGE}/airootfs/etc/skel/.config/ghostty/config" | head -1)"
+if [[ -n "${_gbg}" && ! -s "${STAGE}/airootfs/etc/skel/.config/ghostty/${_gbg}" ]]; then
+    die "ghostty/config names background ${_gbg}, which is not staged"
+fi
+
+# ── harvested system pieces (tools/nyxus-harvest, 2026-11-19) ──────────────
+# skel/nyxus/   ~/.config/nyxus defaults with personal values left out
+#               (no settings.json, weather, wallpaper paths or secrets.env).
+# systemd/user/ generic nyxus-* user units -> /etc/systemd/user. The ones in
+#               systemd/user-preset/80-nyxus.preset are enabled globally.
+# systemd/system/ generic nyxus-* system units -> /etc/systemd/system.
+# machines/ is never staged: it holds one machine's monitors, power caps and
+#               initramfs modules, which the gates below forbid on the image.
+if [[ -d "${REPO_ROOT}/skel/nyxus" ]]; then
+    install -d -m700 "${STAGE}/airootfs/etc/skel/.config/nyxus"
+    rsync -a --exclude '__pycache__' --exclude '*.bak*' --exclude 'secrets.env' \
+        "${REPO_ROOT}/skel/nyxus/" "${STAGE}/airootfs/etc/skel/.config/nyxus/"
+    for _personal in settings.json secrets.env weather.conf weather.json wallpaper.conf wallpaper.json; do
+        [[ ! -e "${STAGE}/airootfs/etc/skel/.config/nyxus/${_personal}" ]] \
+            || die "skel/nyxus/${_personal} is personal state and must not ship"
+    done
+    log "staged repo skel/nyxus → /etc/skel/.config/nyxus"
+fi
+if [[ -d "${REPO_ROOT}/systemd/user" ]]; then
+    install -d "${STAGE}/airootfs/etc/systemd/user"
+    rsync -a --exclude '*.bak*' "${REPO_ROOT}/systemd/user/" \
+        "${STAGE}/airootfs/etc/systemd/user/"
+    log "staged repo systemd/user → /etc/systemd/user"
+fi
+# New accounts must get the generic user units without a terminal. The list
+# lives in systemd/user-preset/80-nyxus.preset (shipped, so `systemctl --user
+# preset-all` agrees) and is enabled globally here, which is what writes the
+# /etc/systemd/user/*.wants links every user manager reads. The prefix
+# drop-ins nyxus-.{service,timer}.d keep system accounts (the greeter) out.
+if [[ -f "${REPO_ROOT}/systemd/user-preset/80-nyxus.preset" ]]; then
+    install -D -m644 "${REPO_ROOT}/systemd/user-preset/80-nyxus.preset" \
+        "${STAGE}/airootfs/etc/systemd/user-preset/80-nyxus.preset"
+    mapfile -t _uunits < <(awk '$1=="enable"{print $2}' "${REPO_ROOT}/systemd/user-preset/80-nyxus.preset")
+    for _u in "${_uunits[@]}"; do
+        [[ -f "${STAGE}/airootfs/etc/systemd/user/${_u}" ]] \
+            || die "80-nyxus.preset enables ${_u}, which systemd/user does not ship"
+        _svc="${_u}"; [[ "${_u}" == *.timer ]] && _svc="${_u%.timer}.service"
+        if grep -qE '^ExecStart=.*%h/\.(nyxus|local/bin)/' "${STAGE}/airootfs/etc/systemd/user/${_svc}" 2>/dev/null; then
+            die "${_u} runs from %h/.nyxus or %h/.local/bin, which a new user does not have"
+        fi
+    done
+    systemctl --root="${STAGE}/airootfs" --global enable "${_uunits[@]}" >/dev/null 2>&1 \
+        || die "systemctl --global enable failed for the nyxus user units"
+    for _u in "${_uunits[@]}"; do
+        compgen -G "${STAGE}/airootfs/etc/systemd/user/*.wants/${_u}" >/dev/null \
+            || die "${_u} was not enabled globally"
+    done
+    log "enabled ${#_uunits[@]} nyxus user units globally (80-nyxus.preset)"
+else
+    die "systemd/user-preset/80-nyxus.preset is missing — new users would get no background services"
+fi
+if [[ -d "${REPO_ROOT}/systemd/system" ]]; then
+    for _unit in "${REPO_ROOT}/systemd/system"/*; do
+        [[ -f "${_unit}" ]] || continue
+        _dst="${STAGE}/airootfs/etc/systemd/system/$(basename "${_unit}")"
+        _prof="${PROFILE_SRC:-${REPO_ROOT}/iso-builder/profile}/airootfs/etc/systemd/system/$(basename "${_unit}")"
+        if [[ -f "${_prof}" ]] && ! cmp -s "${_prof}" "${_unit}"; then
+            die "systemd/system/$(basename "${_unit}") differs from the profile copy — reconcile the two"
+        fi
+        install -D -m644 "${_unit}" "${_dst}"
+    done
+    log "staged repo systemd/system → /etc/systemd/system"
+fi
+if grep -RIlE '/home/(gowski|cosmic)/' \
+        "${STAGE}/airootfs/etc/skel/.config/nyxus" "${STAGE}/airootfs/etc/systemd/user" 2>/dev/null; then
+    die "a builder home path leaked into skel/nyxus or the user units"
+fi
+
+# Parse the staged CSS with GTK's own parser and confirm every url() and
+# @import resolves inside the staged tree. This is the check that catches the
+# class of bug that made this item necessary: the committed stylesheet carried
+# an absolute path into the author's home directory, which parsed perfectly and
+# simply never drew anywhere else.
+if [[ -x "${REPO_ROOT}/scripts/check-gtk-css.py" ]]; then
+    if ! "${REPO_ROOT}/scripts/check-gtk-css.py" \
+            "${STAGE}/airootfs/etc/skel/.config"; then
+        die "staged GTK stylesheets failed validation"
+    fi
+fi
+
+if [[ -f "${REPO_ROOT}/hypr/walls/nyxus-login-wall.png" ]]; then
+    install -D -m644 "${REPO_ROOT}/hypr/walls/nyxus-login-wall.png" \
+        "${STAGE}/airootfs/usr/share/backgrounds/nyxus/nyxus-login-wall.png"
+fi
+
+stamp() {
+    local file="$1"
+    [[ -f "${file}" ]] || die "missing stamp target: ${file}"
+    sed -i \
+        -e "s/@ISO_DATE@/${ISO_DATE}/g" \
+        -e "s/@ISO_NAME@/nyxus-suxyn-${ISO_DATE}-x86_64.iso/g" \
+        -e "s/@GIT_COMMIT@/${GIT_COMMIT}/g" \
+        -e "s/@GIT_BRANCH@/${GIT_BRANCH}/g" \
+        -e "s/@BUILD_TIME@/${BUILD_TIME}/g" \
+        "${file}"
+    # THE GUARD USED TO READ ONLY '@[A-Z_]*@' AND THAT IS WHY IT NEVER FIRED.
+    # Until 2026-09-18 every stamp target was written with UNDERSCORE
+    # placeholders -- /etc/nyxus-build carried __ISO_NAME__, __STAMP__,
+    # __COMMIT__, __BRANCH__ and /etc/os-release carried __BUILD_ID__,
+    # __ISO_DATE__ -- while the sed above only ever matched @AT@ form. The two
+    # sets did not share a single token, so sed replaced nothing, the guard
+    # looked for a shape that was never present, and the bake sailed past.
+    # Shipped result, confirmed on the 2026.09.18 ISO: /etc/nyxus-build said
+    # "source commit : __COMMIT__" -- the one file whose stated job is to tell
+    # you whether you are booting a stale image, structurally unable to.
+    # Both forms are checked now, so either spelling fails the bake loudly.
+    if grep -qE '@[A-Z_]+@|__[A-Z_]+__' "${file}"; then
+        die "unsubstituted stamp token in ${file}: $(grep -oE '@[A-Z_]+@|__[A-Z_]+__' "${file}" | sort -u | tr '\n' ' ')"
+    fi
+}
+
+stamp "${STAGE}/airootfs/etc/os-release"
+stamp "${STAGE}/airootfs/etc/nyxus-build"
+# The slideshow's slide-1 tagline carries @ISO_DATE@. It is stamped HERE and
+# not beside the branding rsync at line ~215 because stamp() is not defined
+# until this point in the file -- calling it earlier is a "command not found"
+# mid-bake. Observed shipping wrong on 2026.09.18: slide 1 read "2026.09.02".
+stamp "${STAGE}/airootfs/etc/calamares/branding/nyxus/show.qml"
+sed -i "s/^iso_version=.*/iso_version=\"${ISO_DATE}\"/" "${STAGE}/profiledef.sh"
+
+# ── HARD RULE gates (fail the bake, do not ship a one-chassis ISO) ─────────
+ROOT="${STAGE}/airootfs"
+
+if [[ -e "${ROOT}/etc/mkinitcpio.conf.d/20-nyxus-hardware.conf" ]]; then
+    die "20-nyxus-hardware.conf is install-time only — remove it from the ISO profile"
+fi
+
+if grep -RIl --exclude-dir=branding -E '^[[:space:]]*monitor[[:space:]]*=[[:space:]]*eDP-1' \
+    "${ROOT}" >/dev/null 2>&1; then
+    die "active eDP-1 monitor pin found — ISO default must be monitor = , preferred, auto, 1"
+fi
+
+if grep -qxE 'gowski-alienware|gowski' "${ROOT}/etc/hostname" 2>/dev/null; then
+    die "hostname leaked from the baker (${ROOT}/etc/hostname)"
+fi
+
+if grep -E '^gowski:' "${ROOT}/etc/passwd" >/dev/null 2>&1; then
+    die "user gowski must not exist on the stick"
+fi
+
+if [[ -d "${ROOT}/etc/NetworkManager/system-connections" ]] && \
+   compgen -G "${ROOT}/etc/NetworkManager/system-connections/*" >/dev/null 2>&1; then
+    die "Wi-Fi/system-connections leaked into the image"
+fi
+
+if grep -RIl -E '42\.511|-83\.616' "${ROOT}" >/dev/null 2>&1; then
+    die "baker weather coordinates leaked into airootfs"
+fi
+
+# Live MODULES must be the common GPU set (or empty). Fail if it is only
+# the baker's amdgpu+nvidia pair without i915.
+live_mods="$(grep -E '^MODULES=' "${ROOT}/etc/mkinitcpio.conf.d/archiso.conf" "${ROOT}/etc/mkinitcpio.conf" 2>/dev/null || true)"
+if echo "${live_mods}" | grep -q 'amdgpu' && echo "${live_mods}" | grep -q 'nvidia' && ! echo "${live_mods}" | grep -q 'i915'; then
+    die "live MODULES looks like this Alienware (amdgpu+nvidia, no i915) — use the common GPU set"
+fi
+if grep -E '^HOOKS=' "${ROOT}/etc/mkinitcpio.conf.d/archiso.conf" | grep -q autodetect; then
+    die "live archiso.conf must not use autodetect (that would bake the host's modules)"
+fi
+
+# NVIDIA-only env must not be the only /etc path.
+if grep -RIl --include='*.conf' -E '^[[:space:]]*(LIBVA_DRIVER_NAME|__GLX_VENDOR_LIBRARY_NAME)=' \
+    "${ROOT}/etc/environment.d" "${ROOT}/etc/environment" >/dev/null 2>&1; then
+    die "NVIDIA-only LIBVA/GLX env in /etc — session-start must detect per machine"
+fi
+
+[[ -x "${ROOT}/usr/local/bin/nyxus-hwdetect" ]] || die "nyxus-hwdetect not staged"
+[[ -x "${ROOT}/usr/local/bin/nyxus-hwcaps" ]] || die "nyxus-hwcaps not staged"
+[[ -f "${ROOT}/etc/calamares/settings.conf" ]] || die "Calamares settings.conf not staged"
+[[ -f "${ROOT}/etc/calamares/modules/shellprocess_initramfs.conf" ]] || die "shellprocess@initramfs missing"
+grep -q 'nyxus-fde-wire' "${ROOT}/etc/calamares/modules/shellprocess_initramfs.conf" \
+    || die "shellprocess@initramfs does not run nyxus-fde-wire — a manual LUKS root would not unlock"
+
+# ── ORPHANED CALAMARES MODULE CONFIGS ──────────────────────────────────────
+# A shellprocess_<id>.conf that is never declared in `instances:` is dead
+# weight that reads like a working feature. shellprocess_hibernate.conf was
+# exactly that: the installer offered "Swap (with Hibernate)", partition.conf
+# documented that `nyxus-hibernate --setup` resizes the 512 MiB swapfile the
+# fstab module hardcodes, and the step was never instantiated — so hibernation
+# silently did not work and nothing said why.
+#
+# shellprocess_fdeprep.conf is deliberately dormant: the "Encrypt system"
+# checkbox is OFF by the owner's ruling (WIP-585, partition.conf:37), so the
+# FDE path is infrastructure kept for when encryption is wired for real. It is
+# listed here so it stays a decision rather than an oversight.
+_cal_dormant=" fdeprep "
+_orphans=()
+for _cfg in "${ROOT}"/etc/calamares/modules/shellprocess_*.conf; do
+    [[ -e "${_cfg}" ]] || continue
+    _id="$(basename "${_cfg}" .conf)"; _id="${_id#shellprocess_}"
+    [[ "${_cal_dormant}" == *" ${_id} "* ]] && continue
+    grep -qE "^\s*config:\s*shellprocess_${_id}\.conf\s*$" \
+        "${ROOT}/etc/calamares/settings.conf" || _orphans+=("${_id}")
+done
+if (( ${#_orphans[@]} )); then
+    die "Calamares module configs exist but are never instantiated: ${_orphans[*]}"
+fi
+log "calamares guard: every shellprocess config is instantiated or declared dormant"
+
+# ══ THE INSTALLER'S PACKAGE ════════════════════════════════════════════
+#
+# packages.x86_64 has said since 2026-07-28 that calamares "is a plain
+# binary in [blackarch], which this profile's BUILD-TIME pacman.conf
+# already enables". It does not - that file enables [core], [extra] and
+# [multilib] and nothing else. calamares is AUR-only, so pacstrap could
+# never resolve it, and the bake died deep inside mkarchiso with a
+# package error that never named the real cause. Four ISOs shipped with
+# no installer for this reason.
+#
+# tools/build-nyxus-channel.sh builds it into a local pacman repo.
+# This injects that repo into the STAGED pacman.conf, which is the copy
+# pacstrap reads at bake time. It is deliberately not written into the
+# committed profile and not into airootfs/etc/pacman.conf: the live ISO
+# and the installed system ship [core] [extra] [multilib] exactly as
+# before. The image receives the calamares binary, not the channel.
+#
+# TrustAll appears here and nowhere else in this project. It applies to
+# one directory on the build host that build-nyxus-channel.sh wrote
+# minutes earlier, and it never reaches a user's machine.
+NYXUS_CHANNEL="${NYXUS_CHANNEL:-/var/tmp/nyxus-channel}"   # not /tmp: wiped on reboot (2026-11-21)
+if [[ -f "${NYXUS_CHANNEL}/x86_64/nyxus-channel.db.tar.gz" ]]; then
+    if ! grep -q '^\[nyxus-channel\]' "${STAGE}/pacman.conf"; then
+        cat >> "${STAGE}/pacman.conf" <<CHANNEL
+
+# Injected by build-iso.sh for this bake only - see THE INSTALLER'S
+# PACKAGE in build-iso.sh. Build-host path, never shipped.
+[nyxus-channel]
+SigLevel = Optional TrustAll
+Server = file://${NYXUS_CHANNEL}/\$arch
+CHANNEL
+        log "staged pacman.conf: local channel enabled for this bake"
+    fi
+else
+    log "no local channel at ${NYXUS_CHANNEL} (tools/build-nyxus-channel.sh builds one)"
+fi
+
+# Fail here, by name, instead of twenty minutes later inside pacstrap
+# with a message that does not say which package or why.
+#
+# `pacman -Sp` needs a SYNCED database, and a freshly written channel
+# section has never been synced, so asking it first reports "no repo
+# provides calamares" while the package is sitting right there. Look at
+# the channel directory before falling back to the repo query.
+_cal_ok=0
+if compgen -G "${NYXUS_CHANNEL}/x86_64/calamares-[0-9]*.pkg.tar."* >/dev/null 2>&1; then
+    _cal_ok=1
+    log "installer package: calamares supplied by the local channel"
+elif pacman -Sp calamares --config "${STAGE}/pacman.conf" >/dev/null 2>&1; then
+    _cal_ok=1
+    log "installer package: calamares resolves from an enabled repo"
+fi
+if (( ! _cal_ok )); then
+    log "ERROR calamares is in packages.x86_64 but nothing provides it."
+    log "ERROR calamares is AUR-only; [blackarch] is NOT enabled in this profile."
+    log "ERROR build the local channel first:"
+    log "ERROR     sudo tools/build-nyxus-channel.sh ${NYXUS_CHANNEL}"
+    die "pacstrap would fail on calamares - stopping before mkarchiso"
+fi
+
+# ══ THE EXEC BITS ══════════════════════════════════════════════════════
+#
+# Last gate before mkarchiso, because mkarchiso is what breaks this:
+# it copies the staged airootfs with --no-preserve=ownership,mode and then
+# replays ONLY the paths in profiledef.sh's file_permissions array. Every
+# `install -m755` above is discarded. /usr/local/libexec/ was missing from
+# that array, so all eleven privileged helpers shipped 0644 and the greeter
+# could not authenticate anybody. Nothing reported it.
+_execchk="${REPO_ROOT}/scripts/check-exec-bits.py"
+if [[ ! -x "${_execchk}" ]]; then
+    die "scripts/check-exec-bits.py is missing or not executable — refusing to bake an image whose exec bits nothing verified"
+fi
+log "checking staged exec bits against profiledef.sh file_permissions"
+if ! "${_execchk}" "${STAGE}/profiledef.sh" "${STAGE}/airootfs"; then
+    die "staged executables would ship non-executable — see FAIL lines above"
+fi
+
+# ══ PRIVATE OVERLAY (opt-in, never for the public image) ═══════════════
+#
+# NYXUS_OVERLAY names a directory OUTSIDE the repo whose tree is copied over
+# the staged airootfs AFTER every gate above has passed, so a private build
+# (iso-builder/homebase/build-homebase.sh: Wi-Fi profile, SSH keys, beacon)
+# can carry secrets the personal-data gates would rightly refuse in the
+# public tree. Its file modes are replayed through profiledef.sh, because
+# mkarchiso copies the airootfs with --no-preserve=mode. A private build
+# must also set NYXUS_OUTDIR outside the repo, so the image never lands in
+# iso-builder/out next to the public one.
+if [[ -n "${NYXUS_OVERLAY:-}" ]]; then
+    [[ -d "${NYXUS_OVERLAY}" ]] || die "NYXUS_OVERLAY=${NYXUS_OVERLAY} is not a directory"
+    case "$(readlink -f "${NYXUS_OVERLAY}")/" in "${REPO_ROOT}"/*) die "NYXUS_OVERLAY must live outside the repo" ;; esac
+    [[ -n "${NYXUS_OUTDIR:-}" ]] || die "NYXUS_OVERLAY needs NYXUS_OUTDIR (a private output dir outside the repo)"
+    case "$(readlink -f "${NYXUS_OUTDIR}")/" in "${REPO_ROOT}"/*) die "NYXUS_OUTDIR must live outside the repo for a private build" ;; esac
+    cp -a "${NYXUS_OVERLAY}/." "${STAGE}/airootfs/"
+    _perm=""
+    while IFS= read -r -d '' _f; do
+        _rel="/${_f#"${NYXUS_OVERLAY}"/}"
+        # Directories only when they are not plain 755: archiso applies a
+        # directory entry RECURSIVELY, so "/etc/" would flatten /etc/shadow.
+        if [[ -d "${_f}" ]]; then
+            [[ "$(stat -c '%a' "${_f}")" == 755 ]] && continue
+            _rel="${_rel}/"
+        fi
+        _perm+="  [\"${_rel}\"]=\"0:0:$(stat -c '%a' "${_f}")\""$'\n'
+    done < <(find "${NYXUS_OVERLAY}" -mindepth 1 \( -type f -o -type d \) -print0)
+    # Append inside the file_permissions=( … ) array of the STAGED profile.
+    python3 - "${STAGE}/profiledef.sh" "${_perm}" <<'PY'
+import sys, re
+p, add = sys.argv[1], sys.argv[2]
+s = open(p).read()
+m = re.search(r"file_permissions=\(\n(.*?)\n\)", s, re.S)
+s = s[:m.end(1)] + "\n" + add.rstrip("\n") + s[m.end(1):]
+open(p, "w").write(s)
+PY
+    log "PRIVATE overlay applied from ${NYXUS_OVERLAY} — this image is NOT the public one"
+fi
+
+log "mkarchiso  work=${WORKDIR}/work  out=${OUTDIR}  date=${ISO_DATE}  commit=${GIT_COMMIT}"
+log "kernel: stock linux + full linux-firmware; any typical PC"
+log "will not upload to GitHub"
+
+mkarchiso -v -w "${WORKDIR}/work" -o "${OUTDIR}" "${STAGE}"
+
+# ══ THE BOOT FILES ═════════════════════════════════════════════════════
+#
+# The first ISO that ever finished did not boot. systemd-boot stopped at
+# "Error preparing initrd: Not found" and fell through to PXE, because both
+# loader entries listed
+#
+#     initrd /suxyn/boot/intel-ucode.img
+#     initrd /suxyn/boot/amd-ucode.img
+#
+# and mkarchiso ships neither. It has not needed to for years: the
+# mkinitcpio [microcode] hook puts AuthenticAMD.bin and GenuineIntel.bin
+# in the early uncompressed CPIO at the front of initramfs-linux.img, so
+# the separate images stopped being produced. The entries were still
+# written for the old layout, and so were both syslinux configs - nine
+# references across four files, on every firmware path the ISO offers.
+#
+# This is the twelfth instance of the one defect this audit keeps finding:
+# the repo referencing something it does not ship. Every earlier instance
+# degraded quietly - a fallback icon, a stock cursor, a dead button. This
+# one is the first that made the product not start at all, which is the
+# whole argument for checking it here rather than trusting the profile.
+#
+# So: read the finished ISO and confirm every path its own boot entries
+# name is really inside it. bsdtar reads ISO9660 directly, so this needs
+# no loop device, no mount and no root beyond what the bake already has.
+_check_boot_files() {
+    local iso="$1" listing missing=0 ref
+    command -v bsdtar >/dev/null 2>&1 || { log "WARN  bsdtar absent - cannot verify boot files"; return 0; }
+
+    listing="$(bsdtar -tf "${iso}" 2>/dev/null)" || { log "WARN  could not read ${iso}"; return 0; }
+    [[ -n "${listing}" ]] || { log "WARN  empty ISO listing - not verifying boot files"; return 0; }
+
+    # Every path named by a loader entry (linux/initrd) or a syslinux
+    # LINUX/INITRD line, with the PXE "::" prefix and comma lists handled.
+    while read -r ref; do
+        [[ -n "${ref}" ]] || continue
+        if ! grep -qxF "${ref#/}" <<<"${listing}"; then
+            log "ERROR boot entry references a file the ISO does not contain: /${ref#/}"
+            missing=1
+        fi
+    done < <(
+        {
+            grep -hiE '^[[:space:]]*(linux|initrd)[[:space:]]' \
+                "${STAGE}/efiboot/loader/entries"/*.conf 2>/dev/null |
+                awk '{print $2}'
+            grep -hiE '^[[:space:]]*(LINUX|INITRD)[[:space:]]' \
+                "${STAGE}/syslinux"/*.cfg 2>/dev/null |
+                cut -d' ' -f2- | tr ',' '\n'
+        } | sed 's|^::||; s|^[[:space:]]*//*|/|; s|[[:space:]]*$||' |
+            sed "s|%INSTALL_DIR%|${INSTALL_DIR:-suxyn}|g; s|%ARCH%|x86_64|g" |
+            grep -v '%' | sort -u
+    )
+
+    (( missing == 0 )) || die "the ISO would not boot - boot entries name files it does not ship"
+    log "boot files: every path the loader and syslinux entries name is present in the ISO"
+}
+_check_boot_files "${OUTDIR}/nyxus-suxyn-${ISO_DATE}-x86_64.iso"
+
+# ══ DNS IN THE IMAGE WE ACTUALLY BUILT ═════════════════════════════════
+#
+# check-resolver.py runs above, and it reads the profile. That is where the
+# original defect lived and it is the right place to catch what we put
+# there, but the profile is only half of what lands on the image: pacstrap
+# installs ~1500 packages into the same /etc, and any of them can ship,
+# replace or relink these files. A profile that is provably clean can still
+# produce an image that cannot resolve a name, and check-resolver.py cannot
+# see that -- it is reading a different tree.
+#
+# So this reads the airootfs, on the same principle as _check_boot_files
+# above: verify the artifact, not the recipe. mkarchiso only deletes the
+# pacstrap directory when it is given -r, and the call above does not give
+# it, so the tree is still here. If that ever changes this fails loudly
+# rather than skipping, because a check that silently does nothing when its
+# input moves is the thing this whole file keeps trying to stamp out.
+_AIROOTFS="${WORKDIR}/work/x86_64/airootfs"
+if [[ -x "${REPO_ROOT}/scripts/check-image-dns.py" ]]; then
+    if [[ -d "${_AIROOTFS}/etc" ]]; then
+        if ! _dns_out=$("${REPO_ROOT}/scripts/check-image-dns.py" "${_AIROOTFS}" 2>&1); then
+            printf '%s\n' "${_dns_out}" >&2
+            die "the built image's DNS is broken — see the failures above"
+        fi
+        log "  ${_dns_out##*$'\n'}"
+    else
+        die "airootfs is gone from ${_AIROOTFS} — the image DNS check could not run (was mkarchiso given -r?)"
+    fi
+else
+    die "scripts/check-image-dns.py is missing — the built image's DNS would go unchecked"
+fi
+
+# The live user's passwordless sudo is a filename-ordering property, not a
+# file-contents property: the grant can be present, correct, mode 0440 and
+# accepted by `visudo -c` while a later-sorting file quietly overrides it.
+# That is not something reading the profile can see, because `nyx` is put
+# into wheel at build time, so it runs here against the built tree for the
+# same reason the DNS check above does.
+if [[ -x "${REPO_ROOT}/scripts/check-sudoers-order.py" ]]; then
+    if [[ -d "${_AIROOTFS}/etc" ]]; then
+        if ! _sudo_out=$("${REPO_ROOT}/scripts/check-sudoers-order.py" "${_AIROOTFS}" 2>&1); then
+            printf '%s\n' "${_sudo_out}" >&2
+            die "the live user's sudo rules do not do what they say — see above"
+        fi
+        log "  ${_sudo_out##*$'\n'}"
+    else
+        die "airootfs is gone from ${_AIROOTFS} — the sudo order check could not run (was mkarchiso given -r?)"
+    fi
+else
+    die "scripts/check-sudoers-order.py is missing — the live sudo grant would go unchecked"
+fi
+
+# ══ THE PINNED HYPRLAND MUST LINK IN THE IMAGE WE BUILT ══════════════════
+#
+# The 0.56.2 pin links system libraries as well as its private ones, and
+# Arch moves those on. libjxl went 0.12 -> 0.13 (SONAME bump) after the pin
+# was assembled, and the first ISO baked on current mirrors carried a
+# Hyprland that could not start: the live autologin fell back to the
+# greeter and an install would have had no desktop. Every gate above passed,
+# because they read the repo, not what pacstrap put next to the binary.
+#
+# So resolve every pinned ELF inside the built airootfs, with the same
+# LD_LIBRARY_PATH the /usr/local/bin wrappers set. Any "not found" fails
+# the bake. Remove with the rest of the HYPRLAND PIN block.
+if [[ -d "${_AIROOTFS}/opt/hyprland-0.56.2" ]]; then
+    _hmiss=""
+    for _elf in "${_AIROOTFS}"/opt/hyprland-0.56.2/bin/* "${_AIROOTFS}"/opt/hyprland-0.56.2/lib/*.so.*; do
+        [[ -L "${_elf}" ]] && continue
+        _rel="/${_elf#"${_AIROOTFS}"/}"
+        _out=$(chroot "${_AIROOTFS}" /usr/bin/env -i LD_LIBRARY_PATH=/opt/hyprland-0.56.2/lib \
+               /usr/bin/ldd "${_rel}" 2>&1) || { _hmiss+="${_rel}: ldd failed: ${_out}"$'\n'; continue; }
+        if grep -q 'not found' <<<"${_out}"; then
+            _hmiss+="${_rel}:"$'\n'"$(grep 'not found' <<<"${_out}")"$'\n'
+        fi
+    done
+    if [[ -n "${_hmiss}" ]]; then
+        printf '%s' "${_hmiss}" >&2
+        die "the pinned Hyprland 0.56.2 cannot load in the built image — bundle the missing SONAMEs in opt/hyprland-0.56.2/lib"
+    fi
+    log "  pinned Hyprland 0.56.2: every ELF resolves in the built image"
+else
+    die "airootfs has no /opt/hyprland-0.56.2 — the pin link check could not run"
+fi
+
+# ══ PUBLISHING ═════════════════════════════════════════════════════════
+#
+# A sha256 was already written here, and it was close to useless on its
+# own: it lived next to the ISO, was never published anywhere a downloader
+# could reach, and nothing told anyone how to check it. A checksum you
+# fetch from the same place as the file only proves the download did not
+# corrupt — it cannot tell you the file is the one we built. That needs a
+# signature, and it needs a written procedure.
+#
+# So this step emits four things:
+#   .sha256     the download-integrity check everyone knows how to run
+#   .b2         BLAKE2, which is what pacman and archiso use themselves
+#   .buildinfo  what this ISO actually is: commit, stamp, tool versions,
+#               package-list digest. The part that makes a build auditable
+#               even though mkarchiso is not bit-reproducible.
+#   .sig        optional GPG detached signature, when NYXUS_SIGN_KEY is set
+#
+# docs/ISO.md is the other half and is written for the person downloading,
+# not for us.
+ISO_PATH="${OUTDIR}/nyxus-suxyn-${ISO_DATE}-x86_64.iso"
+if [[ -f "${ISO_PATH}" ]]; then
+    ( cd "${OUTDIR}" && sha256sum "$(basename "${ISO_PATH}")" > "$(basename "${ISO_PATH}").sha256" )
+    log "sha256  $(cut -d' ' -f1 < "${ISO_PATH}.sha256")"
+
+    if command -v b2sum >/dev/null 2>&1; then
+        ( cd "${OUTDIR}" && b2sum "$(basename "${ISO_PATH}")" > "$(basename "${ISO_PATH}").b2" )
+        log "blake2  $(cut -d' ' -f1 < "${ISO_PATH}.b2" | cut -c1-32)…"
+    fi
+
+    # The package list is the single input most likely to drift between two
+    # builds of the same commit, so its digest is recorded rather than
+    # assumed. mkarchiso also writes the resolved package versions into the
+    # image at /arch/pkglist.x86_64.txt; that file is the ground truth and
+    # ISO.md says how to read it back out.
+    _pkg_digest="$(sha256sum "${SCRIPT_DIR}/packages.x86_64" | cut -d' ' -f1)"
+    cat > "${ISO_PATH}.buildinfo" <<BUILDINFO
+# nyxus-suxyn build record — what this ISO is and what made it.
+# mkarchiso is not bit-for-bit reproducible. This file exists so a build
+# can be audited and repeated even though it cannot be byte-matched.
+iso              = $(basename "${ISO_PATH}")
+iso_size_bytes   = $(stat -c%s "${ISO_PATH}")
+iso_date         = ${ISO_DATE}
+build_time       = ${BUILD_TIME}
+source_date_epoch= ${SOURCE_DATE_EPOCH:-unset}
+git_commit       = ${GIT_COMMIT}
+git_branch       = ${GIT_BRANCH}
+git_dirty        = $(git -C "${REPO_ROOT}" diff --quiet 2>/dev/null && echo no || echo YES)
+packages_sha256  = ${_pkg_digest}
+package_count    = $(grep -cvE '^\s*(#|$)' "${SCRIPT_DIR}/packages.x86_64")
+archiso_version  = $(pkgver archiso)
+pacman_version   = $(pkgver pacman)
+builder_kernel   = $(uname -r)
+sha256           = $(cut -d' ' -f1 < "${ISO_PATH}.sha256")
+BUILDINFO
+    log "wrote $(basename "${ISO_PATH}").buildinfo"
+
+    if [[ -n "${NYXUS_SIGN_KEY:-}" ]]; then
+        if command -v gpg >/dev/null 2>&1; then
+            if gpg --detach-sign --armor --local-user "${NYXUS_SIGN_KEY}" \
+                   --output "${ISO_PATH}.sig" --yes "${ISO_PATH}"; then
+                log "signed with ${NYXUS_SIGN_KEY} → $(basename "${ISO_PATH}").sig"
+            else
+                log "WARN signing FAILED — publish without a signature or retry"
+            fi
+        else
+            log "WARN NYXUS_SIGN_KEY is set but gpg is not installed; not signed"
+        fi
+    else
+        log "not signed (set NYXUS_SIGN_KEY to a key id to sign) — see docs/ISO.md"
+    fi
+
+    log "baked ${ISO_PATH}"
+    # GitHub caps a single release asset at 2 GiB, and this image is larger
+    # than that, so "put it on the releases page" is not a plan. ISO.md
+    # covers where it can actually go and what has to travel with it.
+    _iso_mib=$(( $(stat -c%s "${ISO_PATH}") / 1048576 ))
+    if (( _iso_mib > 2048 )); then
+        log "ISO is ${_iso_mib} MiB — over GitHub's 2 GiB per-asset cap; see docs/ISO.md"
+    fi
+    log "verify with: bin/nyxus-iso-verify ${ISO_PATH}"
+else
+    log "mkarchiso finished; expected ${ISO_PATH}"
+    ls -l "${OUTDIR}" || true
+fi

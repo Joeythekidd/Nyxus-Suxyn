@@ -1,0 +1,31 @@
+# ── SHIPS DORMANT, ON PURPOSE — read before "fixing" this unit ──────────────
+# Nothing enables or autostarts this service, and that is deliberate:
+#   · The login-time wallpaper comes from hyprland.conf's autostart chain
+#     (nyxus-live-wallpaper auto → nyxus-wallpaper-autostart). The exec-once
+#     that used to start this unit is commented out there, and verify-profile
+#     gate 13pq FAILS the build if anyone puts it back — the daemon's
+#     workspaces.json config went with the deleted station/deck layer, and on
+#     login it repainted the alien wall over the theme (the first Suxyn ISO
+#     booted wearing the alien mural because of exactly this).
+#   · The unit still ships because nyxus-live-wallpaper's OFF path prefers it:
+#     start_still() hands the background back to this service when it exists,
+#     and stop_still_daemons() stops it before mpvpaper takes the layer.
+#     verify-profile (skel-units check) requires the file to be present.
+#   · Even if enabled it would wait on graphical-session.target, which this
+#     build may never push (Hyprland runs directly, not under uwsm) — the
+#     class-wide decision is WIP-529, with nyxus-crashd.service.
+# So: do not enable it, do not delete it, do not "wire it up" — change
+# WIP-529 first if the class policy changes.
+[Unit]
+Description=NYXUS · per-workspace wallpaper daemon
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/nyxus-workspace-wallpaperd
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

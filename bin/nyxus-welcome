@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# NYXUS · Welcome Wizard launcher  rev 2026.05.11-r9-eww
+#
+# Gating logic (so this only ever runs once unless forced):
+#   • Skips silently if ~/.nyxus/welcome-done exists.
+#   • Skips if NYXUS_NO_WELCOME=1.
+#   • Re-runs if NYXUS_WELCOME_FORCE=1.
+#
+# Hyprland exec-once line installs this so it fires on first interactive
+# login.  Wait briefly for the bar / wallpaper to settle so the wizard
+# doesn't paint over an in-progress compositor scene.
+set -u
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-${STATE_HOME}/nyxus/run}"
+
+MARKER="$HOME/.nyxus/welcome-done"
+MARKER_LEGACY="${CONFIG_HOME}/nyxus/welcome.done"
+LOCK="${RUNTIME_DIR}/nyxus-welcome.lock"
+
+if [[ -z "${NYXUS_WELCOME_FORCE:-}" ]]; then
+  [[ -f "$MARKER" || -f "$MARKER_LEGACY" ]] && exit 0
+fi
+[[ -n "${NYXUS_NO_WELCOME:-}" ]] && exit 0
+# Not on the live stick. Since the /opt/nyxus fallback below, the wizard also
+# started for the live user `nyx`, fullscreen over the desktop that carries
+# the Install button, writing "for real" into a session that is thrown away.
+# The installed account gets it on its first login. Settings can still force it.
+if [[ -d /run/archiso && -z "${NYXUS_WELCOME_FORCE:-}" ]]; then
+  exit 0
+fi
+
+# single-instance lock
+mkdir -p "$(dirname "$LOCK")"
+exec 9>"$LOCK"
+flock -n 9 || exit 0
+
+# Release item 53, 2026-09-16: the first interactive login now gets one
+# read-only hardware truth pass (audio, network, Bluetooth, displays, backup).
+# It writes ~/.local/state/nyxus/hardware-checklist.json and raises a
+# notification if the desktop bus is ready; failure must not block Welcome.
+if command -v nyxus-hardware-checklist >/dev/null 2>&1; then
+  nyxus-hardware-checklist --first-login >/dev/null 2>&1 &
+fi
+
+# TRK-3598 (2026-08-31): the old "settle delay so swaybg + eww are up" sleep 2
+# is removed. This build ships neither swaybg nor eww (TRK-3579/3580), so the
+# delay was waiting on software that does not exist. Nothing below depends on
+# elapsed time — the flock above already serialises against a second launch,
+# and the next step only stats/execs the python module.
+
+# Locate the python module. A per-user copy in ~/.nyxus wins (developer
+# override); every installed system ships the wizard at /opt/nyxus, which is
+# where build-iso.sh stages repo/opt/nyxus. Looking only in ~/.nyxus meant the
+# wizard never started for a new user on a fresh install.
+PY=""
+for _cand in "$HOME/.nyxus/nyxus_welcome.py" \
+             "${NYXUS_APP_DIR:-/opt/nyxus}/nyxus_welcome.py" \
+             /opt/nyxus/nyxus_welcome.py; do
+  [[ -f "$_cand" ]] && { PY="$_cand"; break; }
+done
+[[ -n "$PY" ]] || { echo "nyxus-welcome: nyxus_welcome.py not found in ~/.nyxus or /opt/nyxus" >&2; exit 1; }
+
+exec python3 "$PY" "$@"

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Start the studio if it is not running, wait for it, then open a real window.
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+PORT=7860
+if ! curl -sf -o /dev/null "http://127.0.0.1:${PORT}/"; then
+  nohup nyx-studio > /tmp/studio.log 2>&1 &
+  for i in $(seq 1 40); do
+    sleep 0.5
+    curl -sf -o /dev/null "http://127.0.0.1:${PORT}/" && break
+  done
+fi
+exec chromium \
+  --app="http://127.0.0.1:${PORT}/" \
+  --class=nyxus-make \
+  --user-data-dir="${DATA_HOME}/nyxus-make/browser" \
+  --window-size=1360,900 \
+  --no-first-run --no-default-browser-check

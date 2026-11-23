@@ -1,0 +1,110 @@
+// Nyxus Suxyn — one Settings SIDEBAR entry (TRK-4300, OS-style frame).
+// Icon + label; selected = ice wash + pip, the same recipe SetRow uses for
+// hover, so it follows both looks without a colour of its own.
+import QtQuick
+import QtQuick.Layouts
+
+Item {
+    id: nav
+    property string glyph: ""
+    property string title: ""
+    property bool selected: false
+    property bool focusRing: false
+    property bool muted: false
+    property string trail: ""          // e.g. chevron for a collapsed group
+    property int badge: 0
+    signal activated()
+
+    readonly property color iceWash: Theme.paintLayers.glacier[3]
+    readonly property color icePip: Theme.mix(Qt.color(Theme.stateLayer[0]), Theme.tealGlow, 0.30)
+
+    Layout.fillWidth: true
+    implicitHeight: 38
+
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.r1
+        visible: nav.selected || hov.hovered
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: Theme.soften(nav.iceWash, nav.selected ? 0.42 : 0.22) }
+            GradientStop { position: 1.0; color: Theme.soften(nav.iceWash, nav.selected ? 0.16 : 0.04) }
+        }
+        border.width: nav.selected ? 1 : 0
+        border.color: Theme.soften(Theme.lookSeam, 0.35)
+    }
+
+    Rectangle {
+        visible: nav.selected
+        width: 3
+        height: 18
+        radius: 1.5
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        color: nav.icePip
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: nav.focusRing
+        radius: Theme.r1
+        color: "transparent"
+        border.width: 1
+        border.color: Theme.soften(Theme.tokenAccentInteractive, 0.7)
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: Theme.s5
+        anchors.rightMargin: Theme.s4
+        spacing: Theme.s5
+
+        Text {
+            Layout.preferredWidth: 20
+            horizontalAlignment: Text.AlignHCenter
+            text: nav.glyph
+            font.family: Theme.fIcon
+            font.pixelSize: Theme.tBody
+            font.weight: Font.Black
+            color: nav.selected ? Theme.tokenAccentPeak
+                 : nav.muted ? Theme.textDim : Theme.textMuted
+        }
+        Text {
+            Layout.fillWidth: true
+            text: nav.title
+            elide: Text.ElideRight
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tBody
+            font.weight: nav.selected ? Font.DemiBold : Font.Normal
+            color: nav.selected ? Theme.text : nav.muted ? Theme.textDim : Theme.textMuted
+        }
+        Rectangle {
+            visible: nav.badge > 0
+            implicitWidth: Math.max(20, badgeText.implicitWidth + 10)
+            implicitHeight: 18
+            radius: 9
+            color: Theme.soften(Theme.tokenAccentInteractive, 0.22)
+            border.width: 1
+            border.color: Theme.soften(Theme.tokenAccentInteractive, 0.6)
+            Text {
+                id: badgeText
+                anchors.centerIn: parent
+                text: nav.badge
+                font.family: Theme.fNum
+                font.pixelSize: Theme.tMicro
+                color: Theme.text
+            }
+        }
+        Text {
+            visible: nav.trail !== ""
+            text: nav.trail
+            font.family: Theme.fIcon
+            font.pixelSize: Theme.tCaption
+            font.weight: Font.Black
+            color: Theme.textDim
+        }
+    }
+
+    HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
+    TapHandler { onTapped: nav.activated() }
+}

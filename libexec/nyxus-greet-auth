@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""nyxus-greet-auth — the greetd conversation, kept OUT of the QML.
+
+The QML greeter draws; this speaks the protocol. Two reasons for the split:
+
+  1. SECURITY. The password crosses exactly one boundary — QML's stdin pipe to
+     this process — and never touches argv (which is world-readable in `ps`),
+     never touches a file, never gets logged. This file is small enough to read
+     in one sitting and audit.
+
+  2. THE SWIRL. greetd terminates the greeter the moment `start_session`
+     succeeds. If auth and start were one step the unlock animation would be
+     killed halfway through. greetd's protocol already separates them, so this
+     helper does too: AUTH verifies and STOPS, the greeter plays its transition,
+     and only then does START hand off. That ordering is the whole reason the
+     dissolve can be seamless.
+
+Protocol (greetd): each message is a native-endian u32 length followed by JSON.
+
+Commands on stdin, one per line:
+    AUTH <username>       then the password on the NEXT line
+    START <cmd...>        start the session (only after AUTH returned OK)
+    CANCEL                abandon the session
+Replies on stdout, one per line: OK | FAIL <reason> | INFO <text> | ERR <text>
+"""
+import json
+import os
+import socket
+import struct
+import sys
+
+
+def _send(sock, payload):
+    body = json.dumps(payload).encode()
+    sock.sendall(struct.pack("=I", len(body)) + body)
+
+
+def _recv(sock):
+    head = b""
+    while len(head) < 4:
+        chunk = sock.recv(4 - len(head))
+        if not chunk:
+            raise EOFError("greetd closed the socket")
+        head += chunk
+    (n,) = struct.unpack("=I", head)
+    body = b""
+    while len(body) < n:
+        chunk = sock.recv(n - len(body))
+        if not chunk:
+            raise EOFError("greetd closed the socket mid-message")
+        body += chunk
+    return json.loads(body.decode())
+
+
+def out(line):
+    sys.stdout.write(line + "\n")
+    sys.stdout.flush()
+
+
+def main():
+    path = os.environ.get("GREETD_SOCK", "")
+    if not path:
+        out("ERR GREETD_SOCK is not set — not running under greetd")
+        return 2
+    try:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.connect(path)
+    except OSError as e:
+        out(f"ERR cannot reach greetd: {e}")
+        return 2
+
+    authed = False
+    for raw in sys.stdin:
+        line = raw.rstrip("\n")
+        if not line:
+            continue
+        verb, _, rest = line.partition(" ")
+        verb = verb.upper()
+
+        if verb == "AUTH":
+            user = rest.strip()
+            password = sys.stdin.readline().rstrip("\n")
+            try:
+                _send(sock, {"type": "create_session", "username": user})
+                # Walk the PAM conversation. `secret` prompts get the password;
+                # anything else is surfaced so the UI can show it rather than
+                # hanging on a prompt nobody answered.
+                while True:
+                    msg = _recv(sock)
+                    kind = msg.get("type")
+                    if kind == "success":
+                        authed = True
+                        out("OK")
+                        break
+                    if kind == "error":
+                        _send(sock, {"type": "cancel_session"})
+                        try:
+                            _recv(sock)
+                        except Exception:
+                            pass
+                        out("FAIL " + str(msg.get("description", "authentication failed")))
+                        break
+                    if kind == "auth_message":
+                        mtype = msg.get("auth_message_type")
+                        if mtype == "secret":
+                            _send(sock, {"type": "post_auth_message_response",
+                                         "response": password})
+                        elif mtype in ("visible",):
+                            _send(sock, {"type": "post_auth_message_response",
+                                         "response": user})
+                        else:
+                            out("INFO " + str(msg.get("auth_message", "")).strip())
+                            _send(sock, {"type": "post_auth_message_response",
+                                         "response": None})
+                        continue
+                    out("ERR unexpected message " + str(kind))
+                    break
+            except Exception as e:
+                out(f"ERR {type(e).__name__}: {e}")
+            finally:
+                password = None
+
+        elif verb == "START":
+            if not authed:
+                out("FAIL not authenticated")
+                continue
+            cmd = rest.split() or ["nyxus-session-start"]
+            try:
+                _send(sock, {"type": "start_session", "cmd": cmd, "env": []})
+                msg = _recv(sock)
+                if msg.get("type") == "success":
+                    out("OK")
+                    return 0
+                out("FAIL " + str(msg.get("description", "could not start session")))
+            except Exception as e:
+                out(f"ERR {type(e).__name__}: {e}")
+
+        elif verb == "CANCEL":
+            try:
+                _send(sock, {"type": "cancel_session"})
+                _recv(sock)
+            except Exception:
+                pass
+            authed = False
+            out("OK")
+
+        elif verb == "PING":
+            out("OK")
+
+        else:
+            out("ERR unknown command")
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

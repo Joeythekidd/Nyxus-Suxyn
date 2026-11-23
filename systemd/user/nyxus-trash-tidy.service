@@ -1,0 +1,28 @@
+[Unit]
+Description=NYXUS — remove trashed items older than the chosen retention window
+Documentation=https://specifications.freedesktop.org/trash-spec/trashspec-latest.html
+# The tidy reports what it removed with notify-send, and a notification with
+# no notification daemon is a no-op. Same reasoning as nyxus-hemera-scan and
+# nyxus-update-check, which is the pair this unit is patterned on.
+After=graphical-session.target
+# No tidy without the tidier. If /usr/local/bin ever loses this script the
+# unit stays silent instead of failing every night in the journal.
+ConditionPathExists=/usr/local/bin/nyxus-trash-tidy
+# No trash, nothing to tidy. %h is the user's own home; this unit never
+# looks anywhere else.
+ConditionPathExists=%h/.local/share/Trash/info
+
+[Service]
+Type=oneshot
+# NO ARGUMENTS. The retention window is read from the preference the person
+# set in Settings ▸ Files ▸ Safety, inside the program. Passing --days here
+# would put a second copy of the policy in a file nobody reads when they
+# wonder why their Trash emptied, and the setting in the UI would silently
+# stop meaning anything — this build's signature defect (WIP-501).
+ExecStart=/usr/local/bin/nyxus-trash-tidy
+# Deleting files is I/O, and it is never urgent. Out of the way of whatever
+# the person is actually doing.
+Nice=10
+IOSchedulingClass=idle
+StandardOutput=journal
+StandardError=journal
