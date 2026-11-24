@@ -57,7 +57,13 @@ FloatingWindow {
 
     // ── window ──────────────────────────────────────────────────────────
     title: win.currentPage ? qsTr("Settings — ") + win.currentPage.title : qsTr("Settings")
-    visible: Bus.settingsOpen
+    // `visible` is driven by a Binding, not a plain `visible: Bus.settingsOpen`.
+    // When the compositor or the user closes the window, the window system
+    // WRITES `visible = false`, and a plain QML binding is destroyed by any
+    // write. After that, no IPC dismiss/engage/open ever mapped it again (the
+    // "dead after IPC dismiss" QA bug: reproduced 2026-11-24 headless). A
+    // Binding element re-asserts on the next Bus.settingsOpen change.
+    Binding { target: win; property: "visible"; value: Bus.settingsOpen }
     // Opaque void, not transparent: a see-through window on tty1 is the
     // voyage sky (stars + planet) and reads as "Settings opened a wallpaper".
     color: Theme.void_
@@ -481,6 +487,10 @@ FloatingWindow {
     }
 
     onVisibleChanged: {
+        // Closed from outside (WM close, Super+Q): bring the flag back in line
+        // so the next open is a real false -> true edge, not a no-op.
+        if (!win.visible && Bus.settingsOpen)
+            Bus.settingsOpen = false;
         if (win.visible) {
             surface.forceActiveFocus();
             DiagnosticBus.append("rack: window mapped");

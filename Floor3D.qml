@@ -138,7 +138,7 @@ Item {
     // lobby renders three empty planes on every other machine, silently,
     // because a missing Image source is not an error.
     readonly property string cabinetPosters:
-        "file://" + (Quickshell.env("HOME") || "") + "/ToonCabinet/posters/"
+        "file://" + (SettingsStore.stringValue("floor_cabinet_dir", "") || ((Quickshell.env("HOME") || "") + "/ToonCabinet")) + "/posters/"
 
     Image { id: showGoose; visible: false; source: root.cabinetPosters + "goosebumps.jpg" }
     Image { id: showDino; visible: false; source: root.cabinetPosters + "dinosaurs.jpg" }

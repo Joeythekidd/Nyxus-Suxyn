@@ -2024,8 +2024,28 @@ PanelWindow {
                         smooth: true
                         fillMode: Image.PreserveAspectFit
                         source: trayItem.modelData.icon
+                        // QA 2026-11-24: a "-symbolic" tray icon (nm-applet's
+                        // ethernet, KDE Connect's phone, Fcitx) is dark line art
+                        // that the host is meant to recolour. Drawn as-is it is
+                        // near-invisible on the bar, so it read as missing. Those
+                        // are drawn through trayTint below (bar text colour);
+                        // full-colour icons are untouched.
+                        readonly property bool mono: String(trayItem.modelData.icon).indexOf("symbolic") >= 0
+                        visible: !trayIcon.mono
                         opacity: trayHov.hovered ? 1.0 : 0.78
                         Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+                    }
+                    MultiEffect {
+                        id: trayTint
+                        anchors.fill: trayIcon
+                        source: trayIcon
+                        visible: trayIcon.mono
+                        // brightness first: colorization follows luminance, so a
+                        // dark glyph would otherwise stay dark.
+                        brightness: 1.0
+                        colorization: 1.0
+                        colorizationColor: Theme.text
+                        opacity: trayIcon.opacity
                     }
                     // The dock icons' mirrored fall, on the tray too — these
                     // were the only icons standing on the Line without it
@@ -2040,12 +2060,22 @@ PanelWindow {
                         height: trayIcon.height
                         strength: trayIcon.opacity
                         Image {
+                            id: trayMirrorImg
                             anchors.fill: parent
                             sourceSize.width: 17
                             sourceSize.height: 17
                             smooth: true
                             fillMode: Image.PreserveAspectFit
                             source: trayIcon.source
+                            visible: !trayIcon.mono
+                        }
+                        MultiEffect {
+                            anchors.fill: trayMirrorImg
+                            source: trayMirrorImg
+                            visible: trayIcon.mono
+                            brightness: 1.0
+                            colorization: 1.0
+                            colorizationColor: Theme.text
                         }
                     }
                     HoverHandler {

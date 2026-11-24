@@ -10,7 +10,8 @@ Item {
     id: page
     focus: visible
 
-    readonly property string cabinetRoot: (Quickshell.env("HOME") || "") + "/ToonCabinet"
+    // Setting floor_cabinet_dir (settings.json) overrides; else $HOME/ToonCabinet.
+    readonly property string cabinetRoot: SettingsStore.stringValue("floor_cabinet_dir", "") || ((Quickshell.env("HOME") || "") + "/ToonCabinet")
     readonly property string kioskPath: page.cabinetRoot + "/index.html"
     readonly property string stillRoot: "file://" + page.cabinetRoot + "/posters/"
     readonly property int posterW: 200

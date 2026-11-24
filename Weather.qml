@@ -92,12 +92,13 @@ AppWindow {
         return s + ".";
     }
 
-    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/weather-io.py"; }
+    function io() { return Quickshell.shellPath("weather-io.py"); }
     function loadConf() {
         try {
             var c = JSON.parse(confWatch.text());
-            win.confName = c.name || "";
-            win.confAdmin = c.admin || "";
+            var p0 = (!c.name && c.places && c.places.length) ? c.places[0] : null;
+            win.confName = c.name || (p0 ? (p0.name || "") : "");
+            win.confAdmin = c.admin || (p0 ? (p0.admin || "") : "");
         } catch (e) {
             win.confName = "";
             win.confAdmin = "";

@@ -330,12 +330,25 @@ Singleton {
                 }
                 if (candidate !== beat.haveAudioCandidate) {
                     beat.haveAudioCandidate = candidate;
+                    // PERF 2026-11-24: `proc.running` is declared as a binding,
+                    // but restartCava / _restartAudioFeed assign it
+                    // imperatively, which breaks that binding for the rest of
+                    // the shell's life. cava then never stopped when playback
+                    // did (a 45 fps cava + line parsing for hours with nothing
+                    // playing). Re-establish the declared binding on every
+                    // candidate edge: it stops cava when nothing plays and
+                    // starts it (when the engine is not delivering) when
+                    // something does.
                     if (candidate) {
                         beat._engineWake();
                     } else {
                         beat._zeroReactiveState(true);
                         engineIdle.restart();
                     }
+                    proc.running = Qt.binding(function () {
+                        return beat.enabled && beat.haveAudioCandidate
+                               && beat._liveReady && !beat.engineOk;
+                    });
                 }
                 if (routeChanged) {
                     if (debugLog)

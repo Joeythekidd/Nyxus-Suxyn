@@ -34,9 +34,18 @@ def _get(url: str, timeout: int = 12) -> dict:
 
 def _conf() -> dict:
     try:
-        return json.loads(CONF.read_text())
+        c = json.loads(CONF.read_text())
     except (OSError, json.JSONDecodeError):
         return {"units": "imperial", "places": []}
+    if not isinstance(c, dict):
+        return {"units": "imperial", "places": []}
+    # A file with saved places but no active one (no top-level lat/name, as
+    # left by a places-only write) is not "no place set": use the first saved.
+    pl = c.get("places") or []
+    if c.get("lat") is None and pl and isinstance(pl[0], dict) and pl[0].get("lat") is not None:
+        c.update({"lat": pl[0]["lat"], "lon": pl[0].get("lon"),
+                  "name": pl[0].get("name", ""), "admin": pl[0].get("admin", "")})
+    return c
 
 
 def _save_conf(c: dict) -> None:

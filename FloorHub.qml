@@ -41,7 +41,7 @@ Item {
     Process {
         id: cabinetCheck
         running: false
-        command: ["test", "-f", (Quickshell.env("HOME") || "") + "/ToonCabinet/index.html"]
+        command: ["test", "-f", (SettingsStore.stringValue("floor_cabinet_dir", "") || ((Quickshell.env("HOME") || "") + "/ToonCabinet")) + "/index.html"]
         onExited: function (code) { hub.cabinetOk = (code === 0) }
     }
     Component.onCompleted: cabinetCheck.running = true
