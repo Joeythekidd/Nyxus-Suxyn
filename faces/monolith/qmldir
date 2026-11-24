@@ -1,0 +1,8 @@
+# MONOLITH face family — local helper types (widget themes, 2026-11-20).
+# Faces in this directory `import "."` for these; the root parts come from
+# `import "../.."`. A qmldir is needed: Quickshell's qs:@ scheme does not
+# reliably expose same-directory types to files loaded by URL from a Loader.
+SlabText  1.0 SlabText.qml
+MonoCell  1.0 MonoCell.qml
+RailRuler 1.0 RailRuler.qml
+Barcode   1.0 Barcode.qml
