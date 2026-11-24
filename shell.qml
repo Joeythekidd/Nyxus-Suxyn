@@ -142,8 +142,16 @@ ShellRoot {
     // full-screen shader on.
     // Owner 2026-09-19: no living wallpaper in the build. Shader stir and
     // mpvpaper UFO loop both stay off. Do not read livewall_enabled.
-    // MSI-only (2026-11-20): living wallpaper OFF here, as before the 11-19 mirror — magma look + 16:9 shows Joseph's headliner stars + one planet. Do not overwrite from the Alienware.
-    readonly property bool livingWallpaper: false
+    //
+    // PER-MACHINE (2026-11-24): this used to be a hard-coded true/false that
+    // differed between the Alienware (ON) and the MSI (OFF), so shell.qml could
+    // not be the same file on both. It now reads `living_wallpaper` from the
+    // per-machine ~/.config/nyxus/settings.json (SettingsStore). Absent key =
+    // false = the shipped OFF. Alienware's settings.json carries true.
+    // Until the store has loaded this is false; the Headliner model below also
+    // waits for `SettingsStore.loaded` so a machine with it ON never builds a
+    // throwaway Headliner window during startup.
+    readonly property bool livingWallpaper: SettingsStore.boolValue("living_wallpaper", false)
 
     // ── THE FROST, per screen ────────────────────────────────────────────
     // Every window you are not looking at, blurred so you cannot read it while
@@ -241,6 +249,7 @@ ShellRoot {
         // the wallpaper itself (HeadlinerSky inside the LiveWall delegate
         // below), so this window is not created in that case.
         model: ((shellRoot.skyWantsHeadliner || shellRoot.magmaPlanet)
+                && SettingsStore.loaded
                 && !shellRoot.livingWallpaper)
                ? Quickshell.screens : []
         Headliner {
@@ -687,6 +696,9 @@ ShellRoot {
         // shell tree (3 bars / 3 widget boards) instead of replacing.
         function reload(): string { Quickshell.reload(false); return "reloading"; }
         function launcher(): void { Bus.toggleLauncher(); }
+        // overlay-bug escape hatch: `qs ipc call nyxus release` closes every
+        // popup / menu / grab. String return: `qs ipc call` exits 0 regardless.
+        function release(): string { Bus.releaseOverlays(); return "released"; }
         function condition(): void { Bus.toggleCondition(); }
         function flyout(): void { Bus.toggleFlyout(); }
         // TRK-2400 — `qs ipc call nyxus flyoutAt sound`. The flyout shows ONE
