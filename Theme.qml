@@ -1,4 +1,9 @@
 pragma Singleton
+// ===== NYXUS SIGNATURE LAYERED LOOK — LOCKED — DO NOT EDIT (see nyxus-look-guard) =====
+// The plum/galaxy layered glass (glassFill*/glassScrim*/glassLip*/glassSheen*, plum*, iceLayer/emberLayer,
+// paintLayers, glassField/Filament/Sweep/Decouple) lives in THIS file; GlassMaterial/GlassEdge/Pane/BarSeam/Bar/
+// SidePanel/Widgets only read it. Joseph: "it should never ever change". Run `nyxus-look-guard --check` first.
+// =====================================================================================
 // Nyxus Suxyn — the one palette every shell surface reads.
 //
 // Mirrors theme/accent.json -- and gate 13pp PROVES it still does, because this

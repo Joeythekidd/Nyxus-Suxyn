@@ -272,6 +272,10 @@ AppWindow {
         implicitWidth: Math.max(36, lab.implicitWidth + 18)
         implicitHeight: 32
         width: implicitWidth; height: 32
+        scale: gtap.pressed ? 0.985 : (gh.hovered ? 1.012 : 1.0)
+        Behavior on scale {
+            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
+        }
         Rectangle {
             anchors.fill: parent
             radius: Theme.r1
@@ -290,7 +294,7 @@ AppWindow {
             font.weight: Theme.wStrong
         }
         HoverHandler { id: gh; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: g.tapped() }
+        TapHandler { id: gtap; onTapped: g.tapped() }
     }
 
     ColumnLayout {
@@ -383,7 +387,7 @@ AppWindow {
                         text: win.localTime
                         color: Theme.text
                         font.family: Theme.fNum
-                        font.pixelSize: 42
+                        font.pixelSize: Theme.typePx(42)
                         font.weight: Font.DemiBold
                         font.features: ({ "tnum": 1 })
                     }
@@ -686,7 +690,7 @@ AppWindow {
                 text: "00:00.0"
                 color: Theme.text
                 font.family: Theme.fNum
-                font.pixelSize: 48
+                font.pixelSize: Theme.typePx(48)
                 font.weight: Font.DemiBold
                 font.features: ({ "tnum": 1 })
             }
@@ -752,7 +756,7 @@ AppWindow {
                 color: win.tmRun && win.tmLeft < 10 ? win.magma
                      : (win.tmRun && win.tmLeft < 60 ? Theme.gold : Theme.text)
                 font.family: Theme.fNum
-                font.pixelSize: 48
+                font.pixelSize: Theme.typePx(48)
                 font.weight: Font.DemiBold
                 font.features: ({ "tnum": 1 })
             }

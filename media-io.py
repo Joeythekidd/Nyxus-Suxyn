@@ -532,48 +532,63 @@ def _save_cfg(cfg: dict) -> None:
 
 
 def _flac_tags(path: Path) -> dict:
+    """Vorbis comments of a FLAC, read from the metadata blocks only.
+
+    The blocks sit at the front of the file and end at the block flagged
+    "last", so we stream header by header and seek past the ones we do not
+    want (STREAMINFO, PICTURE, SEEKTABLE...) instead of pulling the whole
+    lossless file into memory. Same result as the old whole-file parse.
+    """
+    out: dict = {}
     try:
-        data = path.read_bytes()
+        with open(path, "rb") as fh:
+            if fh.read(4) != b"fLaC":
+                return {}
+            while True:
+                h = fh.read(4)
+                if len(h) < 4:
+                    break
+                hdr = int.from_bytes(h, "big")
+                last = bool(hdr & 0x80000000)
+                typ = (hdr >> 24) & 0x7F
+                size = hdr & 0xFFFFFF
+                if typ == 4:
+                    block = fh.read(size)
+                    if len(block) >= 8:
+                        vlen = int.from_bytes(block[0:4], "little")
+                        o = 4 + vlen
+                        if o + 4 > len(block):
+                            break
+                        n = int.from_bytes(block[o:o + 4], "little")
+                        o += 4
+                        for _ in range(n):
+                            if o + 4 > len(block):
+                                break
+                            sl = int.from_bytes(block[o:o + 4], "little")
+                            o += 4
+                            s = block[o:o + sl].decode("utf-8", "replace")
+                            o += sl
+                            if "=" in s:
+                                k, v = s.split("=", 1)
+                                out[k.upper()] = v.strip()
+                        break
+                else:
+                    fh.seek(size, 1)
+                if last:
+                    break
     except OSError:
         return {}
-    if data[:4] != b"fLaC":
-        return {}
-    i = 4
-    out = {}
-    while i + 4 <= len(data):
-        hdr = int.from_bytes(data[i:i + 4], "big")
-        last = bool(hdr & 0x80000000)
-        typ = (hdr >> 24) & 0x7F
-        size = hdr & 0xFFFFFF
-        i += 4
-        block = data[i:i + size]
-        i += size
-        if typ == 4 and len(block) >= 8:
-            vlen = int.from_bytes(block[0:4], "little")
-            o = 4 + vlen
-            if o + 4 > len(block):
-                break
-            n = int.from_bytes(block[o:o + 4], "little")
-            o += 4
-            for _ in range(n):
-                if o + 4 > len(block):
-                    break
-                sl = int.from_bytes(block[o:o + 4], "little")
-                o += 4
-                s = block[o:o + sl].decode("utf-8", "replace")
-                o += sl
-                if "=" in s:
-                    k, v = s.split("=", 1)
-                    out[k.upper()] = v.strip()
-            break
-        if last:
-            break
     return out
 
 
 def _id3_genre(path: Path) -> str:
     try:
-        tail = path.read_bytes()[-128:]
+        with open(path, "rb") as fh:
+            fh.seek(0, 2)
+            if fh.tell() < 128:
+                return ""
+            fh.seek(-128, 2)
+            tail = fh.read(128)
     except OSError:
         return ""
     if len(tail) == 128 and tail[:3] == b"TAG":
@@ -932,8 +947,14 @@ def _genre_of(path: str, rec: dict, cache: dict) -> str:
         return "Untagged"
     hit = cache.get(path)
     g = ""
+    nofile = False
     if isinstance(hit, dict) and hit.get("mtime") == mtime:
         g = str(hit.get("genre") or "")
+        # A remembered "this file carries no genre tag of its own" (keyed on
+        # mtime AND size, so any rewrite re-checks it). It only skips the
+        # file read; the artist map below is still consulted every time, so
+        # the answer cannot go stale when the map grows.
+        nofile = bool(hit.get("nofile")) and hit.get("size") == st.st_size
         # "Untagged" is NOT a cached answer, it is the absence of one. The
         # whole library was cached as Untagged before a genre source
         # existed, and returning that here meant the new artist map was
@@ -941,7 +962,7 @@ def _genre_of(path: str, rec: dict, cache: dict) -> str:
         # is exactly what it did on the first run after the map was built.
         if g == "Untagged":
             g = ""
-    if not g:
+    if not g and not nofile:
         p = Path(path)
         suf = p.suffix.lower()
         if suf == ".flac":
@@ -949,6 +970,8 @@ def _genre_of(path: str, rec: dict, cache: dict) -> str:
         elif suf in {".mp3", ".mp2"}:
             g = _id3_genre(p)
         g = (g or "").strip()
+        if not g:
+            nofile = True
     if not g:
         # No GENRE in the file. Fall back to what the artist is known for,
         # which is the only honest answer available and is also the
@@ -961,8 +984,12 @@ def _genre_of(path: str, rec: dict, cache: dict) -> str:
     if g:
         cache[path] = {"mtime": mtime, "genre": g}
         return g
-    # Not known yet. Do NOT cache the miss: the artist map is still being
-    # filled in the background, and a miss written now would outlive it.
+    # Not known yet. The ANSWER is not cached (the artist map is still being
+    # filled in the background and a miss written now would outlive it), but
+    # the fact that the file itself has no tag is, so the next open does not
+    # re-read every untagged file just to find that out again.
+    if nofile:
+        cache[path] = {"mtime": mtime, "size": st.st_size, "nofile": True}
     return "Untagged"
 
 

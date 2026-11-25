@@ -285,7 +285,7 @@ AppWindow {
                                     text: rowItem.modelData.title
                                     color: rowItem.current ? Theme.text : Theme.textMuted
                                     font.family: Theme.fUi
-                                    font.pixelSize: 14
+                                    font.pixelSize: Theme.tHead
                                     elide: Text.ElideRight
                                 }
                                 Column {
@@ -301,7 +301,7 @@ AppWindow {
                                         text: rowItem.modelData.title
                                         color: rowItem.current ? Theme.text : Theme.textMuted
                                         font.family: Theme.fUi
-                                        font.pixelSize: 14
+                                        font.pixelSize: Theme.tHead
                                         elide: Text.ElideRight
                                     }
                                     Text {

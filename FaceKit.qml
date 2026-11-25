@@ -23,6 +23,11 @@ Singleton {
 
     readonly property bool magma: Theme.lookMagma
 
+    // widgets-merge (2026-11-22): themed faces sit INSIDE the layered glass
+    // chip. True = the card's ground is the glass (Widgets.qml glassUnder)
+    // and FaceGround draws nothing; false = the old flat FaceSlab plate.
+    readonly property bool glass: true
+
     // ── grounds + type ──────────────────────────────────────────────
     readonly property color void_: Theme.void_
     readonly property color surface: Theme.surface

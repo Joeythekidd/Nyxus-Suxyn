@@ -154,20 +154,20 @@ PanelWindow {
         { name: qsTr("House"),          icon: "nyxus-house",              exec: "nyxus-house",            cat: "apps", keys: "helm tvs lights govee roku vizio house lamp strip" },
         { name: qsTr("Cards"),          icon: "nyxus-cards",              exec: "@cards",                 cat: "apps", keys: "pokemon tcg binder collection psa slab one piece cards" },
         { name: qsTr("Gen Studio"),     icon: "nyxus-gen-studio",         exec: "nyxus-gen-studio",       cat: "apps"   },
-        { name: qsTr("Bambu Studio"),   icon: "applications-engineering", exec: "/home/gowski/Applications/BambuStudio.AppImage", cat: "apps", keys: "bambu lab 3d printer slicer p1p" },
-        { name: qsTr("Games on TV"),    icon: "input-gaming",             exec: "/home/gowski/.local/bin/nyxus-games-tv", cat: "apps", keys: "batocera emulationstation retroarch arcade games tv vizio" },
-        { name: qsTr("Neon Abyss on TV"), icon: "video-display",           exec: "/home/gowski/.local/bin/nyxus-neon-tv", cat: "apps", keys: "neon light show lights tv visualizer vizio trippy" },
-        { name: qsTr("Commands"),       icon: "utilities-terminal",       exec: "/home/gowski/.local/bin/nyxus-commands", cat: "apps", keys: "cheat sheet help tv board msi commands" },
-        { name: qsTr("Pi Zero"),        icon: "network-server",           exec: "/home/gowski/.local/bin/nyxus-pi-ui", cat: "apps", keys: "raspberry pi adguard tailscale" },
-        { name: qsTr("Board on TV"),    icon: "video-display",            exec: "/home/gowski/.local/bin/nyxus-tv-board", cat: "apps", keys: "live board todo tv vizio" },
+        { name: qsTr("Bambu Studio"),   icon: "applications-engineering", exec: root.homeDir + "/Applications/BambuStudio.AppImage", cat: "apps", keys: "bambu lab 3d printer slicer p1p" },
+        { name: qsTr("Games on TV"),    icon: "input-gaming",             exec: root.homeDir + "/.local/bin/nyxus-games-tv", cat: "apps", keys: "batocera emulationstation retroarch arcade games tv vizio" },
+        { name: qsTr("Neon Abyss on TV"), icon: "video-display",           exec: root.homeDir + "/.local/bin/nyxus-neon-tv", cat: "apps", keys: "neon light show lights tv visualizer vizio trippy" },
+        { name: qsTr("Commands"),       icon: "utilities-terminal",       exec: root.homeDir + "/.local/bin/nyxus-commands", cat: "apps", keys: "cheat sheet help tv board msi commands" },
+        { name: qsTr("Pi Zero"),        icon: "network-server",           exec: root.homeDir + "/.local/bin/nyxus-pi-ui", cat: "apps", keys: "raspberry pi adguard tailscale" },
+        { name: qsTr("Board on TV"),    icon: "video-display",            exec: root.homeDir + "/.local/bin/nyxus-tv-board", cat: "apps", keys: "live board todo tv vizio" },
         // Security lab: local web apps, each a Chromium app window over a
         // 127.0.0.1 backend the launcher starts on demand (launch-lib.sh in
         // ~/.local/share/nyxus-apps). Absolute exec paths, like the TV tiles.
-        { name: qsTr("GSL"),            icon: "nyxus-gsl",                exec: "/home/gowski/.local/bin/nyxus-gsl", cat: "apps", keys: "security lab tools scan pentest audit" },
-        { name: qsTr("AI Cyber Defense Trainer"), icon: "nyxus-trainer",  exec: "/home/gowski/.local/bin/nyxus-trainer", cat: "apps", keys: "security cyber defense soc blue team mitre ai missions" },
-        { name: qsTr("RedForge"),       icon: "nyxus-redforge",           exec: "/home/gowski/.local/bin/nyxus-redforge", cat: "apps", keys: "security defensive training missions scan lab tutor" },
-        { name: qsTr("Forge"),          icon: "nyxus-forge",              exec: "/home/gowski/.local/bin/nyxus-forge", cat: "apps", keys: "security threat research honeypot cowrie ollama intel" },
-        { name: qsTr("CIPHER"),         icon: "nyxus-cipher",             exec: "/home/gowski/.local/bin/nyxus-cipher", cat: "apps", keys: "security password hash hashcat john wordlist crack" },
+        { name: qsTr("GSL"),            icon: "nyxus-gsl",                exec: root.homeDir + "/.local/bin/nyxus-gsl", cat: "apps", keys: "security lab tools scan pentest audit" },
+        { name: qsTr("AI Cyber Defense Trainer"), icon: "nyxus-trainer",  exec: root.homeDir + "/.local/bin/nyxus-trainer", cat: "apps", keys: "security cyber defense soc blue team mitre ai missions" },
+        { name: qsTr("RedForge"),       icon: "nyxus-redforge",           exec: root.homeDir + "/.local/bin/nyxus-redforge", cat: "apps", keys: "security defensive training missions scan lab tutor" },
+        { name: qsTr("Forge"),          icon: "nyxus-forge",              exec: root.homeDir + "/.local/bin/nyxus-forge", cat: "apps", keys: "security threat research honeypot cowrie ollama intel" },
+        { name: qsTr("CIPHER"),         icon: "nyxus-cipher",             exec: root.homeDir + "/.local/bin/nyxus-cipher", cat: "apps", keys: "security password hash hashcat john wordlist crack" },
 
         // ONE player: nyxus-media (WIP-306 / TRK-931). Audacious is still
         // packaged (PKG-5, replaceable) but is not a Start tile — two tiles

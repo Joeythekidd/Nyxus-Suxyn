@@ -126,6 +126,8 @@ SetPage {
     LiveMark { id: muteMark; visible: false; actual: Sys.muted }
     LiveMark { id: tapeMark; visible: false; actual: TapeState.armed }
 
+    SetInstSound {}
+
     SetCard {
         heading: qsTr("Output")
         tone: page.tone

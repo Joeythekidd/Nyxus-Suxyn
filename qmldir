@@ -368,3 +368,17 @@ FaceSeg7    1.0 FaceSeg7.qml
 FaceMoon    1.0 FaceMoon.qml
 FaceGlyph   1.0 FaceGlyph.qml
 FaceFluid   1.0 FaceFluid.qml
+
+# 2026-11-22 — SETTINGS REDESIGN (settings-redesign-20261122.html): instrument-first pages.
+SetInstrument   1.0 SetInstrument.qml
+SetPips         1.0 SetPips.qml
+SetReadout      1.0 SetReadout.qml
+SetStone        1.0 SetStone.qml
+SetInstHome     1.0 SetInstHome.qml
+SetInstSound    1.0 SetInstSound.qml
+SetInstWifi     1.0 SetInstWifi.qml
+SetInstLook     1.0 SetInstLook.qml
+
+# widgets-merge 2026-11-22: themed faces sit inside the layered glass
+WidgetGlass 1.0 WidgetGlass.qml
+FaceGround  1.0 FaceGround.qml

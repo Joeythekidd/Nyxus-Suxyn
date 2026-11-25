@@ -1311,6 +1311,12 @@ FloatingWindow {
                     }
                 }
 
+                // status board (redesign 2026-11-22): protection ring, storage, updates
+                SetInstHome {
+                    Layout.fillWidth: true
+                    onOpenKey: function (k) { win.openKey(k); }
+                }
+
                 // quick tiles
                 RowLayout {
                     Layout.fillWidth: true
@@ -1344,20 +1350,34 @@ FloatingWindow {
                         value: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier")
                         onActivated: win.openKey("appearance")
                     }
-                    SetTile {
-                        glyph: ""
-                        title: qsTr("Storage")
-                        value: Sys.diskText !== "" ? Sys.diskText + qsTr(" used") : qsTr("Measuring…")
-                        meter: Sys.diskPercent / 100
-                        onActivated: win.openKey("storage")
-                    }
-                    SetTile {
-                        glyph: ""
-                        title: qsTr("Updates")
-                        on: true
-                        value: UpdateWatch.count > 0 ? UpdateWatch.label
-                               : UpdateWatch.checkedAt > 0 ? qsTr("Up to date") : qsTr("Not checked yet")
-                        onActivated: win.openKey("updates")
+                }
+
+                // rooms (redesign 2026-11-22): one card per sidebar room
+                Text {
+                    text: qsTr("ROOMS")
+                    font.family: FaceKit.fNum
+                    font.pixelSize: Theme.tCaption
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: 2
+                    color: FaceKit.dim
+                    Layout.leftMargin: Theme.s2
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: Math.max(1, Math.min(4, Math.floor((width + Theme.s5) / 230)))
+                    columnSpacing: Theme.s5
+                    rowSpacing: Theme.s5
+                    Repeater {
+                        model: SettingsCatalog.categories
+                        delegate: SetTile {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 104
+                            glyph: modelData.glyph
+                            title: modelData.title
+                            value: modelData.blurb
+                            onActivated: win.openCategory(modelData.id)
+                        }
                     }
                 }
 

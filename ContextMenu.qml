@@ -141,6 +141,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import QtQuick
 import QtQuick.Layouts
 
@@ -170,7 +171,38 @@ PanelWindow {
     // "Member \"running\" not found on type \"Behavior\"" -- which is why
     // audit.sh now fails on missing-property rather than only counting
     // unresolved types.
-    visible: Menu.open || fadeAnim.running
+    //
+    // 2026-11-22 (overlay-bug): the fade-out linger is now a BOUNDED Timer, not
+    // `fadeAnim.running`. A Qt Quick animation on Wayland is stepped by frame
+    // callbacks; if the compositor withholds them from this surface (workspace
+    // switch, a window opening over it) the animation can hang "running" and
+    // this full-screen Overlay surface stays mapped for as long as it hangs.
+    // The timer always ends, so the surface always unmaps.
+    visible: Menu.open || lingerT.running
+    Timer {
+        id: lingerT
+        interval: Theme.durQuick + 80
+    }
+    Connections {
+        target: Menu
+        function onOpenChanged() { if (!Menu.open) lingerT.restart(); }
+    }
+    // A menu belongs to the moment it was opened in. If a window opens or
+    // closes, or the workspace / monitor changes, the thing it was pointing at
+    // may be gone: release the keyboard and the screen instead of waiting for a
+    // click on a surface the user cannot see the reason for.
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (!Menu.open)
+                return;
+            const n = event.name;
+            if (n === "openwindow" || n === "closewindow" || n === "workspace"
+                    || n === "workspacev2" || n === "focusedmon"
+                    || n === "movewindow" || n === "movewindowv2")
+                Menu.close();
+        }
+    }
 
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"

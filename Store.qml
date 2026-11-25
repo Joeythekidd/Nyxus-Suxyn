@@ -467,7 +467,7 @@ AppWindow {
             text: nr.label
             color: nr.on ? Theme.text : Theme.textMuted
             font.family: Theme.fUi
-            font.pixelSize: 16
+            font.pixelSize: Theme.tHead
             font.weight: nr.on ? Theme.wStrong : Font.Normal
             elide: Text.ElideRight
         }

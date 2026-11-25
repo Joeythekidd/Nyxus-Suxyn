@@ -170,6 +170,8 @@ SetPage {
     // ══ LOOK ═══════════════════════════════════════════════════════════
     // Theme, mark and panel corners — the three whole-shell pickers. Each
     // was a pair of stones; each is now one segmented choice.
+    SetInstLook {}
+
     SetCard {
         heading: qsTr("Look")
         tone: page.tone

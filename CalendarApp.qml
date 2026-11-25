@@ -365,6 +365,10 @@ AppWindow {
         implicitWidth: Math.max(36, lab.implicitWidth + 18)
         implicitHeight: 32
         width: implicitWidth; height: 32
+        scale: gtap.pressed ? 0.985 : (gh.hovered ? 1.012 : 1.0)
+        Behavior on scale {
+            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
+        }
         Rectangle {
             anchors.fill: parent
             radius: Theme.r1
@@ -383,7 +387,7 @@ AppWindow {
             font.weight: Theme.wStrong
         }
         HoverHandler { id: gh; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: g.tapped() }
+        TapHandler { id: gtap; onTapped: g.tapped() }
     }
 
     component Field: Rectangle {

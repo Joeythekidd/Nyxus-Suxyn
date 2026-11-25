@@ -1223,7 +1223,7 @@ AppWindow {
             text: sr.label
             color: sr.current ? Theme.text : Theme.textMuted
             font.family: Theme.fUi
-            font.pixelSize: 15
+            font.pixelSize: Theme.tHead
             font.weight: sr.current ? Theme.wStrong : Font.Normal
             elide: Text.ElideRight
         }
@@ -1376,7 +1376,7 @@ AppWindow {
                             text: qsTr("Network")
                             color: Theme.textMuted
                             font.family: Theme.fUi
-                            font.pixelSize: 15
+                            font.pixelSize: Theme.tHead
                             leftPadding: Theme.s4
                             topPadding: Theme.s2
                         }

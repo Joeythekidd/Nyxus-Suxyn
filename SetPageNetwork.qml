@@ -874,6 +874,8 @@ SetPage {
         }
     }
 
+    SetInstWifi {}
+
     SetCard {
         heading: qsTr("Airplane mode")
         tone: page.tone

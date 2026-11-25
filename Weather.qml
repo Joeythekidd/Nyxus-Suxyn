@@ -755,7 +755,7 @@ AppWindow {
                                 text: win.n(win.temp)
                                 color: Theme.text
                                 font.family: Theme.fNum
-                                font.pixelSize: 42
+                                font.pixelSize: Theme.typePx(42)
                                 font.weight: Font.DemiBold
                                 font.features: ({ "tnum": 1 })
                             }

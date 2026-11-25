@@ -402,4 +402,25 @@ Singleton {
         else
             openSettings("");
     }
+
+    // ── ESCAPE HATCH (2026-11-22, overlay-bug) ─────────────────────────────
+    // Releases EVERY overlay that can hold the keyboard or a grab: closes the
+    // context menu and every popup flag, so no surface of this shell is left
+    // mapped over the desktop. Reached from `qs ipc call nyxus release`, which
+    // the compositor-level SUPER+SHIFT+Escape bind runs -- compositor binds fire
+    // before any client sees the key, so it works even when a layer surface is
+    // holding the keyboard. Idempotent, and it only ever closes things.
+    function releaseOverlays() {
+        Menu.close();
+        launcherOpen = false;
+        flyoutOpen = false;
+        powerOpen = false;
+        taskViewOpen = false;
+        clockOpen = false;
+        usbDockOpen = false;
+        emojiOpen = false;
+        conditionOpen = false;
+        // a region selector (slurp) is a full-screen, near-invisible input grab
+        Quickshell.execDetached(["pkill", "-x", "slurp"]);
+    }
 }

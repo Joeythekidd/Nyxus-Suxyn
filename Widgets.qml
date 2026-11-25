@@ -652,6 +652,21 @@ Scope {
                 gradFoot: Theme.swellGroundFoot
             }
 
+            // ── LAYERED GLASS UNDER A THEMED FACE (widgets-merge 2026-11-22) ──
+            // A themed card's Pane is `bare` (golden line above) so it paints
+            // no material of its own. WidgetGlass.qml re-draws the SAME glass
+            // pieces the classic chip uses — Pane material, swell ground,
+            // GlassEdge, MirrorEdge, outline — with identical arguments, under
+            // the face art, only while a themed face is showing. Nothing above
+            // is edited; classic never sees visible: chip.themed.
+            WidgetGlass {
+                visible: chip.themed
+                anchors.fill: parent
+                hovered: chip.hovered
+                zRole: chip.zRole
+                quiet: chip.quiet
+            }
+
             HoverHandler { onHoveredChanged: chip.hovered = hovered }
 
             GlassEdge {

@@ -72,7 +72,7 @@ Item {
     readonly property bool dense: row.sub === "" && row.valueText === ""
                                   && !row.navigates
                                   && controlSlot.children.length === 0
-    implicitHeight: Math.max(row.dense ? 40 : 56,
+    implicitHeight: Math.max(row.dense ? 44 : 60,
                              line.implicitHeight + 2 * Theme.s5)
     opacity: row.available ? 1.0 : 0.45
     // A row greying out / coming back is a state change, so it eases
@@ -125,17 +125,26 @@ Item {
         anchors.rightMargin: Theme.s6
         spacing: Theme.s5
 
-        Text {
+        // icon STONE (redesign 2026-11-22): a small tinted tile, lit on hover
+        Rectangle {
             visible: row.glyph !== ""
             Layout.alignment: Qt.AlignVCenter
-            Layout.preferredWidth: 20
-            text: row.glyph
-            font.family: Theme.fIcon
-            font.pixelSize: Theme.tHead
-            font.weight: Font.Black
-            color: hov.hovered || tap.pressed || row.activeFocus ? Theme.text : Theme.textMuted
-            horizontalAlignment: Text.AlignHCenter
+            Layout.preferredWidth: 32
+            Layout.preferredHeight: 32
+            radius: 10
+            color: FaceKit.a(FaceKit.l5, hov.hovered || tap.pressed || row.activeFocus ? 0.20 : 0.10)
+            border.width: 1
+            border.color: FaceKit.a(FaceKit.seam, hov.hovered || row.activeFocus ? 0.9 : 0.55)
             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+            Text {
+                anchors.centerIn: parent
+                text: row.glyph
+                font.family: Theme.fIcon
+                font.pixelSize: Theme.tHead
+                font.weight: Font.Black
+                color: hov.hovered || tap.pressed || row.activeFocus ? FaceKit.l6 : FaceKit.l0
+                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+            }
         }
 
         ColumnLayout {
@@ -173,8 +182,8 @@ Item {
         Text {
             visible: row.valueText !== ""
             text: row.valueText
-            color: Theme.tokenAccentInteractive
-            font.family: Theme.fUi
+            color: FaceKit.l0
+            font.family: FaceKit.fNum
             font.pixelSize: Theme.tLabel
             elide: Text.ElideRight
             clip: true

@@ -30,7 +30,7 @@ SetPage {
         "classic": qsTr("Classic"), "reactor": qsTr("Reactor Core"), "deck": qsTr("Engineering Deck"),
         "cryo": qsTr("Cryo Bank"), "orrery": qsTr("Orrery"), "monolith": qsTr("Monolith")
     })
-    readonly property string styleNow: SettingsStore.stringValue("widget_style", "orrery")
+    readonly property string styleNow: SettingsStore.stringValue("widget_style", "classic")
     readonly property var overrideOptions: {
         var o = [{ value: "", label: qsTr("Follow style") }];
         for (var i = 0; i < page.styleKeys.length; i++)

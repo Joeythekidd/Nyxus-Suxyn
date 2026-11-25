@@ -314,6 +314,8 @@ FloatingWindow {
                     Layout.preferredHeight: 28
                     Layout.alignment: Qt.AlignVCenter
                     radius: Theme.r1
+                    scale: helpTap.pressed ? 0.94 : 1.0
+                    Behavior on scale { NumberAnimation { duration: Theme.durInstant; easing.type: Easing.OutQuint } }
                     color: helpHov.hovered ? Theme.soften(win.ice, 0.30) : "transparent"
                     border.width: 1
                     border.color: Theme.soften(win.iceHair, helpHov.hovered ? 0.85 : 0.40)
@@ -329,7 +331,7 @@ FloatingWindow {
                     }
 
                     HoverHandler { id: helpHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: win.openHelp() }
+                    TapHandler { id: helpTap; onTapped: win.openHelp() }
                 }
 
                 Rectangle {
@@ -337,6 +339,8 @@ FloatingWindow {
                     Layout.preferredHeight: 28
                     Layout.alignment: Qt.AlignVCenter
                     radius: Theme.r1
+                    scale: closeTap.pressed ? 0.94 : 1.0
+                    Behavior on scale { NumberAnimation { duration: Theme.durInstant; easing.type: Easing.OutQuint } }
                     color: closeHov.hovered ? Theme.soften(Theme.danger, 0.30)
                                             : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.durQuick } }
@@ -350,7 +354,7 @@ FloatingWindow {
                     }
 
                     HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: win.dismiss() }
+                    TapHandler { id: closeTap; onTapped: win.dismiss() }
                 }
             }
 

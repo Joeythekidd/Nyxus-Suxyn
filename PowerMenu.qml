@@ -32,7 +32,25 @@ import QtQuick
 
 PanelWindow {
     id: root
-    visible: Bus.powerOpen || dim.running
+    // 2026-11-22 (overlay-bug): bounded linger Timer instead of `dim.running`,
+    // and the keyboard + input region are released the instant the menu is
+    // closed (they used to stay Exclusive / full-screen for the whole fade-out
+    // and for as long as a stalled animation kept the surface mapped: a full-
+    // screen, keyboard-grabbing, fading-to-invisible surface). Same belt and
+    // braces ContextMenu got after its 2026.08.07 incident.
+    visible: Bus.powerOpen || lingerT.running
+    Timer {
+        id: lingerT
+        interval: Theme.durSink + 80
+    }
+    Connections {
+        target: Bus
+        function onPowerOpenChanged() { if (!Bus.powerOpen) lingerT.restart(); }
+    }
+    mask: Region {
+        width: Bus.powerOpen ? root.width : 0
+        height: Bus.powerOpen ? root.height : 0
+    }
 
     anchors { top: true; bottom: true; left: true; right: true }
     // Owner 2026-08-19: optical air above the bar, same s5 as Start. The
@@ -43,7 +61,8 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     // Needs the keyboard so Escape closes it and so a stray click cannot land
     // on the desktop behind a destructive confirm.
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: Bus.powerOpen ? WlrKeyboardFocus.Exclusive
+                                               : WlrKeyboardFocus.None
     WlrLayershell.namespace: "nyxus-power"
 
     // Actions. `confirm` is true for anything that loses unsaved work.

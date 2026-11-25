@@ -371,7 +371,7 @@ AppWindow {
             text: nr.label
             color: win.page === nr.nid ? Theme.text : Theme.textMuted
             font.family: Theme.fUi
-            font.pixelSize: 17
+            font.pixelSize: Theme.tHead
             font.weight: win.page === nr.nid ? Theme.wStrong : Font.Normal
             elide: Text.ElideRight
         }
@@ -436,12 +436,16 @@ AppWindow {
         implicitWidth: lab.implicitWidth + Theme.s8
         implicitHeight: 40
         width: implicitWidth; height: 40
+        scale: gbTap.pressed ? 0.985 : (gbHov.hovered ? 1.012 : 1.0)
+        Behavior on scale {
+            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
+        }
         Rectangle {
             anchors.fill: parent
             radius: Theme.r1
             color: "transparent"
             border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.55)
+            border.color: Theme.soften(Theme.lookSeam, gbHov.hovered ? 0.85 : 0.55)
         }
         Text {
             id: lab
@@ -451,8 +455,8 @@ AppWindow {
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
         }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: gb.tapped() }
+        HoverHandler { id: gbHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { id: gbTap; onTapped: gb.tapped() }
     }
 
     component EqBand: Item {
