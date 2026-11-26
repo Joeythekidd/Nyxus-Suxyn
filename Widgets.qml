@@ -129,6 +129,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import QtQuick
 import QtQuick.Layouts
+import "WidgetPlace.js" as WP
 
 Scope {
     id: root
@@ -143,6 +144,58 @@ Scope {
     // 12 px gutter between the columns survives the wider themed cards.
     readonly property bool leftThemed: (wClock.visible && wClock.themed)
                                        || (wVitals.visible && wVitals.themed)
+
+    // ── COLLISION-SAFE PLACEMENT (redesign-build-1125) ──────────────────
+    // Free (user-placed) chips keep their saved x/y, which go stale when the
+    // widget style / card size changes (instrument cards are 336 wide and
+    // taller than the classic ones the numbers were saved for). `resolved`
+    // runs WidgetPlace.resolve over the visible free chips' un-dragged base
+    // rects: chips that collide (or leave the screen) are nudged to the
+    // nearest free slot in their column, chips that do not are untouched.
+    // `persistTimer` then writes the corrected numbers back once sizes have
+    // settled, so the fix survives restarts and the file is not stale again.
+    readonly property var allChips: [wClock, wVitals, wSticky, wCal, wWeather, wPlaying]
+    readonly property bool anyDragging: {
+        for (var i = 0; i < allChips.length; i++) if (allChips[i].dragging) return true
+        return false
+    }
+    readonly property var resolved: {
+        var items = [], scr = null
+        for (var i = 0; i < allChips.length; i++) {
+            var c = allChips[i]
+            if (!c.visible || !c.screen) continue
+            scr = c.screen
+            items.push({ slug: c.slug, x: c.baseX, y: c.baseY, w: c.chipW, h: c.paintedH })
+        }
+        if (!scr) return ({})
+        return WP.resolve(items, { W: scr.width, bottom: scr.height - Theme.chromeH,
+                                   minX: Prefs.widgetIconReserved, minY: Theme.s8,
+                                   gutter: Theme.s8 })
+    }
+    readonly property bool sizesSettled: {
+        for (var i = 0; i < allChips.length; i++) {
+            var c = allChips[i]
+            if (c.visible && c.themed && c.faceH <= 0) return false
+        }
+        return true
+    }
+    onResolvedChanged: persistTimer.restart()
+    Timer {
+        id: persistTimer
+        interval: 2500
+        onTriggered: {
+            if (root.anyDragging || !root.sizesSettled) { restart(); return }
+            var keys = {}, n = 0
+            for (var i = 0; i < root.allChips.length; i++) {
+                var c = root.allChips[i], r = root.resolved[c.slug]
+                if (!c.free || !r || !r.moved) continue   // auto-column chips are never persisted
+                keys["widget_" + c.slug + "_x"] = r.x + c.growX
+                keys["widget_" + c.slug + "_y"] = r.y
+                n++
+            }
+            if (n > 0) SettingsStore.setValues(keys)
+        }
+    }
 
     component WidgetChip: PanelWindow {
         id: chip
@@ -275,14 +328,30 @@ Scope {
         property int dragDX: 0
         property int dragDY: 0
         readonly property bool free: Prefs.widgetPlaced(slug)
+        readonly property int growX: chip.themed ? Math.round((Prefs.widgetThemedW - chip.classicW) / 2) : 0
+        property bool dragging: false
+        // Saved rect of a free chip, on-screen clamped, with no drag and no
+        // collision handling. The resolver (root.resolved) starts from this.
+        readonly property int baseX: {
+            if (!chip.free)
+                return chip.columnX - chip.boardShift - chip.growX - chip.columnShift
+            var maxX = (chip.screen ? chip.screen.width : 0) - chip.chipW
+            return Math.max(Prefs.widgetIconReserved,
+                            Math.min(Prefs.widgetX(chip.slug) - chip.growX,
+                                     Math.max(Prefs.widgetIconReserved, maxX)))
+        }
+        readonly property int baseY: {
+            var y = chip.free ? Prefs.widgetY(chip.slug)
+                              : Math.max(0, chip.stackedY - chip.columnLift)
+            var maxY = chip.availBottom - chip.paintedH
+            return Math.max(chip.boardTopMin, Math.min(y, Math.max(chip.boardTopMin, maxY)))
+        }
+        // The resolver's answer for this chip (auto-column chips take part
+        // too: nowplaying stacks off the AUTO chain and may land on a free
+        // chip). Undefined until the resolver has run.
+        readonly property var slot: root.resolved[chip.slug]
         readonly property int placedX: {
-            // A themed card is wider than its classic chip by (336 - 300); it
-            // grows evenly about the classic centre, and a themed left column
-            // moves `columnShift` further left as a group.
-            var grow = chip.themed ? Math.round((Prefs.widgetThemedW - chip.classicW) / 2) : 0
-            var x = chip.free
-                  ? (Prefs.widgetX(chip.slug) + chip.dragDX - grow)
-                  : (chip.columnX - chip.boardShift + chip.dragDX - grow - chip.columnShift)
+            var x = (chip.slot ? chip.slot.x : chip.baseX) + chip.dragDX
             if (!chip.free)
                 return x
             var maxX = (chip.screen ? chip.screen.width : 0) - chip.chipW
@@ -406,9 +475,7 @@ Scope {
         readonly property int columnLift: Math.min(
             columnOverflow, Math.max(0, columnTopY - boardTopMin))
         readonly property int placedY: {
-            var y = chip.free
-                  ? (Prefs.widgetY(chip.slug) + chip.dragDY)
-                  : Math.max(0, chip.stackedY - chip.columnLift + chip.dragDY)
+            var y = (chip.slot ? chip.slot.y : chip.baseY) + chip.dragDY
             var maxY = chip.availBottom - chip.paintedH
             return Math.max(chip.boardTopMin, Math.min(y, Math.max(chip.boardTopMin, maxY)))
         }
@@ -785,9 +852,10 @@ Scope {
                 grabPermissions: PointerHandler.CanTakeOverFromItems
                                  | PointerHandler.ApprovesTakeOverByAnything
                 onActiveChanged: {
+                    chip.dragging = grab.active;
                     if (grab.active)
                         return;
-                    var nx = Math.round(chip.placedX / 24) * 24;
+                    var nx = Math.round((chip.placedX + chip.growX) / 24) * 24;
                     var ny = Math.round(chip.placedY / 24) * 24;
                     var keys = {};
                     keys["widget_" + chip.slug + "_x"] = nx;
