@@ -25,12 +25,12 @@ SetPage {
     // and Widgets.qml swaps the face live. Thumbnails are static PNGs in
     // thumbs/, rendered once from the real widgets, so this page costs
     // nothing at runtime.
-    readonly property var styleKeys: ["classic", "reactor", "deck", "cryo", "orrery", "monolith"]
+    readonly property var styleKeys: ["instrument", "classic", "reactor", "deck", "cryo", "orrery", "monolith"]
     readonly property var styleNames: ({
-        "classic": qsTr("Classic"), "reactor": qsTr("Reactor Core"), "deck": qsTr("Engineering Deck"),
+        "instrument": qsTr("Instrument"), "classic": qsTr("Classic"), "reactor": qsTr("Reactor Core"), "deck": qsTr("Engineering Deck"),
         "cryo": qsTr("Cryo Bank"), "orrery": qsTr("Orrery"), "monolith": qsTr("Monolith")
     })
-    readonly property string styleNow: SettingsStore.stringValue("widget_style", "classic")
+    readonly property string styleNow: SettingsStore.stringValue("widget_style", "instrument")
     readonly property var overrideOptions: {
         var o = [{ value: "", label: qsTr("Follow style") }];
         for (var i = 0; i < page.styleKeys.length; i++)

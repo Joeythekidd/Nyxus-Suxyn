@@ -574,7 +574,7 @@ Singleton {
     // `widget_style_<slug>`, where "" means "follow the style". Named reads,
     // never a bracket lookup, for the TRK-4130 reason documented above
     // widgetOn(): a bracket read does not subscribe.
-    readonly property var widgetStyles: ["classic", "reactor", "deck", "cryo", "orrery", "monolith"]
+    readonly property var widgetStyles: ["classic", "reactor", "deck", "cryo", "orrery", "monolith", "instrument"]
     function _styleOk(v) { return widgetStyles.indexOf(v) >= 0; }
     readonly property string widgetStyle: _styleOk(adapter.widget_style) ? adapter.widget_style : "classic"
     function widgetStyleOverride(slug) {
@@ -1122,7 +1122,7 @@ Singleton {
             property bool widget_nowplaying_placed: false
             // Widget style (2026-11-20). "orrery" is the fresh-install face;
             // "" on an override means follow widget_style.
-            property string widget_style: "classic"
+            property string widget_style: "instrument"
             property string widget_style_clock: ""
             property string widget_style_vitals: ""
             property string widget_style_calendar: ""
