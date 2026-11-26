@@ -325,6 +325,20 @@ SetPage {
         return page.jobs.filter(function (j) { return j.printer === name; });
     }
 
+    SetInstGeneric {
+        label: qsTr("Printer")
+        status: !page.gathered ? qsTr("Reading") : (!page.cupsUp ? qsTr("CUPS down") : (page.printers.length === 0 ? qsTr("None added") : qsTr("Ready")))
+        level: !page.gathered || page.printers.length === 0 ? -1 : (!page.cupsUp ? 2 : 0)
+        live: page.defaultPrinter
+        readouts: [
+            { label: qsTr("Printers"), value: page.gathered ? String(page.printers.length) : "—" },
+            { label: qsTr("Queue"), value: page.gathered ? String(page.jobs.length) : "—", level: page.jobs.length > 0 ? 1 : 0 },
+            { label: qsTr("Supplies"), value: page.markers.length > 0 && page.markers[0].level >= 0 ? String(page.markers[0].level) : "—", unit: page.markers.length > 0 && page.markers[0].level >= 0 ? "%" : "", level: page.markers.length > 0 && page.markers[0].level >= 0 && page.markers[0].level <= 10 ? 2 : 0 }
+        ]
+        pipFrac: page.markers.length > 0 && page.markers[0].level >= 0 ? page.markers[0].level / 100 : -1
+        pipHot: page.markers.length > 0 && page.markers[0].level >= 0 && page.markers[0].level <= 10
+    }
+
     // ══ PRINTERS ═══════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Printers")

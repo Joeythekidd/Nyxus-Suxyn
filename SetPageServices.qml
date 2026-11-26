@@ -319,6 +319,28 @@ SetPage {
         }
     }
 
+    readonly property int runningCount: {
+        var n = 0;
+        for (var i = 0; i < page.units.length; ++i)
+            if (page.units[i].active === "active") n++;
+        return n;
+    }
+    readonly property bool probed: page.scope === "user" ? page.userProbed : page.systemProbed
+
+    SetInstGeneric {
+        label: qsTr("Units")
+        status: !page.probed ? qsTr("Reading…")
+                : page.failedCount > 0 ? qsTr("%1 failed").arg(page.failedCount) : qsTr("0 failed")
+        level: !page.probed ? -1 : (page.failedCount > 0 ? 2 : 0)
+        live: page.scope === "user" ? qsTr("systemd --user") : qsTr("systemd system")
+        readouts: [
+            { label: qsTr("Running"), value: page.probed ? String(page.runningCount) : "—" },
+            { label: qsTr("Failed"), value: page.probed ? String(page.failedCount) : "—",
+              level: page.failedCount > 0 ? 2 : 0 },
+            { label: qsTr("Listed"), value: page.probed ? String(page.units.length) : "—" }
+        ]
+    }
+
     // ══ FIND ═══════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Find a service")
@@ -381,37 +403,11 @@ SetPage {
             RowLayout {
                 spacing: Theme.s3
 
-                Pane {
-                    implicitWidth: 220
-                    implicitHeight: 28
-                    elevation: 1
-                    radius: Theme.r1
-                    fill: Theme.soften(Theme.void_, 0.50)
-                    focusLevel: filterField.activeFocus ? 1.0 : 0.0
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.r1
-                        color: "transparent"
-                        border.width: 1
-                        border.color: filterField.activeFocus
-                                      ? Theme.paintLayers.glacier[0]
-                                      : Theme.soften(Theme.text, 0.14)
-                    }
-
-                    TextInput {
-                        id: filterField
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.s4
-                        anchors.rightMargin: Theme.s4
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tLabel
-                        selectByMouse: true
-                        clip: true
-                        onTextEdited: page.query = text
-                    }
+                SetField {
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: 220
+                    placeholder: qsTr("Filter…")
+                    onEdited: function (t) { page.query = t; }
                 }
 
                 SetButton {
@@ -540,17 +536,22 @@ SetPage {
                 + qsTr(". Narrow the filter to see the rest.")
               : ""
 
-        SetRow {
+        SetEmpty {
+            Layout.fillWidth: true
             visible: (page.scope === "user" ? page.userError : page.systemError) !== ""
+            error: true
+            icon: "warn"
             title: qsTr("Could not read services")
-            sub: page.scope === "user" ? page.userError : page.systemError
+            text: page.scope === "user" ? page.userError : page.systemError
         }
 
-        SetRow {
+        SetEmpty {
+            Layout.fillWidth: true
             visible: (page.scope === "user" ? page.userProbed : page.systemProbed)
                      && page.filtered.length === 0
+            icon: page.units.length === 0 ? "refresh" : "search"
             title: page.units.length === 0 ? qsTr("Reading…") : qsTr("No service matches")
-            sub: page.units.length === 0 ? "" : qsTr("Try another filter, or show All.")
+            text: page.units.length === 0 ? "" : qsTr("Try another filter, or show All.")
         }
 
         Repeater {
@@ -572,46 +573,19 @@ SetPage {
                 RowLayout {
                     spacing: Theme.s2
 
-                    Rectangle {
-                        readonly property color ink: unitRow.modelData.active === "active" ? Theme.ok
-                                                   : unitRow.modelData.active === "failed" ? Theme.danger
-                                                   : Theme.textDim
-                        implicitWidth: stateText.implicitWidth + 2 * Theme.s3
-                        implicitHeight: 18
-                        radius: 9
-                        color: Theme.soften(ink, 0.14)
-                        border.width: 1
-                        border.color: Theme.soften(ink, 0.45)
-                        Text {
-                            id: stateText
-                            anchors.centerIn: parent
-                            text: unitRow.modelData.active === "active"
-                                  ? (unitRow.modelData.sub === "running" ? qsTr("running") : qsTr("active"))
-                                  : unitRow.modelData.active === "failed" ? qsTr("failed")
-                                  : unitRow.modelData.active
-                            color: parent.ink
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                        }
+                    SetPill {
+                        level: unitRow.modelData.active === "active" ? 0
+                               : unitRow.modelData.active === "failed" ? 2 : -1
+                        text: unitRow.modelData.active === "active"
+                              ? (unitRow.modelData.sub === "running" ? qsTr("running") : qsTr("active"))
+                              : unitRow.modelData.active === "failed" ? qsTr("failed")
+                              : unitRow.modelData.active
                     }
 
-                    Rectangle {
+                    SetPill {
                         visible: unitRow.modelData.enabled !== ""
-                        readonly property bool on: unitRow.modelData.enabled === "enabled"
-                        implicitWidth: enText.implicitWidth + 2 * Theme.s3
-                        implicitHeight: 18
-                        radius: 9
-                        color: "transparent"
-                        border.width: 1
-                        border.color: Theme.soften(on ? Theme.tokenAccentInteractive : Theme.textDim, 0.45)
-                        Text {
-                            id: enText
-                            anchors.centerIn: parent
-                            text: unitRow.modelData.enabled
-                            color: parent.on ? Theme.tokenAccentInteractive : Theme.textDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                        }
+                        level: unitRow.modelData.enabled === "enabled" ? 0 : -1
+                        text: unitRow.modelData.enabled
                     }
                 }
             }

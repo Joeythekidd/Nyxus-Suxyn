@@ -317,6 +317,18 @@ SetPage {
         applyProc.running = true;
     }
 
+    SetInstGeneric {
+        label: qsTr("Wallpaper")
+        status: page.probed ? (page.skyMode === "voyage" ? qsTr("Voyage") : (page.skyMode === "wallpaper" ? qsTr("Picture") : qsTr("Living sky"))) : qsTr("Reading")
+        level: page.probed ? 0 : -1
+        live: page.currentSlug
+        readouts: [
+            { label: qsTr("Source"), value: page.skyMode },
+            { label: qsTr("Pictures"), value: page.probed ? String(page.featured.length + page.moreWalls.length) : "—" },
+            { label: qsTr("Voyage"), value: page.voyageOn ? qsTr("On") : qsTr("Off") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Source")
         tone: page.tone
@@ -488,7 +500,7 @@ SetPage {
                         anchors.fill: parent
                         radius: Theme.r2
                         color: "transparent"
-                        border.width: 1
+                        border.width: Theme.hair
                         border.color: page.iceFocus
                         visible: card.on
                         opacity: 0.85

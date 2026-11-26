@@ -91,6 +91,18 @@ SetPage {
         command: ["env", page.execPath, "nyxus-lock-guard"]   // TRK-3435
     }
 
+    SetInstGeneric {
+        label: qsTr("Lock")
+        status: qsTr("Armed")
+        live: page.scene
+        readouts: [
+            { label: qsTr("Scene"), value: page.scene },
+            { label: qsTr("Notifications"), value: page.showNotif ? (page.hideBody ? qsTr("Hidden") : qsTr("Shown")) : qsTr("Off") },
+            { label: qsTr("Media"), value: page.mediaCtl ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Earth"), value: page.earthOn ? qsTr("On") : qsTr("Off") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Lock now")
         tone: page.tone
@@ -242,7 +254,7 @@ SetPage {
                 anchors.fill: parent
                 color: "transparent"
                 radius: Theme.r2
-                border.width: 1
+                border.width: Theme.hair
                 border.color: Theme.soften(Theme.paintLayers["glacier"][0], 0.07)
             }
             Text {

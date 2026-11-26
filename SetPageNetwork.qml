@@ -1807,7 +1807,7 @@ SetPage {
         implicitHeight: 30
         radius: Theme.r1
         color: Theme.surface
-        border.width: 1
+        border.width: Theme.hair
         border.color: inp.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
         TextInput {
             id: inp

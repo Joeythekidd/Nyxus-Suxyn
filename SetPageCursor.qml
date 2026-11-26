@@ -123,6 +123,18 @@ SetPage {
         }
     }
 
+    SetInstGeneric {
+        label: qsTr("Cursor")
+        status: page.theme !== "" ? page.theme : qsTr("System default")
+        level: page.theme !== "" ? 0 : -1
+        live: qsTr("%1 px").arg(page.cursorSize)
+        readouts: [
+            { label: qsTr("Size"), value: String(page.cursorSize), unit: "px" },
+            { label: qsTr("Theme"), value: page.theme !== "" ? page.theme : "—" },
+            { label: qsTr("Installed"), value: page.probed ? String(page.themes.length) : "—" }
+        ]
+    }
+
     // ══ THEME ══════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Pointer theme")
@@ -175,7 +187,7 @@ SetPage {
                     anchors.centerIn: parent
                     radius: Theme.r0
                     color: Theme.elevated
-                    border.width: 1
+                    border.width: Theme.hair
                     border.color: Theme.paintLayers.glacier[0]
                 }
             }

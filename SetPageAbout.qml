@@ -356,6 +356,19 @@ SetPage {
     // The certificate is the object. Model / CPU / RAM as a labelled
     // spreadsheet was the leftover form. Copy still dumps the same map.
 
+    SetInstGeneric {
+        label: qsTr("This machine")
+        status: page.collected ? qsTr("Online") : qsTr("Reading…")
+        level: page.collected ? 0 : -1
+        live: page.fact("edition") === page.unknownText ? qsTr("Nyxus Suxyn") : page.fact("edition")
+        readouts: [
+            { label: qsTr("Name"), value: page.fact("host") },
+            { label: qsTr("Kernel"), value: page.fact("kernel") },
+            { label: qsTr("Uptime"), value: page.fact("uptime") },
+            { label: qsTr("Shell"), value: page.fact("shell").split(" (")[0] }
+        ]
+    }
+
     SetCard {
         heading: qsTr("This machine")
         tone: page.tone
@@ -515,40 +528,14 @@ SetPage {
             RowLayout {
                 spacing: Theme.s3
 
-                Pane {
-                    implicitWidth: 200
-                    implicitHeight: 28
-                    elevation: 1
-                    radius: Theme.r1
-                    fill: Theme.soften(Theme.void_, 0.50)
-                    focusLevel: hostField.activeFocus ? 1.0 : 0.0
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.r1
-                        color: "transparent"
-                        border.width: 1
-                        border.color: hostField.activeFocus
-                                      ? Theme.paintLayers.glacier[0]
-                                      : Theme.soften(Theme.text, 0.14)
-                    }
-
-                    TextInput {
-                        id: hostField
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.s4
-                        anchors.rightMargin: Theme.s4
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tLabel
-                        selectByMouse: true
-                        clip: true
-                        maximumLength: 63
-                        text: page.renameDraft
-                        onTextEdited: { page.renameDraft = text; page.renameNote = ""; }
-                        Keys.onReturnPressed: applyName.press()
-                    }
+                SetField {
+                    id: hostField
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: 200
+                    maximumLength: 63
+                    text: page.renameDraft
+                    onEdited: function (t) { page.renameDraft = t; page.renameNote = ""; }
+                    onAccepted: applyName.press()
                 }
 
                 SetButton {

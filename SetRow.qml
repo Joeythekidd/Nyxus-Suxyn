@@ -72,8 +72,8 @@ Item {
     readonly property bool dense: row.sub === "" && row.valueText === ""
                                   && !row.navigates
                                   && controlSlot.children.length === 0
-    implicitHeight: Math.max(row.dense ? 44 : 60,
-                             line.implicitHeight + 2 * Theme.s5)
+    implicitHeight: Theme.up4(Math.max(row.dense ? 40 : Theme.instRowH,
+                             line.implicitHeight + 2 * Theme.s4))
     opacity: row.available ? 1.0 : 0.45
     // A row greying out / coming back is a state change, so it eases
     // rather than snaps — the same durQuick the controls inside it use.
@@ -125,17 +125,19 @@ Item {
         anchors.rightMargin: Theme.s6
         spacing: Theme.s5
 
-        // icon STONE (redesign 2026-11-22): a small tinted tile, lit on hover
-        Rectangle {
+        // v2 icon tile (mockup .ri): 32 etched tile, TL/BR cut 4, lit on hover
+        Item {
             visible: row.glyph !== ""
             Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: 32
             Layout.preferredHeight: 32
-            radius: 10
-            color: FaceKit.a(FaceKit.l5, hov.hovered || tap.pressed || row.activeFocus ? 0.20 : 0.10)
-            border.width: 1
-            border.color: FaceKit.a(FaceKit.seam, hov.hovered || row.activeFocus ? 0.9 : 0.55)
-            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+            SetEtch {
+                anchors.fill: parent
+                cut: 4
+                fill: FaceKit.a(FaceKit.l5, hov.hovered || tap.pressed || row.activeFocus ? 0.20 : 0.10)
+                edge: FaceKit.a(FaceKit.seam, hov.hovered || row.activeFocus ? 0.9 : 0.55)
+                hi: "transparent"; lip: "transparent"
+            }
             Text {
                 anchors.centerIn: parent
                 text: row.glyph
@@ -150,14 +152,14 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
-            spacing: 1
+            spacing: Theme.s1
 
             Text {
                 Layout.fillWidth: true
                 text: row.title
                 color: Theme.text
                 font.family: Theme.fUi
-                font.pixelSize: Theme.tBody
+                font.pixelSize: Theme.instTBody
                 font.weight: Font.Medium
                 elide: Text.ElideRight
                 clip: true
@@ -172,7 +174,7 @@ Item {
                 text: row.available ? row.sub : row.unavailableReason
                 color: row.available ? Theme.textDim : Theme.warn
                 font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
+                font.pixelSize: Theme.instTCap
                 wrapMode: Text.WordWrap
                 elide: Text.ElideRight
                 clip: true
@@ -275,7 +277,7 @@ Item {
         color: "transparent"
         antialiasing: true
         visible: row.navigates && row.available && row.activeFocus
-        border.width: 1
+        border.width: Theme.hair
         border.color: Theme.soften(Theme.tokenAccentInteractive, 0.55)
         radius: Theme.r1
     }

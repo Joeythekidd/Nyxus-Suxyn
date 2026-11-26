@@ -9,6 +9,19 @@ SetPage {
     title: qsTr("Notes")
     blurb: qsTr("How the notebook writes, and what it shows.")
 
+    SetInstGeneric {
+        label: qsTr("Notebook")
+        status: String(SettingsStore.value("app_notes_format", "Markdown"))
+        level: 0
+        live: qsTr("settings")
+        readouts: [
+            { label: qsTr("Format"), value: String(SettingsStore.value("app_notes_format", "Markdown")) },
+            { label: qsTr("Type size"), value: String(SettingsStore.value("app_notes_font_size", 13)), unit: "px" },
+            { label: qsTr("Autosave"), value: Number(SettingsStore.value("app_notes_autosave_secs", 10)) === 0 ? qsTr("On close") : String(SettingsStore.value("app_notes_autosave_secs", 10)), unit: Number(SettingsStore.value("app_notes_autosave_secs", 10)) === 0 ? "" : "s" },
+            { label: qsTr("Sidebar"), value: SettingsStore.value("app_notes_sidebar", true) ? qsTr("On") : qsTr("Off") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Editor")
         tone: page.tone

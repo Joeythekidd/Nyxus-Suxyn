@@ -308,6 +308,19 @@ SetPage {
         }
     }
 
+    SetInstGeneric {
+        label: qsTr("Privacy")
+        status: (page.cameraRows().length + page.microphoneRows().length) > 0 ? qsTr("In use") : qsTr("Idle")
+        level: (page.cameraRows().length + page.microphoneRows().length) > 0 ? 1 : 0
+        live: qsTr("devices · history")
+        readouts: [
+            { label: qsTr("Camera"), value: page.deviceStatus.camera && page.deviceStatus.camera.active ? qsTr("In use") : qsTr("Idle"), level: page.deviceStatus.camera && page.deviceStatus.camera.active ? 1 : 0 },
+            { label: qsTr("Mic"), value: page.micMuteText(), level: page.deviceStatus.microphone && page.deviceStatus.microphone.active ? 1 : 0 },
+            { label: qsTr("Clipboard"), value: page.clipCount >= 0 ? String(page.clipCount) : "—" },
+            { label: qsTr("Recent"), value: page.recentCount >= 0 ? String(page.recentCount) : "—" }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Clipboard")
         tone: page.tone

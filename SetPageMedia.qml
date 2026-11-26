@@ -9,6 +9,18 @@ SetPage {
     title: qsTr("Media")
     blurb: qsTr("Library order, auto mixes, resume. No visualizer. The bar crest is not this page.")
 
+    SetInstGeneric {
+        label: qsTr("Library")
+        status: SettingsStore.value("app_media_auto_mixes", true) ? qsTr("Auto mixes on") : qsTr("Auto mixes off")
+        level: SettingsStore.value("app_media_auto_mixes", true) ? 0 : -1
+        live: qsTr("settings")
+        readouts: [
+            { label: qsTr("Mixes"), value: SettingsStore.value("app_media_auto_mixes", true) ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Resume"), value: SettingsStore.value("app_media_resume", true) ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Repeat"), value: String(SettingsStore.value("app_media_repeat", "Off")) }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Library")
         tone: page.tone

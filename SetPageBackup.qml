@@ -447,6 +447,30 @@ SetPage {
         command: ["systemctl", "reboot"]
     }
 
+    readonly property int _snapCount: page.diskRead ? page.shownSnaps.length : page.snaps.length
+    readonly property int _driveReady: {
+        var n = 0;
+        for (var i = 0; i < page.bkTargets.length; ++i)
+            if (page.bkTargets[i].reachable) n++;
+        return n;
+    }
+
+    SetInstGeneric {
+        label: qsTr("Backup")
+        status: page.bkProbed && page.bkPresent
+                ? (page.bkScheduled ? qsTr("Daily on") : qsTr("Manual"))
+                : (page.bkProbed ? qsTr("Local only") : qsTr("Reading…"))
+        level: !page.bkProbed ? -1 : (page.bkPresent && page.bkTargets.length > 0 ? 0 : 1)
+        live: page.bkNext !== "" && page.bkNext !== "n/a" ? qsTr("next run %1").arg(page.bkNext) : ""
+        readouts: [
+            { label: qsTr("Restore points"), value: page.readable || page.diskRead ? String(page._snapCount) : "—" },
+            { label: qsTr("Newest"), value: page.diskRead && page.latest > 0 ? "#" + page.latest : "—" },
+            { label: qsTr("Destinations"), value: page.bkProbed ? String(page.bkTargets.length) : "—" },
+            { label: qsTr("Plugged in"), value: page.bkProbed ? String(page._driveReady) : "—",
+              level: page.bkTargets.length > 0 && page._driveReady === 0 ? 1 : 0 }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Restore points")
         tone: page.tone
@@ -1135,11 +1159,12 @@ SetPage {
         visible: page.bkPresent
         note: qsTr("A second drive, a network folder, or a USB stick named by its filesystem label. A stick can be read back on any machine, including a fresh install.")
 
-        SetRow {
+        SetEmpty {
+            Layout.fillWidth: true
             visible: page.bkTargets.length === 0
-            glyph: "\uf0a0"
+            icon: "disk"
             title: qsTr("No backup drive chosen yet")
-            sub: qsTr("Plug in a USB drive or second disk, then pick it below.")
+            text: qsTr("Plug in a USB drive or second disk, then pick it below.")
         }
 
         Repeater {
@@ -1223,37 +1248,12 @@ SetPage {
             sub: page.bkNewIsLabel ? qsTr("Filled in when you pick a drive; type it if it is not listed")
                                    : qsTr("A folder that is already mounted, e.g. /run/media/you/Backup")
 
-            Pane {
-                width: 240
-                height: 28
-                elevation: 1
-                radius: Theme.r1
-                fill: Theme.soften(Theme.void_, 0.50)
-                focusLevel: bkWhereField.activeFocus ? 1.0 : 0.0
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.r1
-                    color: "transparent"
-                    border.width: 1
-                    border.color: bkWhereField.activeFocus ? Theme.paintLayers.glacier[0]
-                                                           : Theme.soften(Theme.text, 0.14)
-                }
-
-                TextInput {
-                    id: bkWhereField
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.s4
-                    anchors.rightMargin: Theme.s4
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    selectByMouse: true
-                    clip: true
-                    text: page.bkNewWhere
-                    onTextChanged: page.bkNewWhere = text
-                }
+            SetField {
+                id: bkWhereField
+                Layout.fillWidth: false
+                Layout.preferredWidth: 240
+                text: page.bkNewWhere
+                onTextChanged: page.bkNewWhere = text
             }
         }
 
@@ -1261,37 +1261,12 @@ SetPage {
             title: qsTr("Name")
             sub: qsTr("A short name you will recognise, like Blue stick")
 
-            Pane {
-                width: 240
-                height: 28
-                elevation: 1
-                radius: Theme.r1
-                fill: Theme.soften(Theme.void_, 0.50)
-                focusLevel: bkNameField.activeFocus ? 1.0 : 0.0
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.r1
-                    color: "transparent"
-                    border.width: 1
-                    border.color: bkNameField.activeFocus ? Theme.paintLayers.glacier[0]
-                                                          : Theme.soften(Theme.text, 0.14)
-                }
-
-                TextInput {
-                    id: bkNameField
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.s4
-                    anchors.rightMargin: Theme.s4
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    selectByMouse: true
-                    clip: true
-                    text: page.bkNewName
-                    onTextChanged: page.bkNewName = text
-                }
+            SetField {
+                id: bkNameField
+                Layout.fillWidth: false
+                Layout.preferredWidth: 240
+                text: page.bkNewName
+                onTextChanged: page.bkNewName = text
             }
         }
 

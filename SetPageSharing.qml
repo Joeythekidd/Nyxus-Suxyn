@@ -105,6 +105,17 @@ SetPage {
         }
     }
 
+    SetInstGeneric {
+        label: qsTr("Sharing")
+        status: page.servingActive ? qsTr("Serving") : (page.servingPossible ? qsTr("Off") : qsTr("Not set up"))
+        level: page.servingActive ? 0 : -1
+        readouts: [
+            { label: qsTr("Folders"), value: String(page.shares.length) },
+            { label: qsTr("Serving"), value: page.servingActive ? qsTr("On") : qsTr("Off"), level: page.servingActive ? 1 : 0 },
+            { label: qsTr("Available"), value: page.servingPossible ? qsTr("Yes") : qsTr("No") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Browse another computer")
         tone: page.tone

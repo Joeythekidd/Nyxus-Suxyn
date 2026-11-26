@@ -311,6 +311,19 @@ SetPage {
         }
     }
 
+    SetInstGeneric {
+        label: qsTr("Firewall")
+        status: page.fw === "on" ? qsTr("Protected") : qsTr("Off")
+        level: page.fw === "on" ? 0 : 2
+        live: page.backend !== "" ? page.backend : qsTr("system firewall")
+        readouts: [
+            { label: qsTr("State"), value: page.fw === "on" ? qsTr("On") : qsTr("Off"), level: page.fw === "on" ? 0 : 2 },
+            { label: qsTr("Zone"), value: page.zone !== "" ? page.zone : (page.defaultZone !== "" ? page.defaultZone : "—") },
+            { label: qsTr("Services"), value: page.listsRead ? String(page.services.length) : "—" },
+            { label: qsTr("Ports"), value: page.listsRead ? String(page.ports.length) : "—" }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Incoming")
         tone: page.tone
@@ -479,7 +492,8 @@ SetPage {
             available: page.firewalldLive
             unavailableReason: qsTr("Needs firewalld running")
 
-            NyxField {
+            SetField {
+                Layout.fillWidth: false
                 implicitWidth: 200
                 text: page.svcFilter
                 placeholder: qsTr("filter")
@@ -538,11 +552,11 @@ SetPage {
 
             RowLayout {
                 spacing: Theme.s3
-                NyxField {
-                    implicitWidth: 90
+                SetField {
+                    Layout.fillWidth: false
+                    implicitWidth: 92
                     text: page.portNum
                     placeholder: qsTr("port")
-                    numeric: true
                     onEdited: function (t) { page.portNum = t; }
                 }
                 SetChoice {
@@ -578,43 +592,6 @@ SetPage {
             attention: ruleWrite.running || ruleReload.running
             caption: ruleWrite.running ? qsTr("Waiting for the password prompt…")
                      : (ruleReload.running ? qsTr("Reloading the firewall…") : page.ruleNote)
-        }
-    }
-
-    // A plain framed one-line field. Theme tokens only.
-    component NyxField: Rectangle {
-        id: fld
-        property alias text: inp.text
-        property string placeholder: ""
-        property bool numeric: false
-        signal edited(string t)
-        implicitWidth: 200
-        implicitHeight: 30
-        radius: Theme.r1
-        color: Theme.surface
-        border.width: 1
-        border.color: inp.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
-        TextInput {
-            id: inp
-            anchors.fill: parent
-            anchors.leftMargin: Theme.s4
-            anchors.rightMargin: Theme.s4
-            verticalAlignment: TextInput.AlignVCenter
-            clip: true
-            color: Theme.text
-            font.family: fld.numeric ? Theme.fNum : Theme.fUi
-            font.pixelSize: Theme.tLabel
-            selectByMouse: true
-            onTextEdited: fld.edited(text)
-        }
-        Text {
-            anchors.fill: inp
-            verticalAlignment: Text.AlignVCenter
-            visible: inp.text === "" && !inp.activeFocus
-            text: fld.placeholder
-            color: Theme.textDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tLabel
         }
     }
 }

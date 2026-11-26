@@ -148,6 +148,7 @@ SetPage {
                     p = isFinite(p) ? Math.max(0, Math.min(7, p)) : 6;
                     out.push({
                         t: page.stamp(d.__REALTIME_TIMESTAMP),
+                        us: Number(d.__REALTIME_TIMESTAMP) || 0,
                         p: isFinite(p) ? p : 6,
                         ident: String(d.SYSLOG_IDENTIFIER || d._COMM
                                       || d._SYSTEMD_USER_UNIT || d._SYSTEMD_UNIT || "kernel"),
@@ -230,6 +231,50 @@ SetPage {
         return out.join("\n") + "\n";
     }
 
+    readonly property int warnCount: {
+        var n = 0;
+        for (var i = 0; i < page.rows.length; ++i)
+            if (page.rows[i].p === 4) n++;
+        return n;
+    }
+    // Lines per bucket across the time the loaded lines span (oldest first).
+    readonly property var rateSpark: {
+        var r = page.rows;
+        if (r.length < 4)
+            return [];
+        var lo = Infinity, hi = 0;
+        for (var i = 0; i < r.length; ++i) {
+            if (r[i].us <= 0) continue;
+            lo = Math.min(lo, r[i].us);
+            hi = Math.max(hi, r[i].us);
+        }
+        if (!isFinite(lo) || hi <= lo)
+            return [];
+        var bins = [];
+        for (var b = 0; b < 20; ++b) bins.push(0);
+        for (var j = 0; j < r.length; ++j) {
+            if (r[j].us <= 0) continue;
+            var k = Math.min(19, Math.floor((r[j].us - lo) / (hi - lo) * 20));
+            bins[k]++;
+        }
+        return bins;
+    }
+
+    SetInstGeneric {
+        label: qsTr("Journal")
+        status: !page.hasJournal ? qsTr("No journal") : (page.loaded ? qsTr("Read") : qsTr("Reading…"))
+        level: !page.hasJournal || !page.loaded ? -1 : (page.errorsSinceBoot > 0 ? 1 : 0)
+        live: page.thisBoot ? qsTr("this boot") : qsTr("everything")
+        readouts: [
+            { label: qsTr("Lines"), value: page.loaded ? String(page.shown.length) : "—" },
+            { label: qsTr("Warnings"), value: page.loaded ? String(page.warnCount) : "—",
+              level: page.warnCount > 0 ? 1 : 0 },
+            { label: qsTr("Errors"), value: page.errorsSinceBoot < 0 ? "—" : String(page.errorsSinceBoot),
+              level: page.errorsSinceBoot > 0 ? 2 : 0 }
+        ]
+        spark: page.rateSpark
+    }
+
     // ══ SUMMARY & FILTERS ══════════════════════════════════════════════
     SetCard {
         heading: qsTr("Journal")
@@ -309,37 +354,11 @@ SetPage {
             RowLayout {
                 spacing: Theme.s3
 
-                Pane {
-                    implicitWidth: 200
-                    implicitHeight: 28
-                    elevation: 1
-                    radius: Theme.r1
-                    fill: Theme.soften(Theme.void_, 0.50)
-                    focusLevel: textField.activeFocus ? 1.0 : 0.0
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.r1
-                        color: "transparent"
-                        border.width: 1
-                        border.color: textField.activeFocus
-                                      ? Theme.paintLayers.glacier[0]
-                                      : Theme.soften(Theme.text, 0.14)
-                    }
-
-                    TextInput {
-                        id: textField
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.s4
-                        anchors.rightMargin: Theme.s4
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: Theme.text
-                        font.family: Theme.fNum
-                        font.pixelSize: Theme.tLabel
-                        selectByMouse: true
-                        clip: true
-                        onTextEdited: page.query = text
-                    }
+                SetField {
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: 200
+                    placeholder: qsTr("Filter…")
+                    onEdited: function (t) { page.query = t; }
                 }
             }
         }
@@ -379,17 +398,20 @@ SetPage {
         heading: qsTr("Lines")
         tone: page.tone
 
-        SetRow {
+        SetBanner {
+            Layout.fillWidth: true
             visible: page.readError !== ""
-            title: qsTr("Note")
-            sub: page.readError
+            kind: "warn"
+            text: page.readError
         }
 
-        SetRow {
+        SetEmpty {
+            Layout.fillWidth: true
             visible: page.loaded && page.shown.length === 0
+            icon: "check"
             title: qsTr("Nothing matches")
-            sub: page.level === "all" ? qsTr("Try another unit or filter.")
-                                      : qsTr("Nothing at this priority — a quiet log is a good sign.")
+            text: page.level === "all" ? qsTr("Try another unit or filter.")
+                                       : qsTr("Nothing at this priority — a quiet log is a good sign.")
         }
 
         ColumnLayout {

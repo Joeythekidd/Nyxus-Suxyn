@@ -439,6 +439,35 @@ SetPage {
     readonly property int batHealth: page.batDesign > 0 && page.batFull > 0
         ? Math.round(100 * page.batFull / page.batDesign) : -1
 
+    function _profLabel(v) {
+        for (var i = 0; i < page.profiles.length; ++i)
+            if (page.profiles[i].value === v)
+                return page.profiles[i].label;
+        return v === "" ? "—" : v;
+    }
+    readonly property real instDraw: (Sys.hasBattery && Sys.battery && isFinite(Number(Sys.battery.changeRate)))
+        ? Math.abs(Number(Sys.battery.changeRate)) : -1
+
+    SetInstGeneric {
+        label: qsTr("Battery")
+        status: !Sys.hasBattery ? qsTr("AC power")
+                : (Sys.batteryChargingNow ? qsTr("Charging") : Sys.batteryFull ? qsTr("Full")
+                   : Sys.batteryCharging ? qsTr("Plugged in") : qsTr("On battery"))
+        level: !Sys.hasBattery ? -1 : (!Sys.batteryCharging && Sys.batteryPercent <= 15 ? 2
+                : (!Sys.batteryCharging && Sys.batteryPercent <= 30 ? 1 : 0))
+        live: page.batModel
+        ringFrac: Sys.hasBattery ? Sys.batteryPercent / 100 : -1
+        ringHot: Sys.hasBattery && !Sys.batteryCharging && Sys.batteryPercent <= 15
+        ringValue: Sys.hasBattery ? String(Sys.batteryPercent) : ""
+        ringUnit: Sys.hasBattery ? (Sys.batteryStatusWord !== "" ? Sys.batteryStatusWord : "%") : ""
+        readouts: [
+            { label: qsTr("Draw"), value: page.instDraw >= 0 ? page.instDraw.toFixed(1) : "—", unit: page.instDraw >= 0 ? "W" : "" },
+            { label: qsTr("Profile"), value: page._profLabel(page.profile) },
+            { label: qsTr("Health"), value: page.batHealth >= 0 ? String(page.batHealth) : "—", unit: page.batHealth >= 0 ? "%" : "" },
+            { label: qsTr("Cycles"), value: page.batCycles >= 0 ? String(page.batCycles) : "—" }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Power profile")
         tone: page.tone

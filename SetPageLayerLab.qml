@@ -80,6 +80,18 @@ SetPage {
             SettingsStore.setValue("swirl_mode", "paint");
     }
 
+    SetInstGeneric {
+        label: qsTr("Ladder")
+        status: qsTr("Wearing %1").arg(page.wearing.charAt(0).toUpperCase() + page.wearing.slice(1))
+        level: 0
+        live: qsTr("7-stop paint ladder")
+        readouts: [
+            { label: qsTr("Dye"), value: page.wearing.charAt(0).toUpperCase() + page.wearing.slice(1) },
+            { label: qsTr("Stops"), value: String(Theme.paintRamp.length) },
+            { label: qsTr("Look"), value: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("On the bar now")
         tone: page.tone

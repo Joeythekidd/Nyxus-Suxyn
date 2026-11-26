@@ -122,12 +122,16 @@ Item {
             // the way Windows 11 / macOS head a settings group — it was a 9 px
             // tracked all-caps micro label that read as a caption, not as the
             // name of the group (owner: "look more normal ... professional").
+            // v2 section header (mockup .sec-h): mono caps 10/16, tracked, dim
             Text {
-                text: card.heading
-                color: Theme.text
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tHead
+                text: card.heading.toUpperCase()
+                color: FaceKit.instDim
+                font.family: FaceKit.fNum
+                font.pixelSize: Theme.instTLabel
                 font.weight: Font.DemiBold
+                font.letterSpacing: 1.6
+                Layout.preferredHeight: 16
+                verticalAlignment: Text.AlignVCenter
             }
 
             Rectangle {
@@ -139,7 +143,7 @@ Item {
                 color: card.noteOpen ? Theme.soften(Theme.accent, 0.22)
                                      : (moreTap.containsMouse ? Theme.soften(Theme.accent, 0.13)
                                                               : "transparent")
-                border.width: 1
+                border.width: Theme.hair
                 border.color: card.noteOpen || moreTap.containsMouse
                               ? Theme.soften(Theme.accent, 0.75)
                               : Theme.soften(card.iceHairline, 0.9)
@@ -220,10 +224,12 @@ Item {
                     // and would otherwise get a hairline over its top edge.
                     visible: index > 0 && row !== undefined
                              && row.visible && row.height > 0 && row.y > 0
-                    x: Theme.s6
-                    y: row !== undefined ? row.y : 0
-                    width: rowColumn.width - 2 * Theme.s6
-                    height: 1
+                    // v2: hairline from the text edge (64 when the row has an
+                    // icon tile) to 16 short of the right, exactly 1 device px
+                    x: Theme.s6 + (row !== undefined && row.glyph !== undefined && row.glyph !== "" ? 48 : 0)
+                    y: row !== undefined ? Theme.px(row.y) : 0
+                    width: rowColumn.width - x - Theme.s6
+                    height: Theme.hair
                     // ── TRK-3645 · STRUCTURE MUST NOT OUTSHOUT STATE ─────
                     // This is now the ONLY divider in a Settings card
                     // (SetRow.qml's full-bleed twin is gone — see its note).
@@ -241,7 +247,7 @@ Item {
                     // BELOW the 3:1 component floor so that a divider can
                     // never be mistaken for a state. `iceHairline` stays as
                     // the token; only the alpha comes down.
-                    color: Theme.soften(card.iceHairline, 0.55)
+                    color: FaceKit.instLineSoft
                 }
             }
         }

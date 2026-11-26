@@ -53,6 +53,18 @@ SetPage {
         }
     }
 
+    SetInstGeneric {
+        label: qsTr("Secure boot")
+        status: page.efi !== "1" ? qsTr("No UEFI") : (page.sb === "1" ? qsTr("Enforced") : (page.sb === "0" ? qsTr("Off") : qsTr("Unknown")))
+        level: page.sb === "1" ? 0 : (page.efi !== "1" || page.sb === "" ? -1 : 1)
+        live: qsTr("firmware report")
+        readouts: [
+            { label: qsTr("Firmware"), value: page.efi === "1" ? qsTr("UEFI") : qsTr("BIOS") },
+            { label: qsTr("State"), value: page.sb === "1" ? qsTr("On") : (page.sb === "0" ? qsTr("Off") : "—"), level: page.sb === "0" ? 1 : 0 },
+            { label: qsTr("TPM"), value: page.tpm === "1" ? qsTr("Yes") : qsTr("No") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Firmware")
         tone: page.tone

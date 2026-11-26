@@ -103,6 +103,20 @@ SetPage {
         }
     }
 
+    SetInstGeneric {
+        label: qsTr("Phone")
+        status: page.hasSelection ? (page.selectedDevice.paired ? qsTr("Linked") : qsTr("Selected"))
+                : (page.devices.length > 0 ? qsTr("Available") : qsTr("None seen"))
+        level: page.devices.length === 0 ? -1 : 0
+        live: page.hasSelection ? String(page.selectedDevice.name || page.selectedDevice.id) : ""
+        readouts: [
+            { label: qsTr("Devices"), value: String(page.devices.length) },
+            { label: qsTr("Paired"), value: String(page.devices.filter(function (d) { return d.paired; }).length) },
+            { label: qsTr("Reachable"), value: String(page.devices.filter(function (d) { return d.reachable; }).length) },
+            { label: qsTr("Daemon"), value: page.phoneTools.gdbus ? qsTr("D-Bus") : "—", level: page.phoneTools.gdbus ? 0 : 1 }
+        ]
+    }
+
     SetCard {
         heading: qsTr("KDE Connect")
         tone: page.tone

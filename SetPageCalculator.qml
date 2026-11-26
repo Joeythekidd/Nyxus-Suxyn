@@ -9,6 +9,19 @@ SetPage {
     title: qsTr("Calculator")
     blurb: qsTr("Precision, angle, grouping, and the tape.")
 
+    SetInstGeneric {
+        label: qsTr("Calculator")
+        status: SettingsStore.value("app_calc_angle", "Degrees")
+        level: 0
+        live: qsTr("settings")
+        readouts: [
+            { label: qsTr("Angle"), value: String(SettingsStore.value("app_calc_angle", "Degrees")) },
+            { label: qsTr("Digits"), value: String(SettingsStore.value("app_calc_precision", 10)) },
+            { label: qsTr("Grouping"), value: SettingsStore.value("app_calc_thousands", true) ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Copy on ="), value: SettingsStore.value("app_calc_copy_on_equals", false) ? qsTr("On") : qsTr("Off") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Numbers")
         tone: page.tone

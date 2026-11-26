@@ -82,6 +82,17 @@ SetPage {
 
     Component.onCompleted: layoutList.running = true
 
+    SetInstGeneric {
+        label: qsTr("Layout")
+        status: qsTr("Active")
+        live: SettingsStore.stringValue("kb_layout", "us")
+        readouts: [
+            { label: qsTr("Delay"), value: String(SettingsStore.numberValue("kb_repeat_delay", 600)), unit: "ms" },
+            { label: qsTr("Rate"), value: String(SettingsStore.numberValue("kb_repeat_rate", 25)), unit: "/s" },
+            { label: qsTr("Layouts"), value: String(SettingsStore.stringValue("kb_layout", "us").split(",").length) }
+        ]
+    }
+
     // ══ LAYOUT ═════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Layout")
@@ -177,7 +188,7 @@ SetPage {
                     anchors.fill: parent
                     radius: Theme.r1
                     color: "transparent"
-                    border.width: 1
+                    border.width: Theme.hair
                     border.color: tester.activeFocus
                                   ? Theme.paintLayers.glacier[0]
                                   : Theme.soften(Theme.text, 0.14)

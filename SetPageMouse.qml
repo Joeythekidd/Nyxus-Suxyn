@@ -60,6 +60,18 @@ SetPage {
 
     Component.onCompleted: { devices.running = true; polling.running = true; }
 
+    SetInstGeneric {
+        label: qsTr("Pointer")
+        status: !page.probed ? qsTr("Reading") : (page.mice.length + page.touchpads.length > 0 ? qsTr("Live") : qsTr("No device"))
+        level: !page.probed || page.mice.length + page.touchpads.length === 0 ? -1 : 0
+        live: page.mice.length > 0 ? String(page.mice[0].name || "") : ""
+        readouts: [
+            { label: qsTr("Mice"), value: page.probed ? String(page.mice.length) : "—" },
+            { label: qsTr("Touchpads"), value: page.probed ? String(page.touchpads.length) : "—" },
+            { label: qsTr("Focus follows"), value: page.follow ? qsTr("On") : qsTr("Off") }
+        ]
+    }
+
     // ══ POINTER ════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Pointer")

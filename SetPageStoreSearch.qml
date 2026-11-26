@@ -90,6 +90,9 @@ SetPage {
         }
     }
 
+    readonly property int totalFound: page.res
+        ? page.res.catalog.length + (page.res.pacmanTotal || 0) + (page.res.flatpakTotal || 0) : 0
+
     function keyOf(app) { return (app.source || "pacman") + ":" + app.id; }
 
     function install(app) {
@@ -188,6 +191,19 @@ SetPage {
             busyText: qsTr("Installing…")
             onClicked: page.install(rr.app)
         }
+    }
+
+    SetInstGeneric {
+        label: qsTr("Search")
+        status: page.busyKey !== "" ? qsTr("Installing") : (page.searching ? qsTr("Searching") : (page.ranQuery !== "" && page.res ? qsTr("%1 found").arg(page.totalFound) : qsTr("Ready")))
+        level: page.txBad ? 1 : (page.searching || page.busyKey !== "" || page.ranQuery !== "" ? 0 : -1)
+        live: qsTr("pacman · flatpak")
+        readouts: [
+            { label: qsTr("Results"), value: page.ranQuery !== "" && page.res ? String(page.totalFound) : "—" },
+            { label: qsTr("Picks"), value: page.ranQuery !== "" && page.res ? String(page.res.catalog.length) : "—" },
+            { label: qsTr("AUR"), value: page.includeAur ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Flatpak"), value: page.includeFlatpak ? qsTr("On") : qsTr("Off") }
+        ]
     }
 
     // ══ SEARCH ═════════════════════════════════════════════════════════

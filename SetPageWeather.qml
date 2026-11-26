@@ -15,7 +15,7 @@ SetPage {
     property bool pendingUnits: false
     property bool failedUnits: false
 
-    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/weather-io.py"; }
+    function io() { return Quickshell.shellPath("weather-io.py"); }
 
     Component.onCompleted: show.running = true
 
@@ -44,6 +44,19 @@ SetPage {
                 page.failedUnits = true;
             show.running = true;
         }
+    }
+
+    SetInstGeneric {
+        label: qsTr("Weather")
+        status: page.failedUnits ? qsTr("Unreadable") : (page.pendingUnits ? qsTr("Updating") : qsTr("Ready"))
+        level: page.failedUnits ? 1 : 0
+        live: qsTr("weather.json")
+        readouts: [
+            { label: qsTr("Units"), value: page.units === "imperial" ? "°F" : "°C" },
+            { label: qsTr("Wind"), value: page.units === "imperial" ? "mph" : "km/h" },
+            { label: qsTr("Refresh"), value: String(SettingsStore.value("app_weather_refresh_mins", 60)), unit: "min" },
+            { label: qsTr("Live sky"), value: SettingsStore.value("app_weather_live_sky", true) ? qsTr("On") : qsTr("Off") }
+        ]
     }
 
     SetCard {

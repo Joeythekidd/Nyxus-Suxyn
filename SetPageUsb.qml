@@ -26,6 +26,18 @@ SetPage {
     // with both features off and has never had an event to react to.
     Component.onCompleted: UsbWatch.refresh()
 
+    SetInstGeneric {
+        label: qsTr("USB")
+        status: UsbWatch.scanned ? qsTr("%1 attached").arg(UsbWatch.devices.length) : qsTr("Reading")
+        level: UsbWatch.scanned && UsbWatch.devices.length > 0 ? 0 : -1
+        readouts: [
+            { label: qsTr("Devices"), value: UsbWatch.scanned ? String(UsbWatch.devices.length) : "—" },
+            { label: qsTr("Mounted"), value: UsbWatch.scanned ? String(UsbWatch.devices.filter(function (d) { return d.mount !== ""; }).length) : "—" },
+            { label: qsTr("Auto-open"), value: UsbWatch.automount ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Notify"), value: UsbWatch.notify ? qsTr("On") : qsTr("Off") }
+        ]
+    }
+
     // ══ WHAT IS PLUGGED IN ═════════════════════════════════════════════
     SetCard {
         heading: qsTr("Connected now")

@@ -203,48 +203,28 @@ SetPage {
         }
     }
 
-    // A text field on the build's own glass (same face as Keyboard's tester).
-    component Field: Pane {
-        id: fld
-        property alias text: input.text
-        property string hint: ""
-        implicitWidth: 180
-        implicitHeight: 28
-        elevation: 1
-        radius: Theme.r1
-        fill: Theme.soften(Theme.void_, 0.50)
-        focusLevel: input.activeFocus ? 1.0 : 0.0
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: "transparent"
-            border.width: 1
-            border.color: input.activeFocus ? Theme.paintLayers.glacier[0]
-                                            : Theme.soften(Theme.text, 0.14)
-        }
-        TextInput {
-            id: input
-            anchors.fill: parent
-            anchors.leftMargin: Theme.s4
-            anchors.rightMargin: Theme.s4
-            verticalAlignment: TextInput.AlignVCenter
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tLabel
-            selectByMouse: true
-            clip: true
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: input.text === "" && !input.activeFocus
-                text: fld.hint
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tLabel
-            }
-        }
+    // Live clock for the instrument (reads the same clock_24h / clock_seconds keys).
+    property double nowMs: Date.now()
+    Timer {
+        interval: 1000; repeat: true; running: true
+        onTriggered: page.nowMs = Date.now()
     }
+    readonly property real utcOffsetH: -new Date(page.nowMs).getTimezoneOffset() / 60
 
     // ══ SYSTEM TIME ════════════════════════════════════════════════════
+    SetInstGeneric {
+        label: qsTr("Clock")
+        status: !page.ntpProbed ? qsTr("Reading") : (page.ntpOn ? qsTr("Synced") : qsTr("Manual"))
+        level: !page.ntpProbed ? -1 : (page.ntpOn ? 0 : 1)
+        live: page.sysTz !== "" ? page.sysTz : qsTr("timedatectl")
+        readouts: [
+            { label: qsTr("Time"), value: Qt.formatTime(new Date(page.nowMs), page.h24 ? (page.secs ? "HH:mm:ss" : "HH:mm") : (page.secs ? "h:mm:ss AP" : "h:mm AP")) },
+            { label: qsTr("Zone"), value: page.sysTz !== "" ? page.sysTz.split("/").pop().replace(/_/g, " ") : "—" },
+            { label: qsTr("Offset"), value: (page.utcOffsetH >= 0 ? "+" : "−") + Math.abs(page.utcOffsetH), unit: "h" },
+            { label: qsTr("Format"), value: page.h24 ? qsTr("24 h") : qsTr("12 h") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Time zone and time")
         tone: page.tone
@@ -263,8 +243,10 @@ SetPage {
 
             Row {
                 spacing: Theme.s3
-                Field {
-                    hint: qsTr("Search")
+                SetField {
+                    Layout.fillWidth: false
+                    implicitWidth: 180
+                    placeholder: qsTr("Search")
                     text: page.tzFilter
                     onTextChanged: page.tzFilter = text
                     visible: !page.autoTz

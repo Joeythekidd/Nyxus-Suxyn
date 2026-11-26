@@ -48,6 +48,23 @@ SetPage {
         }
     }
 
+    readonly property string versionShort: {
+        var m = String(page.version).match(/(\d+\.\d+(?:\.\d+)?)/);
+        return m ? m[1] : "—";
+    }
+
+    SetInstGeneric {
+        label: qsTr("Hyprland")
+        status: page.version !== "" ? qsTr("Running") : qsTr("Not reporting")
+        level: page.version !== "" ? 0 : -1
+        live: page.lastNote
+        readouts: [
+            { label: qsTr("Version"), value: page.versionShort },
+            { label: qsTr("Blur"), value: page.frostOn ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Strength"), value: page.frostOn ? (page.frostStrength < 0.25 ? qsTr("Light") : page.frostStrength < 0.75 ? qsTr("Medium") : qsTr("Heavy")) : "—" }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Hyprland")
         tone: page.tone

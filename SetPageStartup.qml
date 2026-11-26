@@ -118,6 +118,14 @@ SetPage {
         }
     }
 
+    readonly property int enabledCount: {
+        var n = 0;
+        for (var i = 0; i < page.entries.length; ++i)
+            if (page.entries[i].enabled)
+                ++n;
+        return n;
+    }
+
     function setOn(file, on) {
         if (setProc.running)
             return;
@@ -142,6 +150,19 @@ SetPage {
         if (name.charAt(0) === "/")
             return "file://" + name;
         return Quickshell.iconPath(name, true);
+    }
+
+    SetInstGeneric {
+        label: qsTr("Startup")
+        status: !page.probed ? qsTr("Reading") : (page.failed ? qsTr("Unreadable") : (page.dex ? qsTr("%1 autostart").arg(page.enabledCount) : qsTr("dex missing")))
+        level: !page.probed ? -1 : ((page.failed || !page.dex) ? 1 : 0)
+        live: qsTr("XDG autostart")
+        readouts: [
+            { label: qsTr("Autostart"), value: page.probed && !page.failed ? String(page.entries.length) : "—" },
+            { label: qsTr("On"), value: page.probed && !page.failed ? String(page.enabledCount) : "—" },
+            { label: qsTr("Desktop"), value: page.probed && !page.failed ? String(page.hypr.length) : "—" },
+            { label: qsTr("dex"), value: page.probed ? (page.dex ? qsTr("Active") : qsTr("Missing")) : "—", level: page.probed && !page.dex ? 1 : 0 }
+        ]
     }
 
     SetCard {

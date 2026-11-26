@@ -9,6 +9,19 @@ SetPage {
     title: qsTr("Monitor")
     blurb: qsTr("How System Monitor samples this machine.")
 
+    SetInstGeneric {
+        label: qsTr("Sampling")
+        status: qsTr("Every %1 s").arg(SettingsStore.value("app_mon_refresh_secs", 2))
+        level: 0
+        live: qsTr("System Monitor")
+        readouts: [
+            { label: qsTr("Refresh"), value: String(SettingsStore.value("app_mon_refresh_secs", 2)), unit: "s" },
+            { label: qsTr("History"), value: String(SettingsStore.value("app_mon_graph_span", 60)), unit: "s" },
+            { label: qsTr("Per core"), value: SettingsStore.value("app_mon_per_core", true) ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Network"), value: String(SettingsStore.value("app_mon_net_unit", "byte/s")) }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Sampling")
         tone: page.tone

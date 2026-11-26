@@ -105,6 +105,18 @@ SetPage {
         TapHandler { onTapped: SettingsStore.setValue("widget_style", tile.styleKey) }
     }
 
+    SetInstGeneric {
+        label: qsTr("Desktop")
+        status: page.master ? qsTr("On") : qsTr("Off")
+        level: page.master ? 0 : -1
+        live: page.styleNames[page.styleNow] || page.styleNow
+        readouts: [
+            { label: qsTr("Style"), value: page.styleNames[page.styleNow] || page.styleNow },
+            { label: qsTr("Chips"), value: String(["widget_clock", "widget_vitals", "widget_sticky", "widget_calendar", "widget_weather", "widget_nowplaying"].filter(function (k) { return SettingsStore.boolValue(k, k !== "widget_nowplaying"); }).length), unit: "/ 6" },
+            { label: qsTr("Motion"), value: SettingsStore.boolValue("widget_motion", true) && !Prefs.reducedMotion ? qsTr("Live") : qsTr("Still") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Desktop widgets")
         tone: page.tone

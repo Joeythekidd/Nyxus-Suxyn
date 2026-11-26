@@ -13,6 +13,17 @@ SetPage {
     title: page.entry ? page.entry.title : qsTr("Settings")
     blurb: page.entry ? page.entry.blurb : ""
 
+    SetInstGeneric {
+        label: qsTr("Pending")
+        status: qsTr("Not available")
+        level: -1
+        live: qsTr("no page for this entry")
+        readouts: [
+            { label: qsTr("Page"), value: page.entry ? String(page.entry.title) : "—" },
+            { label: qsTr("State"), value: qsTr("Missing") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Not in this Settings")
         tone: page.tone

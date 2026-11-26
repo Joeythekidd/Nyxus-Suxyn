@@ -116,6 +116,34 @@ SetPage {
         }
     }
 
+    // Instrument figures, all read from the probe above.
+    readonly property var allRoles: page.everyday.concat(page.media, page.documents)
+    readonly property int rolesSet: {
+        var n = 0;
+        for (var i = 0; i < page.allRoles.length; ++i)
+            if (page.allRoles[i].current && page.allRoles[i].current !== "")
+                ++n;
+        return n;
+    }
+    readonly property int rolesPartial: {
+        var n = 0;
+        for (var i = 0; i < page.allRoles.length; ++i) {
+            var r = page.allRoles[i];
+            if (r.current && r.current !== "" && r.total > 1 && r.covered < r.total)
+                ++n;
+        }
+        return n;
+    }
+    function roleName(id) {
+        for (var i = 0; i < page.allRoles.length; ++i) {
+            var r = page.allRoles[i];
+            if (r.id === id)
+                return !r.current || r.current === "" ? "\u2014"
+                    : (r.currentLabel && r.currentLabel !== "" ? String(r.currentLabel) : String(r.current).replace(".desktop", ""));
+        }
+        return "\u2014";
+    }
+
     function setDefault(roleId, desktop) {
         if (setter.running || !desktop || !roleId)
             return;
@@ -134,6 +162,19 @@ SetPage {
         if (r.total > 1)
             return qsTr("Opens with %1 · %2 of %3 types it supports").arg(name).arg(r.covered).arg(r.total);
         return qsTr("Opens with %1").arg(name);
+    }
+
+    SetInstGeneric {
+        label: qsTr("Defaults")
+        status: !page.probed ? qsTr("Reading") : (page.lastFailed ? qsTr("Check") : (page.rolesPartial > 0 ? qsTr("%1 partial").arg(page.rolesPartial) : qsTr("Set")))
+        level: !page.probed ? -1 : (page.lastFailed ? 1 : (page.rolesPartial > 0 ? 1 : 0))
+        live: qsTr("xdg-mime")
+        readouts: [
+            { label: qsTr("Roles"), value: page.probed ? String(page.allRoles.length) : "—" },
+            { label: qsTr("Set"), value: page.probed ? String(page.rolesSet) : "—", level: page.probed && page.rolesSet < page.allRoles.length ? 1 : 0 },
+            { label: qsTr("Browser"), value: page.roleName("browser") },
+            { label: qsTr("Files"), value: page.roleName("files") }
+        ]
     }
 
     SetCard {

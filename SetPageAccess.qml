@@ -57,6 +57,9 @@ SetPage {
                                            ? colourVisionRaw : "off"
     readonly property real colourVisionSeverity: Math.max(0, Math.min(1, SettingsStore.numberValue("colour_vision_severity", 0.70)))
 
+    readonly property int activeAids: (page.reduced ? 1 : 0) + (page.contrast ? 1 : 0)
+        + (page.textScale > 1.001 ? 1 : 0) + (page.colourVision !== "off" ? 1 : 0)
+
     // ── what the probe found ─────────────────────────────────────────────
     property bool probed: false
     property string orcaBin: ""
@@ -299,6 +302,19 @@ SetPage {
     }
 
     // ── MOTION ───────────────────────────────────────────────────────────
+    SetInstGeneric {
+        label: qsTr("Aids")
+        status: page.activeAids > 0 ? qsTr("%1 active").arg(page.activeAids) : qsTr("None active")
+        level: page.activeAids > 0 ? 0 : -1
+        live: qsTr("settings")
+        readouts: [
+            { label: qsTr("Text scale"), value: String(Math.round(page.textScale * 100)), unit: "%" },
+            { label: qsTr("Motion"), value: page.reduced ? qsTr("Reduced") : qsTr("Full") },
+            { label: qsTr("Contrast"), value: page.contrast ? qsTr("High") : qsTr("Normal") },
+            { label: qsTr("Colour"), value: page.colourVision === "off" ? qsTr("Off") : page.colourVision.charAt(0).toUpperCase() + page.colourVision.slice(1) }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Motion")
         tone: page.tone

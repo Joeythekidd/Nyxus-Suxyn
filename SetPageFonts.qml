@@ -214,6 +214,18 @@ SetPage {
         }
     }
 
+    SetInstGeneric {
+        label: qsTr("Type")
+        status: page.family
+        live: page.mono
+        readouts: [
+            { label: qsTr("UI"), value: page.family, unit: String(page.size) },
+            { label: qsTr("Scale"), value: String(Math.round(page.textScale * 100)), unit: "%" },
+            { label: qsTr("Hinting"), value: page.hinting ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Subpixel"), value: page.rgba.toUpperCase() }
+        ]
+    }
+
     // ══ TYPEFACE ═══════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Typeface")

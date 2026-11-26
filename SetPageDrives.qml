@@ -219,6 +219,36 @@ SetPage {
     }
 
     // ══ STATUS ═════════════════════════════════════════════════════════
+    readonly property int mountedCount: {
+        var n = 0;
+        for (var i = 0; i < page.disks.length; ++i) {
+            var ps = page.disks[i].parts || [];
+            for (var j = 0; j < ps.length; ++j)
+                if (ps[j].mounted)
+                    ++n;
+        }
+        return n;
+    }
+    readonly property int removableCount: {
+        var n = 0;
+        for (var i = 0; i < page.disks.length; ++i)
+            if (page.disks[i].removable && !page.disks[i].system)
+                ++n;
+        return n;
+    }
+
+    SetInstGeneric {
+        label: qsTr("Drives")
+        status: !page.probed ? qsTr("Reading") : page.failed ? qsTr("Unreadable") : page.dryRun ? qsTr("Test mode") : qsTr("Live")
+        level: !page.probed ? -1 : page.failed ? 1 : 0
+        live: qsTr("udisks2")
+        readouts: [
+            { label: qsTr("Disks"), value: page.probed && !page.failed ? String(page.disks.length) : "—" },
+            { label: qsTr("Mounted"), value: page.probed && !page.failed ? String(page.mountedCount) : "—" },
+            { label: qsTr("Ejectable"), value: page.probed && !page.failed ? String(page.removableCount) : "—" }
+        ]
+    }
+
     SetCard {
         visible: page.dryRun || page.failed || page.note !== "" || !page.probed
         tone: page.tone
@@ -364,7 +394,7 @@ SetPage {
                     anchors.margins: Theme.s3
                     radius: Theme.r1
                     color: Theme.soften(Theme.paintLayers.magma[5], 0.06)
-                    border.width: 1
+                    border.width: Theme.hair
                     border.color: Theme.soften(Theme.paintLayers.magma[5], 0.55)
                 }
 

@@ -34,6 +34,20 @@ SetPage {
     // Output of the last dry run, one line per change, for the card below.
     property string dryRunText: ""
 
+    SetInstGeneric {
+        label: qsTr("Danger zone")
+        status: SettingsStore.parseError !== "" ? qsTr("Unreadable") : qsTr("Disarmed")
+        level: SettingsStore.parseError !== "" ? 2 : -1
+        live: SettingsStore.loaded ? qsTr("nothing staged") : qsTr("reading…")
+        readouts: [
+            { label: qsTr("Keys set"), value: SettingsStore.loaded ? String(page.keyCount) : "—" },
+            { label: qsTr("Schema"), value: SettingsStore.loaded ? "v" + SettingsStore.schemaVersion : "—",
+              level: SettingsStore.schemaVersion > SettingsStore.schemaCurrent ? 1 : 0 },
+            { label: qsTr("Backup"), value: SettingsStore.lastBackup === "" ? qsTr("None yet") : qsTr("Written") },
+            { label: qsTr("Reset pages"), value: String(SettingsIndex.resetPageCount) }
+        ]
+    }
+
     SetCard {
         heading: qsTr("The settings file")
         tone: page.tone

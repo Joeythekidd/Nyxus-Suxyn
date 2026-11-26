@@ -137,6 +137,19 @@ SetPage {
         SettingsStore.setValue(key, !SettingsStore.boolValue(key, fallback));
     }
 
+    SetInstGeneric {
+        label: qsTr("Inbox")
+        status: Sys.dnd ? qsTr("Quiet") : (page.quietNow ? qsTr("Quiet hours") : qsTr("Open"))
+        level: Sys.dnd || page.quietNow ? -1 : 0
+        live: Sys.dnd ? qsTr("Do not disturb is on") : (page.quietOn ? qsTr("Quiet hours ") + page.quietFrom + "–" + page.quietTo : "")
+        readouts: [
+            { label: qsTr("Waiting"), value: String(page.liveCount) },
+            { label: qsTr("Shown for"), value: String(page.toastSecs), unit: "s" },
+            { label: qsTr("Stack"), value: String(page.toastStack) },
+            { label: qsTr("Quiet hours"), value: page.quietOn ? page.quietFrom + "–" + page.quietTo : qsTr("Off") }
+        ]
+    }
+
     // ══ INTERRUPTIONS ══════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Interruptions")

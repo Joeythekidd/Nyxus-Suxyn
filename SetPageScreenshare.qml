@@ -80,6 +80,18 @@ SetPage {
         }
     }
 
+    SetInstGeneric {
+        label: qsTr("Portal")
+        status: !page.checked ? qsTr("Checking") : (page.ok ? qsTr("Ready") : qsTr("Missing"))
+        level: !page.checked ? -1 : (page.ok ? 0 : 1)
+        live: qsTr("xdg-desktop-portal")
+        readouts: [
+            { label: qsTr("Portal"), value: !page.checked ? "—" : (page.ok ? qsTr("Ready") : qsTr("Missing")), level: page.checked && !page.ok ? 1 : 0 },
+            { label: qsTr("Picker"), value: !page.checked ? "—" : (page.picker !== "" ? qsTr("Found") : qsTr("Not found")), level: page.checked && page.picker === "" ? 1 : 0 },
+            { label: qsTr("ScreenCast"), value: !page.checked ? "—" : (page.interfaces.indexOf("ScreenCast") >= 0 ? qsTr("Yes") : qsTr("No")), level: page.checked && page.interfaces.indexOf("ScreenCast") < 0 ? 1 : 0 }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Chooser")
         tone: page.tone

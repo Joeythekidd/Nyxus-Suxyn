@@ -391,45 +391,17 @@ SetPage {
         }
     }
 
-    // A text field on the build's own glass (same face as Keyboard's tester).
-    component Field: Pane {
-        id: fld
-        property alias text: input.text
-        property string hint: ""
-        implicitWidth: 160
-        implicitHeight: 28
-        elevation: 1
-        radius: Theme.r1
-        fill: Theme.soften(Theme.void_, 0.50)
-        focusLevel: input.activeFocus ? 1.0 : 0.0
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: "transparent"
-            border.width: 1
-            border.color: input.activeFocus ? Theme.paintLayers.glacier[0]
-                                            : Theme.soften(Theme.text, 0.14)
-        }
-        TextInput {
-            id: input
-            anchors.fill: parent
-            anchors.leftMargin: Theme.s4
-            anchors.rightMargin: Theme.s4
-            verticalAlignment: TextInput.AlignVCenter
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tLabel
-            selectByMouse: true
-            clip: true
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: input.text === "" && !input.activeFocus
-                text: fld.hint
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tLabel
-            }
-        }
+    SetInstGeneric {
+        label: qsTr("Region")
+        status: !page.localeProbed ? qsTr("Reading") : (page.localeDirty ? qsTr("Unsaved") : (page.curLang !== "" ? page.curLang.split(".")[0] : qsTr("Not set")))
+        level: !page.localeProbed ? -1 : (page.localeDirty ? 1 : 0)
+        live: page.curLang !== "" ? page.curLang : qsTr("localectl")
+        readouts: [
+            { label: qsTr("Locale"), value: page.curLang !== "" ? page.curLang.split(".")[0] : "—" },
+            { label: qsTr("Layouts"), value: String(page.kbList.length) },
+            { label: qsTr("Keymap"), value: page.activeKeymap !== "" ? String(page.activeKeymap) : "—" },
+            { label: qsTr("Generated"), value: page.localeProbed ? String(page.generated.length) : "—" }
+        ]
     }
 
     // ══ LANGUAGE AND FORMATS ═══════════════════════════════════════════
@@ -543,7 +515,7 @@ SetPage {
             unavailableReason: qsTr("/usr/share/i18n/SUPPORTED is missing, so there is nothing to choose from")
             Row {
                 spacing: Theme.s3
-                Field { hint: qsTr("Search"); text: page.addFilter; onTextChanged: page.addFilter = text }
+                SetField { Layout.fillWidth: false; implicitWidth: 160; placeholder: qsTr("Search"); text: page.addFilter; onTextChanged: page.addFilter = text }
                 SetChoice {
                     tone: page.tone
                     segmentLimit: 0
@@ -638,7 +610,7 @@ SetPage {
             unavailableReason: qsTr("The xkeyboard-config layout list (rules/base.lst) could not be read")
             Row {
                 spacing: Theme.s3
-                Field { hint: qsTr("Search"); text: page.layoutFilter; onTextChanged: page.layoutFilter = text }
+                SetField { Layout.fillWidth: false; implicitWidth: 160; placeholder: qsTr("Search"); text: page.layoutFilter; onTextChanged: page.layoutFilter = text }
                 SetChoice {
                     id: layoutChoice
                     tone: page.tone

@@ -368,6 +368,22 @@ SetPage {
         }
     }
 
+    SetInstGeneric {
+        label: qsTr("Posture")
+        status: page.posture.fw === undefined ? qsTr("Reading") : qsTr("%1 of %2").arg(page.ringStanding).arg(page.ringTotal)
+        level: page.posture.fw === undefined ? -1 : (page.ringStanding >= page.ringTotal - 1 ? 0 : (page.ringStanding >= Math.ceil(page.ringTotal / 2) ? 1 : 2))
+        live: qsTr("protections standing")
+        ringFrac: page.posture.fw === undefined ? -1 : page.ringStanding / Math.max(1, page.ringTotal)
+        ringValue: String(page.ringStanding)
+        ringUnit: qsTr("of %1").arg(page.ringTotal)
+        readouts: [
+            { label: qsTr("Firewall"), value: page.posture.fw === "on" ? qsTr("On") : (page.posture.fw === undefined ? "—" : qsTr("Off")), level: page.posture.fw === "off" ? 1 : 0 },
+            { label: qsTr("Disk"), value: page.posture.luks === undefined ? "—" : (Number(page.posture.luks) > 0 ? "LUKS" : qsTr("Plain")) },
+            { label: qsTr("Secure boot"), value: page.posture.sb === "1" ? qsTr("On") : (page.posture.sb === "0" ? qsTr("Off") : "—") },
+            { label: qsTr("TPM"), value: page.posture.tpm === undefined ? "—" : (page.posture.tpm === "1" ? qsTr("Yes") : qsTr("No")) }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Sign in & lock")
         tone: page.tone

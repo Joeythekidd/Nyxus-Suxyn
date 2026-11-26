@@ -430,6 +430,23 @@ SetPage {
         return page.rootBits[2] + " free on /";
     }
 
+    SetInstGeneric {
+        label: qsTr("Disk")
+        status: page.rootPct < 0 ? qsTr("Not readable") : page.rootPct >= 95 ? qsTr("Almost full") : page.rootPct >= 85 ? qsTr("Getting full") : qsTr("Healthy")
+        level: page.rootPct < 0 ? -1 : page.rootPct >= 95 ? 2 : page.rootPct >= 85 ? 1 : 0
+        live: qsTr("root filesystem")
+        ringFrac: page.rootPct >= 0 ? page.rootPct / 100 : -1
+        ringHot: page.rootPct >= 85
+        ringValue: page.rootPct >= 0 ? String(Math.round(page.rootPct)) : ""
+        ringUnit: page.rootPct >= 0 ? qsTr("% used") : ""
+        readouts: [
+            { label: qsTr("Size"), value: page.rootBits.length >= 4 ? String(page.rootBits[0]) : "—" },
+            { label: qsTr("Used"), value: page.rootBits.length >= 4 ? String(page.rootBits[1]) : "—" },
+            { label: qsTr("Free"), value: page.rootBits.length >= 4 ? String(page.rootBits[2]) : "—" },
+            { label: qsTr("Restore points"), value: page.rootSnapshots >= 0 ? String(page.rootSnapshots) : "—" }
+        ]
+    }
+
     SetCard {
         heading: qsTr("This system")
         tone: page.tone
@@ -590,23 +607,9 @@ SetPage {
     }
 
     // ══ WHAT IS USING SPACE ══════════════════════════════════════════════
-    component UsageBar: Item {
-        id: bar
-        property real frac: 0
+    component UsageBar: SetPips {
         implicitWidth: 180
-        implicitHeight: 6
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: Theme.lookSeam
-            opacity: 0.35
-        }
-        Rectangle {
-            width: Math.max(bar.frac > 0 ? 2 : 0, parent.width * Math.min(1, bar.frac))
-            height: parent.height
-            radius: height / 2
-            color: Theme.tealGlow
-        }
+        pipH: Theme.instPipHMini
     }
 
     SetCard {

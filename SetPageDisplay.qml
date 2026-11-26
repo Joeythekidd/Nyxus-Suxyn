@@ -661,6 +661,31 @@ SetPage {
         return out;
     }
 
+    // ── v2 instrument: the focused panel, live from `hyprctl monitors -j` ──
+    readonly property var instMon: {
+        var ms = page.monitors || [];
+        for (var i = 0; i < ms.length; ++i)
+            if (ms[i] && ms[i].focused)
+                return ms[i];
+        return ms.length > 0 ? ms[0] : null;
+    }
+
+    SetInstGeneric {
+        label: qsTr("Panel")
+        status: !page.probed ? qsTr("Probing") : (page.instMon ? qsTr("Live") : qsTr("No display"))
+        level: page.instMon ? 0 : -1
+        live: page.instMon ? String(page.instMon.name || "") + (page.instMon.description ? " · " + String(page.instMon.description) : "") : ""
+        readouts: page.instMon ? [
+            { label: qsTr("Resolution"), value: page.instMon.width + "×" + page.instMon.height },
+            { label: qsTr("Refresh"), value: Number(page.instMon.refreshRate).toFixed(0), unit: "Hz" },
+            { label: qsTr("Scale"), value: String(Number(page.instMon.scale).toFixed(2)).replace(/0+$/, "").replace(/\.$/, ""), unit: "×" },
+            { label: qsTr("Brightness"), value: page.hasBacklight ? String(SettingsStore.numberValue("display_brightness", 80)) : "—", unit: page.hasBacklight ? "%" : "" }
+        ] : [ { label: qsTr("Panel"), value: "—" } ]
+        pipFrac: page.hasBacklight ? Math.max(0, Math.min(1, SettingsStore.numberValue("display_brightness", 80) / 100)) : -1
+        pipLeft: page.hasBacklight ? qsTr("Brightness") : ""
+        pipRight: page.hasBacklight ? SettingsStore.numberValue("display_brightness", 80) + " %" : ""
+    }
+
     // ══ CONFIRMATION ═══════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Keep this display setting?")
@@ -1154,20 +1179,20 @@ SetPage {
                 anchors.fill: parent
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, 0.42)
-                border.width: 1
+                border.width: Theme.hair
                 border.color: Theme.lookSeam
             }
 
             Rectangle {
                 anchors.centerIn: parent
                 width: Math.max(1, parent.width - 2 * Theme.s6)
-                height: 1
+                height: Theme.hair
                 color: Theme.soften(Theme.lookSeam, 0.45)
             }
 
             Rectangle {
                 anchors.centerIn: parent
-                width: 1
+                width: Theme.hair
                 height: Math.max(1, parent.height - 2 * Theme.s6)
                 color: Theme.soften(Theme.lookSeam, 0.32)
             }
@@ -1188,7 +1213,7 @@ SetPage {
                     radius: Theme.r1
                     color: picked ? Theme.soften(Theme.tokenAccentGround, 0.62)
                                   : Theme.soften(Theme.void_, 0.58)
-                    border.width: picked ? 2 : 1
+                    border.width: picked ? 2 * Theme.hair : Theme.hair
                     border.color: picked ? Theme.tokenAccentInteractive
                                          : Theme.lookSeam
                     antialiasing: true

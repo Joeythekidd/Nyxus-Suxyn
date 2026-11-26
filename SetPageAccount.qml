@@ -451,52 +451,22 @@ SetPage {
         faceCopy.running = true;
     }
 
-    // A text field on the build's own glass, shared by every form on this
-    // page (same face as the machine-name field below).
-    component Field: Pane {
+    // A text field: the shared SetField, with this page's `hint` / `secret`
+    // names kept so every form below is unchanged.
+    component Field: SetField {
         id: fld
-        property alias text: input.text
         property bool secret: false
         property string hint: ""
+        Layout.fillWidth: false
         implicitWidth: 220
-        implicitHeight: 28
-        elevation: 1
-        radius: Theme.r1
-        fill: Theme.soften(Theme.void_, 0.50)
-        focusLevel: input.activeFocus ? 1.0 : 0.0
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: "transparent"
-            border.width: 1
-            border.color: input.activeFocus
-                          ? Theme.paintLayers.glacier[0]
-                          : Theme.soften(Theme.text, 0.14)
+        placeholder: fld.hint
+        Binding {
+            target: fld.inputItem; property: "echoMode"
+            value: fld.secret ? TextInput.Password : TextInput.Normal
         }
-
-        TextInput {
-            id: input
-            anchors.fill: parent
-            anchors.leftMargin: Theme.s4
-            anchors.rightMargin: Theme.s4
-            verticalAlignment: TextInput.AlignVCenter
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tLabel
-            selectByMouse: true
-            clip: true
-            echoMode: fld.secret ? TextInput.Password : TextInput.Normal
-            inputMethodHints: fld.secret ? (Qt.ImhHiddenText | Qt.ImhNoPredictiveText) : Qt.ImhNone
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: input.text === "" && !input.activeFocus
-                text: fld.hint
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tLabel
-            }
+        Binding {
+            target: fld.inputItem; property: "inputMethodHints"
+            value: fld.secret ? (Qt.ImhHiddenText | Qt.ImhNoPredictiveText) : Qt.ImhNone
         }
     }
 
@@ -627,6 +597,19 @@ SetPage {
         }
     }
 
+    SetInstGeneric {
+        label: qsTr("Signed in")
+        status: page.userName !== "" ? qsTr("Active") : qsTr("Reading")
+        level: page.userName !== "" ? 0 : -1
+        live: page.hostName !== "" ? page.hostName : qsTr("this session")
+        readouts: [
+            { label: qsTr("User"), value: page.userName !== "" ? page.userName : "—" },
+            { label: qsTr("Role"), value: page.userName === "" ? "—" : (page.isAdmin ? qsTr("Admin") : qsTr("Standard")) },
+            { label: qsTr("Groups"), value: page.groups !== "" ? String(page.groups.trim().split(/\s+/).length) : "—" },
+            { label: qsTr("Accounts"), value: page.usersProbed ? String(page.users.length) : "—" }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Signed in")
         tone: page.tone
@@ -672,7 +655,7 @@ SetPage {
                         anchors.fill: parent
                         radius: Theme.r1
                         color: "transparent"
-                        border.width: 1
+                        border.width: Theme.hair
                         border.color: thumbHov.hovered ? Theme.paintLayers.glacier[0]
                                                        : Theme.soften(Theme.text, 0.14)
                     }
@@ -726,38 +709,10 @@ SetPage {
             sub: qsTr("Letters, numbers, and hyphens — used on the network and by other machines")
             visible: page.isAdmin
 
-            Pane {
-                width: 220
-                height: 28
-                elevation: 1
-                radius: Theme.r1
-                fill: Theme.soften(Theme.void_, 0.50)
-                focusLevel: hostField.activeFocus ? 1.0 : 0.0
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.r1
-                    color: "transparent"
-                    border.width: 1
-                    border.color: hostField.activeFocus
-                                  ? Theme.paintLayers.glacier[0]
-                                  : Theme.soften(Theme.text, 0.14)
-                }
-
-                TextInput {
-                    id: hostField
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.s4
-                    anchors.rightMargin: Theme.s4
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    selectByMouse: true
-                    clip: true
-                    text: page.renameDraft
-                    onTextChanged: page.renameDraft = text
-                }
+            Field {
+                hint: qsTr("Machine name")
+                text: page.renameDraft
+                onTextChanged: page.renameDraft = text
             }
         }
 

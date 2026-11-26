@@ -9,6 +9,19 @@ SetPage {
     title: qsTr("Hardware")
     blurb: qsTr("How the Hardware window polls this machine.")
 
+    SetInstGeneric {
+        label: qsTr("Hardware")
+        status: qsTr("Every %1 s").arg(SettingsStore.value("app_hw_poll_secs", 2))
+        level: 0
+        live: qsTr("polling")
+        readouts: [
+            { label: qsTr("Poll"), value: String(SettingsStore.value("app_hw_poll_secs", 2)), unit: "s" },
+            { label: qsTr("Warn above"), value: String(SettingsStore.value("app_hw_warn_temp", 85)), unit: "°" },
+            { label: qsTr("Unit"), value: SettingsStore.value("app_hw_temp_unit", "Celsius") === "Fahrenheit" ? "°F" : "°C" },
+            { label: qsTr("Opens on"), value: String(SettingsStore.value("app_hw_default_tab", "Overview")) }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Monitoring")
         tone: page.tone

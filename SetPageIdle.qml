@@ -56,6 +56,25 @@ SetPage {
     property int lastLock: 600
     onLockSecsChanged: if (page.lockSecs > 0) page.lastLock = page.lockSecs;
 
+    function _dur(sec) {
+        if (sec <= 0) return "—";
+        return sec % 60 === 0 ? String(sec / 60) : (sec / 60).toFixed(1);
+    }
+
+    SetInstGeneric {
+        label: qsTr("Idle")
+        status: (page.saverOn || page.lockOn) ? qsTr("Armed") : qsTr("Awake")
+        level: (page.saverOn || page.lockOn) ? 0 : -1
+        live: (page.saverOn || page.lockOn) ? qsTr("timers run from the shell") : qsTr("both timers are off")
+        readouts: [
+            { label: qsTr("Screensaver"), value: page.saverOn ? page._dur(page.saverSecs) : qsTr("Off"), unit: page.saverOn ? "min" : "" },
+            { label: qsTr("Lock"), value: page.lockOn ? page._dur(page.lockSecs) : qsTr("Off"), unit: page.lockOn ? "min" : "" }
+        ]
+        pipFrac: page.lockOn ? Math.min(1, page.lockSecs / 3600) : (page.saverOn ? Math.min(1, page.saverSecs / 1800) : -1)
+        pipLeft: page.lockOn ? qsTr("Lock after") : qsTr("Screensaver after")
+        pipRight: page.lockOn ? page._dur(page.lockSecs) + " min" : page._dur(page.saverSecs) + " min"
+    }
+
     SetCard {
         heading: qsTr("Idle")
         tone: page.tone

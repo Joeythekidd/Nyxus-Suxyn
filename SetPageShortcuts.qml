@@ -329,6 +329,18 @@ SetPage {
         return map[k] || "";
     }
 
+    SetInstGeneric {
+        label: qsTr("Bindings")
+        status: !page.probed ? qsTr("Reading") : qsTr("%1 bound").arg(page.binds.length)
+        level: !page.probed ? -1 : (page.conflicts.length > 0 ? 1 : 0)
+        live: page.conflicts.length > 0 ? qsTr("%1 conflicts").arg(page.conflicts.length) : ""
+        readouts: [
+            { label: qsTr("Bound"), value: page.probed ? String(page.binds.length) : "—" },
+            { label: qsTr("Conflicts"), value: page.probed ? String(page.conflicts.length) : "—", level: page.conflicts.length > 0 ? 1 : 0 },
+            { label: qsTr("Custom"), value: page.probed ? String(page.userBinds.length) : "—" }
+        ]
+    }
+
     // ══ STATUS ═════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Where your shortcuts live")
@@ -446,7 +458,7 @@ SetPage {
                 anchors.margins: Theme.s3
                 radius: Theme.r1
                 color: Theme.soften(Theme.paintLayers.glacier[3], 0.10)
-                border.width: 1
+                border.width: Theme.hair
                 border.color: Theme.soften(Theme.tokenAccentInteractive, 0.45)
             }
 

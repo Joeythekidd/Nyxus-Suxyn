@@ -75,6 +75,9 @@ SetPage {
         if (level === "warn") return "WARN";
         return "FAIL";
     }
+    function pillLevel(level) {
+        return level === "ok" ? 0 : level === "warn" ? 1 : 2;
+    }
     function levelGlyph(level) {
         if (level === "ok")   return "";
         if (level === "warn") return "";
@@ -324,6 +327,25 @@ SetPage {
     }
 
     // ══ the page ═══════════════════════════════════════════════════════
+    readonly property int checkTotal: page.summary.ok + page.summary.warn + page.summary.fail
+
+    SetInstGeneric {
+        label: qsTr("Checks")
+        status: !page.doctorDone ? (page.doctorError !== "" ? qsTr("No answer") : qsTr("Reading"))
+                : page.summary.fail > 0 ? qsTr("Failing") : page.summary.warn > 0 ? qsTr("Warnings") : qsTr("All passing")
+        level: !page.doctorDone ? -1 : page.summary.fail > 0 ? 2 : page.summary.warn > 0 ? 1 : 0
+        live: page.doctorStamp !== "" ? qsTr("last run ") + page.doctorStamp : ""
+        ringFrac: page.doctorDone && page.checkTotal > 0 ? page.summary.ok / page.checkTotal : -1
+        ringHot: page.doctorDone && page.summary.fail > 0
+        ringValue: page.doctorDone ? String(page.summary.ok) : ""
+        ringUnit: page.doctorDone ? "/ " + page.checkTotal : ""
+        readouts: [
+            { label: qsTr("Passed"), value: page.doctorDone ? String(page.summary.ok) : "—" },
+            { label: qsTr("Warnings"), value: page.doctorDone ? String(page.summary.warn) : "—", level: page.doctorDone && page.summary.warn > 0 ? 1 : 0 },
+            { label: qsTr("Failed"), value: page.doctorDone ? String(page.summary.fail) : "—", level: page.doctorDone && page.summary.fail > 0 ? 2 : 0 }
+        ]
+    }
+
     SetCard {
         heading: qsTr("This machine, right now")
         tone: page.tone
@@ -363,35 +385,6 @@ SetPage {
             sub: qsTr("Disk, SMART, backup, updates age, RAM, NIC and thermal are OK or unavailable.")
         }
 
-        SetCard {
-            heading: qsTr("First-login hardware checklist")
-            tone: page.tone
-            // Release item 53, 2026-09-16: this is the same read-only pass
-            // nyxus-welcome fires once on first login. The Health page re-runs it
-            // on demand so the user can see whether audio, network, Bluetooth,
-            // displays and backup are actually working on this machine.
-            note: qsTr("The first login runs this once and stores the result. Refresh re-runs the same checks without changing hardware.")
-
-            SetRow {
-                visible: !page.hardwareDone
-                title: page.hardwareError !== "" ? page.hardwareError : qsTr("Reading hardware…")
-                sub: page.hardwareError !== "" ? qsTr("The hardware checklist command could not run.") : ""
-            }
-
-            Repeater {
-                model: page.hardwareChecks
-                delegate: SetRow {
-                    id: hw
-                    required property var modelData
-                    glyph: page.levelGlyph(hw.modelData.level)
-                    title: hw.modelData.name
-                    sub: hw.modelData.detail
-                         + (hw.modelData.level !== "ok" && hw.modelData.fix
-                            ? "\nfix: " + hw.modelData.fix : "")
-                    valueText: page.levelText(hw.modelData.level)
-                }
-            }
-        }
         SetRow {
             visible: !page.doctorDone
             title: qsTr("Waiting for the doctor…")
@@ -430,23 +423,9 @@ SetPage {
                      + (svc.modelData.fix ? "\n" + qsTr("Do this: ") + svc.modelData.fix : "")
                      + (svc.modelData.if_ignored ? "\n" + qsTr("If you wait: ") + svc.modelData.if_ignored : "")
 
-                Rectangle {
-                    implicitWidth: svcChip.implicitWidth + 2 * Theme.s4
-                    implicitHeight: 22
-                    radius: Theme.r1
-                    color: "transparent"
-                    border.width: 1
-                    border.color: Theme.soften(page.levelColor(svc.modelData.level), 0.85)
-                    Text {
-                        id: svcChip
-                        anchors.centerIn: parent
-                        text: page.levelText(svc.modelData.level)
-                        font.family: Theme.fNum
-                        font.pixelSize: Theme.tLabel
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: 1
-                        color: page.levelColor(svc.modelData.level)
-                    }
+                SetPill {
+                    text: page.levelText(svc.modelData.level)
+                    level: page.pillLevel(svc.modelData.level)
                 }
             }
         }
@@ -499,6 +478,36 @@ SetPage {
     }
 
     SetCard {
+        heading: qsTr("First-login hardware checklist")
+        tone: page.tone
+        // Release item 53, 2026-09-16: this is the same read-only pass
+        // nyxus-welcome fires once on first login. The Health page re-runs it
+        // on demand so the user can see whether audio, network, Bluetooth,
+        // displays and backup are actually working on this machine.
+        note: qsTr("The first login runs this once and stores the result. Refresh re-runs the same checks without changing hardware.")
+
+        SetRow {
+            visible: !page.hardwareDone
+            title: page.hardwareError !== "" ? page.hardwareError : qsTr("Reading hardware…")
+            sub: page.hardwareError !== "" ? qsTr("The hardware checklist command could not run.") : ""
+        }
+
+        Repeater {
+            model: page.hardwareChecks
+            delegate: SetRow {
+                id: hw
+                required property var modelData
+                glyph: page.levelGlyph(hw.modelData.level)
+                title: hw.modelData.name
+                sub: hw.modelData.detail
+                     + (hw.modelData.level !== "ok" && hw.modelData.fix
+                        ? "\nfix: " + hw.modelData.fix : "")
+                valueText: page.levelText(hw.modelData.level)
+            }
+        }
+    }
+
+    SetCard {
         heading: qsTr("Checks")
         tone: page.tone
 
@@ -521,24 +530,9 @@ SetPage {
                         ? "\nif you wait: " + chk.modelData.if_ignored : "")
 
                 // The level chip: hairline + text in the level's rung. No fill.
-                Rectangle {
-                    implicitWidth: chipText.implicitWidth + 2 * Theme.s4
-                    implicitHeight: 22
-                    radius: Theme.r1
-                    color: "transparent"
-                    border.width: 1
-                    border.color: Theme.soften(page.levelColor(chk.modelData.level), 0.85)
-
-                    Text {
-                        id: chipText
-                        anchors.centerIn: parent
-                        text: page.levelText(chk.modelData.level)
-                        font.family: Theme.fNum
-                        font.pixelSize: Theme.tLabel
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: 1
-                        color: page.levelColor(chk.modelData.level)
-                    }
+                SetPill {
+                    text: page.levelText(chk.modelData.level)
+                    level: page.pillLevel(chk.modelData.level)
                 }
             }
         }

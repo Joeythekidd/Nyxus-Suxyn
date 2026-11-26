@@ -9,6 +9,18 @@ SetPage {
     title: qsTr("Store")
     blurb: qsTr("Which sources the glass Store searches, and how actions run.")
 
+    SetInstGeneric {
+        label: qsTr("Sources")
+        status: SettingsStore.value("app_store_confirm_install", true) ? qsTr("Confirms actions") : qsTr("No confirm")
+        level: SettingsStore.value("app_store_confirm_install", true) ? 0 : 1
+        live: qsTr("pacman default")
+        readouts: [
+            { label: qsTr("AUR"), value: SettingsStore.value("app_store_include_aur", true) ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Flatpak"), value: SettingsStore.value("app_store_include_flatpak", true) ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Opens on"), value: String(SettingsStore.value("app_store_landing", "Featured")) }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Sources")
         tone: page.tone

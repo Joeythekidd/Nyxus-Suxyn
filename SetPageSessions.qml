@@ -116,6 +116,7 @@ SetPage {
             width: parent.width
             spacing: Theme.s3
             SetIceFace {
+                width: col.width
                 kicker: row.label
                 reading: page.isSaved(row.name) ? qsTr("SAVED") : qsTr("EMPTY")
                 caption: row.detail
@@ -139,6 +140,26 @@ SetPage {
                 }
             }
         }
+    }
+
+    readonly property int savedCount: {
+        var n = 0;
+        for (var i = 0; i < page.profiles.length; ++i)
+            if (page.profiles[i] && page.profiles[i].saved)
+                ++n;
+        return n;
+    }
+
+    SetInstGeneric {
+        label: qsTr("Saved")
+        status: layoutProc.running ? qsTr("Working") : (page.failed ? qsTr("Check") : qsTr("Ready"))
+        level: page.failed ? 1 : (layoutProc.running ? 0 : (page.savedCount > 0 ? 0 : -1))
+        live: qsTr("Hyprland IPC")
+        readouts: [
+            { label: qsTr("Saved"), value: String(page.savedCount), unit: qsTr("of 2") },
+            { label: qsTr("Work"), value: page.isSaved("work") ? qsTr("Saved") : qsTr("Empty") },
+            { label: qsTr("Gaming"), value: page.isSaved("gaming") ? qsTr("Saved") : qsTr("Empty") }
+        ]
     }
 
     SetCard {

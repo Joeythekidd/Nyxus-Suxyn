@@ -132,6 +132,19 @@ SetPage {
     }
 
     // ═════════════════════════════════════════════════════════════════════
+    SetInstGeneric {
+        label: qsTr("Rooms")
+        status: page.roomsOn ? qsTr("On") : qsTr("Off")
+        level: page.roomsOn ? 0 : -1
+        live: page.room !== "" ? qsTr("Viewing ") + page.room : ""
+        readouts: [
+            { label: qsTr("Rooms"), value: String(page.roomList.length) },
+            { label: qsTr("Grid"), value: Rooms.cols + "×" + Rooms.rows },
+            { label: qsTr("Map"), value: page.mapMode === "off" ? qsTr("Off") : page.mapMode === "pinned" ? qsTr("Pinned") : qsTr("Auto") },
+            { label: qsTr("Travel"), value: String(page.animMs), unit: "ms" }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Rooms")
         tone: page.tone

@@ -67,6 +67,32 @@ SetPage {
         return String(mode);
     }
 
+    readonly property real _hot: HardwareCaps.hottest
+    readonly property int _fanMax: {
+        var mx = 0;
+        for (var i = 0; i < HardwareCaps.fans.length; ++i)
+            mx = Math.max(mx, Number(HardwareCaps.fans[i].rpm) || 0);
+        return mx;
+    }
+
+    SetInstGeneric {
+        label: qsTr("Hardware")
+        status: !page.ready ? qsTr("Reading…") : (page._hot >= 85 ? qsTr("Hot") : page._hot >= 70 ? qsTr("Warm") : qsTr("Nominal"))
+        level: !page.ready ? -1 : (page._hot >= 85 ? 2 : page._hot >= 70 ? 1 : 0)
+        live: page.ready ? ((page.m.vendor || "") + " " + (page.m.product || "")).trim() : ""
+        readouts: [
+            { label: qsTr("Hottest"), value: page.ready && page._hot >= 0 ? String(Math.round(page._hot)) : "—",
+              unit: page.ready && page._hot >= 0 ? "°C" : "", level: page._hot >= 85 ? 2 : page._hot >= 70 ? 1 : 0 },
+            { label: qsTr("Sensors"), value: page.ready ? String(HardwareCaps.temps.length) : "—" },
+            { label: qsTr("Fan"), value: page.ready && page._fanMax > 0 ? String(page._fanMax) : "—",
+              unit: page.ready && page._fanMax > 0 ? "rpm" : "" },
+            { label: qsTr("CPU"), value: String(Sys.cpuPercent), unit: "%" }
+        ]
+        pipFrac: Math.max(0, Math.min(1, Sys.cpuPercent / 100))
+        pipLeft: qsTr("Load")
+        pipRight: Sys.cpuPercent + " %"
+    }
+
     // ══ WHAT THIS MACHINE IS ═══════════════════════════════════════════
     SetCard {
         heading: qsTr("This machine")

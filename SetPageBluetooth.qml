@@ -238,6 +238,19 @@ SetPage {
         page.reloadAudioCards();
     }
 
+    SetInstGeneric {
+        label: qsTr("Adapter")
+        status: !page.hasAdapter ? qsTr("No adapter") : (page.on ? qsTr("On") : qsTr("Off"))
+        level: !page.hasAdapter || !page.on ? -1 : 0
+        live: page.on && page.scanning ? qsTr("scanning") : ""
+        readouts: [
+            { label: qsTr("Paired"), value: page.on ? String(page.paired.length) : "—" },
+            { label: qsTr("Connected"), value: page.on ? String(page.devices.filter(function (d) { return d.connected; }).length) : "—" },
+            { label: qsTr("Visible"), value: page.on ? (page.adapter.discoverable === true ? qsTr("On") : qsTr("Off")) : "—" },
+            { label: qsTr("Nearby"), value: page.on ? String(page.nearby.length) : "—" }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Bluetooth")
         tone: page.tone

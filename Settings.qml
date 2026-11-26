@@ -75,7 +75,7 @@ FloatingWindow {
     implicitHeight: 800
     minimumSize: Qt.size(960, 600)
 
-    readonly property int sideW: 288
+    readonly property int sideW: Theme.instSideW
     readonly property int colMax: 880
     readonly property int gutter: Theme.s9
 
@@ -561,7 +561,7 @@ FloatingWindow {
                 radius: Theme.r3
                 color: "transparent"
                 antialiasing: true
-                border.width: 1
+                border.width: Theme.hair
                 border.color: Theme.soften(win.iceHairline, 0.45)
             }
         }
@@ -584,7 +584,7 @@ FloatingWindow {
                     anchors.margins: Theme.s3
                     radius: Theme.r2
                     color: Theme.soften(Theme.void_, 0.38)
-                    border.width: 1
+                    border.width: Theme.hair
                     border.color: Theme.soften(win.iceHairline, 0.22)
                 }
 
@@ -666,7 +666,7 @@ FloatingWindow {
                             anchors.fill: parent
                             radius: Theme.r1
                             color: "transparent"
-                            border.width: 1
+                            border.width: Theme.hair
                             border.color: search.activeFocus
                                           ? win.iceInteractive
                                           : Theme.soften(Theme.text, 0.14)
@@ -843,7 +843,7 @@ FloatingWindow {
                             Layout.alignment: Qt.AlignVCenter
                             radius: Theme.r1
                             color: "transparent"
-                            border.width: 1
+                            border.width: Theme.hair
                             border.color: backHov.hovered ? Theme.tokenAccentInteractive
                                                           : Theme.tokenAccentHairline
                             Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
@@ -901,13 +901,13 @@ FloatingWindow {
 
                         Rectangle {
                             Layout.preferredWidth: 30
-                            Layout.preferredHeight: 30
+                            Layout.preferredHeight: 32
                             Layout.alignment: Qt.AlignVCenter
                             radius: Theme.r1
                             color: win.drawer === "notify"
                                    ? Theme.soften(Theme.paintLayers.glacier[3], 0.50)
                                    : "transparent"
-                            border.width: 1
+                            border.width: Theme.hair
                             border.color: bellHov.hovered || win.drawer === "notify"
                                           ? Theme.tokenAccentInteractive
                                           : Theme.tokenAccentHairline
@@ -934,11 +934,11 @@ FloatingWindow {
 
                         Rectangle {
                             Layout.preferredWidth: 30
-                            Layout.preferredHeight: 30
+                            Layout.preferredHeight: 32
                             Layout.alignment: Qt.AlignVCenter
                             radius: Theme.r1
                             color: closeHov.hovered ? Theme.soften(win.magmaMark, 0.30) : "transparent"
-                            border.width: 1
+                            border.width: Theme.hair
                             border.color: closeHov.hovered ? win.magmaMark : Theme.tokenAccentHairline
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                             Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }

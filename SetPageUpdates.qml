@@ -38,6 +38,12 @@ SetPage {
     blurb: qsTr("What's waiting, installing it, and reloading the desktop.")
 
     property var pending: []
+    // feat/updates: nyxus-* packages from the signed [nyxus] channel are
+    // shown in their own card with a changelog; the list above them is Arch.
+    readonly property var archPending: page.pending.filter(function (e) { return String(e.name).indexOf("nyxus-") !== 0; })
+    property var nyx: ({ channel: false, nyxus: [], adopt: [], shell_mode: "" })
+    property bool nyxChecked: false
+    property string shellModeNote: ""
     property bool checked: false
     property string checkNote: ""
     property var firmware: []
@@ -82,7 +88,45 @@ SetPage {
         onExited: function (code) { if (code !== 0) console.warn("[Updates] auto-check toggle exited code " + code); }
     }
 
-    function check() { if (!checker.running) { page.checked = false; checker.running = true; } }
+    function check() {
+        if (!checker.running) { page.checked = false; checker.running = true; }
+        if (!nyxChecker.running) { page.nyxChecked = false; nyxChecker.running = true; }
+    }
+
+    // `nyxus-update --json` adds what --check cannot: whether the [nyxus]
+    // channel is on, each pending nyxus-* package's VERIFIED changelog (the
+    // CLI checks the release signature before it returns a line), which
+    // packages a first update will adopt, and which desktop copy runs.
+    Process {
+        id: nyxChecker
+        running: false
+        command: ["sh", "-c",
+            'PATH="${NYXUS_BIN_DIR:-/usr/local/bin}:$PATH"; '
+          + 'command -v nyxus-update >/dev/null 2>&1 && exec nyxus-update --json 2>/dev/null; '
+          + 'echo "{}"']
+        onExited: function (code) { if (code !== 0) console.warn("[Updates] nyxus check exited code " + code); }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var d = {};
+                try { d = JSON.parse(String(this.text)); } catch (e) { d = {}; }
+                page.nyx = {
+                    channel: !!d.channel,
+                    nyxus: d.nyxus || [],
+                    adopt: d.adopt || [],
+                    shell_mode: d.shell_mode || ""
+                };
+                page.nyxChecked = true;
+            }
+        }
+    }
+
+    Process {
+        id: shellModeProc
+        running: false
+        command: ["sh", "-c", 'PATH="${NYXUS_BIN_DIR:-/usr/local/bin}:$PATH"; exec nyxus-shell-mode use-system 2>&1']
+        stdout: StdioCollector { onStreamFinished: page.shellModeNote = String(this.text).trim() }
+        onExited: function (code) { page.check(); }
+    }
 
     Process {
         id: checker
@@ -223,6 +267,27 @@ SetPage {
         }
     }
 
+    readonly property int _pendingTotal: page.archPending.length + (page.nyxChecked ? page.nyx.nyxus.length : 0)
+
+    SetInstGeneric {
+        label: qsTr("System")
+        status: page.updating ? qsTr("Updating…")
+                : !page.checked ? qsTr("Checking…")
+                : page._pendingTotal === 0 ? qsTr("Up to date")
+                : qsTr("%1 pending").arg(page._pendingTotal)
+        level: page.updating || !page.checked ? -1 : (page._pendingTotal > 0 ? 1 : 0)
+        live: page.historyRead && page.history.length > 0
+              ? qsTr("last run %1").arg(page.stamp(page.history[0].when)) : ""
+        readouts: [
+            { label: qsTr("Pending"), value: page.checked ? String(page._pendingTotal) : "—",
+              level: page.checked && page._pendingTotal > 0 ? 1 : 0 },
+            { label: qsTr("Snapshot"), value: page.snapBefore ? qsTr("Before each") : qsTr("Off"),
+              level: page.snapBefore ? 0 : 1 },
+            { label: qsTr("Auto-check"), value: page.autoCheck ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Firmware"), value: String(page.firmware.length) }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Available updates")
         tone: page.tone
@@ -233,14 +298,14 @@ SetPage {
                  : "Checked against the mirrors without touching your package database")
 
         SetRow {
-            title: qsTr("Updates")
+            title: qsTr("System packages")
             sub: !page.checked ? qsTr("Looking at the mirrors")
-                 : (page.pending.length === 0 ? qsTr("Everything is up to date")
-                    : (page.pending.length === 1
+                 : (page.archPending.length === 0 ? qsTr("Everything is up to date")
+                    : (page.archPending.length === 1
                        ? qsTr("1 package can be updated")
-                       : qsTr("%1 packages can be updated").arg(page.pending.length)))
+                       : qsTr("%1 packages can be updated").arg(page.archPending.length)))
             valueText: !page.checked ? "…"
-                     : (page.pending.length === 0 ? "0" : String(page.pending.length))
+                     : (page.archPending.length === 0 ? "0" : String(page.archPending.length))
         }
 
         RowLayout {
@@ -264,14 +329,14 @@ SetPage {
                 tone: page.tone
                 danger: true
                 confirmText: qsTr("Install now — snapshot, then packages")
-                enabled: page.pending.length > 0 && !page.updating
+                enabled: (page.pending.length > 0 || page.nyx.adopt.length > 0) && !page.updating
                 busy: page.updating
                 onClicked: page.runUpdate()
             }
         }
 
         Repeater {
-            model: page.pending.slice(0, 40)
+            model: page.archPending.slice(0, 40)
             delegate: SetRow {
                 required property var modelData
                 title: modelData.name
@@ -281,10 +346,81 @@ SetPage {
         }
 
         SetRow {
-            visible: page.pending.length > 40
+            visible: page.archPending.length > 40
             title: qsTr("And more")
             sub: qsTr("The full list is in the log below once the update runs")
-            valueText: String(page.pending.length - 40)
+            valueText: String(page.archPending.length - 40)
+        }
+    }
+
+    // ══ Nyxus updates — the desktop, apps and tools themselves ══════════
+    // Same button, same transaction: `Install updates` runs one
+    // `pacman -Syu` that covers Arch and [nyxus] together, wrapped in the
+    // snapshot pair (and snap-pac's), so the way back is the same too.
+    SetCard {
+        heading: qsTr("Nyxus updates")
+        tone: page.tone
+        note: !page.nyx.channel
+              ? qsTr("This system has no Nyxus update channel yet. The desktop, apps and tools are updated by the next Nyxus release.")
+              : qsTr("The desktop, apps and tools, signed by Nyxus. Installed with the button above, in the same snapshot-protected update.")
+
+        SetRow {
+            title: qsTr("Nyxus packages")
+            sub: !page.nyx.channel ? qsTr("Channel not configured")
+                 : (!page.nyxChecked ? qsTr("Checking the Nyxus channel")
+                    : (page.nyx.nyxus.length === 0 && page.nyx.adopt.length === 0
+                       ? qsTr("Nyxus is up to date")
+                       : qsTr("%1 Nyxus update(s) waiting").arg(page.nyx.nyxus.length + page.nyx.adopt.length)))
+            valueText: !page.nyxChecked ? "…" : String(page.nyx.nyxus.length + page.nyx.adopt.length)
+        }
+
+        SetRow {
+            visible: page.nyx.adopt.length > 0
+            title: qsTr("First Nyxus update")
+            sub: qsTr("Takes over the files this install was set up with, so they can be updated from now on: %1").arg(page.nyx.adopt.join(", "))
+        }
+
+        Repeater {
+            model: page.nyx.nyxus
+            delegate: ColumnLayout {
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: 2
+                SetRow {
+                    Layout.fillWidth: true
+                    title: modelData.name
+                    sub: modelData.from + " → " + modelData.to
+                    valueText: modelData.to
+                }
+                Text {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.s6
+                    Layout.rightMargin: Theme.s4
+                    text: (modelData.changes && modelData.changes.length > 0)
+                          ? modelData.changes.slice(0, 8).map(function (c) { return "• " + c.replace(/^[0-9a-f]{7,} [0-9-]{10} /, ""); }).join("\n")
+                            + (modelData.changes.length > 8 ? "\n" + qsTr("…and %1 more").arg(modelData.changes.length - 8) : "")
+                          : qsTr("No verified changelog for this version")
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.tCaption
+                    wrapMode: Text.Wrap
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.nyx.shell_mode === "own"
+            title: qsTr("Your desktop copy")
+            sub: page.shellModeNote !== "" ? page.shellModeNote
+                 : qsTr("This account runs its own copy of the desktop (~/.config/quickshell), which Nyxus updates do not change. Switching keeps your copy, renamed.")
+
+            SetButton {
+                text: qsTr("Use the updated desktop")
+                glyph: ""
+                tone: page.tone
+                confirmText: qsTr("Switch at next login — your copy is kept")
+                enabled: !shellModeProc.running && page.shellModeNote === ""
+                onClicked: shellModeProc.running = true
+            }
         }
     }
 
@@ -693,7 +829,7 @@ SetPage {
             // Hardware page's own vocabulary), not chrome that must blend.
             radius: Theme.r2
             color: Theme.elevated
-            border.width: 1.2
+            border.width: Theme.hair
             border.color: Theme.lookSeam
 
             Rectangle {

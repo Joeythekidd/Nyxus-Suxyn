@@ -11,6 +11,16 @@ SetPage {
     title: qsTr("Taskbar")
     blurb: qsTr("The Line along the bottom of the screen.")
 
+    SetInstGeneric {
+        label: qsTr("Taskbar")
+        status: qsTr("Bottom")
+        live: SettingsStore.stringValue("launcher_style", "daily") === "classic" ? qsTr("Classic start") : qsTr("Daily start")
+        readouts: [
+            { label: qsTr("Start"), value: SettingsStore.stringValue("launcher_style", "daily") === "classic" ? qsTr("Classic") : qsTr("Daily") },
+            { label: qsTr("Extra pins"), value: String(Tasks.extraPins.length) }
+        ]
+    }
+
     SetCard {
         heading: qsTr("The Line")
         tone: page.tone
