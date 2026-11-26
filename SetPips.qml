@@ -1,30 +1,75 @@
 import QtQuick
 
-// SetPips — the read-only PIP BAR of the instrument language (redesign
-// 2026-11-22). 4px pips, 2px gaps; the lit share is `frac`; `hot` turns the
-// lit pips the warning colour. Pure drawing — no input.
+// SetPips — the read-only PIP BAR of the instrument language (v2,
+// 2026-11-25), painted at DEVICE pixels. Pip width/gap are whole device px
+// (3 / 2 at 1x, 4 / 3 at 1.25x); the bar is an EXACT whole number of pips
+// (no partial pip, no stretched gaps); the last lit pip is the peak colour.
+//   frac    lit share        hot    warning colour
+//   count   fixed number of pips (0 = as many as fit); pitch is then stretched
+//           to fill the width, e.g. 60 = minutes of the hour
+//   pipH    8 regular · 16 tall (Theme.instPipHTall) · 4 mini
+//   ticks   scale tick every 10 pips (tall variant)
+//   thumb   slider needle (2 device px, 1-hair void gaps, 1-hair caps)
 Item {
     id: pb
     property real frac: 0
     property bool hot: false
-    property color on: FaceKit.l5
-    property int pipH: 8
-    implicitHeight: pipH
+    property color on: FaceKit.instAcc
+    property int pipH: Theme.instPipH
+    property int count: 0
+    property bool ticks: false
+    property bool thumb: false
+    implicitHeight: pipH + (ticks ? 4 : 0) + (thumb ? 8 : 0)
     implicitWidth: 120
+    // actual painted width (a whole number of pips), in logical px
+    readonly property real barWidth: cv.width
 
-    readonly property int n: Math.max(4, Math.floor((width + 2) / 6))
-    readonly property int lit: Math.round(Math.max(0, Math.min(1, frac)) * n)
+    readonly property string _key: [frac, hot, on, width, pipH, count, ticks, thumb, Theme.dpr,
+                                    FaceKit.instPipOff, FaceKit.instLit, FaceKit.instWarn, FaceKit.instLine].join("|")
+    on_KeyChanged: cv.requestPaint()
+    PxSnap { id: snp }
 
-    Row {
-        spacing: 2
-        Repeater {
-            model: pb.n
-            delegate: Rectangle {
-                required property int index
-                width: Math.max(2, (pb.width - (pb.n - 1) * 2) / pb.n)
-                height: pb.pipH
-                color: index < pb.lit ? (pb.hot ? FaceKit.warn : pb.on)
-                                      : FaceKit.a(FaceKit.seam, 0.28)
+    Canvas {
+        id: cv
+        property real d: Theme.dpr
+        property int g: Math.max(1, Math.round(2 * d))
+        property int pw0: Math.max(2, Math.round(3 * d))
+        property int wdev: Math.round(pb.width * d)
+        property int n: pb.count > 0 ? pb.count : Math.max(1, Math.floor((wdev + g) / (pw0 + g)))
+        property int pw: pb.count > 0 ? Math.max(1, Math.max(2, Math.floor((wdev + g) / n)) - g) : pw0
+        property int span: n * (pw + g) - g
+        width: span / d
+        height: pb.height
+        canvasSize: Qt.size(Math.max(1, width), Math.max(1, pb.height))
+        renderTarget: Canvas.Image
+        antialiasing: false
+        transform: Translate { x: snp.dx; y: snp.dy }
+        onSpanChanged: requestPaint()
+        onPaint: {
+            var ctx = getContext("2d"); ctx.reset();
+            ctx.scale(1 / d, 1 / d);
+            var H = Math.round(pb.height * d), hw = Math.max(1, Math.round(d));
+            var th = pb.thumb ? Math.round(4 * d) : 0, tk = pb.ticks ? Math.round(4 * d) : 0;
+            var py = th, ph = H - th * 2 - tk;
+            var L = Math.round(n * Math.max(0, Math.min(1, pb.frac)));
+            var acc = pb.hot ? FaceKit.instWarn : pb.on, lit = pb.hot ? FaceKit.instWarn : FaceKit.instLit;
+            for (var i = 0; i < n; ++i) {
+                ctx.fillStyle = i < L ? (i === L - 1 ? lit : acc) : FaceKit.instPipOff;
+                ctx.fillRect(i * (pw + g), py, pw, ph);
+            }
+            if (pb.ticks) {
+                ctx.fillStyle = FaceKit.instLine;
+                for (var j = 0; j < n; j += 10)
+                    ctx.fillRect(j * (pw + g), H - tk + hw, hw, tk - hw);
+                ctx.fillRect(span - hw, H - tk + hw, hw, tk - hw);
+            }
+            if (pb.thumb) {
+                var x = Math.max(0, Math.min(span - 1, Math.round(L * (pw + g) - g / 2 - hw)));
+                var tw = Math.max(2, Math.round(2 * d));
+                ctx.fillStyle = Theme.void_; ctx.fillRect(x - hw, 0, tw + 2 * hw, H - tk);
+                ctx.fillStyle = FaceKit.instLit; ctx.fillRect(x, 0, tw, H - tk);
+                ctx.fillRect(x - hw, 0, tw + 2 * hw, Math.round(2 * d));
+                ctx.fillRect(x - hw, H - tk - Math.round(2 * d), tw + 2 * hw, Math.round(2 * d));
             }
         }
     }

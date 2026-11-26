@@ -480,27 +480,15 @@ SetPage {
 
                     Repeater {
                         model: page.modOrder
-                        delegate: Rectangle {
+                        delegate: SetButton {
                             id: chip
                             required property string modelData
                             readonly property bool on: page.edMods.indexOf(modelData) >= 0
-                            implicitWidth: chipText.implicitWidth + 2 * Theme.s4
-                            implicitHeight: 28
-                            radius: Theme.r1
-                            color: on ? Theme.soften(Theme.tokenAccentInteractive, 0.30) : "transparent"
-                            border.width: 1
-                            border.color: on ? Theme.soften(Theme.tokenAccentInteractive, 0.8)
-                                             : Theme.soften(Theme.text, 0.18)
-                            Text {
-                                id: chipText
-                                anchors.centerIn: parent
-                                text: chip.modelData.charAt(0) + chip.modelData.slice(1).toLowerCase()
-                                color: chip.on ? Theme.text : Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tLabel
-                            }
-                            TapHandler { onTapped: page.toggleMod(chip.modelData) }
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            small: true
+                            primary: chip.on
+                            ghost: !chip.on
+                            text: modelData.charAt(0) + modelData.slice(1).toLowerCase()
+                            onClicked: page.toggleMod(modelData)
                         }
                     }
                     Text {
@@ -518,27 +506,13 @@ SetPage {
                         onEdited: function (t) { page.edKey = t.trim(); }
                     }
                     // press-the-keys capture
-                    Rectangle {
+                    SetButton {
                         id: cap
-                        implicitWidth: capText.implicitWidth + 2 * Theme.s4
-                        implicitHeight: 28
-                        radius: Theme.r1
-                        color: page.capturing ? Theme.soften(Theme.paintLayers.glacier[0], 0.25) : "transparent"
-                        border.width: 1
-                        border.color: page.capturing ? Theme.paintLayers.glacier[0] : Theme.soften(Theme.text, 0.18)
+                        small: true
+                        text: page.capturing ? qsTr("Press the keys…") : qsTr("Record")
+                        primary: page.capturing
                         focus: page.capturing
-                        Text {
-                            id: capText
-                            anchors.centerIn: parent
-                            text: page.capturing ? qsTr("Press the keys…") : qsTr("Record")
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tLabel
-                        }
-                        TapHandler {
-                            onTapped: { page.capturing = true; cap.forceActiveFocus(); }
-                        }
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        onClicked: { page.capturing = true; cap.forceActiveFocus(); }
                         onActiveFocusChanged: if (!activeFocus) page.capturing = false
                         Keys.onPressed: function (ev) {
                             if (!page.capturing)

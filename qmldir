@@ -382,3 +382,16 @@ SetInstLook     1.0 SetInstLook.qml
 # widgets-merge 2026-11-22: themed faces sit inside the layered glass
 WidgetGlass 1.0 WidgetGlass.qml
 FaceGround  1.0 FaceGround.qml
+SetEtch         1.0 SetEtch.qml
+SetRing         1.0 SetRing.qml
+SetSpark        1.0 SetSpark.qml
+SetInstGeneric  1.0 SetInstGeneric.qml
+AppInst         1.0 AppInst.qml
+WidgetInst      1.0 WidgetInst.qml
+PxSnap          1.0 PxSnap.qml
+SetNum          1.0 SetNum.qml
+SetPill         1.0 SetPill.qml
+NyxIcon         1.0 NyxIcon.qml
+SetTooltip      1.0 SetTooltip.qml
+SetEmpty        1.0 SetEmpty.qml
+SetBanner       1.0 SetBanner.qml

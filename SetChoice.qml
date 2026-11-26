@@ -82,7 +82,7 @@ Item {
     }
 
     implicitWidth: segmented ? segRow.implicitWidth : Math.max(150, btn.implicitWidth)
-    implicitHeight: 28
+    implicitHeight: Theme.instBtnH
     activeFocusOnTab: true
     opacity: choice.enabled ? 1.0 : 0.4
     Keys.onSpacePressed: {
@@ -143,193 +143,152 @@ Item {
     // and the selected one is named by a filled ground plus one bright edge
     // — the same two-states-two-treatments rule SetIceFace uses one level up.
 
-    RowLayout {
+    // ── THE DETENT (instrument family, 2026-11-25) ──────────────────────
+    // Mono-caps options in one ruled strip; each option carries a small pip
+    // rule under its label and the chosen one is a lit thumb with glow. The
+    // old per-chip swirl/sheen skin is gone from this form; the menu form
+    // below is untouched. Keyboard: arrows step (see _step above), the ring
+    // is a 2 px bright edge on the strip.
+    // v2: strip 32 tall (24 small), cut 8 TL/BR, dark well; options are
+    // separated by 1-hair rules; the chosen thumb is INSET by a 2-hair dark
+    // ring, with a 3-hair white top highlight. Pips: 3 squares of 2 device px.
+    property bool small: false
+    Item {
         id: segRow
         visible: choice.segmented
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        // TRK-3645: 2 -> 4. With no frame around them the chips need enough
-        // void between them to read as separate objects rather than as one
-        // strip with seams; 4 is `Theme.s6`'s half-step and matches the
-        // switch's 3 px inset family closely enough not to introduce a fifth
-        // spacing value into the page.
-        spacing: 4
+        implicitWidth: segLay.implicitWidth
+        width: implicitWidth
+        height: choice.small ? Theme.instBtnHSm : Theme.instBtnH
 
-        Repeater {
-            model: choice.segmented ? choice._opts : []
-            delegate: Item {
-                id: seg
-                required property var modelData
-                readonly property bool on: modelData.value === choice.value
-                implicitWidth: segText.implicitWidth + 2 * Theme.s5
-                // TRK-3645: 22 -> 26. The dropdown form of this very control
-                // is already 26 (see `btn` below), and the switch is now 26.
-                // A segmented chip at 22 made the same control two different
-                // heights depending on how many options it happened to have.
-                implicitHeight: 26
+        SetEtch {
+            anchors.fill: parent
+            cut: choice.small ? Theme.instChamferSm : Theme.instChamfer
+            fill: Qt.rgba(0, 0, 0, 0.30)
+            edge: choice.activeFocus ? FaceKit.instLit : FaceKit.instLine
+            hi: "transparent"; lip: "transparent"
+        }
+        // 2-hair inner top shadow
+        Rectangle {
+            x: Theme.hair * 2; y: Theme.hair
+            width: parent.width - 4 * Theme.hair; height: Theme.hair * 2
+            color: Qt.rgba(0, 0, 0, 0.35)
+        }
+        // focus ring: 2 hair gap + 2 hair ring outside the cut
+        SetEtch {
+            visible: choice.activeFocus && choice.segmented
+            anchors.fill: parent
+            anchors.margins: -(Theme.instFocusGap + Theme.instFocusRing) * Theme.hair
+            cut: (choice.small ? Theme.instChamferSm : Theme.instChamfer) + 4 * Theme.hair
+            fill: "transparent"; edge: FaceKit.instFocus
+            edgeWidth: Theme.instFocusRing * Theme.hair
+            hi: "transparent"; lip: "transparent"; snap: false
+        }
 
-                // ── TRK-3685 · THE SEGMENT WAS THE ONE CHIP WITH NO SKIN ────
-                // Everything else in the settings kit is built the same way and
-                // has been since TRK-3023/3029/3060: a body, a 1 px glacier[4]
-                // SEAM, a 5 px peak sheen along the top and a 3 px glacier[0]
-                // lip under it. `btn` — the DROPDOWN FORM OF THIS VERY CONTROL,
-                // 200 lines below in this same file — does exactly that.
-                //
-                // The segment had none of it. No seam, no sheen, no lip: a bare
-                // transparent rectangle whose only contour was StateEdge's idle
-                // seam. Photographed beside the other five on
-                // `docs/proof/controls-0901/before.png` it is the chip made of
-                // different stuff, and the icon set that landed the same day
-                // (`docs/proof/icons-0901/suite-128.png`) says the same thing at
-                // tile scale: ground, rim, a lit band across the top, a glacier
-                // mark. That band is what these controls have been calling a
-                // sheen; the icons made it the identity cue.
-                //
-                // This is the "one surface is right and the rest are wrong"
-                // method applied INSIDE ONE FILE. Nothing is invented here —
-                // every number is lifted from `btn` below, scaled to 26 px by
-                // the same expressions.
-                //
-                // ⚠ AND THE STATE EDGE IS GATED AT IDLE, for the reason `btn`
-                // already records: StateEdge's `seamIdle` is glacier[0]@0.22,
-                // which paints OVER the glacier[4] hairline and replaces a steel
-                // seam with a pale cyan one. `btn` was migrated for that in
-                // TRK-3023; the segment never was. Same defect, same file, two
-                // renderings of one control — which is exactly how a decision
-                // gets applied to half a product.
-                Rectangle {
-                    id: segFace
-                    anchors.fill: parent
-                    radius: Theme.r1 - 2
-                    antialiasing: true
-                    border.width: 1
-                    border.color: choice.iceHairline
-                    // ── TRK-3645 · SELECTED IS A GROUND, NOT ONLY AN EDGE ──
-                    // With the outer frame gone the chips are free-standing
-                    // slabs, so the selected one has to be named by the slab
-                    // itself rather than by its relationship to a container
-                    // that no longer exists. This is SetIceFace's `grounded`
-                    // rung, the same one the new primary button uses.
-                    //
-                    // Behind SwirlChip (z:0), so the owner's 10:18 ruling —
-                    // "selected / latched chips must keep moving or they read
-                    // as OFF" — still holds: the paint runs on top of it.
-                    color: seg.on ? Theme.soften(Theme.tokenAccentGround, 0.55)
-                                  : "transparent"
-                    Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+        RowLayout {
+            id: segLay
+            anchors.fill: parent
+            spacing: 0
 
-                    // ── the swirls ───────────────────────────────────
-                    // Same tuned paint as the flyout pills and the settings
-                    // switches: `SwirlChip` in `bare` mode, never a copy of
-                    // its constants. One material, every host.
-                    //
-                    // Owner 10:18: selected / latched chips must keep
-                    // moving or they read as OFF. StateEdge + DemiBold
-                    // still name which segment is chosen.
-                    SwirlChip {
-                        id: segSwirl
+            Repeater {
+                model: choice.segmented ? choice._opts : []
+                delegate: Item {
+                    id: seg
+                    required property var modelData
+                    required property int index
+                    readonly property bool on: modelData.value === choice.value
+                    readonly property bool lit: segHov.hovered || segTap.pressed
+                    readonly property bool first: index === 0
+                    readonly property bool last: index === choice._opts.length - 1
+                    readonly property real ring: 2 * Theme.hair
+                    Layout.fillHeight: true
+                    implicitWidth: Math.max(choice.small ? 32 : 48,
+                                            Theme.up4(segText.implicitWidth + 2 * (choice.small ? Theme.s4 : Theme.s6)))
+                    implicitHeight: choice.small ? Theme.instBtnHSm : Theme.instBtnH
+
+                    // separator (none beside the chosen option)
+                    Rectangle {
+                        visible: !seg.first && !seg.on && !(choice._opts[seg.index - 1].value === choice.value)
+                        x: 0; y: Theme.hair * 4
+                        width: Theme.hair; height: parent.height - Theme.hair * 8
+                        color: FaceKit.instLineSoft
+                    }
+                    // hover wash
+                    Rectangle {
+                        anchors.fill: parent; anchors.margins: seg.ring
+                        visible: seg.lit && !seg.on
+                        color: FaceKit.instWash
+                    }
+                    // chosen: glow (stepped halos), dark ring, lit thumb
+                    Repeater {
+                        model: seg.on && choice.enabled ? [2, 4, 6, 8] : []
+                        delegate: SetEtch {
+                            required property int modelData
+                            anchors.fill: parent; anchors.margins: -modelData
+                            z: -1
+                            cut: 8; edgeWidth: 0; snap: false
+                            fill: FaceKit.a(FaceKit.instGlow, 0.04)
+                        }
+                    }
+                    SetEtch {
+                        visible: seg.on
                         anchors.fill: parent
-                        z: 0
-                        bare: true
-                        cornerRadius: Theme.r1 - 2
-                        active: seg.on
-                        enabled: choice.enabled
-                        hostHovered: segHov.hovered
-                        hostPressed: segTap.pressed
-                        liveWhileLatched: true
+                        cutTL: seg.first ? (choice.small ? Theme.instChamferSm : Theme.instChamfer) : 0
+                        cutBR: seg.last ? (choice.small ? Theme.instChamferSm : Theme.instChamfer) : 0
+                        edgeWidth: 0; fill: Theme.void_; snap: false
+                    }
+                    SetEtch {
+                        visible: seg.on
+                        anchors.fill: parent; anchors.margins: seg.ring
+                        cutTL: seg.first ? 4 : 0; cutBR: seg.last ? 4 : 0
+                        edgeWidth: 0; snap: false
+                        gradient: true
+                        fillTop: choice.enabled ? FaceKit.instLit : FaceKit.instLineSoft
+                        fill: choice.enabled ? FaceKit.instAcc : FaceKit.instLineSoft
+                    }
+                    Rectangle {                       // 3-hair white top highlight
+                        visible: seg.on
+                        x: seg.ring + (seg.first ? 4 : 0); y: seg.ring
+                        width: parent.width - 2 * seg.ring - (seg.first ? 4 : 0)
+                        height: 3 * Theme.hair
+                        color: Qt.rgba(1, 1, 1, 0.45)
                     }
 
-                    // The type scrim. A segment is 26 px with a centred word
-                    // across it, so there is less room here than on a pill —
-                    // accent.json _swirl rule 5 (colour never goes behind
-                    // text) is the tighter constraint at this size, and the
-                    // scrim is correspondingly heavier.
-                    Rectangle {
-                        anchors.fill: parent
-                        z: 1
-                        radius: Theme.r1 - 2
-                        visible: segHov.hovered || segTap.pressed
-                        color: Theme.soften(Theme.void_, 0.06)
-                    }
-
-                    // TRK-3685 — the crown, `btn`'s numbers scaled to 26 px:
-                    // sheen min(5, round(26 * 0.14)) = 4, lip
-                    // min(3, round(26 * 0.10)) = 3. Straights only, inset by the
-                    // chip's own radius so the band never enters the corner
-                    // (GlassEdge TRK-932), and capsule-ended so it reads as the
-                    // same brow the icon tiles carry rather than as a cut-off
-                    // stripe. Sheen is a sheen, not a fill.
-                    Rectangle {
-                        id: segSheen
-                        z: 2
-                        y: 1
-                        height: Math.min(5, Math.max(2, Math.round(parent.height * 0.14)))
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.leftMargin: Theme.r1 - 2
-                        anchors.rightMargin: Theme.r1 - 2
-                        radius: height / 2
-                        // The crown carries SELECTION as well as hover. That is
-                        // the icon set's own rule read straight across — the lit
-                        // band across the top is what says which tile you are
-                        // looking at — and it means the chosen segment is named
-                        // on TWO axes (ground + crown) plus the DemiBold label,
-                        // never by colour alone.
-                        color: Theme.soften(choice.swirlPeak,
-                                            (segHov.hovered || segTap.pressed) ? 0.40
-                                          : seg.on ? 0.55 : 0.22)
+                    Text {
+                        id: segText
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenterOffset: choice.small ? 0 : -Theme.px(3)
+                        text: seg.modelData.label.toUpperCase()
+                        color: !choice.enabled ? (seg.on ? Theme.void_ : FaceKit.instFaint) : seg.on ? FaceKit.instInk : (seg.lit ? Theme.text : FaceKit.instMuted)
+                        font.family: FaceKit.fNum
+                        font.pixelSize: Theme.instTLabel + 1
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 1.4
                         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                     }
 
-                    Rectangle {
-                        id: segLip
-                        z: 2
-                        y: segSheen.y + segSheen.height
-                        height: Math.min(3, Math.max(2, Math.round(parent.height * 0.10)))
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.leftMargin: Theme.r1 - 2
-                        anchors.rightMargin: Theme.r1 - 2
-                        radius: height / 2
-                        color: Theme.soften(choice.markFocus,
-                                            (segHov.hovered || segTap.pressed) ? 0.22
-                                          : seg.on ? 0.28 : 0.12)
-                        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                    // pip rule under the label: 3 pips of 2 device px, 2 apart (not on small)
+                    Row {
+                        visible: !choice.small
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: Theme.px(5)
+                        spacing: Theme.px(2)
+                        Repeater {
+                            model: 3
+                            Rectangle {
+                                required property int index
+                                width: Theme.px(2); height: Theme.px(2)
+                                color: seg.on ? FaceKit.instInk : FaceKit.instPipOff
+                            }
+                        }
                     }
 
-                    StateEdge {
-                        z: 2
-                        hovered: segHov.hovered
-                        // TRK-3730 — the keyboard focus lands on the CONTROL,
-                        // and the selected chip is what carries the ring, so
-                        // arrow-stepping (above) has a visible anchor. Teal
-                        // focus rung over the selected chip; hue, not alpha,
-                        // is what keeps it distinct from hover (StateEdge §3).
-                        focusRing: choice.activeFocus && choice.segmented && seg.on
-                        pressed: segTap.pressed
-                        checked: seg.on
-                        controlEnabled: choice.enabled
-                        radius: Theme.r1 - 2
-                        // Idle is the face's glacier[4] seam, not glacier[0]@0.22
-                        // painted over it — `btn`'s TRK-3023 rule, migrated.
-                        visible: segHov.hovered || segTap.pressed || seg.on
-                               || (choice.activeFocus && choice.segmented && seg.on)
-                    }
+                    HoverHandler { id: segHov; enabled: choice.enabled; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { id: segTap; enabled: choice.enabled; onTapped: choice.select(seg.modelData.value) }
                 }
-
-                Text {
-                    id: segText
-                    anchors.centerIn: parent
-                    text: seg.modelData.label
-                    color: seg.on || segHov.hovered || segTap.pressed ? Theme.text : Theme.textMuted
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    font.weight: seg.on ? Font.DemiBold : Font.Normal
-                    Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                }
-
-                HoverHandler { id: segHov; enabled: choice.enabled; cursorShape: Qt.PointingHandCursor }
-                TapHandler { id: segTap; enabled: choice.enabled; onTapped: choice.select(seg.modelData.value) }
             }
         }
     }

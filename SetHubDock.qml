@@ -939,25 +939,49 @@ Item {
         property bool on: false
         signal picked()
 
+        // instrument family (2026-11-25): a detent cell — lit thumb when
+        // chosen, mono caps label, pip rule. Same API as before.
         radius: Theme.r1
-        color: stone.on ? Theme.soften(Theme.paintLayers.glacier[0], 0.26)
-             : stoneHov.hovered ? Theme.soften(Theme.paintLayers.glacier[0], 0.10)
-             : "transparent"
+        antialiasing: true
+        gradient: stone.on ? stoneLit : null
+        color: stone.on ? "transparent"
+             : stoneHov.hovered ? FaceKit.instWash
+             : Theme.soften(Theme.void_, 0.5)
         border.width: 1
-        border.color: stone.on ? Theme.paintLayers.glacier[5]
-                               : Theme.soften(Theme.lookSeam, 0.45)
+        border.color: stone.on ? FaceKit.instLit : FaceKit.instLine
+        Gradient {
+            id: stoneLit
+            GradientStop { position: 0.0; color: FaceKit.instLit }
+            GradientStop { position: 1.0; color: FaceKit.instAcc }
+        }
         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
 
         Text {
             anchors.centerIn: parent
+            anchors.verticalCenterOffset: -2
             width: parent.width - 4
             horizontalAlignment: Text.AlignHCenter
-            text: stone.label
-            color: stone.on ? Theme.text : Theme.textMuted
-            font.family: Theme.fUi
+            text: stone.label.toUpperCase()
+            color: stone.on ? FaceKit.instInk : Theme.textMuted
+            font.family: FaceKit.fNum
             font.pixelSize: Theme.tMicro
-            font.weight: stone.on ? Font.DemiBold : Font.Normal
+            font.weight: Font.DemiBold
+            font.letterSpacing: 1
             elide: Text.ElideRight
+        }
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 3
+            spacing: 2
+            Repeater {
+                model: 3
+                Rectangle {
+                    required property int index
+                    width: 2; height: 2
+                    color: stone.on ? FaceKit.instInk : FaceKit.instPipOff
+                }
+            }
         }
 
         HoverHandler { id: stoneHov; cursorShape: Qt.PointingHandCursor }

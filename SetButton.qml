@@ -44,6 +44,10 @@ Item {
     // `danger` wins where both are set — a destructive action's warning
     // outranks a page's suggestion, and `_armed` overrides everything.
     property bool primary: false
+    // 2026-11-25 instrument family: quiet variant (hairline, no ground) and
+    // the compact size. Both default off, so every existing call is unchanged.
+    property bool ghost: false
+    property bool small: false
     property bool busy: false
     property string busyText: "Working…"
     property string doneText: "Done"
@@ -128,13 +132,15 @@ Item {
     // acquires an inviting glacier ground by a caller setting both flags.
     readonly property bool _primaryRest: btn.primary && !btn.danger && !btn._armed
 
-    implicitWidth: label.implicitWidth + (glyphText.visible ? glyphText.implicitWidth + Theme.s3 : 0)
-                   + 2 * Theme.s6
-    // TRK-3645: 28 -> 30. The switch is 26 and the choice chips are 26; a 28
-    // px button in a row beside them read as a third, arbitrary height. 30
-    // gives the one control that is a TARGET a deliberate 4 px over the
-    // controls that are merely readouts, instead of an incidental 2.
-    implicitHeight: 30
+    // v2: padding 16 (12 small), glyph 16 (12 small) + gap 8 (4 small); width
+    // rounded UP to the 4 px grid so the neighbours stay on whole device px.
+    property string icon: ""          // NyxIcon name (preferred over `glyph`)
+    readonly property real _padX: btn.small ? Theme.s5 : Theme.s6
+    readonly property real _gap: btn.small ? Theme.s2 : Theme.s4
+    readonly property bool _hasGlyph: (btn.icon !== "" || btn.glyph !== "") && !btn.busy
+    implicitWidth: Theme.up4(label.implicitWidth + (btn._hasGlyph ? (btn.small ? 12 : 16) + btn._gap : 0)
+                             + (btn.busy ? 12 + btn._gap : 0) + 2 * btn._padX)
+    implicitHeight: btn.small ? Theme.instBtnHSm : Theme.instBtnH
 
     readonly property string _label: btn.busy ? btn.busyText
                                    : btn._done ? btn.doneText
@@ -189,224 +195,124 @@ Item {
         NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic }
     }
 
-    Rectangle {
+    // ── THE ETCHED PLATE (instrument family, 2026-11-25) ─────────────────
+    // Chamfered (top-left / bottom-right) plate from SetEtch, colours from the
+    // FaceKit instrument roles so both looks follow. Variants:
+    //   secondary (default)  void ground, accent wash, etched edge
+    //   primary              lit accent ground, ink label
+    //   ghost                no ground, hairline edge
+    //   danger               ember family; arms on the first press (unchanged)
+    // Press / busy / armed / done logic above is untouched; only paint moved.
+    Item {
         id: face
         anchors.fill: parent
-        radius: Theme.r1
-        opacity: btn.enabled ? 1.0 : 0.4
-        antialiasing: true
-        // TRK-3645 — the primary's GROUND. tokenAccentGround is SetIceFace's
-        // own `grounded` rung, so the page's one committing action is painted
-        // in the language the instrument row at the top already uses.
-        color: btn._armed ? Theme.soften(btn.markDanger, 0.34)
-             : btn._primaryRest ? Theme.tokenAccentGround
-             : Theme.soften(Theme.void_, 0.34)
-        // TRK-3023 — safe idle is a 1 px glacier[4] seam (hairline, never a
-        // fill). Armed keeps magma@0.95. Danger-rest stays width 0; dangerEdge
-        // owns that contour and those alphas do not move.
-        border.width: btn._armed ? 1 : (btn.danger ? 0 : 1)
-        border.color: btn._armed ? Theme.soften(btn.markDanger, 0.95)
-                    : btn.markSeam
-        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
 
-        // ── the swirls ───────────────────────────────────────────────
-        // `SwirlChip` in `bare` mode — the same tuned paint every other
-        // control hosts, never a copy of its constants.
-        //
-        // ⚠ NEVER WHILE ARMED. `_armed` is the destructive-confirm state and
-        // it is magma with a 1 px danger border; a button asking "are you
-        // sure" must not also be doing something decorative, and the swirl
-        // would fight the one colour on it that carries meaning. Gated off,
-        // exactly as StateEdge is.
-        //
-        // A SetButton is momentary — it has no latched ON — which under the
-        // owner's "activate on press or hover, never constantly on" rule is
-        // not a limitation: interaction is the whole trigger, so a plain
-        // button is as valid a host as a toggle.
-        SwirlChip {
-            id: btnSwirl
+        readonly property bool lit: hov.hovered
+        readonly property bool down: tap.pressed
+        readonly property bool off: !btn.enabled
+        readonly property color ground: Theme.soften(Theme.void_, 0.82)
+        readonly property real cutPx: btn.small ? Theme.instChamferSm : Theme.instChamfer
+
+        // glow under a primary: three stepped low-alpha halos (no blur pass), <= 12 px
+        Repeater {
+            model: btn._primaryRest && !face.off ? [2, 4, 6, 8, 10, 12] : []
+            delegate: SetEtch {
+                required property int modelData
+                anchors.fill: parent; anchors.margins: -modelData
+                cut: face.cutPx + modelData; edgeWidth: 0; snap: false
+                fill: FaceKit.a(FaceKit.instGlow, 0.032)
+            }
+        }
+
+        SetEtch {
+            id: plate
             anchors.fill: parent
-            z: 0
-            bare: true
-            cornerRadius: Theme.r1
-            enabled: btn.enabled && !btn.busy
-            // ⚠ NEVER ON A DANGER BUTTON EITHER (2026-08-24). Default
-            // paint is PaintMood.ramp (same as the Line). Leaving that on
-            // a magma control still puts two families on one face. The
-            // reason is the same one the armed gate already gives, one
-            // tap earlier.
-            visible: !btn._armed && !btn.danger
-            hostHovered: hov.hovered
-            hostPressed: tap.pressed
+            cut: face.cutPx
+            gradient: btn._primaryRest && !face.off
+            fillTop: FaceKit.instLit
+            fill: face.off ? "transparent"
+                : btn._armed ? Theme.soften(btn.markDanger, 0.34)
+                : btn._primaryRest ? (face.lit ? FaceKit.instLit : FaceKit.instAcc)
+                : btn._dangerRest ? Theme.mix(face.ground, Theme.soften(btn.markDanger, 1), face.down ? 0.34 : face.lit ? 0.26 : 0.16)
+                : btn.ghost ? (face.down ? FaceKit.instWashHot : face.lit ? FaceKit.instWash : "transparent")
+                : face.down ? Theme.mix(Theme.void_, FaceKit.instAcc, 0.04)
+                : Theme.mix(face.ground, FaceKit.instAcc, face.lit ? 0.22 : 0.09)
+            // single-colour overrides; undefined = the lit bevel from FaceKit
+            edge: face.off ? FaceKit.instLineSoft
+                : btn._armed ? Theme.soften(btn.markDanger, 0.95)
+                : btn._dangerRest ? Theme.soften(btn.markDanger, face.lit ? 0.90 : 0.70)
+                : btn.ghost && !face.lit ? FaceKit.instLine
+                : undefined
+            edgeTop: btn._primaryRest ? "#ffffff"
+                   : face.down ? FaceKit.instEdgeSide
+                   : face.lit ? FaceKit.instLit : FaceKit.instEdgeTop
+            edgeSide: face.lit ? FaceKit.l4 : FaceKit.instEdgeSide
+            hi: btn._primaryRest ? Qt.rgba(1, 1, 1, 0.55) : face.down || face.off ? "transparent" : FaceKit.instHi
+            lip: face.off ? "transparent" : FaceKit.instLip
+            Behavior on fill { ColorAnimation { duration: Theme.durQuick } }
         }
 
-        // ── THE EMBER GROUND · resting danger ────────────────────────
-        // A TINT, never an opaque fill: the same shape as StateEdge's
-        // `fillTint` and as the armed fill above it, one rung weaker. It sits
-        // under the type scrim so the label keeps its bed.
+        // pressed: inner shadow under the top edge
         Rectangle {
-            id: ember
+            visible: face.down && !face.off
+            x: Theme.hair * 2; y: Theme.hair * 2
+            width: parent.width - 4 * Theme.hair; height: Theme.hair * 3
+            color: Qt.rgba(0, 0, 0, 0.30)
+        }
+
+        // focus: 2 hair gap + 2 hair ring OUTSIDE the cut (follows the chamfer)
+        SetEtch {
+            visible: btn.activeFocus && !face.off
             anchors.fill: parent
-            z: 0
-            radius: Theme.r1
-            visible: btn._dangerRest
-            color: Theme.soften(btn.markDanger,
-                                (hov.hovered || tap.pressed) ? 0.20
-                                : btn.activeFocus ? 0.14 : 0.11)
-            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-        }
-
-        // TRK-3023 — hover glacier[3] wash at 0.18. Safe only. Magma hover
-        // stays ember 0.20; this must not tint a destroy control ice.
-        Rectangle {
-            anchors.fill: parent
-            z: 1
-            radius: Theme.r1
-            visible: !btn._armed && !btn.danger && (hov.hovered || tap.pressed)
-            color: Theme.soften(Theme.paintLayers.glacier[3], 0.08)
-        }
-
-        // Type scrim. Void@0.34 sat ON TOP of the swirl and is why Settings
-        // buttons looked dull next to flyout pills. Match TogglePill's light
-        // veil so the paint stays the signal.
-        Rectangle {
-            anchors.fill: parent
-            z: 1
-            radius: Theme.r1
-            visible: !btn._armed && (hov.hovered || tap.pressed)
-            color: Theme.soften(Theme.void_, 0.06)
-        }
-
-        // TRK-3023 geometry, TRK-3060 colour — inner 5 px sheen along the
-        // TOP of the face (glacier peak × tealGlow 0.30), then a 3 px
-        // glacier[0] lip under it. Straights only, inset by r1 so the band
-        // never enters the corner (GlassEdge TRK-932). Sheen is a sheen,
-        // not a fill. Hidden on danger — one family per control.
-        Rectangle {
-            id: iceSheen
-            visible: !btn._armed && !btn.danger
-            z: 2
-            y: 1
-            // 5 px / 0.55 on a 28 px face was a second plate over the
-            // swirl (same class as SetSwitch's 4 px / 0.92 band). Scale
-            // with height; rest alpha is a rim. Hover can step up.
-            height: Math.min(5, Math.max(2, Math.round(parent.height * 0.14)))
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: Theme.r1
-            anchors.rightMargin: Theme.r1
-            // TRK-3685 — capsule ends. The icon set's brow is a rounded bar
-            // (docs/proof/icons-0901/suite-128.png); a square-ended band inside
-            // a rounded face is what made these crowns read as painted on
-            // rather than built in. One line, four controls, one shape.
-            radius: height / 2
-            color: Theme.soften(btn.swirlPeak,
-                                (hov.hovered || tap.pressed) ? 0.40 : 0.22)
-        }
-
-        Rectangle {
-            id: iceLip
-            visible: !btn._armed && !btn.danger
-            z: 2
-            y: iceSheen.y + iceSheen.height
-            height: Math.min(3, Math.max(2, Math.round(parent.height * 0.10)))
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: Theme.r1
-            anchors.rightMargin: Theme.r1
-            radius: height / 2                     // TRK-3685 — capsule ends
-            color: Theme.soften(btn.markFocus,
-                                (hov.hovered || tap.pressed) ? 0.22 : 0.12)
-        }
-
-        // Five states. Idle seam is the face's glacier[4] hairline, so this
-        // edge is STATE only — hover / press / focus / done. Danger is magma
-        // (palette role), not ice and not Theme.danger (errors) — and since
-        // 2026-08-24 that is true AT REST, not only once armed.
-        StateEdge {
-            z: 2
-            hovered: hov.hovered
-            focusRing: btn.activeFocus
-            pressed: tap.pressed
-            checked: btn._done
-            controlEnabled: btn.enabled && !btn.busy
-            radius: Theme.r1
-            // Gated off for danger as well as for armed: its rungs are
-            // glacier (stateHover `#b7e6f2`, stateFocus `#7fe8ff`) and a
-            // danger control is one family. `dangerEdge` below is this
-            // control's edge ladder while `danger` is set. Hidden at idle so
-            // it cannot paint glacier[0]@0.22 over the glacier[4] seam.
-            visible: !btn._armed && !btn.danger
-                     && (hov.hovered || tap.pressed || btn.activeFocus || btn._done)
-        }
-
-        // ── THE DANGER EDGE · rest / hover / focus, all in family ────
-        // Rest is not a bare seam here. On every other control the resting
-        // edge is a SEAM (`seams.idle._role`) and 1.0–1.4:1 is correct for
-        // it, because the fill and the label are what identify the control.
-        // On this one the edge is carrying STATE — "this action destroys
-        // something" — before any input has happened, so it is held to the
-        // 3:1 component floor like any other state rung: magma[5]@0.60 is
-        // 3.22:1 on the card body, computed above.
-        Rectangle {
-            id: dangerEdge
-            anchors.fill: parent
-            z: 2
-            radius: Theme.r1
-            visible: btn._dangerRest
-            color: "transparent"
-            antialiasing: true
-            // 2 px for focus-visible, 1 px otherwise. The thickness is half
-            // the reason focus cannot be mistaken for hover inside one hue
-            // family; the rung (magma[0] against magma[5]) is the other.
-            border.width: btn.activeFocus ? 2 : 1
-            border.color: btn.activeFocus
-                          ? Theme.soften(btn.markDangerCap, 0.78)
-                          : Theme.soften(btn.markDanger,
-                                         (hov.hovered || tap.pressed) ? 0.80 : 0.60)
-            Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
+            anchors.margins: -(Theme.instFocusGap + Theme.instFocusRing) * Theme.hair
+            cut: face.cutPx + (Theme.instFocusGap + Theme.instFocusRing) * Theme.hair
+            fill: "transparent"; edge: btn.danger ? btn.markDangerCap : FaceKit.instFocus
+            edgeWidth: Theme.instFocusRing * Theme.hair
+            hi: "transparent"; lip: "transparent"; snap: false
         }
 
         Row {
             z: 3
             anchors.centerIn: parent
-            spacing: Theme.s3
+            spacing: btn._gap
 
+            NyxIcon {
+                visible: btn.icon !== "" && !btn.busy
+                anchors.verticalCenter: parent.verticalCenter
+                name: btn.icon
+                size: btn.small ? 12 : 16
+                color: label.color
+            }
             Text {
                 id: glyphText
                 anchors.verticalCenter: parent.verticalCenter
-                visible: btn.glyph !== "" && !btn.busy
+                visible: btn.glyph !== "" && btn.icon === "" && !btn.busy
                 text: btn.glyph
                 font.family: Theme.fIcon
-                font.pixelSize: Theme.tLabel
-                color: btn._armed ? btn.markDangerCap
-                     : btn.danger
-                       ? (hov.hovered || tap.pressed || btn.activeFocus
-                          ? btn.markDangerCap : btn.markDanger)
-                       : (hov.hovered || tap.pressed || btn.activeFocus ? btn.markFocus : Theme.textMuted)
-                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                font.pixelSize: btn.small ? 12 : 16
+                color: label.color
             }
 
-            // The busy mark. One rotating glyph, and it is gated on the
-            // WINDOW being visible, not on `busy` alone: an animation left
-            // running while the window unmaps is the exact shape of the crash
-            // this build already hit once (WIP-245 — a QML item's `visible`
-            // does not follow its window, and the animation timer is global).
-            Text {
+            // busy: a three-pip marching indicator (was a spinning glyph).
+            // Gated on the WINDOW being visible (WIP-245).
+            Row {
                 id: spinner
                 anchors.verticalCenter: parent.verticalCenter
                 visible: btn.busy
-                text: "\uf110"                   // spinner glyph
-                font.family: Theme.fIcon
-                font.pixelSize: Theme.tLabel
-                color: Theme.textMuted
-                RotationAnimator on rotation {
-                    running: spinner.visible
-                             && btn.Window.window !== null
-                             && btn.Window.window.visible
-                    loops: Animation.Infinite
-                    from: 0; to: 360
-                    duration: 900
+                spacing: Theme.instPipGap
+                property int step: 0
+                Timer {
+                    interval: 160; repeat: true
+                    running: spinner.visible && btn.Window.window !== null && btn.Window.window.visible
+                    onTriggered: spinner.step = (spinner.step + 1) % 3
+                }
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        required property int index
+                        width: Theme.px(4); height: Theme.px(4)
+                        color: index === spinner.step ? FaceKit.instLit : FaceKit.instPipOff
+                    }
                 }
             }
 
@@ -414,29 +320,14 @@ Item {
                 id: label
                 anchors.verticalCenter: parent.verticalCenter
                 text: btn._label
-                // ── TRK-3645 · AN ACTION IS NEVER QUIETER THAN ITS OWN
-                // DESCRIPTION. The rest colour here was `Theme.textMuted`,
-                // inside a SetRow whose title is `Theme.text` — the button
-                // sat one rung BELOW the sentence explaining it, on every
-                // Settings page. Rest is now `Theme.text`; hover/press/focus
-                // still lift to markFocus, so the interactive step survives.
-                //
-                // The primary's cap is the accent PEAK against its glacier
-                // ground, which is the pairing tokenAccentGround was defined
-                // with — never plain `text` on an accent fill.
-                color: btn._armed ? btn.markDangerCap
-                     : (btn._done ? Theme.text
-                        : btn.danger
-                          ? (hov.hovered || tap.pressed || btn.activeFocus
-                             ? btn.markDangerCap : btn.markDanger)
-                          : btn._primaryRest
-                            ? Theme.tokenAccentPeak
-                            : (hov.hovered || tap.pressed || btn.activeFocus ? btn.markFocus : Theme.text))
+                color: face.off ? FaceKit.instFaint
+                     : btn._armed ? btn.markDangerCap
+                     : btn._done ? Theme.text
+                     : btn.danger ? (face.lit || btn.activeFocus ? btn.markDangerCap : btn.markDanger)
+                     : btn._primaryRest ? FaceKit.instInk
+                     : (face.lit || btn.activeFocus ? FaceKit.instLit : Theme.text)
                 font.family: Theme.fUi
-                font.pixelSize: Theme.tLabel
-                // The primary carries its weight too — one card, one action
-                // in DemiBold, so emphasis is not colour alone (which a
-                // colour-blind reader loses entirely).
+                font.pixelSize: btn.small ? Theme.instTCap : Theme.instTBody
                 font.weight: btn._armed || btn._primaryRest ? Font.DemiBold : Font.Medium
                 Behavior on color { ColorAnimation { duration: Theme.durQuick } }
             }
@@ -453,8 +344,6 @@ Item {
         enabled: btn.enabled && !btn.busy
         onTapped: {
             btn.press();
-            if (!btn.danger && !btn._armed)
-                btnSwirl.ignite();
         }
     }
 

@@ -2704,6 +2704,60 @@ Singleton {
     readonly property int r3:  22
     readonly property int rFull: 999
 
+    // ── INSTRUMENT FAMILY (redesign 2026-11-25, Phase 0) ──────────────
+    // Geometry shared by Settings pages, apps and widgets. COLOURS for the
+    // same family live in FaceKit ("instrument roles") because FaceKit reads
+    // Theme: a Theme that read FaceKit back would close a singleton cycle.
+    // Both looks (magma / glacier) come from FaceKit, never from here.
+    // ── v2 (2026-11-25): the DEVICE-PIXEL GRID ──────────────────────────
+    // Every edge of an instrument part is exactly 1 DEVICE pixel (`hair`), and
+    // every length/position snaps to whole device pixels (`px()`), so a part
+    // looks the same on a 1.0x and a 1.25x screen. Instrument parts use only
+    // multiples of 4 (4 8 12 16 24 32 48): whole device px at 1x and 1.25x.
+    // `dpr` is the primary screen's ratio (the shell runs one ratio per
+    // machine; HeadlinerSky reads its own per window).
+    readonly property real dpr: (Quickshell.screens.length > 0 && Quickshell.screens[0].devicePixelRatio > 0)
+                                ? Quickshell.screens[0].devicePixelRatio : 1.0
+    readonly property real hair: 1 / dpr
+    function px(v) { return Math.round(v * dpr) / dpr; }
+    function up4(v) { return Math.ceil(v / 4 - 0.001) * 4; }     // control widths
+    readonly property int s12: 48
+
+    readonly property int instChamfer:     8    // etched button corner cut (TL/BR)
+    readonly property int instChamferSm:   4    // small button
+    readonly property int instChamferTile: 12   // tiles
+    readonly property int instChamferChip: 16   // widget chips
+    readonly property int instBtnH:        32    // button / detent height
+    readonly property int instBtnHSm:      24
+    readonly property real instPipW:       px(3) // 3 device px at 1x, 4 at 1.25x
+    readonly property real instPipGap:     px(2)
+    readonly property int instPipH:        8     // regular; tall/slider 16, mini 4
+    readonly property int instPipHTall:    16
+    readonly property int instPipHMini:    4
+    readonly property int instRingStroke:  6     // ring sizes >= 88; below use instRingStrokeSm
+    readonly property int instRingStrokeSm: 4
+    readonly property var instRingSizes:   [64, 72, 96, 112, 128]
+    readonly property int instRowH:        64    // setting row (40 = log/mono row)
+    readonly property int instRowHMono:    40
+    readonly property int instTitleH:      56    // window title bar
+    readonly property int instSideW:       232   // sidebar
+    readonly property int instHeadH:       28    // instrument head
+    readonly property int instHeadHW:      20    // widget head
+    readonly property int instPillH:       20
+    readonly property int instSwitchW:     44
+    readonly property int instSwitchH:     24
+    readonly property int instFocusGap:    2     // in hairs
+    readonly property int instFocusRing:   2     // in hairs
+    readonly property int instTipH:        28
+    // type (instrument parts only; the shell-wide t* scale is untouched)
+    readonly property int instTHero:  48   // /48  fTech 600
+    readonly property int instTNum:   32   // /32  fTech 600
+    readonly property int instTRead:  20   // /24  fTech 700
+    readonly property int instTTitle: 16   // /24  fTech 700 +0.02em
+    readonly property int instTBody:  14   // /20  fUi
+    readonly property int instTCap:   12   // /16  fUi / fNum 500
+    readonly property int instTLabel: 10   // /16  fNum 600 caps +0.16em
+
     // The chamfer is NOT a Theme token. It is a setting, and it lives in
     // Prefs.panelChamfer — Prefs reads Theme, so a Theme that read Prefs
     // back would close a singleton cycle. Surfaces take it from there.
