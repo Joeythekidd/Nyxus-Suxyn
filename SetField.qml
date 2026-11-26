@@ -17,12 +17,13 @@
 import QtQuick
 import QtQuick.Layouts
 
-Pane {
+Item {
     id: field
 
     property alias text: input.text
     property string placeholder: ""
     property bool invalid: false
+    property bool numeric: false          // ports, sizes, hex: the mono face (fNum), left to right
     property int maximumLength: 32767
     property alias inputItem: input
     readonly property bool editing: input.activeFocus
@@ -31,37 +32,53 @@ Pane {
     signal accepted()
 
     Layout.fillWidth: true
-    Layout.preferredHeight: 30
+    Layout.preferredHeight: Theme.instBtnH
     implicitWidth: 220
-    implicitHeight: 30
-    elevation: 1
-    radius: Theme.r1
-    fill: Theme.soften(Theme.void_, 0.50)
-    focusLevel: input.activeFocus ? 1.0 : 0.0
+    implicitHeight: Theme.instBtnH
 
     function focusField() { input.forceActiveFocus(); }
 
-    Rectangle {
+    // focus ring: a 2-hair gap and a 2-hair ring OUTSIDE the cut (mockup .field:focus)
+    SetEtch {
         anchors.fill: parent
-        radius: Theme.r1
-        color: "transparent"
-        border.width: 1
-        border.color: field.invalid ? Theme.warn
-                      : input.activeFocus ? Theme.paintLayers.glacier[0]
-                      : Theme.soften(Theme.text, 0.14)
+        anchors.margins: -(Theme.hair * 4)
+        cut: 8 + Theme.hair * 4
+        visible: input.activeFocus
+        edge: FaceKit.a(FaceKit.instFocus, 0.70)
+        edgeWidth: Theme.hair * 2
+        fill: "transparent"
+        hi: "transparent"; lip: "transparent"
     }
+    SetEtch {
+        anchors.fill: parent
+        cut: 8
+        fill: Qt.rgba(0, 0, 0, 0.32)
+        edge: field.invalid ? Theme.danger
+              : input.activeFocus ? FaceKit.instLit
+              : hh.hovered ? FaceKit.a(FaceKit.instAcc, 0.60) : FaceKit.instLine
+        hi: "transparent"; lip: "transparent"
+    }
+    // the well: a 2-hair dark shadow under the top edge
+    Rectangle {
+        anchors.left: parent.left; anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.leftMargin: 8; anchors.topMargin: Theme.hair
+        height: Theme.hair * 2
+        color: Qt.rgba(0, 0, 0, 0.45)
+    }
+    HoverHandler { id: hh; cursorShape: Qt.IBeamCursor }
 
     TextInput {
         id: input
         anchors.fill: parent
-        anchors.leftMargin: Theme.s4
-        anchors.rightMargin: Theme.s4
+        anchors.leftMargin: Theme.s5
+        anchors.rightMargin: Theme.s5
         verticalAlignment: TextInput.AlignVCenter
-        color: Theme.text
+        color: FaceKit.text
         selectionColor: Theme.soften(Theme.tokenAccentInteractive, 0.45)
         selectedTextColor: Theme.text
-        font.family: Theme.fUi
-        font.pixelSize: Theme.tLabel
+        font.family: field.numeric ? Theme.fNum : Theme.fUi
+        font.pixelSize: field.numeric ? Theme.instTCap : Theme.instTBody
         selectByMouse: true
         clip: true
         maximumLength: field.maximumLength
@@ -73,9 +90,9 @@ Pane {
             width: parent.width
             visible: input.text === "" && !input.activeFocus
             text: field.placeholder
-            color: Theme.textDim
+            color: FaceKit.instDim
             font.family: Theme.fUi
-            font.pixelSize: Theme.tLabel
+            font.pixelSize: Theme.instTBody
             elide: Text.ElideRight
         }
     }

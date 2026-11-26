@@ -17,6 +17,8 @@ Item {
     property int pad: Theme.s8         // side/bottom padding 24 (top is 16); AppInst uses a tighter one
     property int padTop: Theme.s6
     default property alias content: body.data
+    // painted over the plate and its sheen, under the content and the brackets (e.g. Weather's live sky)
+    property alias backdrop: bd.data
 
     Layout.fillWidth: true
     implicitWidth: 480
@@ -38,6 +40,13 @@ Item {
             GradientStop { position: 0.0; color: FaceKit.instSheen }
             GradientStop { position: 0.7; color: "transparent" }
         }
+    }
+
+    Item {
+        id: bd
+        anchors.fill: parent
+        anchors.margins: Theme.hair
+        clip: true
     }
 
     // v2 corner brackets: a lit 2-DEVICE-pixel L on the two cut corners (TL +
@@ -121,7 +130,7 @@ Item {
             spacing: Theme.s2
             Text {
                 visible: inst.headline !== ""
-                text: inst.headline
+                text: FaceKit.zero(inst.headline)
                 font.family: FaceKit.fTech
                 font.pixelSize: Theme.instTNum
                 font.weight: Font.DemiBold

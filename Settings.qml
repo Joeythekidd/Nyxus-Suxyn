@@ -265,6 +265,15 @@ FloatingWindow {
     // Every navigation puts an open drawer away. A page loaded behind an
     // open drawer is a page the person cannot see, and the control they used
     // looks like it did nothing.
+    // NyxIcon name of a sidebar entry (the catalogue's glyph is a Font Awesome code point)
+    function navIcon(id) {
+        var m = { "": "home", system: "display", devices: "bt", network: "wifi",
+                  personal: "brush", apps: "apps", accounts: "user", time: "clock",
+                  access: "access", privacy: "shield", updates: "refresh",
+                  about: "info", developer: "code" };
+        return m[id] || "gear";
+    }
+
     function goHome() {
         win.drawer = "";
         win.currentCategory = "";
@@ -578,14 +587,22 @@ FloatingWindow {
                 Layout.fillHeight: true
                 activeFocusOnTab: true
 
-                // One rung deeper than the page, like the macOS sidebar.
+                // v2: a flat rail, darker toward the window edge, one hairline
+                // on its right where it meets the page (mockup .side).
                 Rectangle {
                     anchors.fill: parent
-                    anchors.margins: Theme.s3
-                    radius: Theme.r2
-                    color: Theme.soften(Theme.void_, 0.38)
-                    border.width: Theme.hair
-                    border.color: Theme.soften(win.iceHairline, 0.22)
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.18) }
+                        GradientStop { position: 1.0; color: "transparent" }
+                    }
+                }
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: Theme.hair
+                    color: FaceKit.instLineSoft
                 }
 
                 Keys.onUpPressed: function (e) {
@@ -599,11 +616,10 @@ FloatingWindow {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: Theme.s3
-                    anchors.topMargin: Theme.s7
-                    anchors.leftMargin: Theme.s6
-                    anchors.rightMargin: Theme.s6
-                    anchors.bottomMargin: Theme.s5
+                    anchors.topMargin: Theme.s6
+                    anchors.leftMargin: Theme.s5
+                    anchors.rightMargin: Theme.s5 + Theme.hair
+                    anchors.bottomMargin: Theme.s6
                     spacing: Theme.s2
 
                     // account header → Accounts
@@ -651,41 +667,28 @@ FloatingWindow {
                         TapHandler { onTapped: win.openKey("account") }
                     }
 
-                    // search
-                    Pane {
+                    // search — an etched field (v2): 32 tall, cut 4 at TL/BR
+                    Item {
                         id: searchBox
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 36
-                        Layout.bottomMargin: Theme.s5
-                        elevation: 1
-                        radius: Theme.r1
-                        fill: Theme.surface
-                        focusLevel: search.activeFocus ? 1.0 : 0.0
+                        Layout.preferredHeight: 32
+                        Layout.topMargin: Theme.s2
+                        Layout.bottomMargin: Theme.s6
 
-                        Rectangle {
+                        SetEtch {
                             anchors.fill: parent
-                            radius: Theme.r1
-                            color: "transparent"
-                            border.width: Theme.hair
-                            border.color: search.activeFocus
-                                          ? win.iceInteractive
-                                          : Theme.soften(Theme.text, 0.14)
-                            Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
+                            cut: Theme.instChamferSm
+                            fill: Theme.soften(Theme.void_, 0.50)
+                            edge: search.activeFocus ? FaceKit.instFocus : FaceKit.instLine
                         }
 
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: Theme.s5
-                            anchors.rightMargin: Theme.s4
-                            spacing: Theme.s4
+                            anchors.rightMargin: Theme.s5
+                            spacing: Theme.s5
 
-                            Text {
-                                text: ""            // magnifier
-                                font.family: Theme.fIcon
-                                font.pixelSize: Theme.tLabel
-                                font.weight: Font.Black
-                                color: Theme.textDim
-                            }
+                            NyxIcon { name: "search"; size: 16; color: FaceKit.instDim }
 
                             TextInput {
                                 id: search
@@ -735,13 +738,10 @@ FloatingWindow {
                                 text: "Ctrl F"
                             }
 
-                            Text {
+                            NyxIcon {
                                 visible: search.text !== ""
-                                text: ""        // times
-                                font.family: Theme.fIcon
-                                font.pixelSize: Theme.tCaption
-                                font.weight: Font.Black
-                                color: clearHov.hovered ? Theme.text : Theme.textDim
+                                name: "x"; size: 16
+                                color: clearHov.hovered ? FaceKit.text : FaceKit.instDim
                                 HoverHandler { id: clearHov; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: { search.text = ""; search.forceActiveFocus(); } }
                             }
@@ -761,6 +761,8 @@ FloatingWindow {
                             width: parent.width
                             spacing: Theme.s2
 
+                            AppNav { cap: qsTr("Settings") }
+
                             Repeater {
                                 model: win.navList
                                 delegate: ColumnLayout {
@@ -768,6 +770,9 @@ FloatingWindow {
                                     required property var modelData
                                     required property int index
                                     readonly property bool isDev: navEntry.modelData.id === "developer"
+                                    readonly property int pageCount: navEntry.modelData.id === ""
+                                                                     ? 0
+                                                                     : SettingsCatalog.inCategory(navEntry.modelData.id).length
                                     Layout.fillWidth: true
                                     spacing: 0
 
@@ -775,20 +780,22 @@ FloatingWindow {
                                     Rectangle {
                                         visible: navEntry.isDev
                                         Layout.fillWidth: true
-                                        Layout.topMargin: Theme.s5
+                                        Layout.topMargin: Theme.s4
                                         Layout.bottomMargin: Theme.s4
-                                        implicitHeight: 1
-                                        color: Theme.soften(win.iceHairline, 0.3)
+                                        implicitHeight: Theme.hair
+                                        color: FaceKit.instLineSoft
                                     }
 
-                                    SetNavItem {
-                                        glyph: navEntry.modelData.glyph
-                                        title: navEntry.modelData.title
-                                        muted: navEntry.isDev
-                                        badge: navEntry.modelData.id === "updates" ? UpdateWatch.count : 0
-                                        selected: win.currentCategory === navEntry.modelData.id
-                                        focusRing: sidebar.activeFocus && selected
-                                        onActivated: {
+                                    AppNav {
+                                        icon: win.navIcon(navEntry.modelData.id)
+                                        label: navEntry.modelData.title
+                                        // pending updates show their number; otherwise the page count
+                                        count: navEntry.modelData.id === "updates" && UpdateWatch.count > 0
+                                               ? String(UpdateWatch.count)
+                                               : (navEntry.pageCount > 0 ? String(navEntry.pageCount) : "")
+                                        current: win.currentCategory === navEntry.modelData.id
+                                        focusRing: sidebar.activeFocus && current
+                                        onTapped: {
                                             win.openCategory(navEntry.modelData.id);
                                             sidebar.forceActiveFocus();
                                         }
@@ -821,137 +828,133 @@ FloatingWindow {
                 Layout.fillHeight: true
                 spacing: 0
 
-                // header: back · breadcrumb · bell · close
+                // header (v2): back · breadcrumb (fTech 700 16, +0.02 em) · bell · help · close,
+                // 56 tall, one soft hairline under it
                 Item {
                     id: headStrip
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 80
+                    Layout.preferredHeight: Theme.instTitleH
                     z: 10
+
+                    Rectangle {
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: Theme.hair
+                        color: FaceKit.instLineSoft
+                    }
 
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: win.gutter
-                        anchors.rightMargin: Theme.s6
-                        anchors.topMargin: Theme.s3
+                        anchors.rightMargin: Theme.s5
                         spacing: Theme.s5
 
-                        Rectangle {
+                        SetChromeBtn {
                             id: back
                             visible: win.currentCategory !== ""
-                            Layout.preferredWidth: 32
-                            Layout.preferredHeight: 32
-                            Layout.alignment: Qt.AlignVCenter
-                            radius: Theme.r1
-                            color: "transparent"
-                            border.width: Theme.hair
-                            border.color: backHov.hovered ? Theme.tokenAccentInteractive
-                                                          : Theme.tokenAccentHairline
-                            Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
-                            Text {
-                                anchors.centerIn: parent
-                                text: ""            // chevron-left
-                                font.family: Theme.fIcon
-                                font.pixelSize: Theme.tLabel
-                                font.weight: Font.Black
-                                color: backHov.hovered ? Theme.text : Theme.textMuted
-                            }
-                            HoverHandler { id: backHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: win.goUp() }
+                            icon: "chev"
+                            tip: qsTr("Back")
+                            onTapped: win.goUp()
+                            // the chevron points left
+                            rotation: 180
                         }
 
                         // breadcrumb: [Category ›] Title
                         Row {
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
-                            spacing: Theme.s5
+                            spacing: Theme.s4
                             clip: true
 
                             Text {
                                 id: crumbParent
                                 visible: win.currentKey !== "" && win.hasLanding
+                                anchors.verticalCenter: parent.verticalCenter
                                 text: win.currentCat ? win.currentCat.title : ""
-                                font.family: Theme.fTech
-                                font.pixelSize: 24
-                                font.weight: Font.DemiBold
-                                font.letterSpacing: Theme.trackTitle
-                                color: crumbHov.hovered ? Theme.text : Theme.textDim
+                                font.family: FaceKit.fTech
+                                font.pixelSize: Theme.instTTitle
+                                font.weight: Font.Bold
+                                font.letterSpacing: 0.02 * Theme.instTTitle
+                                renderType: Theme.textRender
+                                color: crumbHov.hovered ? FaceKit.text : FaceKit.instDim
                                 HoverHandler { id: crumbHov; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: win.goUp() }
                             }
-                            Text {
+                            NyxIcon {
                                 visible: crumbParent.visible
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: ""
-                                font.family: Theme.fIcon
-                                font.pixelSize: Theme.tLabel
-                                font.weight: Font.Black
-                                color: Theme.textDim
+                                name: "chev"; size: 16
+                                color: FaceKit.instDim
                             }
                             Text {
+                                anchors.verticalCenter: parent.verticalCenter
                                 text: win.currentPage ? win.currentPage.title
                                       : win.currentCat ? win.currentCat.title
                                       : qsTr("Home")
-                                font.family: Theme.fTech
-                                font.pixelSize: 24
-                                font.weight: Font.DemiBold
-                                font.letterSpacing: Theme.trackTitle
-                                color: Theme.text
+                                font.family: FaceKit.fTech
+                                font.pixelSize: Theme.instTTitle
+                                font.weight: Font.Bold
+                                font.letterSpacing: 0.02 * Theme.instTTitle
+                                renderType: Theme.textRender
+                                color: FaceKit.text
                             }
                         }
 
-                        Rectangle {
-                            Layout.preferredWidth: 30
-                            Layout.preferredHeight: 32
-                            Layout.alignment: Qt.AlignVCenter
-                            radius: Theme.r1
-                            color: win.drawer === "notify"
-                                   ? Theme.soften(Theme.paintLayers.glacier[3], 0.50)
-                                   : "transparent"
-                            border.width: Theme.hair
-                            border.color: bellHov.hovered || win.drawer === "notify"
-                                          ? Theme.tokenAccentInteractive
-                                          : Theme.tokenAccentHairline
-                            Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
-                            Text {
-                                anchors.centerIn: parent
-                                text: ""            // bell
-                                font.family: Theme.fIcon
-                                font.pixelSize: Theme.tBody
-                                color: win.drawer === "notify" || bellHov.hovered ? Theme.text : Theme.textMuted
-                            }
-                            Rectangle {
-                                visible: win.waitingCount > 0
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.rightMargin: 3
-                                anchors.topMargin: 3
-                                width: 6; height: 6; radius: 3
-                                color: Theme.paintLayers.glacier[5]
-                            }
-                            HoverHandler { id: bellHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: win.toggleDrawer("notify") }
+                        SetChromeBtn {
+                            icon: "bell"
+                            tip: qsTr("Notifications")
+                            active: win.drawer === "notify"
+                            pip: win.waitingCount > 0
+                            onTapped: win.toggleDrawer("notify")
                         }
+                        SetChromeBtn {
+                            icon: "help"
+                            tip: qsTr("Help")
+                            onTapped: Bus.openHelpAt("settings-map")
+                        }
+                        SetChromeBtn {
+                            icon: "x"
+                            danger: true
+                            tip: qsTr("Close")
+                            onTapped: Bus.settingsOpen = false
+                        }
+                    }
+                }
 
-                        Rectangle {
-                            Layout.preferredWidth: 30
-                            Layout.preferredHeight: 32
-                            Layout.alignment: Qt.AlignVCenter
-                            radius: Theme.r1
-                            color: closeHov.hovered ? Theme.soften(win.magmaMark, 0.30) : "transparent"
-                            border.width: Theme.hair
-                            border.color: closeHov.hovered ? win.magmaMark : Theme.tokenAccentHairline
-                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                            Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
-                            Text {
-                                anchors.centerIn: parent
-                                text: ""            // times
-                                font.family: Theme.fIcon
-                                font.pixelSize: Theme.tBody
-                                color: closeHov.hovered ? Theme.text : Theme.textMuted
+                // room tabs (v2): the sibling pages of the open page's room, one tap apart
+                Item {
+                    id: roomTabs
+                    readonly property var siblings: win.currentKey !== "" && win.currentCategory !== ""
+                                                    ? SettingsCatalog.inCategory(win.currentCategory) : []
+                    visible: siblings.length > 1
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: Theme.s8
+                    Layout.preferredHeight: visible ? Theme.s8 + tabFlow.implicitHeight + Theme.s6 + Theme.hair : 0
+                    z: 9
+
+                    Flow {
+                        id: tabFlow
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.topMargin: Theme.s8
+                        anchors.leftMargin: win.gutter; anchors.rightMargin: win.gutter
+                        spacing: Theme.s4
+                        Repeater {
+                            model: roomTabs.siblings
+                            delegate: SetTab {
+                                required property var modelData
+                                text: modelData.title
+                                current: modelData.key === win.currentKey
+                                onTapped: win.openKey(modelData.key)
                             }
-                            HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: Bus.settingsOpen = false }
                         }
+                    }
+                    Rectangle {
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.leftMargin: win.gutter; anchors.rightMargin: win.gutter
+                        height: Theme.hair
+                        color: FaceKit.instLineSoft
                     }
                 }
 
@@ -959,6 +962,7 @@ FloatingWindow {
                 Item {
                     id: pageSlot
                     Layout.fillWidth: true
+                    Layout.topMargin: roomTabs.visible ? 0 : Theme.s6
                     Layout.fillHeight: true
                     clip: true
 
@@ -1323,7 +1327,7 @@ FloatingWindow {
                     spacing: Theme.s5
 
                     SetTile {
-                        glyph: ""
+                        icon: "wifi"
                         title: qsTr("Wi-Fi")
                         on: Sys.wifiOn
                         value: Sys.wifiName
@@ -1337,7 +1341,7 @@ FloatingWindow {
                                 if (d[i] && d[i].connected) n++;
                             return n;
                         }
-                        glyph: ""
+                        icon: "bt"
                         title: qsTr("Bluetooth")
                         on: Sys.btOn
                         value: !Sys.btOn ? qsTr("Off")
@@ -1345,7 +1349,7 @@ FloatingWindow {
                         onActivated: win.openKey("bluetooth")
                     }
                     SetTile {
-                        glyph: ""
+                        icon: "brush"
                         title: qsTr("Look")
                         value: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier")
                         onActivated: win.openKey("appearance")
@@ -1373,7 +1377,7 @@ FloatingWindow {
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.preferredHeight: 104
-                            glyph: modelData.glyph
+                            icon: win.navIcon(modelData.id)
                             title: modelData.title
                             value: modelData.blurb
                             onActivated: win.openCategory(modelData.id)

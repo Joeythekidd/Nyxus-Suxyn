@@ -107,6 +107,12 @@ SetPage {
     LiveMark { id: applyMark; visible: false; actual: page.currentSlug !== "" ? page.currentSlug : page.currentPath }
 
     readonly property string skyMode: SettingsStore.stringValue("sky_mode", "headliner")
+    // the human name of sky_mode (the key stays as stored)
+    readonly property string skyLabel: page.skyMode === "headliner" ? qsTr("Starlight")
+                                       : page.skyMode === "layered" ? qsTr("Layered picture")
+                                       : page.skyMode === "voyage" ? qsTr("Voyage")
+                                       : page.skyMode === "wallpaper" ? qsTr("Picture")
+                                       : page.skyMode
     // TRK-3426 (moved with the cards): the 3D window only maps when the sky
     // is Voyage; the flat Starlight overlay lives on any non-Headliner,
     // non-wallpaper sky while Voyage is off (SETX TRK-3121).
@@ -319,11 +325,11 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Wallpaper")
-        status: page.probed ? (page.skyMode === "voyage" ? qsTr("Voyage") : (page.skyMode === "wallpaper" ? qsTr("Picture") : qsTr("Living sky"))) : qsTr("Reading")
+        status: page.probed ? (page.skyMode === "voyage" || page.skyMode === "wallpaper" ? page.skyLabel : qsTr("Living sky")) : qsTr("Reading")
         level: page.probed ? 0 : -1
         live: page.currentSlug
         readouts: [
-            { label: qsTr("Source"), value: page.skyMode },
+            { label: qsTr("Source"), value: page.skyLabel },
             { label: qsTr("Pictures"), value: page.probed ? String(page.featured.length + page.moreWalls.length) : "—" },
             { label: qsTr("Voyage"), value: page.voyageOn ? qsTr("On") : qsTr("Off") }
         ]

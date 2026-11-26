@@ -9,11 +9,30 @@ SetPage {
     title: qsTr("Media")
     blurb: qsTr("Library order, auto mixes, resume. No visualizer. The bar crest is not this page.")
 
+    // progress of the playing MPRIS track; MPRIS does not push position, so poke it each second
+    property real _posTick: 0
+    readonly property real trackFrac: {
+        page._posTick;
+        var p = Sys.player;
+        if (!Sys.playerHasTrack || !p || !p.positionSupported || !p.lengthSupported || !(p.length > 0))
+            return -1;
+        return Math.max(0, Math.min(1, p.position / p.length));
+    }
+    Timer {
+        interval: 1000; repeat: true
+        running: Sys.playerPlaying
+        onTriggered: { if (Sys.player) Sys.player.positionChanged(); page._posTick += 1; }
+    }
+
     SetInstGeneric {
         label: qsTr("Library")
         status: SettingsStore.value("app_media_auto_mixes", true) ? qsTr("Auto mixes on") : qsTr("Auto mixes off")
         level: SettingsStore.value("app_media_auto_mixes", true) ? 0 : -1
-        live: qsTr("settings")
+        live: Sys.playerHasTrack ? Sys.playerTitle + (Sys.playerArtist !== "" ? " · " + Sys.playerArtist : "") : qsTr("nothing playing")
+        // live: how far into the playing track (ring); absent when no player reports a position
+        ringFrac: page.trackFrac
+        ringValue: page.trackFrac >= 0 ? String(Math.round(page.trackFrac * 100)) : ""
+        ringUnit: page.trackFrac >= 0 ? qsTr("% played") : ""
         readouts: [
             { label: qsTr("Mixes"), value: SettingsStore.value("app_media_auto_mixes", true) ? qsTr("On") : qsTr("Off") },
             { label: qsTr("Resume"), value: SettingsStore.value("app_media_resume", true) ? qsTr("On") : qsTr("Off") },

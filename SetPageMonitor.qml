@@ -14,6 +14,12 @@ SetPage {
         status: qsTr("Every %1 s").arg(SettingsStore.value("app_mon_refresh_secs", 2))
         level: 0
         live: qsTr("System Monitor")
+        // live: CPU load now (ring) and the shell's own 36-sample history (spark)
+        ringFrac: Sys.cpuPercent / 100
+        ringHot: Sys.cpuPercent >= 90
+        ringValue: String(Sys.cpuPercent)
+        ringUnit: qsTr("% CPU")
+        spark: Sys.histCpu
         readouts: [
             { label: qsTr("Refresh"), value: String(SettingsStore.value("app_mon_refresh_secs", 2)), unit: "s" },
             { label: qsTr("History"), value: String(SettingsStore.value("app_mon_graph_span", 60)), unit: "s" },

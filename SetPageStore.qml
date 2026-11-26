@@ -17,7 +17,9 @@ SetPage {
         readouts: [
             { label: qsTr("AUR"), value: SettingsStore.value("app_store_include_aur", true) ? qsTr("On") : qsTr("Off") },
             { label: qsTr("Flatpak"), value: SettingsStore.value("app_store_include_flatpak", true) ? qsTr("On") : qsTr("Off") },
-            { label: qsTr("Opens on"), value: String(SettingsStore.value("app_store_landing", "Featured")) }
+            { label: qsTr("Opens on"), value: String(SettingsStore.value("app_store_landing", "Featured")) },
+            { label: qsTr("Updates"), value: UpdateWatch.checkedAt > 0 || UpdateWatch.count > 0 ? String(UpdateWatch.count) : "—",
+              level: UpdateWatch.count > 0 ? 1 : 0 }
         ]
     }
 

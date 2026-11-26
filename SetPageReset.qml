@@ -13,6 +13,7 @@ pragma ComponentBehavior: Bound
 // because a reset that quietly takes the control center's settings with it
 // is a surprise, and two taps are the price of it (SetButton `danger`).
 import Quickshell
+import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 
@@ -34,6 +35,25 @@ SetPage {
     // Output of the last dry run, one line per change, for the card below.
     property string dryRunText: ""
 
+    // restore points on this disk, read-only (settings-io.py snapshots-list, the Backup page's reader)
+    property int snapCount: -1
+    readonly property string io: decodeURIComponent(
+        String(Qt.resolvedUrl("settings-io.py")).replace(/^file:\/\//, ""))
+    Component.onCompleted: snapProc.running = true
+    Process {
+        id: snapProc
+        running: false
+        command: ["python3", page.io, "snapshots-list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var v = JSON.parse(String(this.text));
+                    page.snapCount = v && v.ok && v.readable ? (v.snapshots || []).length : -1;
+                } catch (e) { page.snapCount = -1; }
+            }
+        }
+    }
+
     SetInstGeneric {
         label: qsTr("Danger zone")
         status: SettingsStore.parseError !== "" ? qsTr("Unreadable") : qsTr("Disarmed")
@@ -44,7 +64,7 @@ SetPage {
             { label: qsTr("Schema"), value: SettingsStore.loaded ? "v" + SettingsStore.schemaVersion : "—",
               level: SettingsStore.schemaVersion > SettingsStore.schemaCurrent ? 1 : 0 },
             { label: qsTr("Backup"), value: SettingsStore.lastBackup === "" ? qsTr("None yet") : qsTr("Written") },
-            { label: qsTr("Reset pages"), value: String(SettingsIndex.resetPageCount) }
+            { label: qsTr("Snapshots"), value: page.snapCount >= 0 ? String(page.snapCount) : "—" }
         ]
     }
 

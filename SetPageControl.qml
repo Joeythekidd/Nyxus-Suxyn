@@ -14,6 +14,12 @@ SetPage {
         status: qsTr("Every %1 s").arg(SettingsStore.value("app_hw_poll_secs", 2))
         level: 0
         live: qsTr("polling")
+        // live: CPU package temperature against the warn threshold (ring), its recent history (spark)
+        ringFrac: Sys.cpuTempC > 0 ? Math.min(1, Sys.cpuTempC / Math.max(1, Number(SettingsStore.value("app_hw_warn_temp", 85)))) : -1
+        ringHot: Sys.cpuTempC > 0 && Sys.cpuTempC >= Number(SettingsStore.value("app_hw_warn_temp", 85))
+        ringValue: Sys.cpuTempC > 0 ? String(Sys.cpuTempC) : ""
+        ringUnit: qsTr("°C CPU")
+        spark: Sys.histTemp
         readouts: [
             { label: qsTr("Poll"), value: String(SettingsStore.value("app_hw_poll_secs", 2)), unit: "s" },
             { label: qsTr("Warn above"), value: String(SettingsStore.value("app_hw_warn_temp", 85)), unit: "°" },

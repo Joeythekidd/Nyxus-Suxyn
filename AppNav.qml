@@ -13,6 +13,7 @@ Item {
     property string count: ""
     property bool current: false
     property string cap: ""
+    property bool focusRing: false       // keyboard focus on the rail: a 2-hair ring outside the plate
     signal tapped()
 
     Layout.fillWidth: true
@@ -21,7 +22,7 @@ Item {
 
     Text {
         visible: n.cap.length > 0
-        anchors.left: parent.left; anchors.leftMargin: Theme.s3
+        anchors.left: parent.left; anchors.leftMargin: Theme.s5
         anchors.right: parent.right
         anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s2
         text: n.cap.toUpperCase()
@@ -43,11 +44,27 @@ Item {
             edge: n.current ? FaceKit.instLine : FaceKit.instLineSoft
             fill: n.current ? FaceKit.instWashHot : FaceKit.instWash
         }
+        // the current entry's lit tick on the left edge (mockup .rm[aria-current]::before)
+        Rectangle {
+            visible: n.current
+            x: 0; y: Theme.px(12)
+            width: Theme.hair * 2; height: 16
+            color: FaceKit.instLit
+        }
+        SetEtch {
+            anchors.fill: parent
+            anchors.margins: -(Theme.hair * 2)
+            cut: Theme.instChamferSm
+            visible: n.focusRing
+            edge: FaceKit.instFocus
+            edgeWidth: Theme.hair * 2
+            fill: "transparent"
+        }
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: Theme.s3
-            anchors.rightMargin: Theme.s3
-            spacing: Theme.s3
+            anchors.leftMargin: Theme.s5
+            anchors.rightMargin: Theme.s5
+            spacing: Theme.s5
             NyxIcon {
                 name: n.icon; size: 16
                 color: n.current ? FaceKit.instLit : FaceKit.instMuted

@@ -460,14 +460,16 @@ SetPage {
         status: page.bkProbed && page.bkPresent
                 ? (page.bkScheduled ? qsTr("Daily on") : qsTr("Manual"))
                 : (page.bkProbed ? qsTr("Local only") : qsTr("Reading…"))
-        level: !page.bkProbed ? -1 : (page.bkPresent && page.bkTargets.length > 0 ? 0 : 1)
+        level: !page.bkProbed ? -1 : (page.bkPresent && page.bkTargets.length > 0 && !(page._driveReady === 0) ? 0 : 1)
+        spark: page.bkRuns.length >= 2 ? page.bkRuns.slice(-12).map(function (r) { return Number(r.bytes) || 0; }) : []
         live: page.bkNext !== "" && page.bkNext !== "n/a" ? qsTr("next run %1").arg(page.bkNext) : ""
         readouts: [
-            { label: qsTr("Restore points"), value: page.readable || page.diskRead ? String(page._snapCount) : "—" },
-            { label: qsTr("Newest"), value: page.diskRead && page.latest > 0 ? "#" + page.latest : "—" },
-            { label: qsTr("Destinations"), value: page.bkProbed ? String(page.bkTargets.length) : "—" },
-            { label: qsTr("Plugged in"), value: page.bkProbed ? String(page._driveReady) : "—",
-              level: page.bkTargets.length > 0 && page._driveReady === 0 ? 1 : 0 }
+            { label: qsTr("Last"), value: page.bkAgeValue(), unit: page.bkAgeUnit(),
+              level: page.bkLastRun && page.bkLastRun.ok === false ? 2 : 0 },
+            { label: qsTr("Size"), value: page.bkLastRun ? page.bkBytes(page.bkLastRun.bytes)[0] : "—",
+              unit: page.bkLastRun ? page.bkBytes(page.bkLastRun.bytes)[1] : "" },
+            { label: qsTr("Kept"), value: page.bkKept > 0 ? String(page.bkKept) : "—" },
+            { label: qsTr("Restore points"), value: page.readable || page.diskRead ? String(page._snapCount) : "—" }
         ]
     }
 
@@ -750,6 +752,40 @@ SetPage {
     property bool bkActive: false
     property var bkDrives: []
     property string bkNext: ""
+    // read-only, from `nyxus-backup status --json` (its own state file): the newest run and the history
+    property var bkLastRun: null
+    property var bkRuns: []
+    // the run's own clock is local time without a zone
+    readonly property real bkLastMs: page.bkLastRun && page.bkLastRun.when ? Date.parse(String(page.bkLastRun.when)) : NaN
+    readonly property var bkLastAge: {
+        // minutes since the last run (re-read whenever status reloads)
+        page.bkLastRun;
+        return isNaN(page.bkLastMs) ? -1 : Math.max(0, Math.round((Date.now() - page.bkLastMs) / 60000));
+    }
+    function bkAgeValue() {
+        var m = page.bkLastAge;
+        if (m < 0) return "—";
+        return m < 90 ? String(m) : (m < 2880 ? String(Math.round(m / 60)) : String(Math.round(m / 1440)));
+    }
+    function bkAgeUnit() {
+        var m = page.bkLastAge;
+        if (m < 0) return "";
+        return m < 90 ? "min ago" : (m < 2880 ? "h ago" : "d ago");
+    }
+    function bkBytes(b) {
+        var n = Number(b);
+        if (!(n >= 0)) return ["—", ""];
+        if (n >= 1099511627776) return [(n / 1099511627776).toFixed(1), "TB"];
+        if (n >= 1073741824) return [(n / 1073741824).toFixed(n >= 107374182400 ? 0 : 1), "GB"];
+        return [String(Math.round(n / 1048576)), "MB"];
+    }
+    // history points kept on the destination: the deepest set's snapshot count
+    readonly property int bkKept: {
+        var m = 0;
+        for (var k in page.bkSets)
+            m = Math.max(m, ((page.bkSets[k] && page.bkSets[k].snapshots) || []).length);
+        return m;
+    }
     property string bkNote: ""
     property var bkSets: ({})
     property var bkSetNames: []
@@ -857,6 +893,8 @@ SetPage {
                 page.bkScheduled = !!(v.schedule && v.schedule.enabled);
                 page.bkActive = !!(v.schedule && v.schedule.active);
                 page.bkNext = String((v.schedule && v.schedule.next) || "");
+                page.bkLastRun = v.last_run || null;
+                page.bkRuns = v.runs || [];
             }
         }
     }

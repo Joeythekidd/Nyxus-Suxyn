@@ -71,12 +71,12 @@ RowLayout {
                 }
                 Column {
                     anchors.centerIn: parent
-                    Text {
+                    SetNum {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: board.probed ? board.score + "/3" : "…"
-                        font.family: FaceKit.fTech
-                        font.pixelSize: 26
-                        font.weight: Font.Black
+                        size: Theme.instTRead + 4
+                        weight: Font.Bold
+                        lineHeight: 28
                         color: FaceKit.text
                     }
                     Text {
@@ -148,9 +148,9 @@ RowLayout {
         Layout.preferredWidth: 230
         label: qsTr("Storage")
         live: qsTr("this machine")
-        Text {
+        SetNum {
             text: Sys.diskPercent + "%"
-            font.family: FaceKit.fTech; font.pixelSize: 38; font.weight: Font.Black
+            size: Theme.instTNum
             color: Sys.diskPercent >= 90 ? FaceKit.hot : FaceKit.text
         }
         SetPips { Layout.fillWidth: true; frac: Sys.diskPercent / 100; hot: Sys.diskPercent >= 85 }
@@ -169,9 +169,9 @@ RowLayout {
         status: UpdateWatch.count > 0 ? UpdateWatch.label
                 : UpdateWatch.checkedAt > 0 ? qsTr("Up to date") : qsTr("Not checked")
         level: UpdateWatch.count > 0 ? 1 : (UpdateWatch.checkedAt > 0 ? 0 : -1)
-        Text {
-            text: UpdateWatch.count
-            font.family: FaceKit.fTech; font.pixelSize: 38; font.weight: Font.Black
+        SetNum {
+            text: String(UpdateWatch.count)
+            size: Theme.instTNum
             color: UpdateWatch.count > 0 ? FaceKit.warn : FaceKit.text
         }
         Text {

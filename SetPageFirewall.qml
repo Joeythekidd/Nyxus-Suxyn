@@ -557,6 +557,7 @@ SetPage {
                     implicitWidth: 92
                     text: page.portNum
                     placeholder: qsTr("port")
+                    numeric: true
                     onEdited: function (t) { page.portNum = t; }
                 }
                 SetChoice {

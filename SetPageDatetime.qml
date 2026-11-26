@@ -307,7 +307,11 @@ SetPage {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.s3
+            Layout.leftMargin: Theme.s5
+            Layout.rightMargin: Theme.s5
+            Layout.topMargin: Theme.s4
+            Layout.bottomMargin: Theme.s4
+            spacing: Theme.s5
 
             SetIceFace {
                 Layout.fillWidth: true

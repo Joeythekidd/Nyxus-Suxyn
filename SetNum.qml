@@ -8,6 +8,9 @@ import QtQuick
 //   text      the string to show        size    pixel size (Theme.instT*)
 //   weight    Font.DemiBold (600) default; Font.Bold (700) for readouts
 //   family    FaceKit.fTech             color   text colour
+//   Orbitron draws its zero with a slash; the mockup's numerals are clean ovals,
+//   so with Orbitron the digit 0 is drawn with the font's own letter O (same
+//   rounded rectangle, no slash), still in a fixed digit cell.
 //   lineHeight  px; default = size (the 48/32 hero rows are 1:1; 20 -> 24)
 Item {
     id: nm
@@ -21,6 +24,7 @@ Item {
 
     readonly property real cellW: Theme.px(size * 0.8)
     readonly property real sepW: Theme.px(size * 0.34)
+    readonly property bool _plainZero: String(family).toLowerCase().indexOf("orbitron") >= 0
     readonly property var _chars: String(text).split("")
 
     implicitWidth: row.implicitWidth
@@ -41,7 +45,7 @@ Item {
                     id: glyph
                     anchors.horizontalCenter: cell.isDigit || cell.isSep ? parent.horizontalCenter : undefined
                     anchors.verticalCenter: parent.verticalCenter
-                    text: cell.modelData
+                    text: (cell.modelData === "0" && nm._plainZero) ? "O" : cell.modelData
                     font.family: nm.family
                     font.pixelSize: nm.size
                     font.weight: nm.weight

@@ -80,6 +80,8 @@ Item {
     readonly property bool noteFull: Prefs.settingsHelp || card.noteOpen
 
     property real tone: 0.35
+    // bare: no slab behind the children (a row of stones / tiles under the heading, mockup .stones)
+    property bool bare: false
     // Kept so pages can still pass `tone: page.tone`. The card body is
     // uncoloured glass — key-place colour lives on the controls, not a
     // per-card wash. Row seams are glacier[4], never rose glassBorder.
@@ -190,6 +192,7 @@ Item {
             // after transmittance are in that file's header.
             SetSlab {
                 id: slab
+                visible: !card.bare
                 anchors.fill: parent
                 cornerRadius: Theme.r2
                 level: 1

@@ -496,8 +496,52 @@ AppWindow {
                     width: parent.width
                     spacing: Theme.s4
 
-                    AppInst {
+                    Item {
+                        id: nowBlock
                         width: parent.width
+                        height: nowInst.implicitHeight
+
+                    AppInst {
+                        id: nowInst
+                        width: parent.width
+                        // live sky (setting app_weather_live_sky): drifting clouds INSIDE the header plate;
+                        // off, or window hidden: no sky item exists / nothing animates (skyTimer is gated on win.open)
+                        backdrop: [
+                            Loader {
+                            anchors.fill: parent
+                            active: win.liveSky && win.open
+                            sourceComponent: Item {
+                                clip: true
+                                opacity: win.open ? 1 : 0
+                                Rectangle {
+                                    anchors.fill: parent
+                                    gradient: Gradient {
+                                        GradientStop { position: 0; color: FaceKit.a(FaceKit.instAcc, 0.12) }
+                                        GradientStop { position: 1; color: "transparent" }
+                                    }
+                                }
+                                Repeater {
+                                    model: 3
+                                    Rectangle {
+                                        required property int index
+                                        width: Theme.up4(110 + index * 36)
+                                        height: Theme.up4(26 + index * 8)
+                                        radius: height / 2
+                                        gradient: Gradient {
+                                            orientation: Gradient.Horizontal
+                                            GradientStop { position: 0; color: "transparent" }
+                                            GradientStop { position: 0.5; color: FaceKit.a(FaceKit.instAcc, 0.34) }
+                                            GradientStop { position: 1; color: "transparent" }
+                                        }
+                                        opacity: 0.22 + Math.min(0.28, (Number(win.cloud) || 35) / 280)
+                                        y: Theme.px(16 + index * 20)
+                                        x: Theme.px(parent.width * (0.35 + index * 0.22)
+                                           + Math.sin((win.skyPhase + index * 0.28) * Math.PI * 2) * 26)
+                                    }
+                                }
+                            }
+                        }
+                        ]
                         label: qsTr("Now")
                         status: win.fetching ? qsTr("Updating") : (win.offline ? qsTr("Offline") : qsTr("Updated"))
                         level: win.fetching ? 1 : (win.offline ? 2 : 0)
@@ -535,6 +579,7 @@ AppWindow {
                                 }
                             }
                         }
+                    }
                     }
 
                     Text {

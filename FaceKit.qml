@@ -64,6 +64,11 @@ Singleton {
     readonly property string fUi: Theme.fUi
     readonly property string fNum: Theme.fNum
     readonly property string fTech: Theme.fTech
+    // Orbitron draws its zero slashed; the instrument numerals are clean ovals
+    // (mockup v2), so a plain Text in fTech runs its digits through this (0 -> the
+    // font's own O). SetNum does the same per digit cell.
+    readonly property bool plainZero: String(Theme.fTech).toLowerCase().indexOf("orbitron") >= 0
+    function zero(s) { return plainZero ? String(s).replace(/0/g, "O") : String(s); }
 
     // ── geometry the faces share ────────────────────────────────────
     // A themed card is 336 wide (the 348 layer less a 6 px margin each

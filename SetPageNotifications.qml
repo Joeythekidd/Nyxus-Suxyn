@@ -137,6 +137,13 @@ SetPage {
         SettingsStore.setValue(key, !SettingsStore.boolValue(key, fallback));
     }
 
+    // 24 hourly arrival counts, refreshed when one arrives and once a minute
+    property var hourly: []
+    function refreshHourly() { page.hourly = Sys.hourlyArrivals(); }
+    Connections { target: Sys; function onNotifArrivalsChanged() { page.refreshHourly(); } }
+    Timer { interval: 60000; running: true; repeat: true; onTriggered: page.refreshHourly() }
+    Component.onCompleted: page.refreshHourly()
+
     SetInstGeneric {
         label: qsTr("Inbox")
         status: Sys.dnd ? qsTr("Quiet") : (page.quietNow ? qsTr("Quiet hours") : qsTr("Open"))
@@ -148,6 +155,8 @@ SetPage {
             { label: qsTr("Stack"), value: String(page.toastStack) },
             { label: qsTr("Quiet hours"), value: page.quietOn ? page.quietFrom + "–" + page.quietTo : qsTr("Off") }
         ]
+        // arrivals per hour over the last 24 h (Sys stamps every one); flat until two have landed
+        spark: page.hourly
     }
 
     // ══ INTERRUPTIONS ══════════════════════════════════════════════════

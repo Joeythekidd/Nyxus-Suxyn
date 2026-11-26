@@ -120,7 +120,7 @@ Item {
         id: readout
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        text: sld.format(sld._shown) + sld.suffix
+        text: FaceKit.zero(sld.format(sld._shown) + sld.suffix)
         color: drag.active || hov.hovered || sld.activeFocus ? FaceKit.text : FaceKit.muted
         font.family: FaceKit.fTech
         font.weight: Font.Bold
@@ -132,7 +132,7 @@ Item {
         TextMetrics {
             id: metrics
             font: readout.font
-            text: sld.format(sld.to) + sld.suffix
+            text: FaceKit.zero(sld.format(sld.to) + sld.suffix)
         }
     }
 

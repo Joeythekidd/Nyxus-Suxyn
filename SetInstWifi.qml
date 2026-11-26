@@ -1,3 +1,4 @@
+import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 
@@ -7,6 +8,33 @@ SetInstrument {
     id: inst
     readonly property bool linked: Sys.wifiOn && Sys.wifiName !== ""
     readonly property real qual: Sys.netWifiQual >= 0 ? Math.min(70, Sys.netWifiQual) / 70 : (linked ? 0.6 : 0)
+    // Wi-Fi has no sysfs `speed`: ask NetworkManager for the in-use AP's bit rate
+    // (no rescan; every 5 s while this instrument exists). Wired links keep Sys.netLinkMbps.
+    property int wifiRate: 0
+    readonly property int linkMbps: Sys.netLinkMbps > 0 ? Sys.netLinkMbps : inst.wifiRate
+    Process {
+        id: rateProc
+        running: false
+        command: ["nmcli", "-t", "-f", "IN-USE,RATE", "device", "wifi", "list", "--rescan", "no"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var best = 0;
+                var lines = String(this.text || "").split("\n");
+                for (var i = 0; i < lines.length; i++) {
+                    var m = /^\*:(\d+)/.exec(lines[i]);
+                    if (m) best = parseInt(m[1], 10);
+                }
+                inst.wifiRate = best;
+            }
+        }
+    }
+    Timer {
+        interval: 5000; repeat: true; triggeredOnStart: true
+        running: inst.linked
+        onTriggered: { if (!rateProc.running) rateProc.running = true; }
+    }
+    onLinkedChanged: if (!inst.linked) inst.wifiRate = 0
+
     label: qsTr("Connection")
     status: !Sys.wifiOn ? qsTr("Wi-Fi off") : (linked ? qsTr("Connected") : qsTr("Not connected"))
     level: !Sys.wifiOn ? -1 : (linked ? 0 : 1)
@@ -15,9 +43,9 @@ SetInstrument {
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.s6
-        Text {
+        SetNum {
             text: inst.linked ? Math.round(inst.qual * 100) + "%" : "—"
-            font.family: FaceKit.fTech; font.pixelSize: 42; font.weight: Font.Black
+            size: Theme.instTNum
             color: inst.linked ? FaceKit.text : FaceKit.dim
             Layout.preferredWidth: 130
         }
@@ -34,7 +62,7 @@ SetInstrument {
     RowLayout {
         spacing: Theme.s8
         SetReadout { label: qsTr("Network"); value: inst.linked ? Sys.wifiName : qsTr("None") }
-        SetReadout { label: qsTr("Link"); value: Sys.netLinkMbps > 0 ? String(Sys.netLinkMbps) : "—"; unit: Sys.netLinkMbps > 0 ? "Mb/s" : "" }
+        SetReadout { label: qsTr("Link"); value: inst.linkMbps > 0 ? String(inst.linkMbps) : "—"; unit: inst.linkMbps > 0 ? "Mb/s" : "" }
         SetReadout { label: qsTr("Throughput"); value: Sys.netText }
     }
 }

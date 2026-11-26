@@ -368,6 +368,13 @@ SetPage {
         }
     }
 
+    // Restart / Shut down: the same systemctl verbs PowerMenu runs; the buttons are
+    // danger two-taps (the second tap is the confirmation).
+    Process { id: rebooter; running: false; command: ["systemctl", "reboot"]
+        onExited: function (code) { if (code !== 0) page.sleepNote = qsTr("Restart was refused (exit %1).").arg(code); } }
+    Process { id: powerer; running: false; command: ["systemctl", "poweroff"]
+        onExited: function (code) { if (code !== 0) page.sleepNote = qsTr("Shut down was refused (exit %1).").arg(code); } }
+
     Process {
         id: hibernator
         running: false
@@ -667,6 +674,41 @@ SetPage {
         SetRow {
             visible: page.sleepNote !== ""
             title: page.sleepNote
+        }
+    }
+
+    // ── actions (mockup: Sleep now · Restart · Shut down) ───────────────
+    SetCard {
+        heading: qsTr("Actions")
+        tone: page.tone
+        bare: true
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s5
+            SetButton {
+                text: qsTr("Sleep now")
+                icon: "moon"
+                enabled: page.sleepAllowed && !sleeper.running
+                onClicked: { page.sleepNote = ""; sleeper.running = true; }
+            }
+            SetButton {
+                text: qsTr("Restart")
+                icon: "refresh"
+                danger: true
+                confirmText: qsTr("Restart now")
+                enabled: !rebooter.running
+                onClicked: { page.sleepNote = ""; rebooter.running = true; }
+            }
+            SetButton {
+                text: qsTr("Shut down")
+                icon: "power"
+                danger: true
+                confirmText: qsTr("Shut down now")
+                enabled: !powerer.running
+                onClicked: { page.sleepNote = ""; powerer.running = true; }
+            }
+            Item { Layout.fillWidth: true }
         }
     }
 

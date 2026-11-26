@@ -1,5 +1,7 @@
 pragma ComponentBehavior: Bound
 // Settings ▸ System ▸ Notes. Live keys the glass Notes window reads.
+import Quickshell
+import Quickshell.Io
 import QtQuick
 
 SetPage {
@@ -9,17 +11,43 @@ SetPage {
     title: qsTr("Notes")
     blurb: qsTr("How the notebook writes, and what it shows.")
 
+    // read-only look at the notebook: how many notes, how many words, edits per day (14 d)
+    property var noteRows: []
+    readonly property var editsPerDay: {
+        var b = [];
+        for (var i = 0; i < 14; i++) b.push(0);
+        var now = Math.floor(Date.now() / 1000);
+        for (var k = 0; k < page.noteRows.length; k++) {
+            var age = Math.floor((now - Number(page.noteRows[k].mtime || 0)) / 86400);
+            if (age >= 0 && age < 14) b[13 - age] += 1;
+        }
+        return b;
+    }
+    Component.onCompleted: noteList.running = true
+    Process {
+        id: noteList
+        running: false
+        command: ["python3", Quickshell.shellPath("notes-io.py"), "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { var r = JSON.parse(String(this.text)); page.noteRows = Array.isArray(r) ? r : []; }
+                catch (e) { page.noteRows = []; }
+            }
+        }
+    }
+
     SetInstGeneric {
         label: qsTr("Notebook")
         status: String(SettingsStore.value("app_notes_format", "Markdown"))
         level: 0
         live: qsTr("settings")
         readouts: [
+            { label: qsTr("Notes"), value: String(page.noteRows.length) },
+            { label: qsTr("Words"), value: String(page.noteRows.reduce(function (t, r) { return t + Number(r.words || 0); }, 0)) },
             { label: qsTr("Format"), value: String(SettingsStore.value("app_notes_format", "Markdown")) },
-            { label: qsTr("Type size"), value: String(SettingsStore.value("app_notes_font_size", 13)), unit: "px" },
-            { label: qsTr("Autosave"), value: Number(SettingsStore.value("app_notes_autosave_secs", 10)) === 0 ? qsTr("On close") : String(SettingsStore.value("app_notes_autosave_secs", 10)), unit: Number(SettingsStore.value("app_notes_autosave_secs", 10)) === 0 ? "" : "s" },
-            { label: qsTr("Sidebar"), value: SettingsStore.value("app_notes_sidebar", true) ? qsTr("On") : qsTr("Off") }
+            { label: qsTr("Autosave"), value: Number(SettingsStore.value("app_notes_autosave_secs", 10)) === 0 ? qsTr("On close") : String(SettingsStore.value("app_notes_autosave_secs", 10)), unit: Number(SettingsStore.value("app_notes_autosave_secs", 10)) === 0 ? "" : "s" }
         ]
+        spark: page.editsPerDay
     }
 
     SetCard {

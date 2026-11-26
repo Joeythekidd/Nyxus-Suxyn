@@ -400,3 +400,5 @@ AppRow          1.0 AppRow.qml
 AppNav          1.0 AppNav.qml
 AppGhost        1.0 AppGhost.qml
 AppField        1.0 AppField.qml
+SetChromeBtn    1.0 SetChromeBtn.qml
+SetTab          1.0 SetTab.qml

@@ -86,6 +86,50 @@ SetPage {
         }
     }
 
+    // ── battery + cell signal of the selected phone (KDE Connect plugins, read-only) ──
+    // battery: org.kde.kdeconnect.device.battery {charge, isCharging}
+    // connectivity_report: {cellularNetworkType, cellularNetworkStrength 0..4}
+    // Both only exist while the phone is paired and reachable and has the plugin
+    // enabled; anything else leaves the readouts at "—" (no invented numbers).
+    property int phoneCharge: -1
+    property int phoneCharging: -1        // -1 unknown, 0 no, 1 yes
+    property int phoneSignal: -1          // 0..4
+    property string phoneNet: ""
+    readonly property bool vitalsEligible: page.hasSelection && !!page.selectedDevice.paired
+                                           && !!page.selectedDevice.reachable
+                                           && /^[A-Za-z0-9_]+$/.test(String(page.selectedDevice.id))
+    function clearVitals() { page.phoneCharge = -1; page.phoneCharging = -1; page.phoneSignal = -1; page.phoneNet = ""; }
+    function readVitals() {
+        if (!page.vitalsEligible) { page.clearVitals(); return; }
+        if (!phoneVitals.running) phoneVitals.running = true;
+    }
+    onVitalsEligibleChanged: page.readVitals()
+    onSelectedDeviceIdChanged: { page.clearVitals(); page.readVitals(); }
+    Timer { interval: 60000; running: page.vitalsEligible; repeat: true; onTriggered: page.readVitals() }
+    Process {
+        id: phoneVitals
+        running: false
+        command: ["sh", "-c",
+            'D=/modules/kdeconnect/devices/"$1"; P=org.freedesktop.DBus.Properties.GetAll\n'
+          + 'gdbus call --session --dest org.kde.kdeconnect --object-path "$D/battery" --method $P org.kde.kdeconnect.device.battery 2>/dev/null\n'
+          + 'echo ---\n'
+          + 'gdbus call --session --dest org.kde.kdeconnect --object-path "$D/connectivity_report" --method $P org.kde.kdeconnect.device.connectivity_report 2>/dev/null\n',
+            "sh", String(page.selectedDevice.id)]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(this.text || "");
+                var m = /'charge':\s*<(-?\d+)>/.exec(t);
+                page.phoneCharge = m ? Math.max(0, Math.min(100, parseInt(m[1], 10))) : -1;
+                m = /'isCharging':\s*<(true|false)>/.exec(t);
+                page.phoneCharging = m ? (m[1] === "true" ? 1 : 0) : -1;
+                m = /'cellularNetworkStrength':\s*<(-?\d+)>/.exec(t);
+                page.phoneSignal = m ? Math.max(0, Math.min(4, parseInt(m[1], 10))) : -1;
+                m = /'cellularNetworkType':\s*<'([^']*)'>/.exec(t);
+                page.phoneNet = m ? m[1] : "";
+            }
+        }
+    }
+
     Process {
         id: phoneAction
         running: false
@@ -109,11 +153,18 @@ SetPage {
                 : (page.devices.length > 0 ? qsTr("Available") : qsTr("None seen"))
         level: page.devices.length === 0 ? -1 : 0
         live: page.hasSelection ? String(page.selectedDevice.name || page.selectedDevice.id) : ""
+        // the selected phone's battery as the ring; absent (and the readouts say why) when unknown
+        ringFrac: page.phoneCharge >= 0 ? page.phoneCharge / 100 : -1
+        ringHot: page.phoneCharge >= 0 && page.phoneCharging !== 1 && page.phoneCharge <= 15
+        ringValue: page.phoneCharge >= 0 ? String(page.phoneCharge) : ""
+        ringUnit: page.phoneCharge >= 0 ? (page.phoneCharging === 1 ? qsTr("charging") : "%") : ""
         readouts: [
-            { label: qsTr("Devices"), value: String(page.devices.length) },
-            { label: qsTr("Paired"), value: String(page.devices.filter(function (d) { return d.paired; }).length) },
-            { label: qsTr("Reachable"), value: String(page.devices.filter(function (d) { return d.reachable; }).length) },
-            { label: qsTr("Daemon"), value: page.phoneTools.gdbus ? qsTr("D-Bus") : "—", level: page.phoneTools.gdbus ? 0 : 1 }
+            { label: qsTr("Battery"), value: page.phoneCharge >= 0 ? String(page.phoneCharge) : "—", unit: page.phoneCharge >= 0 ? "%" : "" },
+            { label: qsTr("Signal"), value: page.phoneSignal >= 0 ? String(page.phoneSignal) : "—",
+              unit: page.phoneSignal >= 0 ? "/ 4" + (page.phoneNet !== "" ? " " + page.phoneNet : "") : "",
+              level: page.phoneSignal === 0 ? 1 : 0 },
+            { label: qsTr("Notifications"), value: page.hasSelection ? (page.hasCapability("notifications") ? qsTr("On") : qsTr("Off")) : "—" },
+            { label: qsTr("Paired"), value: page.devices.filter(function (d) { return d.paired; }).length + " / " + page.devices.length }
         ]
     }
 

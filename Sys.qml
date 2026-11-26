@@ -234,6 +234,59 @@ Singleton {
         return seen;
     }
 
+    // ── arrivals, last 24 h (for Settings > Notifications' sparkline) ────────
+    // `trackedNotifications` is the LIVE list (capped, aged out, cleared by the user),
+    // so it cannot answer "how many came in each hour". Every arrival is stamped here
+    // (ms epoch, newest last, <= 24 h old, <= 600 kept) and mirrored to
+    // ~/.cache/nyxus/notif-arrivals.json so a shell restart keeps the day.
+    property var notifArrivals: []
+    function _pruneArrivals(list, now) {
+        var cut = now - 86400000;
+        var out = [];
+        for (var i = 0; i < list.length; i++)
+            if (list[i] >= cut && list[i] <= now + 60000)
+                out.push(list[i]);
+        return out.length > 600 ? out.slice(out.length - 600) : out;
+    }
+    function recordArrival() {
+        var now = Date.now();
+        var next = sys._pruneArrivals(sys.notifArrivals, now);
+        next.push(now);
+        sys.notifArrivals = next;
+        arrivalsSave.restart();
+    }
+    // 24 hourly counts, oldest first, the last bucket is the hour that is still running
+    function hourlyArrivals() {
+        var now = Date.now();
+        var b = [];
+        for (var h = 0; h < 24; h++) b.push(0);
+        var list = sys.notifArrivals;
+        for (var i = 0; i < list.length; i++) {
+            var age = Math.floor((now - list[i]) / 3600000);
+            if (age >= 0 && age < 24)
+                b[23 - age] += 1;
+        }
+        return b;
+    }
+    Timer { id: arrivalsSave; interval: 3000; repeat: false
+        onTriggered: arrivalsFile.setText(JSON.stringify(sys._pruneArrivals(sys.notifArrivals, Date.now()))) }
+    FileView {
+        id: arrivalsFile
+        path: Quickshell.env("HOME") + "/.cache/nyxus/notif-arrivals.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                var d = JSON.parse(arrivalsFile.text());
+                if (Array.isArray(d)) {
+                    var now = Date.now();
+                    var merged = sys._pruneArrivals(d.map(Number).filter(function (x) { return !isNaN(x); }), now)
+                        .concat(sys.notifArrivals).sort(function (a, c) { return a - c; });
+                    sys.notifArrivals = sys._pruneArrivals(merged, now);
+                }
+            } catch (e) { }
+        }
+    }
+
     NotificationServer {
         id: notifServer
         keepOnReload: false
@@ -243,6 +296,7 @@ Singleton {
         actionIconsSupported: true
         onNotification: function (n) {
             n.tracked = true;
+            sys.recordArrival();
             // WIP-661. The bound lives HERE, on the only path that adds one,
             // and it runs before anything can return early — DND leaves below
             // without touching the list, so a silenced session would otherwise

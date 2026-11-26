@@ -13,9 +13,9 @@ SetInstrument {
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.s6
-        Text {
-            text: Math.round(Sys.volume * 100)
-            font.family: FaceKit.fTech; font.pixelSize: 42; font.weight: Font.Black
+        SetNum {
+            text: String(Math.round(Sys.volume * 100))
+            size: Theme.instTNum
             color: Sys.muted ? FaceKit.dim : FaceKit.text
             Layout.preferredWidth: 96
         }

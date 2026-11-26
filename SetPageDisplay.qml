@@ -970,6 +970,36 @@ SetPage {
         }
     }
 
+    // ══ MONITORS (stones: one per connected output; tap picks it for the arrange / mirror tools below) ══
+    SetCard {
+        heading: qsTr("Monitors")
+        tone: page.tone
+        bare: true
+        visible: page.monitors.length > 0
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: Math.max(1, Math.floor((width + Theme.s5) / (184 + Theme.s5)))
+            columnSpacing: Theme.s5
+            rowSpacing: Theme.s5
+            Repeater {
+                model: page.monitors
+                delegate: SetStone {
+                    required property var modelData
+                    required property int index
+                    icon: "display"
+                    title: String(modelData.name || qsTr("Display"))
+                    sub: (modelData.description && String(modelData.description) !== ""
+                          ? String(modelData.description).replace(/\s*\(.*\)$/, "") + " · " : "")
+                         + Math.round(modelData.refreshRate) + " Hz"
+                    selected: page.arrangePicked === "" ? index === 0
+                              : String(modelData.name || "") === page.arrangePicked
+                    onActivated: page.arrangePicked = String(modelData.name || "")
+                }
+            }
+        }
+    }
+
     // ══ MONITORS ═══════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Displays")
@@ -984,22 +1014,6 @@ SetPage {
             kicker: qsTr("DISPLAY")
             caption: qsTr("Hyprland is not reporting any monitor")
             detail: qsTr("That normally means this shell is not running under Hyprland.")
-        }
-
-        Repeater {
-            model: page.monitors
-
-            delegate: SetIceFace {
-                required property var modelData
-                kicker: String(modelData.name || "DISPLAY").toUpperCase()
-                reading: modelData.width + "×" + modelData.height
-                caption: (modelData.description && String(modelData.description) !== "")
-                         ? String(modelData.description) : String(modelData.name)
-                detail: Math.round(modelData.refreshRate) + " Hz · scale "
-                        + Number(modelData.scale).toFixed(2)
-                        + (modelData.focused ? " · primary" : "")
-                selected: !!modelData.focused
-            }
         }
 
         Repeater {
