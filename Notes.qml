@@ -426,7 +426,7 @@ AppWindow {
     Shortcut {
         sequences: ["Ctrl+F"]
         enabled: win.visible && !win.noteLocked && win.selectedPath.length > 0
-        onActivated: findField.forceActiveFocus()
+        onActivated: findField.inputItem.forceActiveFocus()
     }
     Shortcut {
         sequences: ["Ctrl+S"]
@@ -450,7 +450,7 @@ AppWindow {
     }
     Shortcut {
         sequences: ["Escape"]
-        enabled: win.visible && findField.activeFocus
+        enabled: win.visible && findField.editing
         onActivated: {
             findField.text = "";
             win.findNeedle = "";
@@ -682,50 +682,7 @@ AppWindow {
         }
     }
 
-    component Ghost: Item {
-        id: g
-        property string mark: ""
-        property bool on: false
-        property bool danger: false
-        property bool enabled: true
-        signal tapped()
-
-        implicitWidth: Math.max(36, lab.implicitWidth + 18)
-        implicitHeight: 28
-        width: implicitWidth
-        height: implicitHeight
-        opacity: g.enabled ? 1 : 0.35
-        scale: tap.pressed ? 0.985 : (gh.hovered && g.enabled ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: g.on ? Theme.elevated : "transparent"
-            borderWidth: 1
-            borderColor: Theme.soften(
-                g.danger ? win.magma
-                         : (gh.hovered ? win.iceFocus : win.iceHair),
-                g.on || gh.hovered ? 0.85 : 0.45)
-        }
-        Text {
-            id: lab
-            anchors.centerIn: parent
-            text: g.mark
-            color: g.danger
-                   ? (gh.hovered ? win.magmaHot : win.magma)
-                   : Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            font.weight: Theme.wStrong
-            elide: Text.ElideRight
-            clip: true
-        }
-        HoverHandler { id: gh; cursorShape: g.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        TapHandler { id: tap; enabled: g.enabled; onTapped: g.tapped() }
-    }
+    component Ghost: AppGhost {}
 
     RowLayout {
         anchors.fill: parent
@@ -744,7 +701,7 @@ AppWindow {
 
                 Text {
                     text: qsTr("BOOKS")
-                    color: Theme.textDim
+                    color: FaceKit.instDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.weight: Theme.wStrong
@@ -769,62 +726,33 @@ AppWindow {
                                 id: tab
                                 required property string modelData
                                 width: spineCol.width
-                                height: 36
+                                height: 40
                                 readonly property bool current: tab.modelData === win.book
-                                CutRect {
+                                AppNav {
                                     anchors.fill: parent
-                                    radius: Theme.r1
-                                    color: tab.current ? Theme.elevated : "transparent"
-                                    borderWidth: 1
-                                    borderColor: Theme.soften(
-                                        tab.current || tabHov.hovered ? win.iceFocus : win.iceHair,
-                                        tab.current ? 0.85 : (tabHov.hovered ? 0.70 : 0.28))
+                                    icon: "book"
+                                    label: tab.modelData
+                                    current: tab.current
+                                    onTapped: win.book = tab.modelData
                                 }
-                                Text {
-                                    anchors.fill: parent
-                                    anchors.margins: Theme.s3
-                                    text: tab.modelData
-                                    color: tab.current ? Theme.text : Theme.textMuted
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tCaption
-                                    font.weight: tab.current ? Theme.wStrong : Font.Normal
-                                    elide: Text.ElideRight
-                                    verticalAlignment: Text.AlignVCenter
-                                    clip: true
-                                }
-                                HoverHandler { id: tabHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: win.book = tab.modelData }
                             }
                         }
                     }
                 }
 
-                Rectangle {
+                SetField {
+                    id: bookName
                     visible: win.namingBook
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.50)
-                    border.width: 1
-                    border.color: Theme.soften(win.iceFocus, 0.80)
-                    TextInput {
-                        id: bookName
-                        anchors.fill: parent
-                        anchors.margins: Theme.s3
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        clip: true
-                        Keys.onReturnPressed: function (e) {
-                            win.createBook(bookName.text);
-                            bookName.text = "";
-                            e.accepted = true;
-                        }
-                        Keys.onEscapePressed: function (e) {
-                            win.namingBook = false;
-                            bookName.text = "";
-                            e.accepted = true;
-                        }
+                    placeholder: qsTr("Book name")
+                    inputItem.Keys.onReturnPressed: function (e) {
+                        win.createBook(bookName.text);
+                        bookName.text = "";
+                        e.accepted = true;
+                    }
+                    inputItem.Keys.onEscapePressed: function (e) {
+                        win.namingBook = false;
+                        bookName.text = "";
+                        e.accepted = true;
                     }
                 }
                 Ghost {
@@ -836,7 +764,7 @@ AppWindow {
                             bookName.text = "";
                         } else {
                             win.namingBook = true;
-                            bookName.forceActiveFocus();
+                            bookName.inputItem.forceActiveFocus();
                         }
                     }
                 }
@@ -847,7 +775,7 @@ AppWindow {
             visible: win.sidebarOn
             Layout.preferredWidth: 1
             Layout.fillHeight: true
-            color: Theme.soften(win.iceHair, 0.45)
+            color: FaceKit.instLineSoft
         }
 
         // ── rail ────────────────────────────────────────────────────
@@ -870,7 +798,7 @@ AppWindow {
                     }
                     Text {
                         text: win.query.length ? qsTr("ALL NOTES") : win.book.toUpperCase()
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Theme.wStrong
@@ -880,7 +808,7 @@ AppWindow {
                     }
                     Text {
                         text: String(win.visibleNotes.length)
-                        color: Theme.textMuted
+                        color: FaceKit.instMuted
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tMicro
                         font.features: ({ "tnum": 1 })
@@ -892,43 +820,10 @@ AppWindow {
                     }
                 }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.62)
-                    border.width: 1
-                    border.color: Theme.soften(searchHov.hovered || queryField.activeFocus
-                                               ? win.iceFocus : win.iceHair,
-                                               searchHov.hovered || queryField.activeFocus ? 0.80 : 0.45)
-
-                    HoverHandler { id: searchHov }
-
-                    TextInput {
-                        id: queryField
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.s4
-                        anchors.rightMargin: Theme.s4
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        clip: true
-                        selectByMouse: true
-                        selectionColor: Theme.soften(win.iceFocus, 0.28)
-                        onTextChanged: win.query = text
-                    }
-                    Text {
-                        anchors.fill: queryField
-                        visible: queryField.text.length === 0 && !queryField.activeFocus
-                        text: qsTr("Search notes")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.italic: true
-                        font.pixelSize: Theme.tCaption
-                        elide: Text.ElideRight
-                        clip: true
-                        enabled: false
-                    }
+                SetField {
+                    id: queryField
+                    placeholder: qsTr("Search notes")
+                    onEdited: function (t) { win.query = t; }
                 }
 
                 Flickable {
@@ -956,54 +851,11 @@ AppWindow {
 
                                 readonly property bool current: row.modelData.path === win.selectedPath
 
-                                scale: rowHov.hovered ? 1.012 : 1.0
-                                Behavior on scale {
-                                    NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-                                }
-
-                                CutRect {
+                                SetEtch {
                                     anchors.fill: parent
-                                    radius: Theme.r1
-                                    color: row.current ? Theme.elevated
-                                         : (rowHov.hovered ? Theme.soften(Theme.elevated, 0.40)
-                                                           : "transparent")
-                                }
-                                Pane {
-                                    visible: row.current
-                                    anchors.fill: parent
-                                    elevation: 1
-                                    bloomAtRest: false
-                                    fill: Theme.panelMid
-                                    radius: Theme.r1
-                                    focusLevel: rowHov.hovered ? 0.55 : 0.18
-
-                                    CutRect {
-                                        anchors.fill: parent
-                                        radius: Theme.r1
-                                        gradTop: Theme.swellGroundTop
-                                        gradMid: Theme.swellGroundMid
-                                        gradFoot: Theme.swellGroundFoot
-                                    }
-                                    GlassEdge {
-                                        anchors.fill: parent
-                                        radiusTL: Theme.r1; radiusTR: Theme.r1
-                                        radiusBR: Theme.r1; radiusBL: Theme.r1
-                                        body: 0
-                                        wash: 0
-                                        edging: 0.70
-                                    }
-                                }
-                                CutRect {
-                                    anchors.fill: parent
-                                    radius: Theme.r1
-                                    color: "transparent"
-                                    borderWidth: 1
-                                    borderColor: Theme.soften(
-                                        rowHov.hovered && !row.current ? win.iceFocus : win.iceHair,
-                                        row.current ? 0.85 : (rowHov.hovered ? 0.80 : 0.28))
-                                    Behavior on borderColor {
-                                        ColorAnimation { duration: Theme.durQuick }
-                                    }
+                                    cut: Theme.instChamferSm
+                                    edge: row.current ? FaceKit.instLine : rowHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+                                    fill: row.current ? FaceKit.instWashHot : rowHov.hovered ? FaceKit.instWash : "transparent"
                                 }
 
                                 ColumnLayout {
@@ -1034,7 +886,7 @@ AppWindow {
                                         }
                                         Text {
                                             text: win.ageText(row.modelData.mtime)
-                                            color: Theme.textDim
+                                            color: FaceKit.instDim
                                             font.family: Theme.fNum
                                             font.pixelSize: Theme.tMicro
                                             font.features: ({ "tnum": 1 })
@@ -1049,7 +901,7 @@ AppWindow {
                                               : (row.modelData.snippet.length > 0
                                                  ? row.modelData.snippet
                                                  : qsTr("Empty note"))
-                                        color: Theme.textMuted
+                                        color: FaceKit.instMuted
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tCaption
                                         elide: Text.ElideRight
@@ -1070,7 +922,7 @@ AppWindow {
                             text: win.query.length > 0
                                   ? qsTr("No notes match.")
                                   : qsTr("Nothing noted. Click New.")
-                            color: Theme.textDim
+                            color: FaceKit.instDim
                             font.family: Theme.fUi
                             font.italic: true
                             font.pixelSize: Theme.tBody
@@ -1087,7 +939,7 @@ AppWindow {
             visible: win.sidebarOn
             Layout.preferredWidth: 1
             Layout.fillHeight: true
-            color: Theme.soften(win.iceHair, 0.45)
+            color: FaceKit.instLineSoft
         }
 
         // ── editor ──────────────────────────────────────────────────
@@ -1104,10 +956,10 @@ AppWindow {
                     text: win.noteLocked
                           ? (win.currentNote ? win.currentNote.name : qsTr("Locked"))
                           : (win.currentTitle.length > 0 ? win.currentTitle : qsTr("No note open"))
-                    color: Theme.text
-                    font.family: Theme.fUiTitle
-                    font.pixelSize: Theme.tHead
-                    font.weight: Font.DemiBold
+                    color: FaceKit.text
+                    font.family: FaceKit.fTech
+                    font.pixelSize: Theme.instTTitle
+                    font.weight: Font.Bold
                     elide: Text.ElideRight
                     clip: true
                     maximumLineCount: 1
@@ -1132,21 +984,26 @@ AppWindow {
                 }
             }
 
+            AppInst {
+                Layout.fillWidth: true
+                visible: win.selectedPath.length > 0
+                label: qsTr("Note")
+                status: win.noteLocked ? qsTr("Locked") : (win.dirty ? qsTr("Unsaved") : qsTr("Saved"))
+                level: win.noteLocked ? -1 : (win.dirty ? 1 : 0)
+                live: win.currentNote ? String(win.currentNote.book || "") : ""
+                readouts: [{ label: qsTr("Words"), value: win.noteLocked ? "—" : String(win.wordCount) },
+                           { label: qsTr("Chars"), value: win.noteLocked ? "—" : String(win.charCount) },
+                           { label: qsTr("Format"), value: String(win.noteFormat) }]
+            }
+
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                CutRect {
+                SetEtch {
                     anchors.fill: parent
-                    radius: Theme.r1
-                    color: Theme.elevated
-                }
-                CutRect {
-                    anchors.fill: parent
-                    radius: Theme.r1
-                    color: "transparent"
-                    borderWidth: 1
-                    borderColor: Theme.soften(win.iceHair, 0.45)
+                    cut: Theme.instChamfer
+                    fill: FaceKit.a(Theme.void_, 0.34)
                 }
 
                 ColumnLayout {
@@ -1167,62 +1024,30 @@ AppWindow {
                             anchors.rightMargin: Theme.s4
                             spacing: Theme.s3
 
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 28
-                                radius: Theme.r1
-                                color: Theme.soften(Theme.void_, 0.50)
-                                border.width: 1
-                                border.color: Theme.soften(
-                                    findHov.hovered || findField.activeFocus ? win.iceFocus : win.iceHair,
-                                    findHov.hovered || findField.activeFocus ? 0.80 : 0.45)
-                                HoverHandler { id: findHov }
-                                TextInput {
-                                    id: findField
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Theme.s4
-                                    anchors.rightMargin: Theme.s4
-                                    color: Theme.text
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tCaption
-                                    clip: true
-                                    selectByMouse: true
-                                    persistentSelection: true
-                                    selectionColor: Theme.soften(win.iceFocus, 0.28)
-                                    enabled: win.selectedPath.length > 0 && !win.noteLocked
-                                    onTextChanged: {
-                                        win.findNeedle = text;
-                                        win.findAt = 0;
-                                        win.findArmed = text.length > 0;
-                                        win.recomputeFind();
-                                        win.findReveal();
-                                    }
-                                    Keys.onReturnPressed: function (e) {
-                                        win.findStep(e.modifiers & Qt.ShiftModifier ? -1 : 1);
-                                        e.accepted = true;
-                                    }
-                                    Keys.onEnterPressed: function (e) {
-                                        win.findStep(e.modifiers & Qt.ShiftModifier ? -1 : 1);
-                                        e.accepted = true;
-                                    }
+                            SetField {
+                                id: findField
+                                placeholder: qsTr("Find in note")
+                                enabled: win.selectedPath.length > 0 && !win.noteLocked
+                                onEdited: function (t) {
+                                    win.findNeedle = t;
+                                    win.findAt = 0;
+                                    win.findArmed = t.length > 0;
+                                    win.recomputeFind();
+                                    win.findReveal();
                                 }
-                                Text {
-                                    anchors.fill: findField
-                                    visible: findField.text.length === 0 && !findField.activeFocus
-                                    text: qsTr("Find in note")
-                                    color: Theme.textDim
-                                    font.family: Theme.fUi
-                                    font.italic: true
-                                    font.pixelSize: Theme.tCaption
-                                    elide: Text.ElideRight
-                                    clip: true
-                                    enabled: false
+                                inputItem.Keys.onReturnPressed: function (e) {
+                                    win.findStep(e.modifiers & Qt.ShiftModifier ? -1 : 1);
+                                    e.accepted = true;
+                                }
+                                inputItem.Keys.onEnterPressed: function (e) {
+                                    win.findStep(e.modifiers & Qt.ShiftModifier ? -1 : 1);
+                                    e.accepted = true;
                                 }
                             }
                             Text {
                                 visible: win.findNeedle.length > 0
                                 text: win.findCountText
-                                color: Theme.textMuted
+                                color: FaceKit.instMuted
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tMicro
                                 font.features: ({ "tnum": 1 })
@@ -1230,49 +1055,23 @@ AppWindow {
                                 clip: true
                             }
                             Ghost {
-                                mark: "‹"
+                                icon: "prev"
                                 enabled: win.findHits.length > 0
                                 onTapped: win.findStep(-1)
                             }
                             Ghost {
-                                mark: "›"
+                                icon: "next"
                                 enabled: win.findHits.length > 0
                                 onTapped: win.findStep(1)
                             }
-                            Rectangle {
-                                Layout.preferredWidth: 120
-                                Layout.preferredHeight: 28
-                                radius: Theme.r1
-                                color: Theme.soften(Theme.void_, 0.50)
-                                border.width: 1
-                                border.color: Theme.soften(
-                                    repHov.hovered || replaceField.activeFocus ? win.iceFocus : win.iceHair,
-                                    replaceField.activeFocus ? 0.80 : 0.45)
-                                HoverHandler { id: repHov }
-                                TextInput {
-                                    id: replaceField
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Theme.s3
-                                    anchors.rightMargin: Theme.s3
-                                    color: Theme.text
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tCaption
-                                    clip: true
-                                    onTextChanged: win.replaceWith = text
-                                    Keys.onReturnPressed: function (e) {
-                                        win.replaceCurrent();
-                                        e.accepted = true;
-                                    }
-                                }
-                                Text {
-                                    anchors.fill: replaceField
-                                    visible: replaceField.text.length === 0 && !replaceField.activeFocus
-                                    text: qsTr("Replace")
-                                    color: Theme.textDim
-                                    font.family: Theme.fUi
-                                    font.italic: true
-                                    font.pixelSize: Theme.tCaption
-                                    enabled: false
+                            SetField {
+                                id: replaceField
+                                Layout.preferredWidth: 140
+                                placeholder: qsTr("Replace")
+                                onEdited: function (t) { win.replaceWith = t; }
+                                inputItem.Keys.onReturnPressed: function (e) {
+                                    win.replaceCurrent();
+                                    e.accepted = true;
                                 }
                             }
                             Ghost {
@@ -1292,7 +1091,7 @@ AppWindow {
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
                             height: 1
-                            color: Theme.soften(win.iceHair, 0.45)
+                            color: FaceKit.instLineSoft
                         }
                     }
 
@@ -1400,7 +1199,7 @@ AppWindow {
                                 text: win.selectedPath.length === 0
                                       ? qsTr("Pick a note, or click New.")
                                       : qsTr("Nothing noted. Click to write.")
-                                color: Theme.textDim
+                                color: FaceKit.instDim
                                 font.family: Theme.fUi
                                 font.italic: true
                                 font.pixelSize: win.editorSize
@@ -1413,7 +1212,7 @@ AppWindow {
                         visible: win.previewOn && win.noteFormat === "Markdown"
                         Layout.preferredWidth: 1
                         Layout.fillHeight: true
-                        color: Theme.soften(win.iceHair, 0.45)
+                        color: FaceKit.instLineSoft
                     }
                     Flickable {
                         id: previewFlick
@@ -1469,7 +1268,7 @@ AppWindow {
                         Text {
                             width: parent.width
                             text: qsTr("Unlock to read and write. The lock is a header, not a cipher.")
-                            color: Theme.textDim
+                            color: FaceKit.instDim
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             wrapMode: Text.Wrap
@@ -1497,7 +1296,7 @@ AppWindow {
                         var name = String(n.name || n.path || "");
                         return book.length ? (book + " · " + name) : name;
                     }
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     elide: Text.ElideRight
@@ -1510,7 +1309,7 @@ AppWindow {
                     text: win.noteLocked
                           ? qsTr("Locked")
                           : qsTr("%1 words · %2 ch").arg(win.wordCount).arg(win.charCount)
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tMicro
                     font.features: ({ "tnum": 1 })
@@ -1520,7 +1319,7 @@ AppWindow {
                 Text {
                     visible: win.selectedPath.length > 0
                     text: win.noteFormat
-                    color: Theme.textDim
+                    color: FaceKit.instDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.letterSpacing: Theme.trackMicro

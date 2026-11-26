@@ -328,152 +328,69 @@ AppWindow {
         }
     }
 
-    component Ghost: Item {
+    component Ghost: SetButton {
         id: g
         property string mark: ""
         property bool on: false
-        property bool danger: false
         signal tapped()
-        implicitWidth: Math.max(36, lab.implicitWidth + 20)
-        implicitHeight: 32
-        width: implicitWidth; height: 32
-        scale: gtap.pressed ? 0.985 : (gh.hovered ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: g.on ? Theme.elevated : "transparent"
-            border.width: 1
-            border.color: Theme.soften(g.danger ? win.magma : win.iceHair,
-                                       g.on || gh.hovered ? 0.85 : 0.45)
-        }
-        Text {
-            id: lab
-            anchors.centerIn: parent
-            text: g.mark
-            color: g.danger ? win.magma : Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tBody
-            font.weight: Theme.wStrong
-        }
-        HoverHandler { id: gh; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: gtap; onTapped: g.tapped() }
+        text: g.mark
+        small: true
+        ghost: !g.on
+        onClicked: g.tapped()
     }
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: Theme.s3
+        spacing: Theme.s4
 
-        Row {
-            spacing: Theme.s3
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 7; height: 7; radius: 3.5
-                color: win.magma
-            }
-            Text {
-                text: qsTr("READER")
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                font.weight: Theme.wStrong
-                font.letterSpacing: Theme.trackMicro
-            }
-        }
-        Text {
-            text: qsTr("Paper")
-            color: Theme.text
-            font.family: Theme.fUiTitle
-            font.pixelSize: Theme.tDisplay
-            font.weight: Font.DemiBold
-        }
-
-        RowLayout {
+        AppInst {
             Layout.fillWidth: true
-            spacing: Theme.s3
-            Ghost {
-                mark: qsTr("Open")
-                on: true
-                onTapped: win.pick()
-            }
-            Ghost {
-                mark: "☰"
-                on: win.sidebar
-                onTapped: { win.sidebar = !win.sidebar; win.persist(); }
-            }
-            Ghost { mark: "‹"; onTapped: win.goPage(win.page - 1) }
-            Text {
-                text: win.pages > 0 ? (win.page + " / " + win.pages) : "/ —"
-                color: Theme.text
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tBody
-                font.features: ({ "tnum": 1 })
-            }
-            Ghost { mark: "›"; onTapped: win.goPage(win.page + 1) }
-            Ghost { mark: "−"; onTapped: { win.zoom = "width"; win.renderNow(); } }
-            Text {
-                text: win.pages > 0 ? Math.round(win.dpi / 72 * 100) + "%" : "—"
-                color: Theme.textDim
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tCaption
-                font.features: ({ "tnum": 1 })
-            }
-            Ghost { mark: "+"; onTapped: { win.zoom = "page"; win.renderNow(); } }
-            Ghost {
-                mark: qsTr("Fit width")
-                on: win.zoom === "width"
-                onTapped: { win.zoom = "width"; win.renderNow(); win.persist(); }
-            }
-            Ghost {
-                mark: qsTr("Fit page")
-                on: win.zoom === "page"
-                onTapped: { win.zoom = "page"; win.renderNow(); win.persist(); }
-            }
-            Ghost {
-                mark: "⟳"
-                onTapped: {
-                    win.rot = (win.rot + 90) % 360;
-                    win.renderNow();
-                    win.persist();
-                }
-            }
-            Ghost {
-                mark: win.marked ? "★" : "☆"
-                danger: win.marked
-                onTapped: win.toggleMark()
-            }
-            Ghost {
-                mark: qsTr("Find")
-                on: win.findOn
-                onTapped: win.findOn = !win.findOn
-            }
-            Ghost {
-                mark: qsTr("Print")
-                onTapped: win.printDoc()
-            }
-            Item { Layout.fillWidth: true }
+            label: qsTr("Document")
+            status: win.listing ? qsTr("Loading") : (win.docPath.length ? qsTr("Open") : qsTr("Empty"))
+            level: win.listing ? 1 : (win.docPath.length ? 0 : -1)
+            live: win.docTitle
+            readouts: win.pages > 0
+                ? [{ label: qsTr("Page"), value: String(win.page), unit: "/ " + win.pages },
+                   { label: qsTr("Zoom"), value: String(Math.round(win.dpi / 72 * 100)), unit: "%" },
+                   { label: qsTr("Read"), value: String(Math.round(100 * win.page / win.pages)), unit: "%" }]
+                : [{ label: qsTr("Page"), value: "—" }, { label: qsTr("Zoom"), value: "—" }]
+            pipFrac: win.pages > 0 ? win.page / win.pages : -1
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: Theme.s2
+            Ghost { icon: "folder"; mark: qsTr("Open"); onTapped: win.pick() }
+            Ghost { icon: "list"; on: win.sidebar; onTapped: { win.sidebar = !win.sidebar; win.persist(); } }
+            Ghost { icon: "prev"; onTapped: win.goPage(win.page - 1) }
+            Ghost { icon: "next"; onTapped: win.goPage(win.page + 1) }
+            Ghost { icon: "minus"; onTapped: { win.zoom = "width"; win.renderNow(); } }
+            Ghost { icon: "plus"; onTapped: { win.zoom = "page"; win.renderNow(); } }
+            Ghost { mark: qsTr("Fit width"); on: win.zoom === "width"
+                onTapped: { win.zoom = "width"; win.renderNow(); win.persist(); } }
+            Ghost { mark: qsTr("Fit page"); on: win.zoom === "page"
+                onTapped: { win.zoom = "page"; win.renderNow(); win.persist(); } }
+            Ghost { icon: "refresh"; mark: qsTr("Rotate")
+                onTapped: { win.rot = (win.rot + 90) % 360; win.renderNow(); win.persist(); } }
+            Ghost { icon: "star"; mark: qsTr("Bookmark"); on: win.marked; onTapped: win.toggleMark() }
+            Ghost { icon: "search"; mark: qsTr("Find"); on: win.findOn; onTapped: win.findOn = !win.findOn }
+            Ghost { mark: qsTr("Print"); onTapped: win.printDoc() }
         }
 
         RowLayout {
             Layout.fillWidth: true
             visible: win.findOn
             spacing: Theme.s3
-            TextInput {
+            SetField {
                 id: findField
                 Layout.fillWidth: true
-                Layout.preferredHeight: 28
-                color: Theme.text
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                clip: true
-                onTextChanged: win.findQuery = text
+                placeholder: qsTr("Find in document")
+                onEdited: function (t) { win.findQuery = t; }
                 onAccepted: win.runFind()
             }
             Ghost { mark: qsTr("Go"); onTapped: win.runFind() }
-            Ghost { mark: "‹"; onTapped: win.jumpHit(-1) }
-            Ghost { mark: "›"; onTapped: win.jumpHit(1) }
+            Ghost { icon: "prev"; onTapped: win.jumpHit(-1) }
+            Ghost { icon: "next"; onTapped: win.jumpHit(1) }
         }
 
         RowLayout {
@@ -528,7 +445,7 @@ AppWindow {
                                     required property var modelData
                                     required property int index
                                     width: sideCol.width
-                                    height: 32
+                                    height: 40
                                     readonly property int target: {
                                         if (win.sidePage === "toc") return modelData.page;
                                         if (win.sidePage === "marks") return modelData;
@@ -540,27 +457,14 @@ AppWindow {
                                         return qsTr("Page %1").arg(index + 1);
                                     }
                                     readonly property bool current: target === win.page
-                                    Rectangle {
-                                        visible: current
+                                    AppNav {
                                         anchors.fill: parent
-                                        radius: Theme.r1
-                                        color: Theme.elevated
-                                        border.width: 1
-                                        border.color: Theme.soften(win.iceHair, 0.85)
+                                        anchors.leftMargin: win.sidePage === "toc" ? (modelData.depth || 0) * 10 : 0
+                                        icon: win.sidePage === "marks" ? "star" : "note"
+                                        label: parent.label
+                                        current: parent.current
+                                        onTapped: win.goPage(parent.target)
                                     }
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        anchors.left: parent.left
-                                        anchors.leftMargin: Theme.s4 + (win.sidePage === "toc" ? (modelData.depth || 0) * 10 : 0)
-                                        anchors.right: parent.right
-                                        text: label
-                                        color: current ? Theme.text : Theme.textMuted
-                                        font.family: Theme.fUi
-                                        font.pixelSize: Theme.tHead
-                                        elide: Text.ElideRight
-                                    }
-                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                                    TapHandler { onTapped: win.goPage(target) }
                                 }
                             }
                         }
@@ -571,19 +475,17 @@ AppWindow {
                 visible: win.sidebar
                 Layout.preferredWidth: 1
                 Layout.fillHeight: true
-                color: Theme.soften(win.iceHair, 0.45)
+                color: FaceKit.instLineSoft
             }
 
             Item {
                 id: stage
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Rectangle {
+                SetEtch {
                     anchors.fill: parent
-                    color: Theme.soften(Theme.void_, 0.55)
-                    radius: Theme.r2
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair, 0.35)
+                    cut: Theme.instChamfer
+                    fill: FaceKit.a(Theme.void_, 0.55)
                 }
                 Flickable {
                     id: paperFlick
@@ -612,57 +514,14 @@ AppWindow {
                                             win.docTitle || win.docPath);
                     }
                 }
-                Column {
+                SetEmpty {
                     visible: win.docPath.length === 0
                     anchors.centerIn: parent
-                    spacing: Theme.s5
                     width: Math.min(420, parent.width - 48)
-                    Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: 160; height: 210; radius: Theme.r2
-                        color: Theme.elevated
-                        border.width: 1
-                        border.color: Theme.soften(win.iceHair, 0.70)
-                    }
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: qsTr("Open a PDF")
-                        color: Theme.text
-                        font.family: Theme.fUiTitle
-                        font.pixelSize: Theme.tTitle
-                        font.weight: Font.DemiBold
-                    }
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.WordWrap
-                        text: qsTr("The paper sits on a void desk. Ice page rail, contents, bookmarks. It remembers where you stopped. Drop a file here, or Open.")
-                        color: Theme.textMuted
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                    }
-                    Item {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: 120; height: 36
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Theme.r1
-                            color: "transparent"
-                            border.width: 1
-                            border.color: Theme.soften(win.iceHair, 0.85)
-                        }
-                        Text {
-                            anchors.centerIn: parent
-                            text: qsTr("Open")
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tBody
-                            font.weight: Theme.wStrong
-                        }
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: win.pick() }
-                    }
+                    icon: "book"
+                    title: qsTr("Open a PDF")
+                    text: qsTr("It remembers where you stopped. Drop a file here, or Open.")
+                    SetButton { text: qsTr("Open"); primary: true; icon: "folder"; onClicked: win.pick() }
                 }
             }
         }
@@ -670,9 +529,9 @@ AppWindow {
         Text {
             Layout.fillWidth: true
             text: win.status
-            color: Theme.textDim
+            color: FaceKit.instDim
             font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
+            font.pixelSize: Theme.instTCap
             elide: Text.ElideRight
         }
     }

@@ -174,267 +174,116 @@ AppWindow {
         }
     }
 
-    component Ghost: Item {
-        id: g
-        property string mark: ""
-        property bool on: false
-        property bool enabled: true
-        signal tapped()
-        implicitWidth: Math.max(36, lab.implicitWidth + 18)
-        implicitHeight: 32
-        width: implicitWidth; height: 32
-        scale: gtap.pressed ? 0.985 : (gh.hovered && g.enabled ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        opacity: g.enabled ? 1 : 0.35
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: g.on ? Theme.elevated : "transparent"
-            border.width: 1
-            border.color: Theme.soften(win.iceHair, g.on || gh.hovered ? 0.85 : 0.45)
-        }
-        Text {
-            id: lab
-            anchors.centerIn: parent
-            text: g.mark
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tBody
-            font.weight: Theme.wStrong
-        }
-        HoverHandler { id: gh; cursorShape: g.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        TapHandler { id: gtap; enabled: g.enabled; onTapped: g.tapped() }
-    }
+    readonly property bool hasArch: win.archPath.length > 0
+    readonly property bool idle: win.busy.length === 0
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: Theme.s3
+        spacing: Theme.s4
 
-        Row {
-            spacing: Theme.s3
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 7; height: 7; radius: 3.5
-                color: win.magma
-            }
-            Text {
-                text: qsTr("ARCHIVE")
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                font.weight: Theme.wStrong
-                font.letterSpacing: Theme.trackMicro
-            }
-        }
-        Text {
-            text: qsTr("Crate")
-            color: Theme.text
-            font.family: Theme.fUiTitle
-            font.pixelSize: Theme.tDisplay
-            font.weight: Font.DemiBold
+        AppInst {
+            Layout.fillWidth: true
+            label: qsTr("Archive")
+            status: win.busy.length ? win.busy : (win.hasArch ? qsTr("Ready") : qsTr("Empty"))
+            level: win.busy.length ? 1 : (win.hasArch ? 0 : -1)
+            live: win.hasArch ? win.sizeText(win.packed) : ""
+            readouts: win.hasArch
+                ? [{ label: qsTr("Members"), value: String(win.total) },
+                   { label: qsTr("Shown"), value: String(win.entries.length) },
+                   { label: qsTr("Packed"), value: win.sizeText(win.packed) }]
+                : [{ label: qsTr("Members"), value: "—" }, { label: qsTr("Packed"), value: "—" }]
         }
 
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.s3
-            Text {
-                Layout.fillWidth: true
-                text: win.archName
-                color: Theme.text
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tBody
-                font.weight: Theme.wStrong
-                elide: Text.ElideMiddle
-            }
-            Ghost { mark: qsTr("Open"); onTapped: win.pick() }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.s3
-            Ghost { mark: "↑"; enabled: win.cwd.length > 0; onTapped: win.goUp() }
+            SetButton { icon: "up"; small: true; ghost: true; enabled: win.cwd.length > 0; onClicked: win.goUp() }
             Text {
                 Layout.preferredWidth: 140
                 text: win.crumb
-                color: Theme.text
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tBody
+                color: FaceKit.text
+                font.family: FaceKit.fNum
+                font.pixelSize: Theme.instTCap
                 elide: Text.ElideLeft
             }
-            Rectangle {
+            SetField {
+                id: filt
                 Layout.fillWidth: true
-                Layout.preferredHeight: 32
-                radius: Theme.r1
-                color: Theme.soften(Theme.void_, 0.62)
-                border.width: 1
-                border.color: Theme.soften(win.iceHair, 0.45)
-                TextInput {
-                    id: filt
-                    anchors.fill: parent
-                    anchors.margins: 8
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    clip: true
-                    onTextChanged: {
-                        win.filter = text;
-                        if (win.archPath.length) win.load(win.archPath, win.cwd);
-                    }
-                }
-                Text {
-                    anchors.fill: filt
-                    visible: filt.text.length === 0 && !filt.activeFocus
-                    text: qsTr("Filter this archive")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    enabled: false
+                placeholder: qsTr("Filter this archive")
+                onEdited: function (t) {
+                    win.filter = t;
+                    if (win.archPath.length) win.load(win.archPath, win.cwd);
                 }
             }
+            SetButton { text: qsTr("Open"); icon: "folder"; small: true; onClicked: win.pick() }
         }
 
-        Flickable {
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            contentWidth: width
-            contentHeight: slatCol.height
-            boundsBehavior: Flickable.StopAtBounds
-            Column {
-                id: slatCol
-                width: parent.width
-                spacing: 3
-                Column {
-                    visible: win.archPath.length === 0
+            SetEmpty {
+                visible: !win.hasArch
+                anchors.fill: parent
+                anchors.topMargin: Theme.s4
+                anchors.bottomMargin: Theme.s4
+                icon: "box"
+                title: qsTr("No archive on the bench")
+                text: win.status
+                SetButton { text: qsTr("Open"); primary: true; icon: "folder"; onClicked: win.pick() }
+            }
+            Flickable {
+                id: fl
+                visible: win.hasArch
+                anchors.fill: parent
+                anchors.rightMargin: Theme.s4
+                clip: true
+                contentWidth: width
+                contentHeight: plate.height
+                boundsBehavior: Flickable.StopAtBounds
+                AppPlate {
+                    id: plate
                     width: parent.width
-                    spacing: Theme.s5
-                    topPadding: 48
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: qsTr("BENCH")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        font.weight: Theme.wStrong
-                        font.letterSpacing: Theme.trackMicro
-                    }
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: qsTr("No archive on the bench.")
-                        color: Theme.text
-                        font.family: Theme.fUiTitle
-                        font.pixelSize: Theme.tTitle
-                        font.weight: Font.DemiBold
-                    }
-                    Item {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: 120; height: 36
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Theme.r1
-                            color: "transparent"
-                            border.width: 1
-                            border.color: Theme.soften(win.iceHair, 0.85)
+                    Repeater {
+                        model: win.entries
+                        delegate: AppRow {
+                            required property var modelData
+                            required property int index
+                            icon: modelData.dir ? "folder" : "note"
+                            title: modelData.name
+                            value: modelData.dir ? "" : win.sizeText(modelData.size)
+                            last: index === win.entries.length - 1
+                            elideMiddle: true
+                            onTapped: win.openEntry(modelData)
                         }
-                        Text {
-                            anchors.centerIn: parent
-                            text: qsTr("Open")
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tBody
-                            font.weight: Theme.wStrong
-                        }
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: win.pick() }
                     }
                 }
-                Repeater {
-                    model: win.entries
-                    delegate: Item {
-                        required property var modelData
-                        width: slatCol.width
-                        height: 40
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Theme.r1
-                            color: rowHov.hovered ? Theme.elevated : "transparent"
-                            border.width: 1
-                            border.color: Theme.soften(win.iceHair, rowHov.hovered ? 0.55 : 0.22)
-                        }
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.s4
-                            anchors.rightMargin: Theme.s5
-                            spacing: Theme.s4
-                            Rectangle {
-                                Layout.preferredWidth: 22
-                                Layout.preferredHeight: 22
-                                radius: 11
-                                color: Theme.elevated
-                                border.width: 1
-                                border.color: Theme.soften(win.ice, 0.70)
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: modelData.dir ? "▸" : "·"
-                                    color: win.ice
-                                    font.pixelSize: Theme.tCaption
-                                }
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                text: modelData.name
-                                color: Theme.text
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tBody
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                text: win.sizeText(modelData.size)
-                                color: Theme.textDim
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tCaption
-                                font.features: ({ "tnum": 1 })
-                            }
-                        }
-                        HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: win.openEntry(modelData) }
-                    }
-                }
+            }
+            ScrollRail {
+                flick: fl
+                visible: win.hasArch
+                anchors.right: parent.right
+                anchors.top: parent.top; anchors.bottom: parent.bottom
             }
         }
 
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.s3
-            Ghost {
-                mark: qsTr("Extract here")
-                on: true
-                enabled: win.archPath.length > 0 && win.busy.length === 0
-                onTapped: win.extractHere()
-            }
-            Ghost {
-                mark: win.busy.length ? win.busy : qsTr("Extract to…")
-                enabled: win.archPath.length > 0 && win.busy.length === 0
-                onTapped: win.extractHere()
-            }
-            Ghost {
-                mark: qsTr("Create archive…")
-                enabled: win.busy.length === 0
-                onTapped: win.createArchive()
-            }
+            SetButton { text: qsTr("Extract here"); primary: true; icon: "up"
+                enabled: win.hasArch && win.idle; onClicked: win.extractHere() }
+            SetButton { text: win.busy.length ? win.busy : qsTr("Extract to…"); ghost: true
+                enabled: win.hasArch && win.idle; onClicked: win.extractHere() }
+            SetButton { text: qsTr("Create archive…"); ghost: true; icon: "plus"
+                enabled: win.idle; onClicked: win.createArchive() }
             Item { Layout.fillWidth: true }
         }
 
         Text {
             Layout.fillWidth: true
             text: win.status
-            color: Theme.textDim
+            color: FaceKit.instDim
             font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
+            font.pixelSize: Theme.instTCap
             elide: Text.ElideMiddle
         }
     }

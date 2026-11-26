@@ -42,15 +42,18 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 
-FloatingWindow {
+AppWindow {
     id: win
 
-    title: qsTr("Condition")
-    visible: Bus.conditionOpen
-    color: Theme.void_
+    titleText: qsTr("Condition")
+    subtitleText: qsTr("System condition")
+    iconName: "nyxus-condition"
+    open: Bus.conditionOpen
+    onDismissed: Bus.conditionOpen = false
 
     implicitWidth: 960
-    implicitHeight: 640
+    implicitHeight: 720
+    minimumSize: Qt.size(720, 560)
 
     // Esc closes the board (QA 2026-11-20: it stayed open behind the next
     // surfaces). Window-scoped, so it only fires while Condition has focus.
@@ -308,342 +311,254 @@ FloatingWindow {
         }
     }
 
-    // ═══ CHROME ══════════════════════════════════════════════════════════
-    // Same glass as Settings / AppWindow. The void Rectangle was the
-    // leftover: a flat Theme.void_ box instead of Pane + swell +
-    // GlassEdge body 0 + glacier[4] seam.
-    CutRect {
-        anchors.fill: parent
-        radius: Theme.r3
-        color: Theme.surface
-    }
-
-    Pane {
-        anchors.fill: parent
-        elevation: 2
-        radius: Theme.r3
-        fill: Theme.panelMid
-        bloomAtRest: false
-
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r3
-            gradTop: Theme.swellGroundTop
-            gradMid: Theme.swellGroundMid
-            gradFoot: Theme.swellGroundFoot
-        }
-
-        GlassEdge {
-            anchors.fill: parent
-            radiusTL: Theme.r3; radiusTR: Theme.r3
-            radiusBR: Theme.r3; radiusBL: Theme.r3
-            body: 0
-            wash: 0
-            glaze: 1.0
-            edging: 1.0
-            bleed: 1.0
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r3
-            color: "transparent"
-            antialiasing: true
-            border.width: 1
-            border.color: Theme.soften(win.iceHairline, 0.45)
-        }
-    }
+    // ═══ v2 (2026-11-25) ═════════════════════════════════════════════════
+    // AppWindow chrome; the body is an AppInst (overall ring = how many of the
+    // four boards are green, a REAL count, never an invented score), the
+    // NEEDS YOU queue as an AppPlate and the four boards as etched tiles.
+    readonly property var boardOk: [
+        !win.hemeraUnavailable && win.quarantineCount === 0,
+        !win.updatesUnavailable && win.updateCount === 0,
+        win.backupProbed && !win.backupUnavailable && win.backupHadRun ? win.backupLastOk
+            : (!win.snapshotsUnavailable && win.snapshotCount > 0),
+        !win.healthUnavailable && win.healthFail === 0 && win.healthWarn === 0
+    ]
+    readonly property int okBoards: boardOk.filter(function (b) { return b; }).length
+    readonly property bool checked: win.updateCount >= 0 || win.snapshotCount >= 0 || win.healthOk + win.healthWarn + win.healthFail > 0
 
     ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 1
-            spacing: 0
+        anchors.fill: parent
+        spacing: Theme.s4
 
-            // header, 48, matching Settings
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 48
+        AppInst {
+            Layout.fillWidth: true
+            label: qsTr("Overall")
+            status: win.probing ? qsTr("Checking") : (!win.checked ? qsTr("Not checked") : (win.okBoards === 4 ? qsTr("Healthy") : qsTr("Needs you")))
+            level: win.probing ? 1 : (!win.checked ? -1 : (win.okBoards === 4 ? 0 : 1))
+            ringFrac: win.checked ? win.okBoards / 4 : 0
+            ringHot: win.checked && win.okBoards < 4
+            ringValue: win.checked ? String(win.okBoards) : "—"
+            ringUnit: qsTr("/4 ok")
+            readouts: [{ label: qsTr("Security"), value: win.hemeraUnavailable ? qsTr("n/a") : (win.quarantineCount > 0 ? qsTr("%1 held").arg(win.quarantineCount) : qsTr("Good")),
+                         level: win.quarantineCount > 0 ? 1 : 0 },
+                       { label: qsTr("Updates"), value: win.updatesUnavailable ? "n/a" : (win.updateCount < 0 ? "—" : String(win.updateCount)),
+                         level: win.updateCount > 0 ? 1 : 0 },
+                       { label: qsTr("Storage"), value: String(Sys.diskPercent), unit: "%", level: Sys.diskPercent >= 90 ? 2 : (Sys.diskPercent >= 75 ? 1 : 0) },
+                       { label: qsTr("Services"), value: String(win.healthFail), unit: qsTr("failed"), level: win.healthFail > 0 ? 2 : 0 }]
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s3
+            Text {
+                text: qsTr("NEEDS YOU")
+                color: FaceKit.instDim
+                font.family: FaceKit.fNum
+                font.pixelSize: Theme.instTLabel
+                font.weight: Font.DemiBold
+                font.letterSpacing: 0.16 * Theme.instTLabel
+            }
+            Text {
+                text: String(win.needs.length)
+                color: FaceKit.instDim
+                font.family: FaceKit.fNum
+                font.pixelSize: Theme.instTLabel
+            }
+            Item { Layout.fillWidth: true }
+            SetButton {
+                small: true; ghost: true; icon: "refresh"
+                text: win.probing ? qsTr("Checking…") : qsTr("Refresh")
+                busy: win.probing
+                onClicked: win.refresh()
+            }
+        }
+
+        // Empty is the normal state, and it says so in one line
+        // rather than leaving a blank panel that reads as broken.
+        SetEmpty {
+            visible: win.needs.length === 0
+            Layout.fillWidth: true
+            icon: "shieldok"
+            title: qsTr("Nothing is waiting on you")
+            text: qsTr("Every board below is quiet.")
+        }
+        Item {
+            visible: win.needs.length > 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(needsPlate.height, 168)
+            Flickable {
+                id: needsFlick
+                anchors.fill: parent
+                anchors.rightMargin: Theme.s4
                 clip: true
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.s6
-                    anchors.rightMargin: Theme.s5
-                    spacing: Theme.s4
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: qsTr("Condition")
-                        color: Theme.text
-                        font.family: Theme.fUiTitle
-                        font.pixelSize: Theme.tHead
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                        clip: true
+                contentWidth: width
+                contentHeight: needsPlate.height
+                boundsBehavior: Flickable.StopAtBounds
+                AppPlate {
+                    id: needsPlate
+                    width: parent.width
+                    Repeater {
+                        model: win.needs
+                        delegate: AppRow {
+                            required property var modelData
+                            required property int index
+                            icon: "warn"
+                            tappable: false
+                            last: index === win.needs.length - 1
+                            title: modelData.title
+                            sub: modelData.sub
+                            value: modelData.tag
+                        }
                     }
-                    SetButton {
-                        text: win.probing ? qsTr("Checking…") : qsTr("Refresh")
-                        onClicked: win.refresh()
-                    }
-                }
-                Rectangle {
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                    anchors.leftMargin: Theme.s6
-                    anchors.rightMargin: Theme.s6
-                    height: 1
-                    color: win.iceHairline
-                    opacity: 0.22
                 }
             }
+            ScrollRail {
+                flick: needsFlick
+                visible: needsPlate.height > 168
+                anchors.right: parent.right
+                anchors.top: parent.top; anchors.bottom: parent.bottom
+            }
+        }
 
-            // body
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.margins: Theme.s6
-                spacing: Theme.s5
+        // ── THE FOUR BOARDS ──────────────────────────────────
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            columns: 2
+            columnSpacing: Theme.s4
+            rowSpacing: Theme.s4
 
-                // ── NEEDS YOU ────────────────────────────────────────
-                // TRK-3370 — onto the widgets' stack. The glacier[3] tint it
-                // wore was a mid rung used as a FILL, the exact role its own
-                // token forbids (audit item 23's discriminator).
-                SetSlab {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: needsCol.implicitHeight + Theme.s5 * 2
-                    cornerRadius: Theme.r2
-
-                    ColumnLayout {
-                        id: needsCol
-                        anchors.fill: parent
-                        anchors.margins: Theme.s5
-                        spacing: Theme.s4
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.s4
-                            Text {
-                                text: qsTr("NEEDS YOU")
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tMicro
-                                font.weight: Font.Medium
-                                font.letterSpacing: Theme.trackMicro
-                            }
-                            Rail { Layout.fillWidth: true; tone: 0.3; strength: 0.22; waist: 0.9 }
-                            Text {
-                                text: win.needs.length
-                                color: Theme.soften(Theme.textDim, 0.7)
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tMicro
-                            }
-                        }
-
-                        // Empty is the normal state, and it says so in one line
-                        // rather than leaving a blank panel that reads as broken.
-                        Text {
-                            visible: win.needs.length === 0
-                            Layout.fillWidth: true
-                            text: qsTr("Nothing is waiting on you.")
-                            color: Theme.textDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tBody
-                        }
-
-                        Repeater {
-                            model: win.needs
-                            delegate: Rectangle {
-                                id: needRow
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 44
-                                radius: Theme.r1
-                                color: Theme.soften(Theme.void_, 0.42)
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Theme.s5
-                                    anchors.rightMargin: Theme.s5
-                                    spacing: Theme.s5
-
-                                    Text {
-                                        text: needRow.modelData.tag
-                                        color: win.icePrimary
-                                        font.family: Theme.fUi
-                                        font.pixelSize: Theme.tMicro
-                                        font.weight: Font.Medium
-                                        font.letterSpacing: Theme.trackMicro
-                                    }
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 0
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: needRow.modelData.title
-                                            color: Theme.text
-                                            font.family: Theme.fUi
-                                            font.pixelSize: Theme.tLabel
-                                            font.weight: Font.Medium
-                                            elide: Text.ElideRight
-                                            clip: true
-                                        }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: needRow.modelData.sub
-                                            color: Theme.textDim
-                                            font.family: Theme.fUi
-                                            font.pixelSize: Theme.tCaption
-                                            elide: Text.ElideRight
-                                            clip: true
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // ── THE FOUR BOARDS ──────────────────────────────────
-                GridLayout {
+            Repeater {
+                model: [
+                    { key: "prot",  head: qsTr("PROTECTION") },
+                    { key: "upd",   head: qsTr("UPDATES") },
+                    { key: "snap",  head: qsTr("SNAPSHOTS") },
+                    { key: "heal",  head: qsTr("HEALTH") }
+                ]
+                delegate: Item {
+                    id: board
+                    required property var modelData
+                    required property int index
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    columns: 2
-                    columnSpacing: Theme.s5
-                    rowSpacing: Theme.s5
+                    Layout.minimumHeight: 112
+                    readonly property bool good: win.boardOk[board.index] === true
 
-                    Repeater {
-                        model: [
-                            { key: "prot",  head: qsTr("PROTECTION") },
-                            { key: "upd",   head: qsTr("UPDATES") },
-                            { key: "snap",  head: qsTr("SNAPSHOTS") },
-                            { key: "heal",  head: qsTr("HEALTH") }
-                        ]
-                        // TRK-3370 — board cards onto the widgets' stack.
-                        delegate: SetSlab {
-                            id: board
-                            required property var modelData
+                    readonly property string reading: {
+                        switch (board.modelData.key) {
+                        case "prot": return win.hemeraUnavailable ? qsTr("unavailable")
+                                    : (win.quarantineCount > 0
+                                       ? qsTr("%1 held").arg(win.quarantineCount)
+                                       : qsTr("Active"));
+                        case "upd":  return win.countText(win.updateCount, win.updatesUnavailable);
+                        case "snap":
+                            if (win.backupProbed && !win.backupUnavailable && win.backupHadRun)
+                                return win.backupLastOk ? qsTr("BACKED UP") : qsTr("LAST RUN FAILED");
+                            if (win.snapshotsUnavailable)
+                                return qsTr("unavailable");
+                            return win.countText(win.snapshotCount, win.snapshotsUnavailable);
+                        case "heal": return win.healthUnavailable ? qsTr("unavailable")
+                                    : (win.healthFail > 0
+                                       ? qsTr("%1 fail").arg(win.healthFail)
+                                       : (win.healthWarn > 0
+                                          ? qsTr("%1 warn").arg(win.healthWarn)
+                                          : qsTr("ALL UP")));
+                        }
+                        return "";
+                    }
+                    readonly property string settingsKey: {
+                        switch (board.modelData.key) {
+                        case "prot": return "security";
+                        case "upd":  return "updates";
+                        case "snap": return "backup";
+                        case "heal": return "health";
+                        }
+                        return "";
+                    }
+                    readonly property string detail: {
+                        switch (board.modelData.key) {
+                        case "prot": return win.hemeraUnavailable
+                                    ? qsTr("nyxus-hemera is not installed")
+                                    : qsTr("HEMERA is watching while you are awake");
+                        case "upd":  return win.updatesUnavailable
+                                    ? qsTr("No update checker on PATH")
+                                    : qsTr("A snapshot is taken before anything is applied");
+                        case "snap":
+                            if (win.backupSummary !== "")
+                                return win.backupSummary;
+                            if (win.snapshotsUnavailable)
+                                return qsTr("Snapshots could not be listed");
+                            if (win.backupProbed && win.backupUnavailable)
+                                return qsTr("No off-disk backup tool — snapper count only");
+                            if (win.backupProbed && !win.backupHadRun)
+                                return qsTr("No off-disk backup yet");
+                            return qsTr("Taken before every update");
+                        case "heal": return win.healthUnavailable
+                                    ? qsTr("nyxus-doctor is not available")
+                                    : qsTr("%1 warning(s), %2 failing")
+                                      .arg(win.healthWarn).arg(win.healthFail);
+                        }
+                        return "";
+                    }
+
+                    SetEtch {
+                        anchors.fill: parent
+                        cut: Theme.instChamferTile
+                        edge: FaceKit.instLineSoft
+                        fill: FaceKit.instWash
+                    }
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: Theme.s4
+                        spacing: Theme.s2
+                        RowLayout {
                             Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            cornerRadius: Theme.r2
-
-                            readonly property string reading: {
-                                switch (board.modelData.key) {
-                                case "prot": return win.hemeraUnavailable ? qsTr("unavailable")
-                                            : (win.quarantineCount > 0
-                                               ? qsTr("%1 held").arg(win.quarantineCount)
-                                               : qsTr("Active"));
-                                case "upd":  return win.countText(win.updateCount, win.updatesUnavailable);
-                                case "snap":
-                                    if (win.backupProbed && !win.backupUnavailable && win.backupHadRun)
-                                        return win.backupLastOk ? qsTr("BACKED UP") : qsTr("LAST RUN FAILED");
-                                    if (win.snapshotsUnavailable)
-                                        return qsTr("unavailable");
-                                    return win.countText(win.snapshotCount, win.snapshotsUnavailable);
-                                case "heal": return win.healthUnavailable ? qsTr("unavailable")
-                                            : (win.healthFail > 0
-                                               ? qsTr("%1 fail").arg(win.healthFail)
-                                               : (win.healthWarn > 0
-                                                  ? qsTr("%1 warn").arg(win.healthWarn)
-                                                  : qsTr("ALL UP")));
-                                }
-                                return "";
+                            Text {
+                                text: board.modelData.head
+                                color: FaceKit.instDim
+                                font.family: FaceKit.fNum
+                                font.pixelSize: Theme.instTLabel
+                                font.weight: Font.DemiBold
+                                font.letterSpacing: 0.16 * Theme.instTLabel
                             }
-                            readonly property string settingsKey: {
-                                switch (board.modelData.key) {
-                                case "prot": return "security";
-                                case "upd":  return "updates";
-                                case "snap": return "backup";
-                                case "heal": return "health";
-                                }
-                                return "";
-                            }
-                            readonly property string detail: {
-                                switch (board.modelData.key) {
-                                case "prot": return win.hemeraUnavailable
-                                            ? qsTr("nyxus-hemera is not installed")
-                                            : qsTr("HEMERA is watching while you are awake");
-                                case "upd":  return win.updatesUnavailable
-                                            ? qsTr("No update checker on PATH")
-                                            : qsTr("A snapshot is taken before anything is applied");
-                                case "snap":
-                                    if (win.backupSummary !== "")
-                                        return win.backupSummary;
-                                    if (win.snapshotsUnavailable)
-                                        return qsTr("Snapshots could not be listed");
-                                    if (win.backupProbed && win.backupUnavailable)
-                                        return qsTr("No off-disk backup tool — snapper count only");
-                                    if (win.backupProbed && !win.backupHadRun)
-                                        return qsTr("No off-disk backup yet");
-                                    return qsTr("Taken before every update");
-                                case "heal": return win.healthUnavailable
-                                            ? qsTr("nyxus-doctor is not available")
-                                            : qsTr("%1 warning(s), %2 failing")
-                                              .arg(win.healthWarn).arg(win.healthFail);
-                                }
-                                return "";
-                            }
+                            Item { Layout.fillWidth: true }
+                            SetPill { visible: win.checked; text: board.good ? qsTr("OK") : qsTr("Look"); level: board.good ? 0 : 1 }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: board.reading
+                            color: FaceKit.text
+                            font.family: FaceKit.fTech
+                            font.pixelSize: Theme.instTRead
+                            font.weight: Font.Bold
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: board.detail
+                            color: FaceKit.instDim
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.instTCap
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                        }
+                        Item { Layout.fillHeight: true }
 
-                            ColumnLayout {
-                                anchors.fill: parent
-                                anchors.margins: Theme.s5
-                                spacing: Theme.s4
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: Theme.s4
-                                    Text {
-                                        text: board.modelData.head
-                                        color: Theme.textDim
-                                        font.family: Theme.fUi
-                                        font.pixelSize: Theme.tMicro
-                                        font.weight: Font.Medium
-                                        font.letterSpacing: Theme.trackMicro
-                                    }
-                                    Rail { Layout.fillWidth: true; tone: 0.3; strength: 0.22; waist: 0.9 }
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: board.reading
-                                    color: Theme.text
-                                    font.family: Theme.fUiTitle
-                                    font.pixelSize: Theme.tTitle
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                    clip: true
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: board.detail
-                                    color: Theme.textDim
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tCaption
-                                    wrapMode: Text.WordWrap
-                                    maximumLineCount: 3
-                                    elide: Text.ElideRight
-                                    clip: true
-                                }
-                                Item { Layout.fillHeight: true }
-
-                                // TRK-1805 RESOLVED BY LINKING, NOT MOVING. The
-                                // full pages (Updates 492 lines, Health 386,
-                                // Backup 105) carry the real controls -- apply,
-                                // rollback, run a scan. Deleting them from the
-                                // Settings catalogue to hit a category count
-                                // would strand those controls with no route to
-                                // them, which is a worse defect than a page
-                                // living in a tidy place. So Condition WATCHES
-                                // and links; Settings CONFIGURES. One route to
-                                // each control, not two copies of it.
-                                SetButton {
-                                    text: qsTr("Open")
-                                    onClicked: {
-                                        Bus.conditionOpen = false;
-                                        Bus.openSettings(board.settingsKey);
-                                    }
-                                }
+                        // TRK-1805 RESOLVED BY LINKING, NOT MOVING. The full
+                        // pages carry the real controls -- apply, rollback,
+                        // run a scan. Condition WATCHES and links; Settings
+                        // CONFIGURES. One route to each control, not two copies.
+                        SetButton {
+                            small: true; ghost: true
+                            text: qsTr("Open")
+                            onClicked: {
+                                Bus.conditionOpen = false;
+                                Bus.openSettings(board.settingsKey);
                             }
                         }
                     }
                 }
             }
+        }
     }
 }

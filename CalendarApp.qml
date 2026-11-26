@@ -356,71 +356,9 @@ AppWindow {
     Process { id: delProc; running: false; command: ["python3", win.io(), "range", "2026-01-01", "2026-01-31"]
         stdout: StdioCollector { onStreamFinished: win.refresh() } }
 
-    component Ghost: Item {
-        id: g
-        property string mark: ""
-        property bool on: false
-        property bool danger: false
-        signal tapped()
-        implicitWidth: Math.max(36, lab.implicitWidth + 18)
-        implicitHeight: 32
-        width: implicitWidth; height: 32
-        scale: gtap.pressed ? 0.985 : (gh.hovered ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: g.on ? Theme.elevated : "transparent"
-            border.width: 1
-            border.color: Theme.soften(g.danger ? win.magma : win.iceHair,
-                                       g.on || gh.hovered ? 0.85 : 0.45)
-        }
-        Text {
-            id: lab
-            anchors.centerIn: parent
-            text: g.mark
-            color: g.danger ? win.magma : Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tBody
-            font.weight: Theme.wStrong
-        }
-        HoverHandler { id: gh; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: gtap; onTapped: g.tapped() }
-    }
+    component Ghost: AppGhost {}
 
-    component Field: Rectangle {
-        id: fld
-        property alias text: inp.text
-        property string hint: ""
-        signal accepted()
-        implicitHeight: 32
-        radius: Theme.r1
-        color: Theme.soften(Theme.void_, 0.62)
-        border.width: 1
-        border.color: Theme.soften(win.iceHair, inp.activeFocus ? 0.9 : 0.45)
-        TextInput {
-            id: inp
-            anchors.fill: parent
-            anchors.margins: 8
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            clip: true
-            selectByMouse: true
-            Keys.onReturnPressed: fld.accepted()
-        }
-        Text {
-            anchors.fill: inp
-            visible: inp.text.length === 0 && !inp.activeFocus
-            text: fld.hint
-            color: Theme.textDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            enabled: false
-        }
-    }
+    component Field: AppField {}
 
     // Time stepper: − HH + : − MM +
     component TimeStep: Row {
@@ -437,7 +375,7 @@ AppWindow {
             font.features: ({ "tnum": 1 })
         }
         Ghost { mark: "+"; onTapped: ts.changed((ts.h + 1) % 24, ts.m) }
-        Text { anchors.verticalCenter: parent.verticalCenter; text: ":"; color: Theme.textDim; font.pixelSize: Theme.tHead }
+        Text { anchors.verticalCenter: parent.verticalCenter; text: ":"; color: FaceKit.instDim; font.pixelSize: Theme.tHead }
         Ghost { mark: "−"; onTapped: ts.changed(ts.h, (ts.m + 55) % 60) }
         Text {
             anchors.verticalCenter: parent.verticalCenter
@@ -452,68 +390,45 @@ AppWindow {
         anchors.fill: parent
         spacing: Theme.s3
 
+        AppInst {
+            Layout.fillWidth: true
+            readonly property var todayEv: win.eventsOn(win.now.getFullYear(), win.now.getMonth(), win.now.getDate())
+            readonly property var selEv: win.eventsOn(win.selYear, win.selMonth, win.selDay)
+            label: qsTr("Today")
+            status: todayEv.length === 1 ? qsTr("1 event") : qsTr("%1 events").arg(todayEv.length)
+            level: todayEv.length > 0 ? 0 : -1
+            live: Qt.formatDate(win.now, "ddd d")
+            readouts: [{ label: qsTr("Today"), value: String(todayEv.length) },
+                       { label: qsTr("Selected"), value: String(selEv.length) },
+                       { label: qsTr("Loaded"), value: String(win.events.length) }]
+        }
+
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.s3
-            Row {
-                spacing: Theme.s3
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 7; height: 7; radius: 3.5
-                    color: win.magma
-                }
-                Text {
-                    text: qsTr("CALENDAR")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    font.weight: Theme.wStrong
-                    font.letterSpacing: Theme.trackMicro
-                }
-            }
-            Ghost { mark: "‹"; onTapped: win.shift(-1) }
-            Ghost { mark: "›"; onTapped: win.shift(1) }
+            Ghost { icon: "prev"; onTapped: win.shift(-1) }
+            Ghost { icon: "next"; onTapped: win.shift(1) }
             Ghost { mark: qsTr("Today"); onTapped: win.goToday() }
             Text {
                 Layout.fillWidth: true
                 text: win.rangeText
-                color: Theme.text
-                font.family: Theme.fUiTitle
-                font.pixelSize: Theme.tHead
-                font.weight: Font.DemiBold
+                color: FaceKit.text
+                font.family: FaceKit.fTech
+                font.pixelSize: Theme.instTTitle
+                font.weight: Font.Bold
             }
             Ghost { mark: qsTr("Month"); on: win.view === "month"; onTapped: win.view = "month" }
             Ghost { mark: qsTr("Week"); on: win.view === "week"; onTapped: win.view = "week" }
             Ghost { mark: qsTr("Day"); on: win.view === "day"; onTapped: win.view = "day" }
             Ghost { mark: qsTr("Agenda"); on: win.view === "agenda"; onTapped: win.view = "agenda" }
-            Rectangle {
+            SetField {
+                id: searchField
+                Layout.fillWidth: false
                 Layout.preferredWidth: 160
-                Layout.preferredHeight: 32
-                radius: Theme.r1
-                color: Theme.soften(Theme.void_, 0.62)
-                border.width: 1
-                border.color: Theme.soften(win.iceHair, 0.45)
-                TextInput {
-                    id: searchField
-                    anchors.fill: parent
-                    anchors.margins: 8
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    clip: true
-                    onTextChanged: win.query = text
-                }
-                Text {
-                    anchors.fill: searchField
-                    visible: searchField.text.length === 0 && !searchField.activeFocus
-                    text: qsTr("Search events")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    enabled: false
-                }
+                placeholder: qsTr("Search events")
+                onEdited: function (t) { win.query = t; }
             }
-            Ghost { mark: qsTr("＋ New event"); onTapped: win.openNew() }
+            Ghost { icon: "plus"; mark: qsTr("New event"); on: true; onTapped: win.openNew() }
         }
 
         RowLayout {
@@ -534,7 +449,7 @@ AppWindow {
                             required property var modelData
                             Layout.fillWidth: true
                             text: modelData
-                            color: Theme.textDim
+                            color: FaceKit.instDim
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: Theme.wStrong
@@ -578,33 +493,26 @@ AppWindow {
                                 return s.getDay() === 0 || s.getDay() === 6;
                             }
                             readonly property var dayEv: win.eventsOn(cy, cm, cd)
-                            Rectangle {
+                            SetEtch {
                                 anchors.fill: parent
-                                radius: Theme.r1
-                                color: cell.isToday ? Theme.elevated
-                                     : (cellHov.hovered ? Theme.soften(Theme.elevated, 0.55) : "transparent")
-                                border.width: (cell.isToday || cell.isSel || cellHov.hovered) ? 1 : 0
-                                border.color: cell.isToday ? win.iceFocus
-                                              : (cell.isSel ? Theme.soften(win.iceHair, 0.85)
-                                                 : Theme.soften(win.ice, 0.55))
-                            }
-                            Rectangle {
-                                visible: cell.isToday
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: 4
-                                width: 8; height: 1; radius: 0.5
-                                color: Theme.soften(Theme.teal, 0.38)
+                                cut: Theme.instChamferSm
+                                gradient: cell.isToday
+                                fillTop: FaceKit.instLit
+                                fill: cell.isToday ? FaceKit.instAcc
+                                      : cell.isSel || cellHov.hovered ? FaceKit.instWashHot : FaceKit.instWash
+                                edge: cell.isToday ? FaceKit.instLit
+                                      : cell.isSel ? FaceKit.instLine
+                                      : cellHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
                             }
                             Text {
                                 x: Theme.s3; y: 6
                                 text: cell.cd
-                                color: cell.isToday ? Theme.teal
-                                     : (cell.inMonth ? (cell.rest ? Theme.textDim : Theme.text) : Theme.textDim)
+                                color: cell.isToday ? FaceKit.instInk
+                                     : (cell.inMonth ? (cell.rest ? FaceKit.instDim : FaceKit.text) : FaceKit.instDim)
                                 opacity: cell.inMonth ? 1 : 0.4
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tBody
-                                font.weight: cell.isToday ? Font.DemiBold : Font.Normal
-                                font.features: ({ "tnum": 1 })
+                                font.family: FaceKit.fNum
+                                font.pixelSize: Theme.instTBody
+                                font.weight: cell.isToday ? Font.Bold : Font.Medium
                             }
                             Row {
                                 anchors.left: parent.left
@@ -666,15 +574,14 @@ AppWindow {
                             required property var modelData
                             width: listCol.width
                             height: 44
-                            Rectangle {
+                            SetEtch {
                                 anchors.fill: parent
-                                radius: Theme.r1
-                                color: Theme.elevated
-                                border.width: 1
-                                border.color: Theme.soften(win.iceHair, 0.45)
+                                cut: Theme.instChamferSm
+                                edge: FaceKit.instLineSoft
+                                fill: FaceKit.instWash
                             }
                             Rectangle {
-                                width: 3; height: parent.height - 10
+                                width: 4; height: parent.height - 12
                                 radius: 1
                                 anchors.verticalCenter: parent.verticalCenter
                                 x: 8
@@ -687,7 +594,7 @@ AppWindow {
                                 anchors.leftMargin: 20
                                 width: 118
                                 text: Qt.formatDate(new Date(modelData.iso + "T00:00:00"), "ddd d MMM") + "  " + win.rowTime(modelData)
-                                color: Theme.textMuted
+                                color: FaceKit.instMuted
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tCaption
                                 font.features: ({ "tnum": 1 })
@@ -710,7 +617,7 @@ AppWindow {
                     Text {
                         visible: listCol.children.length <= 1
                         text: qsTr("Nothing in this span.")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         leftPadding: Theme.s4
@@ -738,33 +645,11 @@ AppWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.s2
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 32
-                            radius: Theme.r1
-                            color: Theme.soften(Theme.void_, 0.62)
-                            border.width: 1
-                            border.color: Theme.soften(win.iceHair, 0.45)
-                            TextInput {
-                                id: draftField
-                                anchors.fill: parent
-                                anchors.margins: 8
-                                color: Theme.text
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                clip: true
-                                onTextChanged: win.draft = text
-                                Keys.onReturnPressed: win.addDraft()
-                            }
-                            Text {
-                                anchors.fill: draftField
-                                visible: draftField.text.length === 0 && !draftField.activeFocus
-                                text: qsTr("Quick add an event…")
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                enabled: false
-                            }
+                        SetField {
+                            id: draftField
+                            placeholder: qsTr("Quick add an event…")
+                            onEdited: function (t) { win.draft = t; }
+                            onAccepted: win.addDraft()
                         }
                         Ghost { mark: qsTr("Add"); onTapped: win.addDraft() }
                     }
@@ -784,12 +669,11 @@ AppWindow {
                                     required property var modelData
                                     width: evCol.width
                                     height: 48
-                                    Rectangle {
+                                    SetEtch {
                                         anchors.fill: parent
-                                        radius: Theme.r1
-                                        color: Theme.elevated
-                                        border.width: 1
-                                        border.color: Theme.soften(win.iceHair, 0.45)
+                                        cut: Theme.instChamferSm
+                                        edge: FaceKit.instLineSoft
+                                        fill: FaceKit.instWash
                                     }
                                     Rectangle {
                                         width: 3; height: parent.height - 12
@@ -817,7 +701,7 @@ AppWindow {
                                                   + (win.rowTime(modelData).length ? "  ·  " : "")
                                                   + (modelData.source === "reminders" ? qsTr("Reminder") : modelData.category || qsTr("General"))
                                                   + (modelData.repeat && modelData.repeat !== "none" ? "  ·  " + modelData.repeat : "")
-                                            color: Theme.textDim
+                                            color: FaceKit.instDim
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tCaption
                                         }
@@ -854,7 +738,7 @@ AppWindow {
                             Text {
                                 visible: win.selEvents().length === 0
                                 text: qsTr("Nothing on this day.")
-                                color: Theme.textDim
+                                color: FaceKit.instDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 topPadding: Theme.s4
@@ -863,7 +747,7 @@ AppWindow {
                     }
                     Text {
                         text: qsTr("CATEGORIES")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         font.weight: Theme.wStrong
@@ -881,7 +765,7 @@ AppWindow {
                             }
                             Text {
                                 text: modelData
-                                color: Theme.textMuted
+                                color: FaceKit.instMuted
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                             }
@@ -892,40 +776,18 @@ AppWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.s2
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 28
-                            radius: Theme.r1
-                            color: Theme.soften(Theme.void_, 0.62)
-                            border.width: 1
-                            border.color: Theme.soften(win.iceHair, 0.45)
-                            TextInput {
-                                id: icsField
-                                anchors.fill: parent
-                                anchors.margins: 6
-                                color: Theme.text
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                clip: true
-                                onTextChanged: win.importPath = text
-                                Keys.onReturnPressed: win.importIcs(text)
-                            }
-                            Text {
-                                anchors.fill: icsField
-                                visible: icsField.text.length === 0 && !icsField.activeFocus
-                                text: qsTr("Import .ics file path")
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                enabled: false
-                            }
+                        SetField {
+                            id: icsField
+                            placeholder: qsTr("Import .ics file path")
+                            onEdited: function (t) { win.importPath = t; }
+                            onAccepted: win.importIcs(icsField.text)
                         }
                         Ghost { mark: qsTr("Import"); onTapped: win.importIcs(win.importPath) }
                     }
                     Text {
                         visible: win.importMsg.length > 0
                         text: win.importMsg
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                     }
@@ -950,10 +812,14 @@ AppWindow {
             anchors.centerIn: parent
             width: Math.min(parent.width - 2 * Theme.s5, 520)
             height: Math.min(parent.height - 2 * Theme.s4, form.implicitHeight + 2 * Theme.s5)
-            radius: Theme.r2
-            color: Theme.elevated
-            border.width: 1
-            border.color: Theme.soften(win.iceFocus, 0.75)
+            radius: 0
+            color: "transparent"
+            SetEtch {
+                anchors.fill: parent
+                cut: Theme.instChamfer
+                fill: Theme.elevated
+                edge: FaceKit.instLine
+            }
             MouseArea { anchors.fill: parent }       // keep clicks off the scrim
             Flickable {
                 anchors.fill: parent
@@ -968,7 +834,7 @@ AppWindow {
                     spacing: Theme.s3
                     Text {
                         text: win.edId.length ? qsTr("EDIT EVENT") : qsTr("NEW EVENT")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                         font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro
                     }
@@ -996,7 +862,7 @@ AppWindow {
                         Text {
                             visible: win.edId.length > 0 && win.edRepeat !== "none"
                             text: qsTr("series start")
-                            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                         }
                     }
                     RowLayout {
@@ -1007,7 +873,7 @@ AppWindow {
                     RowLayout {
                         spacing: Theme.s3
                         visible: !win.edAllDay
-                        Text { text: qsTr("Start"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                        Text { text: qsTr("Start"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
                         TimeStep { h: win.edSH; m: win.edSM; onChanged: function (h, m) { win.edSH = h; win.edSM = m; } }
                     }
                     RowLayout {
@@ -1021,7 +887,7 @@ AppWindow {
                         }
                     }
                     // repeat
-                    Text { text: qsTr("REPEAT"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
+                    Text { text: qsTr("REPEAT"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
                     Flow {
                         Layout.fillWidth: true
                         spacing: 6
@@ -1039,7 +905,7 @@ AppWindow {
                         visible: win.edSource === "event"
                         Layout.fillWidth: true
                         spacing: Theme.s3
-                        Text { text: qsTr("REMIND ME"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
+                        Text { text: qsTr("REMIND ME"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
                         Flow {
                             Layout.fillWidth: true
                             spacing: 6
@@ -1053,7 +919,7 @@ AppWindow {
                                 }
                             }
                         }
-                        Text { text: qsTr("CATEGORY"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
+                        Text { text: qsTr("CATEGORY"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
                         Flow {
                             Layout.fillWidth: true
                             spacing: 6

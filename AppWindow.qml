@@ -136,7 +136,7 @@ FloatingWindow {
     implicitHeight: 480
     minimumSize: Qt.size(420, 280)
 
-    readonly property int headerH: 48
+    readonly property int headerH: Theme.instTitleH
     readonly property int edge: Theme.s6
     readonly property color ice: Theme.lookPale
     readonly property color iceHair: Theme.lookSeam
@@ -248,7 +248,7 @@ FloatingWindow {
             MouseArea {
                 id: drag
                 anchors.fill: parent
-                anchors.rightMargin: win.helpVisible ? 68 : 36
+                anchors.rightMargin: win.helpVisible ? 84 : 44
                 acceptedButtons: Qt.LeftButton
                 cursorShape: Qt.SizeAllCursor
                 onPressed: win.startSystemMove()
@@ -257,8 +257,8 @@ FloatingWindow {
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: win.edge
-                anchors.rightMargin: Theme.s4
-                spacing: Theme.s4
+                anchors.rightMargin: Theme.s3
+                spacing: Theme.s3
 
                 CrystalGem {
                     visible: win.iconName.length > 0
@@ -270,89 +270,84 @@ FloatingWindow {
                     on: win.open
                 }
 
-                ColumnLayout {
+                // v2: title (fTech 700 16/24 +0.02em) and the subtitle (mono 12, dim) on ONE baseline row
+                Row {
                     Layout.fillWidth: true
-                    Layout.maximumWidth: header.width - 36 - (win.helpVisible ? 32 : 0) - win.edge - Theme.s4
-                                       - (win.iconName.length > 0 ? 28 + Theme.s4 : 0)
+                    Layout.maximumWidth: header.width - 2 * 32 - 2 * Theme.s3 - win.edge - Theme.s3
+                                       - (win.iconName.length > 0 ? 28 + Theme.s3 : 0)
                     Layout.alignment: Qt.AlignVCenter
-                    spacing: 0
+                    spacing: Theme.s3
+                    clip: true
 
                     Text {
-                        Layout.fillWidth: true
+                        id: ttl
+                        width: Math.min(implicitWidth, parent.width)
                         text: win.titleText
-                        color: Theme.text
-                        font.family: Theme.fUiTitle
-                        font.pixelSize: Theme.tHead
-                        font.weight: Font.DemiBold
+                        color: FaceKit.text
+                        font.family: FaceKit.fTech
+                        font.pixelSize: Theme.instTTitle
+                        font.weight: Font.Bold
+                        font.letterSpacing: 0.02 * Theme.instTTitle
                         font.hintingPreference: Theme.textHint
                         renderType: Theme.textRender
                         elide: Text.ElideRight
-                        clip: true
                         maximumLineCount: 1
                         wrapMode: Text.NoWrap
                     }
 
                     Text {
                         visible: win.subtitleText.length > 0
-                        Layout.fillWidth: true
+                        anchors.baseline: ttl.baseline
+                        width: Math.max(0, Math.min(implicitWidth, parent.width - ttl.width - Theme.s3))
                         text: win.subtitleText
-                        color: Theme.textMuted
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
+                        color: FaceKit.instDim
+                        font.family: FaceKit.fNum
+                        font.pixelSize: Theme.instTCap
                         font.hintingPreference: Theme.textHint
                         renderType: Theme.textRender
                         elide: Text.ElideRight
-                        clip: true
                         maximumLineCount: 1
                         wrapMode: Text.NoWrap
                     }
                 }
 
-                Rectangle {
+                // icon buttons: 32 x 32, cut TL/BR 4 (same bevel as SetButton small)
+                Item {
+                    id: helpBtn
                     visible: win.helpVisible
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 28
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
                     Layout.alignment: Qt.AlignVCenter
-                    radius: Theme.r1
-                    scale: helpTap.pressed ? 0.94 : 1.0
-                    Behavior on scale { NumberAnimation { duration: Theme.durInstant; easing.type: Easing.OutQuint } }
-                    color: helpHov.hovered ? Theme.soften(win.ice, 0.30) : "transparent"
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair, helpHov.hovered ? 0.85 : 0.40)
-                    Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "?"
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        font.weight: Font.DemiBold
-                        color: helpHov.hovered ? Theme.text : Theme.textMuted
+                    SetEtch {
+                        anchors.fill: parent
+                        cut: Theme.instChamferSm
+                        edge: helpHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+                        fill: helpTap.pressed ? FaceKit.instWashHot : helpHov.hovered ? FaceKit.instWash : "transparent"
                     }
-
+                    NyxIcon {
+                        anchors.centerIn: parent
+                        name: "help"; size: 16
+                        color: helpHov.hovered ? FaceKit.text : FaceKit.instMuted
+                    }
                     HoverHandler { id: helpHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: helpTap; onTapped: win.openHelp() }
                 }
 
-                Rectangle {
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 28
+                Item {
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
                     Layout.alignment: Qt.AlignVCenter
-                    radius: Theme.r1
-                    scale: closeTap.pressed ? 0.94 : 1.0
-                    Behavior on scale { NumberAnimation { duration: Theme.durInstant; easing.type: Easing.OutQuint } }
-                    color: closeHov.hovered ? Theme.soften(Theme.danger, 0.30)
-                                            : "transparent"
-                    Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "\uf00d"
-                        font.family: Theme.fIcon
-                        font.pixelSize: Theme.tBody
-                        color: closeHov.hovered ? Theme.text : Theme.textMuted
+                    SetEtch {
+                        anchors.fill: parent
+                        cut: Theme.instChamferSm
+                        edge: closeHov.hovered ? Theme.soften(Theme.danger, 0.56) : FaceKit.instLineSoft
+                        fill: closeHov.hovered ? Theme.soften(Theme.danger, 0.18) : "transparent"
                     }
-
+                    NyxIcon {
+                        anchors.centerIn: parent
+                        name: "x"; size: 16
+                        color: closeHov.hovered ? FaceKit.text : FaceKit.instMuted
+                    }
                     HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: closeTap; onTapped: win.dismiss() }
                 }
@@ -362,8 +357,8 @@ FloatingWindow {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                height: 1
-                color: Theme.soften(win.iceHair, 0.45)
+                height: Theme.hair
+                color: FaceKit.instLineSoft
             }
         }
 

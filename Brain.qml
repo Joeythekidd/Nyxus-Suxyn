@@ -72,145 +72,107 @@ AppWindow {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: Theme.s3
-        RowLayout {
+        spacing: Theme.s4
+
+        AppInst {
             Layout.fillWidth: true
-            Row {
-                spacing: Theme.s3
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 7; height: 7; radius: 3.5
-                    color: win.coral
-                }
-                Text {
-                    text: qsTr("BRAIN")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    font.weight: Theme.wStrong
-                    font.letterSpacing: Theme.trackMicro
-                }
-            }
-            Item { Layout.fillWidth: true }
-            Text {
-                text: qsTr("New topic")
-                color: Theme.textMuted
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: { win.messages = []; win.status = qsTr("New topic."); } }
-            }
+            label: qsTr("Agent")
+            status: win.busy ? qsTr("Thinking") : qsTr("Ready")
+            level: win.busy ? 1 : 0
+            live: qsTr("local only")
+            readouts: [{ label: qsTr("Asked"), value: String(win.messages.filter(function (m) { return m.who === "you"; }).length) },
+                       { label: qsTr("Answered"), value: String(win.messages.filter(function (m) { return m.who !== "you"; }).length) },
+                       { label: qsTr("Where"), value: qsTr("this machine") }]
         }
-        Text {
-            text: qsTr("Ask")
-            color: Theme.text
-            font.family: Theme.fUiTitle
-            font.pixelSize: Theme.tDisplay
-            font.weight: Font.DemiBold
-        }
-        Flickable {
-            id: chatFlick
+
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            contentWidth: width
-            contentHeight: chatCol.height
-            boundsBehavior: Flickable.StopAtBounds
-            Column {
-                id: chatCol
-                width: parent.width
-                spacing: Theme.s3
-                Repeater {
-                    model: win.messages
-                    Rectangle {
-                        required property var modelData
-                        width: Math.min(chatCol.width - 8, 640)
-                        height: msg.implicitHeight + 20
-                        radius: Theme.r1
-                        color: Theme.elevated
-                        border.width: 1
-                        border.color: Theme.soften(modelData.who === "you" ? win.coral : win.iceHair, 0.70)
-                        x: modelData.who === "you" ? Math.max(0, chatCol.width - width) : 0
-                        Text {
-                            id: msg
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.margins: 10
-                            text: modelData.text
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tBody
-                            wrapMode: Text.WordWrap
+            Flickable {
+                id: chatFlick
+                anchors.fill: parent
+                anchors.rightMargin: Theme.s4
+                clip: true
+                contentWidth: width
+                contentHeight: chatCol.height
+                boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: chatCol
+                    width: parent.width
+                    spacing: Theme.s3
+                    Repeater {
+                        model: win.messages
+                        Item {
+                            id: bub
+                            required property var modelData
+                            readonly property bool mine: modelData.who === "you"
+                            width: Math.min(chatCol.width - 8, 640)
+                            height: Theme.up4(msg.implicitHeight + 2 * Theme.s4)
+                            x: mine ? Math.max(0, chatCol.width - width) : 0
+                            SetEtch {
+                                anchors.fill: parent
+                                cut: Theme.instChamfer
+                                edge: bub.mine ? FaceKit.instLine : FaceKit.instLineSoft
+                                fill: bub.mine ? FaceKit.instWash : FaceKit.a(Theme.void_, 0.34)
+                            }
+                            Text {
+                                id: msg
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.margins: Theme.s4
+                                text: bub.modelData.text
+                                color: FaceKit.text
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.instTBody
+                                font.hintingPreference: Theme.textHint
+                                renderType: Theme.textRender
+                                wrapMode: Text.WordWrap
+                            }
                         }
                     }
                 }
-                Text {
-                    visible: win.messages.length === 0
-                    text: qsTr("Nothing leaves this laptop. Ask about disk, heat, Hyprland, or the build.")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                }
+                onContentHeightChanged: contentY = Math.max(0, contentHeight - height)
             }
-            onContentHeightChanged: contentY = Math.max(0, contentHeight - height)
+            SetEmpty {
+                visible: win.messages.length === 0
+                anchors.fill: parent
+                icon: "brain"
+                title: qsTr("Ask this machine")
+                text: qsTr("Nothing leaves this laptop. Ask about disk, heat, Hyprland, or the build.")
+            }
+            ScrollRail {
+                flick: chatFlick
+                visible: win.messages.length > 0
+                anchors.right: parent.right
+                anchors.top: parent.top; anchors.bottom: parent.bottom
+            }
         }
+
         RowLayout {
             Layout.fillWidth: true
-            Rectangle {
+            spacing: Theme.s3
+            SetField {
+                id: askField
                 Layout.fillWidth: true
-                Layout.preferredHeight: 40
-                radius: Theme.r1
-                color: Theme.soften(Theme.void_, 0.62)
-                border.width: 1
-                border.color: Theme.soften(win.iceHair, 0.45)
-                TextInput {
-                    id: askField
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
-                    onTextChanged: win.draft = text
-                    Keys.onReturnPressed: win.send()
-                }
-                Text {
-                    anchors.fill: askField
-                    visible: askField.text.length === 0 && !askField.activeFocus
-                    text: qsTr("Ask this machine…")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
-                    enabled: false
-                }
+                Layout.preferredHeight: Theme.instBtnH
+                placeholder: qsTr("Ask this machine…")
+                onEdited: function (t) { win.draft = t; }
+                onAccepted: win.send()
             }
-            Item {
-                width: 72; height: 36
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.r1
-                    color: "transparent"
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair, 0.85)
-                }
-                Text {
-                    anchors.centerIn: parent
-                    text: win.busy ? qsTr("…") : qsTr("Ask")
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
-                    font.weight: Theme.wStrong
-                }
-                TapHandler { enabled: !win.busy; onTapped: win.send() }
-            }
+            SetButton { text: win.busy ? qsTr("Thinking…") : qsTr("Ask"); primary: true; icon: "up"
+                busy: win.busy; enabled: !win.busy; onClicked: win.send() }
+            SetButton { text: qsTr("New topic"); ghost: true; icon: "plus"
+                enabled: win.messages.length > 0
+                onClicked: { win.messages = []; win.status = qsTr("New topic."); } }
         }
         Text {
+            Layout.fillWidth: true
             text: win.status
-            color: Theme.textDim
+            color: FaceKit.instDim
             font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
+            font.pixelSize: Theme.instTCap
+            elide: Text.ElideRight
         }
     }
 }

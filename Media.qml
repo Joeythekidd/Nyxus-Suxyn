@@ -348,35 +348,15 @@ AppWindow {
         }
     }
 
-    component NavRow: Item {
+    component NavRow: AppNav {
         id: nr
         property string nid: ""
-        property string label: ""
-        Layout.fillWidth: true
-        Layout.preferredHeight: 42
-        height: 42
-        CutRect {
-            visible: win.page === nr.nid
-            anchors.fill: parent
-            radius: Theme.r1
-            color: Theme.elevated
-            borderWidth: 1
-            borderColor: Theme.soften(Theme.lookSeam, 0.85)
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: Theme.s5
-            text: nr.label
-            color: win.page === nr.nid ? Theme.text : Theme.textMuted
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tHead
-            font.weight: win.page === nr.nid ? Theme.wStrong : Font.Normal
-            elide: Text.ElideRight
-        }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: win.page = nr.nid }
+        property string label2: ""
+        label: nr.label2
+        current: win.page === nr.nid
+        icon: ({ now: "play", home: "home", songs: "music", albums: "disk", kept: "star",
+                 genres: "list", mixes: "layers", queue: "list", tone: "sound", care: "heart" })[nr.nid] || "music"
+        onTapped: win.page = nr.nid
     }
 
     component CoverTile: Item {
@@ -413,7 +393,7 @@ AppWindow {
             Text {
                 width: tile.cw
                 text: tile.sub
-                color: Theme.textMuted
+                color: FaceKit.instMuted
                 font.family: Theme.fUi
                 font.pixelSize: Math.round(Theme.tCaption * win.ui)
                 elide: Text.ElideRight
@@ -429,34 +409,14 @@ AppWindow {
         }
     }
 
-    component GhostBtn: Item {
+    component GhostBtn: SetButton {
         id: gb
         property string label: ""
         signal tapped()
-        implicitWidth: lab.implicitWidth + Theme.s8
-        implicitHeight: 40
-        width: implicitWidth; height: 40
-        scale: gbTap.pressed ? 0.985 : (gbHov.hovered ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: "transparent"
-            border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, gbHov.hovered ? 0.85 : 0.55)
-        }
-        Text {
-            id: lab
-            anchors.centerIn: parent
-            text: gb.label
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tBody
-        }
-        HoverHandler { id: gbHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: gbTap; onTapped: gb.tapped() }
+        text: gb.label
+        small: true
+        ghost: true
+        onClicked: gb.tapped()
     }
 
     component EqBand: Item {
@@ -520,7 +480,7 @@ AppWindow {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: band.hz
-                color: Theme.textMuted
+                color: FaceKit.instMuted
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
             }
@@ -577,50 +537,35 @@ AppWindow {
                 anchors.fill: parent
                 anchors.margins: Theme.s5
                 spacing: Theme.s2
-                Text {
-                    text: qsTr("MEDIA")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    font.weight: Theme.wStrong
-                    font.letterSpacing: Theme.trackMicro
-                }
-                Text {
+                RowLayout {
                     Layout.fillWidth: true
-                    text: win.trackCount ? qsTr("%1 songs").arg(win.trackCount) : qsTr("Library")
-                    color: Theme.text
-                    font.family: Theme.fUiTitle
-                    font.pixelSize: Theme.tDisplay
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                    clip: true
-                }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 40
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.62)
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair, 0.45)
-                    TextInput {
-                        id: qField
-                        anchors.fill: parent
-                        anchors.margins: 10
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        clip: true
-                        onTextChanged: win.query = text
-                    }
+                    spacing: Theme.s3
                     Text {
-                        anchors.fill: qField
-                        visible: qField.text.length === 0 && !qField.activeFocus
-                        text: qsTr("Search")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        enabled: false
+                        text: qsTr("LIBRARY")
+                        color: FaceKit.instDim
+                        font.family: FaceKit.fNum
+                        font.pixelSize: Theme.instTLabel
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 0.16 * Theme.instTLabel
                     }
+                    Item { Layout.fillWidth: true }
+                    SetPill { text: MediaSource.playing ? qsTr("Playing") : qsTr("Idle"); level: MediaSource.playing ? 0 : -1 }
+                }
+                Row {
+                    spacing: Theme.s2
+                    SetNum { text: String(win.trackCount); size: Theme.instTNum }
+                    Text {
+                        anchors.baseline: parent.children[0].bottom
+                        text: qsTr("songs · %1 albums").arg(win.albumCount)
+                        color: FaceKit.instDim
+                        font.family: FaceKit.fNum
+                        font.pixelSize: Theme.instTCap
+                    }
+                }
+                SetField {
+                    id: qField
+                    placeholder: qsTr("Search")
+                    onEdited: function (t) { win.query = t; }
                 }
                 Repeater {
                     model: win.nav
@@ -633,14 +578,14 @@ AppWindow {
                             visible: index === 0 || win.nav[index].group !== win.nav[index - 1].group
                             Layout.fillWidth: true
                             text: modelData.group
-                            color: Theme.textDim
+                            color: FaceKit.instDim
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: Theme.wStrong
                             font.letterSpacing: Theme.trackMicro
                             topPadding: Theme.s4
                         }
-                        NavRow { nid: modelData.id; label: modelData.label }
+                        NavRow { nid: modelData.id; label2: modelData.label }
                     }
                 }
                 Item { Layout.fillHeight: true }
@@ -648,7 +593,7 @@ AppWindow {
                     Layout.fillWidth: true
                     text: TapeState.armed ? qsTr("On — starts with the next song")
                                           : qsTr("Tape is off")
-                    color: TapeState.armed ? Theme.text : Theme.textDim
+                    color: TapeState.armed ? Theme.text : FaceKit.instDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     wrapMode: Text.WordWrap
@@ -664,7 +609,7 @@ AppWindow {
         Rectangle {
             Layout.preferredWidth: 1
             Layout.fillHeight: true
-            color: Theme.soften(win.iceHair, 0.45)
+            color: FaceKit.instLineSoft
         }
 
         ColumnLayout {
@@ -748,7 +693,7 @@ AppWindow {
                                 Text {
                                     width: parent.width
                                     text: MediaSource.displaySubtitle
-                                    color: Theme.textMuted
+                                    color: FaceKit.instMuted
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tHead
                                     elide: Text.ElideRight
@@ -757,7 +702,7 @@ AppWindow {
                                     visible: MediaSource.album.length > 0
                                     width: parent.width
                                     text: MediaSource.album
-                                    color: Theme.textDim
+                                    color: FaceKit.instDim
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     elide: Text.ElideRight
@@ -781,7 +726,7 @@ AppWindow {
                                             required property int index
                                             width: parent.width
                                             text: String(modelData[2] || "")
-                                            color: index === MediaSource.lyricLineIdx ? Theme.text : Theme.textDim
+                                            color: index === MediaSource.lyricLineIdx ? Theme.text : FaceKit.instDim
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tBody
                                             wrapMode: Text.WordWrap
@@ -797,7 +742,7 @@ AppWindow {
                             spacing: Theme.s3
                             Text {
                                 text: qsTr("FROM THE TAPE")
-                                color: Theme.textDim
+                                color: FaceKit.instDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 font.weight: Theme.wStrong
@@ -834,7 +779,7 @@ AppWindow {
                                 width: parent.width
                                 Text {
                                     text: qsTr("ALBUMS")
-                                    color: Theme.textDim
+                                    color: FaceKit.instDim
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tMicro
                                     font.weight: Theme.wStrong
@@ -853,7 +798,7 @@ AppWindow {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: qsTr("%1 ALBUMS").arg(win.albumCount)
-                                    color: Theme.textDim
+                                    color: FaceKit.instDim
                                     font.family: Theme.fNum
                                     font.pixelSize: Theme.tMicro
                                 }
@@ -887,7 +832,7 @@ AppWindow {
                             }
                             Text {
                                 text: qsTr("%1 · A–Z").arg(win.shownTracks.length)
-                                color: Theme.textDim
+                                color: FaceKit.instDim
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tCaption
                                 font.features: ({ "tnum": 1 })
@@ -923,7 +868,7 @@ AppWindow {
                                             width: 160
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: modelData.artist
-                                            color: Theme.textMuted
+                                            color: FaceKit.instMuted
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tCaption
                                             elide: Text.ElideRight
@@ -931,7 +876,7 @@ AppWindow {
                                         Text {
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: win.fmtTime(modelData.duration)
-                                            color: Theme.textDim
+                                            color: FaceKit.instDim
                                             font.family: Theme.fNum
                                             font.pixelSize: Theme.tCaption
                                         }
@@ -965,14 +910,14 @@ AppWindow {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: win.eqApplied ? qsTr("Live on this output") : qsTr("Saved — loading onto the output…")
-                                    color: win.eqApplied ? Theme.textMuted : Theme.textDim
+                                    color: win.eqApplied ? FaceKit.instMuted : FaceKit.instDim
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
                                 }
                             }
                             Text {
                                 text: qsTr("Presets")
-                                color: Theme.textDim
+                                color: FaceKit.instDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 font.weight: Theme.wStrong
@@ -1017,7 +962,7 @@ AppWindow {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: qsTr("Protected: no distortion") + (win.eqHeadroom > 0.05 ? qsTr(" · headroom −%1 dB").arg(win.eqHeadroom.toFixed(1)) : "")
-                                    color: Theme.textMuted
+                                    color: FaceKit.instMuted
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
                                 }
@@ -1025,13 +970,13 @@ AppWindow {
                             Text {
                                 visible: win.eqPreset.length > 0
                                 text: qsTr("Active · %1").arg(win.eqPreset)
-                                color: Theme.textMuted
+                                color: FaceKit.instMuted
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                             }
                             Text {
                                 text: qsTr("Manual — drag a band. Bass sits on top of any preset; the limiter keeps it clean.")
-                                color: Theme.textMuted
+                                color: FaceKit.instMuted
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                             }
@@ -1063,7 +1008,7 @@ AppWindow {
                             Text {
                                 width: parent.width
                                 text: qsTr("%1 groups · A–Z. Files without a genre tag sit in Untagged.").arg(win.genreCount)
-                                color: Theme.textDim
+                                color: FaceKit.instDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 wrapMode: Text.WordWrap
@@ -1088,7 +1033,7 @@ AppWindow {
                                         }
                                         Text {
                                             text: qsTr("%1 songs").arg(modelData.count)
-                                            color: Theme.textDim
+                                            color: FaceKit.instDim
                                             font.family: Theme.fNum
                                             font.pixelSize: Theme.tCaption
                                             font.features: ({ "tnum": 1 })
@@ -1123,7 +1068,7 @@ AppWindow {
                                     text: win.autoMixes
                                           ? qsTr("Builds Recently Added, Kept, A–Z, and genre mixes from this library.")
                                           : qsTr("Only mixes you saved.")
-                                    color: Theme.textMuted
+                                    color: FaceKit.instMuted
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
                                     width: 420
@@ -1152,7 +1097,7 @@ AppWindow {
                                         Text {
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: qsTr("%1 songs").arg(modelData.count)
-                                            color: Theme.textDim
+                                            color: FaceKit.instDim
                                             font.family: Theme.fNum
                                             font.pixelSize: Theme.tCaption
                                             font.features: ({ "tnum": 1 })
@@ -1175,7 +1120,7 @@ AppWindow {
                                 text: win.queue.length
                                       ? qsTr("%1 in the queue").arg(win.queue.length)
                                       : qsTr("Play a song, album, genre, or mix and it lands here.")
-                                color: Theme.textMuted
+                                color: FaceKit.instMuted
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                             }
@@ -1239,7 +1184,7 @@ AppWindow {
                                     required property var modelData
                                     width: parent.width
                                     text: qsTr("%1 × %2 — %3").arg(modelData.n).arg(modelData.title).arg(modelData.artist)
-                                    color: Theme.textMuted
+                                    color: FaceKit.instMuted
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
                                     elide: Text.ElideRight
@@ -1258,7 +1203,7 @@ AppWindow {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     height: 1
-                    color: Theme.soften(win.iceHair, 0.45)
+                    color: FaceKit.instLineSoft
                 }
                 ColumnLayout {
                     anchors.fill: parent
@@ -1292,7 +1237,7 @@ AppWindow {
                             Text {
                                 Layout.fillWidth: true
                                 text: MediaSource.displaySubtitle + (MediaSource.album.length ? " — " + MediaSource.album : "")
-                                color: Theme.textMuted
+                                color: FaceKit.instMuted
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
@@ -1334,7 +1279,7 @@ AppWindow {
                         GhostBtn { label: qsTr("Lyrics"); onTapped: win.page = "now" }
                         Text {
                             text: win.fmtTime(MediaSource.positionSec())
-                            color: Theme.textDim
+                            color: FaceKit.instDim
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tMicro
                         }
@@ -1357,7 +1302,7 @@ AppWindow {
                         }
                         Text {
                             text: win.fmtTime(MediaSource.lengthSec)
-                            color: Theme.textDim
+                            color: FaceKit.instDim
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tMicro
                         }

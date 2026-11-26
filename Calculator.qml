@@ -163,10 +163,8 @@ AppWindow {
         }
     }
 
-    // One widget chip, shrunk to a key. Same five layers as
-    // Widgets.qml WidgetChip: opaque floor, Pane(panelMid), swell,
-    // GlassEdge body 0, glacier[4] 1 px seam. Hover is glacier[0]
-    // on that seam, never a second outline colour.
+    // v2 key: an etched tile (cut TL/BR 8), digits quiet, operators accent,
+    // equals lit (gradient, glow). Behaviour (role, caption, tapped) unchanged.
     component IceKey: Item {
         id: key
         property string caption: ""
@@ -175,146 +173,46 @@ AppWindow {
 
         Layout.fillWidth: true
         Layout.fillHeight: true
-        implicitHeight: 44
+        implicitHeight: 48
         implicitWidth: 72
-        clip: false
-        z: keyHov.hovered || tap.pressed ? 2 : 0
 
         readonly property bool prize: key.role === "equals"
-        readonly property bool lifted: keyHov.hovered || key.prize || tap.pressed
-        readonly property int rad: Theme.r1
-        readonly property color glyph:
-            key.prize ? Theme.void_
-            : key.role === "aux" ? Theme.textDim
-            : key.role === "clear" ? win.ice
-            : Theme.text
-        readonly property color ring:
-            keyHov.hovered || tap.pressed ? win.iceFocus : win.iceHair
+        readonly property bool hot: keyHov.hovered || tap.pressed
 
-        scale: tap.pressed ? 0.97 : (keyHov.hovered ? 1.03 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-
-        CutRect {
+        SetEtch {
             anchors.fill: parent
-            radius: key.rad
-            color: key.role === "aux" ? Theme.surface : Theme.elevated
-        }
-        Pane {
-            anchors.fill: parent
-            elevation: 1
-            bloomAtRest: false
-            fill: Theme.panelMid
-            radius: key.rad
-            live: key.prize || tap.pressed ? 1 : 0
-            focusLevel: key.lifted ? 0.45 : 0
-
-            CutRect {
-                anchors.fill: parent
-                radius: key.rad
-                gradTop: Theme.swellGroundTop
-                gradMid: Theme.swellGroundMid
-                gradFoot: Theme.swellGroundFoot
-            }
-            GlassEdge {
-                anchors.fill: parent
-                radiusTL: key.rad; radiusTR: key.rad
-                radiusBR: key.rad; radiusBL: key.rad
-                body: 0
-                wash: 0
-                edging: 0.70
-            }
-            MirrorEdge {
-                radiusTL: key.rad; radiusTR: key.rad
-                radiusBR: key.rad; radiusBL: key.rad
-                depth: 10
-                strength: 0.34
-            }
-            CutRect {
-                anchors.fill: parent
-                radius: key.rad
-                color: "transparent"
-                borderWidth: 1
-                borderColor: Theme.soften(key.ring, key.lifted || key.prize ? 0.85 : 0.45)
-                Behavior on borderColor {
-                    ColorAnimation { duration: Theme.durQuick }
-                }
-            }
-            // Equals is pale glacier[5] — the same ice that fills the
-            // widget meters. Dark glyph on that fill. Not gold, not teal.
-            Rectangle {
-                visible: key.prize
-                anchors.fill: parent
-                anchors.margins: 4
-                radius: Theme.r1
-                color: Theme.tokenAccentPrimary
-            }
+            cut: Theme.instChamfer
+            gradient: key.prize
+            fillTop: FaceKit.instLit
+            fill: key.prize ? FaceKit.instAcc
+                : key.hot ? FaceKit.instWashHot
+                : key.role === "aux" ? "transparent" : FaceKit.instWash
+            edge: key.prize ? FaceKit.instLit : key.hot ? FaceKit.instLine : FaceKit.instLineSoft
         }
         Text {
             anchors.centerIn: parent
-            z: 2
             text: key.caption
-            color: key.glyph
-            font.family: Theme.fNum
-            font.pixelSize: Theme.tHead
-            font.weight: (key.role === "op" || key.role === "equals" || key.role === "clear")
-                         ? Font.Bold : Font.DemiBold
+            color: key.prize ? FaceKit.instInk
+                 : (key.role === "op" || key.role === "clear") ? FaceKit.instAcc
+                 : key.role === "aux" ? FaceKit.instMuted : FaceKit.text
+            font.family: FaceKit.fTech
+            font.pixelSize: Theme.instTRead
+            font.weight: Font.Bold
+            renderType: Theme.textRender
         }
         HoverHandler { id: keyHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: tap; onTapped: key.tapped() }
     }
 
-    component GhostPill: Item {
+    component GhostPill: SetButton {
         id: pill
         property string caption: ""
         property bool on: false
         signal tapped()
-        Layout.preferredHeight: 28
-        implicitWidth: lab.implicitWidth + Theme.s6
-        implicitHeight: 28
-
-        CutRect {
-            anchors.fill: parent
-            radius: height / 2
-            color: Theme.elevated
-        }
-        Pane {
-            anchors.fill: parent
-            elevation: 1
-            bloomAtRest: false
-            fill: Theme.panelMid
-            radius: height / 2
-            focusLevel: pill.on || pillHov.hovered ? 0.45 : 0
-            GlassEdge {
-                anchors.fill: parent
-                radiusTL: pill.height / 2; radiusTR: pill.height / 2
-                radiusBR: pill.height / 2; radiusBL: pill.height / 2
-                body: 0
-                wash: 0
-                edging: 0.70
-            }
-            CutRect {
-                anchors.fill: parent
-                radius: pill.height / 2
-                color: "transparent"
-                borderWidth: 1
-                borderColor: Theme.soften(Theme.tokenAccentHairline,
-                                          pill.on || pillHov.hovered ? 0.85 : 0.45)
-            }
-        }
-        Text {
-            id: lab
-            anchors.centerIn: parent
-            z: 2
-            text: pill.caption
-            color: pill.on ? Theme.text : Theme.textMuted
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            font.weight: Theme.wStrong
-        }
-        HoverHandler { id: pillHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: pill.tapped() }
+        text: pill.caption
+        small: true
+        ghost: !pill.on
+        onClicked: pill.tapped()
     }
 
     Item {
@@ -341,131 +239,39 @@ AppWindow {
             anchors.fill: parent
             spacing: Theme.s4
 
-            RowLayout {
+            AppInst {
                 Layout.fillWidth: true
-                spacing: Theme.s3
-                StatusPip {
-                    kind: "amber"
-                    Layout.alignment: Qt.AlignVCenter
-                }
-                Text {
-                    text: qsTr("CALCULATOR")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tMicro
-                    font.weight: Theme.wStrong
-                    font.letterSpacing: Theme.trackMicro
-                }
-                Item { Layout.fillWidth: true }
-                StatusPip {
-                    kind: "ice"
-                    visible: win.memory !== 0
-                    Layout.alignment: Qt.AlignVCenter
-                }
-                Text {
-                    visible: win.memory !== 0
-                    text: qsTr("M")
-                    color: Theme.textDim
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tMicro
-                    font.features: ({ "tnum": 1 })
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 88
-                spacing: Theme.s3
-
+                label: qsTr("Display")
+                status: win.degrees ? qsTr("Deg") : qsTr("Rad")
+                level: -1
+                live: win.memory !== 0 ? qsTr("M") : ""
                 Item {
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    CutRect {
-                        anchors.fill: parent
-                        radius: Theme.r2
-                        color: Theme.elevated
+                    Layout.preferredHeight: 72
+                    SetNum {
+                        id: bigNum
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        text: win.result
+                        size: win.result.length > 11 ? Theme.instTNum : Theme.instTHero
+                        // too long even for 32: let the left end scroll off
+                        scale: Math.min(1, parent.width / Math.max(1, implicitWidth))
+                        transformOrigin: Item.TopRight
                     }
-                    Pane {
-                        anchors.fill: parent
-                        elevation: 1
-                        bloomAtRest: false
-                        fill: Theme.panelMid
-                        radius: Theme.r2
-                        CutRect {
-                            anchors.fill: parent
-                            radius: Theme.r2
-                            gradTop: Theme.swellGroundTop
-                            gradMid: Theme.swellGroundMid
-                            gradFoot: Theme.swellGroundFoot
-                        }
-                        GlassEdge {
-                            anchors.fill: parent
-                            radiusTL: Theme.r2; radiusTR: Theme.r2
-                            radiusBR: Theme.r2; radiusBL: Theme.r2
-                            body: 0
-                            wash: 0
-                            edging: 0.70
-                        }
-                        MirrorEdge {
-                            radiusTL: Theme.r2; radiusTR: Theme.r2
-                            radiusBR: Theme.r2; radiusBL: Theme.r2
-                            depth: 10
-                            strength: 0.34
-                        }
-                        CutRect {
-                            anchors.fill: parent
-                            radius: Theme.r2
-                            color: "transparent"
-                            borderWidth: 1
-                            borderColor: Theme.soften(Theme.tokenAccentHairline, 0.45)
-                        }
+                    Text {
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        text: win.expr.length > 0 ? win.expr : " "
+                        color: FaceKit.instDim
+                        font.family: FaceKit.fNum
+                        font.pixelSize: Theme.instTCap
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideLeft
+                        maximumLineCount: 1
+                        wrapMode: Text.NoWrap
+                        renderType: Theme.textRender
                     }
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: Theme.s4
-                        z: 2
-                        spacing: 0
-                        Text {
-                            Layout.fillWidth: true
-                            text: win.expr.length > 0 ? win.expr : " "
-                            color: Theme.textMuted
-                            font.family: Theme.fNum
-                            font.pixelSize: Theme.tCaption
-                            horizontalAlignment: Text.AlignRight
-                            elide: Text.ElideLeft
-                            maximumLineCount: 1
-                            wrapMode: Text.NoWrap
-                            clip: true
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            text: win.result
-                            color: Theme.text
-                            font.family: Theme.fNum
-                            font.pixelSize: Theme.tDisplay
-                            font.weight: Theme.wStrong
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideLeft
-                            maximumLineCount: 1
-                            wrapMode: Text.NoWrap
-                            clip: true
-                            font.features: ({ "tnum": 1 })
-                        }
-                    }
-                }
-
-                Text {
-                    Layout.alignment: Qt.AlignVCenter
-                    text: win.degrees ? qsTr("DEG") : qsTr("RAD")
-                    color: Theme.textDim
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tMicro
-                    font.features: ({ "tnum": 1 })
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: win.toggleAngle() }
                 }
             }
 
@@ -473,6 +279,7 @@ AppWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s3
                 GhostPill { caption: "1,000"; on: win.group; onTapped: win.toggleGroup() }
+                GhostPill { caption: win.degrees ? qsTr("DEG") : qsTr("RAD"); onTapped: win.toggleAngle() }
                 Item { Layout.fillWidth: true }
                 Repeater {
                     model: ["MC", "MR", "M+", "M−"]
@@ -557,22 +364,14 @@ AppWindow {
                         Layout.fillWidth: true
                         Text {
                             text: qsTr("TAPE")
-                            color: Theme.textDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
-                            font.weight: Theme.wStrong
-                            font.letterSpacing: Theme.trackMicro
+                            color: FaceKit.instDim
+                            font.family: FaceKit.fNum
+                            font.pixelSize: Theme.instTLabel
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.16 * Theme.instTLabel
                         }
                         Item { Layout.fillWidth: true }
-                        Text {
-                            text: qsTr("Clear tape")
-                            color: Theme.textMuted
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            elide: Text.ElideRight
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: win.tape = [] }
-                        }
+                        SetButton { text: qsTr("Clear tape"); small: true; ghost: true; onClicked: win.tape = [] }
                     }
                     Repeater {
                         model: win.tape.slice(0, 2)

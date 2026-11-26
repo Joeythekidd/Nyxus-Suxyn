@@ -416,7 +416,7 @@ AppWindow {
     }
     function smartTone(s) {
         if (!s || s.available !== true)
-            return Theme.textDim;
+            return FaceKit.instDim;
         if (s.healthy === false)
             return Theme.danger;
         return s.healthy === true ? Theme.ok : Theme.text;
@@ -998,73 +998,23 @@ AppWindow {
         }
     }
 
-    component TabChip: Item {
+    component TabChip: AppNav {
         id: chip
         property string tid: ""
-        property string label: ""
-        Layout.fillWidth: true
-        Layout.preferredHeight: 36
-        readonly property bool on: win.tab === chip.tid
-        scale: tabTap.pressed ? 0.985 : (tabHov.hovered ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: chip.on ? Theme.elevated : Theme.shelfNone
-            borderWidth: (chip.on || tabHov.hovered) ? 1 : 0
-            borderColor: tabHov.hovered ? win.iceFocus : Theme.soften(win.iceHairline, 0.85)
-        }
-        Text {
-            anchors.fill: parent
-            anchors.leftMargin: Theme.s5
-            anchors.rightMargin: Theme.s4
-            text: chip.label
-            color: chip.on ? Theme.text : Theme.textMuted
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tLabel
-            font.weight: chip.on ? Theme.wStrong : Font.Normal
-            elide: Text.ElideRight
-            clip: true
-            verticalAlignment: Text.AlignVCenter
-        }
-        HoverHandler { id: tabHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: tabTap; onTapped: win.tab = chip.tid }
+        property string label2: ""
+        label: chip.label2
+        current: win.tab === chip.tid
+        icon: ({ Overview: "apps", CPU: "chip", Graphics: "display", Memory: "layers", Storage: "disk",
+                 Thermal: "temp", Fans: "wind", Power: "bolt", Network: "net", System: "gear", Profiles: "list" })[chip.tid] || "chip"
+        onTapped: win.tab = chip.tid
     }
 
-    component IceBtn: Item {
+    component IceBtn: SetButton {
         id: ib
-        property string text: ""
-        property bool primary: false
         signal tapped()
-        implicitWidth: ibLab.implicitWidth + 2 * Theme.s5
-        implicitHeight: 30
-        scale: ibTap.pressed ? 0.985 : (ibHov.hovered ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: ib.primary ? Theme.tokenAccentGround : Theme.soften(Theme.void_, 0.34)
-            borderWidth: 1
-            borderColor: ibHov.hovered ? win.iceFocus : Theme.soften(win.iceHairline, ib.primary ? 0.85 : 0.50)
-        }
-        Text {
-            id: ibLab
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, parent.width - 8)
-            text: ib.text
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            font.weight: Theme.wStrong
-            elide: Text.ElideRight
-            clip: true
-        }
-        HoverHandler { id: ibHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: ibTap; onTapped: ib.tapped() }
+        small: true
+        ghost: !ib.primary
+        onClicked: ib.tapped()
     }
 
     // ── shared instrument panel ─────────────────────────────────────────
@@ -1084,40 +1034,11 @@ AppWindow {
         clip: true
         readonly property bool hot: panelHov.hovered
         HoverHandler { id: panelHov }
-        CutRect {
+        SetEtch {
             anchors.fill: parent
-            radius: Theme.r2
-            color: Theme.elevated
-        }
-        Pane {
-            anchors.fill: parent
-            elevation: 1
-            bloomAtRest: false
-            fill: Theme.panelMid
-            radius: Theme.r2
-            focusLevel: panel.hot ? 0.42 : 0.12
-            crown: panel.hot ? 0.86 : 0.66
-            CutRect {
-                anchors.fill: parent
-                radius: Theme.r2
-                gradTop: Theme.swellGroundTop
-                gradMid: Theme.swellGroundMid
-                gradFoot: Theme.swellGroundFoot
-            }
-            GlassEdge {
-                anchors.fill: parent
-                radiusTL: Theme.r2; radiusTR: Theme.r2
-                radiusBR: Theme.r2; radiusBL: Theme.r2
-                body: 0; wash: 0; edging: 0.70
-            }
-            CutRect {
-                anchors.fill: parent
-                radius: Theme.r2
-                color: Theme.shelfNone
-                borderWidth: Theme.lookOutlineW
-                borderColor: Theme.soften(Theme.lookSeam, panel.hot ? 0.85 : 0.50)
-                Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
-            }
+            cut: Theme.instChamfer
+            edge: panel.hot ? FaceKit.instLine : FaceKit.instLineSoft
+            fill: FaceKit.a(Theme.void_, 0.34)
         }
         ColumnLayout {
             anchors.fill: parent
@@ -1136,7 +1057,7 @@ AppWindow {
                 Text {
                     Layout.fillWidth: true
                     text: panel.kicker
-                    color: Theme.textDim
+                    color: FaceKit.instDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     font.weight: Theme.wStrong
@@ -1147,7 +1068,7 @@ AppWindow {
                 Text {
                     visible: panel.trailing.length > 0
                     text: panel.trailing
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tMicro
                     font.features: ({ "tnum": 1 })
@@ -1177,7 +1098,7 @@ AppWindow {
         spacing: Theme.s4
         Text {
             text: statLine.label
-            color: Theme.textDim
+            color: FaceKit.instDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             elide: Text.ElideRight
@@ -1217,38 +1138,24 @@ AppWindow {
         Text {
             Layout.preferredWidth: meterRow.labelW
             text: meterRow.label
-            color: Theme.textDim
+            color: FaceKit.instDim
             font.family: Theme.fNum
             font.pixelSize: Theme.tMicro
             font.features: ({ "tnum": 1 })
             elide: Text.ElideRight
             clip: true
         }
-        Item {
+        SetPips {
             Layout.fillWidth: true
-            Layout.preferredHeight: 6
+            Layout.preferredHeight: Theme.instPipH
             Layout.alignment: Qt.AlignVCenter
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                height: 6
-                radius: 3
-                color: Theme.soften(meterRow.warn ? win.magma : Theme.tokenAccentPrimary, 0.14)
-                Rectangle {
-                    height: parent.height
-                    width: parent.width * Math.max(0, Math.min(1, meterRow.fill))
-                    radius: 3
-                    color: meterRow.warn ? win.magma : Theme.tokenAccentPrimary
-                    Behavior on width {
-                        NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint }
-                    }
-                }
-            }
+            frac: Math.max(0, Math.min(1, meterRow.fill))
+            hot: meterRow.warn
         }
         Text {
             Layout.preferredWidth: meterRow.valueW
             text: meterRow.value
-            color: meterRow.warn ? win.magma : Theme.textMuted
+            color: meterRow.warn ? win.magma : FaceKit.instMuted
             font.family: Theme.fNum
             font.pixelSize: Theme.tMicro
             font.features: ({ "tnum": 1 })
@@ -1266,20 +1173,18 @@ AppWindow {
         property bool on: true
         property bool accent: false
         implicitHeight: 20
-        implicitWidth: ctLab.implicitWidth + 2 * Theme.s4
-        CutRect {
+        implicitWidth: Theme.up4(ctLab.implicitWidth + 2 * Theme.s4)
+        SetEtch {
             anchors.fill: parent
-            radius: Theme.r1
-            color: parent.on ? (parent.accent ? Theme.tokenAccentGround : Theme.soften(Theme.tokenAccentPrimary, 0.10))
-                             : Theme.soften(Theme.void_, 0.30)
-            borderWidth: 1
-            borderColor: parent.on ? Theme.soften(win.iceHairline, 0.55) : Theme.soften(win.iceHairline, 0.25)
+            cut: 4
+            fill: parent.on ? (parent.accent ? FaceKit.instWashHot : FaceKit.instWash) : "transparent"
+            edge: parent.on ? FaceKit.instLine : FaceKit.instLineSoft
         }
         Text {
             id: ctLab
             anchors.centerIn: parent
             text: parent.text
-            color: parent.on ? Theme.text : Theme.textDim
+            color: parent.on ? Theme.text : FaceKit.instDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: parent.on ? Theme.wStrong : Font.Normal
@@ -1336,46 +1241,33 @@ AppWindow {
                 anchors.fill: parent
                 anchors.rightMargin: Theme.s5
                 spacing: Theme.s2
-                Row {
+                RowLayout {
+                    Layout.fillWidth: true
                     spacing: Theme.s3
-                    StatusPip { kind: "magma" }
                     Text {
                         text: qsTr("HARDWARE")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        font.weight: Theme.wStrong
-                        font.letterSpacing: Theme.trackMicro
-                        elide: Text.ElideRight
-                        clip: true
+                        color: FaceKit.instDim
+                        font.family: FaceKit.fNum
+                        font.pixelSize: Theme.instTLabel
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 0.16 * Theme.instTLabel
+                    }
+                    Item { Layout.fillWidth: true }
+                    SetPill {
+                        text: win.anyFailed ? qsTr("mismatch")
+                            : (win.anyPending || HardwareCaps.busy ? qsTr("pending") : qsTr("live"))
+                        level: win.anyFailed ? 1 : ((win.anyPending || HardwareCaps.busy) ? 1 : 0)
                     }
                 }
                 Text {
                     Layout.fillWidth: true
                     text: win.boardLine.length ? win.boardLine : qsTr("This machine")
-                    color: Theme.text
-                    font.family: Theme.fUiTitle
-                    font.pixelSize: Theme.tHead
-                    font.weight: Font.DemiBold
+                    color: FaceKit.text
+                    font.family: FaceKit.fTech
+                    font.pixelSize: Theme.instTTitle
+                    font.weight: Font.Bold
                     elide: Text.ElideRight
-                    clip: true
                     wrapMode: Text.NoWrap
-                }
-                Row {
-                    spacing: Theme.s3
-                    StatusPip {
-                        kind: win.anyFailed ? "amber" : ((win.anyPending || HardwareCaps.busy) ? "ice" : "off")
-                        pulse: win.anyPending || win.anyFailed
-                    }
-                    Text {
-                        text: win.anyFailed ? qsTr("write did not match")
-                            : (win.anyPending || HardwareCaps.busy ? qsTr("pending") : qsTr("live"))
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tMicro
-                        elide: Text.ElideRight
-                        clip: true
-                    }
                 }
                 Flickable {
                     Layout.fillWidth: true
@@ -1394,7 +1286,7 @@ AppWindow {
                             TabChip {
                                 required property var modelData
                                 tid: modelData.id
-                                label: modelData.label
+                                label2: modelData.label
                             }
                         }
                     }
@@ -1403,7 +1295,7 @@ AppWindow {
                     Layout.fillWidth: true
                     visible: win.note.length > 0
                     text: win.note
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     wrapMode: Text.WordWrap
@@ -1439,7 +1331,7 @@ AppWindow {
                     Text {
                         visible: !!(win.uptime && win.uptime.text)
                         text: qsTr("up %1").arg((win.uptime && win.uptime.text) ? win.uptime.text : "")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tCaption
                         font.features: ({ "tnum": 1 })
@@ -1583,7 +1475,7 @@ AppWindow {
                                     Layout.fillWidth: true
                                     visible: win.missing.length === 0
                                     text: qsTr("Every subsystem this build can read is reporting. Nothing is hidden.")
-                                    color: Theme.textMuted
+                                    color: FaceKit.instMuted
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
                                     wrapMode: Text.WordWrap
@@ -1599,7 +1491,7 @@ AppWindow {
                                         Text {
                                             Layout.fillWidth: true
                                             text: String(missingRow.modelData)
-                                            color: Theme.textMuted
+                                            color: FaceKit.instMuted
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tCaption
                                             wrapMode: Text.WordWrap
@@ -2005,17 +1897,17 @@ AppWindow {
                             RowLayout {
                                 spacing: Theme.s2
                                 Rectangle { implicitWidth: 10; implicitHeight: 10; radius: 2; color: Theme.tokenAccentPrimary; Layout.alignment: Qt.AlignVCenter }
-                                Text { text: qsTr("In use"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro }
+                                Text { text: qsTr("In use"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro }
                             }
                             RowLayout {
                                 spacing: Theme.s2
                                 Rectangle { implicitWidth: 10; implicitHeight: 10; radius: 2; color: Theme.soften(Theme.tokenAccentPrimary, 0.45); Layout.alignment: Qt.AlignVCenter }
-                                Text { text: qsTr("Cache"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro }
+                                Text { text: qsTr("Cache"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro }
                             }
                             RowLayout {
                                 spacing: Theme.s2
                                 Rectangle { implicitWidth: 10; implicitHeight: 10; radius: 2; color: Theme.soften(Theme.tokenAccentPrimary, 0.10); border.width: 1; border.color: Theme.soften(win.iceHairline, 0.45); Layout.alignment: Qt.AlignVCenter }
-                                Text { text: qsTr("Free"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro }
+                                Text { text: qsTr("Free"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro }
                             }
                             Item { Layout.fillWidth: true }
                         }
@@ -2061,7 +1953,7 @@ AppWindow {
                             Layout.fillWidth: true
                             Layout.topMargin: Theme.s2
                             text: qsTr("Per-slot size, speed and part numbers live in SMBIOS, which needs privileged access this app deliberately does not take on a live poll. What is shown here is read without elevation.")
-                            color: Theme.textMuted
+                            color: FaceKit.instMuted
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             wrapMode: Text.WordWrap
@@ -2350,7 +2242,7 @@ AppWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     text: win.displayDesc(displayRow.modelData)
-                                    color: Theme.textMuted
+                                    color: FaceKit.instMuted
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tMicro
                                     elide: Text.ElideRight
@@ -2394,7 +2286,7 @@ AppWindow {
                                         Text {
                                             Layout.preferredWidth: 62
                                             text: pciRow.modelData.slot
-                                            color: Theme.textDim
+                                            color: FaceKit.instDim
                                             font.family: Theme.fNum
                                             font.pixelSize: Theme.tMicro
                                             font.features: ({ "tnum": 1 })
@@ -2410,7 +2302,7 @@ AppWindow {
                                         Text {
                                             Layout.preferredWidth: 96
                                             text: String(pciRow.modelData.cls)
-                                            color: Theme.textMuted
+                                            color: FaceKit.instMuted
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tMicro
                                             horizontalAlignment: Text.AlignRight
@@ -2445,7 +2337,7 @@ AppWindow {
                                 Layout.fillWidth: true
                                 visible: win.invLoaded && (!win.inv.usb || win.inv.usb.length === 0)
                                 text: qsTr("No USB devices enumerated, or lsusb is unavailable.")
-                                color: Theme.textMuted
+                                color: FaceKit.instMuted
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 wrapMode: Text.WordWrap
@@ -2476,7 +2368,7 @@ AppWindow {
                                             required property var modelData
                                             Layout.fillWidth: true
                                             text: String(modelData)
-                                            color: Theme.textDim
+                                            color: FaceKit.instDim
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tMicro
                                             elide: Text.ElideRight
@@ -2534,7 +2426,7 @@ AppWindow {
                     text: HardwareCaps.pwm.length > 0
                           ? qsTr("This machine's PWM is read-only — the firmware owns the fans. Readings only.")
                           : qsTr("RPM only. This hardware does not expose fan control.")
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
@@ -2545,7 +2437,7 @@ AppWindow {
                     Layout.fillWidth: true
                     visible: HardwareCaps.canSetFan
                     text: qsTr("Automatic hands the fans back to the firmware. The other steps are the speeds this controller can actually tell apart — not a percentage dial.")
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
@@ -2595,7 +2487,7 @@ AppWindow {
                     Layout.fillWidth: true
                     text: qsTr("Warn above %1%2 · magma pip on the hottest if it crosses.")
                           .arg(win.toDisplay(win.warnTemp)).arg(win.degSuffix())
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
@@ -2710,7 +2602,7 @@ AppWindow {
                                 anchors.fill: nameField
                                 visible: nameField.text.length === 0 && !nameField.activeFocus
                                 text: qsTr("Name")
-                                color: Theme.textDim
+                                color: FaceKit.instDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 enabled: false
@@ -2739,7 +2631,7 @@ AppWindow {
                                 anchors.fill: descField
                                 visible: descField.text.length === 0 && !descField.activeFocus
                                 text: qsTr("Description")
-                                color: Theme.textDim
+                                color: FaceKit.instDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 enabled: false
@@ -2750,7 +2642,7 @@ AppWindow {
                             Layout.fillWidth: true
                             Text {
                                 text: qsTr("Governor")
-                                color: Theme.textDim
+                                color: FaceKit.instDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
@@ -2776,7 +2668,7 @@ AppWindow {
                             visible: HardwareCaps.canSetFan
                             Text {
                                 text: qsTr("Fans")
-                                color: Theme.textDim
+                                color: FaceKit.instDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
@@ -2801,7 +2693,7 @@ AppWindow {
                             Layout.fillWidth: true
                             Text {
                                 text: qsTr("CPU Boost")
-                                color: Theme.textDim
+                                color: FaceKit.instDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
@@ -2867,7 +2759,7 @@ AppWindow {
                     Layout.fillWidth: true
                     text: win.rgb.n ? qsTr("OpenRGB — %1 device(s) ready").arg(win.rgb.n)
                                     : qsTr("OpenRGB — no devices reported")
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
@@ -2917,7 +2809,7 @@ AppWindow {
                                 width: parent.width
                                 horizontalAlignment: Text.AlignHCenter
                                 text: String(rgbSwatch.modelData)
-                                color: win.rgbName === rgbSwatch.modelData ? Theme.text : Theme.textDim
+                                color: win.rgbName === rgbSwatch.modelData ? Theme.text : FaceKit.instDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 font.weight: win.rgbName === rgbSwatch.modelData ? Theme.wStrong : Font.Normal
@@ -2977,7 +2869,7 @@ AppWindow {
                         Layout.fillWidth: true
                         visible: !win.rgb.devices || win.rgb.devices.length === 0
                         text: qsTr("OpenRGB is installed, but this scan did not return a controllable device.")
-                        color: Theme.textMuted
+                        color: FaceKit.instMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         wrapMode: Text.WordWrap
@@ -3006,7 +2898,7 @@ AppWindow {
                     spacing: Theme.s5
                     Text {
                         text: qsTr("Power mode")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -3027,7 +2919,7 @@ AppWindow {
                     Text {
                         visible: !win.hasPower
                         text: qsTr("No power-profiles-daemon on this machine.")
-                        color: Theme.textMuted
+                        color: FaceKit.instMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -3037,7 +2929,7 @@ AppWindow {
                     Text {
                         visible: win.hasPower
                         text: qsTr("via %1").arg(win.power.via || "")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         elide: Text.ElideRight
@@ -3050,7 +2942,7 @@ AppWindow {
                     visible: HardwareCaps.canSetProfile && !win.hasPower
                     Text {
                         text: qsTr("Firmware profile")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -3080,7 +2972,7 @@ AppWindow {
                     spacing: Theme.s5
                     Text {
                         text: qsTr("CPU governor")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -3110,7 +3002,7 @@ AppWindow {
                         text: HardwareCaps.hasGovernor
                               ? qsTr("Governor is exposed but nothing may write it.")
                               : qsTr("This machine has no cpufreq governor.")
-                        color: Theme.textMuted
+                        color: FaceKit.instMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -3124,7 +3016,7 @@ AppWindow {
                     visible: HardwareCaps.hasEpp
                     Text {
                         text: qsTr("Energy preference")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -3157,7 +3049,7 @@ AppWindow {
                     spacing: Theme.s5
                     Text {
                         text: qsTr("CPU Boost")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -3179,7 +3071,7 @@ AppWindow {
                     Text {
                         visible: !win.hasBoost
                         text: qsTr("No cpufreq/boost and no intel_pstate/no_turbo on this kernel.")
-                        color: Theme.textMuted
+                        color: FaceKit.instMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -3305,7 +3197,7 @@ AppWindow {
                         Text {
                             Layout.fillWidth: true
                             text: qsTr("No battery is present — this machine runs on AC only. Governor, boost and the power profile above are the levers that matter here.")
-                            color: Theme.textMuted
+                            color: FaceKit.instMuted
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             wrapMode: Text.WordWrap
@@ -3367,7 +3259,7 @@ AppWindow {
                             anchors.fill: filtField
                             visible: filtField.text.length === 0 && !filtField.activeFocus
                             text: qsTr("Filter processes…")
-                            color: Theme.textDim
+                            color: FaceKit.instDim
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
                             enabled: false
@@ -3394,7 +3286,7 @@ AppWindow {
                     Text {
                         Layout.preferredWidth: 64
                         text: qsTr("PID")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Theme.wStrong
@@ -3404,7 +3296,7 @@ AppWindow {
                     Text {
                         Layout.fillWidth: true
                         text: qsTr("Name")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Theme.wStrong
@@ -3414,7 +3306,7 @@ AppWindow {
                     Text {
                         Layout.preferredWidth: 64
                         text: qsTr("CPU%")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Theme.wStrong
@@ -3425,7 +3317,7 @@ AppWindow {
                     Text {
                         Layout.preferredWidth: 72
                         text: qsTr("RSS")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Theme.wStrong
@@ -3480,7 +3372,7 @@ AppWindow {
                                     Text {
                                         Layout.preferredWidth: 56
                                         text: String(prow.modelData.pid)
-                                        color: Theme.textDim
+                                        color: FaceKit.instDim
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.tCaption
                                         font.features: ({ "tnum": 1 })
@@ -3499,7 +3391,7 @@ AppWindow {
                                     Text {
                                         Layout.preferredWidth: 56
                                         text: Number(prow.modelData.cpu || 0).toFixed(1)
-                                        color: Theme.textMuted
+                                        color: FaceKit.instMuted
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.tCaption
                                         font.features: ({ "tnum": 1 })
@@ -3510,7 +3402,7 @@ AppWindow {
                                     Text {
                                         Layout.preferredWidth: 72
                                         text: win.mib(prow.modelData.rss)
-                                        color: Theme.textMuted
+                                        color: FaceKit.instMuted
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.tCaption
                                         font.features: ({ "tnum": 1 })
@@ -3529,7 +3421,7 @@ AppWindow {
                     Layout.fillWidth: true
                     text: qsTr("%1 shown").arg(win.shownProcs.length)
                           + (win.selPid ? qsTr(" · selected PID %1").arg(win.selPid) : "")
-                    color: Theme.textDim
+                    color: FaceKit.instDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     elide: Text.ElideRight

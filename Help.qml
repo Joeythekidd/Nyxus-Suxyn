@@ -166,211 +166,136 @@ AppWindow {
         }
     }
 
+    readonly property string pageCat: {
+        for (var i = 0; i < win.topics.length; i++)
+            if (win.topics[i].slug === win.slug) return win.topics[i].category || "";
+        return "";
+    }
+
     RowLayout {
         anchors.fill: parent
-        spacing: 0
+        spacing: Theme.s5
 
-        Item {
+        ColumnLayout {
             Layout.preferredWidth: 280
             Layout.maximumWidth: 280
             Layout.fillHeight: true
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.rightMargin: Theme.s4
-                spacing: Theme.s3
-                Row {
-                    spacing: Theme.s3
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 7; height: 7; radius: 3.5
-                        color: win.magma
-                    }
-                    Text {
-                        text: qsTr("HELP")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        font.weight: Theme.wStrong
-                        font.letterSpacing: Theme.trackMicro
-                    }
+            spacing: Theme.s3
+            SetField {
+                id: qField
+                placeholder: qsTr("Search the whole book")
+                onEdited: function (t) { win.query = t; }
+                inputItem.Keys.onEscapePressed: function (e) {
+                    if (qField.text.length) { qField.text = ""; win.query = ""; e.accepted = true; }
+                    else e.accepted = false;     // empty: let Esc close the window
                 }
-                Text {
-                    text: qsTr("Book")
-                    color: Theme.text
-                    font.family: Theme.fUiTitle
-                    font.pixelSize: Theme.tDisplay
-                    font.weight: Font.DemiBold
-                }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.62)
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair, 0.45)
-                    TextInput {
-                        id: qField
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        clip: true
-                        onTextChanged: win.query = text
-                        Keys.onEscapePressed: function (e) {
-                            if (text.length) { text = ""; e.accepted = true; }
-                            else e.accepted = false;     // empty: let Esc close the window
-                        }
-                    }
-                    Text {
-                        anchors.fill: qField
-                        visible: qField.text.length === 0 && !qField.activeFocus
-                        text: qsTr("Search the whole book")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        enabled: false
-                    }
-                }
+            }
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
                 Flickable {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    id: topFlick
+                    anchors.fill: parent
+                    anchors.rightMargin: Theme.s4
                     clip: true
                     contentWidth: width
                     contentHeight: topCol.height
+                    boundsBehavior: Flickable.StopAtBounds
                     Column {
                         id: topCol
                         width: parent.width
-                        spacing: 2
+                        spacing: 0
                         Repeater {
                             model: win.rows
-                            delegate: Item {
+                            delegate: Loader {
                                 id: rowItem
                                 required property var modelData
-                                readonly property bool isHead: modelData.kind === "head"
-                                readonly property bool isHit: modelData.kind === "hit"
                                 width: topCol.width
-                                height: isHead ? 30 : (isHit ? 62 : 36)
-                                readonly property bool current: !isHead && modelData.slug === win.slug
-                                Rectangle {
-                                    visible: rowItem.current
-                                    anchors.fill: parent
-                                    radius: Theme.r1
-                                    color: Theme.elevated
-                                    border.width: 1
-                                    border.color: Theme.soften(win.iceHair, 0.85)
+                                sourceComponent: modelData.kind === "head" ? headC
+                                               : modelData.kind === "hit" ? hitC : topicC
+                                Component {
+                                    id: headC
+                                    AppNav { cap: rowItem.modelData.title }
                                 }
-                                Text {
-                                    visible: rowItem.isHead
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: Theme.s4
-                                    anchors.right: parent.right
-                                    anchors.bottom: parent.bottom
-                                    anchors.bottomMargin: 4
-                                    text: String(rowItem.modelData.title).toUpperCase()
-                                    color: Theme.textDim
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tCaption
-                                    font.weight: Theme.wStrong
-                                    font.letterSpacing: Theme.trackMicro
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    visible: !rowItem.isHead && !rowItem.isHit
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: Theme.s4
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: Theme.s3
-                                    text: rowItem.modelData.title
-                                    color: rowItem.current ? Theme.text : Theme.textMuted
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tHead
-                                    elide: Text.ElideRight
-                                }
-                                Column {
-                                    visible: rowItem.isHit
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: Theme.s4
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: Theme.s3
-                                    spacing: 2
-                                    Text {
-                                        width: parent.width
-                                        text: rowItem.modelData.title
-                                        color: rowItem.current ? Theme.text : Theme.textMuted
-                                        font.family: Theme.fUi
-                                        font.pixelSize: Theme.tHead
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        width: parent.width
-                                        text: rowItem.modelData.snippet
-                                        color: Theme.textDim
-                                        font.family: Theme.fUi
-                                        font.pixelSize: Theme.tCaption
-                                        wrapMode: Text.WordWrap
-                                        maximumLineCount: 2
-                                        elide: Text.ElideRight
+                                Component {
+                                    id: topicC
+                                    AppNav {
+                                        icon: "book"
+                                        label: rowItem.modelData.title
+                                        current: rowItem.modelData.slug === win.slug
+                                        onTapped: win.openSlug(rowItem.modelData.slug)
                                     }
                                 }
-                                HoverHandler { enabled: !rowItem.isHead; cursorShape: Qt.PointingHandCursor }
-                                TapHandler {
-                                    enabled: !rowItem.isHead
-                                    onTapped: win.openSlug(rowItem.modelData.slug)
+                                Component {
+                                    id: hitC
+                                    AppRow {
+                                        icon: "search"
+                                        title: rowItem.modelData.title
+                                        sub: rowItem.modelData.snippet
+                                        selected: rowItem.modelData.slug === win.slug
+                                        onTapped: win.openSlug(rowItem.modelData.slug)
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                Text {
+                ScrollRail {
+                    flick: topFlick
+                    anchors.right: parent.right
+                    anchors.top: parent.top; anchors.bottom: parent.bottom
+                }
+                SetEmpty {
                     visible: win.searchOn && win.hits.length === 0
-                    Layout.fillWidth: true
-                    text: qsTr("Nothing in the book matches that.")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    wrapMode: Text.WordWrap
+                    anchors.fill: parent
+                    icon: "search"
+                    title: qsTr("Nothing in the book matches")
+                    text: qsTr("Try fewer words, or the name of the app.")
                 }
             }
         }
-        Rectangle {
-            Layout.preferredWidth: 1
-            Layout.fillHeight: true
-            color: Theme.soften(win.iceHair, 0.45)
-        }
-        Flickable {
-            id: pageFlick
+
+        ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            contentWidth: width
-            contentHeight: pageCol.height
-            Column {
-                id: pageCol
-                width: parent.width
-                padding: Theme.s6
-                spacing: Theme.s4
-                Text {
-                    width: parent.width - Theme.s6 * 2
-                    x: Theme.s6
-                    text: win.pageTitle
-                    color: Theme.text
-                    font.family: Theme.fUiTitle
-                    font.pixelSize: Theme.tTitle
-                    font.weight: Font.DemiBold
-                    wrapMode: Text.WordWrap
+            spacing: Theme.s4
+            AppInst {
+                Layout.fillWidth: true
+                label: win.pageCat.length ? win.pageCat : qsTr("Help")
+                live: win.slug
+                level: -1
+            }
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Flickable {
+                    id: pageFlick
+                    anchors.fill: parent
+                    anchors.rightMargin: Theme.s4
+                    clip: true
+                    contentWidth: width
+                    contentHeight: pageCol.height
+                    boundsBehavior: Flickable.StopAtBounds
+                    Column {
+                        id: pageCol
+                        width: parent.width
+                        Text {
+                            width: parent.width
+                            text: win.body
+                            color: FaceKit.text
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.instTBody
+                            font.hintingPreference: Theme.textHint
+                            renderType: Theme.textRender
+                            wrapMode: Text.WordWrap
+                            textFormat: Text.MarkdownText
+                        }
+                    }
                 }
-                Text {
-                    width: parent.width - Theme.s6 * 2
-                    x: Theme.s6
-                    text: win.body
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
-                    wrapMode: Text.WordWrap
-                    textFormat: Text.MarkdownText
+                ScrollRail {
+                    flick: pageFlick
+                    anchors.right: parent.right
+                    anchors.top: parent.top; anchors.bottom: parent.bottom
                 }
             }
         }

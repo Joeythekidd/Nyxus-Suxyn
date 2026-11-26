@@ -11,7 +11,7 @@ AppWindow {
 
     titleText: qsTr("Capture")
     iconName: "nyxus-screenshot"
-    subtitleText: qsTr("Capture")
+    subtitleText: qsTr("Region · window · screen")
     open: Bus.screenshotOpen
     onDismissed: Bus.screenshotOpen = false
     implicitWidth: 560
@@ -118,192 +118,152 @@ AppWindow {
         id: f
         property string kicker: ""
         property string mode: ""
-        width: 148; height: 88
-        Rectangle {
+        property string icon: "cam"
+        Layout.fillWidth: true
+        implicitWidth: 120
+        implicitHeight: 80
+        SetEtch {
             anchors.fill: parent
-            radius: Theme.r2
-            color: Theme.elevated
-            border.width: 1
-            border.color: Theme.soften(win.iceHair, fh.hovered ? 0.90 : 0.50)
+            cut: Theme.instChamferTile
+            edge: fh.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+            fill: fh.hovered ? FaceKit.instWashHot : FaceKit.instWash
         }
-        Text {
+        Column {
             anchors.centerIn: parent
-            text: f.kicker
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            font.weight: Theme.wStrong
-            font.letterSpacing: Theme.trackMicro
+            spacing: Theme.s3
+            NyxIcon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                name: f.icon; size: 24
+                color: fh.hovered ? FaceKit.instLit : FaceKit.instMuted
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: f.kicker.toUpperCase()
+                color: FaceKit.text
+                font.family: FaceKit.fNum
+                font.pixelSize: Theme.instTLabel
+                font.weight: Font.DemiBold
+                font.letterSpacing: 0.16 * Theme.instTLabel
+                renderType: Theme.textRender
+            }
         }
         HoverHandler { id: fh; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: win.shoot(f.mode) }
     }
 
-    component Ghost: Item {
-        id: g
-        property string mark: ""
-        property bool danger: false
-        signal tapped()
-        implicitWidth: Math.max(36, lab.implicitWidth + 18)
-        implicitHeight: 32
-        width: implicitWidth; height: 32
-        scale: gtap.pressed ? 0.985 : (gh.hovered ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: "transparent"
-            border.width: 1
-            border.color: Theme.soften(g.danger ? win.magma : win.iceHair, gh.hovered ? 0.90 : 0.50)
-        }
-        Text {
-            id: lab
-            anchors.centerIn: parent
-            text: g.mark
-            color: g.danger ? win.magma : Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            font.weight: Theme.wStrong
-        }
-        HoverHandler { id: gh; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: gtap; onTapped: g.tapped() }
+    component Cap: Text {
+        color: FaceKit.instDim
+        font.family: FaceKit.fNum
+        font.pixelSize: Theme.instTLabel
+        font.weight: Font.DemiBold
+        font.letterSpacing: 0.16 * Theme.instTLabel
+        renderType: Theme.textRender
     }
 
     ColumnLayout {
         anchors.fill: parent
         spacing: Theme.s4
 
-        Row {
-            spacing: Theme.s3
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 7; height: 7; radius: 3.5
-                color: win.magma
-            }
-            Text {
-                text: qsTr("SCREENSHOT")
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                font.weight: Theme.wStrong
-                font.letterSpacing: Theme.trackMicro
-            }
-        }
-        Text {
-            text: qsTr("Shutter")
-            color: Theme.text
-            font.family: Theme.fUiTitle
-            font.pixelSize: Theme.tDisplay
-            font.weight: Font.DemiBold
+        AppInst {
+            Layout.fillWidth: true
+            label: qsTr("Capture")
+            status: win.pending.length ? qsTr("Arming") : qsTr("Ready")
+            level: win.pending.length ? 1 : 0
+            live: qsTr("grim · wf-recorder")
+            readouts: [{ label: qsTr("Recents"), value: String(win.shots.length) },
+                       { label: qsTr("Saved to"), value: "Pictures/Screenshots" }]
         }
 
-        Row {
-            Layout.alignment: Qt.AlignHCenter
+        RowLayout {
+            Layout.fillWidth: true
             spacing: Theme.s4
-            Face { kicker: qsTr("REGION"); mode: "region" }
-            Face { kicker: qsTr("WINDOW"); mode: "window" }
-            Face { kicker: qsTr("FULL SCREEN"); mode: "fullscreen" }
+            Face { kicker: qsTr("Region"); mode: "region"; icon: "zoom" }
+            Face { kicker: qsTr("Window"); mode: "window"; icon: "win" }
+            Face { kicker: qsTr("Full screen"); mode: "fullscreen"; icon: "display" }
         }
 
-        Row {
-            Layout.alignment: Qt.AlignHCenter
-            spacing: Theme.s4
-            Ghost { mark: qsTr("Eyedropper"); onTapped: win.eyedrop() }
-        }
-
-        Text {
-            text: qsTr("RECORD")
-            color: Theme.textDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            font.weight: Theme.wStrong
-            font.letterSpacing: Theme.trackMicro
-        }
-        Row {
+        RowLayout {
+            Layout.fillWidth: true
             spacing: Theme.s3
-            // REL-47: the backend already shipped region/window/fullscreen
-            // recording modes (`bin/nyxus-record` advertises all three), but
-            // the UI only exposed region plus a keybind-only toggle. Print now
-            // opens this menu, so all capture choices have to be present here.
-            Ghost { mark: qsTr("REC REGION"); onTapped: win.rec("region") }
-            Ghost { mark: qsTr("REC WINDOW"); onTapped: win.rec("window") }
-            Ghost { mark: qsTr("REC SCREEN"); onTapped: win.rec("fullscreen") }
-            Ghost { mark: qsTr("REC STOP"); danger: true; onTapped: win.rec("stop") }
+            Cap { text: qsTr("RECORD") }
+            Item { Layout.fillWidth: true }
+            SetButton { text: qsTr("Eyedropper"); ghost: true; small: true; icon: "brush"; onClicked: win.eyedrop() }
+        }
+        // REL-47: the backend already shipped region/window/fullscreen
+        // recording modes (`bin/nyxus-record` advertises all three), but
+        // the UI only exposed region plus a keybind-only toggle. Print now
+        // opens this menu, so all capture choices have to be present here.
+        Flow {
+            Layout.fillWidth: true
+            spacing: Theme.s3
+            SetButton { text: qsTr("Rec region"); icon: "play"; onClicked: win.rec("region") }
+            SetButton { text: qsTr("Rec window"); icon: "play"; onClicked: win.rec("window") }
+            SetButton { text: qsTr("Rec screen"); icon: "play"; onClicked: win.rec("fullscreen") }
+            SetButton { text: qsTr("Stop"); icon: "pause"; danger: true; onClicked: win.rec("stop") }
         }
 
-        Text {
-            text: qsTr("RECENTS")
-            color: Theme.textDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            font.weight: Theme.wStrong
-            font.letterSpacing: Theme.trackMicro
-        }
-        Flickable {
+        Cap { text: qsTr("RECENTS") }
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            contentWidth: width
-            contentHeight: recCol.height
-            Column {
-                id: recCol
-                width: parent.width
-                spacing: 4
-                Repeater {
-                    model: win.shots
-                    delegate: Item {
-                        id: rec
-                        required property var modelData
-                        width: recCol.width
-                        height: 56
-                        Row {
-                            anchors.fill: parent
-                            spacing: Theme.s3
+            Flickable {
+                id: recFlick
+                anchors.fill: parent
+                anchors.rightMargin: Theme.s4
+                clip: true
+                contentWidth: width
+                contentHeight: recPlate.height
+                boundsBehavior: Flickable.StopAtBounds
+                AppPlate {
+                    id: recPlate
+                    width: parent.width
+                    visible: win.shots.length > 0
+                    Repeater {
+                        model: win.shots
+                        delegate: AppRow {
+                            id: rec
+                            required property var modelData
+                            required property int index
+                            icon: "img"
+                            title: rec.modelData.name
+                            elideMiddle: true
+                            last: rec.index === win.shots.length - 1
+                            onTapped: Quickshell.execDetached(["xdg-open", rec.modelData.path])
                             Image {
-                                width: 72; height: 48
-                                anchors.verticalCenter: parent.verticalCenter
+                                Layout.preferredWidth: 64; Layout.preferredHeight: 40
                                 source: "file://" + rec.modelData.path
-                                sourceSize.width: 144
-                                sourceSize.height: 96
+                                sourceSize.width: 128
+                                sourceSize.height: 80
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                                 smooth: true
                             }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: recCol.width - 84
-                                text: rec.modelData.name
-                                color: Theme.textMuted
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                elide: Text.ElideMiddle
-                            }
-                        }
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        TapHandler {
-                            onTapped: Quickshell.execDetached(["xdg-open", rec.modelData.path])
                         }
                     }
                 }
-                Text {
-                    visible: win.shots.length === 0
-                    text: qsTr("No shots today.")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
-                }
+            }
+            SetEmpty {
+                visible: win.shots.length === 0
+                anchors.fill: parent
+                icon: "cam"
+                title: qsTr("No shots yet")
+                text: qsTr("Pick a mode above, or press Print.")
+            }
+            ScrollRail {
+                flick: recFlick
+                visible: win.shots.length > 0
+                anchors.right: parent.right
+                anchors.top: parent.top; anchors.bottom: parent.bottom
             }
         }
 
         Text {
             Layout.fillWidth: true
             text: win.status
-            color: Theme.textDim
+            color: FaceKit.instDim
             font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            wrapMode: Text.WordWrap
+            font.pixelSize: Theme.instTCap
+            elide: Text.ElideMiddle
         }
     }
 }

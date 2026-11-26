@@ -291,106 +291,58 @@ AppWindow {
         }
     }
 
-    component Ghost: Item {
+    component Ghost: SetButton {
         id: g
         property string mark: ""
         property bool on: false
         signal tapped()
-        implicitWidth: Math.max(36, lab.implicitWidth + 22)
-        implicitHeight: 32
-        width: implicitWidth
-        height: 32
-        scale: tap.pressed ? 0.985 : (gh.hovered ? 1.04 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: g.on || gh.hovered ? Theme.elevated : "transparent"
-        }
-        Pane {
-            visible: g.on || gh.hovered
-            anchors.fill: parent
-            elevation: 1
-            bloomAtRest: false
-            fill: Theme.panelMid
-            radius: Theme.r1
-            focusLevel: 0.45
-            crown: 0.86
-            GlassEdge {
-                anchors.fill: parent
-                radiusTL: Theme.r1; radiusTR: Theme.r1
-                radiusBR: Theme.r1; radiusBL: Theme.r1
-                body: 0
-                wash: 0
-                edging: 0.70
-            }
-        }
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: "transparent"
-            borderWidth: 1
-            borderColor: Theme.soften(gh.hovered ? win.iceFocus : win.iceHair,
-                                      g.on || gh.hovered ? 0.85 : 0.45)
-            Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
-        }
-        Text {
-            id: lab
-            anchors.centerIn: parent
-            z: 2
-            text: g.mark
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tBody
-            font.weight: Theme.wStrong
-        }
-        HoverHandler { id: gh; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: tap; onTapped: g.tapped() }
+        text: g.mark
+        small: true
+        ghost: !g.on
+        onClicked: g.tapped()
+    }
+
+    function iconFor(label) {
+        var l = String(label || "").toLowerCase();
+        if (l.indexOf("snow") >= 0 || l.indexOf("sleet") >= 0 || l.indexOf("ice") >= 0) return "snow";
+        if (l.indexOf("rain") >= 0 || l.indexOf("shower") >= 0 || l.indexOf("drizzle") >= 0 || l.indexOf("thunder") >= 0) return "rain";
+        if (l.indexOf("clear") >= 0 || l.indexOf("sun") >= 0) return "clear";
+        if (l.indexOf("wind") >= 0) return "wind";
+        return "cloud";
     }
 
     component HourCell: Item {
         id: hour
         property var row: ({})
-        width: 52
-        height: 86
-        scale: hourHov.hovered ? 1.04 : 1.0
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        CutRect {
+        width: 56
+        height: 88
+        SetEtch {
             anchors.fill: parent
-            radius: Theme.r1
-            color: Theme.elevated
-            borderWidth: 1
-            borderColor: Theme.soften(hourHov.hovered ? win.iceFocus : win.iceHair,
-                                      hourHov.hovered ? 0.90 : 0.40)
-            Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
+            cut: Theme.instChamferSm
+            edge: hourHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+            fill: hourHov.hovered ? FaceKit.instWashHot : FaceKit.instWash
         }
         Column {
             anchors.fill: parent
             anchors.margins: Theme.s2
-            spacing: 2
+            spacing: Theme.s2
             Text {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: hour.row.t || "—"
-                color: Theme.textDim
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tCaption
-                font.features: ({ "tnum": 1 })
+                color: FaceKit.instDim
+                font.family: FaceKit.fNum
+                font.pixelSize: Theme.instTCap
                 elide: Text.ElideRight
             }
             Text {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: win.n(hour.row.temp)
-                color: Theme.text
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tBody
-                font.weight: Theme.wStrong
-                font.features: ({ "tnum": 1 })
+                color: FaceKit.text
+                font.family: FaceKit.fTech
+                font.pixelSize: Theme.instTRead
+                font.weight: Font.Bold
                 elide: Text.ElideRight
             }
             Text {
@@ -398,10 +350,9 @@ AppWindow {
                 horizontalAlignment: Text.AlignHCenter
                 text: hour.row.pop === null || hour.row.pop === undefined
                       ? "" : (win.n(hour.row.pop) + "%")
-                color: Theme.textMuted
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tCaption
-                font.features: ({ "tnum": 1 })
+                color: FaceKit.instMuted
+                font.family: FaceKit.fNum
+                font.pixelSize: Theme.instTCap
                 elide: Text.ElideRight
             }
         }
@@ -411,205 +362,100 @@ AppWindow {
     component DayCell: Item {
         id: day
         property var row: ({})
-        property real cellW: 88
+        property real cellW: 96
+        property bool today: false
         width: day.cellW
-        height: 108
-        scale: dayHov.hovered ? 1.03 : 1.0
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        CutRect {
+        height: 120
+        SetEtch {
             anchors.fill: parent
-            radius: Theme.r1
-            color: Theme.elevated
-        }
-        Pane {
-            anchors.fill: parent
-            elevation: 1
-            bloomAtRest: false
-            fill: Theme.panelMid
-            radius: Theme.r1
-            focusLevel: dayHov.hovered ? 0.50 : 0.10
-            crown: dayHov.hovered ? 0.88 : 0.64
-            GlassEdge {
-                anchors.fill: parent
-                radiusTL: Theme.r1; radiusTR: Theme.r1
-                radiusBR: Theme.r1; radiusBL: Theme.r1
-                body: 0
-                wash: 0
-                edging: 0.70
-            }
-            CutRect {
-                anchors.fill: parent
-                radius: Theme.r1
-                color: "transparent"
-                borderWidth: 1
-                borderColor: Theme.soften(dayHov.hovered ? win.iceFocus : win.iceHair,
-                                          dayHov.hovered ? 0.90 : 0.45)
-                Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
-            }
+            cut: Theme.instChamferTile
+            gradient: day.today
+            fillTop: FaceKit.instLit
+            fill: day.today ? FaceKit.instAcc : dayHov.hovered ? FaceKit.instWashHot : FaceKit.instWash
+            edge: day.today ? FaceKit.instLit : dayHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
         }
         Column {
             anchors.fill: parent
             anchors.margins: Theme.s3
-            spacing: 4
+            spacing: Theme.s2
             Text {
                 width: parent.width
-                text: win.weekday(day.row.date)
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                font.weight: Theme.wStrong
+                text: win.weekday(day.row.date).toUpperCase()
+                color: day.today ? FaceKit.instInk : FaceKit.instDim
+                font.family: FaceKit.fNum
+                font.pixelSize: Theme.instTLabel
+                font.weight: Font.DemiBold
+                font.letterSpacing: 0.16 * Theme.instTLabel
                 elide: Text.ElideRight
             }
+            NyxIcon { name: win.iconFor(day.row.label); size: 24; color: day.today ? FaceKit.instInk : FaceKit.instMuted }
             Text {
                 width: parent.width
                 text: win.n(day.row.max) + " / " + win.n(day.row.min)
-                color: Theme.text
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tBody
-                font.weight: Theme.wStrong
-                font.features: ({ "tnum": 1 })
-                elide: Text.ElideRight
-            }
-            Text {
-                width: parent.width
-                text: day.row.label || ""
-                color: Theme.textMuted
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
+                color: day.today ? FaceKit.instInk : FaceKit.text
+                font.family: FaceKit.fTech
+                font.pixelSize: Theme.instTBody
+                font.weight: Font.Bold
                 elide: Text.ElideRight
             }
             Text {
                 width: parent.width
                 visible: day.row.pop !== null && day.row.pop !== undefined
                 text: win.n(day.row.pop) + "%"
-                color: Theme.textDim
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tCaption
-                font.features: ({ "tnum": 1 })
+                color: day.today ? FaceKit.instInk : FaceKit.instDim
+                font.family: FaceKit.fNum
+                font.pixelSize: Theme.instTCap
                 elide: Text.ElideRight
             }
         }
         HoverHandler { id: dayHov }
     }
 
+    component Cap: Text {
+        color: FaceKit.instDim
+        font.family: FaceKit.fNum
+        font.pixelSize: Theme.instTLabel
+        font.weight: Font.DemiBold
+        font.letterSpacing: 0.16 * Theme.instTLabel
+        renderType: Theme.textRender
+    }
+
     ColumnLayout {
         anchors.fill: parent
-        spacing: Theme.s3
-
-        Row {
-            spacing: Theme.s3
-            StatusPip {
-                anchors.verticalCenter: parent.verticalCenter
-                kind: "magma"
-                pulse: win.fetching
-            }
-            Text {
-                text: qsTr("WEATHER")
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                font.weight: Theme.wStrong
-                font.letterSpacing: Theme.trackMicro
-            }
-        }
-        Text {
-            text: qsTr("Sky")
-            color: Theme.text
-            font.family: Theme.fUiTitle
-            font.pixelSize: Theme.tDisplay
-            font.weight: Font.DemiBold
-        }
+        spacing: Theme.s4
 
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.s3
-            Item {
+            SetField {
+                id: qField
                 Layout.fillWidth: true
-                Layout.preferredHeight: 36
-                CutRect {
-                    anchors.fill: parent
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.62)
-                }
-                Pane {
-                    anchors.fill: parent
-                    elevation: 1
-                    bloomAtRest: false
-                    fill: Theme.panelMid
-                    radius: Theme.r1
-                    focusLevel: qField.activeFocus ? 0.50 : 0.08
-                    crown: qField.activeFocus ? 0.88 : 0.64
-                    GlassEdge {
-                        anchors.fill: parent
-                        radiusTL: Theme.r1; radiusTR: Theme.r1
-                        radiusBR: Theme.r1; radiusBL: Theme.r1
-                        body: 0
-                        wash: 0
-                        edging: 0.70
-                    }
-                    CutRect {
-                        anchors.fill: parent
-                        radius: Theme.r1
-                        color: "transparent"
-                        borderWidth: 1
-                        borderColor: Theme.soften(qField.activeFocus ? win.iceFocus : win.iceHair,
-                                                  qField.activeFocus ? 0.90 : 0.45)
-                        Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
-                    }
-                }
-                TextInput {
-                    id: qField
-                    z: 2
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
-                    clip: true
-                    onTextChanged: win.query = text
-                    Keys.onReturnPressed: win.searchCity()
-                }
-                Text {
-                    z: 2
-                    anchors.fill: qField
-                    visible: qField.text.length === 0 && !qField.activeFocus
-                    text: qsTr("City — e.g. Boston, or Kyoto")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
-                    elide: Text.ElideRight
-                    enabled: false
-                }
+                placeholder: qsTr("City — e.g. Boston, or Kyoto")
+                onEdited: function (t) { win.query = t; }
+                onAccepted: win.searchCity()
             }
-            Ghost { mark: qsTr("Search"); onTapped: win.searchCity() }
+            Ghost { icon: "search"; mark: qsTr("Search"); onTapped: win.searchCity() }
             Ghost {
                 mark: win.units === "metric" ? "°F" : "°C"
                 onTapped: { win.fetching = true; win.run("units"); }
             }
             Ghost {
+                icon: "refresh"
                 mark: qsTr("Refresh")
+                busy: win.fetching
                 onTapped: { win.fetching = true; win.run("fetch"); }
             }
             Ghost {
+                icon: "sound"
                 mark: qsTr("Speak")
                 onTapped: win.speakBulletin()
             }
         }
 
-        Text {
-            visible: win.bulletin.length > 0
+        Flow {
+            visible: win.places.length > 0
             Layout.fillWidth: true
-            text: win.bulletin
-            color: Theme.textMuted
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            wrapMode: Text.WordWrap
-        }
-
-        Row {
-            spacing: 6
+            spacing: Theme.s2
             Repeater {
                 model: win.places
                 Ghost {
@@ -626,331 +472,132 @@ AppWindow {
             }
         }
 
-        Flickable {
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            contentWidth: width
-            contentHeight: bodyCol.height
-            boundsBehavior: Flickable.StopAtBounds
-            Column {
-                id: bodyCol
-                width: parent.width
-                spacing: Theme.s5
-
-                Item {
-                    id: firstRun
-                    visible: !win.hasPlace
+            SetEmpty {
+                visible: !win.hasPlace
+                anchors.fill: parent
+                icon: "cloud"
+                title: qsTr("Where are you?")
+                text: qsTr("Search for a city above, for example Boston or Kyoto, and press Return. Your forecast appears here and is remembered.")
+            }
+            Flickable {
+                id: wxFlick
+                visible: win.hasPlace
+                anchors.fill: parent
+                anchors.rightMargin: Theme.s4
+                clip: true
+                contentWidth: width
+                contentHeight: bodyCol.height
+                boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: bodyCol
                     width: parent.width
-                    height: 168
-                    CutRect {
-                        anchors.fill: parent
-                        radius: Theme.r2
-                        color: Theme.elevated
-                        borderWidth: 1
-                        borderColor: Theme.soften(win.iceHair, 0.55)
-                    }
-                    Column {
-                        anchors.centerIn: parent
-                        width: parent.width - Theme.s6 * 2
-                        spacing: Theme.s2
-                        Text {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            text: qsTr("Where are you?")
-                            color: Theme.text
-                            font.family: Theme.fUiTitle
-                            font.pixelSize: Theme.tDisplay
-                            font.weight: Font.DemiBold
-                        }
-                        Text {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.WordWrap
-                            text: qsTr("Search for a city above, for example Boston or Kyoto, and press Return. Your forecast appears here and is remembered.")
-                            color: Theme.textMuted
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tBody
-                        }
-                    }
-                }
-
-                Item {
-                    id: hero
-                    visible: win.hasPlace
-                    width: parent.width
-                    height: 168
-                    clip: true
-                    CutRect {
-                        anchors.fill: parent
-                        radius: Theme.r2
-                        color: Theme.elevated
-                    }
-                    Pane {
-                        anchors.fill: parent
-                        elevation: 1
-                        bloomAtRest: false
-                        fill: Theme.panelMid
-                        radius: Theme.r2
-                        focusLevel: heroHov.hovered ? 0.50 : 0.14
-                        crown: heroHov.hovered ? 0.90 : 0.68
-                        CutRect {
-                            anchors.fill: parent
-                            radius: Theme.r2
-                            gradTop: Theme.swellGroundTop
-                            gradMid: Theme.swellGroundMid
-                            gradFoot: Theme.swellGroundFoot
-                        }
-                        GlassEdge {
-                            anchors.fill: parent
-                            radiusTL: Theme.r2; radiusTR: Theme.r2
-                            radiusBR: Theme.r2; radiusBL: Theme.r2
-                            body: 0
-                            wash: 0
-                            edging: 0.70
-                        }
-                        CutRect {
-                            anchors.fill: parent
-                            radius: Theme.r2
-                            color: "transparent"
-                            borderWidth: 1
-                            borderColor: Theme.soften(heroHov.hovered ? win.iceFocus : win.iceHair,
-                                                      heroHov.hovered ? 0.90 : 0.55)
-                            Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
-                        }
-                    }
-
-                    Repeater {
-                        model: 3
-                        Rectangle {
-                            required property int index
-                            width: 110 + index * 36
-                            height: 26 + index * 8
-                            radius: height / 2
-                            color: Theme.soften(Theme.tealGlow, 0.10 + index * 0.03)
-                            opacity: 0.22 + Math.min(0.28, (Number(win.cloud) || 35) / 280)
-                            y: 22 + index * 18
-                            x: 36 + index * 92
-                               + Math.sin((win.skyPhase + index * 0.28) * Math.PI * 2) * 26
-                        }
-                    }
-
-                    Column {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: Theme.s6
-                        width: parent.width * 0.52
-                        spacing: 4
-                        Text {
-                            width: parent.width
-                            text: win.where
-                            color: Theme.textMuted
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tBody
-                            elide: Text.ElideRight
-                        }
-                        Row {
-                            spacing: 8
-                            Text {
-                                text: win.n(win.temp)
-                                color: Theme.text
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.typePx(42)
-                                font.weight: Font.DemiBold
-                                font.features: ({ "tnum": 1 })
-                            }
-                            Text {
-                                anchors.baseline: parent.children[0].baseline
-                                text: win.unit
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                font.weight: Theme.wStrong
-                                font.letterSpacing: Theme.trackMicro
-                            }
-                        }
-                        Text {
-                            width: parent.width
-                            text: win.offline && !win.label.length ? qsTr("Offline, no forecast yet") : win.label
-                            color: Theme.textMuted
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tBody
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            width: parent.width
-                            visible: win.feel !== null && win.feel !== undefined && win.feel !== ""
-                            text: qsTr("feels %1").arg(win.n(win.feel) + win.unit)
-                            color: Theme.textDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    Item {
-                        id: arc
-                        visible: win.hasSun
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.rightMargin: Theme.s6
-                        width: 220
-                        height: 108
-                        Repeater {
-                            model: 13
-                            Rectangle {
-                                required property int index
-                                width: index === win.sunIdx ? 8 : 3
-                                height: width
-                                radius: width / 2
-                                color: index === win.sunIdx
-                                       ? Theme.goldGlow
-                                       : Theme.soften(win.iceHair, 0.55)
-                                x: (index / 12) * (arc.width - width)
-                                y: (1 - Math.sin((index / 12) * Math.PI)) * (arc.height - 36 - height)
-                                opacity: index === win.sunIdx ? 1 : 0.70
-                            }
-                        }
-                        Row {
-                            anchors.bottom: parent.bottom
-                            width: parent.width
-                            Text {
-                                width: parent.width / 2
-                                text: win.clock(win.sunrise)
-                                color: Theme.textDim
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tCaption
-                                font.features: ({ "tnum": 1 })
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                width: parent.width / 2
-                                horizontalAlignment: Text.AlignRight
-                                text: win.clock(win.sunset)
-                                color: Theme.textDim
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tCaption
-                                font.features: ({ "tnum": 1 })
-                                elide: Text.ElideRight
-                            }
-                        }
-                    }
-                    HoverHandler { id: heroHov }
-                }
-
-                RowLayout {
-                    visible: win.hasPlace
-                    width: bodyCol.width
                     spacing: Theme.s4
-                    AppCard {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        Layout.minimumWidth: 112
-                        kicker: qsTr("NOW")
-                        value: win.n(win.temp)
-                        unit: win.unit
-                        telemetry: qsTr("DEG")
-                        fill: win.tempFill
-                        pipKind: "off"
-                    }
-                    AppCard {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        Layout.minimumWidth: 112
-                        kicker: qsTr("WIND")
-                        value: win.n(win.wind)
-                        unit: win.wunit
-                        telemetry: win.wunit
-                        pipKind: "off"
-                    }
-                    AppCard {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        Layout.minimumWidth: 112
-                        kicker: qsTr("HUMIDITY")
-                        value: win.n(win.hum)
-                        unit: "%"
-                        telemetry: "%"
-                        pipKind: "off"
-                    }
-                    AppCard {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        Layout.minimumWidth: 112
-                        kicker: qsTr("UV")
-                        value: win.n(win.uv)
-                        pipKind: "off"
-                    }
-                    AppCard {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        Layout.minimumWidth: 112
-                        kicker: qsTr("AQI")
-                        value: win.n(win.aqi)
-                        pipKind: "off"
-                    }
-                }
 
-                Text {
-                    visible: win.hasPlace
-                    text: qsTr("NEXT 24 HOURS")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    font.weight: Theme.wStrong
-                    font.letterSpacing: Theme.trackMicro
-                }
-                Flickable {
-                    visible: win.hasPlace
-                    width: bodyCol.width
-                    height: 96
-                    clip: true
-                    contentWidth: hourRow.width
-                    contentHeight: height
-                    boundsBehavior: Flickable.StopAtBounds
+                    AppInst {
+                        width: parent.width
+                        label: qsTr("Now")
+                        status: win.fetching ? qsTr("Updating") : (win.offline ? qsTr("Offline") : qsTr("Updated"))
+                        level: win.fetching ? 1 : (win.offline ? 2 : 0)
+                        live: win.where
+                        Row {
+                            spacing: Theme.s4
+                            NyxIcon { anchors.verticalCenter: parent.verticalCenter; name: win.iconFor(win.label); size: 24; color: FaceKit.instMuted }
+                            SetNum { anchors.verticalCenter: parent.verticalCenter; text: win.n(win.temp); size: Theme.instTHero }
+                            Text {
+                                anchors.baseline: parent.children[1].bottom
+                                text: win.unit + " " + (win.offline && !win.label.length ? qsTr("offline, no forecast yet") : win.label)
+                                color: FaceKit.instDim
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.instTCap
+                            }
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Theme.s6
+                            Repeater {
+                                model: [
+                                    { l: qsTr("Feels"), v: win.n(win.feel), u: win.unit },
+                                    { l: qsTr("Wind"), v: win.n(win.wind), u: win.wunit },
+                                    { l: qsTr("Humidity"), v: win.n(win.hum), u: "%" },
+                                    { l: qsTr("UV"), v: win.n(win.uv), u: "" },
+                                    { l: qsTr("AQI"), v: win.n(win.aqi), u: "" },
+                                    { l: qsTr("Sunrise"), v: win.hasSun ? win.clock(win.sunrise) : "—", u: "" },
+                                    { l: qsTr("Sunset"), v: win.hasSun ? win.clock(win.sunset) : "—", u: "" }
+                                ]
+                                SetReadout {
+                                    required property var modelData
+                                    label: modelData.l
+                                    value: modelData.v
+                                    unit: modelData.u
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: win.bulletin.length > 0
+                        width: parent.width
+                        text: win.bulletin
+                        color: FaceKit.instMuted
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.instTCap
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Cap { text: qsTr("NEXT 24 HOURS") }
+                    Flickable {
+                        width: bodyCol.width
+                        height: 96
+                        clip: true
+                        contentWidth: hourRow.width
+                        contentHeight: height
+                        boundsBehavior: Flickable.StopAtBounds
+                        Row {
+                            id: hourRow
+                            spacing: Theme.s3
+                            Repeater {
+                                model: win.hours
+                                HourCell {
+                                    required property var modelData
+                                    row: modelData
+                                }
+                            }
+                        }
+                    }
+
+                    Cap { text: qsTr("THE WEEK") }
                     Row {
-                        id: hourRow
                         spacing: Theme.s3
                         Repeater {
-                            model: win.hours
-                            HourCell {
+                            model: win.days
+                            DayCell {
                                 required property var modelData
+                                required property int index
                                 row: modelData
+                                today: index === 0
+                                cellW: Math.max(88, Math.floor((bodyCol.width - Theme.s3 * 6) / 7 / 4) * 4)
                             }
                         }
                     }
                 }
-
-                Text {
-                    visible: win.hasPlace
-                    text: qsTr("THE WEEK")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    font.weight: Theme.wStrong
-                    font.letterSpacing: Theme.trackMicro
-                }
-                Row {
-                    visible: win.hasPlace
-                    spacing: Theme.s3
-                    Repeater {
-                        model: win.days
-                        DayCell {
-                            required property var modelData
-                            row: modelData
-                            cellW: Math.max(88, (bodyCol.width - Theme.s3 * 6) / 7)
-                        }
-                    }
-                }
+            }
+            ScrollRail {
+                flick: wxFlick
+                visible: win.hasPlace
+                anchors.right: parent.right
+                anchors.top: parent.top; anchors.bottom: parent.bottom
             }
         }
 
         Text {
             Layout.fillWidth: true
             text: win.fetching ? qsTr("Updating…") : win.status
-            color: Theme.textDim
+            color: FaceKit.instDim
             font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
+            font.pixelSize: Theme.instTCap
             elide: Text.ElideRight
         }
     }

@@ -252,7 +252,7 @@ AppWindow {
             return Theme.goldGlow;
         if (s === "Z")
             return Theme.paintLayers.magma[5];
-        return Theme.textDim;
+        return FaceKit.instDim;
     }
     // Band a raw load/temperature reading the same way CellMeter does, so a
     // number beside a meter agrees with the meter's colour.
@@ -638,134 +638,38 @@ AppWindow {
     // ── components ────────────────────────────────────────────────────
     // The left-rail tab, identical in behaviour to Hardware's so the two
     // apps navigate the same way.
-    component TabChip: Item {
+    component TabChip: AppNav {
         id: chip
         property string tid: ""
-        property string label: ""
+        property string label2: ""
         property string badge: ""
         property string badgeSev: "warn"
-        Layout.fillWidth: true
-        Layout.preferredHeight: 34
-        readonly property bool on: win.tab === chip.tid
-        scale: tabTap.pressed ? 0.985 : (tabHov.hovered ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: chip.on ? Theme.elevated : "transparent"
-            borderWidth: (chip.on || tabHov.hovered) ? 1 : 0
-            borderColor: tabHov.hovered ? win.accentFocus : Theme.soften(win.accentHair, 0.85)
-        }
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: Theme.s5
-            anchors.rightMargin: Theme.s4
-            spacing: Theme.s3
-            Text {
-                Layout.fillWidth: true
-                text: chip.label
-                color: chip.on ? Theme.text : Theme.textMuted
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tLabel
-                font.weight: chip.on ? Theme.wStrong : Font.Normal
-                elide: Text.ElideRight
-                clip: true
-                verticalAlignment: Text.AlignVCenter
-            }
-            Rectangle {
-                visible: chip.badge.length > 0
-                Layout.preferredHeight: 16
-                Layout.preferredWidth: bdg.implicitWidth + Theme.s4
-                radius: 8
-                color: Theme.soften(chip.badgeSev === "hot" ? win.magma : win.busyTone, 0.28)
-                Text {
-                    id: bdg
-                    anchors.centerIn: parent
-                    text: chip.badge
-                    color: chip.badgeSev === "hot" ? win.magma : win.busyTone
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tMicro
-                    font.weight: Theme.wStrong
-                }
-            }
-        }
-        HoverHandler { id: tabHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: tabTap; onTapped: win.tab = chip.tid }
+        label: chip.label2
+        count: chip.badge
+        current: win.tab === chip.tid
+        icon: ({ Overview: "apps", Processes: "list", CPU: "chip", Memory: "layers", Storage: "disk",
+                 Network: "net", Thermal: "temp", GPU: "display" })[chip.tid] || "chip"
+        onTapped: win.tab = chip.tid
     }
 
     // A small pill toggle/action button, from Hardware's IceBtn but honouring
     // `enabled` so a disabled sort/action greys out honestly.
-    component Btn: Item {
+    component Btn: SetButton {
         id: ib
-        property string text: ""
-        property bool primary: false
         signal tapped()
-        implicitWidth: ibLab.implicitWidth + 2 * Theme.s5
-        implicitHeight: 28
-        opacity: ib.enabled ? 1.0 : 0.4
-        scale: (ib.enabled && ibTap.pressed) ? 0.985 : ((ib.enabled && ibHov.hovered) ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: ib.primary ? Theme.tokenAccentGround : Theme.soften(Theme.void_, 0.34)
-            borderWidth: 1
-            borderColor: (ib.enabled && ibHov.hovered) ? win.accentFocus
-                       : Theme.soften(win.accentHair, ib.primary ? 0.85 : 0.50)
-        }
-        Text {
-            id: ibLab
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, parent.width - 8)
-            text: ib.text
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            font.weight: Theme.wStrong
-            elide: Text.ElideRight
-            clip: true
-        }
-        HoverHandler { id: ibHov; enabled: ib.enabled; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: ibTap; enabled: ib.enabled; onTapped: ib.tapped() }
+        small: true
+        ghost: !ib.primary
+        onClicked: ib.tapped()
     }
 
     // Alert pill: gold for warn, magma for hot. Only ever shown for a real
     // condition (see `alerts`).
-    component AlertChip: Item {
+    component AlertChip: SetPill {
         id: al
         property string label: ""
         property string sev: "warn"
-        readonly property color tone: al.sev === "hot" ? win.magma : win.busyTone
-        implicitHeight: 22
-        implicitWidth: alRow.implicitWidth + 2 * Theme.s4
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: Theme.soften(al.tone, 0.16)
-            borderWidth: 1
-            borderColor: Theme.soften(al.tone, 0.55)
-        }
-        Row {
-            id: alRow
-            anchors.centerIn: parent
-            spacing: Theme.s3
-            Rectangle {
-                width: 6; height: 6; radius: 3
-                anchors.verticalCenter: parent.verticalCenter
-                color: al.tone
-            }
-            Text {
-                text: al.label
-                color: Theme.text
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tMicro
-                font.weight: Theme.wStrong
-            }
-        }
+        text: al.label
+        level: al.sev === "hot" ? 2 : 1
     }
 
     // The glass instrument card, reproducing AppCard's recipe but taller and
@@ -803,42 +707,14 @@ AppWindow {
                     win.tab = inst.tid;
             }
         }
-        CutRect {
+        SetEtch {
             anchors.fill: parent
-            radius: Theme.r2
-            color: Theme.elevated
+            cut: Theme.instChamferTile
+            edge: inst.hot ? FaceKit.instLine : FaceKit.instLineSoft
+            fill: inst.hot ? FaceKit.instWashHot : FaceKit.instWash
         }
-        Pane {
+        Item {
             anchors.fill: parent
-            elevation: 1
-            bloomAtRest: false
-            fill: Theme.panelMid
-            radius: Theme.r2
-            focusLevel: inst.hot ? 0.55 : 0.12
-            crown: inst.hot ? 0.90 : 0.68
-            CutRect {
-                anchors.fill: parent
-                radius: Theme.r2
-                gradTop: Theme.swellGroundTop
-                gradMid: Theme.swellGroundMid
-                gradFoot: Theme.swellGroundFoot
-            }
-            GlassEdge {
-                anchors.fill: parent
-                radiusTL: Theme.r2; radiusTR: Theme.r2
-                radiusBR: Theme.r2; radiusBL: Theme.r2
-                body: 0
-                wash: 0
-                edging: 0.70
-            }
-            CutRect {
-                anchors.fill: parent
-                radius: Theme.r2
-                color: "transparent"
-                borderWidth: Theme.lookOutlineW
-                borderColor: Theme.soften(Theme.lookSeam, inst.hot ? 0.85 : 0.50)
-                Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
-            }
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: Theme.s5
@@ -853,7 +729,7 @@ AppWindow {
                     Text {
                         Layout.fillWidth: true
                         text: inst.kicker
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         font.weight: Theme.wStrong
@@ -864,7 +740,7 @@ AppWindow {
                     Text {
                         visible: inst.telemetry.length > 0
                         text: inst.telemetry
-                        color: Theme.textMuted
+                        color: FaceKit.instMuted
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tMicro
                         font.features: ({ "tnum": 1 })
@@ -877,24 +753,19 @@ AppWindow {
                     spacing: 6
                     Layout.fillWidth: true
                     clip: true
-                    Text {
+                    SetNum {
                         id: instVal
                         text: inst.value
-                        color: Theme.text
-                        font.family: Theme.fNum
-                        font.pixelSize: Theme.tTitle
-                        font.weight: Font.DemiBold
-                        font.features: ({ "tnum": 1 })
-                        elide: Text.ElideRight
-                        width: Math.min(implicitWidth, parent.width - instUnit.implicitWidth - 8)
-                        clip: true
+                        size: Theme.instTRead
+                        weight: Font.Bold
+                        lineHeight: 24
                     }
                     Text {
                         id: instUnit
-                        anchors.baseline: instVal.baseline
+                        anchors.bottom: parent.bottom
                         visible: inst.unit.length > 0
                         text: inst.unit
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         font.weight: Theme.wStrong
@@ -902,20 +773,19 @@ AppWindow {
                     }
                 }
                 Item { Layout.fillHeight: true; Layout.fillWidth: true }
-                CellSpark {
+                SetSpark {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 22
-                    visible: inst.samples.length > 0
-                    samples: inst.samples
-                    maxValue: inst.sampleMax
-                    banded: inst.sampleBanded
-                    plainColor: inst.samplePlain
+                    Layout.preferredHeight: 24
+                    visible: inst.samples.length > 1
+                    values: inst.samples
+                    lo: 0
+                    hi: inst.sampleMax
                 }
                 Text {
                     Layout.fillWidth: true
                     visible: inst.samples.length === 0
                     text: inst.emptyText
-                    color: Theme.textDim
+                    color: FaceKit.instDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                 }
@@ -935,24 +805,11 @@ AppWindow {
         Layout.fillWidth: true
         implicitHeight: pcol.implicitHeight + 2 * Theme.s5
         clip: true
-        CutRect {
+        SetEtch {
             anchors.fill: parent
-            radius: Theme.r2
-            color: Theme.elevated
-        }
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r2
-            gradTop: Theme.swellGroundTop
-            gradMid: Theme.swellGroundMid
-            gradFoot: Theme.swellGroundFoot
-        }
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r2
-            color: "transparent"
-            borderWidth: Theme.lookOutlineW
-            borderColor: Theme.soften(Theme.lookSeam, 0.50)
+            cut: Theme.instChamfer
+            edge: FaceKit.instLineSoft
+            fill: FaceKit.a(Theme.void_, 0.34)
         }
         ColumnLayout {
             id: pcol
@@ -964,7 +821,7 @@ AppWindow {
                 visible: pnl.title.length > 0 || pnl.hint.length > 0
                 Text {
                     text: pnl.title
-                    color: Theme.textDim
+                    color: FaceKit.instDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     font.weight: Theme.wStrong
@@ -977,7 +834,7 @@ AppWindow {
                     visible: pnl.hint.length > 0
                     text: pnl.hint
                     color: pnl.hintSev === "hot" ? win.magma
-                         : pnl.hintSev === "warn" ? win.busyTone : Theme.textMuted
+                         : pnl.hintSev === "warn" ? win.busyTone : FaceKit.instMuted
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tMicro
                     font.features: ({ "tnum": 1 })
@@ -1013,19 +870,19 @@ AppWindow {
                 Layout.preferredWidth: mt.labelW
                 Layout.maximumWidth: mt.labelW
                 text: mt.label
-                color: Theme.textMuted
+                color: FaceKit.instMuted
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight
                 clip: true
             }
-            CellMeter {
+            SetPips {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 10
+                Layout.preferredHeight: Theme.instPipH
                 Layout.alignment: Qt.AlignVCenter
-                value: mt.value
-                useOverride: mt.useOverride
-                overrideColor: mt.overrideColor
+                frac: Math.max(0, Math.min(1, mt.value))
+                hot: !mt.useOverride && mt.value >= 0.85
+                on: mt.useOverride ? mt.overrideColor : FaceKit.instAcc
             }
             Text {
                 Layout.preferredWidth: 78
@@ -1058,7 +915,7 @@ AppWindow {
             Text {
                 Layout.fillWidth: true
                 text: sc.label
-                color: Theme.textDim
+                color: FaceKit.instDim
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 font.weight: Theme.wStrong
@@ -1081,7 +938,7 @@ AppWindow {
                 Layout.fillWidth: true
                 visible: sc.sub.length > 0
                 text: sc.sub
-                color: Theme.textMuted
+                color: FaceKit.instMuted
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 elide: Text.ElideRight
@@ -1106,7 +963,7 @@ AppWindow {
                 Layout.preferredWidth: 118
                 Layout.maximumWidth: 118
                 text: il.label
-                color: Theme.textDim
+                color: FaceKit.instDim
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 font.weight: Theme.wStrong
@@ -1128,7 +985,7 @@ AppWindow {
                 visible: il.sub.length > 0
                 Layout.maximumWidth: 220
                 text: il.sub
-                color: Theme.textMuted
+                color: FaceKit.instMuted
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 elide: Text.ElideRight
@@ -1153,7 +1010,7 @@ AppWindow {
         }
         Text {
             text: lg.label
-            color: Theme.textMuted
+            color: FaceKit.instMuted
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
         }
@@ -1230,27 +1087,28 @@ AppWindow {
                 anchors.fill: parent
                 anchors.rightMargin: Theme.s5
                 spacing: Theme.s2
-                Row {
+                RowLayout {
+                    Layout.fillWidth: true
                     spacing: Theme.s3
-                    StatusPip { kind: win.anyHot ? "magma" : "ice"; pulse: win.open }
                     Text {
                         text: qsTr("MONITOR")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        font.weight: Theme.wStrong
-                        font.letterSpacing: Theme.trackMicro
+                        color: FaceKit.instDim
+                        font.family: FaceKit.fNum
+                        font.pixelSize: Theme.instTLabel
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 0.16 * Theme.instTLabel
                     }
+                    Item { Layout.fillWidth: true }
+                    SetPill { text: win.anyHot ? qsTr("Hot") : qsTr("Live"); level: win.anyHot ? 2 : 0 }
                 }
                 Text {
                     Layout.fillWidth: true
                     text: win.host.length ? win.host : qsTr("This machine")
-                    color: Theme.text
-                    font.family: Theme.fUiTitle
-                    font.pixelSize: Theme.tHead
-                    font.weight: Font.DemiBold
+                    color: FaceKit.text
+                    font.family: FaceKit.fTech
+                    font.pixelSize: Theme.instTTitle
+                    font.weight: Font.Bold
                     elide: Text.ElideRight
-                    clip: true
                     wrapMode: Text.NoWrap
                 }
                 Text {
@@ -1260,11 +1118,10 @@ AppWindow {
                             .arg(win.nproc !== null ? qsTr("%1 proc").arg(win.nproc)
                                  : win.unavailable("processes", "process count not sampled"))
                           : qsTr("connecting…")
-                    color: Theme.textMuted
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tMicro
+                    color: FaceKit.instDim
+                    font.family: FaceKit.fNum
+                    font.pixelSize: Theme.instTCap
                     elide: Text.ElideRight
-                    clip: true
                 }
                 Item { Layout.preferredHeight: Theme.s3 }
                 Repeater {
@@ -1272,14 +1129,14 @@ AppWindow {
                     TabChip {
                         required property var modelData
                         tid: modelData.id
-                        label: modelData.label
+                        label2: modelData.label
                     }
                 }
                 Item { Layout.fillHeight: true }
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
-                    color: Theme.soften(win.accentHair, 0.5)
+                    color: FaceKit.instLineSoft
                     visible: win.alerts.length > 0
                 }
                 Row {
@@ -1300,7 +1157,7 @@ AppWindow {
                     Layout.fillWidth: true
                     visible: win.actMsg.length > 0
                     text: win.actMsg
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     wrapMode: Text.WordWrap
@@ -1346,7 +1203,7 @@ AppWindow {
                         text: win.everLoaded
                               ? qsTr("dt %1s · every %2s").arg(win.dt.toFixed(2)).arg(win.refreshSecs.toFixed(0))
                               : qsTr("waiting for first sample")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tMicro
                         font.features: ({ "tnum": 1 })
@@ -1488,7 +1345,7 @@ AppWindow {
                                     Layout.fillWidth: true
                                     visible: win.gaps.length === 0
                                     text: qsTr("Every source this app claims to read returned real data. Zeroes below are measured zeroes, not placeholders.")
-                                    color: Theme.textMuted
+                                    color: FaceKit.instMuted
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
                                     wrapMode: Text.WordWrap
@@ -1504,7 +1361,7 @@ AppWindow {
                                         Text {
                                             Layout.fillWidth: true
                                             text: String(gapRow.modelData)
-                                            color: Theme.textMuted
+                                            color: FaceKit.instMuted
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tCaption
                                             wrapMode: Text.WordWrap
@@ -1536,7 +1393,7 @@ AppWindow {
                     Text {
                         text: win.everLoaded && win.nproc !== null ? qsTr("%1 total · %2 shown").arg(win.nproc).arg(win.shownProcs.length)
                               : win.unavailable("processes", "process table has not been sampled")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tCaption
                         font.features: ({ "tnum": 1 })
@@ -1573,7 +1430,7 @@ AppWindow {
                             anchors.fill: filtField
                             visible: filtField.text.length === 0 && !filtField.activeFocus
                             text: qsTr("Filter name, PID, user, command…")
-                            color: Theme.textDim
+                            color: FaceKit.instDim
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
                             enabled: false
@@ -1602,13 +1459,13 @@ AppWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s3
-                    Text { Layout.preferredWidth: 58; text: qsTr("PID"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
-                    Text { Layout.fillWidth: true; text: qsTr("COMMAND"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
-                    Text { Layout.preferredWidth: 78; text: qsTr("USER"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
-                    Text { Layout.preferredWidth: 54; text: qsTr("STATE"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
-                    Text { Layout.preferredWidth: 54; text: qsTr("CPU"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro; horizontalAlignment: Text.AlignRight }
-                    Text { Layout.preferredWidth: 78; text: qsTr("RSS"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro; horizontalAlignment: Text.AlignRight }
-                    Text { Layout.preferredWidth: 170; text: qsTr("I/O RATE"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro; horizontalAlignment: Text.AlignRight }
+                    Text { Layout.preferredWidth: 58; text: qsTr("PID"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
+                    Text { Layout.fillWidth: true; text: qsTr("COMMAND"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
+                    Text { Layout.preferredWidth: 78; text: qsTr("USER"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
+                    Text { Layout.preferredWidth: 54; text: qsTr("STATE"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
+                    Text { Layout.preferredWidth: 54; text: qsTr("CPU"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro; horizontalAlignment: Text.AlignRight }
+                    Text { Layout.preferredWidth: 78; text: qsTr("RSS"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro; horizontalAlignment: Text.AlignRight }
+                    Text { Layout.preferredWidth: 170; text: qsTr("I/O RATE"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro; horizontalAlignment: Text.AlignRight }
                 }
                 Flickable {
                     Layout.fillWidth: true
@@ -1651,13 +1508,13 @@ AppWindow {
                                     anchors.leftMargin: Theme.s4
                                     anchors.rightMargin: Theme.s3
                                     spacing: Theme.s3
-                                    Text { Layout.preferredWidth: 50; text: String(pr.modelData.pid); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); elide: Text.ElideRight; clip: true }
+                                    Text { Layout.preferredWidth: 50; text: String(pr.modelData.pid); color: FaceKit.instDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); elide: Text.ElideRight; clip: true }
                                     Text { Layout.fillWidth: true; text: String(pr.modelData.cmd || pr.modelData.name || ""); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; clip: true }
-                                    Text { Layout.preferredWidth: 78; text: String(pr.modelData.user || "?"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; clip: true }
+                                    Text { Layout.preferredWidth: 78; text: String(pr.modelData.user || "?"); color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; clip: true }
                                     Text { Layout.preferredWidth: 54; text: String(pr.modelData.stateName || pr.modelData.state || "?"); color: win.stateColor(pr.modelData.state); font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; clip: true }
-                                    Text { Layout.preferredWidth: 54; text: win.hasNum(pr.modelData.cpu) ? Number(pr.modelData.cpu).toFixed(1) : qsTr("unavailable"); color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; clip: true }
-                                    Text { Layout.preferredWidth: 78; text: win.mib(pr.modelData.rssKb); color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; clip: true }
-                                    Text { Layout.preferredWidth: 170; text: win.procIoText(pr.modelData); color: win.hasNum(pr.modelData.rBps) ? Theme.textMuted : win.busyTone; font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.features: ({ "tnum": 1 }); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; clip: true }
+                                    Text { Layout.preferredWidth: 54; text: win.hasNum(pr.modelData.cpu) ? Number(pr.modelData.cpu).toFixed(1) : qsTr("unavailable"); color: FaceKit.instMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; clip: true }
+                                    Text { Layout.preferredWidth: 78; text: win.mib(pr.modelData.rssKb); color: FaceKit.instMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; clip: true }
+                                    Text { Layout.preferredWidth: 170; text: win.procIoText(pr.modelData); color: win.hasNum(pr.modelData.rBps) ? FaceKit.instMuted : win.busyTone; font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.features: ({ "tnum": 1 }); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; clip: true }
                                 }
                                 HoverHandler { id: prHov; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { id: prTap; onTapped: win.selPid = Number(pr.modelData.pid) }
@@ -1674,7 +1531,7 @@ AppWindow {
                               ? qsTr("selected PID %1 · %2 · nice %3 · started %4")
                                 .arg(win.selProc.pid).arg(win.selProc.name).arg(win.selProc.nice).arg(win.startText(win.selProc.startEpoch))
                               : qsTr("Select a row to signal or renice. PID 1 is refused by the backend.")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         elide: Text.ElideRight
@@ -1719,7 +1576,7 @@ AppWindow {
                             StatCell { label: qsTr("Nice"); value: win.hasNum(win.split.nice) ? win.pct1(win.split.nice) : qsTr("unavailable"); valueColor: Theme.tokenAccentDeep }
                             StatCell { label: qsTr("I/O wait"); value: win.hasNum(win.split.iowait) ? win.pct1(win.split.iowait) : qsTr("unavailable"); valueColor: win.magma }
                             StatCell { label: qsTr("IRQ/steal"); value: (win.hasNum(win.split.irq) || win.hasNum(win.split.steal)) ? win.pct1((win.split.irq || 0) + (win.split.steal || 0)) : qsTr("unavailable"); valueColor: Theme.paintLayers.magma[3] }
-                            StatCell { label: qsTr("Idle"); value: win.hasNum(win.split.idle) ? win.pct1(win.split.idle) : qsTr("unavailable"); valueColor: Theme.textMuted }
+                            StatCell { label: qsTr("Idle"); value: win.hasNum(win.split.idle) ? win.pct1(win.split.idle) : qsTr("unavailable"); valueColor: FaceKit.instMuted }
                         }
                         CellSpark {
                             Layout.fillWidth: true
@@ -1841,7 +1698,7 @@ AppWindow {
                     Layout.fillWidth: true
                     Text { text: qsTr("Storage"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tDisplay; font.weight: Theme.wTitle }
                     Item { Layout.fillWidth: true }
-                    Text { text: win.hasNum(win.diskR) ? (qsTr("read %1 · write %2").arg(win.rateStr(win.diskR, false)).arg(win.rateStr(win.diskW, false))) : win.unavailable("diskRates", win.disk.ratesReason || "disk counters are not readable"); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }) }
+                    Text { text: win.hasNum(win.diskR) ? (qsTr("read %1 · write %2").arg(win.rateStr(win.diskR, false)).arg(win.rateStr(win.diskW, false))) : win.unavailable("diskRates", win.disk.ratesReason || "disk counters are not readable"); color: FaceKit.instDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }) }
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -1864,7 +1721,7 @@ AppWindow {
                                 id: devCol
                                 width: parent.width
                                 spacing: Theme.s3
-                                Text { Layout.fillWidth: true; visible: win.devList.length === 0; text: win.unavailable("diskRates", win.disk.ratesReason || "no disk counters returned"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
+                                Text { Layout.fillWidth: true; visible: win.devList.length === 0; text: win.unavailable("diskRates", win.disk.ratesReason || "no disk counters returned"); color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
                                 Repeater {
                                     model: win.devList
                                     ColumnLayout {
@@ -1896,7 +1753,7 @@ AppWindow {
                                 id: fsCol
                                 width: parent.width
                                 spacing: Theme.s3
-                                Text { Layout.fillWidth: true; visible: win.fsList.length === 0; text: win.unavailable("filesystems", win.disk.reason || "no /dev-backed writable filesystems"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
+                                Text { Layout.fillWidth: true; visible: win.fsList.length === 0; text: win.unavailable("filesystems", win.disk.reason || "no /dev-backed writable filesystems"); color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
                                 Repeater {
                                     model: win.fsList
                                     ColumnLayout {
@@ -1923,7 +1780,7 @@ AppWindow {
                     Layout.fillWidth: true
                     Text { text: qsTr("Network"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tDisplay; font.weight: Theme.wTitle }
                     Item { Layout.fillWidth: true }
-                    Text { text: win.hasNum(win.netRx) ? qsTr("down %1 · up %2").arg(win.netStr(win.netRx)).arg(win.netStr(win.netTx)) : win.unavailable("netRates", win.net.ratesReason || "network counters are not readable"); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }) }
+                    Text { text: win.hasNum(win.netRx) ? qsTr("down %1 · up %2").arg(win.netStr(win.netRx)).arg(win.netStr(win.netTx)) : win.unavailable("netRates", win.net.ratesReason || "network counters are not readable"); color: FaceKit.instDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }) }
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -1946,7 +1803,7 @@ AppWindow {
                                 id: ifaceCol
                                 width: parent.width
                                 spacing: Theme.s3
-                                Text { Layout.fillWidth: true; visible: win.ifaceList.length === 0; text: win.unavailable("netRates", win.net.ratesReason || "no non-loopback interfaces returned"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
+                                Text { Layout.fillWidth: true; visible: win.ifaceList.length === 0; text: win.unavailable("netRates", win.net.ratesReason || "no non-loopback interfaces returned"); color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
                                 Repeater {
                                     model: win.ifaceList
                                     ColumnLayout {
@@ -1992,7 +1849,7 @@ AppWindow {
                     Layout.fillWidth: true
                     Text { text: qsTr("Thermal"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tDisplay; font.weight: Theme.wTitle }
                     Item { Layout.fillWidth: true }
-                    Text { text: win.hottest ? qsTr("hottest %1 %2").arg(win.hottest.name).arg(win.tempText(win.hottest.c)) : win.unavailable("temps", win.temps.reason || "thermal sensors are not readable"); color: win.hottest && Number(win.hottest.c) >= win.tempAlert ? win.magma : Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); elide: Text.ElideRight; clip: true }
+                    Text { text: win.hottest ? qsTr("hottest %1 %2").arg(win.hottest.name).arg(win.tempText(win.hottest.c)) : win.unavailable("temps", win.temps.reason || "thermal sensors are not readable"); color: win.hottest && Number(win.hottest.c) >= win.tempAlert ? win.magma : FaceKit.instDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); elide: Text.ElideRight; clip: true }
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -2025,7 +1882,7 @@ AppWindow {
                                 id: tempCol
                                 width: parent.width
                                 spacing: Theme.s3
-                                Text { Layout.fillWidth: true; visible: !win.temps || !win.temps.sensors || win.temps.sensors.length === 0; text: win.unavailable("temps", win.temps.reason || "no readable hwmon temperature sensors"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
+                                Text { Layout.fillWidth: true; visible: !win.temps || !win.temps.sensors || win.temps.sensors.length === 0; text: win.unavailable("temps", win.temps.reason || "no readable hwmon temperature sensors"); color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
                                 Repeater {
                                     model: win.temps && win.temps.sensors ? win.temps.sensors : []
                                     Meter {
@@ -2050,7 +1907,7 @@ AppWindow {
                     Layout.fillWidth: true
                     Text { text: qsTr("GPU"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tDisplay; font.weight: Theme.wTitle }
                     Item { Layout.fillWidth: true }
-                    Text { text: win.hasGpu ? String(win.gpu.name || win.gpu.vendor || qsTr("GPU")) : win.unavailable("gpu", win.gpu.reason || "GPU utilisation is unavailable"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; clip: true }
+                    Text { text: win.hasGpu ? String(win.gpu.name || win.gpu.vendor || qsTr("GPU")) : win.unavailable("gpu", win.gpu.reason || "GPU utilisation is unavailable"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; clip: true }
                 }
                 RowLayout {
                     Layout.fillWidth: true

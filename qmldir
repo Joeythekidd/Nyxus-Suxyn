@@ -395,3 +395,8 @@ NyxIcon         1.0 NyxIcon.qml
 SetTooltip      1.0 SetTooltip.qml
 SetEmpty        1.0 SetEmpty.qml
 SetBanner       1.0 SetBanner.qml
+AppPlate        1.0 AppPlate.qml
+AppRow          1.0 AppRow.qml
+AppNav          1.0 AppNav.qml
+AppGhost        1.0 AppGhost.qml
+AppField        1.0 AppField.qml

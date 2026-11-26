@@ -263,101 +263,82 @@ AppWindow {
     }
     Process { id: saveProc; running: false; command: ["python3", win.io(), "load"] }
 
-    component Ghost: Item {
+    component Ghost: SetButton {
         id: g
         property string mark: ""
         property bool on: false
-        property bool danger: false
         signal tapped()
-        implicitWidth: Math.max(36, lab.implicitWidth + 18)
-        implicitHeight: 32
-        width: implicitWidth; height: 32
-        scale: gtap.pressed ? 0.985 : (gh.hovered ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
+        text: g.mark
+        small: true
+        ghost: !g.on
+        onClicked: g.tapped()
+    }
+    // Dismiss / Cancel are plain ghost buttons on purpose: a ringing alarm
+    // must stop on ONE click (SetButton `danger` would ask to confirm).
+    component Cap: Text {
+        color: FaceKit.instDim
+        font.family: FaceKit.fNum
+        font.pixelSize: Theme.instTLabel
+        font.weight: Font.DemiBold
+        font.letterSpacing: 0.16 * Theme.instTLabel
+        renderType: Theme.textRender
+    }
+    readonly property var nextAlarm: {
+        var best = null;
+        for (var i = 0; i < win.alarms.length; i++) {
+            var a = win.alarms[i];
+            if (!a.done && (best === null || a.ts < best.ts)) best = a;
         }
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: g.on ? Theme.elevated : "transparent"
-            border.width: 1
-            border.color: Theme.soften(g.danger ? win.magma : win.iceHair,
-                                       g.on || gh.hovered ? 0.85 : 0.45)
-        }
-        Text {
-            id: lab
-            anchors.centerIn: parent
-            text: g.mark
-            color: g.danger ? win.magma : Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tBody
-            font.weight: Theme.wStrong
-        }
-        HoverHandler { id: gh; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: gtap; onTapped: g.tapped() }
+        return best;
     }
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: Theme.s3
+        spacing: Theme.s4
 
-        Row {
-            spacing: Theme.s3
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 7; height: 7; radius: 3.5
-                color: win.magma
-            }
-            Text {
-                text: qsTr("CLOCK")
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                font.weight: Theme.wStrong
-                font.letterSpacing: Theme.trackMicro
-            }
-        }
         // Things that have gone off (alarm / timer / reminder) and are waiting
         // for you. Snooze 5/10 re-arms it; Dismiss clears it. The same list is
         // reachable with `qs ipc call reminders snooze 10` / `dismiss`.
         Repeater {
             model: win.ringing
-            delegate: Rectangle {
+            delegate: Item {
                 id: ringRow
                 required property var modelData
                 Layout.fillWidth: true
-                Layout.preferredHeight: 44
-                radius: Theme.r1
-                color: Theme.elevated
-                border.width: 1
-                border.color: win.magma
+                Layout.preferredHeight: 48
+                SetEtch {
+                    anchors.fill: parent
+                    cut: Theme.instChamfer
+                    edge: FaceKit.instWarn
+                    fill: FaceKit.a(FaceKit.instWarn, 0.08)
+                }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.s4
                     anchors.rightMargin: Theme.s3
                     spacing: Theme.s3
+                    NyxIcon { name: "bell"; size: 16; color: FaceKit.instWarn }
                     Text {
                         Layout.fillWidth: true
                         text: ringRow.modelData.text
-                        color: win.magma
+                        color: FaceKit.text
                         font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        font.weight: Theme.wStrong
+                        font.pixelSize: Theme.instTBody
+                        font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
                     Ghost { mark: qsTr("Snooze 5"); onTapped: Reminders.snooze(ringRow.modelData.id, 5) }
                     Ghost { mark: qsTr("Snooze 10"); onTapped: Reminders.snooze(ringRow.modelData.id, 10) }
-                    Ghost { mark: qsTr("Dismiss"); danger: true; onTapped: Reminders.dismiss(ringRow.modelData.id) }
+                    Ghost { mark: qsTr("Dismiss"); on: true; onTapped: Reminders.dismiss(ringRow.modelData.id) }
                 }
             }
         }
 
-        Row {
-            spacing: 6
-            Ghost { mark: qsTr("World"); on: win.page === "world"; onTapped: win.page = "world" }
-            Ghost { mark: qsTr("Alarms"); on: win.page === "alarms"; onTapped: win.page = "alarms" }
-            Ghost { mark: qsTr("Stopwatch"); on: win.page === "stopwatch"; onTapped: win.page = "stopwatch" }
-            Ghost { mark: qsTr("Timer"); on: win.page === "timer"; onTapped: win.page = "timer" }
+        SetChoice {
+            options: [{ value: "world", label: qsTr("World") }, { value: "alarms", label: qsTr("Alarms") },
+                      { value: "stopwatch", label: qsTr("Stopwatch") }, { value: "timer", label: qsTr("Timer") }]
+            value: win.page
+            onChosen: function (v) { win.page = v; }
         }
 
         // ── WORLD ──────────────────────────────────────────────────
@@ -366,120 +347,74 @@ AppWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: Theme.s4
-            Rectangle {
+            AppInst {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 120
-                radius: Theme.r2
-                color: Theme.elevated
-                border.width: 1
-                border.color: Theme.soften(win.iceFocus, 0.75)
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 8
-                    width: 10; height: 1
-                    color: Theme.soften(Theme.teal, 0.38)
-                }
-                Column {
-                    anchors.centerIn: parent
-                    spacing: 2
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: win.localTime
-                        color: Theme.text
-                        font.family: Theme.fNum
-                        font.pixelSize: Theme.typePx(42)
-                        font.weight: Font.DemiBold
-                        font.features: ({ "tnum": 1 })
-                    }
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: win.localDate
-                        color: Theme.textMuted
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                    }
-                }
+                label: qsTr("Local time")
+                status: qsTr("Live")
+                live: win.localDate
+                SetNum { text: win.localTime; size: Theme.instTHero }
             }
-            Flow {
+            Flickable {
+                id: zoneFlick
                 Layout.fillWidth: true
-                spacing: Theme.s3
-                Repeater {
-                    model: win.zoneTimes
-                    Rectangle {
-                        required property var modelData
-                        width: 220; height: 72
-                        radius: Theme.r1
-                        color: Theme.elevated
-                        border.width: 1
-                        border.color: Theme.soften(win.iceHair, 0.45)
-                        Column {
-                            anchors.fill: parent
-                            anchors.margins: Theme.s4
-                            spacing: 2
-                            Text {
-                                text: modelData.city
-                                color: Theme.textMuted
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
+                Layout.fillHeight: true
+                clip: true
+                contentWidth: width
+                contentHeight: zoneFlow.height
+                boundsBehavior: Flickable.StopAtBounds
+                Flow {
+                    id: zoneFlow
+                    width: parent.width
+                    spacing: Theme.s3
+                    Repeater {
+                        model: win.zoneTimes
+                        Item {
+                            id: zc
+                            required property var modelData
+                            width: 224; height: 80
+                            SetEtch {
+                                anchors.fill: parent
+                                cut: Theme.instChamferTile
+                                edge: FaceKit.instLineSoft
+                                fill: FaceKit.instWash
                             }
-                            Text {
-                                text: modelData.time
-                                color: Theme.text
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tHead
-                                font.weight: Font.DemiBold
-                                font.features: ({ "tnum": 1 })
+                            Column {
+                                anchors.fill: parent
+                                anchors.margins: Theme.s4
+                                spacing: Theme.s1
+                                Cap { text: zc.modelData.city.toUpperCase(); width: parent.width - 24; elide: Text.ElideRight }
+                                SetNum { text: zc.modelData.time; size: Theme.instTRead; weight: Font.Bold; lineHeight: 24 }
+                                Text {
+                                    text: zc.modelData.band + "  ·  " + zc.modelData.date
+                                    color: FaceKit.instDim
+                                    font.family: FaceKit.fNum
+                                    font.pixelSize: Theme.instTCap
+                                }
                             }
-                            Text {
-                                text: modelData.band + "  ·  " + modelData.date
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
+                            Item {
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: Theme.s2
+                                width: 24; height: 24
+                                NyxIcon { anchors.centerIn: parent; name: "x"; size: 12; color: zHov.hovered ? FaceKit.instHot : FaceKit.instDim }
+                                HoverHandler { id: zHov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: win.dropZone(zc.modelData.zone) }
                             }
-                        }
-                        Text {
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.margins: 8
-                            text: qsTr("×")
-                            color: zHov.hovered ? win.magma : Theme.textDim
-                            font.pixelSize: Theme.tCaption
-                            HoverHandler { id: zHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: win.dropZone(modelData.zone) }
                         }
                     }
                 }
             }
             RowLayout {
                 Layout.fillWidth: true
-                Rectangle {
+                spacing: Theme.s3
+                SetField {
+                    id: zoneField
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.62)
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair, 0.45)
-                    TextInput {
-                        id: zoneField
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        onTextChanged: win.zoneDraft = text
-                        Keys.onReturnPressed: win.addZone()
-                    }
-                    Text {
-                        anchors.fill: zoneField
-                        visible: zoneField.text.length === 0 && !zoneField.activeFocus
-                        text: qsTr("Add a city, e.g. Europe/Berlin")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        enabled: false
-                    }
+                    placeholder: qsTr("Add a city, e.g. Europe/Berlin")
+                    onEdited: function (t) { win.zoneDraft = t; }
+                    onAccepted: win.addZone()
                 }
-                Ghost { mark: qsTr("Add"); onTapped: win.addZone() }
+                Ghost { icon: "plus"; mark: qsTr("Add"); onTapped: win.addZone() }
             }
         }
 
@@ -489,58 +424,36 @@ AppWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: Theme.s3
+            AppInst {
+                Layout.fillWidth: true
+                label: qsTr("Alarms")
+                status: win.nextAlarm ? qsTr("Armed") : qsTr("None set")
+                level: win.nextAlarm ? 0 : -1
+                readouts: [{ label: qsTr("Next"), value: win.nextAlarm ? Qt.formatTime(new Date(win.nextAlarm.ts), "HH:mm") : "—" },
+                           { label: qsTr("Set"), value: String(win.alarms.length) },
+                           { label: qsTr("On"), value: String(win.alarms.filter(function (a) { return !a.done; }).length) }]
+            }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s2
-                Ghost { mark: "−"; onTapped: win.alH = (win.alH + 23) % 24 }
-                Text {
-                    text: win.pad(win.alH)
-                    color: Theme.text
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tHead
-                    font.features: ({ "tnum": 1 })
-                }
-                Ghost { mark: "+"; onTapped: win.alH = (win.alH + 1) % 24 }
-                Text { text: ":"; color: Theme.textDim; font.pixelSize: Theme.tHead }
-                Ghost { mark: "−"; onTapped: win.alM = (win.alM + 59) % 60 }
-                Text {
-                    text: win.pad(win.alM)
-                    color: Theme.text
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tHead
-                    font.features: ({ "tnum": 1 })
-                }
-                Ghost { mark: "+"; onTapped: win.alM = (win.alM + 1) % 60 }
-                Rectangle {
+                Ghost { icon: "minus"; onTapped: win.alH = (win.alH + 23) % 24 }
+                SetNum { text: win.pad(win.alH); size: Theme.instTRead; weight: Font.Bold; lineHeight: 24 }
+                Ghost { icon: "plus"; onTapped: win.alH = (win.alH + 1) % 24 }
+                Text { text: ":"; color: FaceKit.instDim; font.family: FaceKit.fTech; font.pixelSize: Theme.instTRead }
+                Ghost { icon: "minus"; onTapped: win.alM = (win.alM + 59) % 60 }
+                SetNum { text: win.pad(win.alM); size: Theme.instTRead; weight: Font.Bold; lineHeight: 24 }
+                Ghost { icon: "plus"; onTapped: win.alM = (win.alM + 1) % 60 }
+                SetField {
+                    id: alField
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.62)
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair, 0.45)
-                    TextInput {
-                        id: alField
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        onTextChanged: win.alLabel = text
-                    }
-                    Text {
-                        anchors.fill: alField
-                        visible: alField.text.length === 0 && !alField.activeFocus
-                        text: qsTr("Label (optional)")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        enabled: false
-                    }
+                    placeholder: qsTr("Label (optional)")
+                    onEdited: function (t) { win.alLabel = t; }
                 }
-                Ghost { mark: qsTr("Add alarm"); onTapped: win.addAlarm() }
+                Ghost { icon: "plus"; mark: qsTr("Add alarm"); on: true; onTapped: win.addAlarm() }
             }
-            Row {
-                spacing: 4
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.s2
                 Repeater {
                     model: 7
                     Ghost {
@@ -560,120 +473,79 @@ AppWindow {
                 Ghost { mark: qsTr("Weekend"); onTapped: win.alDays = [5, 6] }
                 Ghost { mark: qsTr("Every day"); onTapped: win.alDays = [] }
             }
-            Row {
+            RowLayout {
+                Layout.fillWidth: true
                 spacing: Theme.s2
+                Cap { text: qsTr("SOUND") }
+                Ghost { icon: "prev"; onTapped: win.alSoundIdx = (win.alSoundIdx + Reminders.soundChoices.length - 1) % Reminders.soundChoices.length }
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Sound")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                }
-                Ghost { mark: "‹"; onTapped: win.alSoundIdx = (win.alSoundIdx + Reminders.soundChoices.length - 1) % Reminders.soundChoices.length }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 150
+                    Layout.preferredWidth: 150
                     horizontalAlignment: Text.AlignHCenter
                     text: win.soundName(win.alSoundIdx)
-                    color: Theme.text
+                    color: FaceKit.text
                     font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
+                    font.pixelSize: Theme.instTBody
+                    elide: Text.ElideRight
                 }
-                Ghost { mark: "›"; onTapped: win.alSoundIdx = win.nextSound(win.alSoundIdx) }
-                Ghost { mark: qsTr("Preview"); onTapped: win.previewSound(win.alSoundIdx) }
+                Ghost { icon: "next"; onTapped: win.alSoundIdx = win.nextSound(win.alSoundIdx) }
+                Ghost { icon: "play"; mark: qsTr("Preview"); onTapped: win.previewSound(win.alSoundIdx) }
+                Item { Layout.fillWidth: true }
             }
-            Flickable {
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                clip: true
-                contentWidth: width
-                contentHeight: alCol.height
-                Column {
-                    id: alCol
-                    width: parent.width
-                    spacing: 4
-                    Repeater {
-                        model: win.alarms
-                        delegate: Item {
-                            required property var modelData
-                            required property int index
-                            width: alCol.width
-                            height: 52
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: Theme.r1
-                                color: Theme.elevated
-                                border.width: 1
-                                border.color: Theme.soften(win.iceHair, 0.45)
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.left: parent.left
-                                anchors.leftMargin: Theme.s5
-                                text: Qt.formatTime(new Date(modelData.ts), "HH:mm")
-                                color: modelData.done ? Theme.textDim : Theme.text
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tHead
-                                font.weight: Font.DemiBold
-                                font.features: ({ "tnum": 1 })
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.left: parent.left
-                                anchors.leftMargin: 88
-                                text: (modelData.text || qsTr("Alarm")) + "  ·  " + win.alarmDays(modelData)
-                                      + (modelData.done ? qsTr("  ·  off") : "")
-                                color: Theme.textMuted
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tBody
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.right: toggleMark.left
-                                anchors.rightMargin: Theme.s4
-                                text: "♪ " + (modelData.sound && modelData.sound.length ? modelData.sound : qsTr("default"))
-                                color: sndHov.hovered ? Theme.text : Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                HoverHandler { id: sndHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: win.cycleAlarmSound(modelData) }
-                            }
-                            Text {
-                                id: toggleMark
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.right: delMark.left
-                                anchors.rightMargin: Theme.s4
-                                text: modelData.done ? qsTr("Turn on") : qsTr("Turn off")
-                                color: tgHov.hovered ? Theme.text : win.iceFocus
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                font.weight: Theme.wStrong
-                                HoverHandler { id: tgHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: Reminders.toggleDone(modelData.id) }
-                            }
-                            Text {
-                                id: delMark
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.right: parent.right
-                                anchors.rightMargin: Theme.s4
-                                text: qsTr("Delete")
-                                color: adHov.hovered ? Theme.paintLayers.magma[0] : win.magma
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                font.weight: Theme.wStrong
-                                HoverHandler { id: adHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: Reminders.remove(modelData.id) }
+                Flickable {
+                    id: alFlick
+                    anchors.fill: parent
+                    anchors.rightMargin: Theme.s4
+                    clip: true
+                    contentWidth: width
+                    contentHeight: alPlate.height
+                    boundsBehavior: Flickable.StopAtBounds
+                    AppPlate {
+                        id: alPlate
+                        width: parent.width
+                        visible: win.alarms.length > 0
+                        Repeater {
+                            model: win.alarms
+                            delegate: AppRow {
+                                id: ar
+                                required property var modelData
+                                required property int index
+                                icon: "clock"
+                                tappable: false
+                                last: ar.index === win.alarms.length - 1
+                                title: Qt.formatTime(new Date(ar.modelData.ts), "HH:mm") + "  " + (ar.modelData.text || qsTr("Alarm"))
+                                sub: win.alarmDays(ar.modelData) + (ar.modelData.done ? qsTr("  ·  off") : "")
+                                SetButton {
+                                    small: true; ghost: true; icon: "sound"
+                                    text: ar.modelData.sound && ar.modelData.sound.length ? ar.modelData.sound : qsTr("default")
+                                    onClicked: win.cycleAlarmSound(ar.modelData)
+                                }
+                                SetSwitch {
+                                    checked: !ar.modelData.done
+                                    onToggled: Reminders.toggleDone(ar.modelData.id)
+                                }
+                                SetButton {
+                                    small: true; ghost: true; icon: "trash"
+                                    onClicked: Reminders.remove(ar.modelData.id)
+                                }
                             }
                         }
                     }
-                    Text {
-                        visible: win.alarms.length === 0
-                        text: qsTr("No alarms. Add one above.")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        topPadding: Theme.s4
-                    }
+                }
+                SetEmpty {
+                    visible: win.alarms.length === 0
+                    anchors.fill: parent
+                    icon: "clock"
+                    title: qsTr("No alarms")
+                    text: qsTr("Set a time above and press Add alarm.")
+                }
+                ScrollRail {
+                    flick: alFlick
+                    visible: win.alarms.length > 0
+                    anchors.right: parent.right
+                    anchors.top: parent.top; anchors.bottom: parent.bottom
                 }
             }
         }
@@ -683,21 +555,19 @@ AppWindow {
             visible: win.page === "stopwatch"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Item { Layout.fillHeight: true }
-            Text {
-                id: swLab
-                Layout.alignment: Qt.AlignHCenter
-                text: "00:00.0"
-                color: Theme.text
-                font.family: Theme.fNum
-                font.pixelSize: Theme.typePx(48)
-                font.weight: Font.DemiBold
-                font.features: ({ "tnum": 1 })
+            spacing: Theme.s4
+            AppInst {
+                Layout.fillWidth: true
+                label: qsTr("Stopwatch")
+                status: win.swRun ? qsTr("Running") : qsTr("Stopped")
+                level: win.swRun ? 0 : -1
+                readouts: [{ label: qsTr("Laps"), value: String(win.laps.length) }]
+                SetNum { id: swLab; text: "00:00.0"; size: Theme.instTHero }
             }
-            Row {
-                Layout.alignment: Qt.AlignHCenter
+            RowLayout {
                 spacing: Theme.s3
                 Ghost {
+                    icon: win.swRun ? "pause" : "play"
                     mark: win.swRun ? qsTr("Stop") : qsTr("Start")
                     on: true
                     onTapped: {
@@ -719,6 +589,7 @@ AppWindow {
                     }
                 }
                 Ghost {
+                    icon: "refresh"
                     mark: qsTr("Reset")
                     onTapped: {
                         win.swRun = false;
@@ -728,17 +599,18 @@ AppWindow {
                     }
                 }
             }
-            Repeater {
-                model: win.laps
-                Text {
-                    required property var modelData
-                    required property int index
-                    Layout.alignment: Qt.AlignHCenter
-                    text: (index + 1) + "  ·  " + modelData
-                    color: Theme.textMuted
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tBody
-                    font.features: ({ "tnum": 1 })
+            AppPlate {
+                visible: win.laps.length > 0
+                Repeater {
+                    model: win.laps.slice(0, 6)
+                    delegate: AppRow {
+                        required property var modelData
+                        required property int index
+                        tappable: false
+                        last: index === Math.min(5, win.laps.length - 1)
+                        title: qsTr("Lap %1").arg(win.laps.length - index)
+                        value: modelData
+                    }
                 }
             }
             Item { Layout.fillHeight: true }
@@ -749,45 +621,37 @@ AppWindow {
             visible: win.page === "timer"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Item { Layout.fillHeight: true }
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                text: win.tmText()
-                color: win.tmRun && win.tmLeft < 10 ? win.magma
-                     : (win.tmRun && win.tmLeft < 60 ? Theme.gold : Theme.text)
-                font.family: Theme.fNum
-                font.pixelSize: Theme.typePx(48)
-                font.weight: Font.DemiBold
-                font.features: ({ "tnum": 1 })
-            }
-            Row {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: Theme.s3
-                Text { text: qsTr("min"); color: Theme.textDim; font.pixelSize: Theme.tCaption; anchors.verticalCenter: parent.verticalCenter }
-                Ghost { mark: "−"; onTapped: win.tmMin = Math.max(0, win.tmMin - 1) }
-                Text {
-                    text: String(win.tmMin)
-                    color: Theme.text
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tHead
-                    anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.s4
+            AppInst {
+                Layout.fillWidth: true
+                label: qsTr("Timer")
+                status: win.tmRun ? qsTr("Running") : qsTr("Idle")
+                level: win.tmRun ? (win.tmLeft < 10 ? 2 : win.tmLeft < 60 ? 1 : 0) : -1
+                readouts: [{ label: qsTr("Set"), value: win.pad(win.tmMin) + ":" + win.pad(win.tmSec) },
+                           { label: qsTr("Running"), value: String(win.timers.length) }]
+                SetNum {
+                    text: win.tmText()
+                    size: Theme.instTHero
+                    color: win.tmRun && win.tmLeft < 10 ? FaceKit.instHot
+                         : (win.tmRun && win.tmLeft < 60 ? FaceKit.instWarn : FaceKit.text)
                 }
-                Ghost { mark: "+"; onTapped: win.tmMin = Math.min(180, win.tmMin + 1) }
-                Text { text: qsTr("sec"); color: Theme.textDim; font.pixelSize: Theme.tCaption; anchors.verticalCenter: parent.verticalCenter }
-                Ghost { mark: "−"; onTapped: win.tmSec = Math.max(0, win.tmSec - 5) }
-                Text {
-                    text: String(win.tmSec)
-                    color: Theme.text
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tHead
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                Ghost { mark: "+"; onTapped: win.tmSec = Math.min(55, win.tmSec + 5) }
             }
-            Row {
-                Layout.alignment: Qt.AlignHCenter
+            RowLayout {
+                spacing: Theme.s2
+                Cap { text: qsTr("MIN") }
+                Ghost { icon: "minus"; onTapped: win.tmMin = Math.max(0, win.tmMin - 1) }
+                SetNum { text: String(win.tmMin); size: Theme.instTRead; weight: Font.Bold; lineHeight: 24 }
+                Ghost { icon: "plus"; onTapped: win.tmMin = Math.min(180, win.tmMin + 1) }
+                Item { Layout.preferredWidth: Theme.s4 }
+                Cap { text: qsTr("SEC") }
+                Ghost { icon: "minus"; onTapped: win.tmSec = Math.max(0, win.tmSec - 5) }
+                SetNum { text: String(win.tmSec); size: Theme.instTRead; weight: Font.Bold; lineHeight: 24 }
+                Ghost { icon: "plus"; onTapped: win.tmSec = Math.min(55, win.tmSec + 5) }
+            }
+            RowLayout {
                 spacing: Theme.s3
                 Ghost {
+                    icon: "play"
                     mark: win.tmRun ? qsTr("Add another") : qsTr("Start")
                     on: true
                     onTapped: {
@@ -802,22 +666,21 @@ AppWindow {
                 Ghost { mark: "+5"; onTapped: win.tmMin += 5 }
                 Ghost { mark: "+10"; onTapped: win.tmMin += 10 }
             }
-            Repeater {
-                model: win.timers
-                delegate: Row {
-                    id: tmRow
-                    required property var modelData
-                    Layout.alignment: Qt.AlignHCenter
-                    spacing: Theme.s3
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: win.remainText(tmRow.modelData.ts)
-                        color: Theme.textMuted
-                        font.family: Theme.fNum
-                        font.pixelSize: Theme.tBody
-                        font.features: ({ "tnum": 1 })
+            AppPlate {
+                visible: win.timers.length > 0
+                Repeater {
+                    model: win.timers
+                    delegate: AppRow {
+                        id: tmRow
+                        required property var modelData
+                        required property int index
+                        icon: "clock"
+                        tappable: false
+                        last: tmRow.index === win.timers.length - 1
+                        title: win.remainText(tmRow.modelData.ts)
+                        sub: tmRow.modelData.text || qsTr("Timer")
+                        Ghost { mark: qsTr("Cancel"); onTapped: Reminders.cancelTimer(tmRow.modelData.id) }
                     }
-                    Ghost { mark: qsTr("Cancel"); danger: true; onTapped: Reminders.cancelTimer(tmRow.modelData.id) }
                 }
             }
             Item { Layout.fillHeight: true }

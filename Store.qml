@@ -411,88 +411,16 @@ AppWindow {
         }
     }
 
-    component NavRow: Item {
+    component NavRow: AppNav {
         id: nr
         property string nid: ""
-        property string label: ""
+        property string label2: ""
         property string badge: ""
-        Layout.fillWidth: true
-        Layout.preferredHeight: 40
-        height: 40
-        readonly property bool on: win.page === nr.nid
-        CutRect {
-            visible: nr.on
-            anchors.fill: parent
-            radius: Theme.r1
-            color: Theme.elevated
-        }
-        Pane {
-            visible: nr.on
-            anchors.fill: parent
-            elevation: 1
-            bloomAtRest: false
-            fill: Theme.panelMid
-            radius: Theme.r1
-            focusLevel: 0.40
-            crown: 0.78
-            CutRect {
-                anchors.fill: parent
-                radius: Theme.r1
-                gradTop: Theme.swellGroundTop
-                gradMid: Theme.swellGroundMid
-                gradFoot: Theme.swellGroundFoot
-            }
-            GlassEdge {
-                anchors.fill: parent
-                radiusTL: Theme.r1; radiusTR: Theme.r1
-                radiusBR: Theme.r1; radiusBL: Theme.r1
-                body: 0
-                wash: 0
-                edging: 0.70
-            }
-            CutRect {
-                anchors.fill: parent
-                radius: Theme.r1
-                color: "transparent"
-                borderWidth: 1
-                borderColor: Theme.soften(win.iceHair, 0.85)
-            }
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.s5
-            anchors.right: badgeRow.visible ? badgeRow.left : parent.right
-            anchors.rightMargin: Theme.s3
-            text: nr.label
-            color: nr.on ? Theme.text : Theme.textMuted
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tHead
-            font.weight: nr.on ? Theme.wStrong : Font.Normal
-            elide: Text.ElideRight
-        }
-        Row {
-            id: badgeRow
-            visible: nr.badge.length > 0
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.s4
-            spacing: Theme.s2
-            StatusPip {
-                visible: nr.nid === "updates"
-                kind: "magma"
-                anchors.verticalCenter: parent.verticalCenter
-            }
-            Text {
-                text: nr.badge
-                color: nr.nid === "updates" ? win.magma : Theme.textMuted
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tCaption
-                font.features: ({ "tnum": 1 })
-            }
-        }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: { win.query = ""; qField.text = ""; win.page = nr.nid; } }
+        label: nr.label2
+        count: nr.badge
+        current: win.page === nr.nid
+        icon: ({ featured: "star", updates: "refresh", installed: "box", all: "apps" })[nr.nid] || "bag"
+        onTapped: { win.query = ""; qField.text = ""; win.page = nr.nid; }
     }
 
     component StoreCard: Item {
@@ -514,45 +442,14 @@ AppWindow {
 
         HoverHandler { id: tileHov }
 
-        CutRect {
+        SetEtch {
             anchors.fill: parent
-            radius: Theme.r2
-            color: Theme.elevated
+            cut: Theme.instChamferTile
+            edge: card.hot ? FaceKit.instLine : FaceKit.instLineSoft
+            fill: card.hot ? FaceKit.instWashHot : FaceKit.instWash
         }
-        Pane {
+        Item {
             anchors.fill: parent
-            elevation: 1
-            bloomAtRest: false
-            fill: Theme.panelMid
-            radius: Theme.r2
-            focusLevel: card.hot ? 0.55 : 0.12
-            crown: card.hot ? 0.90 : 0.68
-
-            CutRect {
-                anchors.fill: parent
-                radius: Theme.r2
-                gradTop: Theme.swellGroundTop
-                gradMid: Theme.swellGroundMid
-                gradFoot: Theme.swellGroundFoot
-            }
-            GlassEdge {
-                anchors.fill: parent
-                radiusTL: Theme.r2; radiusTR: Theme.r2
-                radiusBR: Theme.r2; radiusBL: Theme.r2
-                body: 0
-                wash: 0
-                edging: 0.70
-            }
-            CutRect {
-                anchors.fill: parent
-                radius: Theme.r2
-                color: "transparent"
-                borderWidth: 1
-                borderColor: Theme.soften(card.hot ? win.iceFocus : win.iceHair,
-                                          card.hot ? 0.90 : 0.50)
-                Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
-            }
-
             Column {
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -576,24 +473,19 @@ AppWindow {
                         cache: true
                         smooth: true
                     }
-                    Rectangle {
+                    Item {
                         visible: String(card.app.art || "").length === 0
-                        width: 28
-                        height: 28
-                        radius: 14
+                        width: 32
+                        height: 32
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
-                        color: Theme.elevated
-                        border.width: 1
-                        border.color: Theme.soften(win.iceHair, 0.70)
-                        Text {
-                            anchors.centerIn: parent
-                            text: String(card.app.name || "·").charAt(0)
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            font.weight: Theme.wStrong
+                        SetEtch {
+                            anchors.fill: parent
+                            cut: Theme.instChamferSm
+                            edge: FaceKit.instLine
+                            fill: FaceKit.instWashHot
                         }
+                        NyxIcon { anchors.centerIn: parent; name: "box"; size: 16; color: FaceKit.instLit }
                     }
                 }
                 Text {
@@ -610,7 +502,7 @@ AppWindow {
                     visible: card.tel.length > 0
                     width: parent.width
                     text: card.tel
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tMicro
                     font.features: ({ "tnum": 1 })
@@ -620,7 +512,7 @@ AppWindow {
                 Text {
                     width: parent.width
                     text: card.app.summary || ""
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
@@ -629,75 +521,37 @@ AppWindow {
                     clip: true
                 }
             }
-            Item {
+            SetButton {
                 id: openBtn
                 visible: card.app && win.openId === card.app.id && win.openDesktop.length > 0
                          && win.busyId === ""
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.rightMargin: Theme.s5
-                anchors.bottomMargin: Theme.s5
-                width: 72
-                height: 36
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.r1
-                    color: openHov.hovered ? Theme.soften(win.iceHair, 0.25) : "transparent"
-                    border.width: 1
-                    border.color: Theme.soften(win.iceFocus, 0.85)
-                }
-                Text {
-                    anchors.centerIn: parent
-                    text: qsTr("Open")
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
-                    font.weight: Theme.wStrong
-                }
-                HoverHandler { id: openHov; cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    onTapped: Quickshell.execDetached(["gtk-launch", win.openDesktop])
-                }
+                anchors.rightMargin: Theme.s4
+                anchors.bottomMargin: Theme.s4
+                small: true
+                text: qsTr("Open")
+                onClicked: Quickshell.execDetached(["gtk-launch", win.openDesktop])
             }
             Item {
                 id: instBtn
                 anchors.left: parent.left
                 anchors.right: openBtn.visible ? openBtn.left : parent.right
-                anchors.rightMargin: openBtn.visible ? Theme.s2 : Theme.s5
+                anchors.rightMargin: openBtn.visible ? Theme.s2 : Theme.s4
                 anchors.bottom: parent.bottom
-                anchors.margins: Theme.s5
-                height: 36
-                scale: card.armed ? 1.04 : 1.0
-                transformOrigin: Item.Center
-                Behavior on scale {
-                    NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.r1
-                    color: "transparent"
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair,
-                                               card.prize || instHov.hovered || card.armed ? 0.85 : 0.55)
-                    Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
-                }
-                Text {
-                    anchors.centerIn: parent
-                    width: parent.width - Theme.s3
-                    horizontalAlignment: Text.AlignHCenter
-                    text: win.busyId === card.app.id ? qsTr("Working…")
-                          : (card.armed ? (card.action === "remove" ? qsTr("Confirm remove") : qsTr("Confirm"))
-                             : (card.action === "remove" ? qsTr("Remove") : qsTr("Install")))
-                    color: card.prize ? Theme.text : Theme.textMuted
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
-                    font.weight: Theme.wStrong
-                    elide: Text.ElideRight
-                }
-                HoverHandler { id: instHov; cursorShape: card.prize ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                TapHandler {
+                anchors.margins: Theme.s4
+                height: Theme.instBtnHSm
+                SetButton {
+                    anchors.left: parent.left
+                    small: true
+                    ghost: card.action === "remove"
+                    primary: card.action !== "remove" && !card.armed
+                    busy: win.busyId === card.app.id
+                    busyText: qsTr("Working…")
                     enabled: card.app && win.busyId === ""
-                    onTapped: win.requestAction(card.app, card.action)
+                    text: card.armed ? (card.action === "remove" ? qsTr("Confirm remove") : qsTr("Confirm"))
+                          : (card.action === "remove" ? qsTr("Remove") : qsTr("Install"))
+                    onClicked: win.requestAction(card.app, card.action)
                 }
             }
         }
@@ -714,56 +568,17 @@ AppWindow {
                 anchors.fill: parent
                 anchors.margins: Theme.s5
                 spacing: Theme.s2
-                Row {
-                    spacing: Theme.s3
-                    StatusPip {
-                        kind: "magma"
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                    Text {
-                        text: qsTr("STORE")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        font.weight: Theme.wStrong
-                        font.letterSpacing: Theme.trackMicro
-                    }
-                }
-                Text {
+                AppInst {
                     Layout.fillWidth: true
-                    text: qsTr("Apps")
-                    color: Theme.text
-                    font.family: Theme.fUiTitle
-                    font.pixelSize: Theme.tDisplay
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
+                    label: qsTr("Store")
+                    status: win.busyId.length ? qsTr("Working") : (win.shownUpdates.length > 0 ? qsTr("%1 pending").arg(win.shownUpdates.length) : qsTr("Ready"))
+                    level: win.busyId.length ? 1 : (win.shownUpdates.length > 0 ? 1 : 0)
+                    readouts: [{ label: qsTr("Updates"), value: String(win.shownUpdates.length), level: win.shownUpdates.length > 0 ? 1 : 0 }]
                 }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 40
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.62)
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair, 0.45)
-                    TextInput {
-                        id: qField
-                        anchors.fill: parent
-                        anchors.margins: 10
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        clip: true
-                        onTextChanged: win.query = text
-                    }
-                    Text {
-                        anchors.fill: qField
-                        visible: qField.text.length === 0 && !qField.activeFocus
-                        text: qsTr("Search")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        enabled: false
-                    }
+                SetField {
+                    id: qField
+                    placeholder: qsTr("Search")
+                    onEdited: function (t) { win.query = t; }
                 }
                 Flickable {
                     Layout.fillWidth: true
@@ -782,7 +597,7 @@ AppWindow {
                                 required property var modelData
                                 width: navCol.width
                                 nid: modelData.id
-                                label: modelData.label
+                                label2: modelData.label
                                 badge: modelData.id === "updates" && win.shownUpdates.length > 0
                                        ? String(win.shownUpdates.length) : ""
                             }
@@ -793,7 +608,7 @@ AppWindow {
                     Layout.fillWidth: true
                     visible: !win.hasAurHelper && win.includeAur
                     text: qsTr("AUR is hidden: install yay or paru to enable it.")
-                    color: Theme.textDim
+                    color: FaceKit.instDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
@@ -801,7 +616,7 @@ AppWindow {
                 Text {
                     Layout.fillWidth: true
                     text: win.status
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
@@ -813,7 +628,7 @@ AppWindow {
         Rectangle {
             Layout.preferredWidth: 1
             Layout.fillHeight: true
-            color: Theme.soften(win.iceHair, 0.45)
+            color: FaceKit.instLineSoft
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -871,7 +686,7 @@ AppWindow {
                                 visible: win.txNote.length > 0
                                 width: parent.width
                                 text: win.txNote
-                                color: Theme.textMuted
+                                color: FaceKit.instMuted
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 wrapMode: Text.WordWrap
@@ -881,7 +696,7 @@ AppWindow {
                                 Text {
                                     width: txCol.width
                                     text: model.line
-                                    color: Theme.textDim
+                                    color: FaceKit.instDim
                                     font.family: Theme.fNum
                                     font.pixelSize: Theme.tMicro
                                     elide: Text.ElideRight
@@ -894,7 +709,7 @@ AppWindow {
                         text: win.shownUpdates.length === 0
                               ? qsTr("No updates")
                               : (win.shownUpdates.length === 1 ? qsTr("1 update") : qsTr("%1 updates").arg(win.shownUpdates.length))
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         leftPadding: Theme.s6
@@ -904,12 +719,11 @@ AppWindow {
                         width: gridCol.width - Theme.s6 * 2
                         x: Theme.s6
                         height: 36
-                        Rectangle {
+                        SetEtch {
                             anchors.fill: parent
-                            radius: Theme.r1
-                            color: "transparent"
-                            border.width: 1
-                            border.color: Theme.soften(win.iceHair, 0.85)
+                            cut: Theme.instChamferSm
+                            edge: FaceKit.instLineSoft
+                            fill: "transparent"
                         }
                         Text {
                             anchors.centerIn: parent
@@ -992,7 +806,7 @@ AppWindow {
                                         Text {
                                             text: win.telemetryOf(modelData)
                                             visible: text.length > 0
-                                            color: Theme.textMuted
+                                            color: FaceKit.instMuted
                                             font.family: Theme.fNum
                                             font.pixelSize: Theme.tMicro
                                             font.features: ({ "tnum": 1 })
@@ -1003,7 +817,7 @@ AppWindow {
                                         Text {
                                             text: modelData.from && modelData.to
                                                   ? (modelData.from + " → " + modelData.to) : ""
-                                            color: Theme.textDim
+                                            color: FaceKit.instDim
                                             font.family: Theme.fNum
                                             font.pixelSize: Theme.tCaption
                                             font.features: ({ "tnum": 1 })
@@ -1018,7 +832,7 @@ AppWindow {
                     Text {
                         visible: win.page !== "updates" && win.shownApps.length === 0
                         text: win.query.trim().length ? qsTr("No matches") : qsTr("Nothing here yet.")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         leftPadding: Theme.s6

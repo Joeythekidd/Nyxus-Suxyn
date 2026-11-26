@@ -441,8 +441,8 @@ AppWindow {
     function startSearch() {
         if (win.inTrash) return;
         win.searchMode = true;
-        filterField.forceActiveFocus();
-        filterField.selectAll();
+        filterField.inputItem.forceActiveFocus();
+        filterField.inputItem.selectAll();
         if (filterField.text.trim().length >= 2) win.runSearch();
     }
     function runSearch() {
@@ -837,7 +837,7 @@ AppWindow {
         case Qt.Key_N: if (ctrl && shift) { win.askNew("mkdir"); return true; } break;
         case Qt.Key_F:
             if (ctrl && shift) { win.startSearch(); return true; }
-            if (ctrl) { filterField.forceActiveFocus(); return true; }
+            if (ctrl) { filterField.inputItem.forceActiveFocus(); return true; }
             break;
         case Qt.Key_R: if (ctrl) { win.refresh(); return true; } break;
         case Qt.Key_I: if (ctrl && win.selPaths.length === 1) { win.showProps(win.selPaths[0]); return true; } break;
@@ -1121,70 +1121,36 @@ AppWindow {
         command: ["true"]
     }
 
-    component ToolBtn: Item {
+    component ToolBtn: SetButton {
         id: tb
         property string mark: ""
         property string iconGlyph: ""
         property bool on: false
-        property bool enabled: true
         signal tapped()
-        implicitWidth: 40
-        implicitHeight: 36
-        width: 40; height: 36
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: tb.on ? Theme.elevated : "transparent"
-            border.width: 1
-            border.color: Theme.soften(win.iceHair, tb.on || tbHov.hovered ? 0.85 : 0.40)
-            opacity: tb.enabled ? 1 : 0.35
-        }
-        Text {
-            anchors.centerIn: parent
-            text: tb.iconGlyph.length ? tb.iconGlyph : tb.mark
-            color: Theme.text
-            font.family: tb.iconGlyph.length ? Theme.fIcon : Theme.fUi
-            font.pixelSize: tb.iconGlyph.length ? Theme.tBody : Theme.tHead
-        }
-        HoverHandler { id: tbHov; cursorShape: tb.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        TapHandler { enabled: tb.enabled; onTapped: tb.tapped() }
+        small: true
+        ghost: !tb.on
+        icon: ({ "\u2039": "prev", "\u203a": "next", "\u2303": "up", "+": "plus", "\u22ef": "more",
+                 "\uf002": "search", "\uf03a": "list", "\uf00a": "grid" })[tb.iconGlyph.length ? tb.iconGlyph : tb.mark] || "more"
+        onClicked: tb.tapped()
     }
 
     // The pick-mode pills, reused for every new button so nothing new is drawn.
-    component PillBtn: Rectangle {
+    component PillBtn: SetButton {
         id: pb
         property string label: ""
-        property bool primary: false
-        property bool danger: false
         property bool active: true
         signal tapped()
-        implicitHeight: 36
-        implicitWidth: Math.max(92, pbText.implicitWidth + 32)
-        radius: Theme.r1
-        color: pb.danger ? Theme.soften(Theme.danger, 0.80)
-                         : (pb.primary ? win.ice : Theme.elevated)
-        opacity: pb.active ? 1 : 0.4
-        border.width: pb.primary || pb.danger ? 0 : 1
-        border.color: Theme.soften(win.iceHair, pbHov.hovered ? 1.0 : 0.85)
-        Text {
-            id: pbText
-            anchors.centerIn: parent
-            text: pb.label
-            color: pb.primary || pb.danger ? Theme.void_ : Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tBody
-            font.weight: pb.primary || pb.danger ? Theme.wStrong : Font.Normal
-        }
-        HoverHandler { id: pbHov; cursorShape: pb.active ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        TapHandler { enabled: pb.active; onTapped: pb.tapped() }
+        text: pb.label
+        enabled: pb.active
+        onClicked: pb.tapped()
     }
 
     component SideHead: Text {
-        color: Theme.textDim
-        font.family: Theme.fUi
-        font.pixelSize: Theme.tCaption
-        font.weight: Theme.wStrong
-        font.letterSpacing: Theme.trackMicro
+        color: FaceKit.instDim
+        font.family: FaceKit.fNum
+        font.pixelSize: Theme.instTLabel
+        font.weight: Font.DemiBold
+        font.letterSpacing: 0.16 * Theme.instTLabel
     }
 
     component SideRow: Item {
@@ -1194,14 +1160,13 @@ AppWindow {
         property string glyph: ""
         property bool ejectable: false
         readonly property bool current: sr.path === win.currentPath
-        height: 34
-        Rectangle {
-            visible: sr.current || sideDrop.containsDrag
+        height: 40
+        SetEtch {
+            visible: sr.current || sideDrop.containsDrag || srHov.hovered
             anchors.fill: parent
-            radius: Theme.r1
-            color: Theme.elevated
-            border.width: 1
-            border.color: Theme.soften(win.iceHair, 0.85)
+            cut: Theme.instChamferSm
+            edge: sr.current || sideDrop.containsDrag ? FaceKit.instLine : FaceKit.instLineSoft
+            fill: sr.current || sideDrop.containsDrag ? FaceKit.instWashHot : FaceKit.instWash
         }
         Text {
             id: srGlyph
@@ -1210,7 +1175,7 @@ AppWindow {
             anchors.left: parent.left
             anchors.leftMargin: Theme.s4
             text: sr.glyph
-            color: win.ice
+            color: sr.current ? FaceKit.instLit : FaceKit.instMuted
             font.family: Theme.fIcon
             font.pixelSize: Theme.tCaption
         }
@@ -1221,13 +1186,13 @@ AppWindow {
             anchors.right: parent.right
             anchors.rightMargin: sr.ejectable ? 30 : 0
             text: sr.label
-            color: sr.current ? Theme.text : Theme.textMuted
+            color: sr.current ? FaceKit.text : FaceKit.instMuted
             font.family: Theme.fUi
-            font.pixelSize: Theme.tHead
-            font.weight: sr.current ? Theme.wStrong : Font.Normal
+            font.pixelSize: Theme.instTBody
+            font.weight: sr.current ? Font.DemiBold : Font.Normal
             elide: Text.ElideRight
         }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        HoverHandler { id: srHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: win.go(sr.path) }
         DropArea {
             id: sideDrop
@@ -1263,7 +1228,7 @@ AppWindow {
             Text {
                 anchors.centerIn: parent
                 text: ""
-                color: ejHov.hovered ? Theme.text : Theme.textMuted
+                color: ejHov.hovered ? Theme.text : FaceKit.instMuted
                 font.family: Theme.fIcon
                 font.pixelSize: Theme.tCaption
             }
@@ -1304,7 +1269,7 @@ AppWindow {
                 spacing: 2
                 Text {
                     text: qsTr("PLACES")
-                    color: Theme.textDim
+                    color: FaceKit.instDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     font.weight: Theme.wStrong
@@ -1366,7 +1331,7 @@ AppWindow {
                         Text {
                             topPadding: Theme.s5
                             text: qsTr("NETWORK")
-                            color: Theme.textDim
+                            color: FaceKit.instDim
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: Theme.wStrong
@@ -1374,7 +1339,7 @@ AppWindow {
                         }
                         Text {
                             text: qsTr("Network")
-                            color: Theme.textMuted
+                            color: FaceKit.instMuted
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tHead
                             leftPadding: Theme.s4
@@ -1388,13 +1353,27 @@ AppWindow {
         Rectangle {
             Layout.preferredWidth: 1
             Layout.fillHeight: true
-            color: Theme.soften(win.iceHair, 0.45)
+            color: FaceKit.instLineSoft
         }
 
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.leftMargin: Theme.s4
             spacing: Theme.s3
+
+            AppInst {
+                Layout.fillWidth: true
+                label: qsTr("Location")
+                status: win.listing || win.searching ? qsTr("Working") : (win.inTrash ? qsTr("Trash") : (win.searchMode ? qsTr("Search") : qsTr("Local")))
+                level: win.listing || win.searching ? 1 : 0
+                live: win.freeText
+                readonly property int nSel: win.selPaths.length
+                readouts: [{ label: qsTr("Folders"), value: String(win.folderCount) },
+                           { label: qsTr("Files"), value: String(win.fileCount) },
+                           { label: qsTr("Selected"), value: String(nSel) },
+                           { label: qsTr("Hidden"), value: String(win.hiddenCount), level: -1 }]
+            }
 
             RowLayout {
                 Layout.fillWidth: true
@@ -1407,12 +1386,11 @@ AppWindow {
                 Item {
                     Layout.preferredWidth: win.pathEdit ? 380 : 140
                     Layout.preferredHeight: 36
-                    Rectangle {
+                    SetEtch {
                         anchors.fill: parent
-                        radius: Theme.r1
-                        color: win.pathEdit ? Theme.soften(Theme.void_, 0.62) : Theme.elevated
-                        border.width: 1
-                        border.color: Theme.soften(win.iceHair, win.pathEdit || crumbHov.hovered ? 1.0 : 0.85)
+                        cut: Theme.instChamferSm
+                        fill: win.pathEdit ? FaceKit.a(Theme.void_, 0.5) : FaceKit.instWash
+                        edge: win.pathEdit || crumbHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
                     }
                     Text {
                         visible: !win.pathEdit
@@ -1445,48 +1423,22 @@ AppWindow {
                         Keys.onEscapePressed: win.endPathEdit()
                     }
                 }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 36
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.62)
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair, 0.45)
-                    TextInput {
-                        id: filterField
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.s5
-                        anchors.rightMargin: Theme.s5
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        clip: true
-                        onTextChanged: {
-                            win.filter = text;
-                            if (win.searchMode) searchDebounce.restart();
-                        }
-                        Keys.onEscapePressed: {
-                            if (win.searchMode) { win.exitSearch(); return; }
-                            filterField.text = "";
-                            body.forceActiveFocus();
-                        }
-                        Keys.onDownPressed: body.forceActiveFocus()
-                        Keys.onReturnPressed: {
-                            if (win.searchMode) { searchDebounce.stop(); win.runSearch(); }
-                            body.forceActiveFocus();
-                        }
+                SetField {
+                    id: filterField
+                    placeholder: win.searchMode ? qsTr("Search in %1 (all folders below)").arg(win.crumb) : qsTr("Filter")
+                    onEdited: function (t) {
+                        win.filter = t;
+                        if (win.searchMode) searchDebounce.restart();
                     }
-                    Text {
-                        anchors.fill: filterField
-                        verticalAlignment: Text.AlignVCenter
-                        visible: filterField.text.length === 0 && !filterField.activeFocus
-                        text: win.searchMode ? qsTr("Search in %1 (all folders below)").arg(win.crumb)
-                                             : qsTr("Filter")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        enabled: false
+                    inputItem.Keys.onEscapePressed: {
+                        if (win.searchMode) { win.exitSearch(); return; }
+                        filterField.text = "";
+                        body.forceActiveFocus();
+                    }
+                    inputItem.Keys.onDownPressed: body.forceActiveFocus()
+                    inputItem.Keys.onReturnPressed: {
+                        if (win.searchMode) { searchDebounce.stop(); win.runSearch(); }
+                        body.forceActiveFocus();
                     }
                 }
                 ToolBtn {
@@ -1569,29 +1521,28 @@ AppWindow {
                                                                             : win.isSel(modelData.path)
                                 readonly property string thumbSrc: win.thumbs[modelData.path] || modelData.thumb || ""
                                 opacity: win.isCut(modelData.path) ? 0.5 : 1
-                                Rectangle {
+                                SetEtch {
                                     anchors.fill: parent
-                                    radius: Theme.r1
-                                    color: rowItem.chosen || rowDrop.containsDrag
-                                           ? Theme.soften(win.ice, 0.22)
-                                           : (rowHov.hovered ? Theme.elevated : "transparent")
-                                    border.width: 1
-                                    border.color: Theme.soften(win.iceHair,
-                                        rowItem.chosen || rowDrop.containsDrag ? 1.0
-                                        : (rowHov.hovered ? 0.55 : 0.22))
+                                    cut: Theme.instChamferSm
+                                    fill: rowItem.chosen || rowDrop.containsDrag ? FaceKit.instWashHot
+                                          : (rowHov.hovered ? FaceKit.instWash : "transparent")
+                                    edge: rowItem.chosen || rowDrop.containsDrag ? FaceKit.instLine
+                                          : (rowHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft)
                                 }
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: Theme.s4
                                     anchors.rightMargin: Theme.s5
                                     spacing: Theme.s4
-                                    Rectangle {
-                                        Layout.preferredWidth: 28
-                                        Layout.preferredHeight: 28
-                                        radius: rowItem.thumbSrc.length ? 6 : 14
-                                        color: Theme.elevated
-                                        border.width: 1
-                                        border.color: Theme.soften(win.ice, 0.70)
+                                    Item {
+                                        Layout.preferredWidth: 32
+                                        Layout.preferredHeight: 32
+                                        SetEtch {
+                                            anchors.fill: parent
+                                            cut: Theme.instChamferSm
+                                            edge: rowItem.chosen ? FaceKit.instLine : FaceKit.instLineSoft
+                                            fill: FaceKit.instWash
+                                        }
                                         Text {
                                             anchors.centerIn: parent
                                             visible: !thumbImg.visible
@@ -1616,7 +1567,7 @@ AppWindow {
                                     Text {
                                         Layout.fillWidth: true
                                         text: rowItem.modelData.name
-                                        color: rowItem.modelData.hidden ? Theme.textMuted : Theme.text
+                                        color: rowItem.modelData.hidden ? FaceKit.instMuted : Theme.text
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tBody
                                         elide: Text.ElideRight
@@ -1626,14 +1577,14 @@ AppWindow {
                                                  && (rowItem.modelData.orig || rowItem.modelData.where || "").length > 0
                                         Layout.maximumWidth: 260
                                         text: win.searchMode ? (rowItem.modelData.where || "") : (rowItem.modelData.orig || "")
-                                        color: Theme.textDim
+                                        color: FaceKit.instDim
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tCaption
                                         elide: Text.ElideMiddle
                                     }
                                     Text {
                                         text: rowItem.modelData.sizeText
-                                        color: Theme.textDim
+                                        color: FaceKit.instDim
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.tCaption
                                         font.features: ({ "tnum": 1 })
@@ -1642,7 +1593,7 @@ AppWindow {
                                         Layout.preferredWidth: 140
                                         horizontalAlignment: Text.AlignRight
                                         text: rowItem.modelData.mtimeText
-                                        color: Theme.textDim
+                                        color: FaceKit.instDim
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.tCaption
                                         font.features: ({ "tnum": 1 })
@@ -1832,7 +1783,7 @@ AppWindow {
                             Text {
                                 width: parent.width
                                 text: cell.modelData.name
-                                color: cell.modelData.hidden ? Theme.textMuted : Theme.text
+                                color: cell.modelData.hidden ? FaceKit.instMuted : Theme.text
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 horizontalAlignment: Text.AlignHCenter
@@ -1915,16 +1866,15 @@ AppWindow {
                         }
                     }
                 }
-                Text {
-                    anchors.centerIn: parent
+                SetEmpty {
+                    anchors.fill: parent
                     visible: !win.listing && win.shown.length === 0
                              && (!win.searchMode || win.searching || win.searchNote.length > 0)
-                    text: win.searchMode ? (win.searching ? qsTr("Searching…") : qsTr("No results"))
+                    icon: win.searchMode ? "search" : (win.inTrash ? "trash" : "folder")
+                    title: win.searchMode ? (win.searching ? qsTr("Searching…") : qsTr("No results"))
                         : win.filter.length ? qsTr("Nothing matches")
                                             : (win.inTrash ? qsTr("The Trash is empty") : qsTr("This folder is empty"))
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
+                    text: win.filter.length && !win.searchMode ? qsTr("Clear the filter to see everything here.") : ""
                 }
             }
 
@@ -1970,7 +1920,7 @@ AppWindow {
                             s += "  ·  " + win.notice;
                         return s;
                     }
-                    color: Theme.textDim
+                    color: FaceKit.instDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
@@ -1998,7 +1948,7 @@ AppWindow {
                     text: win.picked.length
                           ? qsTr("%1 selected — Attach sends them to the app that asked.").arg(win.picked.length)
                           : qsTr("Click files to select, then Attach. Folders still open as usual.")
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
@@ -2054,10 +2004,14 @@ AppWindow {
             anchors.centerIn: parent
             width: Math.min(parent.width - 40, 820)
             height: Math.min(parent.height - 40, 620)
-            radius: Theme.r2
-            color: Theme.elevated
-            border.width: 1
-            border.color: Theme.soften(win.iceHair, 0.85)
+            radius: 0
+            color: "transparent"
+            SetEtch {
+                anchors.fill: parent
+                cut: Theme.instChamfer
+                fill: Theme.elevated
+                edge: FaceKit.instLine
+            }
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }   // eat clicks
 
             readonly property string kind: win.previewData.kind || ""
@@ -2080,7 +2034,7 @@ AppWindow {
                     Text {
                         visible: !!win.previewData.name
                         text: (win.previewData.sizeText || "") + "  ·  " + (win.previewData.mtimeText || "")
-                        color: Theme.textDim
+                        color: FaceKit.instDim
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tCaption
                     }
@@ -2136,7 +2090,7 @@ AppWindow {
                         wrapMode: Text.WordWrap
                         text: !win.previewData.kind ? qsTr("Loading…")
                               : (win.previewData.note || qsTr("No preview for this kind of file"))
-                        color: Theme.textMuted
+                        color: FaceKit.instMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                     }
@@ -2146,7 +2100,7 @@ AppWindow {
                     text: (win.previewData.note && (pcard.kind === "text" || pcard.kind === "pdf")
                            ? win.previewData.note + "  ·  " : "")
                           + qsTr("Space or Esc to close  ·  arrow keys for the next file")
-                    color: Theme.textDim
+                    color: FaceKit.instDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
@@ -2183,10 +2137,14 @@ AppWindow {
             anchors.centerIn: parent
             width: Math.min(parent.width - 40, win.sheet === "props" ? 520 : 440)
             height: sheetCol.implicitHeight + 2 * Theme.s7
-            radius: Theme.r2
-            color: Theme.elevated
-            border.width: 1
-            border.color: Theme.soften(win.iceHair, 0.85)
+            radius: 0
+            color: "transparent"
+            SetEtch {
+                anchors.fill: parent
+                cut: Theme.instChamfer
+                fill: Theme.elevated
+                edge: FaceKit.instLine
+            }
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }   // eat clicks
 
             ColumnLayout {
@@ -2244,7 +2202,7 @@ AppWindow {
                                  : (n > 1 ? qsTr("All %1 items in the Trash").arg(n) : qsTr("Everything in the Trash"));
                         return what + qsTr(" will be deleted for good. This cannot be undone.");
                     }
-                    color: Theme.textMuted
+                    color: FaceKit.instMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                 }
@@ -2276,7 +2234,7 @@ AppWindow {
                             Text {
                                 width: 96
                                 text: parent.modelData[0]
-                                color: Theme.textDim
+                                color: FaceKit.instDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 font.weight: Theme.wStrong
@@ -2306,7 +2264,7 @@ AppWindow {
                         visible: !!win.sheetData.loading || (win.sheetData.apps || []).length === 0
                         text: win.sheetData.loading ? qsTr("Looking for apps…")
                                                     : qsTr("No app is registered for %1").arg(win.sheetData.mime || qsTr("this file"))
-                        color: Theme.textMuted
+                        color: FaceKit.instMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                     }
@@ -2317,12 +2275,11 @@ AppWindow {
                             required property var modelData
                             width: sheetCol.width
                             height: 40
-                            Rectangle {
+                            SetEtch {
                                 anchors.fill: parent
-                                radius: Theme.r1
-                                color: appHov.hovered ? Theme.soften(win.ice, 0.22) : "transparent"
-                                border.width: 1
-                                border.color: Theme.soften(win.iceHair, appHov.hovered ? 1.0 : 0.22)
+                                cut: Theme.instChamferSm
+                                edge: FaceKit.instLineSoft
+                                fill: FaceKit.a(Theme.void_, 0.34)
                             }
                             Image {
                                 id: appIcon

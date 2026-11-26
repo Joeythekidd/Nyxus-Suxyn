@@ -321,102 +321,51 @@ AppWindow {
         }
     }
 
-    component Ghost: Item {
+    component Ghost: SetButton {
         id: g
         property string mark: ""
         property bool on: false
-        property bool danger: false
         signal tapped()
-        implicitWidth: Math.max(36, lab.implicitWidth + 18)
-        implicitHeight: 32
-        width: implicitWidth; height: 32
-        scale: gtap.pressed ? 0.985 : (gh.hovered ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: g.on ? Theme.elevated : "transparent"
-            border.width: 1
-            border.color: Theme.soften(g.danger ? win.magma : win.iceHair,
-                                       g.on || gh.hovered ? 0.85 : 0.45)
-        }
-        Text {
-            id: lab
-            anchors.centerIn: parent
-            text: g.mark
-            color: g.danger ? (gh.hovered ? Theme.paintLayers.magma[0] : win.magma) : Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tBody
-            font.weight: Theme.wStrong
-        }
-        HoverHandler { id: gh; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: gtap; onTapped: g.tapped() }
+        text: g.mark
+        small: true
+        ghost: !g.on
+        onClicked: g.tapped()
     }
 
     ColumnLayout {
         anchors.fill: parent
         spacing: Theme.s3
 
-        Row {
-            spacing: Theme.s3
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 7; height: 7; radius: 3.5
-                color: win.magma
-            }
-            Text {
-                text: qsTr("VIEWER")
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                font.weight: Theme.wStrong
-                font.letterSpacing: Theme.trackMicro
-            }
-        }
-        Text {
-            text: qsTr("Gallery")
-            color: Theme.text
-            font.family: Theme.fUiTitle
-            font.pixelSize: Theme.tDisplay
-            font.weight: Font.DemiBold
+        AppInst {
+            Layout.fillWidth: true
+            label: qsTr("Image")
+            status: win.playing ? qsTr("Slideshow") : (win.current.length ? qsTr("Open") : qsTr("Empty"))
+            level: win.current.length ? 0 : -1
+            live: win.current.length ? ((win.index + 1) + " / " + win.files.length) : ""
+            headline: win.currentName
+            readouts: [{ label: qsTr("Size"), value: win.imgW && win.imgH ? (win.imgW + "×" + win.imgH) : "—" },
+                       { label: qsTr("Zoom"), value: win.current.length ? String(Math.round(win.curScale * 100)) : "—", unit: win.current.length ? "%" : "" },
+                       { label: qsTr("File"), value: win.bytes ? String(Math.round(win.bytes / 1024)) : "—", unit: win.bytes ? "KiB" : "" },
+                       { label: qsTr("Taken"), value: String(win.exif.DateTimeOriginal || win.exif.DateTime || "—").substring(0, 10) }]
         }
 
-        RowLayout {
+        Flow {
             Layout.fillWidth: true
             spacing: Theme.s2
-            Text {
-                Layout.fillWidth: true
-                text: win.currentName.length ? win.currentName : qsTr("No picture")
-                color: Theme.text
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tBody
-                font.weight: Theme.wStrong
-                elide: Text.ElideMiddle
-            }
-            Ghost { mark: "◀"; onTapped: win.step(-1) }
-            Ghost { mark: "▶"; onTapped: win.step(1) }
-            Ghost { mark: "−"; onTapped: win.zoomStep(-1) }
+            Ghost { icon: "prev"; onTapped: win.step(-1) }
+            Ghost { icon: "next"; onTapped: win.step(1) }
+            Ghost { icon: "minus"; onTapped: win.zoomStep(-1) }
             Ghost { mark: qsTr("Fit"); on: win.zoom === "fit"; onTapped: { win.zoom = "fit"; picFlick.contentX = 0; picFlick.contentY = 0; } }
             Ghost { mark: qsTr("1:1"); on: win.zoom === "actual"; onTapped: win.zoomTo(1, picFlick.width / 2, picFlick.height / 2) }
-            Text {
-                visible: win.current.length > 0
-                text: Math.round(win.curScale * 100) + "%"
-                color: Theme.textDim
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tCaption
-                font.features: ({ "tnum": 1 })
-            }
-            Ghost { mark: "+"; onTapped: win.zoomStep(1) }
-            Ghost { mark: "⟳"; onTapped: { win.rot = (win.rot + 90) % 360; win.persist(); } }
-            Ghost { mark: qsTr("Slideshow"); on: win.playing; onTapped: win.playing = !win.playing }
+            Ghost { icon: "plus"; onTapped: win.zoomStep(1) }
+            Ghost { icon: "refresh"; mark: qsTr("Rotate"); onTapped: { win.rot = (win.rot + 90) % 360; win.persist(); } }
+            Ghost { icon: "play"; mark: qsTr("Slideshow"); on: win.playing; onTapped: win.playing = !win.playing }
             Ghost { mark: win.interval + "s"; onTapped: win.cycleRate() }
             Ghost { mark: qsTr("Info"); on: win.infoOn; onTapped: { win.infoOn = !win.infoOn; win.persist(); } }
             Ghost { mark: qsTr("Strip"); on: win.stripOn; onTapped: { win.stripOn = !win.stripOn; win.persist(); } }
-            Ghost { mark: qsTr("Open"); onTapped: win.pick() }
-            Ghost { mark: qsTr("Wallpaper"); onTapped: win.wallCurrent() }
-            Ghost { mark: qsTr("Trash"); danger: true; onTapped: win.trashCurrent() }
+            Ghost { icon: "folder"; mark: qsTr("Open"); onTapped: win.pick() }
+            Ghost { icon: "img"; mark: qsTr("Wallpaper"); onTapped: win.wallCurrent() }
+            Ghost { icon: "trash"; mark: qsTr("Trash"); danger: true; onTapped: win.trashCurrent() }
         }
 
         RowLayout {
@@ -428,12 +377,10 @@ AppWindow {
                 id: stage
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Rectangle {
+                SetEtch {
                     anchors.fill: parent
-                    radius: Theme.r2
-                    color: Theme.soften(Theme.void_, 0.72)
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair, 0.30)
+                    cut: Theme.instChamfer
+                    fill: FaceKit.a(Theme.void_, 0.55)
                 }
                 Flickable {
                     id: picFlick
@@ -480,60 +427,14 @@ AppWindow {
                                             eventPoint.position, win.currentName);
                     }
                 }
-                Column {
+                SetEmpty {
                     visible: win.current.length === 0
                     anchors.centerIn: parent
-                    spacing: Theme.s5
                     width: Math.min(420, parent.width - 48)
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: qsTr("GALLERY")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        font.weight: Theme.wStrong
-                        font.letterSpacing: Theme.trackMicro
-                    }
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: qsTr("Open a picture")
-                        color: Theme.text
-                        font.family: Theme.fUiTitle
-                        font.pixelSize: Theme.tTitle
-                        font.weight: Font.DemiBold
-                    }
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.WordWrap
-                        text: qsTr("The photograph fills the well. The folder rides an ice filmstrip. Arrows, slideshow, EXIF. Trash never unlinks.")
-                        color: Theme.textMuted
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                    }
-                    Item {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: 120; height: 36
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Theme.r1
-                            color: "transparent"
-                            border.width: 1
-                            border.color: Theme.soften(win.iceHair, 0.85)
-                        }
-                        Text {
-                            anchors.centerIn: parent
-                            text: qsTr("Open")
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tBody
-                            font.weight: Theme.wStrong
-                        }
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: win.pick() }
-                    }
+                    icon: "img"
+                    title: qsTr("Open a picture")
+                    text: qsTr("The photograph fills the well. The folder rides the filmstrip. Arrows, slideshow, EXIF. Trash never unlinks.")
+                    SetButton { text: qsTr("Open"); primary: true; icon: "folder"; onClicked: win.pick() }
                 }
             }
 
@@ -633,12 +534,11 @@ AppWindow {
                         required property int index
                         width: 64; height: 70
                         readonly property bool current: index === win.index
-                        Rectangle {
+                        SetEtch {
                             anchors.fill: parent
-                            radius: Theme.r1
-                            color: Theme.elevated
-                            border.width: 1
-                            border.color: Theme.soften(win.iceHair, current ? 0.95 : 0.40)
+                            cut: Theme.instChamferSm
+                            fill: FaceKit.a(Theme.void_, 0.4)
+                            edge: stripItem.current ? FaceKit.instLit : FaceKit.instLineSoft
                         }
                         Image {
                             anchors.fill: parent
@@ -670,9 +570,9 @@ AppWindow {
         Text {
             Layout.fillWidth: true
             text: win.status
-            color: Theme.textDim
+            color: FaceKit.instDim
             font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
+            font.pixelSize: Theme.instTCap
             elide: Text.ElideMiddle
         }
     }
