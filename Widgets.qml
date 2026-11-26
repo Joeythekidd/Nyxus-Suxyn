@@ -142,8 +142,8 @@ Scope {
     // The LEFT column (Clock → SYSTEM) moves `Prefs.widgetThemeShift` left
     // as one group whenever either of its cards wears a themed face, so the
     // 12 px gutter between the columns survives the wider themed cards.
-    readonly property bool leftThemed: (wClock.visible && wClock.themed)
-                                       || (wVitals.visible && wVitals.themed)
+    readonly property bool leftThemed: (wClock.shown && wClock.themed)
+                                       || (wVitals.shown && wVitals.themed)
 
     // ── COLLISION-SAFE PLACEMENT (redesign-build-1125) ──────────────────
     // Free (user-placed) chips keep their saved x/y, which go stale when the
@@ -163,7 +163,7 @@ Scope {
         var items = [], scr = null
         for (var i = 0; i < allChips.length; i++) {
             var c = allChips[i]
-            if (!c.visible || !c.screen) continue
+            if (!c.shown || !c.screen) continue
             scr = c.screen
             items.push({ slug: c.slug, x: c.baseX, y: c.baseY, w: c.chipW, h: c.paintedH })
         }
@@ -175,10 +175,12 @@ Scope {
     readonly property bool sizesSettled: {
         for (var i = 0; i < allChips.length; i++) {
             var c = allChips[i]
-            if (c.visible && c.themed && c.faceH <= 0) return false
+            if (c.shown && c.themed && c.faceH <= 0) return false
         }
         return true
     }
+    property bool bootDone: false
+    Timer { interval: 4000; running: true; onTriggered: root.bootDone = true }
     onResolvedChanged: persistTimer.restart()
     Timer {
         id: persistTimer
@@ -188,6 +190,9 @@ Scope {
             var keys = {}, n = 0
             for (var i = 0; i < root.allChips.length; i++) {
                 var c = root.allChips[i], r = root.resolved[c.slug]
+                console.log("widgets: place " + c.slug + " shown=" + c.shown + " free=" + c.free + " base=" + c.baseX + "," + c.baseY
+                            + " slot=" + (r ? r.x + "," + r.y : "-") + " placed=" + c.placedX + "," + c.placedY
+                            + " size=" + c.chipW + "x" + c.paintedH)
                 if (!c.free || !r || !r.moved) continue   // auto-column chips are never persisted
                 keys["widget_" + c.slug + "_x"] = r.x + c.growX
                 keys["widget_" + c.slug + "_y"] = r.y
@@ -255,8 +260,47 @@ Scope {
         // set needs a half-step between them.
         property bool quiet: false
 
-        visible: Prefs.widgetsEnabled && Prefs.widgetOn(slug) && !Prefs.arcadeMode
+        // `shown` is the LOGICAL visibility (layout reads this); `visible` is
+        // that minus the one-tick re-map, which must never reach the layout.
+        property bool shown: Prefs.widgetsEnabled && Prefs.widgetOn(slug) && !Prefs.arcadeMode
+        visible: chip.shown && !chip.remapping
         screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+
+        // ── RE-MAP ON RELAYOUT (redesign-build-1125, live finding) ───────
+        // A layer surface's position is its layer-shell MARGIN, and on the
+        // owner's live Hyprland a margin change after the surface is mapped
+        // did NOT move it: the resolver correctly moved SYSTEM/STICKY (it
+        // persisted y 456 -> 504) while the sticky surface stayed at 456 and
+        // still overlapped the weather card. Surfaces created with the right
+        // margin are always right, so when the resolver moves a chip AFTER it
+        // is on screen (a card grew once its data arrived) the window is
+        // unmapped for one short tick and mapped again with the new margin.
+        // Drag is unaffected (the resolver slot does not change during one).
+        property bool remapping: false
+        property string mappedKey: ""
+        readonly property string effKey: (chip.slot ? chip.slot.x : chip.baseX) + "," + (chip.slot ? chip.slot.y : chip.baseY)
+        // Boot churn (settings file loading, faces sizing) is absorbed
+        // silently; after that a moved chip is re-mapped once its position
+        // has been stable for 600 ms.
+        onEffKeyChanged: {
+            if (chip.dragging || chip.remapping) return
+            if (!chip.shown || !root.bootDone) { chip.mappedKey = chip.shown ? chip.effKey : ""; return }
+            remapTimer.restart()
+        }
+        onShownChanged: if (chip.shown) chip.mappedKey = chip.effKey
+        Component.onCompleted: if (chip.shown) chip.mappedKey = chip.effKey
+        Timer {
+            id: remapTimer
+            interval: 600
+            onTriggered: {
+                if (chip.remapping) { chip.mappedKey = chip.effKey; chip.remapping = false; remapTimer.interval = 600; return }
+                if (!chip.shown || chip.dragging || chip.effKey === chip.mappedKey) return
+                console.log("widgets: re-map " + chip.slug + " " + chip.mappedKey + " -> " + chip.effKey)
+                chip.remapping = true
+                remapTimer.interval = 150
+                remapTimer.restart()
+            }
+        }
         anchors { top: true; left: true }
 
         // ── THE BLOOM PAD · why this window is bigger than its card ──────
@@ -450,7 +494,7 @@ Scope {
         // pushed the note down past where SYSTEM would have been.
         readonly property int stackedY: {
             var prev = chip.stackAfter
-            while (prev && !prev.visible)
+            while (prev && !prev.shown)
                 prev = prev.stackAfter
             if (prev)
                 return prev.stackedY + prev.paintedH + chip.stackGutter
@@ -462,7 +506,7 @@ Scope {
             if (!chip.screen)
                 return 0
             var tail = chip.columnTail ? chip.columnTail : chip
-            while (tail && !tail.visible)
+            while (tail && !tail.shown)
                 tail = tail.stackAfter
             if (!tail)
                 return 0
@@ -2260,8 +2304,8 @@ Scope {
         readonly property string artSource: art._artPath.length > 0
                                             ? (art._artOk ? art._artUrl : "")
                                             : art._artUrl
-        visible: Prefs.widgetsEnabled && Prefs.widgetOn(slug) && !Prefs.arcadeMode
-                 && MediaSource.present && !Prefs.mediaBarPop
+        shown: Prefs.widgetsEnabled && Prefs.widgetOn(slug) && !Prefs.arcadeMode
+               && MediaSource.present && !Prefs.mediaBarPop
 
         // MPRIS `position` does not free-run — something has to ask. Same
         // half-second tick MediaCrest uses, and only while this chip is
