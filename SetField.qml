@@ -69,6 +69,7 @@ Item {
     HoverHandler { id: hh; cursorShape: Qt.IBeamCursor }
 
     TextInput {
+        renderType: Theme.textCrisp
         id: input
         anchors.fill: parent
         anchors.leftMargin: Theme.s5
@@ -86,6 +87,7 @@ Item {
         onAccepted: field.accepted()
 
         Text {
+            renderType: Theme.textCrisp
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
             visible: input.text === "" && !input.activeFocus

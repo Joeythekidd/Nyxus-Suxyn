@@ -23,6 +23,7 @@ Item {
         border.color: Theme.soften(Theme.lookSeam, 0.8)
         visible: pic.status !== Image.Ready
         Text {
+            renderType: Theme.textCrisp
             anchors.centerIn: parent
             text: av.initials
             font.family: Theme.fTech

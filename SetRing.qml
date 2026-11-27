@@ -78,7 +78,7 @@ Item {
             weight: Font.Bold
             color: rg.hot ? FaceKit.instWarn : FaceKit.text
         }
-        Text {                                  // words ("Off", "Glacier") are not numerals
+        Text { renderType: Theme.textCrisp;                                  // words ("Off", "Glacier") are not numerals
             anchors.horizontalCenter: parent.horizontalCenter
             visible: rg.value !== "" && !/^[0-9.,:\-+−]+$/.test(rg.value)
             text: rg.value
@@ -88,6 +88,7 @@ Item {
             color: rg.hot ? FaceKit.instWarn : FaceKit.text
         }
         Text {
+            renderType: Theme.textCrisp
             anchors.horizontalCenter: parent.horizontalCenter
             visible: rg.unit !== "" && rg.size >= 56
             text: rg.unit.toUpperCase()

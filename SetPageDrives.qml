@@ -406,6 +406,7 @@ SetPage {
                     spacing: Theme.s4
 
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: page.plan === null ? qsTr("Checking %1…").arg(diskCard.d.name)
                               : page.plan.eligible ? qsTr("Format %1 — this erases everything on it").arg(diskCard.d.name)
@@ -421,6 +422,7 @@ SetPage {
                     Repeater {
                         model: page.plan !== null && !page.plan.eligible ? page.plan.reasons : []
                         delegate: Text {
+                            renderType: Theme.textCrisp
                             required property var modelData
                             Layout.fillWidth: true
                             text: "• " + modelData
@@ -433,6 +435,7 @@ SetPage {
 
                     // exactly what goes
                     Text {
+                        renderType: Theme.textCrisp
                         visible: page.plan !== null && page.plan.eligible
                         Layout.fillWidth: true
                         text: page.plan === null ? ""
@@ -446,6 +449,7 @@ SetPage {
                     Repeater {
                         model: page.plan !== null && page.plan.eligible ? page.plan.erase : []
                         delegate: Text {
+                            renderType: Theme.textCrisp
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.leftMargin: Theme.s4
@@ -457,6 +461,7 @@ SetPage {
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: page.plan !== null && page.plan.eligible && page.plan.erase.length === 0
                         Layout.leftMargin: Theme.s4
                         text: qsTr("• no partitions — the drive looks empty")
@@ -474,6 +479,7 @@ SetPage {
                         rowSpacing: Theme.s4
 
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("Format as")
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -492,6 +498,7 @@ SetPage {
                         }
 
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("New name")
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -509,6 +516,7 @@ SetPage {
                                 onEdited: function (t) { page.fmtLabel = t; }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 visible: page.labelProblem !== ""
                                 text: page.labelProblem
                                 color: Theme.warn
@@ -518,6 +526,7 @@ SetPage {
                         }
 
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("Type %1").arg(page.plan !== null ? page.plan.confirmWord : "")
                             color: Theme.paintLayers.magma[0]
                             font.family: Theme.fUi
@@ -560,6 +569,7 @@ SetPage {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         visible: page.fmtResult !== ""
                         Layout.fillWidth: true
                         text: page.fmtResult

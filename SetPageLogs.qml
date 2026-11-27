@@ -427,6 +427,7 @@ SetPage {
                 model: page.shown
 
                 delegate: Text {
+                    renderType: Theme.textCrisp
                     id: line
                     required property var modelData
                     Layout.fillWidth: true

@@ -1115,6 +1115,7 @@ PanelWindow {
                         anchors.top: parent.top
                         spacing: 0
                         Text {
+                            renderType: Theme.textCrisp
                             text: userProc.name.length > 0 ? userProc.name : "…"
                             color: Theme.text
                             font.family: Theme.fUi
@@ -1124,6 +1125,7 @@ PanelWindow {
                             Layout.fillWidth: true
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: userProc.host
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -1145,6 +1147,7 @@ PanelWindow {
                     Layout.preferredWidth: 28
                     Layout.preferredHeight: 28
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         text: ""
                         color: powHov.hovered ? root.magmaInteractive : Theme.textMuted
@@ -1176,6 +1179,7 @@ PanelWindow {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 id: sideSectionTitle
                 text: root.active >= 0 ? root.sections[root.active].title : ""
                 color: Theme.textDim
@@ -1220,6 +1224,7 @@ PanelWindow {
                 // actually reads.
                 Layout.preferredHeight: 32
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("   Settings")
                     color: setHov.hovered ? Theme.text : Theme.textMuted
@@ -1507,6 +1512,7 @@ PanelWindow {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         id: railGlyph
                         anchors.centerIn: parent
                         text: railBtn.modelData.icon
@@ -1538,6 +1544,7 @@ PanelWindow {
                         width: railGlyph.width
                         height: railGlyph.height
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.fill: parent
                             text: railGlyph.text
                             font: railGlyph.font
@@ -1774,6 +1781,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         spacing: Theme.s4
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("SOUND & LIGHT")
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -1812,6 +1820,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         spacing: Theme.s4
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("NOW PLAYING")
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -1838,6 +1847,7 @@ PanelWindow {
                                 clip: true
                                 color: Theme.soften(Theme.void_, 0.34)
                                 Text {
+                                    renderType: Theme.textCrisp
                                     anchors.centerIn: parent
                                     text: ""
                                     font.family: Theme.fIcon
@@ -1858,6 +1868,7 @@ PanelWindow {
                                 Layout.fillWidth: true
                                 spacing: Theme.s1
                                 Text {
+                                    renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: Sys.playerTitle
                                     color: Theme.text
@@ -1866,6 +1877,7 @@ PanelWindow {
                                     elide: Text.ElideRight
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: Sys.playerArtist
                                     color: Theme.textDim
@@ -1875,6 +1887,7 @@ PanelWindow {
                                 }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: Sys.playerPlaying ? "" : ""
                                 font.family: Theme.fIcon
                                 font.pixelSize: Theme.tHead
@@ -1899,6 +1912,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         spacing: Theme.s4
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("THIS MACHINE")
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -1945,6 +1959,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         spacing: Theme.s4
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("NOTIFICATIONS")
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -1955,6 +1970,7 @@ PanelWindow {
                         Rail { Layout.fillWidth: true; tone: 0.3; strength: 0.22; waist: 0.9 }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: root.notifCount === 0
                         text: Sys.dnd ? qsTr("Do Not Disturb — they wait here")
                                       : qsTr("Nothing waiting")
@@ -1994,6 +2010,7 @@ PanelWindow {
                                     Layout.fillWidth: true
                                     spacing: Theme.s1
                                     Text {
+                                        renderType: Theme.textCrisp
                                         Layout.fillWidth: true
                                         text: qNotif.modelData.summary
                                               || qNotif.modelData.appName || qsTr("Notification")
@@ -2004,6 +2021,7 @@ PanelWindow {
                                         elide: Text.ElideRight
                                     }
                                     Text {
+                                        renderType: Theme.textCrisp
                                         Layout.fillWidth: true
                                         text: qNotif.modelData.body || ""
                                         visible: !!qNotif.modelData.body
@@ -2017,6 +2035,7 @@ PanelWindow {
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: root.notifCount > root.recentNotifs.length
                         text: qsTr("%1 more waiting").arg(root.notifCount - root.recentNotifs.length)
                         color: root.iceInteractive
@@ -2081,6 +2100,7 @@ PanelWindow {
                 spacing: Theme.s4
                 visible: Sys.btOn && Sys.btAudioDevices.length > 0
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("HEADPHONES")
                     color: Theme.textDim
                     font.family: Theme.fUi
@@ -2115,6 +2135,7 @@ PanelWindow {
                             color: hpRow.modelData.connected ? root.iceInteractive : Theme.soften(Theme.text, 0.18)
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: Sys.btLabel(hpRow.modelData)
                             color: hpRow.modelData.connected ? Theme.text : Theme.textMuted
@@ -2123,6 +2144,7 @@ PanelWindow {
                             elide: Text.ElideRight
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: Sys.btState(hpRow.modelData)
                             color: hpRow.modelData.connected ? root.iceInteractive : Theme.textDim
                             font.family: Theme.fUi
@@ -2134,6 +2156,7 @@ PanelWindow {
                 }
             }
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: Sys.btOn && Sys.btAudioDevices.length === 0
                 text: qsTr("No Bluetooth headphones in range")
@@ -2151,6 +2174,7 @@ PanelWindow {
                 spacing: Theme.s4
                 visible: Sys.audioSinks.length > 0
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("OUTPUT")
                     color: Theme.textDim
                     font.family: Theme.fUi
@@ -2188,6 +2212,7 @@ PanelWindow {
                             color: sinkRow.current ? root.iceInteractive : Theme.soften(Theme.text, 0.18)
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: Sys.sinkLabel(sinkRow.modelData)
                             color: sinkRow.current ? Theme.text : Theme.textMuted
@@ -2226,6 +2251,7 @@ PanelWindow {
                 spacing: Theme.s4
                 visible: Sys.appStreams.length > 0
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("APPS")
                     color: Theme.textDim
                     font.family: Theme.fUi
@@ -2239,6 +2265,7 @@ PanelWindow {
             // "Nothing is playing" is a fact; a blank gap is a page that
             // looks broken.
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: Sys.appStreams.length === 0
                 text: qsTr("Nothing is playing right now")
@@ -2259,6 +2286,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         spacing: Theme.s4
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: Sys.streamLabel(appRow.modelData)
                             color: Theme.text
@@ -2269,6 +2297,7 @@ PanelWindow {
                         // What is playing, when the app told us something
                         // that is not just its own name back again.
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.maximumWidth: 150
                             text: Sys.streamDetail(appRow.modelData)
                             visible: text.length > 0
@@ -2332,6 +2361,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s4
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Wi-Fi")
                     color: Theme.text
                     font.family: Theme.fUi
@@ -2347,6 +2377,7 @@ PanelWindow {
                 }
                 Item { Layout.fillWidth: true }
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Rescan")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
@@ -2354,6 +2385,7 @@ PanelWindow {
                     TapHandler { onTapped: Sys.wifiScan() }
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Manage  ›")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
@@ -2367,6 +2399,7 @@ PanelWindow {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: qsTr("Looking for networks…")
                 color: Theme.textDim
@@ -2419,6 +2452,7 @@ PanelWindow {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: netRow.modelData.name
                             color: netRow.modelData.connected ? Theme.text : Theme.textMuted
@@ -2427,6 +2461,7 @@ PanelWindow {
                             elide: Text.ElideRight
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: netRow.modelData.connected ? qsTr("Connected")
                                 : (netRow.modelData.known ? "Saved" : "")
                             color: netRow.modelData.connected ? root.iceInteractive : Theme.textDim
@@ -2459,6 +2494,7 @@ PanelWindow {
                 spacing: Theme.s3
                 visible: root.wifiJoinSsid.length > 0
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: qsTr("Password for %1").arg(root.wifiJoinSsid)
                     color: Theme.text
@@ -2479,6 +2515,7 @@ PanelWindow {
                             wifiPass.activeFocus ? root.iceInteractive : root.iceHairline,
                             wifiPass.activeFocus ? 0.80 : 0.45)
                         TextInput {
+                            renderType: Theme.textCrisp
                             id: wifiPass
                             anchors.fill: parent
                             anchors.leftMargin: Theme.s3
@@ -2494,6 +2531,7 @@ PanelWindow {
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("Join")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
@@ -2502,6 +2540,7 @@ PanelWindow {
                     }
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     visible: root.wifiJoinErr.length > 0
                     text: root.wifiJoinErr
@@ -2541,6 +2580,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s4
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Bluetooth")
                     color: Theme.text
                     font.family: Theme.fUi
@@ -2556,6 +2596,7 @@ PanelWindow {
                 }
                 Item { Layout.fillWidth: true }
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Scan")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
@@ -2565,6 +2606,7 @@ PanelWindow {
                 }
             }
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: !Sys.btOn ? qsTr("Bluetooth is off")
                     : (Sys.btDevices.length === 0 ? qsTr("No devices in range…") : "")
@@ -2610,6 +2652,7 @@ PanelWindow {
                                                                  : Theme.soften(Theme.text, 0.18)
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: Sys.btLabel(btRow.modelData)
                             color: btRow.modelData.connected ? Theme.text : Theme.textMuted
@@ -2618,6 +2661,7 @@ PanelWindow {
                             elide: Text.ElideRight
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: Sys.btState(btRow.modelData)
                             color: btRow.modelData.connected ? root.iceInteractive : Theme.textDim
                             font.family: Theme.fUi
@@ -2679,6 +2723,7 @@ PanelWindow {
                         opacity: Sys.hasPlayer ? 1 : 0.35
 
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.centerIn: parent
                             text: ""
                             font.family: Theme.fIcon
@@ -2699,6 +2744,7 @@ PanelWindow {
                         spacing: Theme.s1
 
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             // WIP-640(b): `hasPlayer` is "an app registered",
                             // not "there is a track" — an idle registered
@@ -2712,6 +2758,7 @@ PanelWindow {
                             elide: Text.ElideRight
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: Sys.playerHasTrack ? Sys.playerArtist
                                                      : "Start something to see it here"
@@ -2727,6 +2774,7 @@ PanelWindow {
                             visible: Sys.hasPlayer
 
                             Text {
+                                renderType: Theme.textCrisp
                                 text: mediaCol.fmt(Sys.hasPlayer ? Sys.player.position : 0)
                                 color: Theme.textDim
                                 font.family: Theme.fNum
@@ -2747,6 +2795,7 @@ PanelWindow {
                                 }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: mediaCol.fmt(Sys.hasPlayer ? Sys.player.length : 0)
                                 color: Theme.textDim
                                 font.family: Theme.fNum
@@ -2767,6 +2816,7 @@ PanelWindow {
                     Layout.preferredWidth: 36
                     Layout.preferredHeight: 36
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         text: ""
                         font.family: Theme.fIcon
@@ -2794,6 +2844,7 @@ PanelWindow {
                     Layout.preferredWidth: 40
                     Layout.preferredHeight: 40
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         text: (Sys.hasPlayer && Sys.player.isPlaying) ? "" : ""
                         font.family: Theme.fIcon
@@ -2814,6 +2865,7 @@ PanelWindow {
                     Layout.preferredWidth: 36
                     Layout.preferredHeight: 36
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         text: ""
                         font.family: Theme.fIcon
@@ -2865,6 +2917,7 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Text {
+                    renderType: Theme.textCrisp
                     visible: root.notifCount === 0
                     text: Sys.dnd ? qsTr("Do Not Disturb — they wait here")
                                   : "Missed toasts wait here"
@@ -2880,6 +2933,7 @@ PanelWindow {
                     color: root.unreadPrimary
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     visible: root.notifCount > 0
                     text: root.notifCount === 1 ? qsTr("1 waiting")
                                                 : (root.notifCount + " waiting")
@@ -2910,6 +2964,7 @@ PanelWindow {
                 // magma[5] at rest, magma[0] on hover — SetButton's own
                 // rest -> hover rungs, not a third pairing.
                 Text {
+                    renderType: Theme.textCrisp
                     visible: root.notifCount > 0
                     text: qsTr("Clear all")
                     font.family: Theme.fUi
@@ -2963,6 +3018,7 @@ PanelWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Text {
+                                    renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: notif.modelData.summary || notif.modelData.appName || qsTr("Notification")
                                     color: Theme.text
@@ -2972,6 +3028,7 @@ PanelWindow {
                                     elide: Text.ElideRight
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     text: (notif.modelData.appName || "").toUpperCase()
                                     color: Theme.textDim
                                     font.family: Theme.fUi
@@ -2983,6 +3040,7 @@ PanelWindow {
                                 }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: notif.modelData.body || ""
                                 color: Theme.textMuted
@@ -2993,6 +3051,7 @@ PanelWindow {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.alignment: Qt.AlignTop
                             text: ""
                             font.family: Theme.fIcon
@@ -3080,6 +3139,7 @@ PanelWindow {
                     Layout.fillWidth: true
                     visible: calRoot.selDay > 0
                     Text {
+                        renderType: Theme.textCrisp
                         text: calRoot.selDay > 0
                               ? cal.monthNames[calRoot.selMonth].toUpperCase() + " " + calRoot.selDay
                               : ""
@@ -3091,6 +3151,7 @@ PanelWindow {
                     }
                     Item { Layout.fillWidth: true }
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("Close")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
@@ -3129,6 +3190,7 @@ PanelWindow {
                                 TapHandler { onTapped: Reminders.toggleDone(remRow.modelData.id) }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: remRow.modelData.text
                                 color: remRow.modelData.done ? Theme.textDim : Theme.textMuted
@@ -3138,6 +3200,7 @@ PanelWindow {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: "×"
                                 color: Theme.textDim
                                 font.pixelSize: Theme.tCaption
@@ -3156,6 +3219,7 @@ PanelWindow {
                     radius: Theme.r1
                     fill: Theme.soften(Theme.void_, 0.34)
                     TextInput {
+                        renderType: Theme.textCrisp
                         id: addField
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
@@ -3182,6 +3246,7 @@ PanelWindow {
                             text = "";
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.verticalCenter: parent.verticalCenter
                             text: qsTr("Add a reminder…")
                             color: Theme.textDim
@@ -3218,6 +3283,7 @@ PanelWindow {
             spacing: Theme.s5
 
             Text {
+                renderType: Theme.textCrisp
                 visible: clip.entries.length === 0
                 Layout.fillWidth: true
                 text: qsTr("Nothing copied yet.")
@@ -3243,6 +3309,7 @@ PanelWindow {
                     fill: Theme.soften(Theme.void_, clipHov.hovered || clipTap.pressed ? 0.66 : 0.34)
                     focusLevel: clipTap.pressed ? 0.70 : (clipHov.hovered ? 0.45 : 0.0)
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
                         anchors.rightMargin: Theme.s5
@@ -3359,6 +3426,7 @@ PanelWindow {
                         anchors.rightMargin: Theme.s5
                         spacing: Theme.s4
                         Text {
+                            renderType: Theme.textCrisp
                             text: capRow.modelData.icon
                             color: capHov.hovered || capTap.pressed
                                    ? root.iceInteractive
@@ -3367,6 +3435,7 @@ PanelWindow {
                             font.pixelSize: Theme.tBody
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: capRow.modelData.label
                             color: capHov.hovered || capTap.pressed ? Theme.text : Theme.textMuted
@@ -3401,6 +3470,7 @@ PanelWindow {
                     anchors.rightMargin: Theme.s5
                     spacing: Theme.s4
                     Text {
+                        renderType: Theme.textCrisp
                         text: ""
                         color: recHov.hovered || recTap.pressed || RecordWatch.active
                                ? root.magmaInteractive : Theme.textDim
@@ -3408,6 +3478,7 @@ PanelWindow {
                         font.pixelSize: Theme.tBody
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: RecordWatch.active ? qsTr("Stop recording") : qsTr("Record")
                         color: recHov.hovered || recTap.pressed ? Theme.text : Theme.textMuted
@@ -3522,6 +3593,7 @@ PanelWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         Text {
+                            renderType: Theme.textCrisp
                             text: "Up " + Sys.uptimeText
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -3529,6 +3601,7 @@ PanelWindow {
                         }
                         Item { Layout.fillWidth: true }
                         Text {
+                            renderType: Theme.textCrisp
                             text: Quickshell.env("USER") || ""
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -3554,6 +3627,7 @@ PanelWindow {
                         anchors.leftMargin: Theme.s5
                         anchors.rightMargin: Theme.s5
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: UpdateWatch.label
                             color: UpdateWatch.hasUpdates ? Theme.ok : Theme.text
@@ -3561,6 +3635,7 @@ PanelWindow {
                             font.pixelSize: Theme.tBody
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             visible: UpdateWatch.hasUpdates
                             text: qsTr("Install")
                             color: root.iceInteractive
@@ -3589,6 +3664,7 @@ PanelWindow {
                     fill: Theme.soften(Theme.void_, rbHov.hovered || rbTap.pressed ? 0.66 : 0.40)
                     focusLevel: rbTap.pressed ? 0.70 : (rbHov.hovered ? 0.45 : 0.0)
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         text: qsTr("Rollback")
                         color: Theme.textMuted
@@ -3613,6 +3689,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s4
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("POWER PROFILE")
                     color: Theme.textDim
                     font.family: Theme.fUi
@@ -3666,6 +3743,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s4
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("REMOVABLE MEDIA")
                     color: Theme.textDim
                     font.family: Theme.fUi
@@ -3676,6 +3754,7 @@ PanelWindow {
                 Rail { Layout.fillWidth: true; tone: 0.3; strength: 0.22; waist: 0.9 }
             }
             Text {
+                renderType: Theme.textCrisp
                 visible: disks.mounts.length === 0
                 text: qsTr("Nothing plugged in.")
                 color: Theme.textDim
@@ -3700,12 +3779,14 @@ PanelWindow {
                         anchors.rightMargin: Theme.s5
                         spacing: Theme.s4
                         Text {
+                            renderType: Theme.textCrisp
                             text: ""
                             color: Theme.textDim
                             font.family: Theme.fIcon
                             font.pixelSize: Theme.tLabel
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: diskRow.modelData.label
                             color: Theme.textMuted
@@ -3729,6 +3810,7 @@ PanelWindow {
                         // hover magma[0] — the same two rungs as the row
                         // above.
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("Eject")
                             color: ejHov.hovered ? root.magmaInteractive : root.magmaPrimary
                             font.family: Theme.fUi

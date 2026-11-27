@@ -158,6 +158,7 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -Math.round(parent.height * 0.05)
             text: root._initial

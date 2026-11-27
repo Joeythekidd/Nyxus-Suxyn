@@ -26,6 +26,7 @@ Item {
         spacing: Theme.s4
         Rectangle { width: Theme.px(4); height: Theme.px(4); anchors.verticalCenter: parent.verticalCenter; color: pl.levelColor }
         Text {
+            renderType: Theme.textCrisp
             text: pl.text
             anchors.verticalCenter: parent.verticalCenter
             font.family: FaceKit.fNum

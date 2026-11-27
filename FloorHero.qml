@@ -22,6 +22,7 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 6
         Text {
+            renderType: Theme.textCrisp
             text: "BLAST"
             color: "#ff2bd6"
             font.pixelSize: 92
@@ -32,6 +33,7 @@ Rectangle {
             styleColor: "#4a0028"
         }
         Text {
+            renderType: Theme.textCrisp
             text: "FROM THE PAST"
             color: "#ffea00"
             font.pixelSize: 48

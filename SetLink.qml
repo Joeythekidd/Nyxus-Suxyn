@@ -3,6 +3,7 @@
 import QtQuick
 
 Text {
+    renderType: Theme.textCrisp
     id: link
     signal activated()
     color: Theme.tokenAccentInteractive

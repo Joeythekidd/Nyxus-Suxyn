@@ -829,6 +829,7 @@ SetPage {
         }
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
@@ -842,6 +843,7 @@ SetPage {
         }
 
         TextInput {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4

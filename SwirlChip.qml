@@ -333,6 +333,7 @@ Item {
     }
 
     Text {
+        renderType: Theme.textCrisp
         anchors.centerIn: parent
         z: 2
         visible: !chip.bare && chip.icon !== ""

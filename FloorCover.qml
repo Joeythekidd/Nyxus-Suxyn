@@ -71,6 +71,7 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             visible: img.status !== Image.Ready
             anchors.centerIn: parent
             width: parent.width - Theme.s8
@@ -113,6 +114,7 @@ Item {
         spacing: Theme.s1
 
         Text {
+            renderType: Theme.textCrisp
             width: parent.width
             text: cover.title
             color: cover.hot ? Theme.tealGlow : Theme.textMuted
@@ -122,6 +124,7 @@ Item {
             elide: Text.ElideRight
         }
         Text {
+            renderType: Theme.textCrisp
             visible: cover.subtitle.length > 0
             width: parent.width
             text: cover.subtitle

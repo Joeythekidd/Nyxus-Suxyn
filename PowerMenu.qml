@@ -375,6 +375,7 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
 
         Text {
+            renderType: Theme.textCrisp
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.pending >= 0 ? root.actions[root.pending].label.toUpperCase() : qsTr("POWER")
             font.family: Theme.fUi
@@ -384,6 +385,7 @@ PanelWindow {
             color: root.pending >= 0 ? root.magmaInteractive : Theme.textDim
         }
         Text {
+            renderType: Theme.textCrisp
             anchors.horizontalCenter: parent.horizontalCenter
             width: 520
             text: root.pending >= 0
@@ -550,6 +552,7 @@ PanelWindow {
                         spacing: act.disabled ? Theme.s2 : Theme.s4
 
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: act.modelData.glyph
                             font.family: Theme.fIcon
@@ -561,6 +564,7 @@ PanelWindow {
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: parent.width
                             text: act.modelData.label
@@ -575,6 +579,7 @@ PanelWindow {
                         // On the tile itself, not only under the deck. A grey
                         // tile with no word on it is the same as a hidden one.
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: parent.width
                             visible: act.disabled
@@ -648,6 +653,7 @@ PanelWindow {
                             margins: Theme.s4
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             width: parent.width
                             wrapMode: Text.WordWrap
                             text: root.hibReason !== ""
@@ -668,6 +674,7 @@ PanelWindow {
     // "Unavailable" and a hover tooltip; a grey tile with no words is the
     // same as a hidden one.
     Text {
+        renderType: Theme.textCrisp
         id: hibWhy
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: sea.bottom
@@ -687,6 +694,7 @@ PanelWindow {
     }
 
     Text {
+        renderType: Theme.textCrisp
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: sea.bottom
         anchors.topMargin: 118

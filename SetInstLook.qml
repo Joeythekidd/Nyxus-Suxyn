@@ -52,6 +52,7 @@ SetInstrument {
             Layout.preferredWidth: 190
             spacing: Theme.s4
             Text {
+                renderType: Theme.textCrisp
                 text: qsTr("LAYER LADDER")
                 font.family: FaceKit.fNum; font.pixelSize: Theme.tMicro; font.letterSpacing: 1.6; color: FaceKit.dim
             }
@@ -68,6 +69,7 @@ SetInstrument {
                 }
             }
             Text {
+                renderType: Theme.textCrisp
                 text: Theme.lookMagma ? qsTr("Ember, magma, gold") : qsTr("Ice, teal, blue")
                 font.family: FaceKit.fNum; font.pixelSize: Theme.tCaption; color: FaceKit.muted
             }

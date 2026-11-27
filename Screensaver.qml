@@ -330,6 +330,7 @@ Item {
             // untouched by this commission — nothing here reads them, resizes
             // them or sits in their tree.
             Text {
+                renderType: Theme.textCrisp
                 anchors.centerIn: parent
                 // ⚠ WAS the literal "HH:mm", so the screensaver's clock — the
                 // single largest piece of type this build ever puts on screen —

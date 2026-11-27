@@ -284,6 +284,7 @@ Item {
                 color: label.color
             }
             Text {
+                renderType: Theme.textCrisp
                 id: glyphText
                 anchors.verticalCenter: parent.verticalCenter
                 visible: btn.glyph !== "" && btn.icon === "" && !btn.busy
@@ -317,6 +318,7 @@ Item {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 id: label
                 anchors.verticalCenter: parent.verticalCenter
                 text: btn._label

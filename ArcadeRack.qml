@@ -209,6 +209,7 @@ Item {
         height: titleText.height
 
         Text {
+            renderType: Theme.textCrisp
             id: titleText
             anchors.horizontalCenter: parent.horizontalCenter
             text: "NYXUS ARCADE"
@@ -236,6 +237,7 @@ Item {
                     height: titleText.height
                     clip: true
                     Text {
+                        renderType: Theme.textCrisp
                         x: -parent.x
                         text: titleText.text
                         font: titleText.font
@@ -476,6 +478,7 @@ Item {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         text: String(sign.modelData.name).toUpperCase()
                         color: sign.sel ? rack.brightText : rack.softText
@@ -546,6 +549,7 @@ Item {
 
         // Availability, above the cabinet, the way the reference has it.
         Text {
+            renderType: Theme.textCrisp
             id: avail
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
@@ -665,6 +669,7 @@ Item {
                         clip: true
 
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.centerIn: parent
                             text: rack.current
                                 ? String(rack.current.name).toUpperCase() : ""
@@ -824,6 +829,7 @@ Item {
                             spacing: body.unit * 1.5
 
                             Text {
+                                renderType: Theme.textCrisp
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: rack.current
                                     ? String(rack.current.name).toUpperCase()
@@ -847,6 +853,7 @@ Item {
                             }
 
                             Text {
+                                renderType: Theme.textCrisp
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("PRESS ENTER TO PLAY")
                                 color: Qt.lighter(body.ink, 1.5)
@@ -1037,6 +1044,7 @@ Item {
                         }
 
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: body.unit
@@ -1059,6 +1067,7 @@ Item {
                         border.color: Theme.lookMagma ? Theme.lookWidgetBorder : "#1b1329"
 
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.centerIn: parent
                             text: "NYXUS SUXYN"
                             color: rack.markText
@@ -1074,6 +1083,7 @@ Item {
 
     // ── loading / empty ─────────────────────────────────────────────────
     Text {
+        renderType: Theme.textCrisp
         anchors.centerIn: parent
         visible: ArcadeLibrary.systems.length === 0
         text: ArcadeLibrary.loaded
@@ -1095,6 +1105,7 @@ Item {
         height: Math.round(rack.height * 0.120)
 
         Text {
+            renderType: Theme.textCrisp
             id: counter
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
@@ -1130,6 +1141,7 @@ Item {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 text: Beat.hot
                     ? (Beat.locked
                         ? qsTr("LISTENING · ") + Math.round(Beat.bpm)
@@ -1147,6 +1159,7 @@ Item {
         // cached number as though it were current, which is the same class
         // of lie as saying EMPTY for a system that merely timed out.
         Text {
+            renderType: Theme.textCrisp
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: counter.bottom
             anchors.topMargin: Math.round(rack.height * 0.004)
@@ -1185,6 +1198,7 @@ Item {
                     Row {
                         spacing: Math.round(rack.width * 0.005)
                         Text {
+                            renderType: Theme.textCrisp
                             text: modelData.k
                             color: rack.dimText
                             font.family: Theme.fUi
@@ -1192,6 +1206,7 @@ Item {
                             font.letterSpacing: 3
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: modelData.v
                             color: rack.shortcutValueText
                             font.family: Theme.fUi

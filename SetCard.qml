@@ -126,6 +126,7 @@ Item {
             // name of the group (owner: "look more normal ... professional").
             // v2 section header (mockup .sec-h): mono caps 10/16, tracked, dim
             Text {
+                renderType: Theme.textCrisp
                 text: card.heading.toUpperCase()
                 color: FaceKit.instDim
                 font.family: FaceKit.fNum
@@ -155,6 +156,7 @@ Item {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.centerIn: parent
                     // The glyph turns into a minus once the note is open, so
                     // the control says what the NEXT tap does, not what the
@@ -263,6 +265,7 @@ Item {
         // TRK-4170 — ONE sentence of it at rest. See `noteBrief` above, and
         // the `settings_help` note in `Prefs.qml` for why the default moved.
         Text {
+            renderType: Theme.textCrisp
             visible: card.note !== ""
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s2

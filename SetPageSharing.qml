@@ -151,6 +151,7 @@ SetPage {
             sub: qsTr("Use smb://host/share, sftp://host/ or nfs://host/export")
 
             TextInput {
+                renderType: Theme.textCrisp
                 width: Theme.s10 + Theme.s10 + Theme.s10 + Theme.s10 + Theme.s10 + Theme.s7
                 height: Theme.s9
                 color: Theme.text
@@ -203,6 +204,7 @@ SetPage {
         }
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
@@ -214,6 +216,7 @@ SetPage {
         }
 
         TextInput {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
@@ -271,6 +274,7 @@ SetPage {
             unavailableReason: qsTr("Turn on Samba serving first")
 
             TextInput {
+                renderType: Theme.textCrisp
                 width: Theme.s10 + Theme.s10 + Theme.s10 + Theme.s9 + Theme.s8
                 height: Theme.s9
                 color: Theme.text
@@ -289,6 +293,7 @@ SetPage {
             unavailableReason: qsTr("Turn on Samba serving first")
 
             TextInput {
+                renderType: Theme.textCrisp
                 width: Theme.s10 + Theme.s10 + Theme.s10 + Theme.s10 + Theme.s10 + Theme.s7
                 height: Theme.s9
                 color: Theme.text
@@ -301,6 +306,7 @@ SetPage {
         }
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
@@ -314,6 +320,7 @@ SetPage {
         }
 
         TextInput {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4

@@ -30,12 +30,14 @@ Rectangle {
         anchors.margins: 28
         spacing: 8
         Text {
+            renderType: Theme.textCrisp
             text: "NYXUS MEDIA"
             color: "#00e5ff"
             font.pixelSize: 18
             font.letterSpacing: 4
         }
         Text {
+            renderType: Theme.textCrisp
             text: MediaSource.displayTitle.length ? MediaSource.displayTitle : "Library"
             color: "#ffea00"
             font.pixelSize: 32
@@ -45,6 +47,7 @@ Rectangle {
             elide: Text.ElideRight
         }
         Text {
+            renderType: Theme.textCrisp
             text: MediaSource.displaySubtitle
             color: "#e8e4dc"
             font.pixelSize: 18

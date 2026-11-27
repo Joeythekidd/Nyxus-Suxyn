@@ -700,6 +700,7 @@ AppWindow {
                 spacing: Theme.s3
 
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("BOOKS")
                     color: FaceKit.instDim
                     font.family: Theme.fUi
@@ -797,6 +798,7 @@ AppWindow {
                         Layout.alignment: Qt.AlignVCenter
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: win.query.length ? qsTr("ALL NOTES") : win.book.toUpperCase()
                         color: FaceKit.instDim
                         font.family: Theme.fUi
@@ -807,6 +809,7 @@ AppWindow {
                         clip: true
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: String(win.visibleNotes.length)
                         color: FaceKit.instMuted
                         font.family: Theme.fNum
@@ -871,6 +874,7 @@ AppWindow {
                                             Layout.alignment: Qt.AlignVCenter
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             Layout.fillWidth: true
                                             text: row.modelData.locked
                                                   ? row.modelData.name
@@ -885,6 +889,7 @@ AppWindow {
                                             wrapMode: Text.NoWrap
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             text: win.ageText(row.modelData.mtime)
                                             color: FaceKit.instDim
                                             font.family: Theme.fNum
@@ -895,6 +900,7 @@ AppWindow {
                                         }
                                     }
                                     Text {
+                                        renderType: Theme.textCrisp
                                         Layout.fillWidth: true
                                         text: row.modelData.locked
                                               ? qsTr("Locked")
@@ -917,6 +923,7 @@ AppWindow {
                         }
 
                         Text {
+                            renderType: Theme.textCrisp
                             visible: win.visibleNotes.length === 0
                             width: listCol.width
                             text: win.query.length > 0
@@ -952,6 +959,7 @@ AppWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s4
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: win.noteLocked
                           ? (win.currentNote ? win.currentNote.name : qsTr("Locked"))
@@ -1045,6 +1053,7 @@ AppWindow {
                                 }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 visible: win.findNeedle.length > 0
                                 text: win.findCountText
                                 color: FaceKit.instMuted
@@ -1156,6 +1165,7 @@ AppWindow {
                         }
 
                         TextEdit {
+                            renderType: Theme.textCrisp
                             id: editor
                             width: editFlick.width
                             z: 1
@@ -1193,6 +1203,7 @@ AppWindow {
                             }
 
                             Text {
+                                renderType: Theme.textCrisp
                                 anchors.fill: parent
                                 enabled: false
                                 visible: editor.text.length === 0 && !editor.activeFocus
@@ -1225,6 +1236,7 @@ AppWindow {
                         interactive: contentHeight > height
                         ScrollRail { flick: previewFlick }
                         Text {
+                            renderType: Theme.textCrisp
                             id: previewBody
                             width: previewFlick.width - Theme.s5
                             x: Theme.s4
@@ -1255,6 +1267,7 @@ AppWindow {
                             anchors.horizontalCenter: parent.horizontalCenter
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             width: parent.width
                             text: qsTr("This note is locked")
                             color: Theme.text
@@ -1266,6 +1279,7 @@ AppWindow {
                             clip: true
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             width: parent.width
                             text: qsTr("Unlock to read and write. The lock is a header, not a cipher.")
                             color: FaceKit.instDim
@@ -1287,6 +1301,7 @@ AppWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s4
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: {
                         var n = win.currentNote;
@@ -1305,6 +1320,7 @@ AppWindow {
                     wrapMode: Text.NoWrap
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     visible: win.selectedPath.length > 0
                     text: win.noteLocked
                           ? qsTr("Locked")
@@ -1317,6 +1333,7 @@ AppWindow {
                     clip: true
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     visible: win.selectedPath.length > 0
                     text: win.noteFormat
                     color: FaceKit.instDim

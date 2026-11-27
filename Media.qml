@@ -382,6 +382,7 @@ AppWindow {
                 glow: covHov.hovered
             }
             Text {
+                renderType: Theme.textCrisp
                 width: tile.cw
                 text: tile.title
                 color: Theme.text
@@ -391,6 +392,7 @@ AppWindow {
                 elide: Text.ElideRight
             }
             Text {
+                renderType: Theme.textCrisp
                 width: tile.cw
                 text: tile.sub
                 color: FaceKit.instMuted
@@ -434,6 +436,7 @@ AppWindow {
             anchors.fill: parent
             spacing: 4
             Text {
+                renderType: Theme.textCrisp
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: Math.abs(band.db) < 0.25 ? "0" : ((band.db > 0 ? "+" : "") + Math.round(band.db))
@@ -477,6 +480,7 @@ AppWindow {
                 }
             }
             Text {
+                renderType: Theme.textCrisp
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: band.hz
@@ -541,6 +545,7 @@ AppWindow {
                     Layout.fillWidth: true
                     spacing: Theme.s3
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("LIBRARY")
                         color: FaceKit.instDim
                         font.family: FaceKit.fNum
@@ -555,6 +560,7 @@ AppWindow {
                     spacing: Theme.s2
                     SetNum { text: String(win.trackCount); size: Theme.instTNum }
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.baseline: parent.children[0].bottom
                         text: qsTr("songs · %1 albums").arg(win.albumCount)
                         color: FaceKit.instDim
@@ -575,6 +581,7 @@ AppWindow {
                         Layout.fillWidth: true
                         spacing: 2
                         Text {
+                            renderType: Theme.textCrisp
                             visible: index === 0 || win.nav[index].group !== win.nav[index - 1].group
                             Layout.fillWidth: true
                             text: modelData.group
@@ -590,6 +597,7 @@ AppWindow {
                 }
                 Item { Layout.fillHeight: true }
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: TapeState.armed ? qsTr("On — starts with the next song")
                                           : qsTr("Tape is off")
@@ -674,6 +682,7 @@ AppWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: Theme.s3
                                 Text {
+                                    renderType: Theme.textCrisp
                                     text: qsTr("NOW PLAYING")
                                     color: Theme.gold
                                     font.family: Theme.fUi
@@ -682,6 +691,7 @@ AppWindow {
                                     font.letterSpacing: Theme.trackMicro
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     width: parent.width
                                     text: MediaSource.displayTitle.length ? MediaSource.displayTitle : qsTr("Nothing playing")
                                     color: Theme.text
@@ -691,6 +701,7 @@ AppWindow {
                                     elide: Text.ElideRight
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     width: parent.width
                                     text: MediaSource.displaySubtitle
                                     color: FaceKit.instMuted
@@ -699,6 +710,7 @@ AppWindow {
                                     elide: Text.ElideRight
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     visible: MediaSource.album.length > 0
                                     width: parent.width
                                     text: MediaSource.album
@@ -722,6 +734,7 @@ AppWindow {
                                     Repeater {
                                         model: MediaSource.lyricLines
                                         Text {
+                                            renderType: Theme.textCrisp
                                             required property var modelData
                                             required property int index
                                             width: parent.width
@@ -741,6 +754,7 @@ AppWindow {
                             width: parent.width
                             spacing: Theme.s3
                             Text {
+                                renderType: Theme.textCrisp
                                 text: qsTr("FROM THE TAPE")
                                 color: FaceKit.instDim
                                 font.family: Theme.fUi
@@ -749,6 +763,7 @@ AppWindow {
                                 font.letterSpacing: Theme.trackMicro
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: qsTr("Fresh Keeps")
                                 color: Theme.text
                                 font.family: Theme.fScript
@@ -778,6 +793,7 @@ AppWindow {
                             Row {
                                 width: parent.width
                                 Text {
+                                    renderType: Theme.textCrisp
                                     text: qsTr("ALBUMS")
                                     color: FaceKit.instDim
                                     font.family: Theme.fUi
@@ -789,6 +805,7 @@ AppWindow {
                             Row {
                                 width: parent.width
                                 Text {
+                                    renderType: Theme.textCrisp
                                     text: qsTr("The Shelf")
                                     color: Theme.text
                                     font.family: Theme.fScript
@@ -796,6 +813,7 @@ AppWindow {
                                 }
                                 Item { width: 24; height: 1 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: qsTr("%1 ALBUMS").arg(win.albumCount)
                                     color: FaceKit.instDim
@@ -825,12 +843,14 @@ AppWindow {
                             width: parent.width
                             spacing: Theme.s2
                             Text {
+                                renderType: Theme.textCrisp
                                 text: qsTr("All Songs")
                                 color: Theme.text
                                 font.family: Theme.fScript
                                 font.pixelSize: Theme.tTitle
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: qsTr("%1 · A–Z").arg(win.shownTracks.length)
                                 color: FaceKit.instDim
                                 font.family: Theme.fNum
@@ -856,6 +876,7 @@ AppWindow {
                                             sourceSize.height: 40
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             width: parent.width - 280
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: modelData.title
@@ -865,6 +886,7 @@ AppWindow {
                                             elide: Text.ElideRight
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             width: 160
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: modelData.artist
@@ -874,6 +896,7 @@ AppWindow {
                                             elide: Text.ElideRight
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: win.fmtTime(modelData.duration)
                                             color: FaceKit.instDim
@@ -892,6 +915,7 @@ AppWindow {
                             width: parent.width
                             spacing: Theme.s5
                             Text {
+                                renderType: Theme.textCrisp
                                 text: qsTr("Tone")
                                 color: Theme.text
                                 font.family: Theme.fScript
@@ -908,6 +932,7 @@ AppWindow {
                                     onTapped: win.applyPreset("Flat")
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: win.eqApplied ? qsTr("Live on this output") : qsTr("Saved — loading onto the output…")
                                     color: win.eqApplied ? FaceKit.instMuted : FaceKit.instDim
@@ -916,6 +941,7 @@ AppWindow {
                                 }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: qsTr("Presets")
                                 color: FaceKit.instDim
                                 font.family: Theme.fUi
@@ -938,6 +964,7 @@ AppWindow {
                             Row {
                                 spacing: Theme.s4
                                 Text {
+                                    renderType: Theme.textCrisp
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: qsTr("Bass")
                                     color: Theme.text
@@ -951,6 +978,7 @@ AppWindow {
                                     onMoved: function (v) { win.setBass(v); }
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 44
                                     text: Math.round(win.eqBass) + "%"
@@ -960,6 +988,7 @@ AppWindow {
                                     font.features: ({ "tnum": 1 })
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: qsTr("Protected: no distortion") + (win.eqHeadroom > 0.05 ? qsTr(" · headroom −%1 dB").arg(win.eqHeadroom.toFixed(1)) : "")
                                     color: FaceKit.instMuted
@@ -968,6 +997,7 @@ AppWindow {
                                 }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 visible: win.eqPreset.length > 0
                                 text: qsTr("Active · %1").arg(win.eqPreset)
                                 color: FaceKit.instMuted
@@ -975,6 +1005,7 @@ AppWindow {
                                 font.pixelSize: Theme.tCaption
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: qsTr("Manual — drag a band. Bass sits on top of any preset; the limiter keeps it clean.")
                                 color: FaceKit.instMuted
                                 font.family: Theme.fUi
@@ -1000,12 +1031,14 @@ AppWindow {
                             width: parent.width
                             spacing: Theme.s4
                             Text {
+                                renderType: Theme.textCrisp
                                 text: qsTr("Genres")
                                 color: Theme.text
                                 font.family: Theme.fScript
                                 font.pixelSize: Theme.tTitle
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 width: parent.width
                                 text: qsTr("%1 groups · A–Z. Files without a genre tag sit in Untagged.").arg(win.genreCount)
                                 color: FaceKit.instDim
@@ -1022,6 +1055,7 @@ AppWindow {
                                     Row {
                                         spacing: Theme.s4
                                         Text {
+                                            renderType: Theme.textCrisp
                                             text: modelData.name
                                             color: Theme.text
                                             font.family: Theme.fUi
@@ -1032,6 +1066,7 @@ AppWindow {
                                             clip: true
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             text: qsTr("%1 songs").arg(modelData.count)
                                             color: FaceKit.instDim
                                             font.family: Theme.fNum
@@ -1052,6 +1087,7 @@ AppWindow {
                             width: parent.width
                             spacing: Theme.s4
                             Text {
+                                renderType: Theme.textCrisp
                                 text: qsTr("Mixes")
                                 color: Theme.text
                                 font.family: Theme.fScript
@@ -1064,6 +1100,7 @@ AppWindow {
                                     onTapped: win.setAutoMixes(!win.autoMixes)
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: win.autoMixes
                                           ? qsTr("Builds Recently Added, Kept, A–Z, and genre mixes from this library.")
@@ -1085,6 +1122,7 @@ AppWindow {
                                         anchors.fill: parent
                                         spacing: Theme.s4
                                         Text {
+                                            renderType: Theme.textCrisp
                                             width: Math.min(420, parent.width - 180)
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: modelData.name
@@ -1095,6 +1133,7 @@ AppWindow {
                                             clip: true
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: qsTr("%1 songs").arg(modelData.count)
                                             color: FaceKit.instDim
@@ -1116,6 +1155,7 @@ AppWindow {
                             width: parent.width
                             spacing: Theme.s3
                             Text {
+                                renderType: Theme.textCrisp
                                 width: parent.width
                                 text: win.queue.length
                                       ? qsTr("%1 in the queue").arg(win.queue.length)
@@ -1132,6 +1172,7 @@ AppWindow {
                                     width: parent.width
                                     height: 36
                                     Text {
+                                        renderType: Theme.textCrisp
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: parent.width - 80
                                         text: (modelData.title || modelData.path) + (modelData.artist ? " — " + modelData.artist : "")
@@ -1154,6 +1195,7 @@ AppWindow {
                             width: parent.width
                             spacing: Theme.s4
                             Text {
+                                renderType: Theme.textCrisp
                                 width: parent.width
                                 text: qsTr("%1 songs · %2 kept · %3 missing files · %4 duplicate titles")
                                       .arg(win.care.total || 0)
@@ -1169,6 +1211,7 @@ AppWindow {
                             Repeater {
                                 model: win.page === "care" ? (win.care.missing || []) : []
                                 delegate: Text {
+                                    renderType: Theme.textCrisp
                                     required property var modelData
                                     width: parent.width
                                     text: qsTr("Missing · %1").arg(modelData.title || modelData.path)
@@ -1181,6 +1224,7 @@ AppWindow {
                             Repeater {
                                 model: win.page === "care" ? (win.care.dups || []) : []
                                 delegate: Text {
+                                    renderType: Theme.textCrisp
                                     required property var modelData
                                     width: parent.width
                                     text: qsTr("%1 × %2 — %3").arg(modelData.n).arg(modelData.title).arg(modelData.artist)
@@ -1226,6 +1270,7 @@ AppWindow {
                             Layout.preferredWidth: 200
                             spacing: 0
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: MediaSource.displayTitle.length ? MediaSource.displayTitle : qsTr("Nothing playing")
                                 color: Theme.text
@@ -1235,6 +1280,7 @@ AppWindow {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: MediaSource.displaySubtitle + (MediaSource.album.length ? " — " + MediaSource.album : "")
                                 color: FaceKit.instMuted
@@ -1278,6 +1324,7 @@ AppWindow {
                         }
                         GhostBtn { label: qsTr("Lyrics"); onTapped: win.page = "now" }
                         Text {
+                            renderType: Theme.textCrisp
                             text: win.fmtTime(MediaSource.positionSec())
                             color: FaceKit.instDim
                             font.family: Theme.fNum
@@ -1301,6 +1348,7 @@ AppWindow {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: win.fmtTime(MediaSource.lengthSec)
                             color: FaceKit.instDim
                             font.family: Theme.fNum

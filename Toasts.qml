@@ -500,6 +500,7 @@ PanelWindow {
                 antialiasing: true
 
                 Text {
+                    renderType: Theme.textCrisp
                     id: pillText
                     anchors.centerIn: parent
                     text: qsTr("+%1 more waiting").arg(root.overflow)
@@ -788,6 +789,7 @@ PanelWindow {
                         }
 
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.centerIn: parent
                             text: ""
                             font.family: Theme.fIcon
@@ -878,6 +880,7 @@ PanelWindow {
                             }
 
                             Text {
+                                renderType: Theme.textCrisp
                                 anchors.centerIn: parent
                                 visible: senderIcon.status !== Image.Ready
                                 text: (toast.appName.length > 0
@@ -902,6 +905,7 @@ PanelWindow {
                                 spacing: Theme.s3
 
                                 Text {
+                                    renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: toast.summary
                                     color: Theme.text
@@ -915,6 +919,7 @@ PanelWindow {
                                 // Critical says so in a word as well as in the
                                 // rail. Ember, never rose — see the header.
                                 Text {
+                                    renderType: Theme.textCrisp
                                     visible: toast.lit
                                     text: qsTr("URGENT")
                                     color: root.markCritical
@@ -925,6 +930,7 @@ PanelWindow {
                                 }
 
                                 Text {
+                                    renderType: Theme.textCrisp
                                     text: toast.appName.toUpperCase()
                                     visible: toast.appName !== ""
                                     color: Theme.textDim
@@ -944,6 +950,7 @@ PanelWindow {
                                 // is the shell's one wall-clock format (TRK-3728),
                                 // the same string Bar.qml's clock draws.
                                 Text {
+                                    renderType: Theme.textCrisp
                                     text: Qt.formatDateTime(new Date(toast.at), Prefs.timeFmt)
                                     color: Theme.textDim
                                     font.family: Theme.fUi
@@ -953,6 +960,7 @@ PanelWindow {
                             }
 
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: toast.body
                                 color: Theme.textMuted
@@ -1009,6 +1017,7 @@ PanelWindow {
                                         }
 
                                         Text {
+                                            renderType: Theme.textCrisp
                                             id: actLabel
                                             anchors.centerIn: parent
                                             text: String(actChip.modelData.text || "")

@@ -243,6 +243,7 @@ Item {
                     spacing: Theme.s5
 
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("Music")
                         color: Theme.magmaGold
                         font.family: Theme.fUiTitle
@@ -250,6 +251,7 @@ Item {
                         font.weight: Theme.wTitle
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: page.albumCount > 0
                         text: qsTr("%1 albums").arg(page.albumCount)
                         color: Theme.textDim
@@ -260,6 +262,7 @@ Item {
                     Repeater {
                         model: page.tabs
                         Text {
+                            renderType: Theme.textCrisp
                             required property var modelData
                             text: modelData.label
                             color: page.tab === modelData.id ? Theme.magmaGold : Theme.icePlumGlow
@@ -273,6 +276,7 @@ Item {
                     }
                     Item { Layout.fillHeight: true }
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("Esc  ·  home")
                         color: Theme.icePlumGlow
                         font.family: Theme.fUi
@@ -347,6 +351,7 @@ Item {
                                         color: Theme.elevated
                                         visible: cover.length === 0 || parent.children[0].status !== Image.Ready
                                         Text {
+                                            renderType: Theme.textCrisp
                                             anchors.centerIn: parent
                                             text: page.initial(modelData.title)
                                             color: Theme.icePlumGlow
@@ -364,6 +369,7 @@ Item {
                                     }
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     width: page.coverPx
                                     horizontalAlignment: Text.AlignHCenter
                                     visible: PathView.isCurrentItem
@@ -375,6 +381,7 @@ Item {
                                     elide: Text.ElideRight
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     width: page.coverPx
                                     horizontalAlignment: Text.AlignHCenter
                                     visible: PathView.isCurrentItem
@@ -431,6 +438,7 @@ Item {
                             anchors.leftMargin: Theme.s4
                             anchors.rightMargin: Theme.s8
                             Text {
+                                renderType: Theme.textCrisp
                                 text: String(index + 1)
                                 color: Theme.textDim
                                 font.family: Theme.fNum
@@ -439,6 +447,7 @@ Item {
                                 Layout.preferredWidth: 36
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: String(modelData.title || "")
                                 color: page.pick === index ? Theme.magmaGold : Theme.text
@@ -447,6 +456,7 @@ Item {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: String(modelData.artist || "")
                                 color: Theme.icePlumGlow
                                 font.family: Theme.fUi
@@ -491,6 +501,7 @@ Item {
                                 radius: Theme.r2
                                 color: Theme.elevated
                                 Text {
+                                    renderType: Theme.textCrisp
                                     anchors.centerIn: parent
                                     text: qsTr("Mix")
                                     color: Theme.icePlumGlow
@@ -499,6 +510,7 @@ Item {
                                 }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 width: 160
                                 horizontalAlignment: Text.AlignHCenter
                                 text: String(modelData.name || modelData.title || qsTr("Mix"))
@@ -520,6 +532,7 @@ Item {
                     Repeater {
                         model: page.eqPresets
                         Text {
+                            renderType: Theme.textCrisp
                             required property var modelData
                             required property int index
                             text: String(modelData)
@@ -572,6 +585,7 @@ Item {
                     Layout.preferredWidth: 220
                     spacing: 2
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: MediaSource.displayTitle.length ? MediaSource.displayTitle : qsTr("Nothing playing")
                         color: Theme.magmaGold
@@ -581,6 +595,7 @@ Item {
                         elide: Text.ElideRight
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: MediaSource.displaySubtitle
                         color: Theme.icePlumGlow
@@ -730,6 +745,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         Text {
+                            renderType: Theme.textCrisp
                             text: page.fmtTime(MediaSource.positionSec())
                             color: Theme.textDim
                             font.family: Theme.fNum
@@ -738,6 +754,7 @@ Item {
                         }
                         Item { Layout.fillWidth: true }
                         Text {
+                            renderType: Theme.textCrisp
                             text: page.fmtTime(MediaSource.lengthSec)
                             color: Theme.textDim
                             font.family: Theme.fNum

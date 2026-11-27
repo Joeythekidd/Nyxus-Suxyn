@@ -336,6 +336,7 @@ Item {
                 spacing: Theme.s3
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: qsTr("UTILITY HUB")
                     color: Theme.textDim
@@ -347,6 +348,7 @@ Item {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     text: "\uf00d"
                     font.family: Theme.fIcon
                     font.pixelSize: Theme.tCaption
@@ -377,6 +379,7 @@ Item {
                             color: Theme.soften(Theme.paintLayers.glacier[0], 0.24)
 
                             Text {
+                                renderType: Theme.textCrisp
                                 anchors.centerIn: parent
                                 visible: !face.visible
                                 text: dock.initialsOf(dock.userName)
@@ -414,6 +417,7 @@ Item {
                         spacing: 0
 
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: dock.userName !== "" ? dock.userName : qsTr("Reading…")
                             color: Theme.text
@@ -423,6 +427,7 @@ Item {
                             elide: Text.ElideRight
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: dock.hostName
                             visible: dock.hostName !== ""
@@ -457,6 +462,7 @@ Item {
                     spacing: 3
 
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         Layout.leftMargin: 2
                         text: qsTr("LOOK")
@@ -686,6 +692,7 @@ Item {
                         spacing: Theme.s3
 
                         Text {
+                            renderType: Theme.textCrisp
                             text: dock.secureCount >= 3 ? "\uf023" : "\uf3ed"
                             font.family: Theme.fIcon
                             font.pixelSize: 22
@@ -697,6 +704,7 @@ Item {
                             spacing: 0
 
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: !dock.postureKnown ? qsTr("Reading…")
                                       : dock.secureCount >= 3 ? qsTr("Secured")
@@ -708,6 +716,7 @@ Item {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: qsTr("Locked status")
                                 color: Theme.textDim
@@ -762,6 +771,7 @@ Item {
                     spacing: Theme.s2
 
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         Layout.leftMargin: 2
                         text: qsTr("STORAGE")
@@ -782,6 +792,7 @@ Item {
                             spacing: Theme.s3
 
                             Text {
+                                renderType: Theme.textCrisp
                                 text: "\uf0a0"
                                 font.family: Theme.fIcon
                                 font.pixelSize: Theme.tCaption
@@ -793,6 +804,7 @@ Item {
                                 spacing: 0
 
                                 Text {
+                                    renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: driveRow.modelData.name
                                           + (driveRow.modelData.size !== ""
@@ -805,6 +817,7 @@ Item {
                                     clip: true
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: driveRow.modelData.mount !== ""
                                           ? (driveRow.modelData.avail !== ""
@@ -825,6 +838,7 @@ Item {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         visible: dock.drives.length === 0
                         text: qsTr("Reading disks…")
                         color: Theme.textDim
@@ -839,6 +853,7 @@ Item {
     }
 
     Text {
+        renderType: Theme.textCrisp
         id: hubCap
         z: 20
         property string owner: ""
@@ -957,6 +972,7 @@ Item {
         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
 
         Text {
+            renderType: Theme.textCrisp
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -2
             width: parent.width - 4
@@ -1010,6 +1026,7 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: fact.label
             color: Theme.textDim
@@ -1019,6 +1036,7 @@ Item {
             clip: true
         }
         Text {
+            renderType: Theme.textCrisp
             text: fact.value
             color: fact.good ? Theme.text : Theme.textMuted
             font.family: Theme.fUi

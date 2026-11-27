@@ -52,6 +52,7 @@ SetCard {
                 anchors.centerIn: parent
                 spacing: 2
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "14:32"
                     color: card.pale
@@ -60,6 +61,7 @@ SetCard {
                     font.weight: Font.DemiBold
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("widget")
                     color: card.mid
@@ -94,6 +96,7 @@ SetCard {
             border.width: 1
             border.color: card.mid
             Text {
+                renderType: Theme.textCrisp
                 anchors.centerIn: parent
                 text: qsTr("glass seam")
                 color: card.pale

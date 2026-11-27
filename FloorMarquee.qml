@@ -25,6 +25,7 @@ Rectangle {
                 anchors.centerIn: parent
                 spacing: 6
                 Text {
+                    renderType: Theme.textCrisp
                     text: "LEFT SIDE"
                     color: "#ff2bd6"
                     font.pixelSize: 22
@@ -32,6 +33,7 @@ Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     text: "FOR MOVIES"
                     color: "#ffe8f4"
                     font.pixelSize: 28
@@ -53,6 +55,7 @@ Rectangle {
                 anchors.centerIn: parent
                 spacing: 4
                 Text {
+                    renderType: Theme.textCrisp
                     id: clk
                     text: Qt.formatTime(new Date(), "hh:mm")
                     color: "#00e5ff"
@@ -61,6 +64,7 @@ Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     text: "NOW"
                     color: "#ffea00"
                     font.pixelSize: 16
@@ -86,6 +90,7 @@ Rectangle {
                 anchors.centerIn: parent
                 spacing: 6
                 Text {
+                    renderType: Theme.textCrisp
                     text: "RIGHT SIDE"
                     color: "#00e5ff"
                     font.pixelSize: 22
@@ -93,6 +98,7 @@ Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     text: "FOR ARCADE GAMES"
                     color: "#e8ffff"
                     font.pixelSize: 26

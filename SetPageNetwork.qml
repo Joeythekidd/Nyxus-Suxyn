@@ -984,6 +984,7 @@ SetPage {
             unavailableReason: qsTr("Manual proxy is off")
 
             TextInput {
+                renderType: Theme.textCrisp
                 width: Theme.s10 + Theme.s10 + Theme.s10 + Theme.s9 + Theme.s8
                 height: Theme.s9
                 color: Theme.text
@@ -1002,6 +1003,7 @@ SetPage {
             unavailableReason: qsTr("Manual proxy is off")
 
             TextInput {
+                renderType: Theme.textCrisp
                 width: Theme.s10 + Theme.s10 + Theme.s5
                 height: Theme.s9
                 color: Theme.text
@@ -1020,6 +1022,7 @@ SetPage {
             unavailableReason: qsTr("Manual proxy is off")
 
             TextInput {
+                renderType: Theme.textCrisp
                 width: Theme.s10 + Theme.s10 + Theme.s10 + Theme.s9 + Theme.s8
                 height: Theme.s9
                 color: Theme.text
@@ -1038,6 +1041,7 @@ SetPage {
             unavailableReason: qsTr("Manual proxy is off")
 
             TextInput {
+                renderType: Theme.textCrisp
                 width: Theme.s10 + Theme.s10 + Theme.s5
                 height: Theme.s9
                 color: Theme.text
@@ -1056,6 +1060,7 @@ SetPage {
             unavailableReason: qsTr("Manual proxy is off")
 
             TextInput {
+                renderType: Theme.textCrisp
                 width: Theme.s10 + Theme.s10 + Theme.s10 + Theme.s10 + Theme.s10 + Theme.s7
                 height: Theme.s9
                 color: Theme.text
@@ -1309,6 +1314,7 @@ SetPage {
         }
 
         TextInput {
+            renderType: Theme.textCrisp
             id: pw
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
@@ -1489,7 +1495,7 @@ SetPage {
                 spacing: Theme.s3
                 NyxField { implicitWidth: 150; text: page.ipAddr; placeholder: "192.168.1.50"; numeric: true
                            onEdited: function (t) { page.ipAddr = t; } }
-                Text { text: "/"; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
+                Text { renderType: Theme.textCrisp; text: "/"; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
                 NyxField { implicitWidth: 50; text: page.ipPrefix; placeholder: "24"; numeric: true
                            onEdited: function (t) { page.ipPrefix = t; } }
             }
@@ -1810,6 +1816,7 @@ SetPage {
         border.width: Theme.hair
         border.color: inp.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
         TextInput {
+            renderType: Theme.textCrisp
             id: inp
             anchors.fill: parent
             anchors.leftMargin: Theme.s4
@@ -1824,6 +1831,7 @@ SetPage {
             onTextEdited: fld.edited(text)
         }
         Text {
+            renderType: Theme.textCrisp
             anchors.fill: inp
             verticalAlignment: Text.AlignVCenter
             visible: inp.text === "" && !inp.activeFocus

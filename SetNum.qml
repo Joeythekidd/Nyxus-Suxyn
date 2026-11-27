@@ -42,6 +42,7 @@ Item {
                 width: isDigit ? nm.cellW : isSep ? nm.sepW : glyph.implicitWidth
                 height: nm.implicitHeight
                 Text {
+                    renderType: Theme.textCrisp
                     id: glyph
                     anchors.horizontalCenter: cell.isDigit || cell.isSep ? parent.horizontalCenter : undefined
                     anchors.verticalCenter: parent.verticalCenter

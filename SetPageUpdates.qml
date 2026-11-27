@@ -393,6 +393,7 @@ SetPage {
                     valueText: modelData.to
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s6
                     Layout.rightMargin: Theme.s4
@@ -760,6 +761,7 @@ SetPage {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     visible: page.historyOpen === tx.index
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s6 + 20 + Theme.s5
@@ -856,6 +858,7 @@ SetPage {
                 onCountChanged: if (page.updating && !logView.moving) logView.positionViewAtEnd()
 
                 delegate: Text {
+                    renderType: Theme.textCrisp
                     required property string line
                     width: logView.width
                     text: line

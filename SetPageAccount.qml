@@ -836,6 +836,7 @@ SetPage {
                     spacing: Theme.s3
 
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("Admin")
                         color: Theme.textDim
                         font.family: Theme.fUi

@@ -472,6 +472,7 @@ SetPage {
                 rowSpacing: Theme.s4
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.columnSpan: 2
                     text: page.edId === "" ? qsTr("New shortcut") : qsTr("Change shortcut")
                     color: Theme.text
@@ -481,6 +482,7 @@ SetPage {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Keys")
                     color: Theme.textDim
                     font.family: Theme.fUi
@@ -504,6 +506,7 @@ SetPage {
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: "+"
                         color: Theme.textDim
                         font.family: Theme.fUi
@@ -547,6 +550,7 @@ SetPage {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Does")
                     color: Theme.textDim
                     font.family: Theme.fUi
@@ -568,6 +572,7 @@ SetPage {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     visible: page.edAction === "exec" || page.edAction === "workspace"
                              || page.edAction === "movetoworkspace"
                     text: page.edAction === "exec" ? qsTr("Command") : qsTr("Workspace")
@@ -585,6 +590,7 @@ SetPage {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Name")
                     color: Theme.textDim
                     font.family: Theme.fUi
@@ -598,6 +604,7 @@ SetPage {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.columnSpan: 2
                     Layout.fillWidth: true
                     visible: page.edConflict !== "" || page.edProblem !== ""
@@ -608,6 +615,7 @@ SetPage {
                     wrapMode: Text.WordWrap
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.columnSpan: 2
                     visible: page.edConflict === "" && page.edProblem === ""
                     text: qsTr("%1  →  %2").arg(page.chordText(page.edMods, page.edKey))

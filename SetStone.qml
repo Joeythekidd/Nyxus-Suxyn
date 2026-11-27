@@ -77,6 +77,7 @@ Item {
                 color: st.selected ? FaceKit.void_ : FaceKit.instMuted
             }
             Text {
+                renderType: Theme.textCrisp
                 visible: st.icon === "" && st.glyph !== ""
                 anchors.centerIn: parent
                 text: st.glyph

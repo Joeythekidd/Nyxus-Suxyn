@@ -19,6 +19,7 @@ AppWindow {
         width: parent.width
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: qsTr("Bar-height strip (how it would sit on the Line)")
             color: Theme.textMuted
@@ -33,6 +34,7 @@ AppWindow {
         }
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: qsTr("Full slab — crust, melt rivers, heat shimmer")
             color: Theme.textMuted

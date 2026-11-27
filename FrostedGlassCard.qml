@@ -89,7 +89,7 @@ Item {
         anchors.margins: 1
         radius: Math.max(0, CardsTheme.radius - 1)
         color: "transparent"
-        border.width: 1.5
+        border.width: 2
         border.color: Qt.rgba(root.rim.r, root.rim.g, root.rim.b, root.lit ? 0.65 : 0.14)
         Behavior on border.color { ColorAnimation { duration: 180 } }
     }

@@ -139,6 +139,7 @@ Item {
                 hi: "transparent"; lip: "transparent"
             }
             Text {
+                renderType: Theme.textCrisp
                 anchors.centerIn: parent
                 text: row.glyph
                 font.family: Theme.fIcon
@@ -155,6 +156,7 @@ Item {
             spacing: Theme.s1
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: row.title
                 color: Theme.text
@@ -166,6 +168,7 @@ Item {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: text !== ""
                 // The reason a control is unavailable REPLACES the description
@@ -182,6 +185,7 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             visible: row.valueText !== ""
             text: row.valueText
             color: FaceKit.l0
@@ -206,6 +210,7 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             visible: row.navigates
             text: ""                       // chevron-right
             font.family: Theme.fIcon

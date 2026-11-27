@@ -199,6 +199,7 @@ AppWindow {
             spacing: Theme.s3
             SetButton { icon: "up"; small: true; ghost: true; enabled: win.cwd.length > 0; onClicked: win.goUp() }
             Text {
+                renderType: Theme.textCrisp
                 Layout.preferredWidth: 140
                 text: win.crumb
                 color: FaceKit.text
@@ -279,6 +280,7 @@ AppWindow {
         }
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: win.status
             color: FaceKit.instDim

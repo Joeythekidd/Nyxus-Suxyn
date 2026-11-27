@@ -223,6 +223,7 @@ Item {
             width: page.posterW
             spacing: Theme.s2
             Text {
+                renderType: Theme.textCrisp
                 width: parent.width
                 text: String(card.show.title || "")
                 color: card.hot ? Theme.icePlumGlow : Theme.textMuted
@@ -234,6 +235,7 @@ Item {
                 elide: Text.ElideRight
             }
             Text {
+                renderType: Theme.textCrisp
                 width: parent.width
                 visible: String(card.show.sub || "").length > 0
                 text: String(card.show.sub || "")
@@ -257,6 +259,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: Theme.s2
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Movies")
                     color: Theme.icePlumGlow
                     font.family: Theme.fUiTitle
@@ -264,6 +267,7 @@ Item {
                     font.weight: Theme.wTitle
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     width: parent.width
                     text: page.featured
                           ? (page.featured.title + "  ·  " + page.featured.sub)
@@ -287,6 +291,7 @@ Item {
                     borderColor: Theme.soften(Theme.icePlumGlow, backHov.hovered ? 0.90 : 0.45)
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.centerIn: parent
                     text: qsTr("Esc  ·  home")
                     color: Theme.icePlumGlow
@@ -319,6 +324,7 @@ Item {
                     anchors.fill: parent
                     spacing: Theme.s4
                     Text {
+                        renderType: Theme.textCrisp
                         text: String(shelf.modelData.name || "")
                         color: Theme.icePlumGlow
                         font.family: Theme.fUiTitle

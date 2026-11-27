@@ -1205,6 +1205,7 @@ PanelWindow {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 id: wordmark
                 anchors {
                     left: mark.right
@@ -1266,6 +1267,7 @@ PanelWindow {
                     engaged: Bus.launcherOpen
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     anchors {
                         left: markMirror.right
                         leftMargin: Theme.s5
@@ -1628,6 +1630,7 @@ PanelWindow {
         // window title (Ghostty's title is the command line — that was
         // "the Terminal name is wrong"). Not parked on the shelf.
         Text {
+            renderType: Theme.textCrisp
             id: caption
             z: 20
             property string owner: ""
@@ -1959,6 +1962,7 @@ PanelWindow {
                 height: 26
 
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.centerIn: parent
                     // MEASURED 2026-09-08: U+F287 (usb) is NOT in the font this
                     // renders with. `Theme.fIcon` resolves to Font Awesome 7
@@ -2231,6 +2235,7 @@ PanelWindow {
                         spacing: 1
 
                         Text {
+                            renderType: Theme.textCrisp
                             text: crest.mode === 1 ? qsTr("BATTERY LOW")
                                 : crest.mode === 2 ? (crest.noticeApp || "NOTICE").toUpperCase()
                                 : crest.mode === 3 ? "NOW PLAYING" : ""
@@ -2241,6 +2246,7 @@ PanelWindow {
                             color: crest.mode === 1 ? Theme.danger : Theme.textDim
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             id: crestText
                             width: Math.min(implicitWidth, 260)
                             text: crest.mode === 1 ? Sys.batteryPercent + "% remaining"
@@ -2402,6 +2408,7 @@ PanelWindow {
                 visible: !midClock.showNotice && !(midClock.dialEligible && midClock.showDial)
 
                 Text {
+                    renderType: Theme.textCrisp
                     id: midClockTime
                     anchors.horizontalCenter: parent.horizontalCenter
                     // WIP-103. The bar clock follows the user's format
@@ -2441,6 +2448,7 @@ PanelWindow {
                     color: Theme.text
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     id: midClockDate
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Qt.formatDateTime(clock.date, "ddd d MMM").toUpperCase()
@@ -2484,12 +2492,14 @@ PanelWindow {
                     anchors.centerIn: parent
                     spacing: midClockCol.spacing
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: midClockTime.text
                         font: midClockTime.font
                         color: midClockTime.color
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: midClockDate.text
                         font: midClockDate.font
@@ -2511,6 +2521,7 @@ PanelWindow {
                 Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
 
                 Text {
+                    renderType: Theme.textCrisp
                     id: midNoticeLabel
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("NOW PLAYING")
@@ -2521,6 +2532,7 @@ PanelWindow {
                     color: Theme.textDim
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.min(implicitWidth, 260)
                     text: (Sys.playerTitle || qsTr("Unknown track"))
@@ -2551,12 +2563,14 @@ PanelWindow {
                     anchors.centerIn: parent
                     spacing: midNotice.spacing
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: midNoticeLabel.text
                         font: midNoticeLabel.font
                         color: midNoticeLabel.color
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: midNoticeLine.width
                         text: midNoticeLine.text
@@ -2590,6 +2604,7 @@ PanelWindow {
 
                     // previous / skip-back
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.verticalCenter: parent.verticalCenter
                         text: ""
                         font.family: Theme.fIcon
@@ -2606,6 +2621,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 0
                         Text {
+                            renderType: Theme.textCrisp
                             width: 108
                             // The dial only exists while `dialEligible`, which IS
                             // `playerHasTrack` — so the old `|| "Unknown track"`
@@ -2620,6 +2636,7 @@ PanelWindow {
                             color: Theme.text
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             width: 108
                             text: Sys.playerArtist
                             elide: Text.ElideRight
@@ -2666,6 +2683,7 @@ PanelWindow {
                     // play / pause — glacier[0] ice, same as Widgets now-playing
                     // (TRK-968). sweep0 `#0aa2d6` is leftover teal, not a button.
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.verticalCenter: parent.verticalCenter
                         text: Sys.playerPlaying ? "" : ""
                         font.family: Theme.fIcon
@@ -2677,6 +2695,7 @@ PanelWindow {
 
                     // next / skip-forward
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.verticalCenter: parent.verticalCenter
                         text: ""
                         font.family: Theme.fIcon

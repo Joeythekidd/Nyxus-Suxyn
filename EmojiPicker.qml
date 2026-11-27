@@ -294,6 +294,7 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("EMOJI & SYMBOLS")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
@@ -303,6 +304,7 @@ PanelWindow {
                 }
                 Item { Layout.fillWidth: true }
                 Text {
+                    renderType: Theme.textCrisp
                     text: root.shown.length + (root.shown.length === 1 ? qsTr(" result") : qsTr(" results"))
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
@@ -327,12 +329,14 @@ PanelWindow {
                     spacing: Theme.s5
 
                     Text {
+                        renderType: Theme.textCrisp
                         text: ""
                         font.family: Theme.fIcon
                         font.pixelSize: Theme.tBody
                         color: Theme.textMuted
                     }
                     TextInput {
+                        renderType: Theme.textCrisp
                         id: field
                         Layout.fillWidth: true
                         color: Theme.text
@@ -358,6 +362,7 @@ PanelWindow {
                         Keys.onBacktabPressed: root.move(-1)
 
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.verticalCenter: parent.verticalCenter
                             text: qsTr("Search emoji and symbols…")
                             color: Theme.textDim
@@ -374,6 +379,7 @@ PanelWindow {
             // list is one ranked thing and a heading over part of it would be
             // a lie about where the boundary is.
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: !root.searching && root.recentItems.length > 0
                 text: qsTr("RECENT")
@@ -419,6 +425,7 @@ PanelWindow {
                         border.color: cell.index === root.cursor ? root.iceFocus : root.iceHover
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         text: cell.modelData.e
                         // Theme.fEmoji, never the family string. 13q21's
@@ -442,11 +449,13 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s5
                 Text {
+                    renderType: Theme.textCrisp
                     text: root.shown.length > 0 ? root.shown[root.cursor].e : ""
                     font.family: Theme.fEmoji
                     font.pixelSize: Theme.tTitle
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: root.shown.length > 0 ? root.shown[root.cursor].n
                                                 : "No emoji matches that"
@@ -456,6 +465,7 @@ PanelWindow {
                     elide: Text.ElideRight
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Enter copies  ·  Esc closes")
                     color: Theme.textDim
                     font.family: Theme.fUi

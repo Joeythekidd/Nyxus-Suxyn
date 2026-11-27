@@ -99,6 +99,7 @@ Item {
                 spacing: Theme.s3
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: qsTr("Notifications")
                     color: Theme.text
@@ -111,6 +112,7 @@ Item {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     text: fly.entries.length
                     visible: fly.entries.length > 0
                     color: Theme.textDim
@@ -120,6 +122,7 @@ Item {
 
                 // Dismiss everything waiting.
                 Text {
+                    renderType: Theme.textCrisp
                     text: ""
                     visible: fly.entries.length > 0
                     font.family: Theme.fIcon
@@ -133,6 +136,7 @@ Item {
                 // host owns both — but a person who opened this with a button
                 // expects to see the way back on the panel.
                 Text {
+                    renderType: Theme.textCrisp
                     text: ""
                     font.family: Theme.fIcon
                     font.pixelSize: Theme.tCaption
@@ -196,6 +200,7 @@ Item {
                     spacing: Theme.s2
 
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: qsTr("WAITING")
                         color: Theme.textDim
@@ -244,6 +249,7 @@ Item {
                                     spacing: Theme.s2
 
                                     Text {
+                                        renderType: Theme.textCrisp
                                         Layout.fillWidth: true
                                         text: String(entryRow.modelData.summary || "")
                                         color: Theme.text
@@ -254,6 +260,7 @@ Item {
                                     }
 
                                     Text {
+                                        renderType: Theme.textCrisp
                                         text: ""
                                         visible: entryHov.hovered
                                         font.family: Theme.fIcon
@@ -266,6 +273,7 @@ Item {
                                 }
 
                                 Text {
+                                    renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: String(entryRow.modelData.appName || "")
                                     visible: text !== ""
@@ -281,6 +289,7 @@ Item {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         visible: fly.entries.length === 0
                         text: qsTr("Nothing waiting.")
@@ -306,6 +315,7 @@ Item {
                     spacing: Theme.s2
 
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: qsTr("PER APP")
                         color: Theme.textDim
@@ -325,6 +335,7 @@ Item {
                             spacing: 0
 
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: String(appBlock.modelData)
                                 color: Theme.text
@@ -357,6 +368,7 @@ Item {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         visible: Sys.notifyApps.length === 0
                         wrapMode: Text.WordWrap
@@ -367,6 +379,7 @@ Item {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         visible: Sys.notifyApps.length > 4
                         text: (Sys.notifyApps.length - 4) + qsTr(" more in Settings ▸ Notifications")
@@ -407,6 +420,7 @@ Item {
         spacing: Theme.s3
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: line.label
             color: Theme.text
@@ -416,6 +430,7 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             text: line.reading
             visible: line.reading !== ""
             color: Theme.textDim

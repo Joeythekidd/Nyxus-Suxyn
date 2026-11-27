@@ -73,6 +73,7 @@ Item {
             spacing: Theme.s6
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: page.blurb !== ""
                 text: page.blurb

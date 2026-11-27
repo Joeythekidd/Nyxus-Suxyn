@@ -15,6 +15,7 @@ Item {
     implicitHeight: 48
 
     Text {
+        renderType: Theme.textCrisp
         id: lb
         text: ro.label.toUpperCase()
         height: 16
@@ -39,6 +40,7 @@ Item {
             color: ro._c
         }
         Text {
+            renderType: Theme.textCrisp
             visible: !ro.numeric
             height: 24
             verticalAlignment: Text.AlignVCenter
@@ -51,6 +53,7 @@ Item {
             width: Math.min(implicitWidth, 220)
         }
         Text {
+            renderType: Theme.textCrisp
             visible: ro.unit !== ""
             height: 24
             verticalAlignment: Text.AlignBottom

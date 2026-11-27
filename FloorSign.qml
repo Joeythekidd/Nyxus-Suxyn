@@ -16,6 +16,7 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 8
         Text {
+            renderType: Theme.textCrisp
             text: sign.title
             color: sign.neon
             font.pixelSize: 42
@@ -23,6 +24,7 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
         }
         Text {
+            renderType: Theme.textCrisp
             visible: sign.sub !== ""
             text: sign.sub
             color: "#e8e4dc"

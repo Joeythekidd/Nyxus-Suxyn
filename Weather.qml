@@ -327,6 +327,7 @@ AppWindow {
             anchors.margins: Theme.s2
             spacing: Theme.s2
             Text {
+                renderType: Theme.textCrisp
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: hour.row.t || "—"
@@ -336,6 +337,7 @@ AppWindow {
                 elide: Text.ElideRight
             }
             Text {
+                renderType: Theme.textCrisp
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: win.n(hour.row.temp)
@@ -346,6 +348,7 @@ AppWindow {
                 elide: Text.ElideRight
             }
             Text {
+                renderType: Theme.textCrisp
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: hour.row.pop === null || hour.row.pop === undefined
@@ -379,6 +382,7 @@ AppWindow {
             anchors.margins: Theme.s3
             spacing: Theme.s2
             Text {
+                renderType: Theme.textCrisp
                 width: parent.width
                 text: win.weekday(day.row.date).toUpperCase()
                 color: day.today ? FaceKit.instInk : FaceKit.instDim
@@ -390,6 +394,7 @@ AppWindow {
             }
             NyxIcon { name: win.iconFor(day.row.label); size: 24; color: day.today ? FaceKit.instInk : FaceKit.instMuted }
             Text {
+                renderType: Theme.textCrisp
                 width: parent.width
                 text: win.n(day.row.max) + " / " + win.n(day.row.min)
                 color: day.today ? FaceKit.instInk : FaceKit.text
@@ -399,6 +404,7 @@ AppWindow {
                 elide: Text.ElideRight
             }
             Text {
+                renderType: Theme.textCrisp
                 width: parent.width
                 visible: day.row.pop !== null && day.row.pop !== undefined
                 text: win.n(day.row.pop) + "%"
@@ -551,6 +557,7 @@ AppWindow {
                             NyxIcon { anchors.verticalCenter: parent.verticalCenter; name: win.iconFor(win.label); size: 24; color: FaceKit.instMuted }
                             SetNum { anchors.verticalCenter: parent.verticalCenter; text: win.n(win.temp); size: Theme.instTHero }
                             Text {
+                                renderType: Theme.textCrisp
                                 anchors.baseline: parent.children[1].bottom
                                 text: win.unit + " " + (win.offline && !win.label.length ? qsTr("offline, no forecast yet") : win.label)
                                 color: FaceKit.instDim
@@ -583,6 +590,7 @@ AppWindow {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         visible: win.bulletin.length > 0
                         width: parent.width
                         text: win.bulletin
@@ -638,6 +646,7 @@ AppWindow {
         }
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: win.fetching ? qsTr("Updating…") : win.status
             color: FaceKit.instDim

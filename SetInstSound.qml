@@ -25,9 +25,9 @@ SetInstrument {
             SetPips { Layout.fillWidth: true; pipH: 12; frac: Sys.muted ? 0 : Math.min(1, Sys.volume); hot: Sys.volume > 1.0 }
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "0"; font.family: FaceKit.fNum; font.pixelSize: Theme.tMicro; color: FaceKit.dim }
+                Text { renderType: Theme.textCrisp; text: "0"; font.family: FaceKit.fNum; font.pixelSize: Theme.tMicro; color: FaceKit.dim }
                 Item { Layout.fillWidth: true }
-                Text { text: "100"; font.family: FaceKit.fNum; font.pixelSize: Theme.tMicro; color: FaceKit.dim }
+                Text { renderType: Theme.textCrisp; text: "100"; font.family: FaceKit.fNum; font.pixelSize: Theme.tMicro; color: FaceKit.dim }
             }
         }
     }

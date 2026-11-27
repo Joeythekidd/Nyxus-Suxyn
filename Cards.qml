@@ -253,10 +253,11 @@ AppWindow {
                         color: win.page === modelData.id
                                ? Qt.rgba(CardsTheme.neonCyan.r, CardsTheme.neonCyan.g, CardsTheme.neonCyan.b, 0.16)
                                : "transparent"
-                        border.width: 1.5
+                        border.width: 2
                         border.color: win.page === modelData.id ? CardsTheme.neonCyan
                                     : Qt.rgba(CardsTheme.neonCyan.r, CardsTheme.neonCyan.g, CardsTheme.neonCyan.b, 0.22)
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.centerIn: parent
                             text: modelData.label
                             color: win.page === modelData.id ? CardsTheme.neonCyan : CardsTheme.textMuted
@@ -276,6 +277,7 @@ AppWindow {
                     border.width: 1
                     border.color: CardsTheme.neonAmber
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         text: qsTr("REFRESH")
                         color: CardsTheme.neonAmber
@@ -293,6 +295,7 @@ AppWindow {
                     }
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     text: (win.stats.cards || 0).toLocaleString() + " catalog"
                     color: CardsTheme.textMuted
                     font.pixelSize: 12
@@ -315,6 +318,7 @@ AppWindow {
                         anchors.margins: 10
                         spacing: 0
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("RAW OWNED")
                             color: CardsTheme.neonCyan
                             font.pixelSize: 10
@@ -322,6 +326,7 @@ AppWindow {
                             font.bold: true
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: win.money(win.totals.raw_total)
                             color: CardsTheme.textPrimary
                             font.pixelSize: 26
@@ -329,6 +334,7 @@ AppWindow {
                             font.family: CardsTheme.fontMono
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("TCGPlayer market · %1 copies").arg(win.totals.count || 0)
                             color: CardsTheme.textMuted
                             font.pixelSize: 11
@@ -348,6 +354,7 @@ AppWindow {
                         anchors.margins: 10
                         spacing: 0
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("PSA / GRADED")
                             color: CardsTheme.neonMagenta
                             font.pixelSize: 10
@@ -355,6 +362,7 @@ AppWindow {
                             font.bold: true
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: win.money(win.totals.graded_total)
                             color: CardsTheme.textPrimary
                             font.pixelSize: 26
@@ -362,6 +370,7 @@ AppWindow {
                             font.family: CardsTheme.fontMono
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: (win.totals.graded_missing || 0) > 0
                                   ? qsTr("slabs locked · %1 raw still need a PSA 10").arg(win.totals.graded_missing)
                                   : qsTr("PSA 10 on raw · slabs at their real grade")
@@ -385,6 +394,7 @@ AppWindow {
                         anchors.margins: 10
                         spacing: 0
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("BOTH TOTALS")
                             color: CardsTheme.textMuted
                             font.pixelSize: 10
@@ -392,6 +402,7 @@ AppWindow {
                             font.bold: true
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("Raw %1").arg(win.money(win.totals.raw_total))
                             color: CardsTheme.neonCyan
                             font.pixelSize: 14
@@ -399,6 +410,7 @@ AppWindow {
                             font.family: CardsTheme.fontMono
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("PSA / slabs %1").arg(win.money(win.totals.graded_total))
                             color: CardsTheme.neonMagenta
                             font.pixelSize: 14
@@ -417,6 +429,7 @@ AppWindow {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 visible: win.page === "wall" && (win.totals.missing || 0) > 0
                 Layout.fillWidth: true
                 text: qsTr("%1 copies have no raw market yet (new Mega sets, Classic 034, promos). Small dollars are the live sold price for that exact printing.").arg(win.totals.missing || 0)
@@ -449,6 +462,7 @@ AppWindow {
                         border.color: win.filter === modelData.id ? CardsTheme.neonAmber
                                     : Qt.rgba(CardsTheme.textMuted.r, CardsTheme.textMuted.g, CardsTheme.textMuted.b, 0.35)
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.centerIn: parent
                             text: modelData.label
                             color: win.filter === modelData.id ? CardsTheme.neonAmber : CardsTheme.textMuted
@@ -495,6 +509,7 @@ AppWindow {
                                     source: modelData.image_url || ""
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     anchors.centerIn: parent
                                     visible: !(modelData.image_url)
                                     text: qsTr("NO SCAN")
@@ -512,6 +527,7 @@ AppWindow {
                                 }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: (modelData.name || "")
                                       + ((modelData.qty && Number(modelData.qty) > 1)
                                          ? ("  ×" + modelData.qty) : "")
@@ -525,6 +541,7 @@ AppWindow {
                                 Layout.fillWidth: true
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: (modelData.set_name || "") + " · " + (modelData.number || "")
                                 color: CardsTheme.textMuted
                                 font.pixelSize: 10
@@ -565,6 +582,7 @@ AppWindow {
                         width: parent.width
                         spacing: 14
                         Text {
+                            renderType: Theme.textCrisp
                             text: win.hot.gainers_ready
                                   ? qsTr("Top 7-day gainers · live TCGPlayer market")
                                   : qsTr("7-day gainers need a second daily snapshot. Chase below is live market, not a guess.")
@@ -597,6 +615,7 @@ AppWindow {
                                             source: modelData.image_small || ""
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             text: modelData.name || ""
                                             color: CardsTheme.textPrimary
                                             font.bold: true
@@ -620,6 +639,7 @@ AppWindow {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("Chase · Illustration Rare / Special Art / Secret")
                             color: CardsTheme.neonMagenta
                             font.pixelSize: 11
@@ -650,6 +670,7 @@ AppWindow {
                                             source: modelData.image_small || ""
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             text: modelData.name || ""
                                             color: CardsTheme.textPrimary
                                             font.bold: true
@@ -661,6 +682,7 @@ AppWindow {
                                             Layout.fillWidth: true
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             text: (modelData.rarity || "") + " · " + win.money(modelData.raw_market)
                                             color: CardsTheme.neonAmber
                                             font.pixelSize: 11
@@ -681,7 +703,7 @@ AppWindow {
                         Layout.preferredHeight: 48
                         radius: 12
                         color: Qt.rgba(0.08, 0.11, 0.16, 0.9)
-                        border.width: 1.5
+                        border.width: 2
                         border.color: searchIn.activeFocus ? CardsTheme.neonCyan
                                       : Qt.rgba(CardsTheme.neonCyan.r, CardsTheme.neonCyan.g, CardsTheme.neonCyan.b, 0.25)
                         Behavior on border.color { ColorAnimation { duration: 140 } }
@@ -700,6 +722,7 @@ AppWindow {
                         }
 
                         TextInput {
+                            renderType: Theme.textCrisp
                             id: searchIn
                             anchors.fill: parent
                             anchors.leftMargin: 16
@@ -715,6 +738,7 @@ AppWindow {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.left: parent.left
                             anchors.leftMargin: 16
                             anchors.verticalCenter: parent.verticalCenter
@@ -731,6 +755,7 @@ AppWindow {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         visible: win.catalogHits.length === 0
                         text: qsTr("Type a name or set. Raw is TCGPlayer sold comps. PSA 10 shows when a verified sale exists.")
                         color: CardsTheme.textMuted
@@ -775,6 +800,7 @@ AppWindow {
                                     }
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     text: modelData.name || ""
                                     color: CardsTheme.textPrimary
                                     font.bold: true
@@ -786,6 +812,7 @@ AppWindow {
                                     Layout.fillWidth: true
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     text: (modelData.set_name || "") + " · " + (modelData.number || "")
                                     color: CardsTheme.textMuted
                                     font.pixelSize: 10
@@ -829,6 +856,7 @@ AppWindow {
             border.width: 1
             border.color: CardsTheme.neonCyan
             Text {
+                renderType: Theme.textCrisp
                 id: toastTxt
                 anchors.centerIn: parent
                 text: win.toast

@@ -10,6 +10,7 @@ Rectangle {
     color: "#00000000"
 
     Text {
+        renderType: Theme.textCrisp
         anchors.centerIn: parent
         text: g.kind === "moon" ? "☽"
             : (g.kind === "planet" ? "●"
@@ -20,6 +21,7 @@ Rectangle {
         styleColor: "#4a7a18"
     }
     Text {
+        renderType: Theme.textCrisp
         visible: g.kind === "planet"
         anchors.centerIn: parent
         text: "○"
@@ -28,6 +30,7 @@ Rectangle {
         opacity: 0.7
     }
     Text {
+        renderType: Theme.textCrisp
         visible: g.kind === "shoot"
         anchors.left: parent.left
         anchors.bottom: parent.bottom

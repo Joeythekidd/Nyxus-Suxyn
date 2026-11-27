@@ -307,6 +307,7 @@ SetPage {
             unavailableReason: qsTr("Choose a paired phone first")
 
             TextInput {
+                renderType: Theme.textCrisp
                 // TRK-4300: was implicitWidth/implicitHeight from a Theme.s10
                 // that does not exist — TextInput's implicitHeight is
                 // read-only, so the whole page failed to load.

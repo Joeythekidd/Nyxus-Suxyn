@@ -104,6 +104,7 @@ Item {
             visible: inst.label !== ""
             spacing: Theme.s4
             Text {
+                renderType: Theme.textCrisp
                 text: inst.label.toUpperCase()
                 font.family: FaceKit.fNum
                 font.pixelSize: Theme.instTLabel
@@ -113,6 +114,7 @@ Item {
             }
             Item { Layout.fillWidth: true }
             Text {
+                renderType: Theme.textCrisp
                 visible: inst.live !== ""
                 text: inst.live
                 font.family: FaceKit.fNum
@@ -129,6 +131,7 @@ Item {
             Layout.fillWidth: true
             spacing: Theme.s2
             Text {
+                renderType: Theme.textCrisp
                 visible: inst.headline !== ""
                 text: FaceKit.zero(inst.headline)
                 font.family: FaceKit.fTech
@@ -139,6 +142,7 @@ Item {
                 Layout.fillWidth: true
             }
             Text {
+                renderType: Theme.textCrisp
                 visible: inst.subtitle !== ""
                 text: inst.subtitle
                 font.family: FaceKit.fNum

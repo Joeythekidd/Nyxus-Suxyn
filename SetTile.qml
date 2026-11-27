@@ -70,6 +70,7 @@ Item {
                     color: tile.on ? FaceKit.instLit : FaceKit.instMuted
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     visible: tile.icon === ""
                     anchors.centerIn: parent
                     text: tile.glyph

@@ -448,6 +448,7 @@ AppWindow {
                     anchors.leftMargin: Theme.s4
                     spacing: Theme.s3
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("INFO")
                         color: Theme.textDim
                         font.family: Theme.fUi
@@ -456,6 +457,7 @@ AppWindow {
                         font.letterSpacing: Theme.trackMicro
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         width: parent.width
                         text: win.currentName
                         color: Theme.text
@@ -464,6 +466,7 @@ AppWindow {
                         wrapMode: Text.WrapAnywhere
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: win.imgW && win.imgH ? (win.imgW + " × " + win.imgH) : "—"
                         color: Theme.textMuted
                         font.family: Theme.fNum
@@ -471,6 +474,7 @@ AppWindow {
                         font.features: ({ "tnum": 1 })
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: win.bytes ? (Math.round(win.bytes / 1024) + " KiB") : "—"
                         color: Theme.textDim
                         font.family: Theme.fNum
@@ -478,6 +482,7 @@ AppWindow {
                         font.features: ({ "tnum": 1 })
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: !!(win.exif.Make || win.exif.Model)
                         width: parent.width
                         text: [win.exif.Make, win.exif.Model].filter(function (s) { return s; }).join(" ")
@@ -487,6 +492,7 @@ AppWindow {
                         wrapMode: Text.WordWrap
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: !!(win.exif.DateTimeOriginal || win.exif.DateTime)
                         width: parent.width
                         text: win.exif.DateTimeOriginal || win.exif.DateTime || ""
@@ -495,6 +501,7 @@ AppWindow {
                         font.pixelSize: Theme.tCaption
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: !!(win.exif.LensModel || win.exif.FocalLength || win.exif.FNumber)
                         width: parent.width
                         text: [win.exif.LensModel, win.exif.FocalLength, win.exif.FNumber ? ("f/" + win.exif.FNumber) : ""].filter(function (s) { return s; }).join(" · ")
@@ -504,6 +511,7 @@ AppWindow {
                         wrapMode: Text.WordWrap
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: win.exif.ISOSpeedRatings !== undefined && String(win.exif.ISOSpeedRatings).length > 0
                         text: "ISO " + win.exif.ISOSpeedRatings
                         color: Theme.textDim
@@ -568,6 +576,7 @@ AppWindow {
         }
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: win.status
             color: FaceKit.instDim

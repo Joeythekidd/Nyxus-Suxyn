@@ -303,6 +303,7 @@ Item {
             // a 148 px half-pill. A floor plus a centred alignment is the
             // 20 px column the mockup draws.
             Text {
+                renderType: Theme.textCrisp
                 Layout.preferredWidth: Theme.s7
                 Layout.minimumWidth: Theme.s7
                 horizontalAlignment: Text.AlignHCenter
@@ -318,6 +319,7 @@ Item {
                 spacing: 0
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: pill.label
                     color: pill.active ? Theme.text : Theme.textMuted
@@ -328,6 +330,7 @@ Item {
                     Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: pill.sub
                     color: Theme.textDim

@@ -41,6 +41,7 @@ Item {
         spacing: Theme.s4
         NyxIcon { name: bn.icon; size: 16; color: bn.tone }
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: bn.text
             wrapMode: Text.WordWrap

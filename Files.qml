@@ -1146,6 +1146,7 @@ AppWindow {
     }
 
     component SideHead: Text {
+        renderType: Theme.textCrisp
         color: FaceKit.instDim
         font.family: FaceKit.fNum
         font.pixelSize: Theme.instTLabel
@@ -1169,6 +1170,7 @@ AppWindow {
             fill: sr.current || sideDrop.containsDrag ? FaceKit.instWashHot : FaceKit.instWash
         }
         Text {
+            renderType: Theme.textCrisp
             id: srGlyph
             visible: sr.glyph.length > 0
             anchors.verticalCenter: parent.verticalCenter
@@ -1180,6 +1182,7 @@ AppWindow {
             font.pixelSize: Theme.tCaption
         }
         Text {
+            renderType: Theme.textCrisp
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
             anchors.leftMargin: Theme.s4 + (sr.glyph.length ? 20 : 0)
@@ -1226,6 +1229,7 @@ AppWindow {
             radius: Theme.r1
             color: ejHov.hovered ? Theme.elevated : "transparent"
             Text {
+                renderType: Theme.textCrisp
                 anchors.centerIn: parent
                 text: ""
                 color: ejHov.hovered ? Theme.text : FaceKit.instMuted
@@ -1268,6 +1272,7 @@ AppWindow {
                 anchors.rightMargin: Theme.s4
                 spacing: 2
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("PLACES")
                     color: FaceKit.instDim
                     font.family: Theme.fUi
@@ -1329,6 +1334,7 @@ AppWindow {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             topPadding: Theme.s5
                             text: qsTr("NETWORK")
                             color: FaceKit.instDim
@@ -1338,6 +1344,7 @@ AppWindow {
                             font.letterSpacing: Theme.trackMicro
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("Network")
                             color: FaceKit.instMuted
                             font.family: Theme.fUi
@@ -1393,6 +1400,7 @@ AppWindow {
                         edge: win.pathEdit || crumbHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: !win.pathEdit
                         anchors.centerIn: parent
                         width: parent.width - 16
@@ -1407,6 +1415,7 @@ AppWindow {
                     HoverHandler { id: crumbHov; cursorShape: Qt.IBeamCursor }
                     TapHandler { enabled: !win.pathEdit; onTapped: win.startPathEdit() }
                     TextInput {
+                        renderType: Theme.textCrisp
                         id: pathInput
                         visible: win.pathEdit
                         anchors.fill: parent
@@ -1544,6 +1553,7 @@ AppWindow {
                                             fill: FaceKit.instWash
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             anchors.centerIn: parent
                                             visible: !thumbImg.visible
                                             text: win.glyphFor(rowItem.modelData)
@@ -1565,6 +1575,7 @@ AppWindow {
                                         }
                                     }
                                     Text {
+                                        renderType: Theme.textCrisp
                                         Layout.fillWidth: true
                                         text: rowItem.modelData.name
                                         color: rowItem.modelData.hidden ? FaceKit.instMuted : Theme.text
@@ -1573,6 +1584,7 @@ AppWindow {
                                         elide: Text.ElideRight
                                     }
                                     Text {
+                                        renderType: Theme.textCrisp
                                         visible: (win.inTrash || win.searchMode)
                                                  && (rowItem.modelData.orig || rowItem.modelData.where || "").length > 0
                                         Layout.maximumWidth: 260
@@ -1583,6 +1595,7 @@ AppWindow {
                                         elide: Text.ElideMiddle
                                     }
                                     Text {
+                                        renderType: Theme.textCrisp
                                         text: rowItem.modelData.sizeText
                                         color: FaceKit.instDim
                                         font.family: Theme.fNum
@@ -1590,6 +1603,7 @@ AppWindow {
                                         font.features: ({ "tnum": 1 })
                                     }
                                     Text {
+                                        renderType: Theme.textCrisp
                                         Layout.preferredWidth: 140
                                         horizontalAlignment: Text.AlignRight
                                         text: rowItem.modelData.mtimeText
@@ -1760,6 +1774,7 @@ AppWindow {
                                 border.width: 1
                                 border.color: Theme.soften(win.ice, 0.70)
                                 Text {
+                                    renderType: Theme.textCrisp
                                     anchors.centerIn: parent
                                     visible: !cellThumb.visible
                                     text: win.glyphFor(cell.modelData)
@@ -1781,6 +1796,7 @@ AppWindow {
                                 }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 width: parent.width
                                 text: cell.modelData.name
                                 color: cell.modelData.hidden ? FaceKit.instMuted : Theme.text
@@ -1897,6 +1913,7 @@ AppWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s3
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: {
                         if (win.searchMode) {
@@ -1944,6 +1961,7 @@ AppWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s3
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: win.picked.length
                           ? qsTr("%1 selected — Attach sends them to the app that asked.").arg(win.picked.length)
@@ -1960,7 +1978,7 @@ AppWindow {
                     color: Theme.elevated
                     border.width: 1
                     border.color: Theme.soften(win.iceHair, 0.85)
-                    Text { anchors.centerIn: parent; text: qsTr("Cancel"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                    Text { renderType: Theme.textCrisp; anchors.centerIn: parent; text: qsTr("Cancel"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                     TapHandler { onTapped: win.finishPick(false) }
                 }
                 Rectangle {
@@ -1970,6 +1988,7 @@ AppWindow {
                     color: win.ice
                     opacity: win.picked.length ? 1 : 0.4
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         text: qsTr("Attach")
                         color: Theme.void_
@@ -2023,6 +2042,7 @@ AppWindow {
                     Layout.fillWidth: true
                     spacing: Theme.s4
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: win.previewData.name || win.baseName(win.previewPath)
                         color: Theme.text
@@ -2032,6 +2052,7 @@ AppWindow {
                         elide: Text.ElideMiddle
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: !!win.previewData.name
                         text: (win.previewData.sizeText || "") + "  ·  " + (win.previewData.mtimeText || "")
                         color: FaceKit.instDim
@@ -2071,6 +2092,7 @@ AppWindow {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             id: previewText
                             width: textFlick.width
                             text: win.previewData.text || ""
@@ -2082,6 +2104,7 @@ AppWindow {
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         width: parent.width - 40
                         visible: pcard.kind === "none" || pcard.kind === "dir"
@@ -2096,6 +2119,7 @@ AppWindow {
                     }
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: (win.previewData.note && (pcard.kind === "text" || pcard.kind === "pdf")
                            ? win.previewData.note + "  ·  " : "")
@@ -2154,6 +2178,7 @@ AppWindow {
                 spacing: Theme.s5
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: win.sheetTitle
                     color: Theme.text
@@ -2173,6 +2198,7 @@ AppWindow {
                     border.width: 1
                     border.color: Theme.soften(win.iceHair, promptInput.activeFocus ? 0.85 : 0.45)
                     TextInput {
+                        renderType: Theme.textCrisp
                         id: promptInput
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
@@ -2193,6 +2219,7 @@ AppWindow {
 
                 // confirm (Empty Trash)
                 Text {
+                    renderType: Theme.textCrisp
                     visible: win.sheet === "confirm"
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
@@ -2232,6 +2259,7 @@ AppWindow {
                             required property var modelData
                             spacing: Theme.s6
                             Text {
+                                renderType: Theme.textCrisp
                                 width: 96
                                 text: parent.modelData[0]
                                 color: FaceKit.instDim
@@ -2242,6 +2270,7 @@ AppWindow {
                                 topPadding: 2
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 width: card.width - 2 * Theme.s7 - 96 - Theme.s6
                                 text: parent.modelData[1]
                                 color: Theme.text
@@ -2261,6 +2290,7 @@ AppWindow {
                     Layout.fillWidth: true
                     spacing: win.rowGap
                     Text {
+                        renderType: Theme.textCrisp
                         visible: !!win.sheetData.loading || (win.sheetData.apps || []).length === 0
                         text: win.sheetData.loading ? qsTr("Looking for apps…")
                                                     : qsTr("No app is registered for %1").arg(win.sheetData.mime || qsTr("this file"))
@@ -2292,6 +2322,7 @@ AppWindow {
                                 source: Quickshell.iconPath(String(appRow.modelData.id).replace(/\.desktop$/, ""), "application-x-executable")
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 anchors.left: appIcon.right
                                 anchors.leftMargin: Theme.s4
                                 anchors.right: parent.right

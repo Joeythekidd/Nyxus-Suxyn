@@ -117,6 +117,7 @@ Item {
 
     // ── the readout ─────────────────────────────────────────────────────
     Text {
+        renderType: Theme.textCrisp
         id: readout
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter

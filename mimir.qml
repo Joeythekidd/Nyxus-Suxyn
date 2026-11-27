@@ -196,6 +196,7 @@ ShellRoot {
                         spacing: 10
                         HeaderBtn { visible: root.mode === "focus"; label: "‹ back"; onTap: root.toGrid() }
                     Text {
+                        renderType: Theme.textCrisp
                         text: root.mode === "focus" ? "Mimir · chat " + (root.focusIdx + 1) : "Mimir"
                         color: Theme.text; font.pixelSize: 17; font.weight: Font.Medium
                     }
@@ -248,7 +249,7 @@ ShellRoot {
         color: ma.containsMouse ? Theme.glassFill : "transparent"
         border.color: Qt.rgba(root.pale.r, root.pale.g, root.pale.b, ma.containsMouse ? 0.45 : 0)
         border.width: 1
-        Text { id: t; anchors.centerIn: parent; text: parent.label; color: Theme.textDim; font.pixelSize: 13 }
+        Text { renderType: Theme.textCrisp; id: t; anchors.centerIn: parent; text: parent.label; color: Theme.textDim; font.pixelSize: 13 }
         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor; onClicked: parent.tap() }
     }
@@ -288,6 +289,7 @@ ShellRoot {
                 contentHeight: body.implicitHeight
                 clip: true
                 Text {
+                    renderType: Theme.textCrisp
                     id: body
                     width: parent.width
                     text: cp.transcript
@@ -309,6 +311,7 @@ ShellRoot {
                     anchors.leftMargin: 14
                     anchors.rightMargin: 14
                     TextInput {
+                        renderType: Theme.textCrisp
                         id: input
                         Layout.fillWidth: true
                         color: Theme.text
@@ -327,6 +330,7 @@ ShellRoot {
                         onActiveFocusChanged: console.log("MIMIR-DBG input activeFocus=" + activeFocus + " big=" + cp.big)
                         onAccepted: { root.ask(cp.idx, text); text = ""; }
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.verticalCenter: parent.verticalCenter
                             text: cp.big ? "Ask Mimir…" : "Ask…"
                             color: Theme.textDim
@@ -334,7 +338,7 @@ ShellRoot {
                             visible: input.text.length === 0
                         }
                     }
-                    Text { text: (root.pending[cp.idx] === true) ? "…" : "⏎"
+                    Text { renderType: Theme.textCrisp; text: (root.pending[cp.idx] === true) ? "…" : "⏎"
                            color: Theme.textDim; font.pixelSize: 14 }
                 }
             }

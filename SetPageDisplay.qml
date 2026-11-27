@@ -1233,6 +1233,7 @@ SetPage {
                     antialiasing: true
 
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         width: parent.width - 2 * Theme.s4
                         text: String(tile.modelData.name || "DISPLAY") + "\n"

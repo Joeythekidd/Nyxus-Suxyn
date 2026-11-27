@@ -31,6 +31,7 @@ Item {
             anchors.margins: 16
             spacing: 6
             Text {
+                renderType: Theme.textCrisp
                 text: "NOW PLAYING"
                 color: "#ff2bd6"
                 font.pixelSize: 22
@@ -39,6 +40,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
             }
             Text {
+                renderType: Theme.textCrisp
                 text: "Continue watching  ·  Posters"
                 color: "#e8e4dc"
                 font.pixelSize: 14
@@ -68,6 +70,7 @@ Item {
             anchors.margins: 16
             spacing: 6
             Text {
+                renderType: Theme.textCrisp
                 text: "INSERT COIN"
                 color: "#00e5ff"
                 font.pixelSize: 22
@@ -76,6 +79,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
             }
             Text {
+                renderType: Theme.textCrisp
                 text: "Continue playing  ·  Scores"
                 color: "#e8e4dc"
                 font.pixelSize: 14
@@ -116,6 +120,7 @@ Item {
             anchors.margins: 18
             spacing: 8
             Text {
+                renderType: Theme.textCrisp
                 text: "THE FLOOR"
                 color: "#ffea00"
                 font.pixelSize: 26
@@ -129,6 +134,7 @@ Item {
                 color: "#ff2bd6"
             }
             Text {
+                renderType: Theme.textCrisp
                 text: "Pins  ·  Continue  ·  Mix"
                 color: "#c8c4cc"
                 font.pixelSize: 15

@@ -323,6 +323,7 @@ SetPage {
         }
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s5
             Layout.rightMargin: Theme.s5

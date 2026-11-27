@@ -337,6 +337,7 @@ AppWindow {
                 Repeater {
                     model: win.baseRows
                     Text {
+                        renderType: Theme.textCrisp
                         required property var modelData
                         Layout.fillWidth: true
                         text: modelData.k + "  " + modelData.v
@@ -363,6 +364,7 @@ AppWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("TAPE")
                             color: FaceKit.instDim
                             font.family: FaceKit.fNum
@@ -376,6 +378,7 @@ AppWindow {
                     Repeater {
                         model: win.tape.slice(0, 2)
                         Text {
+                            renderType: Theme.textCrisp
                             required property var modelData
                             Layout.fillWidth: true
                             text: modelData.expr + "  =  " + modelData.result

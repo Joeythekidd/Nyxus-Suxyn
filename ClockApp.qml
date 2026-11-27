@@ -319,6 +319,7 @@ AppWindow {
                     spacing: Theme.s3
                     NyxIcon { name: "bell"; size: 16; color: FaceKit.instWarn }
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: ringRow.modelData.text
                         color: FaceKit.text
@@ -385,6 +386,7 @@ AppWindow {
                                 Cap { text: zc.modelData.city.toUpperCase(); width: parent.width - 24; elide: Text.ElideRight }
                                 SetNum { text: zc.modelData.time; size: Theme.instTRead; weight: Font.Bold; lineHeight: 24 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     text: zc.modelData.band + "  ·  " + zc.modelData.date
                                     color: FaceKit.instDim
                                     font.family: FaceKit.fNum
@@ -439,7 +441,7 @@ AppWindow {
                 Ghost { icon: "minus"; onTapped: win.alH = (win.alH + 23) % 24 }
                 SetNum { text: win.pad(win.alH); size: Theme.instTRead; weight: Font.Bold; lineHeight: 24 }
                 Ghost { icon: "plus"; onTapped: win.alH = (win.alH + 1) % 24 }
-                Text { text: ":"; color: FaceKit.instDim; font.family: FaceKit.fTech; font.pixelSize: Theme.instTRead }
+                Text { renderType: Theme.textCrisp; text: ":"; color: FaceKit.instDim; font.family: FaceKit.fTech; font.pixelSize: Theme.instTRead }
                 Ghost { icon: "minus"; onTapped: win.alM = (win.alM + 59) % 60 }
                 SetNum { text: win.pad(win.alM); size: Theme.instTRead; weight: Font.Bold; lineHeight: 24 }
                 Ghost { icon: "plus"; onTapped: win.alM = (win.alM + 1) % 60 }
@@ -479,6 +481,7 @@ AppWindow {
                 Cap { text: qsTr("SOUND") }
                 Ghost { icon: "prev"; onTapped: win.alSoundIdx = (win.alSoundIdx + Reminders.soundChoices.length - 1) % Reminders.soundChoices.length }
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.preferredWidth: 150
                     horizontalAlignment: Text.AlignHCenter
                     text: win.soundName(win.alSoundIdx)

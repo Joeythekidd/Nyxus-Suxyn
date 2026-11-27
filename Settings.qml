@@ -642,6 +642,7 @@ FloatingWindow {
                                 Layout.fillWidth: true
                                 spacing: 1
                                 Text {
+                                    renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: win.machineFact("realname") !== "" ? win.machineFact("realname")
                                                                              : win.machineFact("user")
@@ -652,6 +653,7 @@ FloatingWindow {
                                     elide: Text.ElideRight
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: win.machineFact("admin") === "yes"
                                           ? qsTr("Local account · Administrator")
@@ -691,6 +693,7 @@ FloatingWindow {
                             NyxIcon { name: "search"; size: 16; color: FaceKit.instDim }
 
                             TextInput {
+                                renderType: Theme.textCrisp
                                 id: search
                                 Layout.fillWidth: true
                                 Layout.alignment: Qt.AlignVCenter
@@ -724,6 +727,7 @@ FloatingWindow {
                                 Keys.onEnterPressed: win.openResult(win.resultIndex)
 
                                 Text {
+                                    renderType: Theme.textCrisp
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: search.text === ""
                                     text: qsTr("Find a setting")
@@ -807,6 +811,7 @@ FloatingWindow {
 
                     // where the settings live, and whether they saved
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.s4
                         Layout.topMargin: Theme.s3
@@ -1020,6 +1025,7 @@ FloatingWindow {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         visible: pageLoader.status === Loader.Error && win.currentKey !== ""
                         width: parent.width * 0.7
@@ -1068,6 +1074,7 @@ FloatingWindow {
                 spacing: 0
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s5
                     Layout.topMargin: Theme.s2
@@ -1107,6 +1114,7 @@ FloatingWindow {
                             anchors.rightMargin: Theme.s5
                             spacing: Theme.s5
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.preferredWidth: 18
                                 horizontalAlignment: Text.AlignHCenter
                                 text: hit.modelData.glyph
@@ -1119,6 +1127,7 @@ FloatingWindow {
                                 Layout.fillWidth: true
                                 spacing: 0
                                 Text {
+                                    renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: hit.modelData.hit ? hit.modelData.hit.label : hit.modelData.title
                                     font.family: Theme.fUi
@@ -1128,6 +1137,7 @@ FloatingWindow {
                                     elide: Text.ElideRight
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: (hit.cat ? hit.cat.title : "")
                                           + (hit.modelData.hit ? "  ›  " + hit.modelData.title : "")
@@ -1148,6 +1158,7 @@ FloatingWindow {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s5
                     Layout.topMargin: Theme.s3
@@ -1262,6 +1273,7 @@ FloatingWindow {
                         ColumnLayout {
                             spacing: 2
                             Text {
+                                renderType: Theme.textCrisp
                                 text: win.machineFact("realname") !== "" ? win.machineFact("realname")
                                                                          : win.machineFact("user")
                                 font.family: Theme.fTech
@@ -1270,6 +1282,7 @@ FloatingWindow {
                                 color: Theme.text
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: win.machineFact("admin") === "yes"
                                       ? qsTr("Local account · Administrator") : qsTr("Local account")
                                 font.family: Theme.fUi
@@ -1287,6 +1300,7 @@ FloatingWindow {
                         RowLayout {
                             spacing: Theme.s5
                             Text {
+                                renderType: Theme.textCrisp
                                 text: ""            // laptop
                                 font.family: Theme.fIcon
                                 font.pixelSize: 34
@@ -1296,6 +1310,7 @@ FloatingWindow {
                             ColumnLayout {
                                 spacing: 2
                                 Text {
+                                    renderType: Theme.textCrisp
                                     text: win.machineFact("host")
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tHead
@@ -1303,6 +1318,7 @@ FloatingWindow {
                                     color: Theme.text
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     visible: text !== ""
                                     text: win.machineFact("model")
                                     font.family: Theme.fUi
@@ -1358,6 +1374,7 @@ FloatingWindow {
 
                 // rooms (redesign 2026-11-22): one card per sidebar room
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("ROOMS")
                     font.family: FaceKit.fNum
                     font.pixelSize: Theme.tCaption
@@ -1466,6 +1483,7 @@ FloatingWindow {
                 spacing: Theme.s7
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     visible: text !== ""
                     text: win.currentCat ? win.currentCat.blurb : ""

@@ -54,6 +54,7 @@ SetInstrument {
             spacing: Theme.s3
             SetPips { Layout.fillWidth: true; pipH: 12; frac: inst.linked ? inst.qual : 0; hot: inst.linked && inst.qual < 0.25 }
             Text {
+                renderType: Theme.textCrisp
                 text: qsTr("SIGNAL")
                 font.family: FaceKit.fNum; font.pixelSize: Theme.tMicro; font.letterSpacing: 1.6; color: FaceKit.dim
             }

@@ -2957,6 +2957,12 @@ Singleton {
     // Fractional scale would prefer QtRendering; this machine is scale 1.
     readonly property int textRender: Text.NativeRendering
     readonly property int textHint: Font.PreferFullHinting
+    // CRISP PASS (p27): the shell-wide text pipeline. CurveRendering draws the glyph outlines
+    // straight from the font: same shapes, widths and weight as the default (QtRendering), but
+    // with harder stem edges (measured +15..20% edge, no wider layout, no colour fringes), and it
+    // stays sharp under scale and rotation. Change this ONE line to Text.QtRendering to undo the
+    // whole pass. (textRender above stays as it was for the apps that already chose it.)
+    readonly property int textCrisp: Text.CurveRendering
 
     // ── weight ───────────────────────────────────────────────────────
     // Four weights, named by their job rather than their number, because

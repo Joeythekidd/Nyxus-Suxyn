@@ -36,6 +36,7 @@ RowLayout {
     // glyph wider than its box then hangs outside the box. A floor is what
     // makes the column a column.
     Text {
+        renderType: Theme.textCrisp
         Layout.preferredWidth: Theme.s7
         Layout.minimumWidth: Theme.s7
         text: row.icon
@@ -179,6 +180,7 @@ RowLayout {
     }
 
     Text {
+        renderType: Theme.textCrisp
         visible: row.showReadout
         Layout.preferredWidth: row.showReadout ? 38 : 0
         horizontalAlignment: Text.AlignRight

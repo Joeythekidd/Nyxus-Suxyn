@@ -16,12 +16,12 @@
 // anchored to the bottom edge of the thing it mirrors, same width and
 // height), and put a copy of the mirrored thing inside as content:
 //
-//     Text { id: glyph; ... }
+//     Text { renderType: Theme.textCrisp; id: glyph; ... }
 //     Reflection {
 //         anchors.top: glyph.bottom
 //         anchors.horizontalCenter: glyph.horizontalCenter
 //         width: glyph.width; height: glyph.height
-//         Text { anchors.fill: parent; text: glyph.text; ... }
+//         Text { renderType: Theme.textCrisp; anchors.fill: parent; text: glyph.text; ... }
 //     }
 //
 // The copy is deliberate and cheap: a live mirror of an arbitrary sibling

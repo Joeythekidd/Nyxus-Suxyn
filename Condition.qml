@@ -350,6 +350,7 @@ AppWindow {
             Layout.fillWidth: true
             spacing: Theme.s3
             Text {
+                renderType: Theme.textCrisp
                 text: qsTr("NEEDS YOU")
                 color: FaceKit.instDim
                 font.family: FaceKit.fNum
@@ -358,6 +359,7 @@ AppWindow {
                 font.letterSpacing: 0.16 * Theme.instTLabel
             }
             Text {
+                renderType: Theme.textCrisp
                 text: String(win.needs.length)
                 color: FaceKit.instDim
                 font.family: FaceKit.fNum
@@ -513,6 +515,7 @@ AppWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             Text {
+                                renderType: Theme.textCrisp
                                 text: board.modelData.head
                                 color: FaceKit.instDim
                                 font.family: FaceKit.fNum
@@ -524,6 +527,7 @@ AppWindow {
                             SetPill { visible: win.checked; text: board.good ? qsTr("OK") : qsTr("Look"); level: board.good ? 0 : 1 }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: board.reading
                             color: FaceKit.text
@@ -533,6 +537,7 @@ AppWindow {
                             elide: Text.ElideRight
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: board.detail
                             color: FaceKit.instDim

@@ -72,9 +72,9 @@ SetInstrument {
         RowLayout {
             Layout.fillWidth: true
             visible: gi.pipLeft !== "" || gi.pipRight !== ""
-            Text { text: gi.pipLeft; font.family: FaceKit.fNum; font.pixelSize: Theme.instTLabel; color: FaceKit.instDim }
+            Text { renderType: Theme.textCrisp; text: gi.pipLeft; font.family: FaceKit.fNum; font.pixelSize: Theme.instTLabel; color: FaceKit.instDim }
             Item { Layout.fillWidth: true }
-            Text { text: gi.pipRight; font.family: FaceKit.fNum; font.pixelSize: Theme.instTLabel; color: FaceKit.instDim }
+            Text { renderType: Theme.textCrisp; text: gi.pipRight; font.family: FaceKit.fNum; font.pixelSize: Theme.instTLabel; color: FaceKit.instDim }
         }
     }
     SetSpark {

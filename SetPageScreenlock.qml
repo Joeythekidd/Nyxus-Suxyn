@@ -258,6 +258,7 @@ SetPage {
                 border.color: Theme.soften(Theme.paintLayers["glacier"][0], 0.07)
             }
             Text {
+                renderType: Theme.textCrisp
                 anchors.centerIn: parent
                 visible: !page.earthOn
                 text: qsTr("Off — the lock keeps its starfield")

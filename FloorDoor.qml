@@ -51,6 +51,7 @@ Pane {
         anchors.margins: Theme.s8
         spacing: Theme.s3
         Text {
+            renderType: Theme.textCrisp
             text: door.kicker
             color: Theme.iceCyan
             font.family: Theme.fUi
@@ -59,6 +60,7 @@ Pane {
             font.letterSpacing: 5
         }
         Text {
+            renderType: Theme.textCrisp
             width: parent.width
             text: door.title
             color: door.accent
@@ -68,6 +70,7 @@ Pane {
             elide: Text.ElideRight
         }
         Text {
+            renderType: Theme.textCrisp
             width: parent.width
             visible: door.liveLine.length > 0
             text: door.liveLine

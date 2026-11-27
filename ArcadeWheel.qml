@@ -375,6 +375,7 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             id: titleMetrics
             text: "\u2605  NYXUS ARCADE  \u2605"
             font.family: "Press Start 2P"
@@ -394,6 +395,7 @@ Item {
                 height: title.height
                 clip: true
                 Text {
+                    renderType: Theme.textCrisp
                     x: -band.x
                     text: titleMetrics.text
                     font: titleMetrics.font
@@ -423,6 +425,7 @@ Item {
         height: Math.round(wheel.height * 0.10)
 
         Text {
+            renderType: Theme.textCrisp
             id: marqueeText
             anchors.centerIn: parent
             text: wheel.current ? String(wheel.current.name).toUpperCase()
@@ -434,6 +437,7 @@ Item {
         }
         // Neon tube bloom: the same glyphs, blurred by scale, behind.
         Text {
+            renderType: Theme.textCrisp
             anchors.centerIn: marqueeText
             text: marqueeText.text
             color: wash.c
@@ -660,6 +664,7 @@ Item {
                 Item { width: 1; height: Math.round(cab.height * 0.03) }
 
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: String(cab.modelData.name).toUpperCase()
                     color: cab.sel ? "#ffffff" : "#7a6e8c"
@@ -671,6 +676,7 @@ Item {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: {
                         var c = Number(cab.modelData.count) || 0
@@ -698,6 +704,7 @@ Item {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: cab.coreMissing
                     text: qsTr("CORE MISSING")
@@ -752,6 +759,7 @@ Item {
 
         // The brief's status line: "1,247 GAMES · 16 SYSTEMS".
         Text {
+            renderType: Theme.textCrisp
             anchors.horizontalCenter: parent.horizontalCenter
             text: {
                 if (!wheel.loaded) return qsTr("READING THE LIBRARY…")
@@ -780,6 +788,7 @@ Item {
             border.color: "#449d00ff"
 
             Text {
+                renderType: Theme.textCrisp
                 id: hint
                 anchors.centerIn: parent
                 text: qsTr("←  →   MACHINE          ENTER   OPEN          ESC   BACK")

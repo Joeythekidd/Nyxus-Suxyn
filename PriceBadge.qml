@@ -33,6 +33,7 @@ Rectangle {
         spacing: 0
 
         Text {
+            renderType: Theme.textCrisp
             text: badge.label
                     + (badge.confidence === "low" ? "  ·  LOW LIQ"
                        : (badge.sampleCount != null && Number(badge.sampleCount) > 0
@@ -51,6 +52,7 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 0
                 Text {
+                    renderType: Theme.textCrisp
                     id: amount
                     text: badge.value
                     color: CardsTheme.textPrimary
@@ -61,6 +63,7 @@ Rectangle {
                     elide: Text.ElideRight
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     visible: badge.note.length > 0
                     text: badge.note
                     color: CardsTheme.neonAmber
@@ -71,6 +74,7 @@ Rectangle {
                 }
             }
             Text {
+                renderType: Theme.textCrisp
                 id: arrow
                 visible: badge.delta !== null && badge.delta !== undefined
                 text: badge.rising ? "↑" : (badge.falling ? "↓" : "●")

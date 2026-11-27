@@ -66,6 +66,7 @@ Item {
             Layout.preferredHeight: Theme.instHeadHW
             visible: wi.head !== "" || wi.pill !== ""
             Text {
+                renderType: Theme.textCrisp
                 text: wi.head.toUpperCase()
                 font.family: FaceKit.fNum
                 font.pixelSize: Theme.instTLabel

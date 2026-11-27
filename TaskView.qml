@@ -263,6 +263,7 @@ PanelWindow {
             Row {
                 width: parent.width
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("TASK VIEW")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
@@ -272,6 +273,7 @@ PanelWindow {
                 }
                 Item { width: parent.width - 200; height: 1 }
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Esc to close · digit to jump")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro

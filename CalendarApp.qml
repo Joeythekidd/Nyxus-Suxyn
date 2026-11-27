@@ -369,15 +369,17 @@ AppWindow {
         spacing: Theme.s2
         Ghost { mark: "−"; onTapped: ts.changed((ts.h + 23) % 24, ts.m) }
         Text {
+            renderType: Theme.textCrisp
             anchors.verticalCenter: parent.verticalCenter
             text: win.p2(ts.h)
             color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tHead
             font.features: ({ "tnum": 1 })
         }
         Ghost { mark: "+"; onTapped: ts.changed((ts.h + 1) % 24, ts.m) }
-        Text { anchors.verticalCenter: parent.verticalCenter; text: ":"; color: FaceKit.instDim; font.pixelSize: Theme.tHead }
+        Text { renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter; text: ":"; color: FaceKit.instDim; font.pixelSize: Theme.tHead }
         Ghost { mark: "−"; onTapped: ts.changed(ts.h, (ts.m + 55) % 60) }
         Text {
+            renderType: Theme.textCrisp
             anchors.verticalCenter: parent.verticalCenter
             text: win.p2(ts.m)
             color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tHead
@@ -410,6 +412,7 @@ AppWindow {
             Ghost { icon: "next"; onTapped: win.shift(1) }
             Ghost { mark: qsTr("Today"); onTapped: win.goToday() }
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: win.rangeText
                 color: FaceKit.text
@@ -446,6 +449,7 @@ AppWindow {
                     Repeater {
                         model: ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
                         Text {
+                            renderType: Theme.textCrisp
                             required property var modelData
                             Layout.fillWidth: true
                             text: modelData
@@ -505,6 +509,7 @@ AppWindow {
                                       : cellHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 x: Theme.s3; y: 6
                                 text: cell.cd
                                 color: cell.isToday ? FaceKit.instInk
@@ -588,6 +593,7 @@ AppWindow {
                                 color: win.colourOf(modelData)
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 id: rowWhen
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.left: parent.left
@@ -601,6 +607,7 @@ AppWindow {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.left: rowWhen.right
                                 anchors.leftMargin: Theme.s3
@@ -615,6 +622,7 @@ AppWindow {
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: listCol.children.length <= 1
                         text: qsTr("Nothing in this span.")
                         color: FaceKit.instDim
@@ -634,6 +642,7 @@ AppWindow {
                     anchors.fill: parent
                     spacing: Theme.s3
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: Qt.formatDate(new Date(win.selYear, win.selMonth, win.selDay), "dddd d MMMM")
                         color: Theme.text
@@ -689,6 +698,7 @@ AppWindow {
                                         anchors.right: editMark.left
                                         spacing: 2
                                         Text {
+                                            renderType: Theme.textCrisp
                                             width: parent.width
                                             text: modelData.title
                                             color: Theme.text
@@ -697,6 +707,7 @@ AppWindow {
                                             elide: Text.ElideRight
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             text: win.rowTime(modelData)
                                                   + (win.rowTime(modelData).length ? "  ·  " : "")
                                                   + (modelData.source === "reminders" ? qsTr("Reminder") : modelData.category || qsTr("General"))
@@ -708,6 +719,7 @@ AppWindow {
                                     }
                                     TapHandler { onTapped: win.openEdit(modelData) }
                                     Text {
+                                        renderType: Theme.textCrisp
                                         id: editMark
                                         anchors.verticalCenter: parent.verticalCenter
                                         anchors.right: delMark.left
@@ -721,6 +733,7 @@ AppWindow {
                                         TapHandler { onTapped: win.openEdit(modelData) }
                                     }
                                     Text {
+                                        renderType: Theme.textCrisp
                                         id: delMark
                                         anchors.verticalCenter: parent.verticalCenter
                                         anchors.right: parent.right
@@ -736,6 +749,7 @@ AppWindow {
                                 }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 visible: win.selEvents().length === 0
                                 text: qsTr("Nothing on this day.")
                                 color: FaceKit.instDim
@@ -746,6 +760,7 @@ AppWindow {
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("CATEGORIES")
                         color: FaceKit.instDim
                         font.family: Theme.fUi
@@ -764,6 +779,7 @@ AppWindow {
                                 color: Theme.calCategoryColor(modelData)
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: modelData
                                 color: FaceKit.instMuted
                                 font.family: Theme.fUi
@@ -785,6 +801,7 @@ AppWindow {
                         Ghost { mark: qsTr("Import"); onTapped: win.importIcs(win.importPath) }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: win.importMsg.length > 0
                         text: win.importMsg
                         color: FaceKit.instDim
@@ -833,6 +850,7 @@ AppWindow {
                     width: parent.width
                     spacing: Theme.s3
                     Text {
+                        renderType: Theme.textCrisp
                         text: win.edId.length ? qsTr("EDIT EVENT") : qsTr("NEW EVENT")
                         color: FaceKit.instDim
                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption
@@ -851,6 +869,7 @@ AppWindow {
                         Ghost { mark: "‹‹"; onTapped: win.shiftEd(0, -1) }
                         Ghost { mark: "‹"; onTapped: win.shiftEd(-1, 0) }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.preferredWidth: 190
                             horizontalAlignment: Text.AlignHCenter
                             text: Qt.formatDate(new Date(win.edY, win.edM, win.edD), "ddd d MMM yyyy")
@@ -860,6 +879,7 @@ AppWindow {
                         Ghost { mark: "›"; onTapped: win.shiftEd(1, 0) }
                         Ghost { mark: "››"; onTapped: win.shiftEd(0, 1) }
                         Text {
+                            renderType: Theme.textCrisp
                             visible: win.edId.length > 0 && win.edRepeat !== "none"
                             text: qsTr("series start")
                             color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
@@ -873,7 +893,7 @@ AppWindow {
                     RowLayout {
                         spacing: Theme.s3
                         visible: !win.edAllDay
-                        Text { text: qsTr("Start"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                        Text { renderType: Theme.textCrisp; text: qsTr("Start"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
                         TimeStep { h: win.edSH; m: win.edSM; onChanged: function (h, m) { win.edSH = h; win.edSM = m; } }
                     }
                     RowLayout {
@@ -887,7 +907,7 @@ AppWindow {
                         }
                     }
                     // repeat
-                    Text { text: qsTr("REPEAT"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
+                    Text { renderType: Theme.textCrisp; text: qsTr("REPEAT"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
                     Flow {
                         Layout.fillWidth: true
                         spacing: 6
@@ -905,7 +925,7 @@ AppWindow {
                         visible: win.edSource === "event"
                         Layout.fillWidth: true
                         spacing: Theme.s3
-                        Text { text: qsTr("REMIND ME"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
+                        Text { renderType: Theme.textCrisp; text: qsTr("REMIND ME"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
                         Flow {
                             Layout.fillWidth: true
                             spacing: 6
@@ -919,7 +939,7 @@ AppWindow {
                                 }
                             }
                         }
-                        Text { text: qsTr("CATEGORY"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
+                        Text { renderType: Theme.textCrisp; text: qsTr("CATEGORY"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
                         Flow {
                             Layout.fillWidth: true
                             spacing: 6
@@ -951,6 +971,7 @@ AppWindow {
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: win.edError.length > 0
                         text: win.edError
                         color: win.magma

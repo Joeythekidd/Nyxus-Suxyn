@@ -489,6 +489,7 @@ AppWindow {
                     }
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     width: parent.width
                     text: card.app.name || ""
                     color: Theme.text
@@ -499,6 +500,7 @@ AppWindow {
                     clip: true
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     visible: card.tel.length > 0
                     width: parent.width
                     text: card.tel
@@ -510,6 +512,7 @@ AppWindow {
                     clip: true
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     width: parent.width
                     text: card.app.summary || ""
                     color: FaceKit.instMuted
@@ -605,6 +608,7 @@ AppWindow {
                     }
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     visible: !win.hasAurHelper && win.includeAur
                     text: qsTr("AUR is hidden: install yay or paru to enable it.")
@@ -614,6 +618,7 @@ AppWindow {
                     wrapMode: Text.WordWrap
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: win.status
                     color: FaceKit.instMuted
@@ -648,6 +653,7 @@ AppWindow {
                     padding: Theme.s6
                     spacing: Theme.s5
                     Text {
+                        renderType: Theme.textCrisp
                         text: win.pageTitle
                         color: Theme.text
                         font.family: Theme.fScript
@@ -674,6 +680,7 @@ AppWindow {
                             anchors.margins: Theme.s5
                             spacing: Theme.s2
                             Text {
+                                renderType: Theme.textCrisp
                                 width: parent.width
                                 text: win.txTitle.length ? win.txTitle : qsTr("Transaction")
                                 color: Theme.text
@@ -683,6 +690,7 @@ AppWindow {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 visible: win.txNote.length > 0
                                 width: parent.width
                                 text: win.txNote
@@ -694,6 +702,7 @@ AppWindow {
                             Repeater {
                                 model: txLines
                                 Text {
+                                    renderType: Theme.textCrisp
                                     width: txCol.width
                                     text: model.line
                                     color: FaceKit.instDim
@@ -705,6 +714,7 @@ AppWindow {
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: win.page === "updates" && win.query.trim().length === 0
                         text: win.shownUpdates.length === 0
                               ? qsTr("No updates")
@@ -726,6 +736,7 @@ AppWindow {
                             fill: "transparent"
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.centerIn: parent
                             text: win.busyId === "__upgrade" ? qsTr("Working…") : qsTr("Update all")
                             color: Theme.text
@@ -795,6 +806,7 @@ AppWindow {
                                         anchors.rightMargin: Theme.s5
                                         spacing: Theme.s4
                                         Text {
+                                            renderType: Theme.textCrisp
                                             Layout.fillWidth: true
                                             text: modelData.name
                                             color: Theme.text
@@ -804,6 +816,7 @@ AppWindow {
                                             clip: true
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             text: win.telemetryOf(modelData)
                                             visible: text.length > 0
                                             color: FaceKit.instMuted
@@ -815,6 +828,7 @@ AppWindow {
                                             clip: true
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             text: modelData.from && modelData.to
                                                   ? (modelData.from + " → " + modelData.to) : ""
                                             color: FaceKit.instDim
@@ -830,6 +844,7 @@ AppWindow {
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: win.page !== "updates" && win.shownApps.length === 0
                         text: win.query.trim().length ? qsTr("No matches") : qsTr("Nothing here yet.")
                         color: FaceKit.instDim

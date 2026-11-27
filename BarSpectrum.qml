@@ -1346,6 +1346,7 @@ Item {
         // § WHY THERE ARE TWO WORD SLOTS.
         model: root._notePool + 2
         delegate: Text {
+            renderType: Theme.textCrisp
             id: note
             required property int index
             property bool isWord: false
@@ -1416,6 +1417,7 @@ Item {
                                                Math.max(8, root.height - note.spineY))
                 clip: !note.isWord
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.fill: parent
                     text: note.text
                     font: note.font

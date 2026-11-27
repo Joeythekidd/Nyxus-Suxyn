@@ -28,6 +28,7 @@ Item {
     }
 
     Text {
+        renderType: Theme.textCrisp
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.margins: 8
@@ -72,7 +73,7 @@ Item {
             clip: true
             color: Qt.rgba(0, 0, 0, 0.28)
             property color edge: CardsTheme.neonAmber
-            border.width: 1.5
+            border.width: 2
             border.color: chip.edge
 
             HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -105,6 +106,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 0
                     Text {
+                        renderType: Theme.textCrisp
                         text: chip.modelData.name || ""
                         color: CardsTheme.textPrimary
                         font.pixelSize: 12
@@ -113,6 +115,7 @@ Item {
                         Layout.fillWidth: true
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: "$" + Number(chip.modelData.raw_market || 0).toFixed(2)
                               + (chip.modelData.pct_7d != null
                                  ? ("  " + (chip.modelData.pct_7d > 0 ? "+" : "")

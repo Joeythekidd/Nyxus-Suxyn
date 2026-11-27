@@ -581,6 +581,7 @@ PanelWindow {
                 }
             }
             Text {
+                renderType: Theme.textCrisp
                 anchors.centerIn: parent
                 text: gauge.readout
                 color: Theme.text
@@ -590,6 +591,7 @@ PanelWindow {
             }
         }
             Text {
+            renderType: Theme.textCrisp
             Layout.alignment: Qt.AlignHCenter
             text: gauge.label
             color: Theme.textDim
@@ -809,6 +811,7 @@ PanelWindow {
                 lookY: chip.lookY
             }
             Text {
+                renderType: Theme.textCrisp
                 anchors.centerIn: parent
                 text: chip.glyph
                 font.family: Theme.fIcon
@@ -818,6 +821,7 @@ PanelWindow {
             }
         }
         Text {
+            renderType: Theme.textCrisp
             visible: chip.label.length > 0 && !chip.floatName
             anchors.top: cab.bottom
             anchors.topMargin: 4
@@ -2119,6 +2123,7 @@ PanelWindow {
                     Layout.rightMargin: Theme.s6
                     spacing: 0
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: root.helloLine
                         color: Theme.text
@@ -2129,6 +2134,7 @@ PanelWindow {
                         clip: true
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: Qt.formatDate(clock.date, "dddd · d MMMM")
                         color: Theme.textDim
@@ -2153,6 +2159,7 @@ PanelWindow {
                         spacing: Theme.s4
 
                         Text {
+                            renderType: Theme.textCrisp
                             text: "\uf002"
                             font.family: Theme.fIcon
                             font.pixelSize: Theme.tCaption
@@ -2160,6 +2167,7 @@ PanelWindow {
                             color: dSearch.activeFocus ? root.iceInteractive : Theme.textDim
                         }
                         TextInput {
+                            renderType: Theme.textCrisp
                             id: dSearch
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
@@ -2184,6 +2192,7 @@ PanelWindow {
                                 }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: qsTr("Search applications, files and settings…")
                                 color: Theme.textDim
@@ -2196,6 +2205,7 @@ PanelWindow {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: root.searchCountLabel
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -2217,6 +2227,7 @@ PanelWindow {
                             visible: !root.searching && root.activeCat === "all"
                             spacing: Theme.s4
                             Text {
+                                renderType: Theme.textCrisp
                                 text: qsTr("PINNED")
                                 color: Theme.textDim
                                 font.family: Theme.fUi
@@ -2230,6 +2241,7 @@ PanelWindow {
                             // hard right in mono. The count was missing here
                             // entirely, so the head trailed off into nothing.
                             Text {
+                                renderType: Theme.textCrisp
                                 text: root.pinnedApps.length
                                 color: Theme.soften(Theme.textDim, 0.7)
                                 font.family: Theme.fNum
@@ -2459,6 +2471,7 @@ PanelWindow {
                             Layout.rightMargin: Theme.s6
                             spacing: Theme.s4
                             Text {
+                                renderType: Theme.textCrisp
                                 text: root.searching ? qsTr("RESULTS")
                                     : root.activeCat === "all" ? "APPS"
                                     : root.catLabel(root.activeCat)
@@ -2475,6 +2488,7 @@ PanelWindow {
                             // fNum — the label already says what is being
                             // counted, so the number carries itself.
                             Text {
+                                renderType: Theme.textCrisp
                                 text: root.searching ? root.filteredApps.length
                                                      : root.rosterApps.length
                                 color: Theme.soften(Theme.textDim, 0.7)
@@ -2616,6 +2630,7 @@ PanelWindow {
                                                 iconName: dRow.modelData.icon
                                             }
                                             Text {
+                                                renderType: Theme.textCrisp
                                                 Layout.fillWidth: true
                                                 text: dRow.modelData.name
                                                 color: dRowHover.hovered ? Theme.text : Theme.textMuted
@@ -2627,6 +2642,7 @@ PanelWindow {
                                             }
                                             Item { Layout.fillWidth: true }
                                             Text {
+                                                renderType: Theme.textCrisp
                                                 visible: dRow.modelData.kind === "settings"
                                                       || dRow.modelData.kind === "file"
                                                 text: dRow.modelData.kind === "settings" ? qsTr("PAGE")
@@ -2660,6 +2676,7 @@ PanelWindow {
                         }
 
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             visible: root.searching && root.filteredApps.length === 0
                             text: "Nothing matches “" + root.query.trim() + "”.  Press Enter to search everything installed."
@@ -2726,6 +2743,7 @@ PanelWindow {
                                                     source: Quickshell.iconPath(root.iconFor(dRecentChip.modelData.name), "folder")
                                                 }
                                                 Text {
+                                                    renderType: Theme.textCrisp
                                                     text: dRecentChip.modelData.name
                                                     color: Theme.text
                                                     font.family: Theme.fUi
@@ -2746,6 +2764,7 @@ PanelWindow {
                             // right of the SAME row the chips are on, not a
                             // line of its own beneath them.
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
                                 text: qsTr("NYXUS  ·  SUXYN EDITION")
                                 color: Theme.textDim
@@ -2791,6 +2810,7 @@ PanelWindow {
                     spacing: Theme.s4
 
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("THIS MACHINE")
                         color: Theme.textDim
                         font.family: Theme.fUi
@@ -2804,6 +2824,7 @@ PanelWindow {
                     Rail { Layout.fillWidth: true; tone: 0.85; strength: 0.20; waist: 0.9 }
 
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("QUICK")
                         color: Theme.textDim
                         font.family: Theme.fUi
@@ -2880,6 +2901,7 @@ PanelWindow {
                                 // until a real ~/.face loads (and if the user
                                 // never sets one).
                                 Text {
+                                    renderType: Theme.textCrisp
                                     anchors.centerIn: parent
                                     visible: facePic.status !== Image.Ready
                                     text: (root.userName.length > 0 ? root.userName.charAt(0) : "n").toUpperCase()
@@ -2925,6 +2947,7 @@ PanelWindow {
                         ColumnLayout {
                             spacing: 2
                             Text {
+                                renderType: Theme.textCrisp
                                 text: root.userName
                                 color: Theme.text
                                 font.family: Theme.fUiTitle
@@ -2940,6 +2963,7 @@ PanelWindow {
                                     Layout.alignment: Qt.AlignVCenter
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     text: Sys.wifiName.toUpperCase()
                                     color: Theme.textDim
                                     font.family: Theme.fUi
@@ -2954,6 +2978,7 @@ PanelWindow {
                                 // until the first vitals sample lands rather
                                 // than showing a made-up zero.
                                 Text {
+                                    renderType: Theme.textCrisp
                                     visible: Sys.uptimeText.length > 0
                                     text: "·  UP " + Sys.uptimeText.toUpperCase()
                                     color: Theme.textDim
@@ -2992,6 +3017,7 @@ PanelWindow {
                             anchors.centerIn: parent
                             spacing: 2
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.alignment: Qt.AlignHCenter
                                 text: idBtn.modelData.glyph
                                 font.family: Theme.fIcon
@@ -3002,6 +3028,7 @@ PanelWindow {
                                 Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.alignment: Qt.AlignHCenter
                                 text: idBtn.modelData.label
                                 font.family: Theme.fUi
@@ -3045,6 +3072,7 @@ PanelWindow {
                     spacing: Theme.s5
 
                     Text {
+                        renderType: Theme.textCrisp
                         text: "\uf002"
                         font.family: Theme.fIcon
                         Layout.alignment: Qt.AlignVCenter
@@ -3081,6 +3109,7 @@ PanelWindow {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.verticalCenter: parent.verticalCenter
                             text: qsTr("Search applications, files and settings…")
                             color: Theme.textDim
@@ -3093,6 +3122,7 @@ PanelWindow {
                     // the count of what you are looking at now, which is the
                     // one fact a search field can honestly volunteer.
                     Text {
+                        renderType: Theme.textCrisp
                         text: root.searchCountLabel
                         color: Theme.textDim
                         font.family: Theme.fUi
@@ -3131,6 +3161,7 @@ PanelWindow {
                     // is the result list, and a fixed row above it is noise
                     // between you and what you asked for.
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("PINNED")
                         visible: !root.searching
                         color: Theme.textDim
@@ -3199,6 +3230,7 @@ PanelWindow {
                                             }
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             Layout.alignment: Qt.AlignHCenter
                                             Layout.maximumWidth: hero.width - Theme.s5
                                             text: hero.modelData.name
@@ -3262,6 +3294,7 @@ PanelWindow {
                                 Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
 
                                 Text {
+                                    renderType: Theme.textCrisp
                                     id: chipText
                                     anchors.centerIn: parent
                                     text: chip.modelData.label
@@ -3283,6 +3316,7 @@ PanelWindow {
                         }
                         Item { Layout.fillWidth: true }
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("All apps  ›")
                             color: root.iceInteractive
                             font.family: Theme.fUi
@@ -3408,6 +3442,7 @@ PanelWindow {
                                     }
 
                                     Text {
+                                        renderType: Theme.textCrisp
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         anchors.top: plate.bottom
                                         anchors.topMargin: Theme.s3
@@ -3422,6 +3457,7 @@ PanelWindow {
                                         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                                     }
                                     Text {
+                                        renderType: Theme.textCrisp
                                         visible: tile.modelData.kind === "settings"
                                               || tile.modelData.kind === "file"
                                         anchors.horizontalCenter: parent.horizontalCenter
@@ -3460,6 +3496,7 @@ PanelWindow {
                     // Search that finds nothing has to say so. Without this
                     // the grid simply emptied and the page looked broken.
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         Layout.bottomMargin: Theme.s6
                         visible: root.searching && root.filteredApps.length === 0
@@ -3493,6 +3530,7 @@ PanelWindow {
                             Layout.fillWidth: true
                             spacing: 0
                             Text {
+                                renderType: Theme.textCrisp
                                 // ⚠ WAS the bare literal `"h:mm"`, which does
                                 // not honour the 12/24-hour setting AT ALL and
                                 // is not even 12-hour: Qt's `h` means 0-23
@@ -3514,6 +3552,7 @@ PanelWindow {
                                 font.features: ({ "tnum": 1 })
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: Qt.formatDateTime(clock.date, "dddd d MMMM").toUpperCase()
                                 color: Theme.textDim
                                 font.family: Theme.fUi
@@ -3526,6 +3565,7 @@ PanelWindow {
                         Rail { Layout.fillWidth: true; tone: 0.85; strength: 0.20; waist: 0.9 }
 
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("THIS MACHINE")
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -3539,6 +3579,7 @@ PanelWindow {
                         Rail { Layout.fillWidth: true; tone: 0.85; strength: 0.20; waist: 0.9 }
 
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("QUICK")
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -3554,6 +3595,7 @@ PanelWindow {
 
                         // ── places ───────────────────────────────────────
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("PLACES")
                             visible: root.places.length > 0
                             color: Theme.textDim
@@ -3594,6 +3636,7 @@ PanelWindow {
                                             opacity: placeHover.hovered ? 1.0 : 0.72
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             Layout.fillWidth: true
                                             text: place.modelData.name
                                             color: placeHover.hovered ? Theme.text : Theme.textMuted
@@ -3623,6 +3666,7 @@ PanelWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             Text {
+                                renderType: Theme.textCrisp
                                 text: qsTr("RECENT")
                                 color: Theme.textDim
                                 font.family: Theme.fUi
@@ -3632,6 +3676,7 @@ PanelWindow {
                             }
                             Item { Layout.fillWidth: true }
                             Text {
+                                renderType: Theme.textCrisp
                                 visible: root.recentFiles.length > 0
                                 text: qsTr("More  ›")
                                 color: root.iceInteractive
@@ -3644,6 +3689,7 @@ PanelWindow {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             visible: root.recentFiles.length === 0
                             wrapMode: Text.WordWrap
@@ -3677,11 +3723,13 @@ PanelWindow {
                                     ColumnLayout {
                                         spacing: 0
                                         Text {
+                                            renderType: Theme.textCrisp
                                             text: rec.modelData.name; color: Theme.text
                                             font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                                             elide: Text.ElideRight; clip: true; Layout.fillWidth: true
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             text: rec.modelData.sub; color: Theme.textDim
                                             font.family: Theme.fUi; font.pixelSize: Theme.tMicro
                                             elide: Text.ElideRight; clip: true; Layout.fillWidth: true
@@ -3700,6 +3748,7 @@ PanelWindow {
                         // in About and the build stamp only. This is one of
                         // those two places.
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("NYXUS  ·  SUXYN EDITION")
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -3716,6 +3765,7 @@ PanelWindow {
     // front of the stone, drift up, fade. Sibling of the card so
     // card.clip cannot bury it behind the gem.
     Text {
+        renderType: Theme.textCrisp
         id: gemCap
         z: 20
         property string owner: ""

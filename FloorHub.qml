@@ -180,6 +180,7 @@ Item {
             spacing: Math.round(hub.height * 0.014)
 
             Text {
+                renderType: Theme.textCrisp
                 text: "NYXUS"
                 color: Theme.text
                 font.family: Theme.fUiTitle
@@ -195,6 +196,7 @@ Item {
                 opacity: 0.9
             }
             Text {
+                renderType: Theme.textCrisp
                 text: qsTr("THE FLOOR")
                 color: Theme.textMuted
                 font.family: Theme.fUi
@@ -264,6 +266,7 @@ Item {
                         spacing: Math.round(door.height * 0.065)
 
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: String(door.modelData.title)
                             color: door.modelData.ink
@@ -284,6 +287,7 @@ Item {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
@@ -312,6 +316,7 @@ Item {
 
         // Ten-foot affordance: a remote has no tooltips.
         Text {
+            renderType: Theme.textCrisp
             anchors.right: doorRow.right
             anchors.top: doorRow.bottom
             anchors.topMargin: Math.round(hub.height * 0.045)

@@ -558,6 +558,7 @@ PanelWindow {
             // is ABOUT something, and naming that thing is what makes a bar
             // with eight zones legible.
             Text {
+                renderType: Theme.textCrisp
                 visible: Menu.title.length > 0
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.titleH
@@ -857,6 +858,7 @@ PanelWindow {
                 // The tick column. Always present, so labels align whether or
                 // not a given menu has checkable entries in it.
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.preferredWidth: 11
                     text: rowRoot.entry.check === true ? "✓" : ""
                     color: root.iceInteractive
@@ -865,6 +867,7 @@ PanelWindow {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: rowRoot.entry.label || ""
                     // Danger is MAGMA, and on the LABEL only.
@@ -885,6 +888,7 @@ PanelWindow {
                 // Submenu affordance is WIP-126 phase 2. A chevron that does
                 // nothing is a lie; hide it until the row can actually open.
                 Text {
+                    renderType: Theme.textCrisp
                     visible: false
                     text: "›"
                     color: Theme.textDim

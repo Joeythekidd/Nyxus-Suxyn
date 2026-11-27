@@ -116,6 +116,7 @@ AppWindow {
                     color: win.ice
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("CLIPHIST")
                     color: Theme.textDim
                     font.family: Theme.fUi
@@ -138,6 +139,7 @@ AppWindow {
                     anchors.rightMargin: Theme.s4
                     spacing: Theme.s3
                     Text {
+                        renderType: Theme.textCrisp
                         text: ""
                         color: searchField.activeFocus ? win.ice : Theme.textDim
                         font.family: Theme.fIcon
@@ -147,6 +149,7 @@ AppWindow {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         TextInput {
+                            renderType: Theme.textCrisp
                             id: searchField
                             anchors.fill: parent
                             verticalAlignment: TextInput.AlignVCenter
@@ -158,6 +161,7 @@ AppWindow {
                             onTextChanged: win.query = text
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.fill: searchField
                             verticalAlignment: Text.AlignVCenter
                             visible: searchField.text.length === 0 && !searchField.activeFocus
@@ -188,6 +192,7 @@ AppWindow {
                     spacing: Theme.s3
 
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         visible: win.shown.length === 0
                         text: win.query.length ? qsTr("No matches.") : qsTr("Nothing copied yet.")
@@ -233,6 +238,7 @@ AppWindow {
                                         visible: row.modelData.kind === "image" && status === Image.Ready
                                     }
                                     Text {
+                                        renderType: Theme.textCrisp
                                         anchors.centerIn: parent
                                         text: row.modelData.kind === "image" ? ""
                                              : (row.modelData.pinned ? "" : "")
@@ -248,6 +254,7 @@ AppWindow {
                                     Layout.fillHeight: true
                                     spacing: Theme.s1
                                     Text {
+                                        renderType: Theme.textCrisp
                                         Layout.fillWidth: true
                                         text: row.modelData.text || qsTr("Clipboard item")
                                         color: Theme.text
@@ -258,6 +265,7 @@ AppWindow {
                                         elide: Text.ElideRight
                                     }
                                     Text {
+                                        renderType: Theme.textCrisp
                                         Layout.fillWidth: true
                                         text: (row.modelData.pinned ? qsTr("Pinned") + " · " : "")
                                               + (row.modelData.kind || qsTr("text"))
@@ -301,6 +309,7 @@ AppWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s4
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: win.status
                     color: Theme.textDim

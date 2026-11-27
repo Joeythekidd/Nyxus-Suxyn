@@ -159,6 +159,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: Theme.s2
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Games")
                     color: Theme.magmaGold
                     font.family: Theme.fUiTitle
@@ -166,6 +167,7 @@ Item {
                     font.weight: Theme.wTitle
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     text: page.featured
                          ? (page.featured.title + "  ·  " + page.featured.sub)
                          : qsTr("Mounted library  ·  Return opens the cabinet")
@@ -187,6 +189,7 @@ Item {
                     borderColor: Theme.soften(Theme.iceCyan, backHov.hovered ? 0.90 : 0.45)
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.centerIn: parent
                     text: qsTr("Esc  ·  home")
                     color: Theme.iceCyan
@@ -223,6 +226,7 @@ Item {
                         spacing: Theme.s3
 
                         Text {
+                            renderType: Theme.textCrisp
                             text: String(shelf.modelData.heading || "")
                             color: Theme.iceCyan
                             font.family: Theme.fUiTitle

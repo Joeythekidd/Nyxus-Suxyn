@@ -258,6 +258,7 @@ AppWindow {
         }
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: win.status
             color: FaceKit.instDim

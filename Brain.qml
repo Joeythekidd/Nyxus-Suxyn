@@ -167,6 +167,7 @@ AppWindow {
                 onClicked: { win.messages = []; win.status = qsTr("New topic."); } }
         }
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: win.status
             color: FaceKit.instDim

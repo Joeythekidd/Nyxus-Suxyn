@@ -553,6 +553,7 @@ SetPage {
                         // repeated the outline the face just dropped.
                         color: Theme.void_
                         Text {
+                            renderType: Theme.textCrisp
                             id: numLab
                             anchors.centerIn: parent
                             text: String(card.modelData.n || (card.index + 1))
@@ -563,6 +564,7 @@ SetPage {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom

@@ -85,6 +85,7 @@ SetPage {
             y: thumbBox.y + thumbBox.height + Theme.s3
             width: parent.width - 2 * Theme.s3
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: page.styleNames[tile.styleKey]
                 color: tile.on ? Theme.text : Theme.textMuted
@@ -94,6 +95,7 @@ SetPage {
                 elide: Text.ElideRight
             }
             Text {
+                renderType: Theme.textCrisp
                 visible: tile.styleKey === "classic"
                 text: qsTr("today")
                 color: Theme.textDim

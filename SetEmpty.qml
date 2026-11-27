@@ -73,6 +73,7 @@ Item {
             NyxIcon { anchors.centerIn: parent; name: em.icon; size: 24; color: em.tone }
         }
         Text {
+            renderType: Theme.textCrisp
             Layout.alignment: Qt.AlignHCenter
             visible: em.title !== ""
             text: em.title
@@ -82,6 +83,7 @@ Item {
             color: FaceKit.text
         }
         Text {
+            renderType: Theme.textCrisp
             Layout.alignment: Qt.AlignHCenter
             Layout.maximumWidth: 320
             visible: em.text !== ""

@@ -196,6 +196,7 @@ SetPage {
                 }
 
                 TextInput {
+                    renderType: Theme.textCrisp
                     id: tester
                     anchors.fill: parent
                     anchors.leftMargin: Theme.s4
@@ -208,6 +209,7 @@ SetPage {
                     clip: true
 
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.verticalCenter: parent.verticalCenter
                         visible: tester.text === "" && !tester.activeFocus
                         text: qsTr("Hold a key…")

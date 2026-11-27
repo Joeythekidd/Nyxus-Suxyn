@@ -256,6 +256,7 @@ Item {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         id: segText
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.verticalCenter: parent.verticalCenter
@@ -389,6 +390,7 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             id: btnText
             z: 3
             anchors.left: parent.left
@@ -404,6 +406,7 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             id: chev
             z: 3
             anchors.right: parent.right
@@ -603,6 +606,7 @@ Item {
                         spacing: 0
 
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
                             text: opt.modelData.label
@@ -613,6 +617,7 @@ Item {
                             elide: Text.ElideRight
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             visible: opt.modelData.sub !== ""
                             text: opt.modelData.sub

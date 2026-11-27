@@ -24,6 +24,7 @@ Rectangle {
             anchors.centerIn: parent
             spacing: 14
             Text {
+                renderType: Theme.textCrisp
                 text: card.title
                 color: "#fff4ff"
                 font.pixelSize: 28

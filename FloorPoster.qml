@@ -22,6 +22,7 @@ Pane {
         border.color: neon
         border.width: 1
         Text {
+            renderType: Theme.textCrisp
             anchors.centerIn: parent
             text: poster.title
             color: poster.neon

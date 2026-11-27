@@ -429,6 +429,7 @@ PanelWindow {
                 height: 22
 
                 Text {
+                    renderType: Theme.textCrisp
                     id: glyph
                     anchors.fill: parent
                     text: root.glyphText
@@ -451,6 +452,7 @@ PanelWindow {
             // the gap between this and `mark` — it reads both, neither reads
             // it, so there is no cycle.
             Text {
+                renderType: Theme.textCrisp
                 id: readout
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
@@ -509,6 +511,7 @@ PanelWindow {
             anchors.margins: Theme.s6
 
             Text {
+                renderType: Theme.textCrisp
                 id: msgGlyph
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
@@ -523,6 +526,7 @@ PanelWindow {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 id: msgLabel
                 anchors.left: msgGlyph.right
                 anchors.leftMargin: Theme.s5

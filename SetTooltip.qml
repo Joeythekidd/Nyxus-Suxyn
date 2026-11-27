@@ -41,6 +41,7 @@ Item {
         anchors.centerIn: parent
         spacing: Theme.s4
         Text {
+            renderType: Theme.textCrisp
             anchors.verticalCenter: parent.verticalCenter
             text: tp.text
             font.family: Theme.fUi
@@ -56,6 +57,7 @@ Item {
             width: implicitWidth; height: implicitHeight
             Rectangle { anchors.fill: parent; color: "transparent"; border.width: Theme.hair; border.color: FaceKit.instLine }
             Text {
+                renderType: Theme.textCrisp
                 id: kb
                 anchors.centerIn: parent
                 text: tp.kbd

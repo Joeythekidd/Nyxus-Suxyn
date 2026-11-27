@@ -120,6 +120,7 @@ PanelWindow {
             spacing: Theme.s4
 
             Text {
+                renderType: Theme.textCrisp
                 text: qsTr("Removable")
                 color: Theme.textMuted
                 font.family: Theme.fUi
@@ -128,6 +129,7 @@ PanelWindow {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 visible: UsbWatch.devices.length === 0
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
@@ -146,6 +148,7 @@ PanelWindow {
                     spacing: Theme.s2
 
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: row.modelData.name
                         color: Theme.text
@@ -155,6 +158,7 @@ PanelWindow {
                         clip: true
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: {
                             var bits = [];
@@ -176,6 +180,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         spacing: Theme.s3
                         Text {
+                            renderType: Theme.textCrisp
                             text: row.modelData.mount !== "" ? qsTr("Open") : qsTr("Mount")
                             color: Theme.paintLayers.glacier[0]
                             font.family: Theme.fUi
@@ -191,6 +196,7 @@ PanelWindow {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("Eject")
                             color: Theme.danger
                             font.family: Theme.fUi
@@ -206,6 +212,7 @@ PanelWindow {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 text: qsTr("USB settings")
                 color: Theme.paintLayers.glacier[0]
                 font.family: Theme.fUi

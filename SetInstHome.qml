@@ -80,6 +80,7 @@ RowLayout {
                         color: FaceKit.text
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: qsTr("PROTECTED")
                         font.family: FaceKit.fNum
@@ -122,12 +123,14 @@ RowLayout {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             Text {
+                                renderType: Theme.textCrisp
                                 width: parent.width
                                 text: li.modelData.t
                                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                                 color: FaceKit.text; elide: Text.ElideRight
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 width: parent.width
                                 text: !board.probed ? "" : (li.modelData.on ? li.modelData.a : li.modelData.b)
                                 font.family: FaceKit.fNum; font.pixelSize: Theme.tCaption
@@ -155,6 +158,7 @@ RowLayout {
         }
         SetPips { Layout.fillWidth: true; frac: Sys.diskPercent / 100; hot: Sys.diskPercent >= 85 }
         Text {
+            renderType: Theme.textCrisp
             text: Sys.diskText !== "" ? Sys.diskText + qsTr(" used") : qsTr("Measuring…")
             font.family: FaceKit.fNum; font.pixelSize: Theme.tLabel; color: FaceKit.muted
         }
@@ -175,6 +179,7 @@ RowLayout {
             color: UpdateWatch.count > 0 ? FaceKit.warn : FaceKit.text
         }
         Text {
+            renderType: Theme.textCrisp
             text: UpdateWatch.count === 1 ? qsTr("update waiting") : qsTr("updates waiting")
             font.family: FaceKit.fNum; font.pixelSize: Theme.tLabel; color: FaceKit.muted
         }
