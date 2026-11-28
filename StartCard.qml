@@ -322,7 +322,7 @@ Item {
                     CutRect {
                         anchors.fill: parent; radius: Theme.rPlate
                         gradTop: Theme.plateTop; gradMid: Theme.plateMid; gradFoot: Theme.plateFoot
-                        borderWidth: 1; borderColor: Theme.soften(Qt.color(Theme.lookLayer[4]), Theme.aWash)
+                        borderWidth: 1; borderColor: Theme.plateEdge
                     }
                     Rectangle {   // the top rule: a horizontal fade, as on the NYXUS plates
                         id: rule

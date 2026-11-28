@@ -2846,9 +2846,19 @@ Singleton {
     // #261c1a -> #0d0b0a), which the Start menu now shows on Magma (LookIcons.qml). A plate drawn
     // here for a bare logo sits beside those, so on Magma it is their ground, from the Magma
     // surface tokens; on Glacier it is unchanged.
-    readonly property color plateTop:  lookMagma ? Qt.lighter(surfaceBase, 1.4) : Qt.darker(Qt.color(iceLayer[4]), 2.2)
-    readonly property color plateMid:  lookMagma ? surfaceBase                  : Qt.darker(Qt.color(iceLayer[1]), 3.4)
+    // MAGMA, second pass (2026-11-28, both-looks verifier on All apps and search): a plate that was
+    // only the dark surface could not be told from the card, so an outside app's icon read as a bare
+    // disc. The Magma app icons light their plate from the top with the look's glow (their SVG: a
+    // 0.30 bloom of #ffa500 over the ground, and a 0.22 edge of the same). The drawn plate does the
+    // same from the same token (tealGlow is that amber on Magma).
+    readonly property color plateTop:  lookMagma ? Qt.tint(Qt.lighter(surfaceBase, 1.4), Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.22))
+                                                 : Qt.darker(Qt.color(iceLayer[4]), 2.2)
+    readonly property color plateMid:  lookMagma ? Qt.tint(surfaceBase, Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.07))
+                                                 : Qt.darker(Qt.color(iceLayer[1]), 3.4)
     readonly property color plateFoot: lookMagma ? voidBase                     : Qt.darker(Qt.color(iceLayer[1]), 14)
+    // the plate's hairline edge: the Magma icons' own 0.22 amber; on Glacier as it was
+    readonly property color plateEdge: lookMagma ? Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.22)
+                                                 : soften(Qt.color(iceLayer[4]), aWash)
 
     // The floor (grammar s1c). ONE rule, two cases - not two materials.
     // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating
