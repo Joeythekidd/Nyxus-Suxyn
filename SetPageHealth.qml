@@ -79,9 +79,9 @@ SetPage {
         return level === "ok" ? 0 : level === "warn" ? 1 : 2;
     }
     function levelGlyph(level) {
-        if (level === "ok")   return "";
-        if (level === "warn") return "";
-        return "";
+        if (level === "ok")   return "";
+        if (level === "warn") return "warn";
+        return "";
     }
     function fmtRss(kb) {
         if (kb === null || kb === undefined) return "";
@@ -365,13 +365,13 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "refresh"
             title: qsTr("Run the checks again")
             sub: page.doctorStamp === "" ? qsTr("Reading…") : qsTr("Last read at ") + page.doctorStamp + qsTr(" · press Refresh to check again")
 
             SetButton {
                 text: qsTr("Refresh")
-                glyph: ""
+                icon: "refresh"
                 tone: page.tone
                 busy: doctorProc.running || statusProc.running
                 onClicked: page.refresh()
@@ -397,7 +397,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "battery"
             title: qsTr("Battery remaining")
             sub: !Sys.hasBattery
                  ? qsTr("Not available · this computer has no battery")
@@ -411,7 +411,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "clock"
             title: qsTr("Screen time")
             sub: Sys.uptimeText.length > 0
                  ? qsTr("%1 since start-up · whole session, not per app").arg(Sys.uptimeText)
@@ -423,7 +423,7 @@ SetPage {
             delegate: SetRow {
                 id: svc
                 required property var modelData
-                glyph: page.levelGlyph(svc.modelData.level)
+                icon: page.levelGlyph(svc.modelData.level)
                 title: svc.modelData.name
                 sub: svc.modelData.detail
                      + (svc.modelData.fix ? "\n" + qsTr("Do this: ") + svc.modelData.fix : "")
@@ -437,7 +437,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "chip"
             title: qsTr("Recent trend")
             sub: qsTr("Processor, memory, temperature and network, updated every few seconds")
         }
@@ -503,7 +503,7 @@ SetPage {
             delegate: SetRow {
                 id: hw
                 required property var modelData
-                glyph: page.levelGlyph(hw.modelData.level)
+                icon: page.levelGlyph(hw.modelData.level)
                 title: hw.modelData.name
                 sub: hw.modelData.detail
                      + (hw.modelData.level !== "ok" && hw.modelData.fix
@@ -528,7 +528,7 @@ SetPage {
             delegate: SetRow {
                 id: chk
                 required property var modelData
-                glyph: page.levelGlyph(chk.modelData.level)
+                icon: page.levelGlyph(chk.modelData.level)
                 title: chk.modelData.name
                 sub: chk.modelData.detail
                      + (chk.modelData.level !== "ok" && chk.modelData.fix ? "\n" + qsTr("Fix: ") + chk.modelData.fix : "")
@@ -561,7 +561,7 @@ SetPage {
             delegate: SetRow {
                 id: ur
                 required property var modelData
-                glyph: ur.modelData.kind === "timer" ? "" : ""
+                icon: ur.modelData.kind === "" ? "clock" : "gear"
                 title: ur.modelData.name
                 sub: (ur.modelData.purpose ? ur.modelData.purpose + "\n" : "") + page.unitLine(ur.modelData)
                 valueText: ur.modelData.switchable ? "" : (ur.modelData.active + " · " + ur.modelData.enabled)
@@ -589,7 +589,6 @@ SetPage {
             delegate: SetRow {
                 id: pr
                 required property var modelData
-                glyph: pr.modelData.active === "active" ? "" : ""
                 title: pr.modelData.name
                 sub: pr.modelData.purpose
                 valueText: pr.modelData.active === "active"
@@ -606,7 +605,7 @@ SetPage {
 
         SetRow {
             visible: !page.diagnosticPreviewDone
-            glyph: ""
+            icon: "eye"
             title: page.diagnosticPreviewError !== "" ? page.diagnosticPreviewError : qsTr("Building the preview…")
             sub: page.diagnosticPreviewError !== "" ? qsTr("The diagnostic bundle is not available") : ""
         }
@@ -615,7 +614,7 @@ SetPage {
             model: page.previewRows("includes")
             delegate: SetRow {
                 required property var modelData
-                glyph: ""
+                icon: "note"
                 title: modelData.file
                 sub: modelData.source
             }
@@ -623,20 +622,20 @@ SetPage {
 
         SetRow {
             visible: page.diagnosticPreviewDone
-            glyph: ""
+            icon: "eye"
             title: qsTr("Removed before saving")
             sub: page.previewRows("redactions").join(" · ")
         }
 
         SetRow {
             visible: page.diagnosticPreviewDone
-            glyph: ""
+            icon: "trash"
             title: qsTr("Never collected")
             sub: page.previewRows("excludes").join(" · ")
         }
 
         SetRow {
-            glyph: ""
+            icon: "clip"
             title: qsTr("Create diagnostic bundle")
             sub: page.reportPath !== ""
                  ? qsTr("Saved to ") + page.reportPath + qsTr(" · the path is copied")
@@ -644,7 +643,7 @@ SetPage {
 
             SetButton {
                 text: qsTr("Create bundle")
-                glyph: ""
+                icon: "clip"
                 tone: page.tone
                 enabled: page.diagnosticPreviewDone && page.diagnosticPreviewError === ""
                 busy: page.reportBusy
@@ -654,7 +653,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "term"
             title: qsTr("In a terminal")
             sub: qsTr("`nyxus doctor` for the full check · `nyxus status` for services")
         }
