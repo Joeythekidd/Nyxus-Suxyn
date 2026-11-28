@@ -23,20 +23,26 @@ SetGlyph { name: hit.on ? "check" : "x"; size: 16; color: hit.on ? Theme.ok : Th
 ```
 - `name`: any of these
   - a house glyph (`NyxIcons.js`, 88 glyphs): `wifi bell folder gear lock moon sun search power play pause …`;
-  - an added house glyph (`SetIcons.EXTRA`, round 2): level families in ONE geometry (`wifi-0` … `wifi-4`, `wifi-off`;
-    `sound-off` `sound-low` `sound-mid` `sound-high`), `mic` `mic-off` (the OSD's), `bt-off` `bell-off`, `sleep` (moon + z) and
-    `restart` (power + arrow) distinct from the night light and refresh, `doc` `sheet` `slides` `file` `copy` `save`, `picker`
-    `media` `soundcard` `window` `screen` `record` `stop` `pad` `video` `film`, weather `fog` `snowfall` `rain-sun` `cloud-sun`
-    `cloud-moon` `storm`, and the Font Awesome subjects (`undo` `history` `eye-off` `sitemap` `bookmark` `rocket` `flask` `ban`
-    `marker` `broadcast` `plug` `pie` `database` `frown` `gauge` `leaf` `flake` `logout` `chevl` `chevu`);
-  - a hand-drawn glyph (`SetDiscArt.js`): `go-home network-wireless folder-download-symbolic …`;
+  - an added house glyph (`SetIcons.EXTRA`): the volume levels in ONE geometry (`sound-off` `sound-low` `sound-mid`
+    `sound-high`), `mic` `mic-off` (the OSD's), `bt-off` `bell-off`, `sleep` (moon + z) and `restart` (power + arrow)
+    distinct from the night light and refresh, `doc` `sheet` `slides` `file` `copy` `save`, `picker` `media` `soundcard`
+    `window` `screen` `record` `stop` `eject` `pad` `video` `film` `headphones` `speaker`, weather `fog` `snowfall` `rain-sun`
+    `cloud-sun` `cloud-moon` `storm`, and the Font Awesome subjects (`undo` `history` `eye-off` `sitemap` `bookmark` `rocket`
+    `flask` `ban` `marker` `broadcast` `plug` `pie` `database` `frown` `gauge` `leaf` `flake` `logout` `x-circle`
+    `check-circle` `right` `fire` `wrench` `menu` `swap` `circle` `user-plus` `user-minus` `chevl` `chevu`);
+  - a hand-drawn glyph (`SetDiscArt.js`): `go-home network-wireless folder-download-symbolic …`, and the Wi-Fi levels
+    `wifi-0` … `wifi-4`, `wifi-off` (round 3: drawn FROM network-wireless, see the round-3 rules);
   - **the old names your surface used for Papirus / Adwaita files** (`SetIcons.ALIAS`). They resolve to
     the house drawing, so the flyout's `symMap` keys, the widget column's weather names, the Start's
     place names (`"Home"`, `"Downloads"` …), the freedesktop file kinds (`"image-x-generic-symbolic"` …)
-    and the power card's names all work unchanged.
+    and the power card's names all draw a house glyph. TWO flyout keys draw the house meaning of the word, not the
+    flyout's: `"card"` is the house cards and `"down"` the down arrow. The flyout's sound card must pass
+    `"audio-card-symbolic"` (or `"soundcard"`) and its down chevron `"chevd"` (a change request to Lane 4); until it
+    does, its sound card shows the cards drawing.
   - Every name the flyout (59), widget column (16), Start (19) and power card (6) use resolves. Proof:
     `IconGallery` (PV-TEST PASS, 96 names; 298 names in all resolve, round 2).
-  - `SetIcons.names()` lists all names. An unknown name draws `gear` and logs `SetGlyph: unknown name`.
+  - `SetIcons.names()` lists all names. An unknown name draws the Settings cog (the same drawing as `gear`) and logs
+    `SetGlyph: unknown name`.
 - `size`: `Theme.iconMenu` (16), 20, `Theme.iconIndex` (22), `Theme.iconRow` (32), or any size.
 - `color`: the ink. Default `Theme.textBase`, the house ink: the same as the discs and the menus.
   - Any other **Theme token** draws the whole glyph in that one colour: `Theme.textMuted`, `textDim`,
@@ -67,23 +73,39 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
 - `Quickshell.iconPath(...)` in a surface: use `SetAppIcon` (apps) or `SetGlyph` (system).
 - Tinting a picture to make an icon: `MultiEffect { colorization }`, `shaders/icontint.frag`, a `ColorOverlay`.
 - An icon-font character (`Theme.fIcon`, `"\uf..."`) drawn as text.
-  - A page that still passes a Font Awesome `glyph:` to SetRow or SetButton is fine: it is mapped, never drawn.
-  - New code passes a house name.
+  - A page that still passes a Font Awesome `glyph:` to SetRow or SetButton is fine: it is mapped, never drawn. Every
+    code point any file of the tree passes is in `SetIcons.FA` (`harness/fa-coverage.py` FAILS on one that is not:
+    96 code points, 0 unresolved at round 3).
+  - New code passes a house name (`icon:`). A button that passes neither draws no icon.
 - `NyxIcon { }` in a redesigned surface. It is a second rendering of the same glyphs (pixel-snapped 1 px lines beside the 1.4 px SVG lines), which a verifier failed as "two weights in one menu". Use SetGlyph.
-- A colour literal for an icon, or a fill: the system set is outline only (grammar 9d).
+- A colour literal for an icon, or a fill: the system set is outline only (grammar 9d). The ONE allowed fill (owner,
+  2026-11-28) is a round dot no wider than 1.5 x the drawing's line: the "i" dot, the "?" dot, the house set's point
+  marks (`D`: a key, a bullet, an LED, the "!" dot). `harness/iconaudit.py` lists every fill of every drawing and FAILS
+  any other (round 3: 0).
 
-### Round 2 rules (verifier round 1)
+### Round 2 and 3 rules (verifier rounds 1 and 2)
 - **One name, one drawing at both tiers.** Every hand-drawn disc has a small glyph from the SAME drawing (17 st-icons
   discs added to the generator; the NYXUS-Dark discs get a small glyph derived from the disc markup at 4/3). The
   wallpaper, screensaver and run discs are outlines now (no fills).
-- **One weight per tier:** 1.40 px at 16, 2.10 px at 32 (airplane, the magnifier and the power disc brought to it); the
-  two 4-square grids stay at 1.2 / 1.7 on purpose (the dense-glyph compensation the generated set also makes).
-- **Decoration is the look's accent:** the night star and the Pictures sun take `Theme.tealGlow` (grammar 9c3), the
-  palette's four dabs four stops of the look's ring; no drawing uses `Theme.warn` or `Theme.ok` as decoration.
-- **States keep their own drawings:** five Wi-Fi levels and four volume levels in one geometry each, scattered showers
-  != showers, night light != sleep (= suspend, one action), restart != refresh.
-- Flyout names that mean something else in the house set: pass `"audio-card-symbolic"` (or `"soundcard"`) for the
-  sound card and `"chevd"` for the down chevron; `"card"` and `"down"` are the house card and down arrow.
+- **One weight per tier:** every drawing's line is 1.40 px at 16 and 2.10 px at 32 (`harness/iconaudit.py` prints
+  every stroke of every hand-drawn drawing; the generated glyphs are all drawn at 2.19 x 2.56 / 2.44 x 1.72 since
+  round 3: the lighter "dense" and "fine" lists are EMPTY). Exceptions, each as the approved StMenuIcons render draws
+  it (measured on that render: folder 1.38, grid 1.20, plus 1.55): the two 4-square grids (`applications-all`,
+  `document-open-with-symbolic`) 1.20 / 1.70 and the plus (`list-add-symbolic`) 1.55 / 2.40. Secondary marks inside a
+  drawing are finer by drawing: the night star, the Pictures sun, the unplugged-port pins, the magnifier's lens.
+- **Decoration is the look's accent:** the night star and the Pictures sun take `Theme.tealGlow` (grammar 9c3: cyan on
+  Glacier, orange on Magma), the palette's four dabs are rings in four stops of the look's ring, the disk's LED is a
+  short line in the ink. No drawing uses `Theme.warn` or `Theme.ok` as decoration. `Theme.ok` is used only where the
+  mark IS a status: the lock of `network-vpn` / `network-wireless-encrypted` and the tick of `security-high`
+  ("secured"; owner's call).
+- **One name, one drawing at both tiers** (`harness/tierpairs.py`: 50 identical, 10 differ only in a dot's radius, 0
+  different). Round 3: `network-wireless-encrypted` and `network-wired-disconnected` take their small glyph FROM the
+  disc drawing (they were separate files with 2 arcs / no plug body / a red X).
+- **States keep their own drawings:** the Wi-Fi family is ONE drawing at both tiers (round 3): `wifi` (connected) =
+  `network-wireless` = `wifi-4`; `wifi-3` … `wifi-0` the same drawing with the arcs the signal does not reach (and at
+  `wifi-0` the base) at `Theme.aGlyphFaint`; `wifi-off` the same drawing with one slash; `wifi-lock` the same arcs with
+  the lock. Four volume levels in one geometry, scattered showers != showers, night light != sleep (= suspend, one
+  action), restart != refresh, the Settings cog (six teeth and a hub) != the sun (a ring with eight rays).
 
 ## 2. Colour: tokens to use (grammar 9c3, 6c)
 - **Ink**:
@@ -98,10 +120,18 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
   - `Theme.lookSeam` (hairlines).
 - **Status**:
   - `Theme.ok`, `Theme.warn`, `Theme.danger` (errors only, never focus).
+  - KNOWN DISAGREEMENT (round 3): a FOCUSED destructive `SetButton` draws its focus ring in its danger ink
+    (SetButton.qml, the `border.color` binding: `btn.danger ? btn._dangerInk : Theme.tokenAccentInteractive`), which the
+    rule above forbids. The fix is one line in SetButton.qml (the ring in `Theme.tokenAccentInteractive` for every
+    button); SetButton's visuals belong to the Settings polish builder right now, so it is with the lead. Until it lands
+    this button is the one exception.
   - `Theme.paintLayers.magma[n]` is ember in BOTH looks. Only the destructive-button family uses it (owner ruling 2026-08-24, SetButton). Nothing else should.
 - **Grounds**: `Theme.surfaceBase`, `Theme.voidBase`, `Theme.elevated`, `Theme.surface`.
 - **Alphas**:
   - tints: `Theme.aFaint .07`, `aWash .10`, `aRim .22`, `aHover .35`, `aRule .45`, `aBorder .55`, `aStrong .70`, `aFocus .85`;
+  - the two ends: `Theme.aNone 0` (a gradient's clear end drawn by a Canvas or a Rectangle gradient, where 0 was drawn
+    before; `aClear .004` stays for CutRect, which needs a non-zero alpha) and `Theme.aSolid 1` (full strength);
+  - named single uses: `aGlyphFaint .35` (the unreached part of a level glyph), `aSparkFill .25` (a spark chart's fill);
   - grounds: `gVeil .14`, `gWell .35`, `gSunk .42`, `gDeep .50`, `gSwatch .58`.
   - Mix a token and an alpha with `Theme.soften(token, Theme.aX)`.
 - **Neutral tints**: white or black with a ladder alpha (`Qt.rgba(1, 1, 1, Theme.aFaint)`) only where the mockup draws a neutral veil.
@@ -113,16 +143,16 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
   - `Theme.paintLayers.magma[...]` outside the destructive family.
 
 
-## 3. The controls (every one proven with pointer AND keyboard: `harness/KitTest.qml`, 56/56 both looks)
+## 3. The controls (every one proven with pointer AND keyboard: `harness/KitTest.qml`, 71/71 PV-TEST cases (round 3) both looks)
 | Component | Use it for | Properties / signals | Keyboard | Right button |
 |---|---|---|---|---|
-| `SetRow` | THE Settings row (its own card; a cut caption shows whole in a tooltip popup after 650 ms) | `title`, `sub` (one caption line), `icon` (house name) / `disc` (drawn name), `valueText`, `chip` + `chipTone` (ok/warn/hot/dim), `meter` 0..1, `navigates`, `chevron`, `lead` (custom leading item), `menuRows` (extra menu rows), `minH`, the default slot = its trailing control; `activated()` | Tab (when it navigates), Enter / keypad Enter / Space open, Menu key and Shift+F10 = its menu | Open / your `menuRows` / Copy; on a trailing control without its own menu the ROW's menu |
+| `SetRow` | THE Settings row (its own card; a cut caption shows whole in a tooltip after the pointer rests 650 ms on the row; the tooltip sits just below the row (just above it near the window's foot), never on the row; it closes when the pointer leaves, on a click, on a key and when the row scrolls, and comes back after the pointer moves and rests again) | `title`, `sub` (one caption line), `icon` (house name) / `disc` (drawn name), `valueText`, `chip` + `chipTone` (ok/warn/hot/dim), `meter` 0..1, `navigates`, `chevron`, `lead` (custom leading item), `menuRows` (extra menu rows), `minH`, the default slot = its trailing control; `activated()` | Tab (when it navigates), Enter / keypad Enter / Space open, Menu key and Shift+F10 = its menu | Open / your `menuRows` / Copy; on a trailing control without its own menu the ROW's menu |
 | `SetCard` | a SECTION: small-caps label, optional summary chip, its rows (no box) | `heading`, `summary` + `summaryTone`, `bare`, `note` (shown only with Prefs.settingsHelp); default slot = rows | n/a | n/a |
 | `SetChip` | a status pill | `text`, `tone` ok / warn / hot / dim | n/a | n/a |
 | `SetSwitch` | on / off | `checked` (or `key` for settings.json), `toggled(bool)`, `pending`, `failed` | Tab, Space / Enter / keypad Enter | the row's menu |
-| `SetChoice` | segmented pill (<= `segmentLimit` options, default 4) or value pill (a drop-down list) | `options` (strings or `{value,label,sub}`), `value` (or `key`), `chosen(value)`, `small` | segmented: Left / Right; value pill: Space / Enter open, Up / Down move, Enter pick, Esc close; closed: Up / Down step | the row's menu |
-| `SetSlider` | a value on a track | `from`, `to`, `snap`, `value` (or `key`), `suffix`, `format`, `moved(v)` (while dragging), `released(v)` | Tab, Left / Right step, Home / End | the row's menu |
-| `SetField` | a text field | `text`, `placeholder`, `invalid`, `numeric`, `maximumLength`, `edited(text)`, `accepted()`, `focusField()` | Tab reaches it; Enter = accepted | its own Cut / Copy / Paste / Select all |
+| `SetChoice` | segmented pill (<= `segmentLimit` options, default 4) or value pill (a drop-down list) | `options` (strings or `{value,label,sub}`), `value` (or `key`), `chosen(value)`, `small` | segmented: Left / Right; value pill: Space / Enter open, Up / Down move, Home / End first / last, PageUp / PageDown a page, Enter pick, Esc close; closed: Up / Down step. A value pill with NO options is plain text (`emptyText`): no pill, no chevron, not a Tab stop | the row's menu |
+| `SetSlider` | a value on a track | `from`, `to`, `snap`, `value` (or `key`), `suffix`, `format`, `moved(v)` (while dragging), `released(v)` | Tab, Left / Right and Up / Down step, PageUp / PageDown a tenth of the range, Home / End | the row's menu |
+| `SetField` | a text field | `text`, `placeholder`, `invalid`, `numeric`, `maximumLength`, `edited(text)`, `accepted()`, `focusField()` | Tab reaches it with the caret at the END of the value (typing adds, it does not go in front); a click puts the caret where it lands; an idle field shows the START of its value; Enter = accepted; Shift+F10 / the Menu key open its own menu | its own Cut / Copy / Paste / Select all |
 | `SetButton` | a command | `text`, `icon` (house name), `primary` (one per card), `ghost`, `small`, `danger` (arms on the first press, acts on the second within 4 s; `confirmText` says what will happen), `busy` (+`busyText`), `doneText`; `clicked()` | Tab, Space / Enter / keypad Enter (twice for danger) | the row's menu |
 | `SetIndexRow` | one entry of the Settings index | `disc`, `glyph`, `label`, `count`, `current`, `focusRing` (the index list drives it); `tapped()` | the index LIST owns the keys (arrows) and sets `focusRing` | n/a |
 | `SetBanner` / `SetEmpty` | a warning / error line; an empty state | `kind` warn / error, `icon`, `text`, default slot = its one action; `SetEmpty`: `title`, `text`, `error` | its action | n/a |
@@ -151,8 +181,12 @@ StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 1; floorOn: tru
   trailing item not centred on its own row; something no row owns (heading, chip, popup) over a row; a
   row of 0 px (a height that did not resolve).
 - Every painted extent counts: text by its painted size, a TextInput / TextEdit by where its characters are, every box
-  through all transforms (scale, Scale); a row cut by the viewport is centred on its whole extent; a hover tooltip
-  (`auditTransient`) is not a row's part.
+  through all transforms (scale, Scale); a row cut by the viewport is centred on its whole extent; a Text with
+  `clip: true` by its box; a Shape by its paths' bounding rect; a Rectangle only when its colour, gradient or a SET
+  border is drawn (round 3).
+- Nothing is skipped (round 3: the `auditTransient` skip is gone; any item could set it and hide a real overlap). An
+  open row tooltip is a popup over the row below it and is reported like any popup; `pending()` says "a tooltip is
+  open" for its row, so an audit is taken with the pointer away.
 - `SetRow.layoutPending()` / `LayoutAudit.pending(root)`: placeholder text ("Checking…", "Measuring…"),
   pictures and loaders still loading. An audit taken while anything is pending has not seen the page.
 - `LayoutAudit.page(root)` checks a whole page (change request to Lane 2 for Settings' `audit()`).
