@@ -1213,7 +1213,7 @@ SetPage {
                 anchors.centerIn: parent
                 width: Math.max(1, parent.width - 2 * Theme.s6)
                 height: Theme.hair
-                color: Theme.soften(Theme.lookSeam, 0.45)
+                color: Theme.soften(Theme.lookSeam, Theme.aRule)  // GRAMMAR 6c
             }
 
             Rectangle {
