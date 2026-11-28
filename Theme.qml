@@ -2822,6 +2822,14 @@ Singleton {
     readonly property real aGlyphFaint:  0.35  // the unreached part of a level glyph (Wi-Fi, volume) and
                                                // the drawing under an "off" slash
 
+    // ── THE GLASS EDGE'S THREE COLOUR POOLS (GlassEdgeFine, the approved glass). They were literal
+    // per-look vectors in GlassEdgeFine.qml; now tokens with the same values (to 1/255): Glacier plum /
+    // teal / plum, Magma gold / the look seam / near-black. Read only by GlassEdgeFine. Lane 1.
+    // Written as the exact floats the shader was given (a hex rounds to 1/255 and moved the dither).
+    readonly property color glassPoolA: lookMagma ? Qt.rgba(0.969, 0.659, 0.231, 1) : Qt.rgba(0.682, 0.125, 0.424, 1)
+    readonly property color glassPoolB: lookMagma ? lookSeam                         : Qt.rgba(0.039, 0.635, 0.839, 1)
+    readonly property color glassPoolC: lookMagma ? Qt.rgba(0.020, 0.008, 0.012, 1) : Qt.rgba(0.537, 0.098, 0.333, 1)
+
     // ── INSTRUMENT ROLES (Lane 5 request, 2026-11-28: lanes/lane5/TOKEN_REQUESTS_FACEKIT.md). ──────────
     // The per-look literals FaceKit.qml carried, as named tokens with EXACTLY the same two values, so the
     // instrument faces render pixel-identical when FaceKit reads these (the lead's rule: a value already
