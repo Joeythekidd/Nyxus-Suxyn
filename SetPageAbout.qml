@@ -461,6 +461,21 @@ SetPage {
         }
     }
 
+    // Redesign build phase: the header's "?" is not in the approved header; help opens from here
+    // (and from F1 anywhere in Settings).
+    SetCard {
+        heading: qsTr("Help")
+        tone: page.tone
+        SetRow {
+            icon: "help"
+            title: qsTr("How Settings is laid out")
+            sub: qsTr("Where each thing lives, and the keys that get you there")
+            valueText: "F1"
+            navigates: true
+            onActivated: Bus.openHelpAt("settings-map")
+        }
+    }
+
     SetCard {
         heading: qsTr("Report")
         tone: page.tone

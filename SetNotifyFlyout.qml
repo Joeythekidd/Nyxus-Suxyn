@@ -82,11 +82,15 @@ Item {
     // the page must hide it; the old `panelMid` + swell stack showed 10.6% of
     // whatever was beneath, which over a terminal is the defect the owner
     // photographed.
-    SetSlab {
+    // Redesign build phase (2026-11-28): the drawer wears the Settings window's own glass (the
+    // canonical widget material with the 0.90 floor), not the older opaque slab, and its three
+    // icon-font characters are drawn glyphs.
+    StartSlab {
         id: pane
         anchors.fill: parent
-        cornerRadius: Theme.r2
+        cornerRadius: Theme.r3
         level: 2
+        floorOn: true
 
         ColumnLayout {
             anchors.fill: parent
@@ -121,12 +125,9 @@ Item {
                 }
 
                 // Dismiss everything waiting.
-                Text {
-                    renderType: Theme.textCrisp
-                    text: ""
+                NyxIcon {
+                    name: "trash"; size: 16
                     visible: fly.entries.length > 0
-                    font.family: Theme.fIcon
-                    font.pixelSize: Theme.tCaption
                     color: clearHov.hovered ? Theme.text : Theme.textDim
                     HoverHandler { id: clearHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: Sys.clearNotifications() }
@@ -135,11 +136,8 @@ Item {
                 // Put the drawer away. Escape and the scrim do it too — the
                 // host owns both — but a person who opened this with a button
                 // expects to see the way back on the panel.
-                Text {
-                    renderType: Theme.textCrisp
-                    text: ""
-                    font.family: Theme.fIcon
-                    font.pixelSize: Theme.tCaption
+                NyxIcon {
+                    name: "x"; size: 16
                     color: shutHov.hovered ? Theme.text : Theme.textDim
                     HoverHandler { id: shutHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: fly.closeRequested() }
@@ -259,12 +257,9 @@ Item {
                                         elide: Text.ElideRight
                                     }
 
-                                    Text {
-                                        renderType: Theme.textCrisp
-                                        text: ""
+                                    NyxIcon {
+                                        name: "x"; size: 12
                                         visible: entryHov.hovered
-                                        font.family: Theme.fIcon
-                                        font.pixelSize: Theme.tMicro
                                         color: Theme.textDim
                                         TapHandler {
                                             onTapped: entryRow.modelData.dismiss()
@@ -399,10 +394,12 @@ Item {
         default property alias content: inner.data
 
         // TRK-3223 — the one opaque material, same as every other card.
-        SetSlab {
+        StartSlab {
             anchors.fill: parent
             cornerRadius: Theme.r2
             level: 1
+            floorOn: true
+            ground: Theme.elevated
         }
 
         Item { id: inner; anchors.fill: parent }

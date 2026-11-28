@@ -167,6 +167,16 @@ SetPage {
               + qsTr("honour it. Quiet hours, if already set elsewhere, ")
               + qsTr("are the same window — not a second clock.")
 
+        // Redesign build phase: the header's bell is not in the approved header, so the list of
+        // what arrived opens from here (the drawer is the same one the bell opened).
+        SetRow {
+            icon: "bell"
+            title: qsTr("Recent notifications")
+            sub: qsTr("See what arrived, and clear it")
+            navigates: true
+            onActivated: Bus.openSettings("@notify")
+        }
+
         SetRow {
             title: qsTr("Do Not Disturb")
             sub: Sys.dnd
