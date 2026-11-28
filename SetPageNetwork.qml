@@ -28,6 +28,11 @@ SetPage {
 
     property string joinName: ""
     property string joinPass: ""
+    // a network that does not broadcast its name: the owner types it (GAP-02 #1)
+    property bool joinHidden: false
+    // the VPN row opens to its import rows
+    property bool vpnOpen: false
+    property string hiddenName: ""
     property string forgetName: ""
     property string lastNote: ""
     property string ipv4: ""
@@ -393,6 +398,22 @@ SetPage {
         }
     }
 
+    // Joining a hidden network. `hidden yes` is what makes NetworkManager probe for a name it
+    // cannot see in a scan; Sys.wifiJoin has no such argument, and Sys is not this page's to change.
+    Process {
+        id: hiddenJoin
+        running: false
+        stderr: StdioCollector { id: hiddenErr }
+        onExited: function (code) {
+            if (code === 0) {
+                page.lastNote = qsTr("Connected to %1.").arg(page.hiddenName.trim());
+                page.joinHidden = false; page.joinPass = ""; page.hiddenName = "";
+            } else {
+                var why = String(hiddenErr.text || "").trim().split("\n").pop();
+                page.lastNote = why !== "" ? why : qsTr("Could not join that network (nmcli exit %1).").arg(code);
+            }
+        }
+    }
     Process {
         id: rescan
         running: false
@@ -894,7 +915,288 @@ SetPage {
         }
     }
 
-    SetInstWifi {}
+    // ══ THE APPROVED ORDER (redesign build phase, 2026-11-28) ═══════════════════════
+    // .preview-home/shell/StSettingsNetwork.qml: WI-FI · OTHER NETWORKS · WIRED · VPN ·
+    // AIRPLANE MODE. The page used to open on a CONNECTION hero, then Airplane mode,
+    // Captive portal and Proxy, with the networks themselves a screen and a half down.
+    // Nothing was removed: every section below the approved five is still here, after them.
+    SetInstWifi {
+        radioPending: wifiMark.pending
+        radioFailed: wifiMark.failed
+        onRadioToggle: {
+            wifiMark.request(!Sys.wifiOn);
+            Sys.toggleWifi();
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Other networks")
+        summary: page.freshNets.length > 0 ? qsTr("%1 in range").arg(page.freshNets.length) : qsTr("None in range")
+        tone: page.tone
+        visible: Sys.hasWifi && Sys.wifiOn
+        note: qsTr("A new network asks for the password here, and NetworkManager keeps it for next time.")
+
+        Repeater {
+            model: page.freshNets
+            delegate: SetIceFace {
+                required property var modelData
+                compact: true
+                kicker: qsTr("AVAILABLE")
+                reading: page.sigText(modelData)
+                caption: String(modelData.name)
+                detail: Sys.wifiIsOpen(modelData) ? qsTr("Open network") : qsTr("Needs password")
+                fillPct: page.sigPct(modelData)
+                interactive: true
+                onActivated: {
+                    page.actSsid = String(modelData.name);
+                    if (Sys.wifiIsOpen(modelData)) {
+                        netActMark.request(true);
+                        Sys.wifiJoin(String(modelData.name), "");
+                    } else {
+                        page.joinName = String(modelData.name);
+                    }
+                }
+            }
+        }
+
+        // empty states, as rows that say what is going on
+        SetRow {
+            visible: page.freshNets.length === 0 && page.nets.length === 0
+            disc: "network-wireless"
+            title: qsTr("Looking for networks…")
+            sub: qsTr("Nothing has answered the scan yet")
+        }
+        SetRow {
+            visible: page.freshNets.length === 0 && page.nets.length > 0
+            disc: "network-wireless"
+            title: qsTr("No other networks in range")
+            sub: qsTr("Everything nearby is already saved, or the scan is quiet")
+        }
+
+        // GAP-02 #1, and a row of the approved page: a network that does not announce itself
+        SetRow {
+            disc: "network-wireless"
+            title: qsTr("Join a hidden network")
+            sub: qsTr("Type the name yourself")
+            navigates: true
+            onActivated: { page.joinName = ""; page.joinPass = ""; page.hiddenName = ""; page.joinHidden = true; }
+        }
+        SetRow {
+            icon: "refresh"
+            title: qsTr("Scan again")
+            sub: rescan.running ? qsTr("Looking for networks…") : qsTr("Refresh the list of networks in range")
+            navigates: !rescan.running
+            onActivated: rescan.running = true
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Join a network")
+        tone: page.tone
+        visible: page.joinName !== "" || page.joinHidden
+        note: qsTr("Password stays in this window. nmcli is the backend, not the UI.")
+
+        SetIceFace {
+            kicker: qsTr("JOIN")
+            caption: page.joinHidden ? qsTr("A hidden network") : page.joinName
+            detail: page.joinHidden ? qsTr("Its name, then its password (leave the password empty for an open network)")
+                                    : qsTr("Network password")
+            attention: (netActMark.pending || netActMark.failed)
+                       && page.actSsid === page.joinName
+        }
+
+        SetRow {
+            visible: page.joinHidden
+            disc: "network-wireless"
+            title: qsTr("Network name")
+            SetField {
+                width: 280
+                placeholder: qsTr("The name (SSID), exactly")
+                text: page.hiddenName
+                onEdited: function (t) { page.hiddenName = t; }
+            }
+        }
+        SetRow {
+            icon: "key"
+            title: qsTr("Password")
+            SetField {
+                id: pw
+                width: 280
+                text: page.joinPass
+                onEdited: function (t) { page.joinPass = t; }
+                Component.onCompleted: inputItem.echoMode = TextInput.Password
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.s4
+            Layout.rightMargin: Theme.s4
+            spacing: Theme.s3
+
+            SetButton {
+                text: qsTr("Connect")
+                tone: page.tone
+                busy: Sys.wifiBusy && Sys.wifiBusyKind === "join"
+                enabled: page.joinHidden ? (page.hiddenName.trim().length > 0 && !hiddenJoin.running)
+                                         : (page.joinPass.length > 0 && !Sys.wifiBusy)
+                onClicked: {
+                    if (page.joinHidden) {
+                        var n = page.hiddenName.trim();
+                        page.actSsid = n;
+                        netActMark.request(true);
+                        hiddenJoin.command = page.joinPass.length > 0
+                            ? ["nmcli", "--wait", "25", "device", "wifi", "connect", n, "password", page.joinPass, "hidden", "yes"]
+                            : ["nmcli", "--wait", "25", "device", "wifi", "connect", n, "hidden", "yes"];
+                        hiddenJoin.running = true;
+                        return;
+                    }
+                    page.actSsid = page.joinName;
+                    netActMark.request(true);
+                    Sys.wifiJoin(page.joinName, page.joinPass);
+                }
+            }
+            SetButton {
+                text: qsTr("Cancel")
+                tone: page.tone
+                onClicked: { page.joinName = ""; page.joinPass = ""; page.joinHidden = false; page.hiddenName = ""; }
+            }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Wired")
+        tone: page.tone
+
+        Repeater {
+            model: page.ethDevs.length === 0 ? page.wiredDevs : []
+            delegate: SetIceFace {
+                required property var modelData
+                compact: true
+                kicker: qsTr("ETHERNET")
+                reading: page.wiredLabel(modelData)
+                caption: String(modelData.name || modelData.iface || qsTr("Wired"))
+                detail: modelData.connected && Sys.netKind !== "wifi" && Sys.netLinkMbps > 0
+                        ? Sys.netLinkText : ""
+                selected: !!modelData.connected
+            }
+        }
+
+        SetIceFace {
+            visible: page.wiredDevs.length === 0 && page.ethDevs.length === 0
+            compact: true
+            kicker: qsTr("ETHERNET")
+            caption: qsTr("No wired interface")
+        }
+
+        Repeater {
+            model: page.ethDevs
+            delegate: SetRow {
+                id: erow
+                required property var modelData
+                // the ethernet disc is drawn only in its unplugged form; a live link takes the traffic disc
+                disc: erow.modelData.state === "connected" ? "nyxus-netusage" : "network-wired-disconnected"
+                title: qsTr("Ethernet · %1").arg(String(erow.modelData.dev))
+                sub: erow.modelData.state === "connected"
+                     ? qsTr("Connected · %1").arg(String(erow.modelData.conn))
+                     : (erow.modelData.state === "unavailable" ? qsTr("No cable plugged in")
+                        : (erow.modelData.state === "unmanaged" ? qsTr("Not managed by NetworkManager")
+                           : (erow.modelData.state === "disconnected" ? qsTr("Cable in, not connected")
+                              : String(erow.modelData.state))))
+                chip: erow.modelData.state === "connected" ? qsTr("Connected") : qsTr("Not connected")
+                chipTone: erow.modelData.state === "connected" ? "ok" : "dim"
+            }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("VPN")
+        tone: page.tone
+        note: qsTr("WireGuard and OpenVPN connections kept by NetworkManager. Import the file your VPN provider gave you.")
+
+        // The approved VPN section is ONE row: what there is, a count, and the way in. It opens to
+        // the saved connections' own rows and the two import rows. (It was an empty-state card and
+        // an "Import a VPN file" card carrying two buttons; the approved rows carry no buttons.)
+        SetRow {
+            disc: "network-vpn"
+            title: qsTr("VPN")
+            sub: !page.vpnTool ? qsTr("The VPN helper (nyxus-vpn) is not installed on this machine")
+                 : page.vpnRows.length === 0 ? qsTr("No VPN set up")
+                 : page.vpnRows.filter(function (v) { return v.on; }).length > 0 ? qsTr("Connected") : qsTr("Not connected")
+            valueText: page.vpnRows.length === 0 ? qsTr("None") : String(page.vpnRows.length)
+            navigates: page.vpnTool
+            onActivated: page.vpnOpen = !page.vpnOpen
+        }
+
+        Repeater {
+            model: page.vpnRows
+            delegate: SetRow {
+                id: vrow
+                required property var modelData
+                disc: "network-vpn"
+                title: String(vrow.modelData.name)
+                sub: (vrow.modelData.type === "wireguard" ? "WireGuard" : "OpenVPN")
+                     + " · " + (vrow.modelData.on ? qsTr("Connected") : qsTr("Not connected"))
+                RowLayout {
+                    spacing: Theme.s4
+                    SetButton {
+                        text: qsTr("Remove")
+                        danger: true
+                        ghost: true
+                        small: true
+                        confirmText: qsTr("Click again to delete this VPN")
+                        tone: page.tone
+                        enabled: !vpnAct.running
+                        onClicked: {
+                            page.vpnBusyName = String(vrow.modelData.name);
+                            vpnAct.command = ["env", page.execPath, "nyxus-vpn", "--rm", page.vpnBusyName];
+                            vpnAct.running = true;
+                        }
+                    }
+                    // connect / disconnect is a switch, like every other on / off on these pages
+                    SetSwitch {
+                        checked: !!vrow.modelData.on
+                        pending: vpnAct.running && page.vpnBusyName === String(vrow.modelData.name)
+                        enabled: !vpnAct.running
+                        onToggled: {
+                            page.vpnBusyName = String(vrow.modelData.name);
+                            vpnAct.command = ["env", page.execPath, "nyxus-vpn",
+                                              vrow.modelData.on ? "--down" : "--up", page.vpnBusyName];
+                            vpnAct.running = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.vpnOpen && page.vpnTool
+            icon: "dl"
+            title: qsTr("Import a WireGuard file")
+            sub: (picker.running || vpnImport.running) && page.vpnKind === "wg"
+                 ? qsTr("Choose the file in the Files window…")
+                 : qsTr("The .conf your provider gave you. It is copied into NetworkManager; the original stays put")
+            navigates: !picker.running && !vpnImport.running
+            onActivated: page.pickFile("wg")
+        }
+        SetRow {
+            visible: page.vpnOpen && page.vpnTool
+            icon: "dl"
+            title: qsTr("Import an OpenVPN file")
+            sub: (picker.running || vpnImport.running) && page.vpnKind === "ovpn"
+                 ? qsTr("Choose the file in the Files window…")
+                 : qsTr("The .ovpn your provider gave you. It is copied into NetworkManager; the original stays put")
+            navigates: !picker.running && !vpnImport.running
+            onActivated: page.pickFile("ovpn")
+        }
+
+        SetIceFace {
+            visible: page.vpnNote !== ""
+            compact: true
+            kicker: qsTr("NOTE")
+            caption: page.vpnNote
+        }
+    }
 
     SetCard {
         heading: qsTr("Airplane mode")
@@ -1119,91 +1421,6 @@ SetPage {
     }
 
     SetCard {
-        heading: qsTr("This machine")
-        tone: page.tone
-        note: page.wiredDevs.length === 0 && !Sys.hasWifi
-              ? qsTr("No network devices reported.")
-              : qsTr("Wi-Fi is the same radio the flyout toggles.")
-
-        // TRK-4300: the nmcli Ethernet rows below say WHY a port is down
-        // (no cable / unmanaged); this module face is the fallback when
-        // nmcli reported no Ethernet device.
-        Repeater {
-            model: page.ethDevs.length === 0 ? page.wiredDevs : []
-            delegate: SetIceFace {
-                required property var modelData
-                compact: true
-                kicker: qsTr("ETHERNET")
-                reading: page.wiredLabel(modelData)
-                caption: String(modelData.name || modelData.iface || qsTr("Wired"))
-                detail: modelData.connected && Sys.netKind !== "wifi" && Sys.netLinkMbps > 0
-                        ? Sys.netLinkText : ""
-                selected: !!modelData.connected
-            }
-        }
-
-        SetIceFace {
-            visible: page.wiredDevs.length === 0 && page.ethDevs.length === 0
-            compact: true
-            kicker: qsTr("ETHERNET")
-            caption: qsTr("No wired interface")
-        }
-
-        Repeater {
-            model: page.ethDevs
-            delegate: SetRow {
-                id: erow
-                required property var modelData
-                glyph: "\uf796"
-                title: qsTr("Ethernet · %1").arg(String(erow.modelData.dev))
-                sub: erow.modelData.state === "connected"
-                     ? qsTr("Connected · %1").arg(String(erow.modelData.conn))
-                     : (erow.modelData.state === "unavailable" ? qsTr("No cable plugged in")
-                        : (erow.modelData.state === "unmanaged" ? qsTr("Not managed by NetworkManager")
-                           : (erow.modelData.state === "disconnected" ? qsTr("Cable in, not connected")
-                              : String(erow.modelData.state))))
-                valueText: erow.modelData.state === "connected" ? qsTr("Connected") : qsTr("Not connected")
-            }
-        }
-
-        SetIceFace {
-            kicker: qsTr("WI-FI")
-            reading: !Sys.hasWifi ? qsTr("None") : (Sys.wifiOn ? qsTr("On") : qsTr("Off"))
-            caption: !Sys.hasWifi
-                     ? qsTr("No wireless adapter")
-                     : (Sys.wifiOn
-                        ? (page.ipv4 !== ""
-                           ? qsTr("On this machine · %1").arg(page.linkBits(page.ipv4, page.linkSpeed))
-                           : qsTr("Scanning and connecting"))
-                        : qsTr("Radio off"))
-            selected: Sys.hasWifi && Sys.wifiOn
-            interactive: Sys.hasWifi
-            attention: wifiMark.pending || wifiMark.failed
-            onActivated: {
-                if (!Sys.hasWifi)
-                    return;
-                wifiMark.request(!Sys.wifiOn);
-                Sys.toggleWifi();
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            visible: Sys.hasWifi && Sys.wifiOn
-
-            SetButton {
-                text: qsTr("Rescan")
-                tone: page.tone
-                busy: rescan.running
-                enabled: !rescan.running
-                onClicked: rescan.running = true
-            }
-        }
-    }
-
-    SetCard {
         heading: qsTr("Known networks")
         tone: page.tone
         visible: Sys.hasWifi && Sys.wifiOn
@@ -1282,105 +1499,6 @@ SetPage {
                         }
                     }
                 }
-            }
-        }
-    }
-
-    SetCard {
-        heading: qsTr("Available")
-        tone: page.tone
-        visible: Sys.hasWifi && Sys.wifiOn
-        note: qsTr("A new network asks for the password here, and NetworkManager keeps it for next time.")
-
-        Repeater {
-            model: page.freshNets
-            delegate: SetIceFace {
-                required property var modelData
-                compact: true
-                kicker: qsTr("AVAILABLE")
-                reading: page.sigText(modelData)
-                caption: String(modelData.name)
-                detail: Sys.wifiIsOpen(modelData) ? qsTr("Open network") : qsTr("Needs password")
-                fillPct: page.sigPct(modelData)
-                interactive: true
-                onActivated: {
-                    page.actSsid = String(modelData.name);
-                    if (Sys.wifiIsOpen(modelData)) {
-                        netActMark.request(true);
-                        Sys.wifiJoin(String(modelData.name), "");
-                    } else {
-                        page.joinName = String(modelData.name);
-                    }
-                }
-            }
-        }
-
-        SetIceFace {
-            visible: page.freshNets.length === 0 && page.nets.length === 0
-            compact: true
-            kicker: qsTr("SCAN")
-            caption: qsTr("Looking for networks…")
-            attention: rescan.running
-        }
-
-        SetIceFace {
-            visible: page.freshNets.length === 0 && page.nets.length > 0
-            compact: true
-            kicker: qsTr("IN RANGE")
-            caption: qsTr("Everything in range is already saved, or the scan is quiet.")
-        }
-    }
-
-    SetCard {
-        heading: qsTr("Join a network")
-        tone: page.tone
-        visible: page.joinName !== ""
-        note: qsTr("Password stays in this window. nmcli is the backend, not the UI.")
-
-        SetIceFace {
-            kicker: qsTr("JOIN")
-            caption: page.joinName
-            detail: qsTr("Network password")
-            attention: (netActMark.pending || netActMark.failed)
-                       && page.actSsid === page.joinName
-        }
-
-        TextInput {
-            renderType: Theme.textCrisp
-            id: pw
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            Layout.preferredHeight: 28
-            echoMode: TextInput.Password
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tLabel
-            text: page.joinPass
-            onTextChanged: page.joinPass = text
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
-
-            SetButton {
-                text: qsTr("Connect")
-                tone: page.tone
-                busy: Sys.wifiBusy && Sys.wifiBusyKind === "join"
-                enabled: page.joinPass.length > 0 && !Sys.wifiBusy
-                onClicked: {
-                    page.actSsid = page.joinName;
-                    netActMark.request(true);
-                    Sys.wifiJoin(page.joinName, page.joinPass);
-                }
-            }
-            SetButton {
-                text: qsTr("Cancel")
-                tone: page.tone
-                onClicked: { page.joinName = ""; page.joinPass = ""; }
             }
         }
     }
@@ -1696,93 +1814,6 @@ SetPage {
             compact: true
             kicker: qsTr("NOTE")
             caption: page.hsNote
-        }
-    }
-
-    SetCard {
-        heading: qsTr("VPN")
-        tone: page.tone
-        note: qsTr("WireGuard and OpenVPN connections kept by NetworkManager. Import the file your VPN provider gave you.")
-
-        SetRow {
-            visible: !page.vpnTool || (page.vpnRead && page.vpnRows.length === 0)
-            glyph: "\uf3ed"
-            title: qsTr("No VPN connections yet")
-            sub: qsTr("Import a WireGuard .conf or an OpenVPN .ovpn file below")
-            available: page.vpnTool
-            unavailableReason: qsTr("nyxus-vpn is not installed")
-        }
-
-        Repeater {
-            model: page.vpnRows
-            delegate: SetRow {
-                id: vrow
-                required property var modelData
-                glyph: "\uf3ed"
-                title: String(vrow.modelData.name)
-                sub: (vrow.modelData.type === "wireguard" ? "WireGuard" : "OpenVPN")
-                     + " · " + (vrow.modelData.on ? qsTr("Connected") : qsTr("Not connected"))
-                RowLayout {
-                    spacing: Theme.s3
-                    SetButton {
-                        text: vrow.modelData.on ? qsTr("Disconnect") : qsTr("Connect")
-                        primary: !vrow.modelData.on
-                        tone: page.tone
-                        busy: vpnAct.running && page.vpnBusyName === String(vrow.modelData.name)
-                        enabled: !vpnAct.running
-                        onClicked: {
-                            page.vpnBusyName = String(vrow.modelData.name);
-                            vpnAct.command = ["env", page.execPath, "nyxus-vpn",
-                                              vrow.modelData.on ? "--down" : "--up", page.vpnBusyName];
-                            vpnAct.running = true;
-                        }
-                    }
-                    SetButton {
-                        text: qsTr("Remove")
-                        danger: true
-                        confirmText: qsTr("Click again — deletes this VPN profile")
-                        tone: page.tone
-                        enabled: !vpnAct.running
-                        onClicked: {
-                            page.vpnBusyName = String(vrow.modelData.name);
-                            vpnAct.command = ["env", page.execPath, "nyxus-vpn", "--rm", page.vpnBusyName];
-                            vpnAct.running = true;
-                        }
-                    }
-                }
-            }
-        }
-
-        SetRow {
-            glyph: "\uf56f"
-            title: qsTr("Import a VPN file")
-            sub: qsTr("Opens Files to pick it. The file is copied into NetworkManager; the original stays put.")
-            available: page.vpnTool
-            unavailableReason: qsTr("nyxus-vpn is not installed")
-            RowLayout {
-                spacing: Theme.s3
-                SetButton {
-                    text: qsTr("WireGuard…")
-                    tone: page.tone
-                    busy: (picker.running || vpnImport.running) && page.vpnKind === "wg"
-                    enabled: !picker.running && !vpnImport.running
-                    onClicked: page.pickFile("wg")
-                }
-                SetButton {
-                    text: qsTr("OpenVPN…")
-                    tone: page.tone
-                    busy: (picker.running || vpnImport.running) && page.vpnKind === "ovpn"
-                    enabled: !picker.running && !vpnImport.running
-                    onClicked: page.pickFile("ovpn")
-                }
-            }
-        }
-
-        SetIceFace {
-            visible: page.vpnNote !== ""
-            compact: true
-            kicker: qsTr("NOTE")
-            caption: page.vpnNote
         }
     }
 
