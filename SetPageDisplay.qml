@@ -818,6 +818,7 @@ SetPage {
                 id: rate
                 required property var modelData
                 glyph: ""
+                icon: "refresh"      // the approved row wears the refresh arrow (the title's last word, "rate", picked a bolt)
                 title: qsTr("Refresh rate")
                 sub: qsTr("How often the screen redraws")
 
@@ -1035,6 +1036,7 @@ SetPage {
 
         SetRow {
             glyph: ""
+            icon: "brush"            // a colour profile: the colour glyph, as on the row above it
             title: qsTr("ICC profile")
             sub: page.iccProfiles.length > 0
                  ? qsTr("Colour profiles found on this computer")

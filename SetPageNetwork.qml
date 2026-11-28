@@ -24,6 +24,9 @@ SetPage {
         + ":" + Quickshell.env("PATH")
 
     title: qsTr("Wi-Fi")
+    // This page IS the Network & internet page of the approved render (Wi-Fi, other networks,
+    // wired, VPN, airplane mode on one page): Settings.qml heads it with the section's name
+    // (`sectionPages`), with no third crumb.
     blurb: qsTr("Scan, join and forget Wi-Fi networks. Wired connections are shown here too.")
 
     property string joinName: ""
@@ -1094,8 +1097,9 @@ SetPage {
             delegate: SetRow {
                 id: erow
                 required property var modelData
-                // the ethernet disc is drawn only in its unplugged form; a live link takes the traffic disc
-                disc: erow.modelData.state === "connected" ? "nyxus-netusage" : "network-wired-disconnected"
+                // the Ethernet port in both states, as approved: with the red cross while unplugged,
+                // without it on a live link (it used to swap to the traffic arrows when connected)
+                disc: erow.modelData.state === "connected" ? "network-wired" : "network-wired-disconnected"
                 title: qsTr("Ethernet · %1").arg(String(erow.modelData.dev))
                 sub: erow.modelData.state === "connected"
                      ? qsTr("Connected · %1").arg(String(erow.modelData.conn))
@@ -1205,6 +1209,7 @@ SetPage {
 
         SetRow {
             glyph: "\uf072"
+            disc: "airplane-mode"    // the approved airplane disc (the old font code resolved to a share glyph)
             title: qsTr("Airplane mode")
             sub: page.airNote !== "" ? page.airNote
                  : (page.airplaneOn ? qsTr("Wi-Fi and Bluetooth are off") : qsTr("Radios are on"))

@@ -81,6 +81,7 @@ FloatingWindow {
     readonly property int colMax: Theme.wColumn  // GRAMMAR s3
     readonly property int gutter: Theme.s9
     // Where you are, for the header: each crumb is a label and where a click on it goes.
+    readonly property var sectionPages: ["network"]
     readonly property var crumbs: {
         var c = [{ label: qsTr("Settings"), to: "home" }];
         if (win.currentCategory === "") {
@@ -88,7 +89,12 @@ FloatingWindow {
         } else {
             c.push({ label: win.currentCat ? win.currentCat.title : "", to: "cat" });
             // a section with one page opens that page directly: no third crumb to repeat it
-            if (win.currentPage && win.hasLanding)
+            // A page that IS its section's page adds no third crumb: the approved Network & internet
+            // page (Wi-Fi, other networks, wired, VPN and airplane mode on one page) is headed
+            // "Settings > Network & internet", and it is the page the registry calls "Wi-Fi".
+            if (win.currentPage && win.hasLanding && win.sectionPages.indexOf(win.currentKey) >= 0)
+                c[1] = { label: win.currentCat ? win.currentCat.title : win.currentPage.title, to: "" };
+            else if (win.currentPage && win.hasLanding)
                 c.push({ label: win.currentPage.title, to: "" });
             else if (win.currentPage && !win.hasLanding)
                 c[1] = { label: win.currentPage.title, to: "" };
