@@ -349,7 +349,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Apply")
-                glyph: ""
                 tone: page.tone
                 busy: applier.running
                 onClicked: { fontList.running = true; page.apply(); }
@@ -511,7 +510,7 @@ SetPage {
         note: qsTr("Fonts you add yourself are available to every app straight away. Fonts that came with the system are not listed here.")
 
         SetRow {
-            glyph: "\uf031"
+            icon: "type"
             title: qsTr("Install fonts")
             sub: qsTr("Pick .ttf or .otf files · the originals are left where they are")
             available: page.canCache
@@ -530,7 +529,7 @@ SetPage {
 
         SetRow {
             visible: page.fontNote !== ""
-            glyph: "\uf05a"
+            icon: "info"
             title: page.fontNote
         }
 
