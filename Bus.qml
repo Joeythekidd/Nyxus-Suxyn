@@ -142,6 +142,11 @@ Singleton {
     // desktop that never hides, so it earns a subject of its own.
     property bool clockOpen: false
     property bool usbDockOpen: false
+
+    // ── the quiet bar (owner 2026-11-27) ─────────────────────────────────
+    // `barHeld`: the bar's icons are held on show by key (Bar § THE QUIET
+    // BAR). A plain toggle: `qs ipc call nyxus barHold`.
+    property bool barHeld: false
     function toggleUsbDock() {
         clockOpen = false
         launcherOpen = false

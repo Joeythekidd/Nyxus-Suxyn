@@ -728,6 +728,9 @@ ShellRoot {
         }
         function power(): void { Bus.togglePower(); }
         function taskview(): void { Bus.toggleTaskView(); }
+        // Owner 2026-11-27. `barHold` keeps the quiet bar's icons on show
+        // until it is called again, and answers with the state it left.
+        function barHold(): string { Bus.barHeld = !Bus.barHeld; return Bus.barHeld ? "held" : "released"; }
         // The clock surface is the fifth overlay and was the only one with no
         // IPC door, so the one thing a person can only reach by CLICKING the
         // bar clock was also the one thing no nested-preview run could ever

@@ -149,6 +149,91 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "nyxus-bar"
     property bool zoneLive: false
+
+    // ══ THE QUIET BAR · owner 2026-11-27 ═════════════════════════════════
+    // "could we make it so there not there until we want to use them" — and,
+    // the same day: "i dont want to get rid of anything it already has".
+    //
+    // So NOTHING is removed and nothing moves. At rest the bar shows Start,
+    // the clock, the seam with its living paint, a light for every open app,
+    // and the visualizer + lyrics when music plays. The app tiles, the
+    // desktop strip, the tray and the status icons are still exactly where
+    // they are — at opacity 0 — and come back when:
+    //   · the pointer is in the bar's 84 px (`zoneLive`, the same hover the
+    //     Wake has always used: no new handler, no polling)
+    //   · Start, the side panel, Task View, the power menu, the clock card,
+    //     the drive chip or a menu opened FROM the bar is open
+    //   · something is being dragged over the bar
+    //   · it is held open by key (Bus.barHeld — `qs ipc call nyxus barHold`)
+    //
+    // `bar_quiet`:  "always" = the bar as it was before this block
+    //               "quiet"  = the above (the shipped default, his choice)
+    //               "music"  = quiet only while the analyser side is up
+    //
+    // ⚠ NOTHING HERE CAN STRAND THE ICONS HIDDEN. `barShown` is a BINDING:
+    // (something wants the bar) OR (the 0.6 s grace is running). The only
+    // state is `_quietLinger`, and the one place that sets it true also
+    // starts the one-shot timer that clears it. That timer exists only
+    // inside those 0.6 s; at rest nothing here runs at all.
+    //
+    // The grace is a ONE-SHOT, started and stopped by hand in
+    // `onWantOpenChanged`. Nothing binds its `running`, so there is no
+    // binding for a one-shot to destroy (the reason the flip above needs
+    // `repeat: true`), and each leave starts a full 0.6 s: coming back and
+    // leaving again inside the grace starts it over (tested: 601 / 602 ms).
+    //
+    // ⚠ OPACITY, NOT `visible`. The zones stay in `chromeKeepOut`, so a
+    // lyric lands exactly where it lands today whether the icons are showing
+    // or not (BarSpectrum § THE KEEP-OUT: a keep-out that changes under the
+    // pointer makes the words jump). Same size, same places.
+    readonly property string quietMode: SettingsStore.stringValue("bar_quiet", "quiet")
+    readonly property bool quietOn: bar.quietMode === "quiet"
+                                    || (bar.quietMode === "music" && bar.musicUp)
+    readonly property bool _barMenuOpen: Menu.open && bar.screen
+                                         && Menu.anchorY >= bar.screen.height - bar.height - 1
+    readonly property bool wantOpen: !bar.quietOn || bar.zoneLive || quietDrop.containsDrag
+                                     || Bus.barHeld || Bus.launcherOpen || Bus.flyoutOpen
+                                     || Bus.taskViewOpen || Bus.powerOpen || Bus.clockOpen
+                                     || Bus.usbDockOpen || bar._barMenuOpen
+    readonly property int quietInMs: Theme.durBase       // 260 ms: quick, no tail
+    readonly property int quietOutMs: 600
+    property bool _quietLinger: false
+    onWantOpenChanged: {
+        if (bar.wantOpen) {
+            quietGrace.stop();
+            bar._quietLinger = false;
+        } else {
+            bar._quietLinger = true;
+            quietGrace.restart();
+        }
+    }
+    Timer {
+        id: quietGrace
+        interval: bar.quietOutMs
+        onTriggered: bar._quietLinger = false
+    }
+    readonly property bool barShown: bar.wantOpen || bar._quietLinger
+    // 0 = at rest, 1 = everything on show. OutCubic lands without overshoot,
+    // and every consumer rounds its travel to whole pixels, so the last frame
+    // of the rise is the resting frame — no half-pixel smear on the icons.
+    property real reveal: bar.barShown ? 1 : 0
+    Behavior on reveal {
+        enabled: !Prefs.reducedMotion
+        NumberAnimation { duration: bar.quietInMs; easing.type: Easing.OutCubic }
+    }
+    // A warning is never hidden: the status icons stay up with it.
+    readonly property real statusReveal: (crest.mode === 1 || crest.mode === 4) ? 1 : bar.reveal
+    // "Wi-Fi lost" means it WAS up in this session and is not now, with the
+    // radio still on. Without `_netSeen` every shell start would cry wolf
+    // for the second it takes the first link read to arrive.
+    property bool _netSeen: false
+    Connections {
+        target: Sys
+        function onNetIfaceChanged() { if (Sys.netIface !== "") bar._netSeen = true; }
+    }
+    Component.onCompleted: if (Sys.netIface !== "") bar._netSeen = true
+    readonly property bool netLost: bar._netSeen && Sys.netIface === "" && Sys.wifiOn
+
     readonly property int zPaint: 1
     readonly property int zChrome: 2
 
@@ -972,6 +1057,15 @@ PanelWindow {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
 
+    // Something dragged down to the bar brings the icons up (§ THE QUIET
+    // BAR). It only WATCHES: a drop here is refused, exactly as before
+    // this existed, so nothing new can be dropped onto the bar by accident.
+    DropArea {
+        id: quietDrop
+        anchors.fill: parent
+        onDropped: (drop) => { drop.accepted = false; }
+    }
+
     HoverHandler {
         id: wake
         onHoveredChanged: {
@@ -1322,6 +1416,7 @@ PanelWindow {
             // the mirrored Reflection.
             anchors { left: sigil.right; leftMargin: Theme.s9; bottom: parent.bottom; bottomMargin: 24 }
             height: 26
+            opacity: bar.reveal
             tone: 0.05
             strength: bar.zoneLive ? 0.30 : 0.16
             Behavior on strength { NumberAnimation { duration: Theme.durBase } }
@@ -1390,6 +1485,15 @@ PanelWindow {
                         : Theme.sweepAt((row.x + x + width / 2) / Math.max(bar.width, 1))
 
                     readonly property bool hovered: row.hoverIndex === slot.index
+                    // § THE QUIET BAR — this tile's share of `bar.reveal`. The
+                    // tiles follow one another left to right (a tenth of the
+                    // run apart, less when there are many), and every one of
+                    // them is at exactly 1 when `reveal` is 1.
+                    readonly property real rv: {
+                        var n = Math.max(1, Tasks.entries.length - 1);
+                        var k = Math.min(0.10, 0.5 / n);
+                        return Math.max(0, Math.min(1, bar.reveal * (1 + k * n) - slot.index * k));
+                    }
                     // The magnification wave. Borrowed from the macOS dock, at a
                     // quarter of its amplitude: the reference bounces to 2×, which
                     // on a 30 px icon inside an 84 px zone has nowhere to go. The
@@ -1424,9 +1528,13 @@ PanelWindow {
                         height: 36
                         tone: slot.tone
                         focusRatio: 0.62
+                        // At rest (§ THE QUIET BAR) the pool is the only thing
+                        // that says "this app is open", so it is turned up
+                        // while the tile above it is away, and eases back to
+                        // the usual hint as the tile arrives.
                         strength: slot.modelData.focused ? 0.95
                                 : (slot.hovered ? 0.42
-                                : (slot.modelData.running ? 0.16 : 0))
+                                : (slot.modelData.running ? 0.16 + 0.34 * (1 - slot.rv) : 0))
                     }
 
                     property real lookX: 0
@@ -1467,14 +1575,25 @@ PanelWindow {
                             lookY: slot.lookY
                             iconName: slot.modelData.icon
                             iconPx: Math.round(bar.barIconPx * 0.62)
+                            // § THE QUIET BAR. On the stone, not on `icon`:
+                            // `icon.opacity` has its own Behavior (the idle
+                            // dim), and an animated value chasing an animated
+                            // value is what leaves a tail on the fade.
+                            opacity: slot.rv
                         }
+                        visible: slot.rv > 0.004
                         opacity: (slot.modelData.running || slot.hovered) ? 1.0 : Theme.dockIdle
-                        transform: Scale {
-                            origin.x: icon.width / 2
-                            origin.y: icon.height
-                            xScale: slot.mag
-                            yScale: slot.mag
-                        }
+                        transform: [
+                            Scale {
+                                origin.x: icon.width / 2
+                                origin.y: icon.height
+                                xScale: slot.mag
+                                yScale: slot.mag
+                            },
+                            // The rise: 8 px, in whole pixels, so the last
+                            // frame of it is the resting frame.
+                            Translate { y: Math.round((1 - slot.rv) * 8) }
+                        ]
                         Behavior on y {
                             NumberAnimation {
                                 duration: Theme.durQuick
@@ -1744,6 +1863,7 @@ PanelWindow {
         // ═════════════════════════════════════════════════════════════════
         Item {
             id: desks
+            opacity: bar.reveal          // § THE QUIET BAR
             z: bar.zChrome
             anchors {
                 right: trayRail.left
@@ -1963,6 +2083,7 @@ PanelWindow {
 
         Rail {
             id: trayRail
+            opacity: bar.reveal          // § THE QUIET BAR
             z: bar.zChrome
             vertical: true
             anchors { right: tray.left; rightMargin: Theme.s6; bottom: parent.bottom; bottomMargin: 24 }
@@ -1985,6 +2106,7 @@ PanelWindow {
         // ═════════════════════════════════════════════════════════════════
         Row {
             id: tray
+            opacity: bar.reveal          // § THE QUIET BAR
             z: bar.zChrome
             anchors {
                 right: gaugeRail.left
@@ -2171,6 +2293,7 @@ PanelWindow {
 
         Rail {
             id: gaugeRail
+            opacity: bar.statusReveal    // § THE QUIET BAR
             z: bar.zChrome
             vertical: true
             anchors { right: gauge.left; rightMargin: Theme.s6; bottom: parent.bottom; bottomMargin: 24 }
@@ -2244,6 +2367,7 @@ PanelWindow {
                     // Priority, highest first. Exactly one of these is on screen.
                     readonly property int mode:
                           (Sys.hasBattery && Sys.batteryPercent <= 15 && !Sys.batteryCharging) ? 1
+                        : bar.netLost ? 4      // § THE QUIET BAR: Wi-Fi was up and is not now
                         : (noticeSummary.length > 0) ? 2
                         : 0
 
@@ -2264,6 +2388,8 @@ PanelWindow {
                                 Bus.openFlyoutAt("notifications");
                             else if (crest.mode === 1)
                                 Bus.openFlyoutAt("battery");
+                            else if (crest.mode === 4)
+                                Bus.openFlyoutAt("wifi");
                             else
                                 Bus.toggleFlyout();
                         }
@@ -2280,12 +2406,14 @@ PanelWindow {
                             renderType: Theme.textCrisp
                             text: crest.mode === 1 ? qsTr("BATTERY LOW")
                                 : crest.mode === 2 ? (crest.noticeApp || "NOTICE").toUpperCase()
+                                : crest.mode === 4 ? qsTr("NO NETWORK")
                                 : crest.mode === 3 ? "NOW PLAYING" : ""
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             font.weight: Font.Medium
                             font.letterSpacing: Theme.trackMicro
-                            color: crest.mode === 1 ? Theme.danger : Theme.textDim
+                            color: crest.mode === 1 ? Theme.danger
+                                 : crest.mode === 4 ? Theme.amberGlow : Theme.textDim
                         }
                         Text {
                             renderType: Theme.textCrisp
@@ -2293,6 +2421,7 @@ PanelWindow {
                             width: Math.min(implicitWidth, 260)
                             text: crest.mode === 1 ? Sys.batteryPercent + "% remaining"
                                 : crest.mode === 2 ? crest.noticeSummary
+                                : crest.mode === 4 ? qsTr("Wi-Fi is on, not connected")
                                 : crest.mode === 3 ? ((Sys.player.trackTitle || "Unknown track")
                                                       + (Sys.player.trackArtist ? "  ·  " + Sys.player.trackArtist : ""))
                                 : ""
@@ -2308,6 +2437,9 @@ PanelWindow {
                 Item {
                     height: parent.height
                     width: vitalsRow.width
+                    // § THE QUIET BAR — the icons rest; the Crest beside them
+                    // does not, so a warning or a new notice is never hidden.
+                    opacity: bar.statusReveal
 
                     Vitals {
                         id: vitalsRow
