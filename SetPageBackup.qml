@@ -517,7 +517,7 @@ SetPage {
             model: page.diskRead ? [] : page.snaps
             delegate: SetRow {
                 required property var modelData
-                glyph: "\uf1da"
+                icon: "clock"
                 title: modelData.line
             }
         }
@@ -525,7 +525,7 @@ SetPage {
         // ── the readable list ───────────────────────────────────────────
         SetRow {
             visible: page.diskRead
-            glyph: "\uf1da"
+            icon: "clock"
             title: page.shownSnaps.length === 0 ? qsTr("No snapshots yet")
                    : qsTr("%1 restore points on this disk").arg(page.shownSnaps.length)
             sub: page.shownSnaps.length > 0
@@ -537,8 +537,8 @@ SetPage {
             model: page.diskRead ? (page.snapAll ? page.shownSnaps : page.shownSnaps.slice(0, 6)) : []
             delegate: SetRow {
                 required property var modelData
-                glyph: modelData.type === "post" ? "\uf466"
-                     : (modelData.cleanup === "timeline" ? "\uf017" : "\uf0c7")
+                icon: modelData.type === "" ? "box"
+                     : (modelData.cleanup === "timeline" ? "clock" : "disk")
                 title: page.snapTitle(modelData)
                 sub: modelData.date + " · #" + modelData.num
                      + (modelData.type === "post" ? " (pair #" + modelData.pre + ")" : "")
@@ -560,7 +560,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf030"
+            icon: "cam"
             title: qsTr("Take a snapshot now")
             sub: qsTr("Asks for your password · no terminal opens")
 
@@ -575,7 +575,7 @@ SetPage {
 
         SetRow {
             visible: page.lastNote !== ""
-            glyph: "\uf05a"
+            icon: "info"
             title: page.lastNote
         }
     }
@@ -610,7 +610,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf07c"
+            icon: "folder"
             title: qsTr("Restore files from this snapshot")
             sub: qsTr("Opens it in Files, read only · copy back what you need")
             available: !!page.chosenSnap && page.chosenSnap.browsable
@@ -635,7 +635,7 @@ SetPage {
 
         SetRow {
             visible: !!page.chosenSnap && page.chosenSnap.type === "post"
-            glyph: "\uf2ea"
+            icon: "refresh"
             title: qsTr("Undo just this package change")
             sub: qsTr("Puts back what this change altered · later work is kept")
             available: page.undoReady
@@ -652,7 +652,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf1da"
+            icon: "clock"
             title: qsTr("Roll back the system to this snapshot")
             sub: page.chosenSnap && page.chosenSnap.num >= page.latest
                  ? qsTr("This is the newest snapshot · nothing to roll back to")
@@ -674,7 +674,7 @@ SetPage {
 
         SetRow {
             visible: page.rbHead !== ""
-            glyph: page.rbDone ? "\uf00c" : (page.rbPlan ? "\uf05a" : "\uf071")
+            icon: page.rbDone ? "check" : (page.rbPlan ? "info" : "warn")
             title: page.rbHead
             sub: page.rbDetail
         }
@@ -696,7 +696,7 @@ SetPage {
 
         SetRow {
             visible: !!page.rbPlan
-            glyph: "\uf071"
+            icon: "warn"
             title: page.rbMode === "pair" ? qsTr("Undo this change") : qsTr("Roll back now")
             sub: page.rbMode === "pair"
                  ? qsTr("A restore point is taken first, so this can be undone too")
@@ -720,7 +720,7 @@ SetPage {
 
         SetRow {
             visible: page.rbDone && page.rbMode === "rollback"
-            glyph: "\uf2f9"
+            icon: "refresh"
             title: qsTr("Restart to finish")
             sub: qsTr("Save your work first · the system restarts with the older files")
 
@@ -735,7 +735,7 @@ SetPage {
 
         SetRow {
             visible: page.grubBtrfs
-            glyph: "\uf05a"
+            icon: "info"
             title: qsTr("Just want to look?")
             sub: qsTr("Restart and pick the snapshots entry in the start-up menu to try an older system")
         }
@@ -1228,7 +1228,7 @@ SetPage {
             delegate: SetRow {
                 id: tgRow
                 required property var modelData
-                glyph: "\uf0a0"
+                icon: "disk"
                 title: String(tgRow.modelData.name)
                 sub: (tgRow.modelData.label ? qsTr("Drive labelled %1").arg(String(tgRow.modelData.label))
                                             : String(tgRow.modelData.path || ""))
@@ -1251,7 +1251,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf067"
+            icon: "plus"
             title: qsTr("Add a backup drive")
             sub: qsTr("A USB drive is found by its label, so any port works")
 
@@ -1346,7 +1346,7 @@ SetPage {
 
         SetRow {
             visible: page.bkNote !== ""
-            glyph: "\uf05a"
+            icon: "info"
             title: page.bkNote
         }
     }
@@ -1458,7 +1458,7 @@ SetPage {
         // nyxus-backup.timer`, quoted by `nyxus-backup status --json`), not
         // the click.
         SetRow {
-            glyph: "\uf017"
+            icon: "clock"
             title: qsTr("Back up every day")
             sub: !page.bkScheduled
                  ? qsTr("Off · no daily backup runs")
@@ -1480,7 +1480,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf0c7"
+            icon: "disk"
             title: qsTr("Back up now")
             sub: page.bkTargets.length > 0 ? qsTr("Try a dry run first to see what would be copied")
                                            : qsTr("Add a backup drive first")
@@ -1509,7 +1509,7 @@ SetPage {
 
         SetRow {
             visible: page.bkNote !== ""
-            glyph: "\uf05a"
+            icon: "info"
             title: page.bkNote
         }
     }
