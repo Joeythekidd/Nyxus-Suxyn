@@ -34,7 +34,9 @@ function _isRow(it) { return it.isSetRow === true; }
 function _drawsSelf(it) {
     // a Rectangle draws when it has a colour, a gradient or a border
     // (Qt's border pen is "width 1, black" by default and is NOT drawn until it is set; a pen left at that
-    // default is not counted: round-3 verifier F4.2, a transparent Rectangle reported as drawn)
+    // default is not counted: round-3 verifier F4.2, a transparent Rectangle reported as drawn. QML cannot read
+    // whether the pen was set, so a border SET to exactly 1 px of opaque black would be missed too: a known
+    // limit of this check)
     if (it.border !== undefined && it.radius !== undefined && it.color !== undefined) {
         var b = it.border, defaultPen = b.width === 1 && b.color.r === 0 && b.color.g === 0 && b.color.b === 0 && b.color.a === 1;
         return (it.color.a > 0.004) || (b.width > 0 && b.color.a > 0.004 && !defaultPen) || (it.gradient !== undefined && it.gradient !== null);
@@ -141,8 +143,9 @@ function collect(root) {
         }
         if (_isLoader(it) && it.status === 2) pend.push({ owner: owner, what: "a part still loading" });
         if (_isImage(it) && it.status === 2) pend.push({ owner: owner, what: "a picture still loading" });
-        if (it.ownerRow !== undefined && it.shown === true)
-            pend.push({ owner: owner, what: "a tooltip is open (take the audit with the pointer away)" });
+        // an open row tooltip: pending for the row it belongs to (it lives on the window layer, under no row)
+        if (it.ownerRow !== undefined && it.ownerRow !== null && it.shown === true)
+            pend.push({ owner: owner, row: it.ownerRow, what: "a tooltip is open (take the audit with the pointer away)" });
         if (_isText(it) && /^\s*(…|\.\.\.)\s*$|^(Checking|Measuring|Loading|Scanning|Reading|Looking|Searching|Waiting|Probing|Counting)\b/.test(String(it.text)))
             pend.push({ owner: owner, what: "placeholder '" + String(it.text).substring(0, 32) + "'" });
         var kids = _kids(it);
@@ -244,9 +247,9 @@ function rowFaults(row, tail, root) {
 function pending(root, row) {
     var D = collect(root), out = [];
     for (var i = 0; i < D.pending.length; i++) {
-        var P = D.pending[i];
-        if (row && (!P.owner || P.owner.item !== row)) continue;
-        out.push((P.owner ? P.owner.title + ": " : "") + P.what);
+        var P = D.pending[i], of = P.row ? P.row : (P.owner ? P.owner.item : null);
+        if (row && of !== row) continue;
+        out.push((P.row ? String(P.row.title || "(untitled)") + ": " : P.owner ? P.owner.title + ": " : "") + P.what);
     }
     return out;
 }

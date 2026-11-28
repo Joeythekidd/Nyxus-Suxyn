@@ -222,11 +222,28 @@ Item {
     //   it lies over the row below (or above), and the layout check reports that as it reports any popup over
     //   a row (it has no way to be skipped); LayoutAudit.pending() says a tooltip is open, so an audit is taken
     //   with the pointer away.
+    //   It opens when the pointer RESTS on the row for 650 ms (the timer restarts on every move), so after a
+    //   click has closed it, it comes back only once the pointer has moved and rested again, as a desktop
+    //   tooltip does (round 3: it never came back while the pointer stayed on the row).
+    //   Only a MOVE counts: a press or release reports the pointer too, at the same place, and must not bring the
+    //   tip back under a pointer that has not moved.
+    readonly property bool _tipWanted: capText.truncated || row.fullCaption.length > row.caption.length + 1
+    property point _tipAt: Qt.point(-1, -1)
     Timer { id: tipTimer; interval: 650
-        running: hov.hovered && (capText.truncated || row.fullCaption.length > row.caption.length + 1)
-        onTriggered: tip.open() }
-    Connections { target: hov; function onHoveredChanged() { if (!hov.hovered) tip.shown = false; } }
-    PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) tip.shown = false }
+        onTriggered: if (hov.hovered && row._tipWanted && !tip.shown) tip.open() }
+    Connections { target: hov
+        function onHoveredChanged() {
+            if (!hov.hovered) { tip.shown = false; tipTimer.stop(); return; }
+            row._tipAt = hov.point.position;
+            if (row._tipWanted) tipTimer.restart();
+        }
+        function onPointChanged() {
+            var p = hov.point.position;
+            if (Math.abs(p.x - row._tipAt.x) < 0.5 && Math.abs(p.y - row._tipAt.y) < 0.5) return;
+            row._tipAt = p;
+            if (hov.hovered && row._tipWanted && !tip.shown) tipTimer.restart();
+        } }
+    PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) { tip.shown = false; tipTimer.stop(); } }
     Timer { interval: 100; repeat: true; running: tip.shown
         onTriggered: { var p = row.mapToItem(null, 0, 0); if (Math.abs(p.x - tip.atX) > 0.5 || Math.abs(p.y - tip.atY) > 0.5) tip.shown = false; } }
     Item {
@@ -235,6 +252,9 @@ Item {
         property real atX: 0
         property real atY: 0
         readonly property Item ownerRow: row
+        // a NAME only, so a test finds the tip among the window's children (the verifiers' scenes look for it);
+        // LayoutAudit no longer reads it: nothing is skipped by it (round 3)
+        readonly property bool auditTransient: true
         parent: row.Window.window ? row.Window.window.contentItem : row
         z: 9000
         visible: tip.shown && hov.hovered
@@ -299,7 +319,7 @@ Item {
     function _keyMenu() { var r = row.contextRows(); if (r.length > 0) Menu.openAtPointer(r, null, "", 0, 0); }
     Keys.onMenuPressed: row._keyMenu()
     Keys.onPressed: function (e) {
-        tip.shown = false;                     // a key closes the tooltip
+        tip.shown = false; tipTimer.stop();    // a key closes the tooltip
         if (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier)) { row._keyMenu(); e.accepted = true; }
     }
     activeFocusOnTab: row.navigates && row.available
