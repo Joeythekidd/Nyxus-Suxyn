@@ -262,7 +262,7 @@ SetPage {
                 : qsTr("No time zones could be listed on this computer")
 
             Row {
-                spacing: Theme.s3
+                spacing: Theme.s4
                 SetField {
                     Layout.fillWidth: false
                     implicitWidth: 180

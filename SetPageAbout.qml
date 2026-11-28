@@ -545,7 +545,7 @@ SetPage {
             unavailableReason: qsTr("Renaming needs the hostnamectl tool, which is missing")
 
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
 
                 SetField {
                     id: hostField
@@ -598,7 +598,7 @@ SetPage {
             unavailableReason: qsTr("Needs the journalctl tool to collect errors, which is missing")
 
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
 
                 SetButton {
                     visible: page.exportPath !== ""

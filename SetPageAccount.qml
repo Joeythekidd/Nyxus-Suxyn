@@ -650,7 +650,7 @@ SetPage {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
+            spacing: Theme.s4
             visible: page.pictures.length > 0
 
             Repeater {
@@ -849,7 +849,7 @@ SetPage {
                      + " · " + modelData.home
 
                 RowLayout {
-                    spacing: Theme.s3
+                    spacing: Theme.s4
 
                     Text {
                         renderType: Theme.textCrisp
@@ -955,7 +955,7 @@ SetPage {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
+            spacing: Theme.s4
             visible: page.addOpen
 
             SetButton {
@@ -998,7 +998,7 @@ SetPage {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
+            spacing: Theme.s4
             visible: page.resetFor !== ""
 
             SetButton {

@@ -462,7 +462,7 @@ SetPage {
 
             Rectangle {
                 anchors.fill: parent
-                anchors.margins: Theme.s3
+                anchors.margins: Theme.s4
                 radius: Theme.r1
                 color: Theme.soften(Qt.color(Theme.paintLayers.glacier[3]), Theme.aWash)
                 border.width: Theme.hair
@@ -475,7 +475,7 @@ SetPage {
                 y: Theme.s6
                 width: parent.width - 2 * Theme.s6
                 columns: 2
-                columnSpacing: Theme.s5
+                columnSpacing: Theme.s6
                 rowSpacing: Theme.s4
 
                 Text {
@@ -497,7 +497,7 @@ SetPage {
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.s3
+                    spacing: Theme.s4
 
                     Repeater {
                         model: page.modOrder

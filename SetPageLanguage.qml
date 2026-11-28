@@ -477,7 +477,7 @@ SetPage {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
+            spacing: Theme.s4
 
             SetButton {
                 text: qsTr("Apply")
@@ -522,7 +522,7 @@ SetPage {
             available: page.supported.length > 0
             unavailableReason: qsTr("The list of supported languages is missing, so there is nothing to choose")
             Row {
-                spacing: Theme.s3
+                spacing: Theme.s4
                 SetField { Layout.fillWidth: false; implicitWidth: 160; placeholder: qsTr("Search"); text: page.addFilter; onTextChanged: page.addFilter = text }
                 SetChoice {
                     tone: page.tone
@@ -576,7 +576,7 @@ SetPage {
                 sub: (krow.index === 0 ? qsTr("Default") : qsTr("Layout %1").arg(krow.index + 1)) + " · " + krow.modelData
 
                 RowLayout {
-                    spacing: Theme.s3
+                    spacing: Theme.s4
                     SetButton {
                         icon: "up"
                         text: qsTr("Up")
@@ -615,7 +615,7 @@ SetPage {
             available: page.layoutCodes.length > 0
             unavailableReason: qsTr("The list of keyboard layouts could not be read")
             Row {
-                spacing: Theme.s3
+                spacing: Theme.s4
                 SetField { Layout.fillWidth: false; implicitWidth: 160; placeholder: qsTr("Search"); text: page.layoutFilter; onTextChanged: page.layoutFilter = text }
                 SetChoice {
                     id: layoutChoice

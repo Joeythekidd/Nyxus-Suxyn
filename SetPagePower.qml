@@ -495,7 +495,7 @@ SetPage {
             valueText: page.profile !== "" ? page.profile : ""
 
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
 
                 LiveMark {
                     id: profileMark
@@ -714,7 +714,7 @@ SetPage {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.s5
+            spacing: Theme.s6
             SetButton {
                 text: qsTr("Sleep now")
                 icon: "moon"

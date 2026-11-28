@@ -1276,7 +1276,7 @@ SetPage {
                                         : qsTr("No other drive with a label is plugged in"))
 
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
 
                 SetChoice {
                     tone: page.tone
@@ -1486,7 +1486,7 @@ SetPage {
                                            : qsTr("Add a backup drive first")
 
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
 
                 SetButton {
                     text: qsTr("Dry run")

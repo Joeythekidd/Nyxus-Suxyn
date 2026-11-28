@@ -269,7 +269,7 @@ SetPage {
                  : qsTr("Looking for installed apps")
 
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
 
                 SetChoice {
                     tone: page.tone

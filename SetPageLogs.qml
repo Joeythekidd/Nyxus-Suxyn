@@ -358,7 +358,7 @@ SetPage {
             sub: qsTr("Matches the message or the program name")
 
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
 
                 SetField {
                     Layout.fillWidth: false
@@ -376,7 +376,7 @@ SetPage {
                  : page.loaded ? page.shown.length + qsTr(" lines shown") : qsTr("Reading…")
 
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
                 SetButton {
                     text: qsTr("Refresh")
                     icon: "refresh"
@@ -431,7 +431,7 @@ SetPage {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s6
             Layout.rightMargin: Theme.s6
-            Layout.topMargin: Theme.s3
+            Layout.topMargin: Theme.s4
             Layout.bottomMargin: Theme.s4
             Layout.preferredHeight: 520
             visible: page.shown.length > 0

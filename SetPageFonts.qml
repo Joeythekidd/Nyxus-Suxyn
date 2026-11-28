@@ -327,8 +327,8 @@ SetPage {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.s5
-            Layout.rightMargin: Theme.s5
+            Layout.leftMargin: Theme.s6
+            Layout.rightMargin: Theme.s6
             text: qsTr("The quick brown fox jumps")
             color: Theme.text
             elide: Text.ElideRight
@@ -375,7 +375,7 @@ SetPage {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.s3
+            spacing: Theme.s4
 
             SetIceFace {
                 property string key: "font_rgba"; property string defaultValue: "rgb"

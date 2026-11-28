@@ -520,7 +520,7 @@ SetPage {
             unavailableReason: qsTr("Needs firewalld running")
 
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
                 SetChoice {
                     id: drvSvcPick
                     tone: page.tone
@@ -560,7 +560,7 @@ SetPage {
             unavailableReason: qsTr("Needs firewalld running")
 
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
                 SetField {
                     Layout.fillWidth: false
                     implicitWidth: 92

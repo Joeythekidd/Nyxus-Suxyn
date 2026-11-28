@@ -396,7 +396,7 @@ SetPage {
 
                 Rectangle {
                     anchors.fill: parent
-                    anchors.margins: Theme.s3
+                    anchors.margins: Theme.s4
                     radius: Theme.r1
                     color: Theme.soften(Qt.color(Theme.paintLayers.magma[5]), Theme.aFaint)
                     border.width: Theme.hair
@@ -478,9 +478,9 @@ SetPage {
                     GridLayout {
                         visible: page.plan !== null && page.plan.eligible
                         Layout.fillWidth: true
-                        Layout.topMargin: Theme.s3
+                        Layout.topMargin: Theme.s4
                         columns: 2
-                        columnSpacing: Theme.s5
+                        columnSpacing: Theme.s6
                         rowSpacing: Theme.s4
 
                         Text {
@@ -549,7 +549,7 @@ SetPage {
                     }
 
                     RowLayout {
-                        Layout.topMargin: Theme.s3
+                        Layout.topMargin: Theme.s4
                         spacing: Theme.s4
 
                         SetButton {

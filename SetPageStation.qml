@@ -348,7 +348,7 @@ SetPage {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
+            spacing: Theme.s4
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
@@ -363,7 +363,7 @@ SetPage {
                 TextInput {
                     id: nameIn
                     anchors.fill: parent
-                    anchors.margins: Theme.s3
+                    anchors.margins: Theme.s4
                     color: Theme.text
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
@@ -401,7 +401,7 @@ SetPage {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
+            spacing: Theme.s4
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
@@ -412,7 +412,7 @@ SetPage {
                 TextInput {
                     id: wallIn
                     anchors.fill: parent
-                    anchors.margins: Theme.s3
+                    anchors.margins: Theme.s4
                     color: Theme.text
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
@@ -464,7 +464,7 @@ SetPage {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.s4
                 Layout.rightMargin: Theme.s4
-                spacing: Theme.s3
+                spacing: Theme.s4
                 SetIceFace {
                     Layout.fillWidth: true
                     Layout.leftMargin: 0
@@ -497,7 +497,7 @@ SetPage {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
+            spacing: Theme.s4
             Rectangle {
                 Layout.preferredWidth: 130
                 Layout.preferredHeight: 32
@@ -508,7 +508,7 @@ SetPage {
                 TextInput {
                     id: labelIn
                     anchors.fill: parent
-                    anchors.margins: Theme.s3
+                    anchors.margins: Theme.s4
                     color: Theme.text
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
@@ -535,7 +535,7 @@ SetPage {
                 TextInput {
                     id: whatIn
                     anchors.fill: parent
-                    anchors.margins: Theme.s3
+                    anchors.margins: Theme.s4
                     color: Theme.text
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel

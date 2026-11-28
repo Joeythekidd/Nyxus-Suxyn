@@ -308,7 +308,7 @@ SetPage {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s4
                     Layout.rightMargin: Theme.s4
-                    spacing: Theme.s3
+                    spacing: Theme.s4
 
                     SetSlider {
                         Layout.fillWidth: true
@@ -393,7 +393,7 @@ SetPage {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s4
                     Layout.rightMargin: Theme.s4
-                    spacing: Theme.s3
+                    spacing: Theme.s4
 
                     SetSlider {
                         Layout.fillWidth: true

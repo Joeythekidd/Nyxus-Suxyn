@@ -1043,7 +1043,7 @@ SetPage {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
+            spacing: Theme.s4
 
             SetButton {
                 text: qsTr("Connect")
@@ -1656,7 +1656,7 @@ SetPage {
             title: qsTr("Address and prefix")
             sub: qsTr("Prefix 24 means 255.255.255.0")
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
                 NyxField { implicitWidth: 150; text: page.ipAddr; placeholder: "192.168.1.50"; numeric: true
                            onEdited: function (t) { page.ipAddr = t; } }
                 Text { renderType: Theme.textCrisp; text: "/"; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
@@ -1716,7 +1716,7 @@ SetPage {
             available: page.editConn !== null
             unavailableReason: qsTr("Pick a network first")
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
                 SetButton {
                     text: qsTr("Undo edits")
                     tone: page.tone

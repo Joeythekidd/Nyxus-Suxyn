@@ -407,7 +407,7 @@ SetPage {
             sub: qsTr("Matches the name or the description")
 
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
 
                 SetField {
                     Layout.fillWidth: false
@@ -458,8 +458,8 @@ SetPage {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
-            Layout.bottomMargin: Theme.s3
-            spacing: Theme.s3
+            Layout.bottomMargin: Theme.s4
+            spacing: Theme.s4
             visible: page.selectedUnit !== null && !page.isCore(page.selected)
 
             SetButton {

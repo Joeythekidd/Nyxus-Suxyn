@@ -640,7 +640,7 @@ SetPage {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.s3
+            spacing: Theme.s4
 
             SetIceFace {
                 Layout.fillWidth: true
@@ -724,7 +724,7 @@ SetPage {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.s3
+            spacing: Theme.s4
 
             // As with BOTH SIDES above (TRK-4162): the three quality buttons
             // each wrote a global `print_quality` that nothing read. CUPS
