@@ -244,12 +244,24 @@ Item {
             row.activated();
         }
     }
+    // A right-click on a control that has its own menu (a text field: Cut / Copy / Paste) is left to
+    // it; on any other control (a switch, a button, a slider, a choice) the ROW's menu opens, so the
+    // right button is never a dead end on a Settings row (it was: the row stepped aside for every control).
+    function _ownsMenuAt(x, y) {
+        var it = row.childAt(x, y), px = x, py = y, owner = row;
+        while (it) {
+            if (it.ownsContextMenu === true && it.visible) return true;
+            var q = owner.mapToItem(it, px, py);
+            owner = it; px = q.x; py = q.y;
+            it = it.childAt(px, py);
+        }
+        return false;
+    }
     TapHandler {
         acceptedButtons: Qt.RightButton
         enabled: row.available
         onTapped: function (point) {
-            var p = controlSlot.mapFromItem(row, point.position.x, point.position.y);
-            if (controlSlot.width > 0 && p.x >= 0 && p.x <= controlSlot.width && p.y >= 0 && p.y <= controlSlot.height)
+            if (row._ownsMenuAt(point.position.x, point.position.y))
                 return;
             var rows = row.contextRows();
             if (rows.length > 0)

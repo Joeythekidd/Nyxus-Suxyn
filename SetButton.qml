@@ -299,4 +299,5 @@ Item {
     activeFocusOnTab: btn.enabled
     Keys.onSpacePressed: btn.press()
     Keys.onReturnPressed: btn.press()
+    Keys.onEnterPressed: btn.press()          // the keypad's Enter too (lane 1, KitTest)
 }
