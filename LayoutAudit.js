@@ -58,7 +58,28 @@ function _paintBox(it) {
     }
     if (_isImage(it) && it.paintedWidth > 0)
         return { x: (it.width - it.paintedWidth) / 2, y: (it.height - it.paintedHeight) / 2, w: it.paintedWidth, h: it.paintedHeight };
+    if (_isInput(it) && typeof it.positionToRectangle === "function") {
+        // a TextInput / TextEdit paints its TEXT where the first and last characters are (a TextInput
+        // scrolls its text sideways, a TextEdit wraps or runs on), not inside its own box (verifier r1, E1/E2)
+        var n = String(it.text).length, a = it.positionToRectangle(0), b = it.positionToRectangle(n);
+        var x0 = Math.min(a.x, b.x), x1 = Math.max(a.x + a.width, b.x + b.width);
+        var y0 = Math.min(a.y, b.y), y1 = Math.max(a.y + a.height, b.y + b.height);
+        if (it.contentWidth !== undefined) x1 = Math.max(x1, x0 + it.contentWidth);
+        if (it.contentHeight !== undefined) y1 = Math.max(y1, y0 + it.contentHeight);
+        var t = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+        if (it.clip) t = _inter(t, { x: 0, y: 0, w: it.width, h: it.height }) || { x: 0, y: 0, w: 0, h: 0 };
+        return t;
+    }
     return { x: 0, y: 0, w: it.width, h: it.height };
+}
+// a box of `it` (in its own coordinates) mapped into `root` through EVERY transform on the way (scale,
+// rotation, Scale / Translate transforms): the bounding box of its four mapped corners (verifier r1, E5)
+function _mapBox(it, root, b) {
+    var p = [it.mapToItem(root, b.x, b.y), it.mapToItem(root, b.x + b.w, b.y),
+             it.mapToItem(root, b.x, b.y + b.h), it.mapToItem(root, b.x + b.w, b.y + b.h)];
+    var x0 = Math.min(p[0].x, p[1].x, p[2].x, p[3].x), x1 = Math.max(p[0].x, p[1].x, p[2].x, p[3].x);
+    var y0 = Math.min(p[0].y, p[1].y, p[2].y, p[3].y), y1 = Math.max(p[0].y, p[1].y, p[2].y, p[3].y);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 function _desc(it) {
     if (_isText(it)) return "text '" + String(it.text).substring(0, 32) + "'";
@@ -97,10 +118,10 @@ function collect(root) {
     var rows = [], leaves = [], pend = [], seen = new Set();
     function walk(it, clip, owner, depth) {
         if (!it || depth > 60 || !it.visible || it.opacity <= 0.004 || seen.has(it)) return;
+        if (it.auditTransient === true) return;   // a hover tooltip floats over the page by design (SetRow)
         seen.add(it);
         if (it.width <= 0 && it.height <= 0 && _kids(it).length === 0) return;
-        var p = it.mapToItem(root, 0, 0);
-        var me = { x: p.x, y: p.y, w: it.width, h: it.height };
+        var me = _mapBox(it, root, { x: 0, y: 0, w: it.width, h: it.height });
         if (_isRow(it)) {                         // a row of 0 px still owns what it draws (a height that did not resolve)
             var card = clip ? _inter(me, clip) : me;
             owner = { item: it, card: me, vis: card, title: String(it.title || "(untitled)") };
@@ -113,11 +134,12 @@ function collect(root) {
         var kids = _kids(it);
         var leaf = _isText(it) || _isInput(it) || _isImage(it) || _isSlab(it);
         if (leaf || (_drawsSelf(it) && it.width > 0 && it.height > 0)) {
-            var pb = _paintBox(it), q = it.mapToItem(root, pb.x, pb.y);
-            var b = { x: q.x, y: q.y, w: pb.w, h: pb.h };
-            if (clip) b = _inter(b, clip);
+            var raw = _mapBox(it, root, _paintBox(it));
+            var b = clip ? _inter(raw, clip) : raw;
+            // `box` is what is visible (cut by clipping ancestors); `raw` the whole painted extent, which the
+            // centring test uses against the whole card, so a row cut by the viewport is judged on one extent
             if (b && b.w > 0 && b.h > 0)
-                leaves.push({ item: it, box: b, owner: owner, content: _isText(it) || _isInput(it) || _isImage(it), desc: _desc(it) });
+                leaves.push({ item: it, box: b, raw: raw, owner: owner, content: _isText(it) || _isInput(it) || _isImage(it), desc: _desc(it) });
         }
         var c = clip;
         if (_isSlab(it)) {
@@ -193,7 +215,7 @@ function rowFaults(row, tail, root) {
                 var it = D.leaves[j].item, p = it, under = false;
                 while (p) { if (p === k) { under = true; break; } p = p.parent; }
                 if (!under) continue;
-                var b = D.leaves[j].box;
+                var b = D.leaves[j].raw;        // the unclipped extent, as the card (verifier r1: cut rows)
                 u = u ? { x: Math.min(u.x, b.x), y: Math.min(u.y, b.y), w: Math.max(u.x + u.w, b.x + b.w) - Math.min(u.x, b.x),
                           h: Math.max(u.y + u.h, b.y + b.h) - Math.min(u.y, b.y) } : { x: b.x, y: b.y, w: b.w, h: b.h };
             }

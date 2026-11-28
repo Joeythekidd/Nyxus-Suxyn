@@ -13,10 +13,10 @@ PreviewKit {
     StandInWindow {}
     readonly property string longCap: "Firewall on · Encrypted volume present · Secure Boot: firmware reports it is on · and a fourth part"
     Item {
-        id: stage; x: 400; y: 60; width: 680; height: 900
+        id: stage; x: 80; y: 60; width: 1420; height: 900
         ColumnLayout {
             id: col
-            width: parent.width; spacing: Theme.s2
+            width: 680; spacing: Theme.s2
             // 0 a good row: value, chip, switch, chevron
             SetRow { id: good; title: "Storage"; sub: "496 of 953 GiB used"; valueText: "52%"; chip: "On"; chipTone: "ok"; navigates: true; meter: 0.52
                 SetSwitch { checked: true } }
@@ -45,6 +45,17 @@ PreviewKit {
     }
     TestCase { id: tc; name: "layoutaudit"; when: false }
     function say(ok, what) { console.log("PV-TEST " + (ok ? "PASS " : "FAIL ") + what); }
+    function dumpTexts(it, d) {
+        if (!it || d > 5) return;
+        if (it.truncated !== undefined) console.log("PV: text '" + String(it.text).substring(0, 20) + "' w=" + Math.round(it.width) + " painted=" + Math.round(it.paintedWidth) + " truncated=" + it.truncated + " visible=" + it.visible);
+        for (var i = 0; i < it.children.length; i++) kit.dumpTexts(it.children[i], d + 1);
+    }
+    function findTip(it, d) {
+        if (!it || d > 6) return null;
+        if (it.auditTransient === true && it.ownerRow === tipRow) return it;
+        for (var i = 0; i < it.children.length; i++) { var t = kit.findTip(it.children[i], d + 1); if (t) return t; }
+        return null;
+    }
     function audit(r) { var f = typeof r.layoutFaults === "function" ? r.layoutFaults() : "(no layoutFaults)"; console.log("PV-AUDIT " + r.title + " | " + (f === "" ? "(no faults)" : f)); return f; }
     Timer {
         interval: 2500; running: true
@@ -72,15 +83,15 @@ PreviewKit {
                 // last, and left open for the picture: the pointer rests on the cut-caption row
                 var c = tipRow.mapToItem(stage, tipRow.width * 0.3, tipRow.height / 2);
                 tc.mouseMove(stage, c.x, c.y); tc.wait(1200);
-                var tipItem = null;
-                for (var i = 0; i < tipRow.children.length; i++) if (tipRow.children[i].shown !== undefined) tipItem = tipRow.children[i];
-                console.log("PV: tip row hovered=" + tipRow.hot + " tip shown by its own timer=" + (tipItem ? tipItem.shown : "no tip item")
-                            + " visible=" + (tipItem ? tipItem.visible : "-"));
-                // SetRow's own timer never leaves the tip up (see the hand-back); open it by hand to prove the check sees it
-                if (tipItem && !tipItem.visible) { tipItem.shown = true; tc.wait(200); console.log("PV: tip opened by the test, visible=" + tipItem.visible); }
+                var tipItem = kit.findTip(kit.Window.window.contentItem, 0);
+                console.log("PV: tip debug hot=" + tipRow.hot + " shown=" + (tipItem ? tipItem.shown : "-") + " parent=" + (tipItem ? tipItem.parent : "-") + " cap=" + tipRow.caption.length + "/" + tipRow.fullCaption.length);
+                kit.say(tipItem !== null && tipItem.visible, "the hover tip SHOWS after 650 ms on a cut caption (it never did), visible=" + (tipItem ? tipItem.visible : "no tip"));
+                kit.say(tipItem !== null && tipItem.parent !== tipRow, "the tip is a detached popup on the window layer, not a card hung in the row");
                 var f5 = kit.audit(tipRow);
-                kit.say(f5.indexOf("outside its row") >= 0 && f5.indexOf("Storage (under the tip)") >= 0,
-                        "the hover tip open: the row's tip card lies outside it and over the next row");
+                kit.say(f5 === "", "the open tooltip is not counted as the row's part (a transient popup), got '" + f5 + "'");
+                tc.mouseMove(stage, 5, 5); tc.wait(300);
+                kit.say(tipItem !== null && !tipItem.visible, "the tip goes when the pointer leaves the row");
+                tc.mouseMove(stage, c.x, c.y); tc.wait(1200);   // and back, for the picture
             } catch (e) { console.log("PV-TEST FAIL exception " + e + " @" + e.lineNumber); }
             console.log("PV-TEST END");
         }
