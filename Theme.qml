@@ -2795,6 +2795,18 @@ Singleton {
     readonly property real aFocus:  0.85   // focused field border, accent rule peak
     readonly property real aLogo:   0.85   // brand logo on an app plate
 
+    // The GROUND family (grammar 6c, owner-approved 2026-11-28). The a* ladder
+    // is for TINTS on borders, washes and dividers. A ground is the fill a
+    // control SITS ON - an input well, a sunken panel, a swatch. Mapping a
+    // well's 0.35 to aHover would be numerically exact and semantically wrong,
+    // so grounds get their own rungs.
+    readonly property real gVeil:     0.14  // a faint veil over text
+    readonly property real gWell:     0.35  // input well / field ground
+    readonly property real gSunk:     0.42  // sunken panel
+    readonly property real gDeep:     0.50  // the deepest ground
+    readonly property real gSwatch:   0.58  // a swatch at rest
+    readonly property real gSwatchOn: 0.62  // the picked swatch
+
     // Named values that were raw numbers (grammar s6c).
     readonly property real trackLabel: 1.6  // small-caps label letter-spacing
     readonly property int  rPlate:     10   // app-plate radius, off the NYXUS-Dark icons

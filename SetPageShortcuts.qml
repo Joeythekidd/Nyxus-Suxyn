@@ -467,7 +467,7 @@ SetPage {
                 radius: Theme.r1
                 color: Theme.soften(Qt.color(Theme.paintLayers.glacier[3]), Theme.aWash)
                 border.width: Theme.hair
-                border.color: Theme.soften(Theme.tokenAccentInteractive, 0.45)
+                border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aRule)  // 6c: 0.45 IS the rule rung - zero visual change
             }
 
             GridLayout {

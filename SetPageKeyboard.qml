@@ -181,7 +181,7 @@ SetPage {
                 implicitHeight: 28
                 elevation: 1
                 radius: Theme.r1
-                fill: Theme.soften(Theme.void_, 0.50)
+                fill: Theme.soften(Theme.void_, Theme.gDeep)
                 focusLevel: tester.activeFocus ? 1.0 : 0.0
 
                 Rectangle {
@@ -191,7 +191,7 @@ SetPage {
                     border.width: Theme.hair
                     border.color: tester.activeFocus
                                   ? Theme.paintLayers.glacier[0]
-                                  : Theme.soften(Theme.text, 0.14)
+                                  : Theme.soften(Theme.text, Theme.gVeil)
                     Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
                 }
 

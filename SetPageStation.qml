@@ -357,7 +357,7 @@ SetPage {
                 // which the 08-19 ruling reserves for the TRK-3060 sheen mix
                 // — focus is glacier[0].
                 radius: Theme.r2
-                color: Theme.soften(Theme.void_, 0.35)
+                color: Theme.soften(Theme.void_, Theme.gWell)
                 border.width: nameIn.activeFocus ? 2 : 1
                 border.color: nameIn.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
                 TextInput {
@@ -406,7 +406,7 @@ SetPage {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
                 radius: Theme.r2
-                color: Theme.soften(Theme.void_, 0.35)
+                color: Theme.soften(Theme.void_, Theme.gWell)
                 border.width: wallIn.activeFocus ? 2 : 1
                 border.color: wallIn.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
                 TextInput {
@@ -502,7 +502,7 @@ SetPage {
                 Layout.preferredWidth: 130
                 Layout.preferredHeight: 32
                 radius: Theme.r2
-                color: Theme.soften(Theme.void_, 0.35)
+                color: Theme.soften(Theme.void_, Theme.gWell)
                 border.width: labelIn.activeFocus ? 2 : 1
                 border.color: labelIn.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
                 TextInput {
@@ -529,7 +529,7 @@ SetPage {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
                 radius: Theme.r2
-                color: Theme.soften(Theme.void_, 0.35)
+                color: Theme.soften(Theme.void_, Theme.gWell)
                 border.width: whatIn.activeFocus ? 2 : 1
                 border.color: whatIn.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
                 TextInput {

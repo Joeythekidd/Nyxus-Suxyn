@@ -399,7 +399,7 @@ SetPage {
                     anchors.fill: parent
                     anchors.margins: Theme.s3
                     radius: Theme.r1
-                    color: Theme.soften(Qt.color(Theme.paintLayers.magma[5]), 0.06)
+                    color: Theme.soften(Qt.color(Theme.paintLayers.magma[5]), Theme.aFaint)
                     border.width: Theme.hair
                     border.color: Theme.soften(Qt.color(Theme.paintLayers.magma[5]), Theme.aBorder)
                 }

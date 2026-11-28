@@ -1204,7 +1204,7 @@ SetPage {
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.r2
-                color: Theme.soften(Theme.void_, 0.42)
+                color: Theme.soften(Theme.void_, Theme.gSunk)
                 border.width: Theme.hair
                 border.color: Theme.lookSeam
             }
@@ -1220,7 +1220,7 @@ SetPage {
                 anchors.centerIn: parent
                 width: Theme.hair
                 height: Math.max(1, parent.height - 2 * Theme.s6)
-                color: Theme.soften(Theme.lookSeam, 0.32)
+                color: Theme.soften(Theme.lookSeam, Theme.gWell)
             }
 
             Repeater {
@@ -1237,8 +1237,8 @@ SetPage {
                     height: Math.max(42, page.logicalH(modelData) * page.arrangeScale(arrangeCanvas))
                     z: picked ? 2 : 1
                     radius: Theme.r1
-                    color: picked ? Theme.soften(Theme.tokenAccentGround, 0.62)
-                                  : Theme.soften(Theme.void_, 0.58)
+                    color: picked ? Theme.soften(Theme.tokenAccentGround, Theme.gSwatchOn)
+                                  : Theme.soften(Theme.void_, Theme.gSwatch)
                     border.width: (picked || tile.activeFocus) ? 2 * Theme.hair : Theme.hair
                     border.color: (picked || tile.activeFocus) ? Theme.tokenAccentInteractive
                                          : Theme.lookSeam

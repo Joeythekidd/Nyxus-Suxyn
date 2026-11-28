@@ -674,7 +674,7 @@ SetPage {
                         border.width: thumb.activeFocus ? 2 : Theme.hair
                         border.color: thumb.activeFocus ? Theme.tokenAccentInteractive
                                       : (thumbHov.hovered ? Theme.paintLayers.glacier[0]
-                                                          : Theme.soften(Theme.text, 0.14))
+                                                          : Theme.soften(Theme.text, Theme.gVeil))
                     }
                     Image {
                         anchors.fill: parent

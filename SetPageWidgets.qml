@@ -55,7 +55,7 @@ SetPage {
         Rectangle {
             anchors.fill: parent
             radius: Theme.r1
-            color: tile.on ? Theme.soften(Theme.tokenAccentGround, 0.55) : Theme.soften(Theme.void_, 0.35)
+            color: tile.on ? Theme.soften(Theme.tokenAccentGround, Theme.aBorder) : Theme.soften(Theme.void_, Theme.gWell)
             border.width: tile.on || tile.activeFocus ? 2 : 1
             border.color: tile.on || tile.activeFocus ? Theme.tokenAccentInteractive
                           : Theme.soften(Theme.lookSeam, tileHov.hovered ? 0.85 : 0.5)

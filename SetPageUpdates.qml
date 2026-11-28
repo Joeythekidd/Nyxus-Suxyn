@@ -889,7 +889,7 @@ SetPage {
                 anchors.rightMargin: Theme.s6
                 anchors.topMargin: 1
                 height: 1
-                color: Theme.soften(Qt.color(Theme.paintLayers.glacier[6]), 0.38)
+                color: Theme.soften(Qt.color(Theme.paintLayers.glacier[6]), Theme.gSunk)
             }
 
             ListView {
