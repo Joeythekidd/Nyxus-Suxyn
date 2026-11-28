@@ -294,6 +294,10 @@ SmoothBorder         1.0 SmoothBorder.qml
 # Redesign build phase 2026-11-28 — the Settings kit's new pieces: the disc icon every row and
 # index entry carries, the status chip, and one entry of the section index.
 SetDisc              1.0 SetDisc.qml
+# SetGlyph: THE system icon at any size; holds grammar 9d (<= 20 glyph alone, > 20 the disc). Lane 1.
+SetGlyph             1.0 SetGlyph.qml
+# SetAppIcon: THE app icon: the look's icon file on the squircle plate (grammar 9c2 / 9c3). Lane 1.
+SetAppIcon           1.0 SetAppIcon.qml
 SetChip              1.0 SetChip.qml
 SetIndexRow          1.0 SetIndexRow.qml
 SetInstClassic       1.0 SetInstClassic.qml

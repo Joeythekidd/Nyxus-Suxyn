@@ -2813,6 +2813,15 @@ Singleton {
     readonly property int  hStart:     672  // Start card height
     readonly property int  lhBody:     20   // body line height (the caret uses this)
 
+    // ── ICON TIERS (grammar 9d), lane 1 2026-11-28. Read only by the redesign's icon
+    // components (SetGlyph, SetAppIcon); nothing the bar or the lock screen loads reads them.
+    readonly property int  iconSmallMax: 20    // <= this: the glyph alone; above it: the disc (ground, ring, glyph)
+    readonly property int  iconMenu:     16    // a menu row, a compact row, a flyout control
+    readonly property int  iconRow:      32    // a Settings row disc
+    readonly property int  iconIndex:    22    // a Settings index entry disc
+    readonly property real aGlyphFaint:  0.35  // the unreached part of a level glyph (Wi-Fi, volume) and
+                                               // the drawing under an "off" slash
+
     // ── THE START CARD'S OWN MEASURES ────────────────────────────────────
     // The approved Start render (.preview-home/shots/StartCanon*.png) was
     // drawn with the grammar's ORIGINAL numbers: a 560 column and the s4
