@@ -62,7 +62,7 @@ Item {
     // row's own control (a text field has its own Cut / Copy / Paste menu) is left to the control.
     property var menuRows: []
     readonly property string copyText: {
-        var v = row.valueText !== "" ? row.valueText : (row.chip !== "" ? row.chip : row.caption);
+        var v = row.valueText !== "" ? row.valueText : (row.chip !== "" ? row.chip : row.fullCaption);
         return v !== "" ? row.title + ": " + v : row.title;
     }
     function contextRows() {
@@ -102,8 +102,13 @@ Item {
     // " — " inside a title or caption is written with the approved separator (the em dash also
     // drew as two strokes in this face at this size).
     function _sep(t) { return String(t).replace(/\s+[—–]\s+/g, " · "); }
+    // A caption written as several sentences shows its FIRST one on the row (the rest is in the
+    // hover text and in Copy): one caption line means one thought, not a paragraph cut off mid-word.
+    readonly property string fullCaption: row._sep(row.sub)
     readonly property string caption: {
         var s = row._sep(row.sub);
+        var cut = s.search(/[.!?]\s+\S/);
+        if (cut > 12) s = s.substring(0, cut);
         if (s.length > 1 && s.charAt(s.length - 1) === "." && s.charAt(s.length - 2) !== "."
                 && s.slice(0, -1).indexOf(". ") < 0)
             return s.slice(0, -1);
@@ -188,7 +193,7 @@ Item {
 
     // the cut caption, in full
     z: tip.visible ? 20 : 0
-    Timer { id: tipTimer; interval: 650; running: hov.hovered && capText.truncated; onRunningChanged: if (!running) tip.shown = false
+    Timer { id: tipTimer; interval: 650; running: hov.hovered && (capText.truncated || row.fullCaption.length > row.caption.length + 1); onRunningChanged: if (!running) tip.shown = false
         onTriggered: tip.shown = true }
     Item {
         id: tip
@@ -198,7 +203,7 @@ Item {
         width: Math.min(row.width - x - Theme.s4, 460); height: tipText.implicitHeight + 2 * Theme.s4
         StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true }
         Text { id: tipText; x: Theme.s4; y: Theme.s4; width: parent.width - 2 * Theme.s4
-            text: row.caption; wrapMode: Text.WordWrap; color: Theme.text
+            text: row.fullCaption; wrapMode: Text.WordWrap; color: Theme.text
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
     }
 

@@ -347,7 +347,7 @@ SetPage {
 
         SetIceFace {
             kicker: qsTr("TIME ZONE")
-            reading: page.tz === "" ? "SYS" : ""
+            reading: ""
             caption: page.tz === ""
                      ? (page.sysTz !== "" ? qsTr("Following the system (%1)").arg(page.sysTz) : qsTr("Following the system"))
                      : qsTr("Bar clock only: %1 · the system zone is %2").arg(page.tz).arg(page.sysTz || "—")

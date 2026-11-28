@@ -91,8 +91,18 @@ SetCard {
         title: gi.headline !== "" ? gi.headline
              : (gi.liveIsToken && gi.pageTitle !== "") ? gi.pageTitle
              : (gi.live !== "" ? gi.live : gi.label)
-        sub: (gi.headline === "" && gi.liveIsToken && gi.pageTitle !== "" && !gi.liveIsFiller)
-             ? (gi.figures !== "" ? gi.live + " · " + gi.figures : gi.live) : gi.figures
+        // ONE plain phrase, as the approved status rows carry ("496 of 953 GiB used", "On · 1
+        // connected"). It was the old hero's readout tiles strung together ("scanning · Paired 0 ·
+        // Connected 0 · Visible Off · Nearby 4"), which the page verifier failed on seven pages as
+        // a row of stamps. The page's own words win (`subtitle`); otherwise the live phrase, said
+        // as a sentence; the single figures are on the rows below, where each has its own name.
+        sub: {
+            if (gi.subtitle !== "") return gi.subtitle;
+            if (gi.headline === "" && gi.liveIsToken && gi.pageTitle !== "" && !gi.liveIsFiller
+                    && gi.live.toLowerCase() !== gi.pageTitle.toLowerCase())
+                return gi.live.charAt(0).toUpperCase() + gi.live.substring(1);
+            return "";
+        }
         chip: gi.status
         chipTone: gi.level === 0 ? "ok" : gi.level === 1 ? "warn" : gi.level === 2 ? "hot" : "dim"
         meter: gi.pipFrac >= 0 ? gi.pipFrac : (gi.ringFrac >= 0 ? gi.ringFrac : -1)

@@ -217,14 +217,14 @@ Item {
         opacity: btn._off ? 0.4 : 1
         color: btn._armed ? Theme.soften(btn._dangerInk, btn._down ? 0.45 : 0.34)
              : btn._primaryRest ? Theme.soften(Theme.accent, btn._down ? 0.55 : btn._lit ? 0.42 : 0.30)
-             : btn._dangerRest ? Theme.soften(btn._dangerInk, btn._down ? 0.26 : btn._lit ? 0.20 : Theme.gVeil)
+             : btn._dangerRest ? (btn._lit || btn._down ? Theme.soften(btn._dangerInk, btn._down ? 0.26 : 0.18) : Theme.soften(Theme.text, 0.07))
              : btn.ghost ? Theme.soften(Theme.textDim, btn._down ? Theme.aRim : btn._lit ? Theme.aWash : 0)
              : Theme.soften(Theme.textDim, btn._down ? 0.30 : btn._lit ? Theme.aRim : Theme.aWash)
         border.width: btn.activeFocus && !btn._off ? 2 : 1
         border.color: btn.activeFocus && !btn._off
                       ? Theme.soften(btn.danger ? btn._dangerInk : Theme.tokenAccentInteractive, Theme.aFocus)
                     : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
-                    : btn._dangerRest ? Theme.soften(btn._dangerInk, btn._lit ? 0.9 : Theme.aStrong)
+                    : btn._dangerRest ? (btn._lit ? Theme.soften(btn._dangerInk, 0.9) : Theme.soften(Theme.text, 0.12))
                     : btn._primaryRest ? Theme.soften(Theme.accent, 0.9)
                     : btn.ghost && !btn._lit ? Theme.soften(Theme.lookSeam, Theme.aHover)
                     : Theme.soften(Theme.lookSeam, btn._lit ? Theme.aFocus : Theme.aStrong)

@@ -194,10 +194,12 @@ SetPage {
                     width: page.cursorSize
                     height: page.cursorSize
                     anchors.centerIn: parent
-                    radius: Theme.r0
-                    color: Theme.elevated
-                    border.width: Theme.hair
-                    border.color: Theme.paintLayers.glacier[0]
+                    // the pointer's size, as a soft rounded box (it was a square-cornered box with a
+                    // bright outline, which read as an empty checkbox)
+                    radius: Theme.r1
+                    color: Theme.soften(Theme.text, 0.10)
+                    border.width: 1
+                    border.color: Theme.soften(Theme.text, 0.22)
                 }
             }
         }

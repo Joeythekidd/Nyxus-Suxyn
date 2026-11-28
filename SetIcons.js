@@ -196,7 +196,10 @@ function glyphSvg(name) {
             d = "";
             for (j = 0; j < a.length; j++) { var p = a[j].split(","); d += (j ? "L" : "M") + n(+p[0]) + " " + n(+p[1]); }
             if (op !== "P") d += "Z";
-            out += '<path d="' + d + '"' + (op === "F" ? ' fill="#edf1ff" stroke="none"' : '') + '/>';
+            // a FILLED shape of the house set (a play triangle, a solid square) is drawn as its
+            // OUTLINE here: the approved discs and small glyphs are outline drawings throughout,
+            // and a solid shape among them read as a font-icon character (the page verifier's FAIL)
+            out += '<path d="' + d + '"/>';
         } else if (op === "R" || op === "Q") {
             var x = +a[0], y = +a[1], w = +a[2], h = +a[3], c = +(a[4] || 0), x1 = x + w, y1 = y + h;
             d = op === "R"
@@ -248,7 +251,7 @@ function discUrl(name) {
         + '<linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5cc6ea"/><stop offset="28%" stop-color="#7a63f0"/>'
         + '<stop offset="58%" stop-color="#aa6ece"/><stop offset="85%" stop-color="#d765a2"/><stop offset="100%" stop-color="#ae206c"/></linearGradient></defs>'
         + '<circle cx="32" cy="32" r="29" fill="url(#bg)" stroke="url(#ring)" stroke-width="2.2"/>'
-        + '<g transform="translate(32 32) scale(1.42) translate(-12 -12)" fill="none" stroke="#edf1ff" stroke-width="2.96" stroke-linecap="round" stroke-linejoin="round">'
+        + '<g transform="translate(32 32) scale(1.42) translate(-12 -12)" fill="none" stroke="#edf1ff" stroke-width="' + (SM_DENSE.indexOf(k) >= 0 ? 2.3 : 2.96) + '" stroke-linecap="round" stroke-linejoin="round">'
         + glyphSvg(k) + '</g></svg>';
     _cache[k] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
     return _cache[k];

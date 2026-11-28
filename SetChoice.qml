@@ -103,6 +103,8 @@ Item {
         for (var i = 0; i < choice._opts.length; ++i)
             if (choice._opts[i].value === choice.value)
                 return choice._opts[i].label;
+        // nothing chosen yet: say so, instead of a pill holding only its chevron
+        if (choice._opts.length > 0 && String(choice.value) === "") return qsTr("Choose…");
         return choice._opts.length === 0 ? choice.emptyText : String(choice.value);
     }
 

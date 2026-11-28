@@ -79,8 +79,9 @@ SetPage {
 
         SetRow {
             title: qsTr("Version")
-            sub: qsTr("Floating windows that snap at the screen edge")
-            valueText: page.version !== "" ? page.version : "—"
+            sub: qsTr("The window manager this desktop runs on")
+            // the short form ("Hyprland 0.57.2"); the build's branch and commit ran off the card
+            valueText: page.version !== "" ? String(page.version).split(" built")[0] : "—"
         }
 
         SetRow {
