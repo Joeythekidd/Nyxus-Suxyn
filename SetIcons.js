@@ -65,21 +65,23 @@ var CATEGORY_GLYPH = {
     "updates": "refresh", "about": "info", "developer": "code"
 };
 
-// the Font Awesome characters the pages used, each to the house glyph that means the same thing
+// the Font Awesome characters the pages used, each to the house glyph that means the same thing. Audited
+// 2026-11-28 (lane 1 round 2) against the code point's own name in Font Awesome 7's cmap (f130 is
+// "microphone", f072 "plane", f624 "gauge" ...), not against what the old drawing looked like.
 var FA = {
-    "f071": "warn", "f05a": "info", "f017": "clock", "f021": "refresh", "f084": "key", "f1da": "clock",
-    "f002": "search", "f013": "gear", "f067": "plus", "f0ac": "globe", "f108": "display", "f0c5": "clip",
-    "f3ed": "shield", "f233": "chip", "f796": "net", "f2db": "chip", "f11c": "kb", "f130": "sound",
-    "f120": "term", "f109": "display", "f03e": "img", "f2ea": "refresh", "f0a0": "disk", "f0e7": "bolt",
-    "f070": "eye", "002b": "plus", "f2f1": "refresh", "f0b0": "filter", "f1eb": "wifi", "f0e8": "net",
-    "f6ff": "net", "f505": "shield", "f03d": "cam", "f02e": "info", "f53f": "brush", "f009": "grid",
-    "f26c": "display", "f21e": "heart", "f56d": "dl", "f135": "bolt", "f030": "cam", "f07c": "folder",
-    "f2f9": "refresh", "f0c7": "disk", "f0c3": "code", "f05e": "warn", "f031": "type", "f240": "battery",
-    "f15b": "note", "f2ed": "trash", "f1ab": "globe", "f133": "cal", "f062": "up", "f072": "share",
-    "f3fd": "bolt", "f3c5": "globe", "f624": "drop", "f00c": "check", "f519": "wifi", "f56f": "dl",
-    "f1e6": "bolt", "f011": "power", "f186": "moon", "f2dc": "snow", "f466": "box", "f15c": "log",
-    "f1f8": "trash", "f1b3": "box", "f1b2": "box", "f200": "grid", "f07b": "folder", "f1c0": "disk",
-    "f119": "info", "f028": "sound", "f1f6": "bell", "f1fc": "brush", "f538": "chip", "f17c": "term"
+    "f071": "warn", "f05a": "info", "f017": "clock", "f021": "refresh", "f084": "key", "f1da": "history",
+    "f002": "search", "f013": "gear", "f067": "plus", "f0ac": "globe", "f108": "display", "f0c5": "copy",
+    "f3ed": "shield", "f233": "disk", "f796": "network-wired", "f2db": "chip", "f11c": "kb", "f130": "mic",
+    "f120": "term", "f109": "computer-laptop", "f03e": "img", "f2ea": "undo", "f0a0": "disk", "f0e7": "bolt",
+    "f070": "eye-off", "002b": "plus", "f2f1": "refresh", "f0b0": "filter", "f1eb": "wifi", "f0e8": "sitemap",
+    "f6ff": "network-wired", "f505": "shield", "f03d": "video", "f02e": "bookmark", "f53f": "brush", "f009": "grid",
+    "f26c": "display", "f21e": "heart", "f56d": "dl", "f135": "rocket", "f030": "cam", "f07c": "folder",
+    "f2f9": "refresh", "f0c7": "save", "f0c3": "flask", "f05e": "ban", "f031": "type", "f240": "battery",
+    "f15b": "file", "f2ed": "trash", "f1ab": "globe", "f133": "cal", "f062": "up", "f072": "airplane-mode",
+    "f3fd": "gauge", "f3c5": "marker", "f624": "gauge", "f00c": "check", "f519": "broadcast", "f56f": "dl",
+    "f1e6": "plug", "f011": "power", "f186": "moon", "f2dc": "flake", "f466": "box", "f15c": "doc",
+    "f1f8": "trash", "f1b3": "box", "f1b2": "box", "f200": "pie", "f07b": "folder", "f1c0": "database",
+    "f119": "frown", "f028": "sound-high", "f1f6": "bell-off", "f1fc": "brush", "f538": "chip", "f17c": "term"
 };
 // a row that never had an icon: the first of these words found in its title decides
 var WORDS = [
@@ -196,38 +198,80 @@ function isHouse(name) { return HOUSE.indexOf(String(name)) >= 0; }
 // approved mic-off draws it; mic, mic-off and sound-off are the OSD's own drawings (OsdGlyph.qml), so the
 // OSD and the flyout show the same microphone.
 var EXTRA = {
-    "wifi-0":     ["~A 12 19 15 225 315", "~A 12 19 10 225 315", "~A 12 19 5 225 315", "D 12 19"],
-    "wifi-1":     ["~A 12 19 15 225 315", "~A 12 19 10 225 315", "A 12 19 5 225 315", "D 12 19"],
-    "wifi-2":     ["~A 12 19 15 225 315", "A 12 19 10 225 315", "A 12 19 5 225 315", "D 12 19"],
-    "wifi-off":   ["A 12 19 15 225 315", "A 12 19 10 225 315", "A 12 19 5 225 315", "D 12 19", "P 4,3 20,21"],
+    // Wi-Fi strength: ONE geometry for all five levels (verifier r1: the full state was another drawing).
+    // Four arcs round (12,20), radii 4 / 8 / 12 / 16, and the dot; a level draws its reached arcs solid.
+    "wifi-0":     ["~D 12 20", "~A 12 20 4 230 310", "~A 12 20 8 230 310", "~A 12 20 12 230 310", "~A 12 20 16 230 310"],
+    "wifi-1":     ["D 12 20", "A 12 20 4 230 310", "~A 12 20 8 230 310", "~A 12 20 12 230 310", "~A 12 20 16 230 310"],
+    "wifi-2":     ["D 12 20", "A 12 20 4 230 310", "A 12 20 8 230 310", "~A 12 20 12 230 310", "~A 12 20 16 230 310"],
+    "wifi-3":     ["D 12 20", "A 12 20 4 230 310", "A 12 20 8 230 310", "A 12 20 12 230 310", "~A 12 20 16 230 310"],
+    "wifi-4":     ["D 12 20", "A 12 20 4 230 310", "A 12 20 8 230 310", "A 12 20 12 230 310", "A 12 20 16 230 310"],
+    "wifi-off":   ["D 12 20", "A 12 20 4 230 310", "A 12 20 8 230 310", "A 12 20 12 230 310", "A 12 20 16 230 310", "P 4,3 20,21"],
     "bt-off":     ["P 7,7 17,17 12,21 12,3 17,7 7,17", "P 4,3 20,21"],
     "bell-off":   ["A 12 11 6 180 360", "P 6,11 6,16 4,18 20,18 18,16 18,11", "P 10,21 14,21", "P 4,3 20,21"],
+    // microphone: the OSD's own drawings (OsdGlyph.qml), so the OSD and the flyout show one microphone
     "mic":        ["Q 9 3 6 11 3", "A 12 11 6 0 180", "P 12,17 12,21", "P 8,21 16,21"],
     "mic-off":    ["Q 9 3 6 11 3", "A 12 11 6 0 180", "P 12,17 12,21", "P 8,21 16,21", "P 4,3 20,21"],
-    "sound-off":  ["Z 4,9 8,9 13,5 13,19 8,15 4,15", "P 16,9 22,15", "P 22,9 16,15"],
-    "sound-low":  ["Z 4,9 8,9 13,5 13,19 8,15 4,15", "A 13 12 4 -50 50", "~A 13 12 8 -50 50"],
+    // volume: ONE geometry for muted / low / mid / high: the speaker and three short waves round (12,12)
+    "sound-off":  ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "P 15,9 21,15", "P 21,9 15,15"],
+    "sound-low":  ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "A 12 12 3.5 -45 45", "~A 12 12 6.75 -45 45", "~A 12 12 10 -45 45"],
+    "sound-mid":  ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "A 12 12 3.5 -45 45", "A 12 12 6.75 -45 45", "~A 12 12 10 -45 45"],
+    "sound-high": ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "A 12 12 3.5 -45 45", "A 12 12 6.75 -45 45", "A 12 12 10 -45 45"],
     "headphones": ["A 12 13 8 180 360", "Q 3 13 5 8 1", "Q 16 13 5 8 1"],
     "speaker":    ["R 6 2 12 20 2", "C 12 15 3", "D 12 7"],
+    "soundcard":  ["Q 3 5 18 11 1", "P 6,16 6,19", "P 9,16 9,19", "P 12,16 12,19", "C 16 10.5 2.5"],
+    "media":      ["Q 3 4 18 16 3", "Z 10,8.5 15.5,12 10,15.5"],
     "pad":        ["Q 2 7 20 11 3", "P 5,12 9,12", "P 7,10 7,14", "D 15 11", "D 18 14"],
     "record":     ["C 12 12 8", "C 12 12 3"],
     "stop":       ["R 6 6 12 12 0"],
     "screen":     ["P 3,8 3,3 8,3", "P 16,3 21,3 21,8", "P 21,16 21,21 16,21", "P 8,21 3,21 3,16"],
-    "window":     ["R 3 4 18 16 2", "P 3,8 21,8"],
-    "picker":     ["P 4,20 13,11", "P 10,8 16,14", "Z 14,6 17,3 21,7 18,10"],
+    // a window: two windows, one in front (the old focus-windows picture)
+    "window":     ["R 3 8 13 12 1", "P 3,11 16,11", "P 7,8 7,4 21,4 21,16 16,16", "P 7,7 21,7"],
+    // an eyedropper: a round bulb, a collar, the tube and its tip
+    "picker":     ["Z 12,10 14,12 7,19 4,20 5,17", "P 11,7 17,13", "C 17.3 6.7 2.8"],
     "eject":      ["Z 12,5 19,13 5,13", "P 5,18 19,18"],
     "leaf":       ["Z 5,19 5,12 9,7 19,5 19,13 15,18 8,19", "P 5,19 14,10"],
     "gauge":      ["A 12 16 9 180 360", "P 12,16 16,10", "P 3,16 5,16", "P 19,16 21,16"],
     "film":       ["R 3 5 18 14 2", "P 7,5 7,19", "P 17,5 17,19", "P 3,12 7,12", "P 17,12 21,12"],
-    "fog":        ["P 3,8 21,8", "P 5,12 19,12", "P 3,16 21,16", "P 7,20 17,20"],
+    "video":      ["R 3 7 13 10 2", "Z 16,10 21,7 21,17 16,14"],
+    // documents: a page with lines (document), a page with a table (spreadsheet), a board (presentation)
+    "doc":        ["Z 5,3 14,3 19,8 19,21 5,21", "P 14,3 14,8 19,8", "P 8,12 16,12", "P 8,15 16,15", "P 8,18 13,18"],
+    "sheet":      ["Q 4 3 16 18 2", "P 4,9 20,9", "P 4,15 20,15", "P 10,3 10,21"],
+    "slides":     ["R 3 3 18 13 2", "P 12,16 12,19", "P 8,21 12,19 16,21", "P 8,12 8,10", "P 12,12 12,7", "P 16,12 16,9"],
+    "file":       ["Z 5,3 15,3 19,7 19,21 5,21", "P 15,3 15,7 19,7"],
+    "copy":       ["P 8,6 8,3 19,3 19,15 16,15", "R 5 7 11 14 1"],
+    "save":       ["Z 4,3 17,3 20,6 20,21 4,21", "P 8,3 8,8 15,8 15,3", "R 7 13 10 8 0"],
+    // weather: fog = a cloud over two lines; snow = a cloud over two flakes; showers / scattered showers
+    "fog":        ["Z 5,11 4,8.5 6,6 8.5,5.5 10.5,3 14,2.5 16.5,4 17.5,6.5 19.5,8 19.5,10.5 18,11", "P 4,15 20,15", "P 6,19 18,19"],
+    "snowfall":   ["Z 4,14 3,11 5,8 8,7 10,4 14,3 17,5 18,8 21,10 21,13 19,14", "P 8,16.5 8,21.5", "P 5.5,19 10.5,19", "P 16,16.5 16,21.5", "P 13.5,19 18.5,19"],
+    "rain-sun":   ["A 7 7 3.5 120 330", "P 7,1.5 7,2.5", "P 1.5,7 2.5,7", "P 3,3 3.7,3.7",
+                   "Z 6,16 5,13.5 7,11 9.5,10.5 11.5,7.5 15,6.5 18,8 19,10.5 21.5,12 21.5,15 19.5,16", "P 9,18.5 8,21.5", "P 15,18.5 14,21.5"],
     "cloud-sun":  ["P 8,2 8,3", "P 3,7 2,7", "P 4.5,3.5 4,3", "A 8 8 4 135 315",
                    "Z 6,21 5,18 7,15 10,14 12,10 16,9 19,11 20,14 22,16 22,19 20,21"],
-    "cloud-moon": ["Z 9,2 5,4 4,8 6,11 9,12", "Z 6,21 5,18 7,15 10,14 12,10 16,9 19,11 20,14 22,16 22,19 20,21"],
+    "cloud-moon": ["Z 8,2 5,3 3.5,5.5 4,8.5 6,10.5 9,11 11,9 8,8.5 6,6.5 6,4",
+                   "Z 6,21 5,18 7,15 10,14 12,10 16,9 19,11 20,14 22,16 22,19 20,21"],
     "storm":      ["Z 4,14 3,11 5,8 8,7 10,4 14,3 17,5 18,8 21,10 21,13 19,14", "P 13,15 10,18 14,18 11,22"],
+    // power: sleep (a moon and a z) is not the night light (a moon and a star), restart is not refresh
+    "sleep":      ["Z 12.5,5.9 7.7,7.5 5.3,11.5 6.1,16.3 9.3,19.5 14.1,20.3 17.3,17.1 12.5,16.3 9.3,13.1 9.3,9.1",
+                   "P 15,3 20,3 15,8 20,8"],
+    "restart":    ["A 12 13 8 -60 240", "P 12,3 12,10", "P 4.6,4.9 8,6.1 7.4,2.6"],
     "logout":     ["P 11,4 4,4 4,20 11,20", "P 9,12 20,12", "P 16,8 20,12 16,16"],
     "flake":      ["P 12,3 12,21", "P 4,7.5 20,16.5", "P 4,16.5 20,7.5", "P 9.5,4 12,6.5 14.5,4", "P 9.5,20 12,17.5 14.5,20"],
-    // a presentation (Start RECENT, Lane 3): a board on a stand with three bars
-    "slides":     ["R 3 3 18 13 2", "P 12,16 12,19", "P 8,21 12,19 16,21", "P 8,12 8,10", "P 12,12 12,7", "P 16,12 16,9"],
-    // the other two chevrons (the house set has right and down): back, and up
+    // the Font Awesome code points the pages still name, each drawn as what it IS (verifier r1, 7b)
+    "undo":       ["P 8,5 4,9 8,13", "P 4,9 15,9", "A 15 14.5 5.5 270 450", "P 15,20 9,20"],
+    "history":    ["A 12 12 8 200 520", "P 2.5,6.5 4.5,9.3 7.5,8", "P 12,8 12,12 15,14"],
+    "eye-off":    ["Z 2,12 7,7 17,7 22,12 17,17 7,17", "C 12 12 3", "P 4,3 20,21"],
+    "sitemap":    ["R 9 3 6 5 1", "R 3 16 6 5 1", "R 15 16 6 5 1", "P 12,8 12,12 6,12 6,16", "P 12,12 18,12 18,16"],
+    "bookmark":   ["Z 7,3 17,3 17,21 12,17 7,21"],
+    "rocket":     ["Z 12,2 16,7 16,15 8,15 8,7", "P 8,11 5,14 5,18 8,16", "P 16,11 19,14 19,18 16,16", "C 12 8.5 1.5", "P 10,18 12,21 14,18"],
+    "flask":      ["P 9,3 15,3", "P 10,3 10,9 4,19 5,21 19,21 20,19 14,9 14,3", "P 6.5,15 17.5,15"],
+    "ban":        ["C 12 12 9", "P 5.6,5.6 18.4,18.4"],
+    "marker":     ["Z 12,21 6,13 6,9 9,5 15,5 18,9 18,13", "C 12 10 2"],
+    "broadcast":  ["D 12 10", "A 12 10 4 -45 45", "A 12 10 4 135 225", "A 12 10 8 -45 45", "A 12 10 8 135 225", "P 12,12 12,21"],
+    "plug":       ["P 9,3 9,8", "P 15,3 15,8", "Z 6,8 18,8 18,12 15,16 9,16 6,12", "P 12,16 12,21"],
+    "pie":        ["A 11 13 8 0 270", "P 11,5 11,13 19,13", "A 12.5 11.5 8 270 360", "P 12.5,3.5 12.5,11.5 20.5,11.5"],
+    "database":   ["Z 4,6 6,4 12,3 18,4 20,6 18,8 12,9 6,8", "P 4,6 4,18", "P 20,6 20,18", "P 4,18 6,20 12,21 18,20 20,18", "P 4,12 6,14 12,15 18,14 20,12"],
+    "frown":      ["C 12 12 9", "D 9 10", "D 15 10", "P 8.5,17 10,15.5 14,15.5 15.5,17"],
+    // chevrons the house set lacks (it has right and down)
     "chevl":      ["P 15,6 9,12 15,18"],
     "chevu":      ["P 6,15 12,9 18,15"]
 };
@@ -237,16 +281,22 @@ function hasGlyph(name) { var k = String(name || ""); return Icons.ICONS[k] !== 
 // weather names). A name already in the house set needs no alias; a drawn name (SetDiscArt) needs none.
 var ALIAS = {
     // flyout
-    "wifi-4": "wifi", "wifi-3": "wifi", "wifi-lock": "network-wireless-encrypted", "dnd": "bell-off",
-    "night": "moon", "vol-muted": "sound-off", "vol-low": "sound-low", "vol-mid": "sound", "vol-high": "sound",
+    "wifi-lock": "network-wireless-encrypted", "dnd": "bell-off",
+    "night": "moon", "vol-muted": "sound-off", "vol-low": "sound-low", "vol-mid": "sound-mid", "vol-high": "sound-high",
     "airplane": "airplane-mode", "awake": "eye", "vpn": "network-vpn", "bright": "sun",
-    "app": "apps", "keyboard": "kb", "computer": "display", "image": "img", "camera": "cam",
-    "sleep": "moon", "restart": "refresh", "shutdown": "power", "drive": "usb", "paste": "edit-paste-symbolic",
+    "app": "media", "keyboard": "kb", "computer": "display", "image": "img", "camera": "cam",
+    "shutdown": "power", "drive": "drive-removable-media", "paste": "edit-paste-symbolic",
     "profile-power-saver": "leaf", "profile-balanced": "gauge", "profile-performance": "bolt",
     "close": "x",
     // power card (PowerCard symMap) and the freedesktop action names
-    "suspend": "moon", "system-suspend-symbolic": "moon", "hibernate": "flake", "system-hibernate-symbolic": "flake",
-    "log-out": "logout", "system-log-out-symbolic": "logout", "reboot": "refresh", "system-reboot-symbolic": "refresh",
+    "suspend": "sleep", "system-suspend-symbolic": "sleep", "hibernate": "flake", "system-hibernate-symbolic": "flake",
+    "log-out": "logout", "system-log-out-symbolic": "logout", "reboot": "restart", "system-reboot-symbolic": "restart",
+    "audio-card-symbolic": "soundcard", "applications-multimedia-symbolic": "media", "focus-windows-symbolic": "window",
+    "color-select-symbolic": "picker", "audio-volume-muted-symbolic": "sound-off", "audio-volume-low-symbolic": "sound-low",
+    "audio-volume-medium-symbolic": "sound-mid", "audio-volume-high-symbolic": "sound-high",
+    "network-wireless-signal-none-symbolic": "wifi-0", "network-wireless-signal-weak-symbolic": "wifi-1",
+    "network-wireless-signal-ok-symbolic": "wifi-2", "network-wireless-signal-good-symbolic": "wifi-3",
+    "network-wireless-signal-excellent-symbolic": "wifi-4", "night-light-symbolic": "moon",
     "system-shutdown-symbolic": "power", "media-playback-start-symbolic": "play", "media-playback-pause-symbolic": "pause",
     "media-skip-backward-symbolic": "prev", "media-skip-forward-symbolic": "next", "go-next-symbolic": "chev",
     "window-close-symbolic": "x", "view-refresh-symbolic": "refresh",
@@ -254,15 +304,15 @@ var ALIAS = {
     "weather-clear-symbolic": "clear", "weather-clear-night-symbolic": "moon",
     "weather-few-clouds-symbolic": "cloud-sun", "weather-few-clouds-night-symbolic": "cloud-moon",
     "weather-overcast-symbolic": "cloud", "weather-fog-symbolic": "fog",
-    "weather-showers-scattered-symbolic": "rain", "weather-showers-symbolic": "rain",
-    "weather-snow-symbolic": "snow", "weather-storm-symbolic": "storm", "weather-windy-symbolic": "wind",
+    "weather-showers-scattered-symbolic": "rain-sun", "weather-showers-symbolic": "rain",
+    "weather-snow-symbolic": "snowfall", "weather-storm-symbolic": "storm", "weather-windy-symbolic": "wind",
     "weather-severe-alert-symbolic": "warn",
     // places and file kinds (the Start's Quick Folders and RECENT)
     "Home": "user-home-symbolic", "Downloads": "folder-download-symbolic", "Documents": "folder-documents-symbolic",
     "Pictures": "folder-pictures-symbolic", "Projects": "folder-projects-symbolic", "Desktop": "user-desktop-symbolic",
     "Music": "music", "Videos": "film", "folder-symbolic": "folder",
     "image-x-generic-symbolic": "img", "audio-x-generic-symbolic": "music", "video-x-generic-symbolic": "film",
-    "package-x-generic-symbolic": "box", "x-office-document-symbolic": "book", "x-office-spreadsheet-symbolic": "grid",
+    "package-x-generic-symbolic": "box", "x-office-document-symbolic": "doc", "x-office-spreadsheet-symbolic": "sheet",
     "x-office-presentation-symbolic": "slides", "text-x-generic-symbolic": "note", "presentation": "slides",
     "back": "chevl", "go-previous-symbolic": "chevl",
     "go-up-symbolic": "chevu", "pan-down-symbolic": "chevd", "pan-end-symbolic": "chev", "pan-start-symbolic": "chevl",
@@ -379,7 +429,8 @@ function glyphSmUrl(name, color, faint) {
 //   r[0..4]  the ring, five stops        Theme.tealGlow, indigoGlow, violetGlow, plumGlow, plum
 //   ink      the glyph                   Theme.textBase
 //   ok, bad, warn  the status accents    Theme.ok, Theme.danger, Theme.warn
-//   deco     a decorative swatch (the palette icon's fourth dab): green on Glacier as drawn, gold on Magma
+//   deco     a decorative accent: Theme.tealGlow, as grammar 9c3 names for accents (it was green on Glacier /
+//            warn-gold on Magma: a status colour as decoration). Since round 2 no drawing uses the slot.
 // (On Glacier those tokens are the rose-to-cyan ring and the pale ink the discs always had; on
 // Magma they are the ember ring and the warm ink.) `key` makes the cache per palette, so a look
 // change redraws every disc.

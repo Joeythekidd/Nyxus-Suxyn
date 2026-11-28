@@ -23,7 +23,7 @@ Item {
     readonly property var pal: SetIcons.pal(Theme.surfaceBase, Theme.voidBase,
                                             Theme.tealGlow, Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum,
                                             Theme.textBase, Theme.ok, Theme.danger, Theme.warn,
-                                            Theme.lookMagma ? Theme.warn : Theme.ok)
+                                            Theme.tealGlow)
     readonly property string drawnName: d.disc !== "" ? d.disc : (SetIcons.GLYPH_DISC[d.glyph] || "")
     // TWO TIERS (grammar 9d): above 20 px the full disc; at 20 px and under the glyph ALONE, no
     // ground and no ring (the search field's 18 px magnifier is a bare glyph in the approved render;
