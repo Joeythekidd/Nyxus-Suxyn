@@ -296,6 +296,10 @@ StartSlab            1.0 StartSlab.qml
 StartCard            1.0 StartCard.qml
 FlyCard                   1.0 FlyCard.qml
 MenuCard                  1.0 MenuCard.qml
+ToastCard     1.0 ToastCard.qml
+ToastStack    1.0 ToastStack.qml
+OsdCard       1.0 OsdCard.qml
+OsdGlyph      1.0 OsdGlyph.qml
 # TRK-3313 — the Settings utility hub: a DRAWER inside the Settings window
 # (profile, look stones, pinned/active apps, security posture, drives).
 # NOT a layer surface — see TRK-3260.
