@@ -210,7 +210,11 @@ Item {
             radius: card.rad - 3
             color: "transparent"
             border.width: 1
-            border.color: Theme.soften(card.markCritical, 0.34)
+            // 0.34 is the approved Magma value, where the rule sits inside a warm rim. On Glacier the
+            // same faint ember read as a copper rim left over from Magma inside the cool one (the
+            // both-looks verifier's FAIL, 2026-11-28); there is no approved Glacier toast, so on
+            // Glacier the rule is drawn strongly enough to be plainly the urgency colour of the bar.
+            border.color: Theme.soften(card.markCritical, Theme.lookMagma ? 0.34 : 0.70)
         }
 
         // The lip only (`body` 0 — the slab under it has one), quiet at rest, a step up on hover.
