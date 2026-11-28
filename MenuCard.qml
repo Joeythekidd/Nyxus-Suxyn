@@ -463,7 +463,7 @@ Item {
                     required property int index
                     readonly property var e: row.modelData
                     readonly property bool sep: M.isSep(row.e)
-                    readonly property bool danger: !row.sep && row.e.danger === true
+                    readonly property bool danger: !row.sep && M.isDanger(row.e)   // any truthy flag
                     readonly property bool opens: !row.sep && M.hasKids(row.e)
                     readonly property bool hot: !row.sep && (card.currentIndex === row.index || card.subIndex === row.index)
                     readonly property color ink: row.danger ? Theme.danger : Theme.text

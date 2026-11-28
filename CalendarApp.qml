@@ -230,7 +230,7 @@ AppWindow {
         if (ev.source !== "reminders")
             rows.push({ label: qsTr("Duplicate"), icon: "card", action: function () { win.duplicateEvent(ev); } });
         rows.push({ separator: true });
-        rows.push({ label: qsTr("Delete"), icon: "trash", hint: "Del", danger: true, confirm: false, action: function () { win.askRemove(ev, false); } });
+        rows.push({ label: qsTr("Delete"), icon: "trash", hint: "Del", danger: true, confirm: false, why: "asks-itself", action: function () { win.askRemove(ev, false); } });
         return rows;
     }
     function dayMenu(y, m, d) {

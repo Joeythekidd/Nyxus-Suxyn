@@ -110,19 +110,37 @@ function findPrefix(rows, prefix, from) {
 
 // Destructive rows confirm from a STRUCTURED flag on the entry, never from the words of the label
 // (a word list missed "Uninstall", "Format", "Reset", "Sign out", and broke under any translation).
-//   confirm: true    always arm first (first press arms, a second press inside 4 s acts)
-//   confirm: false   a deliberate decision: the row is recoverable, or opens its own dialog, or only closes
-//   (absent)         a danger:true row arms by default; the safe direction is to ask
-// tools/gate-menu-confirm.sh asserts that every literal danger:true menu entry in the tree says
-// confirm: explicitly, so an omission is a build failure, not a silent one-press delete.
+//   danger: true       the row destroys: drawn in the danger colour AND asks first (first press
+//                      arms, a second, separate press inside confirmMs() acts). ANY truthy value
+//                      counts ("true", 1, …): a mistyped flag errs towards asking, never towards
+//                      one press. tools/gate-menu-confirm.sh fails the build on a non-boolean.
+//   confirm: true      asks first even without danger (any truthy value counts the same way).
+//   confirm: false     on a danger row, act on ONE press - honoured ONLY with a `why` from SKIP_WHY,
+//                      and the gate also requires the row on its reviewed allowlist
+//                      (tools/menu-confirm-allow.txt). Any other confirm:false (no why, an unknown
+//                      why, the string "false") still asks.
+// What is dangerous (the lead's definition for the owner, popups-safety 2026-11-28): an action that
+// irreversibly loses user data, settings or session state, or changes power state. NOT dangerous:
+// lock, sleep, close a window, move to Trash, remove from a sidebar/queue, hide.
+var SKIP_WHY = {
+    "recoverable": 1,      // nothing is lost: it goes to the Trash
+    "reference": 1,        // removes a pointer (sidebar bookmark, queue entry), not the thing
+    "closes-window": 1,    // closes a window; the app asks about its own unsaved work
+    "asks-itself": 1       // the row only opens its own question (a sheet or a second menu)
+};
+function isDanger(e) {
+    return !!e && !isSep(e) && !!e.danger;
+}
+function skipAllowed(e) {
+    return !!e && e.confirm === false && typeof e.why === "string"
+        && Object.prototype.hasOwnProperty.call(SKIP_WHY, e.why) && SKIP_WHY[e.why] === 1;
+}
 function needsConfirm(e) {
-    if (!e)
+    if (!e || isSep(e))
         return false;
-    if (e.confirm === false)
-        return false;
-    if (e.confirm === true)
-        return true;
-    return e.danger === true;
+    if (isDanger(e))
+        return !skipAllowed(e);
+    return e.confirm !== false && !!e.confirm;
 }
 
 // ── THE TWO-PRESS CONFIRM, one rule for every surface that asks before it destroys ──────────

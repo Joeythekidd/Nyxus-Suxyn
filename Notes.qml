@@ -332,7 +332,7 @@ AppWindow {
             win.select(note.path);
             Qt.callLater(function () { if (note.locked) win.unlockCurrent(); else win.lockCurrent(); }); } });
         rows.push({ separator: true });
-        rows.push({ label: qsTr("Move to Trash"), icon: "trash", hint: "Del", danger: true, confirm: false, action: function () {
+        rows.push({ label: qsTr("Move to Trash"), icon: "trash", hint: "Del", danger: true, confirm: false, why: "recoverable", action: function () {
             win.select(note.path);
             Qt.callLater(win.trashCurrent); } });
         return rows;
