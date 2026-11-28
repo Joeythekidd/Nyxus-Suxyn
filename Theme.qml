@@ -2813,6 +2813,39 @@ Singleton {
     readonly property int  hStart:     672  // Start card height
     readonly property int  lhBody:     20   // body line height (the caret uses this)
 
+    // ── THE START CARD'S OWN MEASURES ────────────────────────────────────
+    // The approved Start render (.preview-home/shots/StartCanon*.png) was
+    // drawn with the grammar's ORIGINAL numbers: a 560 column and the s4
+    // row ladder 36/44/56/72. Measured off the render: the card is exactly
+    // 608 x 672 (560 + 2 x s8). `wColumn` was later raised to 680 for the
+    // Settings window and `rowCompact..rowHero` are aliased to the live
+    // settings rows (40/64/76/96), so using THOSE here would build a card
+    // 120 px wider than the one that was approved. These carry the render's
+    // values without moving anything Settings reads.
+    readonly property int wStart:        560  // Start content column (card = wStart + 2*s8 = 608)
+    readonly property int gramRowCompact: 36  // grammar s4: dense lists, search results
+    readonly property int gramRowBase:    44  // grammar s4: the default list row
+    readonly property int gramRowRoomy:   56  // grammar s4: a row with a subtitle; the hero search field
+    readonly property int gramRowHero:    72  // grammar s4: the one row a surface leads with
+
+    // The script hero and the line-height ladder (grammar s6b). Every line
+    // height sits on the 4 px grid.
+    readonly property real heroScriptMul: 1.6
+    readonly property int  tHero: Math.round(tDisplay * scriptScale * heroScriptMul)   // 64: the Start greeting only
+    readonly property int  opticalScript: s2   // Caveat's capital overshoot: an optical nudge, never layout
+    readonly property int  lhHero:    56
+    readonly property int  lhDisplay: 40
+    readonly property int  lhTitle:   28
+    readonly property int  lhHead:    24
+    readonly property int  lhLabel:   16
+
+    // The app plate (grammar s6c / 9c2). Derived from the ICE ramp in BOTH
+    // looks: the NYXUS-Dark app icons are fixed teal, and a plate derived
+    // per-look turned brown beside them in magma.
+    readonly property color plateTop:  Qt.darker(Qt.color(iceLayer[4]), 2.2)
+    readonly property color plateMid:  Qt.darker(Qt.color(iceLayer[1]), 3.4)
+    readonly property color plateFoot: Qt.darker(Qt.color(iceLayer[1]), 14)
+
     // The floor (grammar s1c). ONE rule, two cases - not two materials.
     // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating
     // surfaces sit over app windows and need a floor or the window reads

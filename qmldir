@@ -281,6 +281,13 @@ SetPageStation       1.0 SetPageStation.qml
 # TRK-3310 — the one Settings material: an OPAQUE Theme.elevated floor under
 # Start's panelMid paint + swellGround ramp. Not a window; a plain Item.
 SetSlab              1.0 SetSlab.qml
+# Redesign build phase 2026-11-28 — the canonical floating slab (SetSlab + the
+# widget material + a 0.90 floor switch) and the approved Start card built on it.
+# SmoothRect: a rounded rectangle whose edge is analytic (one device pixel of AA).
+SmoothRect           1.0 SmoothRect.qml
+SmoothBorder         1.0 SmoothBorder.qml
+StartSlab            1.0 StartSlab.qml
+StartCard            1.0 StartCard.qml
 # TRK-3313 — the Settings utility hub: a DRAWER inside the Settings window
 # (profile, look stones, pinned/active apps, security posture, drives).
 # NOT a layer surface — see TRK-3260.

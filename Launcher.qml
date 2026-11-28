@@ -447,9 +447,15 @@ PanelWindow {
     // r2: the six pins were written into this file. They are a setting now
     // (start_pins: the command of each pin, in order); the same six are the default.
     readonly property int pinCap: 12
+    // Twelve, in the approved order (StartCanon.png: 2 rows of 6). The render's
+    // twelfth is Steam, which is not installed on every machine, and a pin that
+    // resolves to nothing would leave a hole in the grid; Clock (an app and an
+    // icon every install has) takes that slot.
+    // This is only the DEFAULT: `start_pins` in settings.json, once the owner pins
+    // or unpins anything, wins.
     readonly property var pinDefault: [
-        "@files", "chromium", "thunderbird", "@settings", "ghostty",
-        "@store"
+        "@files", "chromium", "thunderbird", "@settings", "ghostty", "@store",
+        "@notes", "@calendar", "@weather", "nyxus-media", "@calculator", "@clockapp"
     ]
     readonly property var pinnedExecs: {
         var v = SettingsStore.doc ? SettingsStore.doc.start_pins : undefined;
@@ -481,6 +487,34 @@ PanelWindow {
         if (i < 0 || j < 0 || j >= a.length) return;
         var t = a[i]; a[i] = a[j]; a[j] = t;
         SettingsStore.setValue("start_pins", a);
+    }
+    // Drag re-order (INTERACTION_GAPS 12): the dragged pin takes the slot it was dropped on.
+    // `to` is an index into pinnedApps (what is on screen); start_pins can also hold a
+    // command that resolves to nothing on this machine, so the move is done by command.
+    function startPinMoveTo(app, to) {
+        if (!app || to < 0 || to >= root.pinnedApps.length) return;
+        var dest = root.pinnedApps[to];
+        var a = Array.prototype.slice.call(root.pinnedExecs, 0);
+        var i = a.indexOf(app.exec);
+        if (i < 0 && app.pinExec) i = a.indexOf(app.pinExec);
+        var j = a.indexOf(dest.exec);
+        if (j < 0 && dest.pinExec) j = a.indexOf(dest.pinExec);
+        if (i < 0 || j < 0 || i === j) return;
+        var t = a.splice(i, 1)[0];
+        a.splice(j, 0, t);
+        SettingsStore.setValue("start_pins", a);
+    }
+    // An app dragged out of the Start card and let go: over the bar it is pinned there,
+    // anywhere else it becomes a desktop shortcut. The same two actions as the right-click menu.
+    function dragOut(app, zone) {
+        if (!app) return;
+        var pexec = app.pinExec || app.exec;
+        if (zone === "bar") {
+            if (!Tasks.isPinnedExec(pexec))
+                Tasks.pinApp(pexec, app.name, app.icon);
+        } else if (zone === "desktop") {
+            Bus.addToDesktop(app.name, pexec, app.icon);
+        }
     }
     readonly property var pinnedApps: {
         var out = [];
@@ -1015,9 +1049,9 @@ PanelWindow {
         var arr = root.rosterApps;
         for (var i = 0; i < arr.length; i++) {
             if (root.alphaLetter(arr[i]) !== letter) continue;
-            var it = alphaRep.itemAt(i);
+            var it = dStart.alphaRep.itemAt(i);
             if (it)
-                dAlphaScroll.contentY = Math.max(0, Math.min(it.y, dAlphaScroll.contentHeight - dAlphaScroll.height));
+                dStart.dAlphaScroll.contentY = Math.max(0, Math.min(it.y, dStart.dAlphaScroll.contentHeight - dStart.dAlphaScroll.height));
             return;
         }
     }
@@ -1028,7 +1062,9 @@ PanelWindow {
     // search results; Enter launches the highlighted one (and with no
     // highlight, the first match as before); Tab hops between sections;
     // Escape clears the search first and closes second.
-    property string kbSec: ""        // "pins" | "apps" | "list" | ""
+    // Daily adds the rest of its card to the same cursor: "more" (the All apps link),
+    // "recent", "places", "foot" (account, Settings, Lock, Power) and "back".
+    property string kbSec: ""        // "pins" | "apps" | "list" | ""  (+ Daily's, above)
     property int kbIdx: -1
     function kbIs(sec, i) {
         return Bus.launcherOpen && root.kbSec === sec && root.kbIdx === i;
@@ -1037,14 +1073,24 @@ PanelWindow {
         root.kbSec = "";
         root.kbIdx = -1;
     }
-    function kbCols(sec) { return sec === "pins" ? 6 : (sec === "apps" ? (root.alphaMode ? 2 : 4) : 1); }
+    function kbCols(sec) {
+        if (root.daily)
+            return dStart.kbCols(sec);
+        return sec === "pins" ? 6 : (sec === "apps" ? (root.alphaMode ? 2 : 4) : 1);
+    }
     function kbCount(sec) {
+        if (root.daily) {
+            var c = dStart.kbCount(sec);
+            if (c >= 0)
+                return c;
+        }
         return sec === "pins" ? root.pinnedApps.length
              : (sec === "apps" || sec === "list") ? root.rosterApps.length : 0;
     }
     // Sections that exist right now and are not empty, in screen order.
     function kbSections() {
-        var all = root.searching ? ["list"]
+        var all = root.daily ? dStart.kbSectionList()
+                : root.searching ? ["list"]
                 : (root.activeCat === "all" ? ["pins", "apps"] : ["apps"]);
         var out = [];
         for (var i = 0; i < all.length; i++)
@@ -1055,19 +1101,19 @@ PanelWindow {
     function kbApp() {
         if (root.kbIdx < 0)
             return null;
+        if (root.kbSec !== "pins" && root.kbSec !== "apps" && root.kbSec !== "list")
+            return null;   // a folder, a recent file, a footer button: not an app
         var arr = root.kbSec === "pins" ? root.pinnedApps : root.rosterApps;
         return (root.kbIdx < arr.length) ? arr[root.kbIdx] : null;
     }
     function kbItem() {
-        var rep = root.kbSec === "pins" ? pinRep
-                : (root.kbSec === "apps" ? (root.alphaMode ? alphaRep : appRep) : listRep);
-        return rep.itemAt(root.kbIdx);
+        return dStart.kbItemFor(root.kbSec, root.kbIdx);
     }
     function kbReveal() {
         if (root.kbSec === "pins" || root.kbIdx < 0)
             return;
         var it = root.kbItem();
-        var fl = root.kbSec === "apps" ? (root.alphaMode ? dAlphaScroll : dGridScroll) : dListScroll;
+        var fl = dStart.kbFlickFor(root.kbSec);   // null where nothing scrolls
         if (!it || !fl)
             return;
         if (it.y < fl.contentY)
@@ -1087,6 +1133,26 @@ PanelWindow {
         if (root.kbSec === "" || root.kbIdx < 0) {
             if (dy > 0)
                 root.kbGo(secs[0], 0);
+            return;
+        }
+        // Daily, first view: the card is not one grid, so the arrows follow where
+        // things ARE (pinned over two lists side by side over the footer).
+        if (root.daily && dStart.view === "start") {
+            root.kbMoveStart(dx, dy);
+            return;
+        }
+        // Daily, All apps: the "‹ Start" link sits above the list.
+        if (root.daily && root.kbSec === "back") {
+            if (dy > 0 && root.kbCount("apps") > 0) root.kbGo("apps", 0);
+            else if (dy < 0) root.kbReset();
+            return;
+        }
+        // Daily: A to Z is ONE column of rows (the approved All apps), so the
+        // arrows are simply up and down.
+        if (root.daily && root.alphaMode && root.kbSec === "apps") {
+            var dn = root.kbCount("apps"), di = root.kbIdx;
+            if (dy > 0) { if (di + 1 < dn) root.kbGo("apps", di + 1); }
+            else if (dy < 0) { if (di > 0) root.kbGo("apps", di - 1); else root.kbReset(); }
             return;
         }
         // r2: the A to Z list reads down its columns, so Up/Down step by one and
@@ -1136,6 +1202,72 @@ PanelWindow {
             }
         }
     }
+    // The arrows on Daily's first view. Pinned is a 6-wide grid; under it RECENT
+    // (one column) and QUICK FOLDERS (two columns) sit side by side; the footer
+    // (account, Settings, Lock, Power) is one row. Left/Right cross between the
+    // two lists, Down from the last pinned row lands in whichever list is below
+    // that tile, and Up from the top goes back to the search box.
+    function kbMoveStart(dx, dy) {
+        var s = root.kbSec, i = root.kbIdx;
+        var np = root.kbCount("pins"), nr = root.kbCount("recent");
+        var nf = root.kbCount("places"), nfoot = root.kbCount("foot");
+        var lastPinRow = np > 0 ? Math.floor((np - 1) / 6) * 6 : 0;
+        function below(col) {
+            if (col < 3 && nr > 0) root.kbGo("recent", 0);
+            else if (nf > 0) root.kbGo("places", Math.min(col >= 5 ? 1 : 0, nf - 1));
+            else if (nr > 0) root.kbGo("recent", 0);
+            else root.kbGo("foot", 0);
+        }
+        if (s === "more") {
+            if (dy > 0 || dx < 0) { if (np > 0) root.kbGo("pins", Math.min(5, np - 1)); else below(5); }
+            else if (dy < 0) root.kbReset();
+        } else if (s === "pins") {
+            if (dx !== 0) root.kbGo("pins", Math.max(0, Math.min(np - 1, i + dx)));
+            else if (dy > 0) { if (i + 6 < np) root.kbGo("pins", i + 6); else below(i % 6); }
+            else if (i - 6 >= 0) root.kbGo("pins", i - 6);
+            else root.kbReset();
+        } else if (s === "recent") {
+            if (dx > 0) { if (nf > 0) root.kbGo("places", Math.min(i * 2, nf - 1)); }
+            else if (dx < 0) { /* the left edge */ }
+            else if (dy > 0) { if (i + 1 < nr) root.kbGo("recent", i + 1); else root.kbGo("foot", 0); }
+            else if (i > 0) root.kbGo("recent", i - 1);
+            else if (np > 0) root.kbGo("pins", Math.min(lastPinRow, np - 1));
+            else root.kbReset();
+        } else if (s === "places") {
+            if (dx > 0) { if (i % 2 === 0 && i + 1 < nf) root.kbGo("places", i + 1); }
+            else if (dx < 0) {
+                if (i % 2 === 1) root.kbGo("places", i - 1);
+                else if (nr > 0) root.kbGo("recent", Math.min(Math.floor(i / 2), nr - 1));
+            }
+            else if (dy > 0) { if (i + 2 < nf) root.kbGo("places", i + 2); else root.kbGo("foot", Math.min(1 + (i % 2), nfoot - 1)); }
+            else if (i - 2 >= 0) root.kbGo("places", i - 2);
+            else if (np > 0) root.kbGo("pins", Math.min(lastPinRow + 3 + (i % 2), np - 1));
+            else root.kbReset();
+        } else if (s === "foot") {
+            if (dx !== 0) root.kbGo("foot", Math.max(0, Math.min(nfoot - 1, i + dx)));
+            else if (dy < 0) {
+                if (i === 0 && nr > 0) root.kbGo("recent", nr - 1);
+                else if (nf > 0) root.kbGo("places", nf - 1);
+                else if (nr > 0) root.kbGo("recent", nr - 1);
+                else if (np > 0) root.kbGo("pins", np - 1);
+                else root.kbReset();
+            }
+        }
+    }
+    // Page Up / Page Down: a screenful of the current list. Home / End are in kbKey.
+    function kbPage(dir) {
+        var secs = root.kbSections();
+        if (secs.length === 0)
+            return;
+        if (root.kbSec === "" || root.kbIdx < 0) {
+            if (dir > 0)
+                root.kbGo(secs[0], 0);
+            return;
+        }
+        var n = root.kbCount(root.kbSec);
+        var step = root.daily ? dStart.kbPage(root.kbSec) : 8;
+        root.kbGo(root.kbSec, Math.max(0, Math.min(n - 1, root.kbIdx + dir * step)));
+    }
     function kbTab(dir) {
         var secs = root.kbSections();
         if (secs.length === 0)
@@ -1146,11 +1278,16 @@ PanelWindow {
         root.kbGo(secs[ni], 0);
     }
     function kbActivate() {
+        // a folder, a recent file, a footer button, a link: the card opens those itself
+        if (root.daily && dStart.kbActivate(root.kbSec, root.kbIdx))
+            return;
         var a = root.kbApp();
         if (a)
             root.launch(a.exec);
     }
     function kbContext() {
+        if (root.daily && root.kbApp() === null && dStart.kbContext(root.kbSec, root.kbIdx))
+            return;
         var a = root.kbApp();
         var it = root.kbItem();
         if (!a || !it)
@@ -1159,15 +1296,20 @@ PanelWindow {
     }
     // Escape: clear the search first, close second.
     function escapeStep() {
-        if (root.query !== "" || dSearch.text !== "" || search.text !== "") {
+        if (root.query !== "" || dStart.dSearch.text !== "" || search.text !== "") {
             root.query = "";
-            dSearch.text = "";
+            dStart.dSearch.text = "";
             search.text = "";
             root.kbReset();
             return;
         }
         if (root.kbIdx >= 0) {
             root.kbReset();
+            return;
+        }
+        // Daily: from All apps, Escape steps back to the first view before it closes.
+        if (root.daily && root.activeCat !== "all") {
+            root.activeCat = "all";
             return;
         }
         Bus.launcherOpen = false;
@@ -1188,6 +1330,17 @@ PanelWindow {
             return true;
         }
         if (has && k === Qt.Key_Menu) { root.kbContext(); return true; }
+        // INTERACTION_GAPS 12: Home / End / Page Up / Page Down in the lists. Home and
+        // End stay with the text field until the cursor has left the search box.
+        if (has && k === Qt.Key_Home) { root.kbGo(root.kbSec, 0); return true; }
+        if (has && k === Qt.Key_End)  { root.kbGo(root.kbSec, Math.max(0, root.kbCount(root.kbSec) - 1)); return true; }
+        if (k === Qt.Key_PageDown) { root.kbPage(1);  return true; }
+        if (k === Qt.Key_PageUp)   { root.kbPage(-1); return true; }
+        // Daily: Backspace in an empty box, on All apps, steps back to the first view.
+        if (k === Qt.Key_Backspace && root.daily && !has && root.query === "" && root.activeCat !== "all") {
+            root.activeCat = "all";
+            return true;
+        }
         return false;
     }
     // Whatever changes the lists puts the cursor back in the box.
@@ -1671,12 +1824,24 @@ PanelWindow {
     // that are on disk right now, so a machine without ~/Music does not get
     // a Music row that opens nothing.
     property var places: []
+    property var startPlaces: []
+    // The machine's name, for the account line in Daily's footer.
+    property string hostName: ""
+    Process {
+        id: hostProc
+        running: true
+        command: ["sh", "-c", "hostname 2>/dev/null || cat /etc/hostname"]
+        stdout: StdioCollector {
+            onStreamFinished: root.hostName = this.text.trim()
+        }
+    }
     Process {
         id: placesProc
         command: ["python3", "-c",
             "import os\n"
-            + "want=[('Home',''),('Documents','Documents'),('Downloads','Downloads'),\n"
-            + "      ('Pictures','Pictures'),('Music','Music'),('Videos','Videos')]\n"
+            + "want=[('Home',''),('Downloads','Downloads'),('Documents','Documents'),\n"
+            + "      ('Pictures','Pictures'),('Projects','Projects'),('Desktop','Desktop'),\n"
+            + "      ('Music','Music'),('Videos','Videos')]\n"
             + "h=os.path.expanduser('~')\n"
             + "for label,sub in want:\n"
             + "    p=os.path.join(h,sub) if sub else h\n"
@@ -1691,7 +1856,17 @@ PanelWindow {
                     if (p.length < 2) continue;
                     out.push({ name: p[0], path: p[1] });
                 }
-                root.places = out;
+                // Daily's QUICK FOLDERS: the approved order (Home, Downloads,
+                // Documents, Pictures, Projects, Desktop), then Music and Videos
+                // as stand-ins on a machine that lacks one of those.
+                root.startPlaces = out;
+                // Classic keeps the list it always had, in the order it had it.
+                var legacy = ["Home", "Documents", "Downloads", "Pictures", "Music", "Videos"], old = [];
+                for (var li = 0; li < legacy.length; li++)
+                    for (var oi = 0; oi < out.length; oi++)
+                        if (out[oi].name === legacy[li])
+                            old.push(out[oi]);
+                root.places = old;
             }
         }
     }
@@ -1780,7 +1955,7 @@ PanelWindow {
                 // a live session rather than by reading the handler.
                 root.query = "";
                 search.text = "";
-                dSearch.text = "";
+                dStart.dSearch.text = "";
                 root.kbReset();
                 root.activeCat = "all";
                 recentsProc.running = true;
@@ -1808,12 +1983,66 @@ PanelWindow {
             if (!Bus.launcherOpen)
                 return;
             if (root.daily)
-                dSearch.forceActiveFocus();
+                dStart.dSearch.forceActiveFocus();
             else
                 search.forceActiveFocus();
         }
     }
 
+    // ── `qs ipc call start …` · the Start card's scripting door ───────────
+    // Build phase 2026-11-28. Phase 0 could not photograph or drive Start past
+    // its first view: there was no door, and a pointer or injected keys are not
+    // allowed on this desktop. These call the SAME functions the keyboard and the
+    // card call (kbKey, acceptSearch, the search box's own text), so a script can
+    // walk every view and state and capture it. Nothing here can do what a key
+    // press could not.
+    function startState() {
+        var a = root.kbApp();
+        return JSON.stringify({
+            open: Bus.launcherOpen, style: root.daily ? "daily" : "classic",
+            view: root.daily ? dStart.view : "", query: root.query, cat: root.activeCat,
+            sec: root.kbSec, idx: root.kbIdx, item: a ? a.name : "",
+            pins: root.pinnedApps.length, recent: root.recentFiles.length,
+            places: root.startPlaces.length, rows: root.rosterApps.length,
+            sections: root.kbSections()
+        });
+    }
+    IpcHandler {
+        target: "start"
+        function state(): string { return root.startState(); }
+        function view(name: string): string {
+            Bus.launcherOpen = true;
+            root.query = "";
+            if (root.daily) dStart.dSearch.text = ""; else search.text = "";
+            root.activeCat = (name === "all") ? "allapps" : "all";
+            root.kbReset();
+            return root.startState();
+        }
+        function search(text: string): string {
+            Bus.launcherOpen = true;
+            if (root.daily) dStart.dSearch.text = text; else search.text = text;
+            return root.startState();
+        }
+        function key(name: string): string {
+            var map = { "Down": Qt.Key_Down, "Up": Qt.Key_Up, "Left": Qt.Key_Left, "Right": Qt.Key_Right,
+                        "Tab": Qt.Key_Tab, "Backtab": Qt.Key_Backtab, "Enter": Qt.Key_Return,
+                        "Escape": Qt.Key_Escape, "Menu": Qt.Key_Menu, "Home": Qt.Key_Home, "End": Qt.Key_End,
+                        "PageDown": Qt.Key_PageDown, "PageUp": Qt.Key_PageUp, "Backspace": Qt.Key_Backspace };
+            if (map[name] === undefined) return "unknown key: " + name;
+            if (!Bus.launcherOpen) return "closed";
+            // Enter with the cursor still in the box is the text field's own `accepted`
+            if (name === "Enter" && (root.kbSec === "" || root.kbIdx < 0)) root.acceptSearch();
+            else root.kbKey({ key: map[name] });
+            return root.startState();
+        }
+        function movePin(from: int, to: int): string {
+            if (from >= 0 && from < root.pinnedApps.length) root.startPinMoveTo(root.pinnedApps[from], to);
+            var names = [];
+            for (var i = 0; i < root.pinnedApps.length; i++) names.push(root.pinnedApps[i].name);
+            return names.join(", ");
+        }
+        function hide(): string { Bus.launcherOpen = false; return root.startState(); }
+    }
     SystemClock {
         id: clock
         precision: SystemClock.Minutes
@@ -1875,9 +2104,9 @@ PanelWindow {
     // never seen on the Favourites view, and the side column lost most of QUICK. 664 holds
     // two full rows of apps, the recent row and all four quick tiles. Still far inside the
     // screen (the MSI's 1080 leaves 968).
-    readonly property int swellHeight: Math.min(root.daily ? 664 : 760, availH)
+    readonly property int swellHeight: Math.min(root.daily ? Theme.hStart : 760, availH)
     readonly property int swellWidth: Math.min(
-        root.daily ? 1040 : 760, availW)
+        root.daily ? Theme.wStart + 2 * Theme.s8 : 760, availW)
     readonly property int layerW: swellWidth + Theme.bloomPad
     readonly property int layerH: swellHeight + Theme.bloomPad
 
@@ -1953,7 +2182,8 @@ PanelWindow {
         // away. Item-level visibility inside a live window is ordinary QML —
         // no scene-graph teardown, no posted-event race. The linger keeps it
         // visible through the sink animation so the fade completes on screen.
-        visible: root.contentShown
+        // Build phase 2026-11-28: this card is CLASSIC only now; Daily is `dcard`, below.
+        visible: root.contentShown && !root.daily
         anchors { left: parent.left; bottom: parent.bottom }
         anchors.bottomMargin: Theme.bloomPad
         width: root.swellWidth
@@ -2085,7 +2315,7 @@ PanelWindow {
             // in a never-unmapped window (WIP-252) is the segfault this
             // Loader exists to prevent. contentShown holds through the
             // sink linger, then drops; the window itself stays mapped.
-            active: Prefs.swirlEnabled && root.contentShown
+            active: Prefs.swirlEnabled && root.contentShown && !root.daily
             sourceComponent: Swirl {
                 id: cardPaint
                 intensity: Prefs.swirlIntensity
@@ -2338,1346 +2568,6 @@ PanelWindow {
             radiusBL: Theme.r3
         }
 
-        // ══ DAILY · Start is how you begin (TRK-957) ═════════════════════
-        // Owner 2026-08-20: a launcher, not a cockpit. Left rail (face,
-        // categories, lock, power), search first, six large pinned tiles
-        // (icon on top, name only), unpinned as an icon grid. Search
-        // results stay a list so PAGE/FILE captions still work. Recents
-        // strip only when recentFiles.length > 0 — never Places. Classic
-        // Atrium keeps the opt-in cockpit. Radii untouched (WIP-348).
-        RowLayout {
-            visible: root.daily
-            anchors.fill: parent
-            clip: true
-            // TRK-1800: one frame on all four sides. The right gutter was s8
-            // (24) against s6 (16) everywhere else, so the deck sat off-centre
-            // in its own card. TRK-2910 keeps that symmetry and states the
-            // frame ONCE for the whole shell: s6 (16) vertical, s7 (20)
-            // horizontal — the `.hub{padding:16px 20px}` the settings mockup
-            // already gives Settings.qml and SetPage.qml's heading. Daily
-            // pays 8 px of deck width for it; Classic, below, gets 24 back.
-            anchors.topMargin: Theme.s6
-            // r3 (22) not s6 (16): the power chip sat in the bottom-left
-            // fillet and the card's rounded clip knifed it.
-            anchors.bottomMargin: Theme.r3
-            anchors.leftMargin: Theme.s7
-            anchors.rightMargin: Theme.s7
-            spacing: Theme.s6
-
-            // ── the rail: who you are, what you're looking at, and out ───
-            ColumnLayout {
-                Layout.fillHeight: true
-                // TRK-1808: the column is exactly as wide as its tiles. A 54
-                // column around 46 px children left 4 px of slack down each
-                // side, so nothing in the rail ever lined up with anything.
-                Layout.preferredWidth: 56
-                Layout.bottomMargin: Theme.s3
-                spacing: Theme.s3
-
-                // The account photo → Settings ▸ Account, same contract as
-                // Classic's identity tile (and the same ~/.face file).
-                Item {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: 56
-                    Layout.preferredHeight: 56
-
-                    CrystalGem {
-                        anchors.fill: parent
-                        visible: dFace.status !== Image.Ready
-                        hot: dAvatarHover.hovered
-                        on: false
-                        lookX: dAvatarHover.hovered ? 0.15 : 0
-                        lookY: dAvatarHover.hovered ? -0.10 : 0
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        visible: dFace.status === Image.Ready
-                        radius: width / 2
-                        color: "transparent"
-                    }
-                    Image {
-                        id: dFace
-                        anchors.fill: parent
-                        // WIP-640(d): only when it is really there — see
-                        // Sys.qml § the account picture.
-                        source: Sys.hasFace ? ("file://" + Sys.facePath) : ""
-                        sourceSize.width: 92; sourceSize.height: 92
-                        fillMode: Image.PreserveAspectCrop
-                        cache: false
-                        visible: false
-                    }
-                    MultiEffect {
-                        anchors.fill: dFace
-                        source: dFace
-                        visible: dFace.status === Image.Ready
-                        maskEnabled: true
-                        maskSource: dFaceMask
-                    }
-                    Item {
-                        id: dFaceMask
-                        anchors.fill: parent
-                        layer.enabled: true
-                        visible: false
-                        Rectangle { anchors.fill: parent; radius: width / 2; color: "black" }
-                    }
-                    HoverHandler { id: dAvatarHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler {
-                        onTapped: root.openQmlSettings("account")
-                    }
-                }
-
-                Item { Layout.preferredHeight: Theme.s4 }
-
-                Repeater {
-                    model: root.categories
-                    delegate: CrystalChip {
-                        required property var modelData
-                        Layout.alignment: Qt.AlignHCenter
-                        // 44, not 52: ALL APPS made it six chips, and six at 52
-                        // pushed Power off the foot of the rail. 6 x 44 takes
-                        // the same height the old 5 x 52 did.
-                        Layout.preferredWidth: 44
-                        Layout.preferredHeight: 44
-                        Layout.minimumHeight: 44
-                        Layout.fillWidth: false
-                        Layout.fillHeight: false
-                        gemPx: 44
-                        glyph: modelData.glyph
-                        label: modelData.label
-                        floatName: true
-                        on: root.activeCat === modelData.key && !root.searching
-                        onTapped: {
-                            root.activeCat = modelData.key;
-                            root.query = "";
-                            dSearch.text = "";
-                        }
-                    }
-                }
-
-                Item { Layout.fillHeight: true }
-
-                // Lock and power at the foot of the rail — the same two
-                // reach-for-by-mouse acts Classic's masthead carries.
-                Repeater {
-                    model: [
-                        { glyph: "\uf023", act: "lock"  },
-                        { glyph: "\uf011", act: "power" }
-                    ]
-                    delegate: CrystalChip {
-                        required property var modelData
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: 52
-                        Layout.preferredHeight: 52
-                        Layout.minimumHeight: 52
-                        Layout.fillWidth: false
-                        Layout.fillHeight: false
-                        gemPx: 52
-                        glyph: modelData.glyph
-                        label: modelData.act === "power" ? qsTr("Power") : qsTr("Lock")
-                        floatName: true
-                        danger: modelData.act === "power"
-                        onTapped: {
-                            if (modelData.act === "power") Bus.togglePower();
-                            else Quickshell.execDetached(["loginctl", "lock-session"]);
-                        }
-                    }
-                }
-            }
-
-            // ── the rail divider, TAPERED (WIP-340) ─────────────────────────
-            // Owner, 2026-08-11, after the card corners went round: the menu
-            // still read as "square and rounded both". The card was not the
-            // problem by then — this was.
-            //
-            // It was a bare 1px Rectangle with `fillHeight: true` and no
-            // radius, so it ran the FULL height of the content and stopped dead
-            // at both ends, square, a few pixels from corners that had just
-            // been rounded to r3. Every other rule in this build is the `Rail`
-            // component, which tapers and fades at its ends precisely so a
-            // hairline never terminates in a hard edge — this one line had
-            // never been converted, and next to a round corner it is the thing
-            // the eye catches.
-            //
-            // Same treatment, vertically: fade to nothing at both ends so it
-            // resolves into the glass instead of butting into the corner, and
-            // hold it off the card's radius so it cannot reach the curve at
-            // all. `Rail` itself is horizontal-only, so this is its gradient
-            // rather than a rewrite of a shared component other surfaces rely
-            // on.
-            Rectangle {
-                Layout.fillHeight: true
-                Layout.preferredWidth: 1
-                Layout.topMargin: Theme.r3
-                Layout.bottomMargin: Theme.r3
-                radius: width / 2
-                gradient: Gradient {
-                    GradientStop { position: 0.00; color: "transparent" }
-                    GradientStop { position: 0.18; color: root.iceHairline }
-                    GradientStop { position: 0.82; color: root.iceHairline }
-                    GradientStop { position: 1.00; color: "transparent" }
-                }
-            }
-
-            // ── the deck ─────────────────────────────────────────────────
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                spacing: Theme.s5
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.rightMargin: Theme.s6
-                    spacing: 0
-                    Text {
-                        renderType: Theme.textCrisp
-                        Layout.fillWidth: true
-                        text: root.helloLine
-                        color: Theme.text
-                        font.family: Theme.fScript
-                        font.pixelSize: Math.round(Theme.tDisplay * Theme.scriptScale)
-                        font.letterSpacing: Theme.trackScript
-                        elide: Text.ElideRight
-                        clip: true
-                    }
-                    Text {
-                        renderType: Theme.textCrisp
-                        Layout.fillWidth: true
-                        text: Qt.formatDate(clock.date, "dddd · d MMMM")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        elide: Text.ElideRight
-                        clip: true
-                    }
-                }
-
-                // ── search first — WidgetChip glass, not a flat ice plate ──
-                GlassChip {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 44
-                    focusLevel: dSearch.activeFocus ? 1.0 : 0.18
-                    edging: 0.70
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.s5
-                        anchors.rightMargin: Theme.s5
-                        spacing: Theme.s4
-
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: "\uf002"
-                            font.family: Theme.fIcon
-                            font.pixelSize: Theme.tCaption
-                            Layout.alignment: Qt.AlignVCenter
-                            color: dSearch.activeFocus ? root.iceInteractive : Theme.textDim
-                        }
-                        TextInput {
-                            renderType: Theme.textCrisp
-                            id: dSearch
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignVCenter
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tLabel
-                            verticalAlignment: TextInput.AlignVCenter
-                            selectByMouse: true
-                            selectionColor: Theme.soften(root.iceInteractive, 0.45)
-                            clip: true
-                            onTextChanged: root.query = text
-                            onAccepted: root.acceptSearch()
-                            Keys.onPressed: function (event) {
-                                if (root.kbKey(event))
-                                    event.accepted = true;
-                            }
-                            focus: root.daily
-                            cursorDelegate: Rectangle {
-                                width: 2
-                                color: root.iceInteractive
-                                SequentialAnimation on opacity {
-                                    running: dSearch.activeFocus
-                                    loops: Animation.Infinite
-                                    NumberAnimation { to: 0; duration: Theme.durBase }
-                                    NumberAnimation { to: 1; duration: Theme.durBase }
-                                }
-                            }
-                            Text {
-                                renderType: Theme.textCrisp
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: qsTr("Search applications, files and settings…")
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tLabel
-                                // Stay until they type. Hiding on focus left
-                                // an empty ice box with no caret (the
-                                // "doesn't look focused" still).
-                                visible: dSearch.text.length === 0
-                            }
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            Layout.topMargin: 2   // r2 polish: onto the typed text's baseline
-                            text: root.searchCountLabel
-                            color: Theme.textDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
-                            font.letterSpacing: Theme.trackMicro
-                        }
-                    }
-                }
-
-                // Pinned tiles, unpinned icon grid, search list, recents strip.
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: Theme.s4
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.rightMargin: Theme.s6
-                            visible: !root.searching && root.activeCat === "all" && root.pinnedApps.length > 0
-                            spacing: Theme.s4
-                            Text {
-                                renderType: Theme.textCrisp
-                                text: qsTr("PINNED")
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tMicro
-                                font.weight: Font.Medium
-                                font.letterSpacing: Theme.trackMicro
-                            }
-                            Rail { Layout.fillWidth: true; tone: 0.3; strength: 0.22; waist: 0.9 }
-                            // TRK-1808: the mockup's section head is label,
-                            // then a hairline that eats the row, then the count
-                            // hard right in mono. The count was missing here
-                            // entirely, so the head trailed off into nothing.
-                            Text {
-                                renderType: Theme.textCrisp
-                                Layout.topMargin: 2   // r2 polish: onto its neighbour's baseline
-                                text: root.pinnedApps.length
-                                color: Theme.soften(Theme.textDim, 0.7)
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tMicro
-                            }
-                        }
-
-                        // ── TRK-2203 · THE PIN SHELF ─────────────────────
-                        // The pinned six were six loose cards on the panel
-                        // ground, at the same weight and the same spacing as
-                        // the app grid twelve pixels below them. The head said
-                        // PINNED; the tiles said nothing. Two rows of squares
-                        // separated only by a hairline is not a tier, and it is
-                        // a large part of why this surface reads as one
-                        // undifferentiated field of icons.
-                        //
-                        // They sit on a PLATE now — the same containing Pane
-                        // the vitals card uses (elevation 1, r2, void 0.55), so
-                        // no new material is invented. The tiles inside step
-                        // DOWN in weight because the plate is now carrying it:
-                        // a tier is a thing you can see the edge of.
-                        // TRK-3370 — a card-sized plate on the Start body
-                        // wears the widgets' stack (SetSlab), not a flat
-                        // soften(void_) fill.
-                        // One row of six. A 3×2 of 132 px prize tiles ate the
-                        // deck and left APPS a 120 px strip at the foot.
-                        GlassChip {
-                            id: pinTray
-                            Layout.fillWidth: true
-                            Layout.rightMargin: Theme.s6
-                            visible: !root.searching && root.activeCat === "all" && root.pinnedApps.length > 0
-                            implicitHeight: pinDeck.implicitHeight + Theme.s4 * 2
-                            focusLevel: 0.22
-                            edging: 0.85
-                        GridLayout {
-                            id: pinDeck
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.margins: Theme.s4
-                            columns: 6
-                            rowSpacing: Theme.s3
-                            columnSpacing: Theme.s3
-
-                            Repeater {
-                                id: pinRep
-                                model: root.pinnedApps
-                                delegate: GlassTile {
-                                    id: pinGlassTile
-                                    required property var modelData
-                                    required property int index
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 100
-                                    prize: true
-                                    iconName: modelData.icon
-                                    label: modelData.name
-                                    coreTint: root.tileCore(modelData.exec)
-                                    pip: root.tilePip(modelData.exec)
-                                    pipKind: "amber"
-                                    onActivated: root.launch(modelData.exec)
-                                    onContextRequested: function (pos) { root.openAppContext(pinGlassTile, modelData, pos); }
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        anchors.margins: -2
-                                        z: 50
-                                        radius: Theme.r2
-                                        color: Theme.soften(root.iceInteractive, 0.10)
-                                        border.width: 2
-                                        border.color: root.iceInteractive
-                                        visible: root.kbIs("pins", pinGlassTile.index)
-                                    }
-                                }
-                            }
-                        }
-                        }
-
-                        // ══ the REFLECTION · the deck stands on polished glass ══
-                        // Owner, 2026-08-09: "needs to look more like how the
-                        // bottom bar, where the icons have that mirror look
-                        // underneath them… it should look like a mirror, then
-                        // whatever moves by it you see."
-                        //
-                        // This is Bar.qml's dock-icon recipe, unchanged in
-                        // kind and moved onto the Start Menu's pinned deck:
-                        // a flipped copy of the object, masked by a gradient
-                        // that dies over Theme.reflectH, at Theme.reflectAlpha.
-                        // One source for the whole deck rather than six —
-                        // same picture, one texture instead of six.
-                        //
-                        // It is a LIVE ShaderEffectSource, which is the half
-                        // that answers "whatever moves by it you see": the
-                        // tiles it mirrors sit over the drifting paint, so the
-                        // reflection carries the paint's motion too. What it
-                        // honestly cannot do is mirror other WINDOWS — a
-                        // layer-shell surface cannot sample what the
-                        // compositor draws above it, and no amount of QML
-                        // changes that.
-                        Item {
-                            id: pinMirrorSlot
-                            // TRK-1808 / WIP-659(a) CLOSED BY REMOVAL. This
-                            // reflection samples the bottom 34 px of the pin
-                            // deck. That band used to be tile bottom; with the
-                            // deck at one row of 80 it is now the LABEL band,
-                            // so it mirrored the words "Files / Web Browser /
-                            // Mail ..." upside down under the row. The 08-15 VM
-                            // audit had already filed it as a "clipped phantom
-                            // third row"; the height change made it unmistakable.
-                            // The mockup has no reflection under the pins, so it
-                            // goes rather than gets re-tuned. Invisible in a
-                            // ColumnLayout also surrenders its 34 px.
-                            visible: false
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 34
-                            // ⚠ WIP-659(a) — WHY THE THREE INNER ITEMS ARE
-                            // LIFTED BY `-lift`. The 08-15 VM audit filed this
-                            // reflection as a defect: "the PINNED grid shows a
-                            // clipped phantom third row — empty tile outlines
-                            // under Settings/Terminal/Store". It is not a
-                            // phantom row and it is not clipped; it is this
-                            // mirror, which the owner asked for by name
-                            // (2026-08-09, see above). What made it READ as a
-                            // third row is that it did not touch the object it
-                            // reflects: the ColumnLayout's own `spacing`
-                            // (Theme.s4) sat between the deck and this slot,
-                            // and the mirrored slice's first 4px are the empty
-                            // band under each tile's Pane — twelve pixels of
-                            // nothing, and then a bright tile edge, which the
-                            // eye reads as the top of a NEW tile rather than
-                            // the bottom of the one above. A reflection that
-                            // is not in contact with its object is a picture
-                            // of a different object.
-                            //
-                            // Nothing is resized and nothing is clipped: the
-                            // three inner items draw `lift` px higher, into
-                            // the layout gap they were separated by, and the
-                            // sourceRect starts at the Pane's real bottom
-                            // edge. The alpha, the mask depth and the owner's
-                            // 1.9× strength are all untouched.
-                            readonly property int lift: Theme.s4
-                            // The empty band under each tile's Pane
-                            // (`anchors.bottomMargin: 6` on the delegate).
-                            readonly property int deckPad: 6
-                            // Closed menu: nothing here renders at all. The
-                            // live-gate below stops the updates; this stops
-                            // the render, and between them the scene graph
-                            // has nothing to walk in an unexposed window.
-                            // TRK-1808 removed this slot by binding `visible: false`
-                            // above; WIP-252's render gate below it then bound `visible`
-                            // a SECOND time on the same object, which QML rejects outright
-                            // ("Property value set multiple times") -> Launcher unavailable
-                            // -> the WHOLE shell failed to load. Kept the removal, dropped
-                            // the stale render gate: an invisible slot needs no render gate.
-
-                            // ⚠ THE FLIP MUST BE BAKED INTO A LAYER (WIP-333).
-                            // Owner, 2026-08-11: "the mirrored look is
-                            // backwards" — and it was not mirrored at all. The
-                            // Scale used to sit on the ShaderEffectSource
-                            // itself, and a ShaderEffectSource that is only
-                            // consumed as `source:` by MultiEffect is SAMPLED,
-                            // not drawn: its own transform never runs, so the
-                            // reflection was a straight copy of the tiles with
-                            // the subtitles still reading right-side-up.
-                            //
-                            // Bar.qml has always been correct and is why the
-                            // owner likes the bar's version: there the flip is
-                            // on an Image INSIDE a `layer.enabled` Item, so it
-                            // is baked into that layer's texture before anything
-                            // samples it. Same structure here — the wrapper is
-                            // the fix, not the Scale.
-                            //
-                            // Not `textureMirroring: NoMirroring` either, which
-                            // also flips: that property exists to correct the
-                            // FBO's y-axis and defaults to MirrorVertically, so
-                            // using it to mean "upside down" reads as a bug to
-                            // the next person and breaks if the default moves.
-                            Item {
-                                id: pinMirror
-                                anchors.fill: parent
-                                anchors.topMargin: -pinMirrorSlot.lift
-                                anchors.bottomMargin: pinMirrorSlot.lift
-                                visible: false
-                                layer.enabled: true
-                                ShaderEffectSource {
-                                    anchors.fill: parent
-                                    // NOT unconditionally live. A ShaderEffectSource
-                                    // that keeps updating inside a window the
-                                    // compositor has never exposed segfaults the
-                                    // scene graph in QQuickItem::update() -- the trap
-                                    // cardSwirl's Loader already documents, which I
-                                    // walked into by leaving these two ungated. It
-                                    // crashed the owner's shell.
-                                    live: Bus.launcherOpen   // WIP-252: stop at close START
-                                    hideSource: false
-                                    sourceItem: pinDeck
-                                    // Only the bottom slice of the deck: a
-                                    // reflection shows the near edge of the object,
-                                    // not the whole of it.
-                                    sourceRect: Qt.rect(0,
-                                        Math.max(0, pinDeck.height - 34 - pinMirrorSlot.deckPad),
-                                        pinDeck.width, 34)
-                                    transform: Scale { origin.y: 17; yScale: -1 }
-                                }
-                            }
-                            Item {
-                                id: pinMirrorMask
-                                anchors.fill: parent
-                                anchors.topMargin: -pinMirrorSlot.lift
-                                anchors.bottomMargin: pinMirrorSlot.lift
-                                visible: false
-                                layer.enabled: true
-                                Rectangle {
-                                    anchors.fill: parent
-                                    gradient: Gradient {
-                                        GradientStop { position: 0.0; color: Theme.soften(Theme.text, 1.0) }
-                                        GradientStop { position: Theme.reflectH; color: Theme.soften(Theme.text, 0.0) }
-                                        GradientStop { position: 1.0; color: Theme.soften(Theme.text, 0.0) }
-                                    }
-                                }
-                            }
-                            MultiEffect {
-                                anchors.fill: parent
-                                anchors.topMargin: -pinMirrorSlot.lift
-                                anchors.bottomMargin: pinMirrorSlot.lift
-                                source: pinMirror
-                                maskEnabled: true
-                                maskSource: pinMirrorMask
-                                // Above the dock icons' own 0.30: the owner
-                                // asked for this one to be MORE visible than
-                                // the bar's ("the mirror needs to be more
-                                // visible"), and a tile is a much larger
-                                // object than a 22 px icon, so the same alpha
-                                // reads as less on it.
-                                opacity: Theme.reflectAlpha * 1.9
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.rightMargin: Theme.s6
-                            spacing: Theme.s4
-                            Text {
-                                renderType: Theme.textCrisp
-                                text: root.searching ? qsTr("RESULTS")
-                                    : root.activeCat === "all" ? "APPS"
-                                    : root.catLabel(root.activeCat)
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tMicro
-                                font.weight: Font.Medium
-                                font.letterSpacing: Theme.trackMicro
-                            }
-                            Rail { Layout.fillWidth: true; tone: 0.3; strength: 0.22; waist: 0.9 }
-                            // TRK-1808: this count used to sit BEFORE the rail,
-                            // so it hung mid-row beside the label and the head
-                            // had no right end. It anchors the right now, in
-                            // fNum — the label already says what is being
-                            // counted, so the number carries itself.
-                            Text {
-                                renderType: Theme.textCrisp
-                                Layout.topMargin: 2   // r2 polish: onto its neighbour's baseline
-                                text: root.rosterApps.length
-                                color: Theme.soften(Theme.textDim, 0.7)
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tMicro
-                            }
-                        }
-
-                        Flickable {
-                            id: dGridScroll
-                            visible: !root.searching && !root.alphaMode
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.minimumHeight: 220
-                            contentHeight: dAppGrid.implicitHeight
-                            clip: true
-                            // MultiEffect bloom on the gems draws outside the
-                            // item; without a layer, Flickable.clip cannot
-                            // keep a scrolled row inside the Start pane.
-                            layer.enabled: true
-                            boundsBehavior: Flickable.StopAtBounds
-                            ScrollRail { flick: dGridScroll }
-
-                            Rectangle {
-                                y: dGridScroll.contentY + dGridScroll.height - height
-                                width: dGridScroll.width
-                                height: 44
-                                z: 5
-                                visible: dGridScroll.contentHeight > dGridScroll.height + 4
-                                opacity: Math.min(1, Math.max(0,
-                                    (dGridScroll.contentHeight - dGridScroll.height - dGridScroll.contentY) / 40))
-                                gradient: Gradient {
-                                    GradientStop { position: 0.0; color: Theme.shelfNone }
-                                    GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.92) }
-                                }
-                            }
-
-                            GridLayout {
-                                id: dAppGrid
-                                width: parent.width - Theme.s6
-                                columns: 4
-                                rowSpacing: Theme.s5
-                                columnSpacing: Theme.s5
-
-                                Repeater {
-                                    id: appRep
-                                    model: root.rosterApps
-                                    delegate: GlassTile {
-                                        id: appGlassTile
-                                        required property var modelData
-                                        required property int index
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 108
-                                        prize: false
-                                        iconName: modelData.icon
-                                        label: modelData.name
-                                        coreTint: root.tileCore(modelData.exec)
-                                        pip: root.tilePip(modelData.exec)
-                                        pipKind: "amber"
-                                        onActivated: root.launch(modelData.exec)
-                                        onContextRequested: function (pos) { root.openAppContext(appGlassTile, modelData, pos); }
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        anchors.margins: -2
-                                        z: 50
-                                        radius: Theme.r2
-                                        color: Theme.soften(root.iceInteractive, 0.10)
-                                        border.width: 2
-                                        border.color: root.iceInteractive
-                                        visible: root.kbIs("apps", appGlassTile.index)
-                                    }
-                                    }
-                                }
-                            }
-                        }
-
-                        // ── r2 · the answer ──────────────────────────────
-                        // "12*7.5", "15% of 80", "5 ft in cm": answered here. Enter or a
-                        // tap copies the number.
-                        GlassChip {
-                            visible: root.searching && root.answer !== null
-                            Layout.fillWidth: true
-                            Layout.rightMargin: Theme.s6
-                            Layout.preferredHeight: 56
-                            focusLevel: ansTap.pressed ? 1.0 : (ansHov.hovered ? 0.9 : 0.55)
-                            edging: 0.85
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: Theme.s6
-                                anchors.rightMargin: Theme.s6
-                                spacing: Theme.s6
-                                Text {
-                                    renderType: Theme.textCrisp
-                                    text: ""
-                                    font.family: Theme.fIcon
-                                    font.pixelSize: Theme.tHead
-                                    color: root.iceInteractive
-                                }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 0
-                                    Text {
-                                        renderType: Theme.textCrisp
-                                        Layout.fillWidth: true
-                                        text: root.answer ? root.answer.line : ""
-                                        color: Theme.textDim
-                                        font.family: Theme.fUi
-                                        font.pixelSize: Theme.tCaption
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        renderType: Theme.textCrisp
-                                        Layout.fillWidth: true
-                                        text: root.answer ? root.answer.text : ""
-                                        color: Theme.text
-                                        font.family: Theme.fUi
-                                        font.pixelSize: Theme.tTitle
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                Text {
-                                    renderType: Theme.textCrisp
-                                    text: root.answerCopied ? qsTr("COPIED") : "↵   " + qsTr("COPY")
-                                    color: root.answerCopied ? Theme.ok : root.iceInteractive
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tMicro
-                                    font.letterSpacing: Theme.trackMicro
-                                }
-                            }
-                            HoverHandler { id: ansHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { id: ansTap; onTapped: root.copyAnswer() }
-                        }
-
-                        // ── r2 · ALL APPS, A to Z ────────────────────────
-                        RowLayout {
-                            visible: root.alphaMode
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.rightMargin: Theme.s3
-                            spacing: Theme.s3
-                            Flickable {
-                                id: dAlphaScroll
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                contentHeight: dAlphaGrid.implicitHeight
-                                clip: true
-                                boundsBehavior: Flickable.StopAtBounds
-                                ScrollRail { flick: dAlphaScroll }
-                                // the same "more below" fade the tile grid has
-                                Rectangle {
-                                    y: dAlphaScroll.contentY + dAlphaScroll.height - height
-                                    width: dAlphaScroll.width
-                                    height: 44
-                                    z: 5
-                                    visible: dAlphaScroll.contentHeight > dAlphaScroll.height + 4
-                                    opacity: Math.min(1, Math.max(0,
-                                        (dAlphaScroll.contentHeight - dAlphaScroll.height - dAlphaScroll.contentY) / 40))
-                                    gradient: Gradient {
-                                        GradientStop { position: 0.0; color: Theme.shelfNone }
-                                        GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.92) }
-                                    }
-                                }
-                                GridLayout {
-                                    id: dAlphaGrid
-                                    width: parent.width - Theme.s6
-                                    flow: GridLayout.TopToBottom
-                                    rows: root.alphaRows
-                                    rowSpacing: 1
-                                    columnSpacing: Theme.s5
-                                    Repeater {
-                                        id: alphaRep
-                                        model: root.alphaMode ? root.rosterApps : []
-                                        delegate: Rectangle {
-                                            id: aRow
-                                            required property var modelData
-                                            required property int index
-                                            Layout.fillWidth: true
-                                            Layout.preferredWidth: 120
-                                            Layout.preferredHeight: 40
-                                            radius: Theme.r1
-                                            color: aRowTap.pressed ? Theme.soften(root.icePrimary, 0.22)
-                                                 : (aRowHov.hovered ? Theme.soften(root.icePrimary, 0.10) : Theme.soften(Theme.void_, 0.30))
-                                            Rectangle {
-                                                anchors.left: parent.left
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                width: 2
-                                                height: 20
-                                                radius: 1
-                                                color: root.icePrimary
-                                                visible: aRowHov.hovered || root.kbIs("apps", aRow.index)
-                                            }
-                                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                                            Rectangle {
-                                                anchors.fill: parent
-                                                z: 50
-                                                radius: Theme.r1
-                                                color: Theme.soften(root.iceInteractive, 0.10)
-                                                border.width: 2
-                                                border.color: root.iceInteractive
-                                                visible: root.kbIs("apps", aRow.index)
-                                            }
-                                            RowLayout {
-                                                anchors.fill: parent
-                                                anchors.leftMargin: Theme.s3
-                                                anchors.rightMargin: Theme.s4
-                                                spacing: Theme.s4
-                                                Text {
-                                                    renderType: Theme.textCrisp
-                                                    Layout.preferredWidth: 16
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    text: root.alphaFirst(aRow.index) ? root.alphaLetter(aRow.modelData) : ""
-                                                    color: root.iceInteractive
-                                                    font.family: Theme.fUi
-                                                    font.pixelSize: Theme.tLabel
-                                                    font.weight: Font.DemiBold
-                                                }
-                                                CrystalGem {
-                                                    Layout.preferredWidth: 28
-                                                    Layout.preferredHeight: 28
-                                                    hot: aRowHov.hovered
-                                                    iconName: aRow.modelData.icon
-                                                }
-                                                Text {
-                                                    renderType: Theme.textCrisp
-                                                    Layout.fillWidth: true
-                                                    text: aRow.modelData.name
-                                                    color: aRowHov.hovered ? Theme.text : Theme.textMuted
-                                                    font.family: Theme.fUi
-                                                    font.pixelSize: Theme.tBody
-                                                    elide: Text.ElideRight
-                                                    Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                                                }
-                                            }
-                                            HoverHandler { id: aRowHov; cursorShape: Qt.PointingHandCursor }
-                                            TapHandler {
-                                                id: aRowTap
-                                                acceptedButtons: Qt.LeftButton
-                                                onTapped: root.launch(aRow.modelData.exec)
-                                            }
-                                            TapHandler {
-                                                acceptedButtons: Qt.RightButton
-                                                onTapped: function (eventPoint) {
-                                                    root.openContextFor(aRow, aRow.modelData, eventPoint.position);
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            // the jump strip: a letter with no apps is dim and does nothing
-                            Item {
-                                id: alphaStrip
-                                Layout.preferredWidth: 16
-                                Layout.fillHeight: true
-                                readonly property int step: Math.max(10, Math.min(16, Math.floor(alphaStrip.height / 27)))
-                                Column {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width
-                                    Repeater {
-                                        model: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N",
-                                                "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "#"]
-                                        delegate: Item {
-                                            id: aLet
-                                            required property string modelData
-                                            readonly property bool has: root.alphaHas[aLet.modelData] === true
-                                            width: 16
-                                            height: alphaStrip.step
-                                            Text {
-                                                renderType: Theme.textCrisp
-                                                anchors.centerIn: parent
-                                                text: aLet.modelData
-                                                font.family: Theme.fUi
-                                                font.pixelSize: Theme.tMicro
-                                                font.weight: Font.Medium
-                                                color: !aLet.has ? Theme.soften(Theme.textDim, 0.45)
-                                                     : (aLetHov.hovered ? Theme.text : root.iceInteractive)
-                                            }
-                                            HoverHandler {
-                                                id: aLetHov
-                                                enabled: aLet.has
-                                                cursorShape: Qt.PointingHandCursor
-                                            }
-                                            // the letter under the pointer gets a small ground, so the 16 px target shows before it is pressed
-                                            Rectangle {
-                                                z: -1
-                                                anchors.fill: parent
-                                                radius: Theme.s2
-                                                color: Theme.soften(root.iceInteractive, aLetTap.pressed ? 0.30 : 0.14)
-                                                visible: aLet.has && (aLetHov.hovered || aLetTap.pressed)
-                                            }
-                                            TapHandler { id: aLetTap; enabled: aLet.has; onTapped: root.alphaJump(aLet.modelData) }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Flickable {
-                            id: dListScroll
-                            visible: root.searching
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            contentHeight: dList.implicitHeight
-                            clip: true
-                            layer.enabled: true
-                            boundsBehavior: Flickable.StopAtBounds
-
-                            // WIP-332: the rail. The fade below says "there is
-                            // more"; it cannot say HOW MUCH more or where you
-                            // are in it, which is what a scrollbar is for. Both
-                            // stay — they answer different questions.
-                            ScrollRail { flick: dListScroll }
-
-                            // Same bottom fade as Classic's grid: says "more
-                            // below" without a scrollbar, stops the last row
-                            // being knifed by the clip.
-                            Rectangle {
-                                y: dListScroll.contentY + dListScroll.height - height
-                                width: dListScroll.width
-                                height: 44
-                                z: 5
-                                visible: dListScroll.contentHeight > dListScroll.height + 4
-                                opacity: Math.min(1, Math.max(0,
-                                    (dListScroll.contentHeight - dListScroll.height - dListScroll.contentY) / 40))
-                                gradient: Gradient {
-                                    GradientStop { position: 0.0; color: Theme.shelfNone }
-                                    GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.92) }
-                                }
-                            }
-
-                            ColumnLayout {
-                                id: dList
-                                width: parent.width - Theme.s6
-                                spacing: 1
-
-                                Repeater {
-                                    id: listRep
-                                    model: root.rosterApps
-                                    delegate: ColumnLayout {
-                                        id: dRowWrap
-                                        required property var modelData
-                                        required property int index
-                                        Layout.fillWidth: true
-                                        spacing: 0
-                                        // r2 · the group's name, above its first row
-                                        Item {
-                                            visible: dRowWrap.modelData.head === true
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: dRowWrap.index === 0 ? 18 : 28
-                                            Text {
-                                                renderType: Theme.textCrisp
-                                                anchors.left: parent.left
-                                                anchors.leftMargin: Theme.s3
-                                                anchors.bottom: parent.bottom
-                                                anchors.bottomMargin: Theme.s3
-                                                text: root.groupLabel(dRowWrap.modelData.group)
-                                                color: Theme.textDim
-                                                font.family: Theme.fUi
-                                                font.pixelSize: Theme.tMicro
-                                                font.weight: Font.Medium
-                                                font.letterSpacing: Theme.trackMicro
-                                            }
-                                        }
-                                    Rectangle {
-                                        id: dRow
-                                        property var modelData: dRowWrap.modelData
-                                        property int index: dRowWrap.index
-                                        Rectangle {
-                                            anchors.fill: parent
-                                            z: 50
-                                            radius: Theme.r1
-                                            color: Theme.soften(root.iceInteractive, 0.10)
-                                            border.width: 2
-                                            border.color: root.iceInteractive
-                                            visible: root.kbIs("list", dRow.index)
-                                        }
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 40
-                                        radius: Theme.r1
-                                        // At rest this was "transparent", which
-                                        // was correct while the paint was a dim
-                                        // 96 px strip at the far end of the page
-                                        // and this column sat on plain glass.
-                                        // With the paint filling the card these
-                                        // rows are unboxed type lying directly
-                                        // on a moving light, and HORIZON's rule
-                                        // is that legibility is bought LOCALLY,
-                                        // under the type, never by dimming the
-                                        // paint back to nothing. So each row now
-                                        // carries the faintest body of its own —
-                                        // far too little to read as a box, just
-                                        // enough that a ribbon passing under the
-                                        // list cannot take the words with it.
-                                        color: dRowTap.pressed ? Theme.soften(root.icePrimary, 0.22)
-                                             : (dRowHover.hovered ? Theme.soften(root.icePrimary, 0.10) : Theme.soften(Theme.void_, 0.30))
-                                        Rectangle {
-                                            anchors.left: parent.left
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: 2
-                                            height: 20
-                                            radius: 1
-                                            color: root.icePrimary
-                                            visible: dRowHover.hovered || root.kbIs("list", dRow.index)
-                                        }
-                                        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: Theme.s3
-                                            anchors.rightMargin: Theme.s4
-                                            spacing: Theme.s5
-
-                                            CrystalGem {
-                                                Layout.preferredWidth: 28
-                                                Layout.preferredHeight: 28
-                                                hot: dRowHover.hovered
-                                                iconName: dRow.modelData.icon
-                                            }
-                                            Text {
-                                                renderType: Theme.textCrisp
-                                                Layout.fillWidth: true
-                                                text: dRow.modelData.name
-                                                color: dRowHover.hovered ? Theme.text : Theme.textMuted
-                                                font.family: Theme.fUi
-                                                font.pixelSize: Theme.tBody
-                                                elide: Text.ElideRight
-                                                clip: true
-                                                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                                            }
-                                            Item { Layout.fillWidth: true }
-                                            Text {
-                                                renderType: Theme.textCrisp
-                                                // r2: every row says what it is; the top row says Enter opens it
-                                                Layout.topMargin: 2   // r2 polish: onto its neighbour's baseline
-                                                readonly property bool enterRow: dRow.index === 0 && root.kbIdx < 0
-                                                                                 && root.answer === null
-                                                text: (enterRow ? "\u21b5   " : "") + root.rowTag(dRow.modelData)
-                                                color: enterRow ? root.iceInteractive : Theme.textDim
-                                                font.family: Theme.fUi
-                                                font.pixelSize: Theme.tMicro
-                                                font.letterSpacing: Theme.trackMicro
-                                            }
-                                        }
-                                        HoverHandler { id: dRowHover; cursorShape: Qt.PointingHandCursor }
-                                        TapHandler {
-                                            id: dRowTap
-                                            acceptedButtons: Qt.LeftButton
-                                            onTapped: root.launch(dRow.modelData.exec)
-                                        }
-                                        TapHandler {
-                                            acceptedButtons: Qt.RightButton
-                                            onTapped: function (eventPoint) {
-                                                root.openContextFor(dRow, dRow.modelData, eventPoint.position);
-                                            }
-                                        }
-                                    }
-                                    }
-                                }
-                            }
-                        }
-
-                        Text {
-                            renderType: Theme.textCrisp
-                            Layout.fillWidth: true
-                            visible: root.searching && root.resultRows.length === 0 && root.answer === null
-                            text: "Nothing matches “" + root.query.trim() + "”.  Press Enter to search everything installed."
-                            color: Theme.textDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            wrapMode: Text.WordWrap
-                        }
-
-                        // ── the foot ────────────────────────────────────
-                        // TRK-2302. The mockup's `.foot` is ONE 28 px row:
-                        // "recents + foot share one row: the strip is no
-                        // longer a lone band". It was a 32 px labelled band
-                        // with the edition mark on a second line below it —
-                        // two rows spending ~56 px of a 560 px card on three
-                        // chips and six words. The chips ARE the label now:
-                        // a row of file chips does not need to be told it is
-                        // recent files.
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.rightMargin: Theme.s6
-                            Layout.preferredHeight: 28
-                            Layout.fillHeight: false   // r2: see apply-start.py step 10
-                            spacing: Theme.s4
-
-                            Flickable {
-                                visible: !root.searching && root.recentFiles.length > 0
-                                id: dRecentStrip
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-                                // r2 · a chip that does not fit fades out at the edge (it was cut
-                                // mid-word against the edition mark)
-                                Rectangle {
-                                    x: dRecentStrip.contentX + dRecentStrip.width - width
-                                    z: 5
-                                    width: 36
-                                    height: dRecentStrip.height
-                                    visible: dRecentStrip.contentWidth > dRecentStrip.width + 2
-                                             && dRecentStrip.contentX < dRecentStrip.contentWidth - dRecentStrip.width - 2
-                                    gradient: Gradient {
-                                        orientation: Gradient.Horizontal
-                                        GradientStop { position: 0.0; color: Theme.shelfNone }
-                                        GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.92) }
-                                    }
-                                }
-                                flickableDirection: Flickable.HorizontalFlick
-                                boundsBehavior: Flickable.StopAtBounds
-                                contentWidth: dRecentRow.implicitWidth
-                                contentHeight: height
-
-                                RowLayout {
-                                    id: dRecentRow
-                                    height: dRecentStrip.height
-                                    spacing: Theme.s2
-
-                                    Repeater {
-                                        model: root.recentFiles
-                                        delegate: Rectangle {
-                                            id: dRecentChip
-                                            required property var modelData
-                                            Layout.preferredHeight: 28
-                                            implicitWidth: dRecentChipRow.implicitWidth + Theme.s5
-                                            radius: Theme.r1
-                                            color: dRecentTap.pressed ? Theme.soften(root.icePrimary, 0.22) : (dRecentHov.hovered ? Theme.elevated : Theme.soften(Theme.void_, 0.30))
-                                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                                            RowLayout {
-                                                id: dRecentChipRow
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                anchors.left: parent.left
-                                                anchors.leftMargin: Theme.s3
-                                                spacing: Theme.s3
-                                                Image {
-                                                    Layout.preferredWidth: 16
-                                                    Layout.preferredHeight: 16
-                                                    sourceSize.width: 16
-                                                    sourceSize.height: 16
-                                                    smooth: true
-                                                    fillMode: Image.PreserveAspectFit
-                                                    source: Quickshell.iconPath(root.iconFor(dRecentChip.modelData.name), "folder")
-                                                }
-                                                Text {
-                                                    renderType: Theme.textCrisp
-                                                    text: dRecentChip.modelData.name
-                                                    color: Theme.text
-                                                    font.family: Theme.fUi
-                                                    font.pixelSize: Theme.tCaption
-                                                    elide: Text.ElideRight
-                                                    clip: true
-                                                    Layout.maximumWidth: 140
-                                                }
-                                                // r2 · how long ago it was used
-                                                Text {
-                                                    renderType: Theme.textCrisp
-                                                    text: String(dRecentChip.modelData.sub || "").split(" \u00b7 ").pop()
-                                                    color: Theme.textDim
-                                                    font.family: Theme.fUi
-                                                    font.pixelSize: Theme.tMicro
-                                                }
-                                            }
-                                            HoverHandler { id: dRecentHov; cursorShape: Qt.PointingHandCursor }
-                                            TapHandler { id: dRecentTap; onTapped: root.openPath(dRecentChip.modelData.path) }
-                                            // r2 · a file is a file here too: the same menu Files gives it
-                                            TapHandler {
-                                                acceptedButtons: Qt.RightButton
-                                                onTapped: function (eventPoint) {
-                                                    root.openFileContext(dRecentChip, dRecentChip.modelData.path,
-                                                                         eventPoint.position, dRecentChip.modelData.name);
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // `.foot .mark{margin-left:auto}` — pushed to the
-                            // right of the SAME row the chips are on, not a
-                            // line of its own beneath them.
-                            Text {
-                                renderType: Theme.textCrisp
-                                Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
-                                text: qsTr("NYXUS  ·  SUXYN EDITION")
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tMicro
-                                font.letterSpacing: Theme.trackMicro
-                            }
-                        }
-                    }
-            }
-
-            // ── the SYSTEM panel (TRK-3364) ──────────────────────────────
-            // The 08-28 mockup's right column: the machine at a glance and
-            // the quick tiles, IN Daily. Nothing here is new instrument —
-            // `SystemMeters` and `QuickToggles` are the same components
-            // Classic's at-a-glance panel already renders, so Daily and
-            // Classic cannot drift apart, and the meters are the same
-            // MeterRow the SYSTEM desktop widget language uses.
-            // TRK-3370 — side column card onto the widgets' stack.
-            // TRK-4145 — this read `visible: !Theme.lookMagma`, and so did
-            // Classic's copy at the other site, and `swellWidth` dropped 1040
-            // back to 760 to match. Nothing recorded why. Every other decision
-            // in this file carries its reason, so the absence is the tell: it
-            // was a hold placed while the ember palette was still landing and
-            // never lifted. The cost was that MAGMA was not a reskin of ICE,
-            // it was a smaller build -- switching looks silently took away the
-            // machine snapshot and the four quick toggles, and the Start menu
-            // shrank 280 px doing it. That is the owner's "the layers didnt
-            // change everything like it should have", found in the one place
-            // a palette switch was never supposed to reach: the feature set.
-            // Turned on and photographed under MAGMA before trusting it -- the
-            // meters take the ember ramp, the toggles take it, nothing clips.
-            // Looks are looks. They do not get to remove functionality.
-            GlassChip {
-                visible: true
-                Layout.fillHeight: true
-                Layout.preferredWidth: 264
-                edging: 0.85
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: Theme.s5
-                    spacing: Theme.s4
-
-                    // GRAMMAR 9 rule 5 (2026-11-28): the machine meters moved OUT to the widget
-                    // column, where the SYSTEM widget already shows the same figures - this panel
-                    // duplicated it exactly. Nothing was removed; the function lives on in the
-                    // widget column, which is the point of rule 5. Recents and Quick Folders take
-                    // the space, so the DAILY style finally has them (they were Classic-only, and
-                    // Daily is the style actually in use).
-                    Text {
-                        renderType: Theme.textCrisp
-                        visible: root.recentFiles.length > 0
-                        text: qsTr("RECENT")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tMicro
-                        font.weight: Font.Medium
-                        font.letterSpacing: Theme.trackMicro
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: root.recentFiles.length > 0
-                        spacing: Theme.s2
-                        Repeater {
-                            model: Math.min(5, root.recentFiles.length)
-                            delegate: Rectangle {
-                                id: row
-                                required property int index
-                                readonly property var item: root.recentFiles[row.index]
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 30
-                                radius: Theme.r1
-                                color: hov.hovered ? Theme.elevated : "transparent"
-                                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Theme.s4
-                                    anchors.rightMargin: Theme.s3
-                                    spacing: Theme.s4
-                                    NyxIcon {
-                                        Layout.preferredWidth: 16; Layout.preferredHeight: 16
-                                        name: root.fileGlyph(row.item ? row.item.name : "")
-                                        size: 16
-                                        color: hov.hovered ? Theme.text : Theme.textMuted
-                                        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                                    }
-                                    Text {
-                                        renderType: Theme.textCrisp
-                                        Layout.fillWidth: true
-                                        text: row.item ? row.item.name : ""
-                                        color: hov.hovered ? Theme.text : Theme.textMuted
-                                        font.family: Theme.fUi
-                                        font.pixelSize: Theme.tCaption
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                HoverHandler { id: hov }
-                                TapHandler { onTapped: { if (row.item) root.openPath(row.item.path); Bus.launcherOpen = false; } }
-                            }
-                        }
-                    }
-
-                    Rail {
-                        Layout.fillWidth: true; tone: 0.85; strength: 0.20; waist: 0.9
-                        visible: root.recentFiles.length > 0 && root.places.length > 0
-                    }
-
-                    Text {
-                        renderType: Theme.textCrisp
-                        visible: root.places.length > 0
-                        text: qsTr("FOLDERS")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tMicro
-                        font.weight: Font.Medium
-                        font.letterSpacing: Theme.trackMicro
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: root.places.length > 0
-                        spacing: Theme.s2
-                        Repeater {
-                            model: root.places
-                            delegate: Rectangle {
-                                id: row
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 30
-                                radius: Theme.r1
-                                color: hov.hovered ? Theme.elevated : "transparent"
-                                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Theme.s4
-                                    anchors.rightMargin: Theme.s3
-                                    spacing: Theme.s4
-                                    NyxIcon {
-                                        Layout.preferredWidth: 16; Layout.preferredHeight: 16
-                                        name: root.placeGlyph(row.modelData.name)
-                                        size: 16
-                                        color: hov.hovered ? Theme.text : Theme.textMuted
-                                        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                                    }
-                                    Text {
-                                        renderType: Theme.textCrisp
-                                        Layout.fillWidth: true
-                                        text: row.modelData.name
-                                        color: hov.hovered ? Theme.text : Theme.textMuted
-                                        font.family: Theme.fUi
-                                        font.pixelSize: Theme.tCaption
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                HoverHandler { id: hov }
-                                TapHandler { onTapped: { root.openPath(row.modelData.path); Bus.launcherOpen = false; } }
-                            }
-                        }
-                    }
-
-                    Rail { Layout.fillWidth: true; tone: 0.85; strength: 0.20; waist: 0.9 }
-
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: qsTr("QUICK")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tMicro
-                        font.weight: Font.Medium
-                        font.letterSpacing: Theme.trackMicro
-                    }
-
-                    QuickToggles {}
-
-                    Item { Layout.fillHeight: true }
-                }
-            }
-        }
 
         // ══ CLASSIC · the Atrium (launcherStyle "classic") ═══════════════
         ColumnLayout {
@@ -4597,6 +3487,50 @@ PanelWindow {
                     }
                 }
             }
+        }
+    }
+
+    // ══ DAILY · the approved Start card ═══════════════════════════════════
+    // Redesign build phase, 2026-11-28. The Daily branch used to be a 1333-line
+    // RowLayout INSIDE the card above (left rail, six pinned tiles, an APPS
+    // grid, a right-hand panel). The owner approved a different thing: one
+    // 608 x 672 card, no rail, no APPS grid, no side panel
+    // (.preview-home/shots/StartCanon.png). That design is StartCard.qml, a port
+    // of the mockup's own source, and it sits here as a sibling of the Classic
+    // card so each style has its own material: Classic keeps the hand-built
+    // stack above untouched, Daily takes the canonical slab (StartSlab).
+    // Same slot, same rise and sink as the card above.
+    Item {
+        id: dcard
+        visible: root.contentShown && root.daily
+        anchors { left: parent.left; bottom: parent.bottom }
+        anchors.bottomMargin: Theme.bloomPad
+        width: root.swellWidth
+        height: root.swellHeight
+        transform: Translate {
+            y: Bus.launcherOpen ? 0 : root.swellHeight
+            Behavior on y {
+                NumberAnimation {
+                    duration: Bus.launcherOpen ? Theme.durRise : Theme.durSink
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Bus.launcherOpen ? Theme.curveRise : Theme.curveSink
+                }
+            }
+        }
+        opacity: Bus.launcherOpen ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+
+        StartCard {
+            id: dStart
+            anchors.fill: parent
+            launcher: root
+            now: clock.date
+            open: Bus.launcherOpen
+            paneScreenX: 0
+            paneScreenY: (root.screen ? root.screen.height : 800)
+                         - Theme.chromeH - root.barGap - Theme.bloomPad - root.swellHeight
+            screenW: root.screen ? root.screen.width : 1280
+            screenH: root.screen ? root.screen.height : 800
         }
     }
 
