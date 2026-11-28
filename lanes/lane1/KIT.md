@@ -23,16 +23,19 @@ SetGlyph { name: hit.on ? "check" : "x"; size: 16; color: hit.on ? Theme.ok : Th
 ```
 - `name`: any of these
   - a house glyph (`NyxIcons.js`, 88 glyphs): `wifi bell folder gear lock moon sun search power play pause …`;
-  - an added house glyph (`SetIcons.EXTRA`): `wifi-0 wifi-1 wifi-2 wifi-off bt-off bell-off mic mic-off
-    sound-off sound-low headphones speaker pad record stop screen window picker eject leaf gauge film fog
-    cloud-sun cloud-moon storm logout flake`;
+  - an added house glyph (`SetIcons.EXTRA`, round 2): level families in ONE geometry (`wifi-0` … `wifi-4`, `wifi-off`;
+    `sound-off` `sound-low` `sound-mid` `sound-high`), `mic` `mic-off` (the OSD's), `bt-off` `bell-off`, `sleep` (moon + z) and
+    `restart` (power + arrow) distinct from the night light and refresh, `doc` `sheet` `slides` `file` `copy` `save`, `picker`
+    `media` `soundcard` `window` `screen` `record` `stop` `pad` `video` `film`, weather `fog` `snowfall` `rain-sun` `cloud-sun`
+    `cloud-moon` `storm`, and the Font Awesome subjects (`undo` `history` `eye-off` `sitemap` `bookmark` `rocket` `flask` `ban`
+    `marker` `broadcast` `plug` `pie` `database` `frown` `gauge` `leaf` `flake` `logout` `chevl` `chevu`);
   - a hand-drawn glyph (`SetDiscArt.js`): `go-home network-wireless folder-download-symbolic …`;
   - **the old names your surface used for Papirus / Adwaita files** (`SetIcons.ALIAS`). They resolve to
     the house drawing, so the flyout's `symMap` keys, the widget column's weather names, the Start's
     place names (`"Home"`, `"Downloads"` …), the freedesktop file kinds (`"image-x-generic-symbolic"` …)
     and the power card's names all work unchanged.
   - Every name the flyout (59), widget column (16), Start (19) and power card (6) use resolves. Proof:
-    `IconGallery` (PV-TEST PASS, 93 names).
+    `IconGallery` (PV-TEST PASS, 96 names; 298 names in all resolve, round 2).
   - `SetIcons.names()` lists all names. An unknown name draws `gear` and logs `SetGlyph: unknown name`.
 - `size`: `Theme.iconMenu` (16), 20, `Theme.iconIndex` (22), `Theme.iconRow` (32), or any size.
 - `color`: the ink. Default `Theme.textBase`, the house ink: the same as the discs and the menus.
@@ -69,6 +72,19 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
 - `NyxIcon { }` in a redesigned surface. It is a second rendering of the same glyphs (pixel-snapped 1 px lines beside the 1.4 px SVG lines), which a verifier failed as "two weights in one menu". Use SetGlyph.
 - A colour literal for an icon, or a fill: the system set is outline only (grammar 9d).
 
+### Round 2 rules (verifier round 1)
+- **One name, one drawing at both tiers.** Every hand-drawn disc has a small glyph from the SAME drawing (17 st-icons
+  discs added to the generator; the NYXUS-Dark discs get a small glyph derived from the disc markup at 4/3). The
+  wallpaper, screensaver and run discs are outlines now (no fills).
+- **One weight per tier:** 1.40 px at 16, 2.10 px at 32 (airplane, the magnifier and the power disc brought to it); the
+  two 4-square grids stay at 1.2 / 1.7 on purpose (the dense-glyph compensation the generated set also makes).
+- **Decoration is the look's accent:** the night star and the Pictures sun take `Theme.tealGlow` (grammar 9c3), the
+  palette's four dabs four stops of the look's ring; no drawing uses `Theme.warn` or `Theme.ok` as decoration.
+- **States keep their own drawings:** five Wi-Fi levels and four volume levels in one geometry each, scattered showers
+  != showers, night light != sleep (= suspend, one action), restart != refresh.
+- Flyout names that mean something else in the house set: pass `"audio-card-symbolic"` (or `"soundcard"`) for the
+  sound card and `"chevd"` for the down chevron; `"card"` and `"down"` are the house card and down arrow.
+
 ## 2. Colour: tokens to use (grammar 9c3, 6c)
 - **Ink**:
   - `Theme.text` (body text);
@@ -100,7 +116,7 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
 ## 3. The controls (every one proven with pointer AND keyboard: `harness/KitTest.qml`, 56/56 both looks)
 | Component | Use it for | Properties / signals | Keyboard | Right button |
 |---|---|---|---|---|
-| `SetRow` | THE Settings row (its own card) | `title`, `sub` (one caption line), `icon` (house name) / `disc` (drawn name), `valueText`, `chip` + `chipTone` (ok/warn/hot/dim), `meter` 0..1, `navigates`, `chevron`, `lead` (custom leading item), `menuRows` (extra menu rows), `minH`, the default slot = its trailing control; `activated()` | Tab (when it navigates), Enter / Space open, Menu key = its menu | Open / your `menuRows` / Copy; on a trailing control without its own menu the ROW's menu |
+| `SetRow` | THE Settings row (its own card; a cut caption shows whole in a tooltip popup after 650 ms) | `title`, `sub` (one caption line), `icon` (house name) / `disc` (drawn name), `valueText`, `chip` + `chipTone` (ok/warn/hot/dim), `meter` 0..1, `navigates`, `chevron`, `lead` (custom leading item), `menuRows` (extra menu rows), `minH`, the default slot = its trailing control; `activated()` | Tab (when it navigates), Enter / keypad Enter / Space open, Menu key and Shift+F10 = its menu | Open / your `menuRows` / Copy; on a trailing control without its own menu the ROW's menu |
 | `SetCard` | a SECTION: small-caps label, optional summary chip, its rows (no box) | `heading`, `summary` + `summaryTone`, `bare`, `note` (shown only with Prefs.settingsHelp); default slot = rows | n/a | n/a |
 | `SetChip` | a status pill | `text`, `tone` ok / warn / hot / dim | n/a | n/a |
 | `SetSwitch` | on / off | `checked` (or `key` for settings.json), `toggled(bool)`, `pending`, `failed` | Tab, Space / Enter / keypad Enter | the row's menu |
@@ -134,6 +150,9 @@ StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 1; floorOn: tru
 - Faults: a part outside its own row's card; a part over another row's card (said by both rows); a
   trailing item not centred on its own row; something no row owns (heading, chip, popup) over a row; a
   row of 0 px (a height that did not resolve).
+- Every painted extent counts: text by its painted size, a TextInput / TextEdit by where its characters are, every box
+  through all transforms (scale, Scale); a row cut by the viewport is centred on its whole extent; a hover tooltip
+  (`auditTransient`) is not a row's part.
 - `SetRow.layoutPending()` / `LayoutAudit.pending(root)`: placeholder text ("Checking…", "Measuring…"),
   pictures and loaders still loading. An audit taken while anything is pending has not seen the page.
 - `LayoutAudit.page(root)` checks a whole page (change request to Lane 2 for Settings' `audit()`).
