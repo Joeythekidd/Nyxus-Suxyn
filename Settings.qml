@@ -68,15 +68,16 @@ FloatingWindow {
     // voyage sky (stars + planet) and reads as "Settings opened a wallpaper".
     color: Theme.void_
 
-    // 1240×800 holds the 288 sidebar plus an 880 reading column and its two
-    // 32 px gutters with room to spare; minimumSize still clears a 1366×768
-    // screen's taskbar, and the column simply narrows below 880.
-    implicitWidth: 1240
+    // GRAMMAR s3: the window is wNav + wContent = 240 + 960 = 1200. The 680
+    // wColumn then centres inside the 960 content area with exactly 140 px
+    // each side. minimumSize still clears a 1366x768 screen's taskbar, and the
+    // column simply narrows below wColumn.
+    implicitWidth: Theme.wNav + Theme.wContent
     implicitHeight: 800
     minimumSize: Qt.size(960, 600)
 
-    readonly property int sideW: Theme.instSideW
-    readonly property int colMax: 880
+    readonly property int sideW: Theme.wNav      // GRAMMAR s3
+    readonly property int colMax: Theme.wColumn  // GRAMMAR s3
     readonly property int gutter: Theme.s9
 
     // ── navigation state ────────────────────────────────────────────────
@@ -1250,7 +1251,8 @@ FloatingWindow {
 
             ColumnLayout {
                 id: homeCol
-                x: win.gutter
+                // GRAMMAR s3: centred in the content area, pixel-snapped
+                x: Math.max(win.gutter, Math.round((homeFlick.width - width) / 2))
                 width: Math.max(0, Math.min(win.colMax, homeFlick.width - 2 * win.gutter))
                 spacing: Theme.s6
 
@@ -1478,7 +1480,8 @@ FloatingWindow {
 
             ColumnLayout {
                 id: landCol
-                x: win.gutter
+                // GRAMMAR s3: centred in the content area, pixel-snapped
+                x: Math.max(win.gutter, Math.round((landFlick.width - width) / 2))
                 width: Math.max(0, Math.min(win.colMax, landFlick.width - 2 * win.gutter))
                 spacing: Theme.s7
 

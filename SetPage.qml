@@ -44,7 +44,7 @@ Item {
     readonly property color iceHairline: Theme.lookSeam
 
     // Reading width of the column. Matches the window's header gutter.
-    property int colMax: 880
+    property int colMax: Theme.wColumn   // GRAMMAR s3
     property int gutter: Theme.s9
 
     default property alias body: column.data
@@ -102,7 +102,8 @@ Item {
 
         ColumnLayout {
             id: frame
-            x: page.gutter
+            // GRAMMAR s3: centred in the content area, pixel-snapped
+            x: Math.max(page.gutter, Math.round((flick.width - width) / 2))
             width: Math.max(0, Math.min(page.colMax, flick.width - 2 * page.gutter))
             spacing: Theme.s6
 
