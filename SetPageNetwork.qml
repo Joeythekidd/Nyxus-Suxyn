@@ -988,8 +988,14 @@ SetPage {
             icon: "refresh"
             title: qsTr("Scan again")
             sub: rescan.running ? qsTr("Looking for networks…") : qsTr("Refresh the list of networks in range")
-            navigates: !rescan.running
-            onActivated: rescan.running = true
+            // a command, so a push button (it wore a navigation chevron: the both-looks verifier's FAIL)
+            SetButton {
+                text: qsTr("Scan")
+                tone: page.tone
+                busy: rescan.running
+                enabled: !rescan.running
+                onClicked: rescan.running = true
+            }
         }
     }
 
@@ -1212,7 +1218,7 @@ SetPage {
             disc: "airplane-mode"    // the approved airplane disc (the old font code resolved to a share glyph)
             title: qsTr("Airplane mode")
             sub: page.airNote !== "" ? page.airNote
-                 : (page.airplaneOn ? qsTr("Wi-Fi and Bluetooth are off") : qsTr("Radios are on"))
+                 : qsTr("Turns off Wi-Fi and Bluetooth together · %1").arg(page.airplaneOn ? qsTr("on") : qsTr("off"))
             available: page.airAvailable
             unavailableReason: qsTr("This computer has no Wi-Fi or Bluetooth")
 
@@ -1399,14 +1405,13 @@ SetPage {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-
+        // the command on its own row, in the page's plain button (it stood loose under the card, filled)
+        SetRow {
+            icon: "check"
+            title: qsTr("Apply")
+            sub: qsTr("Use these proxy settings from now on")
             SetButton {
                 text: qsTr("Apply proxy")
-                primary: true
                 tone: page.tone
                 busy: proxyApply.running
                 enabled: !proxyApply.running
@@ -1459,14 +1464,17 @@ SetPage {
                     // all and clicking it in the sidebar showed an empty page.
                     // The `!!` coercion from the duplicate is kept here, so the
                     // rendered state is unchanged; only the second binding goes.
-                    selected: !!kn.modelData.connected
-                    kicker: kn.modelData.connected ? qsTr("CONNECTED") : qsTr("SAVED")
+                    // As the approved connected-network row: a "Connected" chip, the signal as a
+                    // value; no accent strip and no meter (the both-looks verifier's FAIL).
+                    chip: kn.modelData.connected ? qsTr("Connected") : ""
+                    chipTone: "ok"
+                    chevron: false     // a tap connects or disconnects; it does not open another page
+                    kicker: kn.modelData.connected ? "" : qsTr("SAVED")
                     reading: page.sigText(kn.modelData)
                     caption: String(kn.modelData.name)
                     detail: kn.modelData.connected
                             ? page.linkBits(page.ipv4, page.linkSpeed)
                             : qsTr("Password remembered")
-                    fillPct: page.sigPct(kn.modelData)
                     interactive: true
                     attention: (netActMark.pending || netActMark.failed)
                                && page.actSsid === String(kn.modelData.name)
@@ -1482,15 +1490,9 @@ SetPage {
                             Sys.wifiSwitch(String(kn.modelData.name));
                         ipProc.running = true;
                     }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.s4
-                    Layout.rightMargin: Theme.s4
-                    visible: !!kn.modelData.known || !!kn.modelData.connected
-
+                    // Forget sits on the network's own row (it stood loose under the card)
                     SetButton {
+                        visible: !!kn.modelData.known || !!kn.modelData.connected
                         text: qsTr("Forget")
                         danger: true
                         confirmText: qsTr("Forget %1").arg(String(kn.modelData.name))
@@ -1502,6 +1504,7 @@ SetPage {
                             page.forgetName = String(kn.modelData.name);
                             Sys.wifiForget(page.forgetName);
                         }
+
                     }
                 }
             }

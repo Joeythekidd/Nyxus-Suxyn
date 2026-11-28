@@ -240,7 +240,13 @@ Item {
     TapHandler {
         id: tap
         enabled: row.navigates && row.available
-        onTapped: row.activated()
+        // a tap on the row's own trailing control (a button, a switch) belongs to that control
+        onTapped: function (point) {
+            var p = controlSlot.mapFromItem(row, point.position.x, point.position.y);
+            if (controlSlot.width > 0 && p.x >= 0 && p.x <= controlSlot.width && p.y >= 0 && p.y <= controlSlot.height)
+                return;
+            row.activated();
+        }
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
