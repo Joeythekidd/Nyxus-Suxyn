@@ -590,7 +590,8 @@ SetPage {
         out.sort(function (a, b) {
             return (parseInt(b, 10) || 0) - (parseInt(a, 10) || 0);
         });
-        return out.map(function (r) { return { value: r, label: r }; });
+        // the VALUE stays "1920x1080" (it is what the compositor is told); the label is typeset
+        return out.map(function (r) { return { value: r, label: String(r).replace("x", " × ") }; });
     }
 
     // Refresh rates available AT the resolution currently set. Offering 144 Hz
@@ -682,21 +683,54 @@ SetPage {
         return ms.length > 0 ? ms[0] : null;
     }
 
-    SetInstGeneric {
-        label: qsTr("Panel")
-        status: !page.probed ? qsTr("Probing") : (page.instMon ? qsTr("Live") : qsTr("No display"))
-        level: page.instMon ? 0 : -1
-        live: page.instMon ? String(page.instMon.name || "") + (page.instMon.description ? " · " + String(page.instMon.description) : "") : ""
-        readouts: page.instMon ? [
-            { label: qsTr("Resolution"), value: page.instMon.width + "×" + page.instMon.height },
-            { label: qsTr("Refresh"), value: Number(page.instMon.refreshRate).toFixed(0), unit: "Hz" },
-            { label: qsTr("Scale"), value: String(Number(page.instMon.scale).toFixed(2)).replace(/0+$/, "").replace(/\.$/, ""), unit: "×" },
-            { label: qsTr("Brightness"), value: page.hasBacklight ? String(SettingsStore.numberValue("display_brightness", 80)) : "—", unit: page.hasBacklight ? "%" : "" }
-        ] : [ { label: qsTr("Panel"), value: "—" } ]
-        pipFrac: page.hasBacklight ? Math.max(0, Math.min(1, SettingsStore.numberValue("display_brightness", 80) / 100)) : -1
-        pipLeft: page.hasBacklight ? qsTr("Brightness") : ""
-        pipRight: page.hasBacklight ? SettingsStore.numberValue("display_brightness", 80) + " %" : ""
+    // ══ DISPLAYS ═══════════════════════════════════════════════════════
+    // Redesign build phase 2026-11-28, the approved Display page
+    // (.preview-home/shell/StSettingsDisplay.qml): the page opens on its displays, one
+    // row each - what it is, its mode, and a chip on the one the controls below act on.
+    // This one section replaces two things: the PANEL hero (jumbo resolution / refresh /
+    // scale / brightness read-outs) and the MONITORS grid of tiles. Every figure the
+    // hero showed is in the row's caption, except brightness, which is the Brightness
+    // row's own read-out further down.
+    SetCard {
+        heading: qsTr("Displays")
+        summary: !page.probed ? "" : (page.monitors.length === 1 ? qsTr("1 display")
+                                                                 : qsTr("%1 displays").arg(page.monitors.length))
+        tone: page.tone
+
+        Repeater {
+            model: page.monitors
+            delegate: SetRow {
+                id: monRow
+                required property var modelData
+                required property int index
+                readonly property bool picked: page.arrangePicked === "" ? monRow.index === 0
+                                               : String(monRow.modelData.name || "") === page.arrangePicked
+                disc: "computer-laptop"
+                title: String(monRow.modelData.name || qsTr("Display"))
+                sub: (monRow.modelData.description && String(monRow.modelData.description) !== ""
+                      ? String(monRow.modelData.description).replace(/\s*\(.*\)$/, "") + " · " : "")
+                     + monRow.modelData.width + " × " + monRow.modelData.height
+                     + " · " + Math.round(monRow.modelData.refreshRate) + " Hz"
+                     + (Number(monRow.modelData.scale) !== 1
+                        ? " · " + qsTr("scale %1×").arg(String(Number(monRow.modelData.scale).toFixed(2)).replace(/0+$/, "").replace(/\.$/, ""))
+                        : "")
+                chip: monRow.picked ? (page.monitors.length > 1 ? qsTr("Selected") : qsTr("Primary")) : ""
+                chipTone: "ok"
+                implicitHeight: Theme.gramRowHero
+                navigates: page.monitors.length > 1
+                chevron: false
+                onActivated: page.arrangePicked = String(monRow.modelData.name || "")
+            }
+        }
+        // empty state: no display answered the probe
+        SetRow {
+            visible: page.probed && page.monitors.length === 0
+            disc: "computer-laptop"
+            title: qsTr("No display found")
+            sub: qsTr("The compositor reported no outputs. Run the checks again from System ▸ Health.")
+        }
     }
+
 
     // ══ CONFIRMATION ═══════════════════════════════════════════════════
     SetCard {
@@ -740,7 +774,96 @@ SetPage {
     // Printers / Updates. Capture is the flyout (`SidePanel.qml`) — not
     // this page, not this lane.
     SetCard {
-        heading: qsTr("Brightness & colour")
+        heading: qsTr("Resolution and refresh")
+        tone: page.tone
+        note: page.lastError !== "" ? page.lastError
+              : "Only the modes your display reports are offered. A change is "
+                + "undone automatically if you do not confirm it."
+
+        SetIceFace {
+            visible: page.probed && page.monitors.length === 0
+            compact: true
+            kicker: qsTr("DISPLAY")
+            caption: qsTr("Hyprland is not reporting any monitor")
+            detail: qsTr("That normally means this shell is not running under Hyprland.")
+        }
+
+        Repeater {
+            model: page.monitors
+
+            delegate: SetRow {
+                id: res
+                required property var modelData
+                glyph: ""
+                title: qsTr("Resolution")
+                sub: qsTr("Size of the picture on %1").arg(String(modelData.name))
+
+                SetChoice {
+                    tone: page.tone
+                    segmentLimit: 0
+                    options: page.resolutions(res.modelData)
+                    value: res.modelData.width + "x" + res.modelData.height
+                    onChosen: function (v) {
+                        page.applySpec(res.modelData,
+                            page.spec(res.modelData, v,
+                                      Number(res.modelData.refreshRate).toFixed(2),
+                                      res.modelData.scale));
+                    }
+                }
+            }
+        }
+
+        Repeater {
+            model: page.monitors
+
+            delegate: SetRow {
+                id: rate
+                required property var modelData
+                glyph: ""
+                title: qsTr("Refresh rate")
+                sub: qsTr("How often the screen redraws")
+
+                SetChoice {
+                    tone: page.tone
+                    options: page.rates(rate.modelData)
+                    value: Number(rate.modelData.refreshRate).toFixed(2)
+                    onChosen: function (v) {
+                        page.applySpec(rate.modelData,
+                            page.spec(rate.modelData,
+                                      rate.modelData.width + "x" + rate.modelData.height,
+                                      v, rate.modelData.scale));
+                    }
+                }
+            }
+        }
+
+        Repeater {
+            model: page.monitors
+
+            delegate: SetRow {
+                id: sc
+                required property var modelData
+                glyph: ""
+                title: qsTr("Scale")
+                sub: qsTr("Make text and apps larger or smaller")
+
+                SetChoice {
+                    tone: page.tone
+                    value: Number(sc.modelData.scale).toFixed(6)
+                    options: page.scaleOptions(sc.modelData)
+                    onChosen: function (v) {
+                        page.applySpec(sc.modelData,
+                            page.spec(sc.modelData,
+                                      sc.modelData.width + "x" + sc.modelData.height,
+                                      Number(sc.modelData.refreshRate).toFixed(2), v));
+                    }
+                }
+            }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Colour and comfort")
         tone: page.tone
         note: page.hasSunset
               ? "Night Light warms the output through wlsunset. One switch, "
@@ -752,8 +875,8 @@ SetPage {
             glyph: ""
             title: qsTr("Brightness")
             sub: page.backlightDevice !== ""
-                 ? "Backlight " + page.backlightDevice + " — the panel, not an LED"
-                 : "Backlight, on machines that have one"
+                 ? qsTr("How bright the built-in screen is")
+                 : qsTr("This machine reports no backlight")
             // TRK-980: the row says so when there is no backlight, instead
             // of a slider that writes to nothing. The reason is the helper's
             // own stderr line (e.g. "no backlight on this machine (class
@@ -787,8 +910,9 @@ SetPage {
 
         SetRow {
             glyph: ""
-            title: qsTr("Night Light")
-            sub: qsTr("Warms the whole screen. Same switch as the flyout — not a second pill.")
+            title: qsTr("Night light")
+            sub: qsTr("Warmer colours in the evening") + " · "
+                 + (SettingsStore.boolValue("display_nightlight", false) ? qsTr("on") : qsTr("off"))
             available: page.hasSunset
             unavailableReason: qsTr("wlsunset is not installed")
             SetSwitch {
@@ -802,7 +926,7 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Warmth")
-            sub: qsTr("Lower is warmer. 6500 K is daylight; 4000 K is a warm room.")
+            sub: qsTr("Lower is warmer: 6500 K is daylight, 4000 K a warm room")
             available: page.hasSunset
                        && SettingsStore.boolValue("display_nightlight", false)
             unavailableReason: page.hasSunset ? qsTr("Night Light is off")
@@ -825,7 +949,7 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("When")
-            sub: qsTr("Evenings are 8pm–6am. Custom lets this machine keep its own hours.")
+            sub: qsTr("Evenings are 8 pm to 6 am; Custom keeps your own hours")
             available: page.hasSunset
                        && SettingsStore.boolValue("display_nightlight", false)
             unavailableReason: page.hasSunset ? qsTr("Night Light is off")
@@ -978,127 +1102,6 @@ SetPage {
                 key: "floor_enabled"
                 defaultValue: false
                 tone: page.tone
-            }
-        }
-    }
-
-    // ══ MONITORS (stones: one per connected output; tap picks it for the arrange / mirror tools below) ══
-    SetCard {
-        heading: qsTr("Monitors")
-        tone: page.tone
-        bare: true
-        visible: page.monitors.length > 0
-
-        GridLayout {
-            Layout.fillWidth: true
-            columns: Math.max(1, Math.floor((width + Theme.s5) / (184 + Theme.s5)))
-            columnSpacing: Theme.s5
-            rowSpacing: Theme.s5
-            Repeater {
-                model: page.monitors
-                delegate: SetStone {
-                    required property var modelData
-                    required property int index
-                    icon: "display"
-                    title: String(modelData.name || qsTr("Display"))
-                    sub: (modelData.description && String(modelData.description) !== ""
-                          ? String(modelData.description).replace(/\s*\(.*\)$/, "") + " · " : "")
-                         + Math.round(modelData.refreshRate) + " Hz"
-                    selected: page.arrangePicked === "" ? index === 0
-                              : String(modelData.name || "") === page.arrangePicked
-                    onActivated: page.arrangePicked = String(modelData.name || "")
-                }
-            }
-        }
-    }
-
-    // ══ MONITORS ═══════════════════════════════════════════════════════
-    SetCard {
-        heading: qsTr("Displays")
-        tone: page.tone
-        note: page.lastError !== "" ? page.lastError
-              : "Only the modes your display reports are offered. A change is "
-                + "undone automatically if you do not confirm it."
-
-        SetIceFace {
-            visible: page.probed && page.monitors.length === 0
-            compact: true
-            kicker: qsTr("DISPLAY")
-            caption: qsTr("Hyprland is not reporting any monitor")
-            detail: qsTr("That normally means this shell is not running under Hyprland.")
-        }
-
-        Repeater {
-            model: page.monitors
-
-            delegate: SetRow {
-                id: res
-                required property var modelData
-                glyph: ""
-                title: qsTr("Resolution")
-                sub: String(modelData.name)
-
-                SetChoice {
-                    tone: page.tone
-                    segmentLimit: 0
-                    options: page.resolutions(res.modelData)
-                    value: res.modelData.width + "x" + res.modelData.height
-                    onChosen: function (v) {
-                        page.applySpec(res.modelData,
-                            page.spec(res.modelData, v,
-                                      Number(res.modelData.refreshRate).toFixed(2),
-                                      res.modelData.scale));
-                    }
-                }
-            }
-        }
-
-        Repeater {
-            model: page.monitors
-
-            delegate: SetRow {
-                id: rate
-                required property var modelData
-                glyph: ""
-                title: qsTr("Refresh rate")
-                sub: "Available at the current resolution on " + modelData.name
-
-                SetChoice {
-                    tone: page.tone
-                    options: page.rates(rate.modelData)
-                    value: Number(rate.modelData.refreshRate).toFixed(2)
-                    onChosen: function (v) {
-                        page.applySpec(rate.modelData,
-                            page.spec(rate.modelData,
-                                      rate.modelData.width + "x" + rate.modelData.height,
-                                      v, rate.modelData.scale));
-                    }
-                }
-            }
-        }
-
-        Repeater {
-            model: page.monitors
-
-            delegate: SetRow {
-                id: sc
-                required property var modelData
-                glyph: ""
-                title: qsTr("Scale")
-                sub: qsTr("Makes everything larger without changing the resolution. ")
-                     + "Only scales " + modelData.name + " can take are offered."
-
-                SetChoice {
-                    tone: page.tone
-                    value: Number(sc.modelData.scale).toFixed(6)
-                    options: page.scaleOptions(sc.modelData)
-                    onChosen: function (v) {
-                        page.applySpec(sc.modelData,
-                            page.spec(sc.modelData,
-                                      sc.modelData.width + "x" + sc.modelData.height,
-                                      Number(sc.modelData.refreshRate).toFixed(2), v));
-                    }
-                }
             }
         }
     }
