@@ -631,7 +631,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf03e"
+            icon: "img"
             title: qsTr("Account picture")
             sub: page.faceNote !== ""
                  ? page.faceNote
@@ -698,7 +698,7 @@ SetPage {
 
             SetButton {
                 text: qsTr("Browse for a picture…")
-                glyph: "\uf07c"
+                icon: "folder"
                 tone: page.tone
                 visible: page.zenityHere
                 busy: pickProc.running || faceCopy.running || faceMove.running
@@ -721,7 +721,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Machine name")
             sub: qsTr("Letters, numbers and hyphens · shown on the network")
             visible: page.isAdmin
@@ -779,7 +778,7 @@ SetPage {
         note: qsTr("The system asks for an administrator password before it changes yours. The new password is never shown in a command line.")
 
         SetRow {
-            glyph: "\uf084"
+            icon: "key"
             title: qsTr("New password")
             sub: qsTr("Used to sign in, unlock and approve changes")
             Field { secret: true; hint: qsTr("New password"); text: page.pwNew; onTextChanged: page.pwNew = text }
@@ -842,7 +841,7 @@ SetPage {
                 id: urow
                 required property var modelData
                 readonly property bool isMe: modelData.name === page.userName
-                glyph: modelData.admin ? "\uf505" : "\uf007"
+                icon: modelData.admin ? "shield" : ""
                 title: (modelData.full !== "" ? modelData.full : modelData.name)
                        + (urow.isMe ? qsTr(" (you)") : "")
                 sub: modelData.name + " · "
@@ -883,7 +882,6 @@ SetPage {
                     }
                     SetButton {
                         text: qsTr("Remove")
-                        glyph: "\uf503"
                         danger: true
                         visible: !urow.isMe
                         confirmText: qsTr("Remove %1 · home folder kept").arg(urow.modelData.name)
@@ -909,7 +907,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Add user…")
-                glyph: "\uf234"
                 tone: page.tone
                 enabled: !page.usersBusy
                 onClicked: { page.usersNote = ""; page.resetFor = ""; page.addOpen = true; }
@@ -984,7 +981,7 @@ SetPage {
         // Set password for another account (opened by its row's button).
         SetRow {
             visible: page.resetFor !== ""
-            glyph: "\uf084"
+            icon: "key"
             title: qsTr("New password for %1").arg(page.resetFor)
             sub: qsTr("Replaces their current password without asking for it")
             Field { secret: true; hint: qsTr("Password"); text: page.resetPw; onTextChanged: page.resetPw = text }
