@@ -335,7 +335,6 @@ SetPage {
                    + "system animation setting follow too.")
 
         SetRow {
-            glyph: ""
             title: qsTr("Reduce motion")
             sub: page.reduced ? qsTr("On · the desktop holds still")
                               : qsTr("Off · animations play as usual")
@@ -351,7 +350,6 @@ SetPage {
                    + "The Scale setting on the Fonts page changes the same value.")
 
         SetRow {
-            glyph: ""
             title: qsTr("Text size")
             sub: qsTr("Make text bigger in apps and Settings")
             SetChoice {
@@ -375,7 +373,6 @@ SetPage {
                    + "gains contrast too. Both looks keep their accent colours.")
 
         SetRow {
-            glyph: ""
             title: qsTr("High contrast")
             sub: page.contrast ? qsTr("On · apps that support it switch over")
                                : qsTr("Off")
@@ -392,7 +389,6 @@ SetPage {
                    + "so partial colour blindness is not over-corrected.")
 
         SetRow {
-            glyph: ""
             title: qsTr("Filter")
             sub: page.colourVision === "off"
                  ? qsTr("Off · the screen colours are not changed")
@@ -415,7 +411,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Strength")
             sub: qsTr("Raise it until colours look right, no further")
             visible: page.colourVision !== "off"
@@ -444,7 +439,6 @@ SetPage {
                    + "screen aloud; squeekboard appears when a text field is selected.")
 
         SetRow {
-            glyph: ""
             title: qsTr("Screen reader")
             sub: page.orcaBin !== ""
                  ? (page.orcaRunning ? qsTr("Orca is reading the screen aloud") : qsTr("Orca is installed but switched off"))
@@ -461,7 +455,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("On-screen keyboard")
             sub: page.oskBin !== ""
                  ? (page.oskRunning ? qsTr("On · appears when you tap a text field")
@@ -485,7 +478,6 @@ SetPage {
             visible: page.oskRunning
             SetButton {
                 text: qsTr("Show keyboard now")
-                glyph: ""
                 tone: page.tone
                 busy: act.running
                 onClicked: page.showOsk()
@@ -506,7 +498,6 @@ SetPage {
                    + "Super+Alt+= and Super+Alt+-; Super+Alt+middle-click resets it.")
 
         SetRow {
-            glyph: ""
             title: qsTr("Zoom")
             valueText: page.zoom.toFixed(2) + "×"
             available: page.lensHere
@@ -522,21 +513,18 @@ SetPage {
             visible: page.lensHere
             SetButton {
                 text: qsTr("Zoom in")
-                glyph: ""
                 tone: page.tone
                 busy: act.running
                 onClicked: page.lens("in")
             }
             SetButton {
                 text: qsTr("Zoom out")
-                glyph: ""
                 tone: page.tone
                 busy: act.running
                 onClicked: page.lens("out")
             }
             SetButton {
                 text: qsTr("Reset")
-                glyph: ""
                 tone: page.tone
                 busy: act.running
                 onClicked: page.lens("reset")
@@ -561,7 +549,6 @@ SetPage {
         note: qsTr("Bigger pointer, and the keyboard and audio aids this desktop does not have yet.")
 
         SetRow {
-            glyph: ""
             title: qsTr("Pointer size")
             sub: qsTr("Make the arrow bigger and easier to find")
             navigates: true
