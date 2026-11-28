@@ -212,18 +212,36 @@ Item {
     function layoutFaults() { return LayoutAudit.rowFaults(row, tail, null); }
     function layoutPending() { return LayoutAudit.pending(LayoutAudit.pageRoot(row), row).join("; "); }
 
-    // the cut caption, in full
-    z: tip.visible ? 20 : 0
-    Timer { id: tipTimer; interval: 650; running: hov.hovered && (capText.truncated || row.fullCaption.length > row.caption.length + 1); onRunningChanged: if (!running) tip.shown = false
-        onTriggered: tip.shown = true }
+    // THE CUT CAPTION, IN FULL: a tooltip, as a desktop shows one (lane 1 round 2).
+    // It never showed: the Timer set `shown` in onTriggered, and onRunningChanged (a one-shot timer stops as
+    // it fires) cleared it at once. Now `shown` is cleared when the pointer LEAVES the row. And it is no longer
+    // a card hung under the row over the next one: it is a detached popup on the window's own content layer,
+    // above every row, beside the pointer (below it, or above it near the window's foot), the way Windows and
+    // macOS place a tooltip. `auditTransient` tells the layout check that a hover tooltip floats over the page
+    // by design. The owner can overrule the placement.
+    Timer { id: tipTimer; interval: 650
+        running: hov.hovered && (capText.truncated || row.fullCaption.length > row.caption.length + 1)
+        onTriggered: tip.open() }
+    Connections { target: hov; function onHoveredChanged() { if (!hov.hovered) tip.shown = false; } }
     Item {
         id: tip
         property bool shown: false
+        readonly property bool auditTransient: true
+        readonly property Item ownerRow: row
+        parent: row.Window.window ? row.Window.window.contentItem : row
+        z: 9000
         visible: tip.shown && hov.hovered
-        x: txt.x - Theme.s4; y: row.height - 2
-        width: Math.min(row.width - x - Theme.s4, 460); height: tipText.implicitHeight + 2 * Theme.s4
+        width: Math.min(460, Math.max(160, tipText.implicitWidth + 2 * Theme.s4))
+        height: tipText.implicitHeight + 2 * Theme.s4
+        function open() {
+            var host = tip.parent;
+            var p = row.mapToItem(host, hov.point.position.x, hov.point.position.y);
+            tip.x = Math.max(Theme.s2, Math.min(p.x, host.width - tip.width - Theme.s2));
+            tip.y = (p.y + Theme.s7 + tip.height <= host.height - Theme.s2) ? p.y + Theme.s7 : Math.max(Theme.s2, p.y - tip.height - Theme.s4);
+            tip.shown = true;
+        }
         StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true }
-        Text { id: tipText; x: Theme.s4; y: Theme.s4; width: parent.width - 2 * Theme.s4
+        Text { id: tipText; x: Theme.s4; y: Theme.s4; width: Math.min(implicitWidth, 460 - 2 * Theme.s4)
             text: row.fullCaption; wrapMode: Text.WordWrap; color: Theme.text
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
     }
@@ -268,8 +286,12 @@ Item {
                 Menu.openAtPointer(rows, null, "", 0, 0);
         }
     }
-    // the menu key / Shift+F10 open the same menu from the keyboard
-    Keys.onMenuPressed: { var r = row.contextRows(); if (r.length > 0) Menu.openAtPointer(r, null, "", 0, 0); }
+    // the menu key / Shift+F10 open the same menu from the keyboard (Shift+F10 was claimed here and not wired)
+    function _keyMenu() { var r = row.contextRows(); if (r.length > 0) Menu.openAtPointer(r, null, "", 0, 0); }
+    Keys.onMenuPressed: row._keyMenu()
+    Keys.onPressed: function (e) {
+        if (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier)) { row._keyMenu(); e.accepted = true; }
+    }
     activeFocusOnTab: row.navigates && row.available
     Keys.onReturnPressed: if (row.navigates && row.available) row.activated()
     Keys.onEnterPressed:  if (row.navigates && row.available) row.activated()
