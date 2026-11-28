@@ -630,7 +630,12 @@ FloatingWindow {
 
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 1
+            // NO inner margin: the approved window (StWindow) stands its index and header at 0,0.
+            // A 1 px margin here put the index, the search field and the breadcrumb 1 px right and
+            // 1 px down of the approved render and the close button 1 px left (measured on the
+            // files after the both-looks verifier called it, 2026-11-28). The page keeps its place:
+            // see pageSlot's topMargin.
+            anchors.margins: 0
             spacing: 0
 
             // ══ SIDEBAR ═════════════════════════════════════════════════
@@ -904,7 +909,7 @@ FloatingWindow {
                 Item {
                     id: pageSlot
                     Layout.fillWidth: true
-                    Layout.topMargin: 0
+                    Layout.topMargin: 1     // the page starts under the header's 1 px rule, where it measured equal to the approved render
                     Layout.fillHeight: true
                     clip: true
 

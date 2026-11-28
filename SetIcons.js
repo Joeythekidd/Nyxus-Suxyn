@@ -256,13 +256,14 @@ function glyphSmUrl(name, color) {
 //   r[0..4]  the ring, five stops        Theme.tealGlow, indigoGlow, violetGlow, plumGlow, plum
 //   ink      the glyph                   Theme.textBase
 //   ok, bad, warn  the status accents    Theme.ok, Theme.danger, Theme.warn
+//   deco     a decorative swatch (the palette icon's fourth dab): green on Glacier as drawn, gold on Magma
 // (On Glacier those tokens are the rose-to-cyan ring and the pale ink the discs always had; on
 // Magma they are the ember ring and the warm ink.) `key` makes the cache per palette, so a look
 // change redraws every disc.
-function pal(g0, g1, r0, r1, r2, r3, r4, ink, ok, bad, warn) {
+function pal(g0, g1, r0, r1, r2, r3, r4, ink, ok, bad, warn, deco) {
     return { g0: String(g0), g1: String(g1), r: [String(r0), String(r1), String(r2), String(r3), String(r4)],
-             ink: String(ink), ok: String(ok), bad: String(bad), warn: String(warn),
-             key: [g0, g1, r0, r1, r2, r3, r4, ink, ok, bad, warn].join("|") };
+             ink: String(ink), ok: String(ok), bad: String(bad), warn: String(warn), deco: String(deco),
+             key: [g0, g1, r0, r1, r2, r3, r4, ink, ok, bad, warn, deco].join("|") };
 }
 function _shell(p) {
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs>'
@@ -293,7 +294,7 @@ function artUrl(name, p) {
     var g = String(Art.ART[String(name)])
         .replace(/@INK@/g, p.ink).replace(/@ACC@/g, p.r[0]).replace(/@R1@/g, p.r[1]).replace(/@R2@/g, p.r[2])
         .replace(/@R3@/g, p.r[3]).replace(/@R4@/g, p.r[4]).replace(/@G0@/g, p.g0).replace(/@G1@/g, p.g1)
-        .replace(/@OK@/g, p.ok).replace(/@BAD@/g, p.bad).replace(/@WARN@/g, p.warn);
+        .replace(/@OK@/g, p.ok).replace(/@BAD@/g, p.bad).replace(/@WARN@/g, p.warn).replace(/@DECO@/g, p.deco);
     _cache[k] = "data:image/svg+xml;utf8," + encodeURIComponent(_shell(p) + g + '</svg>');
     return _cache[k];
 }
