@@ -20,6 +20,11 @@ Item {
     readonly property bool hovered: hh.hovered
     signal tapped()
     signal doubleTapped()
+    // Redesign build phase (INTERACTION_GAPS §3): the same tap, with the modifier keys held, so a
+    // list can do Ctrl-click and Shift-click; and a right-click, so a list can open its menu.
+    // `tapped()` still fires for every caller that does not care.
+    signal tappedWith(int modifiers)
+    signal contextRequested()
 
     Layout.fillWidth: true
     implicitWidth: 320
@@ -102,5 +107,8 @@ Item {
         }
     }
     HoverHandler { id: hh; cursorShape: r.tappable ? Qt.PointingHandCursor : Qt.ArrowCursor }
-    TapHandler { enabled: r.tappable; onTapped: r.tapped(); onDoubleTapped: r.doubleTapped() }
+    TapHandler { enabled: r.tappable
+        onTapped: { r.tappedWith(point.modifiers); r.tapped(); }
+        onDoubleTapped: r.doubleTapped() }
+    TapHandler { enabled: r.tappable; acceptedButtons: Qt.RightButton; onTapped: r.contextRequested() }
 }

@@ -57,9 +57,90 @@ AppWindow {
         listProc.running = true;
     }
     function isPicked(member) { return win.picked.indexOf(member) >= 0; }
+    // ── Redesign build phase, INTERACTION_GAPS §3: Ctrl-click toggles one, Shift-click and
+    // Shift+arrows take the range from where you started (`anchor`), a drag on the empty part of
+    // the list draws a band, Ctrl+C copies the chosen names, right-click opens a menu, an archive
+    // dropped on the window opens. ──
+    property int anchor: -1
+    function pickRange(i) {
+        if (i < 0 || i >= win.entries.length) return;
+        var a = win.anchor >= 0 && win.anchor < win.entries.length ? win.anchor : (win.cur >= 0 ? win.cur : i);
+        var lo = Math.min(a, i), hi = Math.max(a, i), out = [];
+        for (var k = lo; k <= hi; k++) out.push(win.entries[k].member);
+        win.anchor = a;
+        win.cur = i;
+        win.picked = out;
+        win.ensureVisible(i);
+    }
+    function clickRow(i, mods) {
+        if (mods & Qt.ShiftModifier) win.pickRange(i);
+        else if (mods & Qt.ControlModifier) { win.pickRow(i, true); win.anchor = i; }
+        else win.pickRow(i, false);
+    }
+    function bandSelect(y1, y2, base) {
+        var out = base.slice(), first = -1;
+        for (var i = 0; i < win.entries.length; i++) {
+            var it = rows.itemAt(i);
+            if (!it) continue;
+            var top = it.mapToItem(fl.contentItem, 0, 0).y;
+            if (y2 < top || y1 > top + it.height) continue;
+            if (out.indexOf(win.entries[i].member) < 0) out.push(win.entries[i].member);
+            if (first < 0) first = i;
+            win.cur = i;
+        }
+        win.picked = out;
+        if (first >= 0) win.anchor = first;
+    }
+    function chosenNames() {
+        var out = [];
+        for (var i = 0; i < win.entries.length; i++)
+            if (win.isPicked(win.entries[i].member)) out.push(win.entries[i].member);
+        return out;
+    }
+    function copyChosen() {
+        var n = win.chosenNames();
+        if (!n.length) return;
+        Quickshell.execDetached(["wl-copy", "--", n.join("\n")]);
+        win.status = n.length === 1 ? qsTr("Copied the name of 1 item") : qsTr("Copied the names of %1 items").arg(n.length);
+    }
+    // the rows of the right-click menu; only what can act right now is listed
+    function rowMenu(i) {
+        var rowsOut = [];
+        if (i >= 0 && i < win.entries.length && !win.isPicked(win.entries[i].member)) win.pickRow(i, false);
+        var n = win.picked.length;
+        var ent = (i >= 0 && i < win.entries.length) ? win.entries[i] : null;
+        if (ent && ent.dir && n <= 1)
+            rowsOut.push({ label: qsTr("Open"), icon: "folder", action: function () { win.openEntry(ent); } });
+        if (win.hasArch && win.idle) {
+            if (n > 0)
+                rowsOut.push({ label: n === 1 ? qsTr("Extract this") : qsTr("Extract these %1").arg(n), icon: "dl",
+                               action: function () { win.startUnpack("fresh", "", "ask"); } });
+            rowsOut.push({ label: qsTr("Extract everything"), icon: "box",
+                           action: function () { win.picked = []; win.startUnpack("fresh", "", "ask"); } });
+            rowsOut.push({ label: qsTr("Extract to a folder…"), icon: "home", action: function () { win.pickDest(); } });
+        }
+        if (n > 0) {
+            rowsOut.push({ separator: true });
+            rowsOut.push({ label: n === 1 ? qsTr("Copy name") : qsTr("Copy %1 names").arg(n), icon: "clip", hint: "Ctrl+C",
+                           action: function () { win.copyChosen(); } });
+        }
+        if (win.archPath.length) {
+            if (n === 0) rowsOut.push({ separator: true });
+            rowsOut.push({ label: qsTr("Copy the archive's path"), icon: "code",
+                           action: function () { Quickshell.execDetached(["wl-copy", "--", win.archPath]); } });
+            if (win.entries.length > 0 && n < win.entries.length)
+                rowsOut.push({ label: qsTr("Select all"), icon: "check", hint: "Ctrl+A", action: function () { win.pickAll(); } });
+        }
+        return rowsOut;
+    }
+    function openRowMenu(i) {
+        var r = win.rowMenu(i);
+        if (r.length > 0) Menu.openAtPointer(r, null, win.archPath.length ? win.archPath.substring(win.archPath.lastIndexOf("/") + 1) : qsTr("Archive"), 0, 0);
+    }
     function pickRow(i, add) {
         if (i < 0 || i >= win.entries.length) return;
         win.cur = i;
+        if (!add) win.anchor = i;
         var m = win.entries[i].member;
         if (add) {
             var a = win.picked.slice();
@@ -86,7 +167,8 @@ AppWindow {
     function moveRow(d, extend) {
         if (!win.entries.length) return;
         var n = Math.max(0, Math.min(win.entries.length - 1, (win.cur < 0 ? (d > 0 ? 0 : win.entries.length - 1) : win.cur + d)));
-        win.pickRow(n, false);
+        if (extend) win.pickRange(n);
+        else win.pickRow(n, false);
     }
     function sayAnswer(j, fallback) {
         win.status = (j && j.error) ? j.error : fallback;
@@ -121,6 +203,7 @@ AppWindow {
     // One place for every key. Returns true when the key was used.
     function onKey(key, mods) {
         var ctrl = (mods & Qt.ControlModifier) !== 0;
+        var shift = (mods & Qt.ShiftModifier) !== 0;
         if (mods & Qt.AltModifier) {
             if (key === Qt.Key_Left || key === Qt.Key_Up) { win.goUp(); return true; }
             return false;
@@ -131,12 +214,17 @@ AppWindow {
             return false;
         }
         switch (key) {
-        case Qt.Key_Down: win.moveRow(1); return true;
-        case Qt.Key_Up: win.moveRow(-1); return true;
-        case Qt.Key_PageDown: win.moveRow(8); return true;
-        case Qt.Key_PageUp: win.moveRow(-8); return true;
-        case Qt.Key_Home: win.pickRow(0, false); return true;
-        case Qt.Key_End: win.pickRow(win.entries.length - 1, false); return true;
+        case Qt.Key_Down: win.moveRow(1, shift); return true;
+        case Qt.Key_Up: win.moveRow(-1, shift); return true;
+        case Qt.Key_PageDown: win.moveRow(8, shift); return true;
+        case Qt.Key_PageUp: win.moveRow(-8, shift); return true;
+        case Qt.Key_Home: if (shift) win.pickRange(0); else win.pickRow(0, false); return true;
+        case Qt.Key_End: if (shift) win.pickRange(win.entries.length - 1); else win.pickRow(win.entries.length - 1, false); return true;
+        case Qt.Key_C:
+            if (ctrl && win.picked.length) { win.copyChosen(); return true; }
+            return false;
+        case Qt.Key_Menu:
+            win.openRowMenu(win.cur); return true;
         case Qt.Key_Space:
             if (win.cur >= 0) { win.pickRow(win.cur, true); return true; }
             return false;
@@ -225,6 +313,39 @@ AppWindow {
             return path;
         }
         function dismiss(): string { Bus.archiveOpen = false; return "hidden"; }
+
+        // ── scripting doors (redesign build phase): read the list and drive the same functions the
+        // pointer and keys call, so the app can be checked without injecting input.
+        function state(): string {
+            return JSON.stringify({ open: Bus.archiveOpen, archive: win.archPath, cwd: win.cwd, entries: win.entries.length,
+                                    cur: win.cur, anchor: win.anchor, picked: win.picked, status: win.status, busy: win.busy });
+        }
+        function click(i: int, mods: string): string {
+            var m = 0;
+            if (mods.indexOf("ctrl") >= 0) m |= Qt.ControlModifier;
+            if (mods.indexOf("shift") >= 0) m |= Qt.ShiftModifier;
+            win.clickRow(i, m); return "clicked";
+        }
+        function key(name: string, mods: string): string {
+            var map = { "Down": Qt.Key_Down, "Up": Qt.Key_Up, "Home": Qt.Key_Home, "End": Qt.Key_End, "A": Qt.Key_A, "C": Qt.Key_C,
+                        "Space": Qt.Key_Space, "Backspace": Qt.Key_Backspace };
+            if (map[name] === undefined) return "unknown key";
+            var m = 0;
+            if (mods.indexOf("ctrl") >= 0) m |= Qt.ControlModifier;
+            if (mods.indexOf("shift") >= 0) m |= Qt.ShiftModifier;
+            return win.onKey(map[name], m) ? "handled" : "not handled";
+        }
+        function menu(i: int): string {
+            var r = win.rowMenu(i), out = [];
+            for (var k = 0; k < r.length; k++) out.push(r[k].separator ? "|" : String(r[k].label));
+            return out.join(" / ");
+        }
+        function band(y1: real, y2: real): string { win.bandSelect(y1, y2, []); return "banded"; }
+        // what a double-click on a FOLDER row does (a double-click on a file extracts; not offered here)
+        function open(i: int): string {
+            if (i < 0 || i >= win.entries.length || !win.entries[i].dir) return "not a folder";
+            win.openEntryAt(i); return "opened";
+        }
     }
 
     Process {
@@ -416,6 +537,22 @@ AppWindow {
                 text: win.status
                 SetButton { text: qsTr("Open"); primary: true; icon: "folder"; onClicked: win.pick() }
             }
+            // an archive dropped on the window opens here (from Files, the desktop, a browser download)
+            DropArea {
+                anchors.fill: parent
+                keys: ["text/uri-list"]
+                onDropped: function (drop) {
+                    var u = drop.urls && drop.urls.length ? String(drop.urls[0]) : "";
+                    if (u.indexOf("file://") !== 0) return;
+                    var pth = decodeURIComponent(u.substring(7));
+                    Quickshell.execDetached(NyxOpen.note(pth));
+                    win.cwd = ""; win.pw = ""; win.pendingOpen = pth; win.sheetMode = ""; win.pend = ({});
+                    win.picked = []; win.cur = -1; win.anchor = -1;
+                    win.load(pth, "");
+                    Qt.callLater(win.takeKeys);
+                    drop.accept(Qt.CopyAction);
+                }
+            }
             Flickable {
                 id: fl
                 visible: win.hasArch
@@ -425,6 +562,58 @@ AppWindow {
                 contentWidth: width
                 contentHeight: plate.height
                 boundsBehavior: Flickable.StopAtBounds
+                // the list scrolls by the wheel and its rail; a mouse drag is for the band below
+                interactive: false
+                WheelHandler {
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onWheel: function (ev) {
+                        var dy = ev.pixelDelta.y !== 0 ? ev.pixelDelta.y : ev.angleDelta.y / 120 * 66;
+                        fl.contentY = Math.max(0, Math.min(Math.max(0, fl.contentHeight - fl.height), fl.contentY - dy));
+                    }
+                }
+                // Empty space under the rows: a click clears the choice, a drag draws a band that
+                // chooses what it touches (Ctrl / Shift add to the choice), right-click is the menu.
+                MouseArea {
+                    id: listBg
+                    width: fl.width
+                    height: Math.max(fl.height, fl.contentHeight)
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    property real ay: 0
+                    property real by: 0
+                    property real ax: 0
+                    property real bx: 0
+                    property bool banding: false
+                    property var base: []
+                    onPressed: function (mouse) {
+                        win.takeKeys();
+                        var held = (mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) !== 0;
+                        if (mouse.button === Qt.RightButton) { win.openRowMenu(-1); return; }
+                        if (!held) win.picked = [];
+                        listBg.base = held ? win.picked.slice() : [];
+                        listBg.ax = listBg.bx = mouse.x; listBg.ay = listBg.by = mouse.y;
+                        listBg.banding = false;
+                    }
+                    onPositionChanged: function (mouse) {
+                        if (!(mouse.buttons & Qt.LeftButton)) return;
+                        listBg.bx = Math.max(0, Math.min(fl.width, mouse.x));
+                        listBg.by = Math.max(0, Math.min(listBg.height, mouse.y));
+                        if (!listBg.banding && (Math.abs(listBg.bx - listBg.ax) > 4 || Math.abs(listBg.by - listBg.ay) > 4))
+                            listBg.banding = true;
+                        if (listBg.banding)
+                            win.bandSelect(Math.min(listBg.ay, listBg.by), Math.max(listBg.ay, listBg.by), listBg.base);
+                    }
+                    onReleased: listBg.banding = false
+                    onCanceled: listBg.banding = false
+                }
+                Rectangle {
+                    z: 20
+                    visible: listBg.banding
+                    x: Math.min(listBg.ax, listBg.bx); y: Math.min(listBg.ay, listBg.by)
+                    width: Math.abs(listBg.bx - listBg.ax); height: Math.abs(listBg.by - listBg.ay)
+                    radius: Theme.r1
+                    color: Theme.soften(Theme.accent, 0.14)
+                    border.width: 1; border.color: Theme.soften(Theme.accent, 0.7)
+                }
                 AppPlate {
                     id: plate
                     width: parent.width
@@ -440,8 +629,13 @@ AppWindow {
                             last: index === win.entries.length - 1
                             elideMiddle: true
                             selected: win.isPicked(modelData.member)
-                            onTapped: { win.pickRow(index, false); win.takeKeys(); }
-                            onDoubleTapped: win.openEntry(modelData)
+                            onTappedWith: function (mods) { win.clickRow(index, mods); win.takeKeys(); }
+                            // a folder opens; a file is extracted (it did nothing)
+                            onDoubleTapped: {
+                                if (modelData.dir) win.openEntry(modelData);
+                                else if (win.hasArch && win.idle) { win.pickRow(index, false); win.startUnpack("fresh", "", "ask"); }
+                            }
+                            onContextRequested: { win.takeKeys(); win.openRowMenu(index); }
                         }
                     }
                 }
