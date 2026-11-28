@@ -45,7 +45,7 @@ Singleton {
           blurb: qsTr("Look, background, lock screen, fonts and the desktop"),
           glyph: "\uf1fc",
           sections: [
-              { title: "", keys: ["appearance", "wallpaper", "screenlock"] },
+              { title: "", keys: ["appearance", "screenlock"] },
               { title: qsTr("Text & pointer"), keys: ["fonts", "cursor"] },
               { title: qsTr("Desktop"), keys: ["widgets", "dock"] } ] },
         { id: "apps",     title: qsTr("Apps"),
@@ -360,17 +360,6 @@ Singleton {
                   + "brightness,backlight,vendor keys,hotkeys,msi,dell,asus,"
                   + "thinkpad,hp,lenovo,acer,laptop,capabilities,what can this "
                   + "machine do" },
-
-        // TRK-3426: this page hosts the Living-desktop and deep-space cards
-        // now (moved from Display), so their words live here.
-        { key: "wallpaper", title: qsTr("Background"),
-          blurb: qsTr("The stills, the sky, and the living desktop"),
-          glyph: "", cat: "personal", module: 1, page: "SetPageBackground.qml",
-          keywords: "wallpaper,background,desktop background,change wallpaper,lock screen wallpaper,set picture,slideshow,wallpaper,background,desktop picture,image,photo,"
-                  + "slideshow,rotation,fit,fill,stretch,live wallpaper,"
-                  + "livewall,shader,galaxy,starlight,voyage,magma,glacier,"
-                  + "violet,aurora,triad,stills,3d,parallax,mouse tracking,"
-                  + "wallpaper effects,shooting stars,nebula,star density" },
         { key: "fonts", title: qsTr("Fonts & text size"),
           blurb: qsTr("System font family, interface text size, weight and rendering"),
           glyph: "", cat: "personal", module: 2, page: "SetPageFonts.qml",

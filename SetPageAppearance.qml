@@ -25,9 +25,6 @@ SetPage {
     title: qsTr("Appearance")
     blurb: qsTr("Bar swirls, hover, the music visualizer, lyrics, and the player card.")
 
-    // Moved here 2026-11-28 with the Desktop sky card, when the separate
-    // wallpaper page was removed. The key is unchanged.
-    readonly property string skyMode: SettingsStore.stringValue("sky_mode", "headliner")
     readonly property bool paintOn: SettingsStore.boolValue("swirl_enabled", true)
     readonly property string motion: SettingsStore.stringValue("swirl_motion", "ambient")
     readonly property bool musicOn: SettingsStore.boolValue("swirl_music", true)
@@ -430,9 +427,9 @@ SetPage {
 
             SetRow {
                 title: qsTr("Sky")
-                sub: page.skyMode === "headliner"
+                sub: page.sky === "headliner"
                      ? qsTr("Starlight — fibre stars, the one you use")
-                     : page.skyMode === "layered"
+                     : page.sky === "layered"
                        ? qsTr("Layers — this still, cut so the chips sit in it")
                        : qsTr("Picture — the still, chosen in Wallpaper Studio")
 
@@ -703,15 +700,6 @@ SetPage {
         tone: page.tone
         note: qsTr("The desktop sky is picked on Background, beside the stills it shows. How Start opens is picked on Taskbar, where the Line is set.")
 
-        SetRow {
-            title: qsTr("Desktop sky")
-            sub: page.sky === "headliner" ? qsTr("Starlight — the shipped ground")
-                 : page.sky === "voyage" ? qsTr("Voyage — the 3D sky")
-                 : page.sky === "layered" ? qsTr("Layers — the still, cut around the chips")
-                 : qsTr("Picture — the still under Background")
-            navigates: true
-            onActivated: Bus.openSettings("wallpaper")
-        }
 
         SetRow {
             title: qsTr("Start menu")

@@ -1590,13 +1590,13 @@ SetPage {
     SetCard {
         heading: qsTr("The painted desktop")
         tone: page.tone
-        note: qsTr("Living wallpaper, Starlight and the 3D sky are set on Background, beside the sky they paint.")
+        note: qsTr("Living wallpaper, Starlight and the 3D sky are set on Appearance, beside the paint they share.")
 
         SetRow {
-            title: qsTr("Background")
-            sub: qsTr("Starlight, or a numbered still")
+            title: qsTr("Desktop sky")
+            sub: qsTr("Starlight, Layers, or a picture")
             navigates: true
-            onActivated: Bus.openSettings("wallpaper")
+            onActivated: Bus.openSettings("appearance")
         }
     }
 
