@@ -1,4 +1,14 @@
 pragma ComponentBehavior: Bound
+// THE GLASS UNDER THIS SLAB (2026-11-28, owner: "bring back the detail: the five-layer glass
+// depth, the edge lighting"). The five layers are drawn by PaneFine, CutRectFine, GlassEdgeFine and
+// MirrorEdgeFine: the approved renders' own glass files (dithered ramps and colour pools, analytic
+// anti-aliased edges). Until now this slab stood on the shared Pane / CutRect / GlassEdge /
+// MirrorEdge, which do NOT carry that work (it was built on 2026-11-27 and never shipped; those
+// files and their shaders are also loaded by the bar and the lock screen, which this build may not
+// touch). Measured on the clock widget over the same wallpaper: 0.31 % from the approved render
+// with the Fine files; visible rings of light in the colour pools without them. Every redesigned
+// surface stands on this slab, so every one of them now has the approved glass. See CutRectFine.qml.
+
 // Nyxus Suxyn — THE CANONICAL FLOATING SLAB (redesign build phase, 2026-11-28).
 //
 // This is SetSlab.qml with the CANONICAL WIDGET MATERIAL as parameters
@@ -167,7 +177,7 @@ Item {
     // triangle the cut removes — an opaque notch at every corner of every
     // card. At cut 0 it draws exactly what the Rectangle drew (measured to
     // ZERO differing pixels, scripts/verify-cutrect.py).
-    CutRect {
+    CutRectFine {
         visible: slab.floorOn
         anchors.fill: parent
         radius: slab.cornerRadius
@@ -184,7 +194,7 @@ Item {
     Item { id: floorSlot; anchors.fill: parent }
 
     // ── 1 · Start's paint ───────────────────────────────────────────────
-    Pane {
+    PaneFine {
         id: ground
         anchors.fill: parent
         elevation: slab.level
@@ -198,7 +208,7 @@ Item {
         // ABOVE the Pane: a rounded gradient here paints straight over the
         // cut corner, so the chamfer would not merely be missed, it would be
         // erased on every card in the build.
-        CutRect {
+        CutRectFine {
             anchors.fill: parent
             radius: slab.cornerRadius
             gradTop:  Theme.swellGroundTop
@@ -210,7 +220,7 @@ Item {
         // `body: 0`. A GlassEdge body stacked on a surface that already has
         // one reads as a dark card on a dark card, and that failure is in
         // this build's history once already (WIP-259).
-        GlassEdge {
+        GlassEdgeFine {
             anchors.fill: parent
             radiusTL: slab.cornerRadius; radiusTR: slab.cornerRadius
             radiusBR: slab.cornerRadius; radiusBL: slab.cornerRadius
@@ -223,7 +233,7 @@ Item {
             Behavior on edging { NumberAnimation { duration: Theme.durQuick } }
         }
 
-        MirrorEdge {
+        MirrorEdgeFine {
             radiusTL: slab.cornerRadius; radiusTR: slab.cornerRadius
             radiusBR: slab.cornerRadius; radiusBL: slab.cornerRadius
             depth: slab.mirrorDepth
@@ -242,7 +252,7 @@ Item {
     // visible place available. CutRect strokes it inset by half the width, so
     // at cut 0 it lands on the same pixels the Rectangle border did (7
     // differing px on the straight runs, measured).
-    CutRect {
+    CutRectFine {
         anchors.fill: parent
         visible: slab.seam
         radius: slab.cornerRadius

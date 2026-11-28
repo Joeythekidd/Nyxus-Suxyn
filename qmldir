@@ -212,6 +212,10 @@ GlassMaterial 1.0 GlassMaterial.qml
 StateEdge     1.0 StateEdge.qml
 ScrollRail    1.0 ScrollRail.qml
 Widgets       1.0 Widgets.qml
+PaneFine      1.0 PaneFine.qml
+CutRectFine   1.0 CutRectFine.qml
+GlassEdgeFine 1.0 GlassEdgeFine.qml
+MirrorEdgeFine 1.0 MirrorEdgeFine.qml
 EmojiPicker   1.0 EmojiPicker.qml
 
 # ── MASTER SETTINGS ─────────────────────────────────────────────────────
@@ -381,6 +385,7 @@ SetPageStoreSearch 1.0 SetPageStoreSearch.qml
 # shared drawing pieces. Faces themselves live in faces/<style>/<slug>.qml
 # and are loaded by URL from Widgets.qml (they `import "../.."` for these).
 singleton FaceKit 1.0 FaceKit.qml
+singleton LookIcons 1.0 LookIcons.qml
 FaceLabel   1.0 FaceLabel.qml
 FaceSlab    1.0 FaceSlab.qml
 FaceArc     1.0 FaceArc.qml
