@@ -481,7 +481,7 @@ SetPage {
         note: qsTr("Each line shows what it holds now. Removing asks first, and the size is measured again afterwards.")
 
         SetRow {
-            glyph: ""
+            icon: "box"
             title: qsTr("Old package downloads")
             sub: !page.measured ? qsTr("Measuring…")
                  : (page.pacOld.n + page.pacGone.n) === 0
@@ -506,7 +506,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "log"
             title: qsTr("System logs")
             sub: qsTr("Trims the system journal down to its newest 200 MB")
             valueText: page.measured ? page.fmtBytes(page.parseHuman(page.cleanValue("JOURNAL", ""))) : ""
@@ -527,7 +527,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "trash"
             title: qsTr("Trash")
             sub: qsTr("Files you deleted · they cannot be put back once emptied")
             valueText: page.measured ? page.fmtBytes(page.cleanValue("TRASH", "0")) : ""
@@ -544,7 +544,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "box"
             title: qsTr("Unused packages")
             sub: !page.measured ? qsTr("Measuring…")
                  : page.orphans.length === 0
@@ -570,7 +570,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "box"
             title: qsTr("Unused Flatpak runtimes")
             sub: page.flatpakUnused > 0
                  ? qsTr("%1 runtimes no installed app uses").arg(page.flatpakUnused)
@@ -592,7 +592,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "img"
             title: qsTr("Thumbnail cache")
             sub: qsTr("Picture previews · Files makes them again as you browse")
             valueText: page.measured ? page.fmtBytes(page.cleanValue("THUMBS", "0")) : ""
@@ -627,7 +627,7 @@ SetPage {
         note: qsTr("Counting every file takes a minute or so, so it only runs when you ask.")
 
         SetRow {
-            glyph: ""
+            icon: "grid"
             title: qsTr("Analyse")
             sub: analyser.running ? qsTr("Counting… this can take a minute")
                  : page.analysed ? page.analyseNote
@@ -635,7 +635,7 @@ SetPage {
 
             SetButton {
                 text: page.analysed ? qsTr("Again") : qsTr("Analyse")
-                glyph: ""
+                icon: "grid"
                 tone: page.tone
                 busy: analyser.running
                 busyText: qsTr("Counting…")
@@ -655,7 +655,7 @@ SetPage {
             model: page.analysed ? page.homeRows : []
             delegate: SetRow {
                 required property var modelData
-                glyph: ""
+                icon: "folder"
                 title: modelData.name
                 valueText: page.fmtBytes(modelData.bytes)
                 UsageBar {
@@ -674,7 +674,7 @@ SetPage {
             model: page.analysed ? page.systemRows : []
             delegate: SetRow {
                 required property var modelData
-                glyph: ""
+                icon: "disk"
                 title: modelData.name
                 valueText: page.fmtBytes(modelData.bytes)
                 UsageBar {
@@ -686,7 +686,7 @@ SetPage {
 
         SetRow {
             visible: page.analysed
-            glyph: ""
+            icon: "clock"
             title: qsTr("Snapshots")
             sub: page.rootSnapshots >= 0
                  ? qsTr("%1 restore points · they share space with the system, so their real size needs administrator access").arg(page.rootSnapshots)
