@@ -178,9 +178,6 @@ Item {
 
     // ── the card, everything that moves with a swipe ───────────────────────────────────────
     // Direction A floor mode "token": the one shared floor at
-    // Theme.floorAlpha. Restored after a stale push reverted this file.
-    SurfaceFloor { cornerRadius: Theme.r3 }
-
     Item {
         id: face
         width: card.width

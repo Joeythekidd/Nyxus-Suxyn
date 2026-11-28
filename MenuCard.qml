@@ -352,9 +352,6 @@ Item {
 
     // ══ header: what was clicked ════════════════════════════════════════════
     // Direction A floor mode "token": the one shared floor at
-    // Theme.floorAlpha. Restored after a stale push reverted this file.
-    SurfaceFloor { cornerRadius: Theme.r2 }
-
     Item {
         id: head
         visible: card.hasHead
