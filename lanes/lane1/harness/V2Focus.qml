@@ -1,10 +1,11 @@
-// copied unchanged from the round-2 verifier (verify2-work/scenes), to re-run its cases at the new head (one change: its picture path points at this harness)
+// copied unchanged from the round-2 verifier (verify2-work/scenes), to re-run its cases at the new head (one change: its picture path is the harness's own shots folder, from PV_OUT)
 // V2Focus - VERIFIER L1 ROUND 2 HARNESS ONLY. Every focusable control, focused one at a time BY TAB from the one
 // before it (the way a user reaches it), the stage grabbed each time and saved, so the focus ring can be looked at.
 // Also logs the Tab chain. Pictures: pv-verify2/shots/V2Focus-<look>-<n>.png
 import QtQuick
 import QtQuick.Layouts
 import QtTest
+import Quickshell
 PreviewKit {
     id: kit
     name: "V2Focus"
@@ -35,7 +36,7 @@ PreviewKit {
     }
     TestCase { id: tc; name: "v2focus"; when: false }
     readonly property var order: [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13]
-    function out(n) { return "/home/cosmic/.nyxus/agent-state/scratch/suxyn-build/pv-lane1/shots/V2Focus-" + (Theme.lookMagma ? "magma" : "ice") + "-" + n + ".png"; }
+    function out(n) { return String(Quickshell.env("PV_OUT")).replace(/[^/]*$/, "") + "V2Focus-" + (Theme.lookMagma ? "magma" : "ice") + "-" + n + ".png"; }
     function focusName() { var f = stage.Window.activeFocusItem; return f ? String(f).split("(")[0] : "none"; }
     Timer { interval: 2500; running: true; onTriggered: {
         tc.mouseMove(kit, 1590, 990); tc.wait(100);

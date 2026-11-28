@@ -6,6 +6,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtTest
+import Quickshell
 PreviewKit {
     id: kit
     name: "V1KitB"
@@ -126,5 +127,5 @@ PreviewKit {
         } catch (e) { console.log("V1KB FAIL exception " + e + " @" + e.lineNumber); }
         console.log("V1KB END");
     } }
-    function quickshellEnvOut() { return "/home/cosmic/.nyxus/agent-state/scratch/suxyn-build/pv-lane1/shots/V1KitB-pill-hover-" + (Theme.lookMagma ? "magma" : "ice") + ".png"; }
+    function quickshellEnvOut() { return String(Quickshell.env("PV_OUT")).replace(/[^/]*$/, "") + "V1KitB-pill-hover-" + (Theme.lookMagma ? "magma" : "ice") + ".png"; }
 }

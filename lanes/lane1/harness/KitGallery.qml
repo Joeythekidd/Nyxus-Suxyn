@@ -63,6 +63,12 @@ PreviewKit {
                 SetBanner { width: parent.width; kind: "warn"; text: "Firewall is off: inbound connections are open" }
                 SetBanner { width: parent.width; kind: "error"; text: "The last backup failed" }
             }
+            // the value pill sits LAST in the left column, so its open list drops into empty space and covers no
+            // labelled state (verifier r2, F6.1: it hid the switches and sliders; round 3 put it under the right panel's foot)
+            H { text: "VALUE PILL  ·  rest · OPEN (keyboard highlight on the value)" }
+            Row { spacing: Theme.s6
+                SetChoice { options: [ "English", "Deutsch", "Français", "Español", "Polski" ]; value: "English"; segmentLimit: 3 }
+                SetChoice { id: valOpen; options: [ "UTC", "Europe/Warsaw", "America/Detroit" ]; value: "Europe/Warsaw"; segmentLimit: 2 } }
         }
     }
     // ── right: the controls ──────────────────────────────────────────────
@@ -107,14 +113,12 @@ PreviewKit {
                 SetIndexRow { width: 240; disc: "go-home"; glyph: "home"; label: "Home" }
                 SetIndexRow { width: 240; disc: "preferences-system"; glyph: "display"; label: "System"; count: "11"; current: true }
                 SetIndexRow { width: 240; disc: "nyxus-netusage"; glyph: "net"; label: "Network & internet"; count: "2" } }
-            H { text: "VALUE PILL  ·  rest · OPEN (keyboard highlight on the value)" }
-            Row { spacing: Theme.s6
-                SetChoice { options: [ "English", "Deutsch", "Français", "Español", "Polski" ]; value: "English"; segmentLimit: 3 }
-                SetChoice { id: valOpen; options: [ "UTC", "Europe/Warsaw", "America/Detroit" ]; value: "Europe/Warsaw"; segmentLimit: 2 } }
         }
     }
+    // the states are set 2.5 s before the harness grabs the picture (PV_WAIT), whatever the wait: the ARMED
+    // button disarms by itself after ~4 s, so a fixed time made the picture depend on the grab time (verifier r2, R6)
     Timer {
-        interval: 2500; running: true
+        interval: Math.max(800, (Number(Quickshell.env("PV_WAIT")) || 8) * 1000 - 2500); running: true
         onTriggered: {
             armedBtn.press();                                         // first click arms
             doneBtn._done = true;                                     // the DONE acknowledgement, held for the picture
