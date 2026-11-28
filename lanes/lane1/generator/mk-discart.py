@@ -52,6 +52,11 @@ FILL_TO_LINE = {
     "system-run": [
         ('<polygon points="22,16 50,32 22,48" fill="#edf1ff"/>',
          '<polygon points="24,18 48,32 24,46" fill="none" stroke="#edf1ff" stroke-width="4.2" stroke-linejoin="round"/>')],
+    # round 3: the power stem is a straight path with no fill attribute (SVG's default is a black fill; a line
+    # has no area, so it drew nothing): written fill="none" so no drawing in the set carries a fill it does
+    # not mean. 0 px change.
+    "system-shutdown": [
+        ('<path d="M32 14 L32 30" stroke="#edf1ff"', '<path d="M32 14 L32 30" fill="none" stroke="#edf1ff"')],
 }
 # One weight per tier (verifier r1, 3c u): the airplane was drawn at 1.0 px (small) / 1.7 px (disc) against
 # the family's 1.4 / 2.1. Its stroke widths are scaled to the family's.

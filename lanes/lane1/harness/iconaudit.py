@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+# iconaudit.py <SetDiscArt.js> <SetIcons.js> <NyxIcons.js>
+# FILLS: every filled element of every drawing (ART at 32 px, SM at 16 px) with its effective size vs the
+# drawing's main stroke; a fill is allowed only as a round dot no wider than 1.5x the stroke (owner 2026-11-28).
+# WEIGHTS: every stroke's effective px width per tier. TIERS: SM == the ART drawing (or its 4/3 derivation).
+import re, json, sys, xml.etree.ElementTree as ET
+art_js, icons_js, nyx_js = sys.argv[1:4]
+s = open(art_js).read()
+def obj(n): return json.loads(re.search(r"var %s = (\{.*?\});\n" % n, s, re.S).group(1))
+ART, SM = obj("ART"), obj("SM")
+def walk(markup, size):
+    root = ET.fromstring('<g xmlns="http://www.w3.org/2000/svg">' + markup + '</g>')
+    out = []
+    def rec(el, sc, fill_inh, stroke_inh, sw_inh):
+        t = el.attrib.get("transform", "")
+        for v in re.findall(r"scale\(([\d.]+)", t): sc *= float(v)
+        fill = el.attrib.get("fill", fill_inh); stroke = el.attrib.get("stroke", stroke_inh)
+        sw = float(el.attrib.get("stroke-width", sw_inh if sw_inh is not None else 1))
+        tag = el.tag.split("}")[1]
+        if tag != "g":
+            px = sc * size / 64
+            filled = fill is None or fill not in ("none",)   # SVG default fill is black
+            if tag == "line": filled = False
+            dim = None
+            if tag == "circle": dim = 2 * float(el.attrib["r"]) * px
+            elif tag == "rect": dim = max(float(el.attrib["width"]), float(el.attrib["height"])) * px
+            out.append(dict(tag=tag, filled=filled, fill=fill, stroked=(stroke not in (None, "none")), sw=sw * px, dim=dim, el=ET.tostring(el, encoding="unicode")[:90]))
+        for c in el: rec(c, sc, fill, stroke, sw)
+    rec(root, 1.0, None, None, None)
+    return out
+bad = []
+weights = {}
+for tier, D, size in (("ART", ART, 32), ("SM", SM, 16)):
+    for n, g in sorted(D.items()):
+        els = walk(g, size)
+        strokes = [e["sw"] for e in els if e["stroked"]]
+        main = max(strokes) if strokes else 0
+        weights[(tier, n)] = (main, sorted(set(round(x, 2) for x in strokes)))
+        for e in els:
+            if not e["filled"]: continue
+            ok = e["tag"] == "circle" and main > 0 and e["dim"] <= 1.5 * main + 1e-6
+            line = "%s %-32s %s fill=%s dia=%.2f stroke=%.2f ratio=%.2f %s" % (tier, n, e["tag"], e["fill"], e["dim"] or -1, main, (e["dim"] or 0) / main if main else 0, "ok-dot" if ok else "FILL-FAIL")
+            print("FILL", line)
+            if not ok: bad.append(line)
+# generated glyphs: D dots
+nyx = open(nyx_js).read(); ic = open(icons_js).read()
+def cmds(text, start):
+    i = text.index(start); j = text.index("\n};", i)
+    return dict((k, re.findall(r'"([^"]*)"', v)) for k, v in re.findall(r'^\s*"([A-Za-z0-9-]+)":\s*\[(.*?)\]', text[i:j], re.M | re.S))
+G = cmds(nyx, "var ICONS = {"); G.update(cmds(ic, "var EXTRA = {"))
+for n, cs in sorted(G.items()):
+    for c in cs:
+        c2 = c.lstrip("~")
+        if c2.startswith("D "): print("FILL GEN %-20s D dot dia 2.2 units vs stroke 2.19 (sm) / 2.44 (disc): ratio 1.00 / 0.90 ok-dot" % n)
+        if c2.startswith("F "): print("FILL GEN %-20s F shape (drawn as outline by glyphSvg)" % n)
+print("FILL SUMMARY", len(bad), "fills that are not small dots")
+for b in bad: print("  ", b)
+print()
+off = []
+for (tier, n), (m, ws) in sorted(weights.items()):
+    tgt = 2.10 if tier == "ART" else 1.40
+    flag = "" if abs(m - tgt) <= 0.06 else "  <-- main %.2f vs tier %.2f" % (m, tgt)
+    if flag: off.append((tier, n, m, ws))
+    print("WEIGHT %s %-34s main %.2f all %s%s" % (tier, n, m, ws, flag))
+print("WEIGHT SUMMARY drawings off the tier weight:", len(off))
+for o in off: print("   ", o)

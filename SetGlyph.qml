@@ -53,7 +53,8 @@ Item {
         if (g.small) {
             if (r.drawn !== "" && SetIcons.hasSm(r.drawn))
                 return g.mono ? SetIcons.smArtUrl(r.drawn, c, c, c, c, c, Theme.aGlyphFaint)
-                              : SetIcons.smArtUrl(r.drawn, Theme.textBase, g.accent, Theme.ok, Theme.danger, Theme.warn, Theme.aGlyphFaint);
+                              : SetIcons.smArtUrl(r.drawn, Theme.textBase, g.accent, Theme.ok, Theme.danger, Theme.warn, Theme.aGlyphFaint,
+                                                  [Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum]);
             return SetIcons.glyphSmUrl(r.glyph, c, Theme.aGlyphFaint);
         }
         if (r.drawn !== "" && SetIcons.hasArt(r.drawn)) return SetIcons.artUrl(r.drawn, g.pal);

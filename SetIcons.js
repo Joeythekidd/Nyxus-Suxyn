@@ -460,12 +460,15 @@ function _shell(p) {
 // a hand-drawn SMALL glyph (SetDiscArt.SM), its colours filled from the caller's Theme colours:
 // ink, the accent stroke, and the three status colours
 function hasSm(name) { return Art.SM[String(name)] !== undefined; }
-function smArtUrl(name, ink, acc, ok, bad, warn, faint) {
+function smArtUrl(name, ink, acc, ok, bad, warn, faint, rings) {
     var f = faint === undefined ? 0.35 : +faint;    // Theme.aGlyphFaint from the caller (SetGlyph, SetDisc)
-    var k = "sm|" + name + "|" + [ink, acc, ok, bad, warn, f].join("|");
+    // rings: the look's ring stops 1..4 (Theme.indigoGlow, violetGlow, plumGlow, plum), so a small glyph that
+    // uses them (the palette's four dabs) has the SAME colours as its disc (round 3); left out, they take `acc`
+    var R = (rings && rings.length === 4) ? rings.map(String) : [acc, acc, acc, acc].map(String);
+    var k = "sm|" + name + "|" + [ink, acc, ok, bad, warn, f].concat(R).join("|");
     if (_smCache[k]) return _smCache[k];
     var g = String(Art.SM[String(name)]).replace(/@INK@/g, String(ink)).replace(/@ACC@/g, String(acc))
-        .replace(/@R[1-4]@/g, String(acc)).replace(/@G[01]@/g, "none")
+        .replace(/@R1@/g, R[0]).replace(/@R2@/g, R[1]).replace(/@R3@/g, R[2]).replace(/@R4@/g, R[3]).replace(/@G[01]@/g, "none")
         .replace(/@OK@/g, String(ok)).replace(/@BAD@/g, String(bad)).replace(/@WARN@/g, String(warn))
         .replace(/@FAINT@/g, String(f));
     _smCache[k] = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">' + g + '</svg>');

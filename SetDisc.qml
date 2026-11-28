@@ -32,7 +32,8 @@ Item {
     readonly property string src: {
         if (d.small) {
             if (d.drawnName !== "" && SetIcons.hasSm(d.drawnName))
-                return SetIcons.smArtUrl(d.drawnName, Theme.textBase, Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn, Theme.aGlyphFaint);
+                return SetIcons.smArtUrl(d.drawnName, Theme.textBase, Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn, Theme.aGlyphFaint,
+                                         [Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum]);
             var g = (d.drawnName !== "" && SetIcons.ART_FALLBACK[d.drawnName] !== undefined) ? SetIcons.ART_FALLBACK[d.drawnName] : d.glyph;
             return SetIcons.glyphSmUrl(g, String(Theme.textBase));
         }
