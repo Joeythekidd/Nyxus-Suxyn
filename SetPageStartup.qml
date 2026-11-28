@@ -180,7 +180,7 @@ SetPage {
 
         SetRow {
             visible: page.probed && !page.dex
-            glyph: "\uf071"
+            icon: "warn"
             title: qsTr("Nothing on this desktop starts these")
             sub: qsTr("The start-up tool is not set to run, so these switches would have no effect")
         }
@@ -212,7 +212,7 @@ SetPage {
                     anchors.right: parent.right
                     // The glyph slot is reserved with a space and the app's own
                     // icon is drawn over it, so rows with and without icons line up.
-                    glyph: er.iconUrl !== "" ? " " : "\uf135"
+                    icon: er.iconUrl !== "" ? "" : "bolt"
                     title: er.modelData.name
                     sub: {
                         var s = er.modelData.comment !== "" ? er.modelData.comment : er.modelData.exec;
@@ -252,7 +252,7 @@ SetPage {
 
         SetRow {
             visible: page.note !== ""
-            glyph: "\uf05a"
+            icon: "info"
             title: page.note
         }
     }
@@ -282,7 +282,7 @@ SetPage {
 
                 SetButton {
                     text: qsTr("Add to startup")
-                    glyph: "\u002b"
+                    icon: "plus"
                     primary: true
                     tone: page.tone
                     busy: setProc.running && page.busyFile === page.addPick
@@ -302,7 +302,7 @@ SetPage {
             model: page.hypr
             delegate: SetRow {
                 required property var modelData
-                glyph: "\uf013"
+                icon: "gear"
                 title: modelData.label
                 sub: String(modelData.command).length > 110 ? String(modelData.command).substring(0, 107) + "…" : modelData.command
                 valueText: String(modelData.file).replace(/^.*\//, "") + ":" + modelData.line
