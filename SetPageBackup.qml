@@ -700,7 +700,7 @@ SetPage {
             title: page.rbMode === "pair" ? qsTr("Undo this change") : qsTr("Roll back now")
             sub: page.rbMode === "pair"
                  ? qsTr("A restore point is taken first, so this can be undone too")
-                 : qsTr("A restore point is taken first · restart when it finishes, open programs keep newer files until then")
+                 : qsTr("A restore point is taken first. Changes made after #%1 are kept. Restart when it finishes; open programs keep the newer files until then.")
                        .arg(page.latest)
 
             SetButton {
