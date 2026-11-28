@@ -633,6 +633,13 @@ Scope {
         // The acceptance bar is "reads like Start AND does not read as a
         // dark box". The 08-24 edge pass is in docs/proof/widgets-pane-0824/.
         property bool hovered: false
+        // 2026-11-27, the polish pass. `pressed`: a card that is one big
+        // button (Clock, SYSTEM) answers the press through the same rim light
+        // hover already uses. `scrollHold`: set by a ChipScroll while the
+        // pointer is on a list that can scroll, so a drag there scrolls the
+        // list instead of moving the card.
+        property bool pressed: false
+        property bool scrollHold: false
 
         // The content inset. Named because v2's chips derive their height
         // from their body and the arithmetic has to agree with the anchor
@@ -766,7 +773,7 @@ Scope {
             // (Pane.qml §4.4: "Never a blue outline"). `focusLevel` widens
             // and lifts the same dispersive rim that is already there, so a
             // hovered card is the same object under more light.
-            focusLevel: chip.hovered ? 0.45 : 0
+            focusLevel: chip.pressed ? 0.80 : (chip.hovered ? 0.45 : 0)
             Behavior on focusLevel {
                 NumberAnimation { duration: Theme.durQuick }
             }
@@ -911,6 +918,7 @@ Scope {
 
             DragHandler {
                 id: grab
+                enabled: !chip.scrollHold
                 target: null
                 acceptedButtons: Qt.LeftButton
                 cursorShape: Qt.SizeAllCursor
@@ -957,7 +965,11 @@ Scope {
     // micro tracking — the same typographic label the Start rail, the
     // flyout sections and MonthCalendar's weekday row already speak in.
     // §0 rule 1: uppercase here is typographic, not textual.
-    component ChipHead: RowLayout {
+    // 2026-11-27, the polish pass: the title and the trail are two faces (Inter
+    // and the numeral face). They are put on ONE baseline and both are placed
+    // on whole pixels (a row layout centres each by its own box, and a
+    // layout's baseline mode parks text on a fraction of a pixel).
+    component ChipHead: Item {
         id: head
         property string title: ""
         property string trail: ""
@@ -967,15 +979,20 @@ Scope {
         property bool pip: false
         property color pipColor: Theme.success.body
         Layout.fillWidth: true
-        spacing: Theme.s3
+        implicitHeight: Math.ceil(headTitle.implicitHeight)
         Rectangle {
             visible: head.pip
-            Layout.alignment: Qt.AlignVCenter
-            implicitWidth: 7; implicitHeight: 7; radius: 3.5
+            x: 0
+            y: Math.round((head.height - 7) / 2)
+            width: 7; height: 7; radius: 3.5
             color: head.pipColor
             Behavior on color { ColorAnimation { duration: Theme.durBase } }
         }
         Text {
+            renderType: Theme.textCrisp
+            id: headTitle
+            x: head.pip ? 7 + Theme.s3 : 0
+            y: 0
             text: head.title
             color: Theme.textDim              // 8.60:1 on Theme.elevated
             font.family: Theme.fUi
@@ -983,9 +1000,12 @@ Scope {
             font.weight: Theme.wStrong
             font.letterSpacing: Theme.trackMicro
         }
-        Item { Layout.fillWidth: true }
         Text {
+            renderType: Theme.textCrisp
+            id: headTrail
             visible: text.length > 0
+            x: Math.round(head.width - implicitWidth)
+            y: root.onBase(headTitle, headTrail)
             text: head.trail
             color: Theme.textMuted            // 12.26:1 on Theme.elevated
             font.family: Theme.fNum
@@ -998,10 +1018,39 @@ Scope {
     // not a state (`_tokens.edges.seams.idle._role`) — seams are exempt
     // from the 3:1 mark floor by that ruling, which is why this is the one
     // element here with no ratio quoted against it.
-    component ChipRule: Rectangle {
+    //
+    // 2026-11-27, the polish pass: the hairline is ETCHED. A 1 px cut (dark)
+    // with its lit lower lip (the old seam, same colour and strength), both
+    // fading out over the last few pixels at either end so the rule melts
+    // into the glass instead of stopping at the padding. Two static
+    // rectangles; nothing animates.
+    component ChipRule: Item {
+        id: rule
         Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: Theme.soften(Theme.lookSeam, 0.34)
+        Layout.preferredHeight: 2
+        implicitHeight: 2
+        height: 2
+        Rectangle {
+            width: rule.width; height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.00; color: Theme.soften(Theme.void_, 0.0) }
+                GradientStop { position: 0.08; color: Theme.soften(Theme.void_, 0.55) }
+                GradientStop { position: 0.92; color: Theme.soften(Theme.void_, 0.55) }
+                GradientStop { position: 1.00; color: Theme.soften(Theme.void_, 0.0) }
+            }
+        }
+        Rectangle {
+            y: 1
+            width: rule.width; height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.00; color: Theme.soften(Theme.lookSeam, 0.0) }
+                GradientStop { position: 0.08; color: Theme.soften(Theme.lookSeam, 0.34) }
+                GradientStop { position: 0.92; color: Theme.soften(Theme.lookSeam, 0.34) }
+                GradientStop { position: 1.00; color: Theme.soften(Theme.lookSeam, 0.0) }
+            }
+        }
     }
 
     // TRK-3762. This was a Canvas drawing a 1.4 px `glacier[5]` polyline —
@@ -1049,8 +1098,10 @@ Scope {
             ctx.lineWidth = 1.4;
             ctx.beginPath();
             for (var j = 0; j < s.length; j++) {
-                var x = j * (width - 1) / (s.length - 1);
-                var y = height - 1 - (Number(s[j]) / mx) * (height - 2);
+                // Vertices on pixel centres: the same line, without the grey
+                // fringe a fractional vertex gives every flat run.
+                var x = Math.round(j * (width - 1) / (s.length - 1)) + 0.5;
+                var y = Math.round(height - 1 - (Number(s[j]) / mx) * (height - 2)) + 0.5;
                 if (j === 0) ctx.moveTo(x, y);
                 else ctx.lineTo(x, y);
             }
@@ -1058,16 +1109,22 @@ Scope {
         }
     }
 
-    component RateRow: RowLayout {
+    // 2026-11-27, the polish pass: label, detail and readout on ONE baseline,
+    // all three on whole pixels (see ChipHead).
+    component RateRow: Item {
         id: rate
         property string label: ""
         property string detail: ""
         property bool   detailOk: false
         property string readout: ""
         Layout.fillWidth: true
-        spacing: Theme.s3
+        implicitHeight: Math.ceil(rateLabel.implicitHeight)
         Text {
-            Layout.fillWidth: true
+            renderType: Theme.textCrisp
+            id: rateLabel
+            x: 0
+            y: 0
+            width: Math.max(0, (rateDetail.visible ? rateDetail.x : rateReadout.x) - Theme.s3)
             text: rate.label
             color: Theme.textMuted            // 12.26:1
             font.family: Theme.fUi
@@ -1075,22 +1132,146 @@ Scope {
             elide: Text.ElideRight
         }
         Text {
+            renderType: Theme.textCrisp
+            id: rateDetail
             visible: text.length > 0
+            width: Math.min(96, Math.ceil(implicitWidth))
+            x: Math.round(rateReadout.x - Theme.s3 - width)
+            y: root.onBase(rateLabel, rateDetail)
             text: rate.detail
             color: rate.detailOk ? Theme.success.dim   // 8.10:1
                                  : Theme.textDim       // 8.60:1
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             elide: Text.ElideRight
-            Layout.maximumWidth: 96
         }
         Text {
+            renderType: Theme.textCrisp
+            id: rateReadout
+            // A long device name gives way before it can run over the label.
+            width: Math.min(Math.ceil(implicitWidth), Math.round(rate.width * 0.72))
+            x: rate.width - width
+            elide: Text.ElideRight
+            y: root.onBase(rateLabel, rateReadout)
             text: rate.readout
             color: Theme.text                 // 16.70:1
             font.family: Theme.fNum
             font.pixelSize: Theme.tMicro
             font.features: ({ "tnum": 1 })
         }
+    }
+
+    // ── 2026-11-27 · the polish pass: controls that answer the pointer ────
+    // Owner: "polish everything up a lot heavier ... tighter, cleaner,
+    // sharper". Three small parts so that EVERY control on a card has the same
+    // rest / hover / pressed states, on the same plate, on whole pixels:
+    //
+    //   ChipLink   a word you can tap ("Notes", "10 days", "Clear 2 done")
+    //   ChipIcon   a glyph you can tap (pin, day, remove)
+    //   ChipKey    a transport key (Now Playing), around the shell's MediaGlyph
+    //
+    // The widgets' radius ladder, in one place: the card is Theme.r2 (14), a
+    // plate inside it Theme.r1 (8), a control `rCtl` (4), a pip `rPip` (2).
+    // Spacing is Theme.s1..s8 only.
+    readonly property int rCtl: Theme.s2
+    readonly property int rPip: Theme.s1
+    // One row height for every list on the cards (calendar NEXT, weather days),
+    // and how much of the next row shows when a list has more (it dissolves).
+    readonly property int rowH: 18
+    readonly property int peek: 10
+
+    // WHOLE PIXELS. `onBase` puts one label on another's baseline and on the
+    // pixel grid at once (both must share a parent); `mid` centres on a whole
+    // pixel. A row layout's baseline mode and `anchors.baseline` both leave
+    // text on a fraction of a pixel, which is soft text, so the cards place
+    // their labels with these two instead.
+    function onBase(ref, me) { return Math.round(ref.y + ref.baselineOffset - me.baselineOffset); }
+    function mid(outer, inner) { return Math.round((outer - inner) / 2); }
+
+    component ChipLink: Item {
+        id: link
+        property string text: ""
+        property color rest: Theme.textDim
+        signal tapped()
+        implicitWidth: Math.ceil(linkText.implicitWidth) + 2 * Theme.s2
+        implicitHeight: Math.ceil(linkText.implicitHeight) + 2 * Theme.s1
+        // So a link can sit on the same baseline as the text beside it.
+        baselineOffset: linkText.y + linkText.baselineOffset
+        Rectangle {
+            anchors.fill: parent
+            radius: root.rCtl
+            color: Theme.soften(Theme.stateLayer[5],
+                                linkTap.pressed ? 0.24 : (linkHov.hovered ? 0.14 : 0))
+        }
+        Text {
+            id: linkText
+            renderType: Theme.textCrisp
+            x: Theme.s2
+            y: Theme.s1
+            text: link.text
+            color: linkTap.pressed ? Theme.stateLayer[0]
+                 : (linkHov.hovered ? Theme.text : link.rest)
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tMicro
+            font.weight: Theme.wStrong
+        }
+        HoverHandler { id: linkHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { id: linkTap; onTapped: link.tapped() }
+    }
+
+    component ChipIcon: Item {
+        id: btn
+        property string name: "plus"
+        property color rest: Theme.textMuted
+        // A latched control (a pinned row) keeps its own colour at rest.
+        property bool on: false
+        property color onColor: Theme.goldGlow
+        signal tapped()
+        implicitWidth: 20
+        implicitHeight: 20
+        Rectangle {
+            anchors.fill: parent
+            radius: root.rCtl
+            color: Theme.soften(Theme.stateLayer[5],
+                                btnTap.pressed ? 0.26 : (btnHov.hovered ? 0.16 : 0))
+        }
+        ChipGlyph {
+            x: 2; y: 2
+            name: btn.name
+            color: btnTap.pressed ? Theme.stateLayer[0]
+                 : (btn.on ? btn.onColor : (btnHov.hovered ? Theme.text : btn.rest))
+        }
+        HoverHandler { id: btnHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { id: btnTap; onTapped: btn.tapped() }
+    }
+
+    component ChipKey: Item {
+        id: key
+        property string name: "play"
+        property int glyph: 16
+        property bool live: true
+        property color rest: Theme.textMuted
+        signal tapped()
+        implicitWidth: 28
+        implicitHeight: 28
+        Rectangle {
+            anchors.fill: parent
+            radius: root.rCtl
+            visible: key.live
+            color: Theme.soften(Theme.stateLayer[5],
+                                keyTap.pressed ? 0.26 : (keyHov.hovered ? 0.16 : 0))
+        }
+        MediaGlyph {
+            x: Math.round((key.width - key.glyph) / 2)
+            y: Math.round((key.height - key.glyph) / 2)
+            name: key.name
+            size: key.glyph
+            color: !key.live ? Theme.lookSeam
+                 : (keyTap.pressed ? Theme.stateLayer[0]
+                 : (keyHov.hovered ? Theme.text : key.rest))
+        }
+        HoverHandler { id: keyHov; enabled: key.live; cursorShape: Qt.PointingHandCursor }
+        TapHandler { id: keyTap; enabled: key.live; onTapped: key.tapped() }
     }
 
     // ── Clock ────────────────────────────────────────────────────────────
@@ -1207,6 +1388,7 @@ Scope {
                 spacing: Theme.s4
 
                 Text {
+                    renderType: Theme.textCrisp
                     // ⚠ `Prefs.timeBare`, NOT `Prefs.timeFmt` — TRK-3907,
                     // and this is the defect the owner reported three times.
                     // `timeFmt`'s 12-hour arm is "h:mm AP", so this drew the
@@ -1220,6 +1402,7 @@ Scope {
                     // to the column beside this one, at `tMicro`, exactly
                     // once. See `Prefs.timeBare` for why the numerals-only
                     // form has to be a function and not a format string.
+                    id: bigTime
                     text: Prefs.timeBare(wClock.now)
                     color: Theme.text                 // 16.70:1 on Theme.elevated
                     // The largest numeral in the build, read at room distance
@@ -1268,13 +1451,23 @@ Scope {
                 ColumnLayout {
                     id: secCol
                     Layout.alignment: Qt.AlignBottom
-                    Layout.bottomMargin: Theme.s5
+                    // ON THE NUMERAL'S BASELINE (2026-11-27). This was a flat
+                    // `Theme.s5` under the column, which only looked right for
+                    // one font size. The margin is now the numeral's own
+                    // descent less the last line's, so "AM" (or the seconds, on
+                    // a 24-hour clock) stands on the line the digits stand on.
+                    readonly property Item lastLine: apText.visible ? apText : secText
+                    Layout.bottomMargin: Math.max(0, Math.round(
+                        (bigTime.height - bigTime.baselineOffset)
+                        - (secCol.lastLine.height - secCol.lastLine.baselineOffset)))
                     spacing: 0
                     Text {
+                        renderType: Theme.textCrisp
                         // Seconds are the whole reason this chip stops
                         // reading as a sticker: something on it moves.
                         // Deliberately small and dim — a clock you read is
                         // the minutes, a clock you believe is the seconds.
+                        id: secText
                         text: Qt.formatTime(wClock.now, "ss")
                         color: Theme.textDim          // 8.60:1
                         font.family: Theme.fTech   // TIMEPIECE -> fTech (gate 13q21): the seconds sit beside the
@@ -1284,6 +1477,8 @@ Scope {
                         font.features: ({ "tnum": 1 })
                     }
                     Text {
+                        renderType: Theme.textCrisp
+                        id: apText
                         visible: !Prefs.clock24h
                         text: Qt.formatTime(wClock.now, "AP")
                         color: Theme.textDim          // 8.60:1
@@ -1297,6 +1492,7 @@ Scope {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 // §3: weekday + day + month, compact.
                 text: Qt.formatDate(wClock.now, "dddd · d MMMM")
@@ -1319,6 +1515,7 @@ Scope {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: {
                     var hm = Prefs.clock24h ? wClock.zoneT24 : wClock.zoneT12;
@@ -1338,6 +1535,7 @@ Scope {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: (Reminders.items, Reminders.upcoming(1).length > 0)
                 text: {
@@ -1359,7 +1557,10 @@ Scope {
 
         // A real destination: the Clock surface, which owns the month and
         // the reminder editor. `Bus.toggleClock()` is its only opener.
-        TapHandler { onTapped: Bus.toggleClock() }
+        TapHandler {
+            onTapped: Bus.toggleClock()
+            onPressedChanged: wClock.pressed = pressed
+        }
 
         Timer {
             running: wClock.visible
@@ -1713,7 +1914,10 @@ Scope {
 
         // Deep-link into the panel that owns these numbers in full. "system"
         // is SidePanel's own section key, not a string invented here.
-        TapHandler { onTapped: Bus.openHardware() }
+        TapHandler {
+            onTapped: Bus.openHardware()
+            onPressedChanged: wVitals.pressed = pressed
+        }
     }
 
     // ── Sticky note ──────────────────────────────────────────────────────
@@ -1724,63 +1928,221 @@ Scope {
         id: wSticky
         slug: "sticky"
         // ── TRK-3231 · THE NOTE MOVED COLUMNS ────────────────────────────
-        // It used to be the third card under Clock and SYSTEM, and that is
-        // what put it in the bar: SYSTEM is the tallest card in the set by
-        // a wide margin, so the left column carried three cards' worth of
-        // height plus a card that only grows as the machine reports more,
-        // while the right column ran out of content less than half way down
-        // and left a large empty region under Weather. Same five widgets,
-        // same data, redistributed: LEFT is Clock → SYSTEM, RIGHT is
-        // Calendar → Weather → NOTE, and the two columns now end within
+        // RIGHT is Calendar → Weather → NOTE: the two columns end within
         // about a card of each other instead of one overrunning the chrome
-        // while the other stops mid-screen. The fence above is what keeps
-        // that true when the heights move; this is what makes the set read
-        // as an arrangement.
+        // while the other stops mid-screen.
         stackAfter: wWeather
         columnTail: wPlaying
         // INLINE, and the quietest card in the set — no bloom, the
         // lowest MirrorEdge strength, the softest Lip and Sheen. A note is
         // a piece of paper lying ON the desktop: it emits no light, it has
-        // no state, nothing about it floats.
-        //
-        // It was cut at zRole 0 (chrome) first, because that is what "a
-        // note is not an instrument" argues for, and the capture said no:
-        // measured off the same frame, the left rim peaked at **L 58.07**
-        // against 70.31 / 74.53 for the two inline cards and 92.92 /
-        // 103.91 for the two swells — the card stopped having an edge and
-        // went back to being a soft dark rectangle on the wallpaper, which
-        // is WIP-259's failure arriving by the opposite road. e0's rim
-        // (0.38) is calibrated for the BAR, a surface that spans the screen
-        // and is read by its contents; a card floating on a
-        // wallpaper has to draw its own outline. So: rung 1, everything
-        // else about it kept quiet. Numbers in
-        // docs/proof/widgets-pane-0824/.
+        // no state, nothing about it floats. (Rung 1, not 0: at chrome the
+        // card lost its edge and went back to a soft dark rectangle on the
+        // wallpaper. Numbers in docs/proof/widgets-pane-0824/.)
         zRole: 1
-        // Quieter than the other two inline cards, which is where the
-        // note's own rung really lives.
         quiet: true
         // 300 to sit flush with Calendar and Weather above it — a column
-        // of three widths does not read as a column (TRK-3231).
-        //
-        // 190 → 260 in the same pass, and it is the note that grows because
-        // it is the only card here whose height is a PROMISE rather than a
-        // report: everything else is `implicitHeight`, so making one of them
-        // taller would just add empty box. Measured on the nested 1920×1080
-        // capture: LEFT ends at 827 and RIGHT ended at 748, both against a
-        // 996 fence — 190 left the right column stopping 79 px short of its
-        // neighbour for no reason. At 260 it ends at 818 and the note shows
-        // roughly three more lines before it has to scroll.
+        // of three widths does not read as a column (TRK-3231). 260 because
+        // the note is the only card whose height is a PROMISE rather than a
+        // report: it is a scroll area, and a box that grows as you type is
+        // not one.
         classicW: 300; classicH: 260
         wantsKeys: true
         sessionLocked: root.locked
+
+        // ── 2026-11-27 · THE NOTE IS A SHORT LIST ────────────────────────
+        // His note file had been 0 bytes since August: one free text box was
+        // not worth using. One line of the file is now one row on the card.
+        // The file is the same plain text file and stays readable and
+        // editable in any editor:
+        //
+        //     - [ ] Order thermal paste @2026-12-02 !pin
+        //     - [x] Re-seat the GPU fan cable
+        //     - A line with no box is a plain note
+        //
+        //   `- [ ]` / `- [x]`  a thing to do, open or done
+        //   `@YYYY-MM-DD`      a due day: the calendar card marks that day and
+        //                      lists it under NEXT
+        //   `!pin`             pinned: stays at the top
+        // Anything already in the file that is not in this shape is kept, as
+        // plain rows, in its own order. Nothing is ever dropped on load.
+        property var items: []
+        property string rawText: ""
         // For the themed faces, which carry their own editor: the text, a
         // way to write it (through this card's one debounced save), and
         // whether the face's editor has focus (the focus grab honours it).
-        readonly property string noteText: stickyEdit.text
+        readonly property string noteText: wSticky.rawText
         property bool faceEditing: false
         function noteEdited(t) {
-            if (stickyEdit.text !== t)
-                stickyEdit.text = t;
+            if (wSticky.rawText !== t) {
+                wSticky.load(t);
+                stickySave.restart();
+            }
+        }
+        // Settings > Desktop widgets > "Finished notes".
+        readonly property bool showDone: SettingsStore.boolValue("widget_note_show_done", true)
+
+        function iso(d) {
+            function p(n) { return (n < 10 ? "0" : "") + n; }
+            return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+        }
+        function fromIso(s) {
+            var p = s.split("-");
+            return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+        }
+        function parse(t) {
+            var out = [], lines = (t || "").split("\n");
+            for (var i = 0; i < lines.length; i++) {
+                var ln = lines[i].replace(/\s+$/, "");
+                if (ln.trim() === "") continue;
+                var it = { text: "", done: false, due: "", pin: false, task: false };
+                var m = ln.match(/^\s*[-*]\s*\[( |x|X)\]\s*(.*)$/);
+                if (m) { it.task = true; it.done = m[1] !== " "; ln = m[2]; }
+                else { var b = ln.match(/^\s*[-*]\s+(.*)$/); if (b) ln = b[1]; }
+                var d = ln.match(/(?:^|\s)@(\d{4}-\d{2}-\d{2})(?=\s|$)/);
+                if (d) { it.due = d[1]; ln = ln.replace(d[0], " "); }
+                if (/(?:^|\s)!pin(?=\s|$)/.test(ln)) { it.pin = true; ln = ln.replace(/(?:^|\s)!pin(?=\s|$)/, " "); }
+                it.text = ln.replace(/\s+/g, " ").trim();
+                if (it.text !== "") out.push(it);
+            }
+            return out;
+        }
+        function serialize(list) {
+            var s = "";
+            for (var i = 0; i < list.length; i++) {
+                var it = list[i];
+                s += "- " + (it.task ? (it.done ? "[x] " : "[ ] ") : "") + it.text
+                   + (it.due ? " @" + it.due : "") + (it.pin ? " !pin" : "") + "\n";
+            }
+            return s;
+        }
+        function load(t) { wSticky.items = wSticky.parse(t); wSticky.rawText = t; }
+        function commit(list) {
+            wSticky.items = list;
+            wSticky.rawText = wSticky.serialize(list);
+            stickySave.restart();
+        }
+        // Quick add. "Call the vet @fri !" -> due next Friday, pinned.
+        //   @today  @tomorrow  @mon..@sun  @12/4  @2026-12-04      ! or !pin
+        function addLine(s) {
+            var t = (s || "").trim();
+            if (t === "") return;
+            var it = { text: "", done: false, due: "", pin: false, task: true };
+            var words = t.split(/\s+/), keep = [];
+            var names = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+            var now = new Date();
+            for (var i = 0; i < words.length; i++) {
+                var w = words[i], lw = w.toLowerCase();
+                if (lw === "!" || lw === "!pin") { it.pin = true; continue; }
+                if (lw.charAt(0) === "@" && lw.length > 1) {
+                    var k = lw.slice(1), dt = null, md = k.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/);
+                    if (k === "today") dt = now;
+                    else if (k === "tomorrow" || k === "tmrw") dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+                    else if (names.indexOf(k.slice(0, 3)) >= 0) {
+                        var add = (names.indexOf(k.slice(0, 3)) - now.getDay() + 7) % 7;
+                        dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (add === 0 ? 7 : add));
+                    } else if (/^\d{4}-\d{2}-\d{2}$/.test(k)) dt = wSticky.fromIso(k);
+                    else if (md) {
+                        dt = new Date(md[3] ? parseInt(md[3], 10) : now.getFullYear(), parseInt(md[1], 10) - 1, parseInt(md[2], 10));
+                        if (!md[3] && dt.getTime() < new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime())
+                            dt.setFullYear(dt.getFullYear() + 1);
+                    }
+                    if (dt) { it.due = wSticky.iso(dt); continue; }
+                }
+                keep.push(w);
+            }
+            it.text = keep.join(" ");
+            if (it.text === "") return;
+            var list = wSticky.items.slice();
+            list.push(it);
+            wSticky.commit(list);
+        }
+        function patch(i, f) {
+            var list = wSticky.items.slice();
+            var it = { text: list[i].text, done: list[i].done, due: list[i].due, pin: list[i].pin, task: list[i].task };
+            f(it);
+            list[i] = it;
+            wSticky.commit(list);
+        }
+        function toggleDone(i) { wSticky.patch(i, function (it) { it.task = true; it.done = !it.done; }); }
+        function togglePin(i) { wSticky.patch(i, function (it) { it.pin = !it.pin; }); }
+        // none -> today -> tomorrow -> a week out -> none
+        function cycleDue(i) {
+            var n = new Date(), t0 = wSticky.iso(n);
+            var t1 = wSticky.iso(new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1));
+            var t7 = wSticky.iso(new Date(n.getFullYear(), n.getMonth(), n.getDate() + 7));
+            wSticky.patch(i, function (it) {
+                it.due = it.due === "" ? t0 : it.due === t0 ? t1 : it.due === t1 ? t7 : "";
+            });
+        }
+        function removeAt(i) {
+            var list = wSticky.items.slice();
+            list.splice(i, 1);
+            wSticky.commit(list);
+        }
+        function clearDone() {
+            var list = [];
+            for (var i = 0; i < wSticky.items.length; i++)
+                if (!wSticky.items[i].done) list.push(wSticky.items[i]);
+            wSticky.commit(list);
+        }
+        // Row order on the card: pinned, then open (dated first, soonest first),
+        // then done. The FILE keeps the order things were written in.
+        readonly property var view: {
+            var idx = [];
+            var its = wSticky.items;
+            for (var i = 0; i < its.length; i++)
+                if (wSticky.showDone || !its[i].done) idx.push(i);
+            function rank(it) { return it.done ? 2 : (it.pin ? 0 : 1); }
+            idx.sort(function (a, b) {
+                var ra = rank(its[a]), rb = rank(its[b]);
+                if (ra !== rb) return ra - rb;
+                var da = its[a].due || "9999", db = its[b].due || "9999";
+                if (da !== db) return da < db ? -1 : 1;
+                return a - b;
+            });
+            return idx;
+        }
+        readonly property int openCount: {
+            var n = 0;
+            for (var i = 0; i < wSticky.items.length; i++)
+                if (!wSticky.items[i].done) n++;
+            return n;
+        }
+        readonly property int doneCount: wSticky.items.length - wSticky.openCount
+        // For the calendar card.
+        function dueCount(y, m, d) {
+            var key = wSticky.iso(new Date(y, m, d)), n = 0;
+            for (var i = 0; i < wSticky.items.length; i++)
+                if (!wSticky.items[i].done && wSticky.items[i].due === key) n++;
+            return n;
+        }
+        function dueSoon(limit) {
+            var out = [];
+            for (var i = 0; i < wSticky.items.length; i++) {
+                var it = wSticky.items[i];
+                if (!it.done && it.due !== "")
+                    out.push({ ts: wSticky.fromIso(it.due).getTime(), text: it.text });
+            }
+            out.sort(function (a, b) { return a.ts - b.ts; });
+            return out.slice(0, limit || 3);
+        }
+        function daysTo(due) {
+            var n = new Date();
+            var t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+            return Math.round((wSticky.fromIso(due).getTime() - t0) / 86400000);
+        }
+        function dueLabel(due) {
+            var days = wSticky.daysTo(due);
+            if (days < 0) return qsTr("Late");
+            if (days === 0) return qsTr("Today");
+            if (days === 1) return qsTr("Tomorrow");
+            if (days < 7) return Qt.formatDate(wSticky.fromIso(due), "ddd");
+            return Qt.formatDate(wSticky.fromIso(due), "MMM d");
+        }
+        function dueTone(due) {
+            var days = wSticky.daysTo(due);
+            return days < 0 ? Theme.goldGlow : (days === 0 ? Theme.lookHot : Theme.textDim);
         }
 
         FileView {
@@ -1793,65 +2155,57 @@ Scope {
             onLoaded: wSticky.hydrateNote()
         }
 
-        // Start's search field has no live `text:` binding to a file.
-        // `text: stickyFile.text()` reapplied the disk value on every
-        // FileView notify and ate the keystroke — the field looked dead
-        // even after the compositor granted keys.
+        // Disk -> card. Never while the add field has the caret (a reload
+        // must not eat a keystroke), and it never marks the note "saved":
+        // only a real write does that.
         function hydrateNote() {
-            if (stickyEdit.activeFocus)
+            if (addField.activeFocus)
                 return;
             var t = stickyFile.text() || "";
-            if (stickyEdit.text !== t)
-                stickyEdit.text = t;
+            if (wSticky.rawText !== t)
+                wSticky.load(t);
         }
 
         // Same door as Clock / Start: OnDemand lets the compositor give
         // this layer keys; the grab is what actually takes them from the
-        // focused window once the note has Qt focus.
+        // focused window once the add field has Qt focus.
         HyprlandFocusGrab {
             windows: [wSticky]
-            active: stickyEdit.activeFocus || wSticky.faceEditing
+            active: addField.activeFocus || wSticky.faceEditing
         }
 
         IpcHandler {
             target: "sticky"
             function focusNote(): string {
-                stickyEdit.forceActiveFocus();
-                return stickyEdit.activeFocus ? "focused" : "miss";
+                addField.forceActiveFocus();
+                return addField.activeFocus ? "focused" : "miss";
             }
-            function peek(): string { return stickyEdit.text; }
-            // Harness door. Inserts at the caret after taking Qt focus —
-            // the compositor key path is OnDemand + the grab; this is how
-            // a nested run without wtype still lands bytes in the field.
+            function peek(): string { return wSticky.rawText; }
+            // Harness door: adds one row exactly as typing it and pressing
+            // Enter would, and ticks one. No keystrokes are needed to test.
             function enter(s: string): string {
-                stickyEdit.forceActiveFocus();
-                stickyEdit.insert(stickyEdit.cursorPosition, s);
-                return stickyEdit.text;
+                wSticky.addLine(s);
+                return wSticky.rawText;
+            }
+            function toggle(i: int): string {
+                if (i >= 0 && i < wSticky.items.length) wSticky.toggleDone(i);
+                return wSticky.rawText;
             }
         }
 
-        // TRK-2930: the note only ever saved on `onEditingFinished`, which
-        // for a TextEdit means losing focus — and a desktop widget on the
-        // BOTTOM layer under a full-screen window may never get focus back
-        // to lose. Type a note, walk away, and the shell restarts with an
-        // empty chip. So it also autosaves on a quiet second, and the head
-        // says when it last wrote, because a note you cannot tell was saved
-        // is a note you do not trust.
+        // TRK-2930: a desktop widget on the BOTTOM layer may never get focus
+        // back to lose, so the note saves itself one quiet second after any
+        // change, and the head says when it last wrote, because a note you
+        // cannot tell was saved is a note you do not trust.
         property string savedAt: ""
         Timer {
             id: stickySave
-            // 13q32: the floor is 1000 ms and it applies to a DEBOUNCE too.
-            // This is not a poll — it fires once after you stop typing — but
-            // the gate cannot tell those apart from the outside, and the
-            // reason it exists does not care: HANDOFF records two labels at
-            // 50 ms starving the event loop until the password field
-            // rendered but would not accept input. 1000 ms of quiet before
-            // a note saves is not a worse note.
+            // 13q32: a DEBOUNCE, not a poll. It fires once, 1000 ms after the
+            // last change.
             interval: 1000
             onTriggered: {
-                stickyFile.setText(stickyEdit.text);
-                wSticky.savedAt = Qt.formatTime(new Date(),
-                                                Prefs.timeFmt);
+                stickyFile.setText(wSticky.rawText);
+                wSticky.savedAt = Qt.formatTime(new Date(), Prefs.timeFmt);
             }
         }
 
@@ -1861,15 +2215,22 @@ Scope {
             anchors.fill: parent
             spacing: Theme.s3
 
-            RowLayout {
+            // The head: one baseline for all four labels, on whole pixels.
+            Item {
+                id: noteHead
                 Layout.fillWidth: true
-                spacing: Theme.s3
-                Rectangle {          // the gold pin, now on the head line
-                    Layout.alignment: Qt.AlignVCenter
-                    implicitWidth: 7; implicitHeight: 7; radius: 3.5
+                implicitHeight: notesLink.implicitHeight
+                Rectangle {          // the gold pin, on the head line
+                    x: 0
+                    y: root.mid(noteHead.height, 7)
+                    width: 7; height: 7; radius: 3.5
                     color: Theme.gold                 // 3.73:1 on Theme.elevated
                 }
                 Text {
+                    id: noteTitle
+                    renderType: Theme.textCrisp
+                    x: 7 + Theme.s3
+                    y: root.onBase(notesLink, noteTitle)
                     text: qsTr("NOTE")
                     color: Theme.textDim              // 8.60:1
                     font.family: Theme.fUi
@@ -1877,12 +2238,25 @@ Scope {
                     font.weight: Theme.wStrong
                     font.letterSpacing: Theme.trackMicro
                 }
-                Item { Layout.fillWidth: true }
                 Text {
-                    // The third and last green: the stamp only ever appears
-                    // AFTER a write actually landed, so it is a report of a
-                    // good thing that happened rather than a decoration.
-                    // `Theme.success.dim` #09c36c — 8.10:1 on Theme.elevated.
+                    id: noteOpen
+                    renderType: Theme.textCrisp
+                    x: Math.round(noteTitle.x + noteTitle.implicitWidth + Theme.s3)
+                    y: root.onBase(notesLink, noteOpen)
+                    visible: wSticky.items.length > 0
+                    text: qsTr("%1 open").arg(wSticky.openCount)
+                    color: Theme.textMuted
+                    font.family: Theme.fNum
+                    font.pixelSize: Theme.tMicro
+                    font.features: ({ "tnum": 1 })
+                }
+                Text {
+                    id: noteSaved
+                    renderType: Theme.textCrisp
+                    x: Math.round(notesLink.x - Theme.s1 - implicitWidth)
+                    y: root.onBase(notesLink, noteSaved)
+                    // The stamp only ever appears AFTER a write actually
+                    // landed: a report of a good thing that happened.
                     visible: wSticky.savedAt.length > 0
                     text: qsTr("Saved %1").arg(wSticky.savedAt)
                     color: Theme.success.dim          // 8.10:1
@@ -1890,76 +2264,228 @@ Scope {
                     font.pixelSize: Theme.tMicro
                     font.features: ({ "tnum": 1 })
                 }
-                Text {
-                    // Same store as the Notes app lives beside, not instead
-                    // of, this chip. Does not take keys — the editor still
-                    // owns wantsKeys / OnDemand (TRK-3148).
+                // Same store as the Notes app lives beside, not instead of,
+                // this chip (TRK-3148).
+                ChipLink {
+                    id: notesLink
+                    x: noteHead.width - width + Theme.s2
                     text: qsTr("Notes")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tMicro
-                    font.weight: Theme.wStrong
-                    TapHandler {
-                        onTapped: Bus.openNotes()
-                    }
+                    onTapped: Bus.openNotes()
                 }
             }
             ChipRule {}
 
-            Flickable {
-                // WIP-640(e). This said `flick: stickyEdit` — a TextEdit —
-                // and ScrollRail's `flick` is a `required property
-                // Flickable`, so every single shell start logged
-                //   "Unable to assign QQuickTextEdit to QQuickFlickable"
-                // and the rail was left with no surface: it never drew, and
-                // the one sticky note in the build scrolled with no
-                // indicator, which is the exact defect WIP-332 exists to
-                // have removed. The rail wants the SCROLLING surface, not
-                // the thing being scrolled — so the Flickable has a name and
-                // gives it.
-                id: stickyFlick
-                ScrollRail { flick: stickyFlick }   // WIP-332 · WIP-640(e)
+            // ── quick add ────────────────────────────────────────────────
+            Item {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                // A short note must not eat the first click as a flick —
-                // that click is what focuses the field.
-                interactive: contentHeight > height
-                // Explicit, because a Flickable whose content height is left
-                // to be derived reports it from the contentItem's children —
-                // and one of those children is now the rail itself, which is
-                // bound to the very numbers it would then be sizing.
-                contentHeight: stickyEdit.paintedHeight + Theme.s3
-                contentWidth: width
-
-                TextEdit {
-                    id: stickyEdit
-                    width: stickyFlick.width
-                    wrapMode: TextEdit.Wrap
+                implicitHeight: 20
+                ChipGlyph {
+                    x: 0; y: 2
+                    name: "plus"
+                    color: addField.activeFocus ? Theme.lookHot
+                         : (addHov.hovered ? Theme.text : Theme.textDim)
+                }
+                TextInput {
+                    id: addField
+                    renderType: Theme.textCrisp
+                    x: 16 + Theme.s4
+                    y: root.mid(parent.height, height)
+                    width: parent.width - x
                     color: Theme.text                 // 16.70:1
                     font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
+                    font.pixelSize: Theme.tLabel
                     selectByMouse: true
                     activeFocusOnPress: true
+                    clip: true
                     selectionColor: Theme.soften(Theme.lookHot, 0.28)
-                    onTextChanged: stickySave.restart()
-                    onEditingFinished: stickySave.triggered()
-                    Component.onCompleted: wSticky.hydrateNote()
-
-                    // Start's placeholder hides on focus and does not steal
-                    // the click. `enabled: false` so it cannot eat the press
-                    // that should focus the editor.
+                    onAccepted: {
+                        wSticky.addLine(addField.text);
+                        addField.text = "";
+                    }
+                    Keys.onEscapePressed: { addField.text = ""; addField.focus = false; }
+                    // Start's placeholder: it does not steal the click that
+                    // should focus the field.
                     Text {
-                        anchors.fill: parent
+                        renderType: Theme.textCrisp
+                        x: 0
+                        y: root.mid(addField.height, height)
+                        width: addField.width
                         enabled: false
-                        visible: stickyEdit.text.length === 0
-                                 && !stickyEdit.activeFocus
-                        text: qsTr("Nothing noted. Click to write.")
+                        visible: addField.text.length === 0
+                        text: addField.activeFocus ? qsTr("Type, then Enter.  @fri sets a day,  ! pins")
+                                                   : qsTr("Add a note")
+                        color: addHov.hovered && !addField.activeFocus ? Theme.textMuted : Theme.textDim
+                        font.family: Theme.fUi
+                        font.pixelSize: addField.activeFocus ? Theme.tCaption : Theme.tLabel
+                        elide: Text.ElideRight
+                    }
+                }
+                HoverHandler { id: addHov; cursorShape: Qt.IBeamCursor }
+            }
+            // The rule under the field lights while you are typing in it.
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: Theme.soften(addField.activeFocus ? Theme.lookHot : Theme.lookSeam,
+                                    addField.activeFocus ? 0.70 : 0.34)
+                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+            }
+
+            // ── the list: edgeless (no rail, no frame; rows dissolve at the
+            // edge where more is hidden) ───────────────────────────────────
+            ChipScroll {
+                id: stickyFlick
+                chip: wSticky
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                contentWidth: width
+                contentHeight: listCol.implicitHeight
+
+                Column {
+                    id: listCol
+                    width: stickyFlick.width
+                    spacing: Theme.s1
+
+                    Repeater {
+                        model: wSticky.view
+                        delegate: Item {
+                            id: row
+                            required property int modelData
+                            required property int index
+                            readonly property var it: wSticky.items[row.modelData]
+                                || ({ text: "", done: false, due: "", pin: false, task: false })
+                            readonly property bool hot: rowHov.hovered
+                            width: listCol.width
+                            height: Math.max(22, label.implicitHeight + 6)
+
+                            HoverHandler { id: rowHov }
+
+                            // The box (a thing to do): an inset well that
+                            // answers hover and press; ticked, it is lit.
+                            Rectangle {
+                                id: box
+                                x: 0; y: 3
+                                width: 16; height: 16
+                                radius: root.rCtl
+                                visible: row.it.task
+                                color: boxTap.pressed ? Theme.soften(Theme.lookHot, 0.30)
+                                     : (row.it.done ? Theme.soften(Theme.lookHot, 0.16) : Theme.shelfDeep)
+                                border.width: 1
+                                border.color: row.it.done ? Theme.soften(Theme.lookHot, 0.60)
+                                            : Theme.soften(boxHov.hovered ? Theme.text : Theme.textDim,
+                                                           boxHov.hovered ? 0.90 : 0.75)
+                                ChipGlyph {
+                                    visible: row.it.done
+                                    name: "check"
+                                    color: Theme.lookHot
+                                }
+                                HoverHandler { id: boxHov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { id: boxTap; onTapped: wSticky.toggleDone(row.modelData) }
+                            }
+                            // A plain note: a quiet dot.
+                            Rectangle {
+                                x: 6; y: 9
+                                width: 4; height: 4; radius: root.rPip
+                                visible: !row.it.task
+                                color: Theme.textDim
+                            }
+
+                            Text {
+                                id: label
+                                renderType: Theme.textCrisp
+                                x: 16 + Theme.s4; y: 3
+                                width: row.width - x - row.tailW - Theme.s3
+                                text: row.it.text
+                                color: row.it.done ? Theme.textDim : Theme.text
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tLabel
+                                font.strikeout: row.it.done
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                            }
+
+                            // Right edge: the due day and the pin. The text is
+                            // laid out against THIS only, so pointing at a row
+                            // never re-wraps it.
+                            readonly property bool dueOn: row.it.due !== "" && !row.it.done
+                            readonly property int tailW: (row.it.pin ? 16 : 0)
+                                + (row.dueOn ? Math.ceil(dueText.implicitWidth) + (row.it.pin ? Theme.s2 : 0) : 0)
+                            Text {
+                                id: dueText
+                                renderType: Theme.textCrisp
+                                visible: row.dueOn && !row.hot
+                                x: Math.round(row.width - (row.it.pin ? 16 + Theme.s2 : 0) - implicitWidth)
+                                y: root.onBase(label, dueText)
+                                text: row.it.due !== "" ? wSticky.dueLabel(row.it.due) : ""
+                                color: row.it.due !== "" ? wSticky.dueTone(row.it.due) : Theme.textDim
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tMicro
+                                font.features: ({ "tnum": 1 })
+                            }
+                            ChipGlyph {
+                                visible: row.it.pin && !row.hot
+                                x: row.width - 16
+                                y: 3
+                                name: "pin"
+                                color: Theme.goldGlow
+                            }
+                            // The three things you can do to a row, shown over
+                            // its right end while the pointer is on it: set or
+                            // move the day, pin, remove.
+                            Rectangle {
+                                visible: row.hot
+                                anchors.right: parent.right
+                                y: 1
+                                width: acts.width + 2 * Theme.s1
+                                height: 20
+                                radius: root.rCtl + Theme.s1
+                                color: Theme.soften(Theme.elevated, 0.96)
+                                border.width: 1
+                                border.color: Theme.soften(Theme.lookSeam, 0.60)
+                                Row {
+                                    id: acts
+                                    x: Theme.s1
+                                    spacing: 0
+                                    ChipIcon {
+                                        visible: !row.it.done
+                                        name: "due"
+                                        on: row.it.due !== ""
+                                        onColor: Theme.lookHot
+                                        onTapped: wSticky.cycleDue(row.modelData)
+                                    }
+                                    ChipIcon {
+                                        name: "pin"
+                                        on: row.it.pin
+                                        onTapped: wSticky.togglePin(row.modelData)
+                                    }
+                                    ChipIcon {
+                                        name: "close"
+                                        onTapped: wSticky.removeAt(row.modelData)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        renderType: Theme.textCrisp
+                        width: listCol.width
+                        visible: wSticky.view.length === 0
+                        topPadding: Theme.s2
+                        text: wSticky.items.length === 0 ? qsTr("Nothing noted. Click above to add one.")
+                                                         : qsTr("Everything is done.")
                         color: Theme.textDim          // 8.60:1
                         font.family: Theme.fUi
                         font.italic: true
-                        font.pixelSize: Theme.tBody
+                        font.pixelSize: Theme.tLabel
                         wrapMode: Text.Wrap
+                    }
+                    ChipLink {
+                        visible: wSticky.doneCount > 0
+                        x: -Theme.s2
+                        text: qsTr("Clear %1 done").arg(wSticky.doneCount)
+                        onTapped: wSticky.clearDone()
                     }
                 }
             }
@@ -2004,14 +2530,102 @@ Scope {
             onTriggered: wCal.today = new Date()
         }
 
-        readonly property var agenda: {
-            // `Reminders.items` is named to declare the dependency: the store
-            // REASSIGNS the array on every write precisely so bindings that
-            // touch it re-run (MonthCalendar's dot count relies on the same
-            // thing). Written as a statement rather than a comma expression,
-            // which qmllint's `comma` category flags.
+        // ── 2026-11-27 · A DAY YOU TAPPED ────────────────────────────────
+        // The first tap on a day selects it and the line under the grid says
+        // what that day is (holiday, clock change, reminders, notes due).
+        // Tapping the same day again opens Calendar, which is what one tap
+        // did before. Tapping today clears the selection.
+        property int selYear: -1
+        property int selMonth: -1
+        property int selDay: -1
+        readonly property bool hasSel: wCal.selDay > 0
+        function dayTapped(y, m, d) {
+            if (wCal.hasSel && wCal.selYear === y && wCal.selMonth === m && wCal.selDay === d) {
+                Bus.openCalendar();
+                return;
+            }
+            var t = wCal.today;
+            if (y === t.getFullYear() && m === t.getMonth() && d === t.getDate()) {
+                if (!wCal.hasSel)
+                    Bus.openCalendar();
+                wCal.selDay = -1;
+                return;
+            }
+            wCal.selYear = y; wCal.selMonth = m; wCal.selDay = d;
+        }
+        readonly property date focusDay: wCal.hasSel
+            ? new Date(wCal.selYear, wCal.selMonth, wCal.selDay) : wCal.today
+        readonly property string focusLine: {
             Reminders.items;
-            return wCal.visible ? Reminders.upcoming(3) : [];
+            var d = wCal.focusDay;
+            var marks = Holidays.forDay(d.getFullYear(), d.getMonth(), d.getDate());
+            var parts = [];
+            for (var i = 0; i < marks.length; i++)
+                parts.push(marks[i].note !== "" ? marks[i].name + " (" + marks[i].note + ")" : marks[i].name);
+            if (!wCal.hasSel)
+                return parts.length > 0 ? qsTr("Today") + " · " + parts.join(" · ") : "";
+            var rc = Reminders.countForDay(d.getFullYear(), d.getMonth(), d.getDate());
+            if (rc > 0)
+                parts.push(rc === 1 ? qsTr("1 reminder") : qsTr("%1 reminders").arg(rc));
+            var nc = wSticky.dueCount(d.getFullYear(), d.getMonth(), d.getDate());
+            if (nc > 0)
+                parts.push(nc === 1 ? qsTr("1 note due") : qsTr("%1 notes due").arg(nc));
+            return Qt.formatDate(d, "ddd d MMM") + " · "
+                   + (parts.length > 0 ? parts.join(" · ") : qsTr("Nothing marked"));
+        }
+
+        // ── NEXT: one list, soonest first ────────────────────────────────
+        // His reminders and any note that carries a due day come first (up to
+        // three, so the calendar's own days never crowd them out), then the
+        // days of note after today: holidays, observances, clock changes,
+        // season hinges. The list is longer than the card shows; it scrolls
+        // (ChipScroll: no rail, the last row dissolves when there is more).
+        //
+        // With nothing entered this used to read "Nothing scheduled." every
+        // day (his reminders file has been `[]` since August). It now always
+        // has the next days of note in it.
+        // `agenda` is his own items only, and is what the themed faces read
+        // (unchanged meaning); `nextRows` is the classic card's list.
+        readonly property var agenda: {
+            Reminders.items;
+            if (!wCal.visible)
+                return [];
+            var rows = [];
+            var up = Reminders.upcoming(3);
+            for (var i = 0; i < up.length; i++)
+                rows.push({ ts: up[i].ts, text: up[i].text || up[i].title || "",
+                            src: "reminder", kind: "", away: 0 });
+            var due = wSticky.dueSoon(3);
+            for (var j = 0; j < due.length; j++)
+                rows.push({ ts: due[j].ts, text: due[j].text, src: "note", kind: "", away: 0 });
+            rows.sort(function (a, b) { return a.ts - b.ts; });
+            return rows.slice(0, 3);
+        }
+        readonly property var nextRows: {
+            var rows = wCal.agenda.slice();
+            if (!wCal.visible)
+                return rows;
+            var t = wCal.today;
+            var days = Holidays.upcoming(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1), 12);
+            for (var k = 0; k < days.length && rows.length < 12; k++)
+                rows.push({ ts: new Date(days[k].y, days[k].m, days[k].d, 23, 59).getTime(),
+                            text: days[k].name, src: "day", kind: days[k].kind,
+                            away: days[k].daysAway + 1 });
+            rows.sort(function (a, b) { return a.ts - b.ts; });
+            return rows;
+        }
+        readonly property int ownCount: wCal.agenda.length
+        // The card keeps its height all year: a six-week month shows one list
+        // row fewer, a four-week month one more. The rest is a scroll away.
+        readonly property int rowH: root.rowH
+        readonly property int peek: root.peek
+        readonly property int listRows: Math.max(3, 10 - calGrid.gridRows)
+
+        function awayText(n) {
+            if (n <= 0) return qsTr("Today");
+            if (n === 1) return qsTr("Tomorrow");
+            if (n < 14) return qsTr("%1 days").arg(n);
+            return qsTr("%1 weeks").arg(Math.round(n / 7));
         }
 
         ColumnLayout {
@@ -2021,104 +2635,157 @@ Scope {
             spacing: Theme.s4
 
             MonthCalendar {
+                id: calGrid
                 Layout.fillWidth: true
                 // `now` is a plain property, so it does NOT follow the clock
                 // on its own — bind it, or the "today" disc would be stuck
                 // on whichever day the shell happened to start.
                 now: wCal.today
+                selYear: wCal.selYear
+                selMonth: wCal.selMonth
+                selDay: wCal.selDay
+                // A note with a due day marks its day.
+                extraCount: function (y, m, d) { return wSticky.dueCount(y, m, d); }
                 // A month grid is the wrong place to host an editor (its own
-                // header says so), so a tap hands off to the surface that
-                // has one. Honest limit, inherited from the Clock popup: the
-                // handoff carries the SECTION, not the day.
-                onDaySelected: function (y, m, d) { Bus.openCalendar(); }
+                // header says so), so the second tap hands off to the surface
+                // that has one.
+                onDaySelected: function (y, m, d) { wCal.dayTapped(y, m, d); }
             }
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
-                visible: Holidays.hasAny(wCal.today.getFullYear(),
-                                         wCal.today.getMonth(),
-                                         wCal.today.getDate())
-                text: Holidays.namesForDay(wCal.today.getFullYear(),
-                                           wCal.today.getMonth(),
-                                           wCal.today.getDate()).join(" · ")
-                color: Theme.teal
+                visible: wCal.focusLine.length > 0
+                text: wCal.focusLine
+                color: wCal.hasSel ? Theme.textMuted : Theme.teal
                 font.family: Theme.fUi
-                font.pixelSize: Theme.tMicro
+                font.pixelSize: Theme.tCaption
                 wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
             }
 
             ChipRule {}
 
             ChipHead {
                 title: qsTr("NEXT")
-                trail: wCal.agenda.length > 0 ? String(wCal.agenda.length) : ""
+                trail: wCal.ownCount > 0 ? String(wCal.ownCount) : ""
             }
 
-            Repeater {
-                model: wCal.agenda
-                delegate: RowLayout {
-                    id: agendaRow
-                    required property var modelData
-                    Layout.fillWidth: true
-                    spacing: Theme.s4
-                    // A time column, not a bullet. "· thing" told you
-                    // nothing you did not already know; the hour is the
-                    // reason you looked.
-                    //
-                    // Anything not today carries its weekday. `upcoming()`
-                    // reaches days ahead, and a bare "16:12" three rows down
-                    // from two of today's is a lie by omission.
-                    Text {
+            ChipScroll {
+                id: nextScroll
+                chip: wCal
+                Layout.fillWidth: true
+                // Whole rows, plus a sliver when there is more: the next row
+                // peeks in and dissolves, which is the only "there is more" sign.
+                Layout.preferredHeight: Math.min(wCal.nextRows.length, wCal.listRows) * wCal.rowH
+                                        + (wCal.nextRows.length > wCal.listRows ? wCal.peek : 0)
+                contentWidth: width
+                contentHeight: wCal.nextRows.length * wCal.rowH
+
+                Repeater {
+                    model: wCal.nextRows
+                    delegate: Item {
+                        id: agendaRow
+                        required property var modelData
+                        required property int index
+                        readonly property bool mine: agendaRow.modelData.src !== "day"
                         readonly property date at: new Date(agendaRow.modelData.ts)
                         readonly property bool today:
                             Reminders.dayKey(at) === Reminders.dayKey(new Date())
-                        text: today
-                              ? Qt.formatTime(at, Prefs.timeFmt)
-                              : Qt.formatDate(at, "ddd d")
-                        color: Theme.lookHot   // 13.35:1 on ice; magma[0] on magma
-                        font.family: Theme.fTech   // TIMEPIECE -> fTech (13q21): it prints a
-                        // clock time, so it speaks the clock's face. The
-                        // ddd-d branch is a date on the same run of glyphs.
-                        font.pixelSize: Theme.tCaption
-                        font.features: ({ "tnum": 1 })
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: agendaRow.modelData.text
-                              || agendaRow.modelData.title || ""
-                        color: Theme.textMuted                // 12.26:1
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        elide: Text.ElideRight
+                        y: index * wCal.rowH
+                        width: nextScroll.width
+                        height: wCal.rowH
+
+                        // What the row is about, and the one baseline the
+                        // other two columns sit on.
+                        Text {
+                            id: what
+                            renderType: Theme.textCrisp
+                            x: 56
+                            y: root.mid(agendaRow.height, height)
+                            width: agendaRow.width - 56 - Theme.s3
+                                   - (agendaRow.modelData.src === "note" ? 5 : Math.ceil(away.implicitWidth))
+                            text: agendaRow.modelData.text
+                            color: agendaRow.mine ? Theme.text : Theme.textMuted
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            elide: Text.ElideRight
+                        }
+                        // A time or a date column, not a bullet. His own rows
+                        // speak in the hot voice; a day of note in its pip
+                        // colour. A clock time, so the clock's face (fTech).
+                        Text {
+                            id: whenText
+                            renderType: Theme.textCrisp
+                            x: 0
+                            y: root.onBase(what, whenText)
+                            text: agendaRow.modelData.src === "reminder"
+                                  ? (agendaRow.today ? Qt.formatTime(agendaRow.at, Prefs.timeFmt)
+                                                     : Qt.formatDate(agendaRow.at, "ddd d"))
+                                  : agendaRow.modelData.src === "note"
+                                    ? (agendaRow.today ? qsTr("Today") : Qt.formatDate(agendaRow.at, "ddd d"))
+                                    : Qt.formatDate(agendaRow.at, "MMM d")
+                            color: agendaRow.mine ? Theme.lookHot
+                                 : (agendaRow.modelData.kind === "federal" || agendaRow.modelData.kind === "season"
+                                    ? Theme.tealGlow
+                                    : agendaRow.modelData.kind === "dst" ? Theme.goldGlow : Theme.textMuted)
+                            font.family: Theme.fTech
+                            font.pixelSize: Theme.tCaption
+                            font.features: ({ "tnum": 1 })
+                        }
+                        // A note's row wears the note's own gold pin.
+                        Rectangle {
+                            visible: agendaRow.modelData.src === "note"
+                            x: agendaRow.width - 5
+                            y: root.mid(agendaRow.height, 5)
+                            width: 5; height: 5; radius: 1
+                            color: Theme.gold
+                        }
+                        Text {
+                            id: away
+                            renderType: Theme.textCrisp
+                            visible: agendaRow.modelData.src === "day"
+                            x: Math.round(agendaRow.width - implicitWidth)
+                            y: root.onBase(what, away)
+                            text: agendaRow.modelData.src === "day"
+                                  ? wCal.awayText(agendaRow.modelData.away) : ""
+                            color: Theme.textDim
+                            font.family: Theme.fNum
+                            font.pixelSize: Theme.tMicro
+                            font.features: ({ "tnum": 1 })
+                        }
                     }
                 }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                visible: wCal.agenda.length === 0
-                // Was "nothing scheduled — enjoy it": lower case, an em-dash
-                // aside, and reassurance. VOICE §0 rules 1 and 5 and §4.
-                text: qsTr("Nothing scheduled.")
-                color: Theme.textDim                          // 8.60:1
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
             }
         }
     }
 
-    // ── Weather (view of nyxus-lock-weather's cache — never a fetcher) ──
-    // Was `23°` over `Sunny · 23°C` — the second line restating the first,
-    // which VOICE §0 rule 5 bans in as many words. The cache the lock
-    // screen reads has four more fields this chip never opened: `cond`,
-    // `sub` (feels-like, high, low, area) and real `sunrise`/`sunset`
-    // minutes. Same file, same single reader, four more facts.
+    // ── Weather (a view of the forecast cache — never a fetcher) ─────────
+    // Was `23°` over `Sunny · 23°C`, then a glyph, one word and one line. It
+    // now reads ~/.cache/nyxus/forecast.json, which forecast-io.py owns:
+    // Open-Meteo for now / 24 hours / 10 days, and the US National Weather
+    // Service for official alerts. No account, no key; what leaves the
+    // machine is the latitude and longitude rounded to 2 decimals.
+    //
+    // Still a VIEW of a store another program owns (two fetchers is how the
+    // eww build rotted): the card watches the file instead of forking a
+    // reader every minute, and only asks the owner for a new copy when the
+    // one it has is older than 30 minutes (one try per 10 minutes at most).
+    //
+    // TWO FACES OF ONE CARD, exactly the same height, so the note under it
+    // never moves when you switch:
+    //   Today   now, the official alert if there is one, the next 24 hours
+    //           (a strip that scrolls sideways), daylight
+    //   Days    now, the alert, ten days (seven in view, the rest a scroll
+    //           away): sky, chance of rain or snow, low, range, high
+    // The choice is remembered (`widget_weather_week`).
     WidgetChip {
         id: wWeather
         slug: "weather"
         stackAfter: wCal
         columnTail: wPlaying
-        // INLINE. An ambient readout of a cache another app owns —
+        // INLINE. An ambient readout of a cache another program owns —
         // glanceable, passive, nothing to drive.
         zRole: 1
         // Flush with Calendar above and the note below it (TRK-3231).
@@ -2126,14 +2793,35 @@ Scope {
         classicH: Math.ceil(wxBody.implicitHeight) + 2 * pad
         sessionLocked: root.locked
 
-        property string big: ""
-        property string cond: ""
-        property string sub: ""
-        property int sunriseMin: -1
-        property int sunsetMin: -1
+        property var fx: null
         property date wxNow: new Date()
+        property real lastKick: 0
+        // Bound to the store, so the card and Settings always agree.
+        readonly property bool week: SettingsStore.boolValue("widget_weather_week", false)
+        readonly property bool alertsOn: SettingsStore.boolValue("widget_weather_alerts", true)
+        // Test switch: never start the fetcher (off-screen harness, offline tests).
+        readonly property bool noFetch: Quickshell.env("NYXUS_FORECAST_NOFETCH") === "1"
 
-        readonly property bool hasData: wWeather.big !== ""
+        readonly property bool hasData: !!wWeather.fx && wWeather.fx.ok === true
+        readonly property bool needsPlace: !!wWeather.fx && wWeather.fx.empty === true
+        readonly property var nowW: wWeather.hasData ? wWeather.fx.now : ({})
+        readonly property var days: wWeather.hasData ? (wWeather.fx.days || []) : []
+        readonly property string deg: "°"
+
+        // What the themed faces read (kept so every selectable face still works).
+        readonly property string big: wWeather.hasData ? wWeather.nowW.temp + wWeather.deg : ""
+        readonly property string cond: {
+            var k = wWeather.hasData ? wWeather.nowW.kind : "";
+            if (k === "drizzle" || k === "heavyrain" || k === "sleet") return "rain";
+            return k;
+        }
+        readonly property string sub: wWeather.hasData && wWeather.days.length > 0
+            ? "feels " + wWeather.nowW.feels + wWeather.deg + " · ↑" + wWeather.days[0].hi + wWeather.deg
+              + " ↓" + wWeather.days[0].lo + wWeather.deg
+              + (wWeather.fx.place ? " · " + wWeather.fx.place : "")
+            : ""
+        readonly property int sunriseMin: wWeather.days.length > 0 ? wWeather.days[0].sunrise : -1
+        readonly property int sunsetMin: wWeather.days.length > 0 ? wWeather.days[0].sunset : -1
         readonly property bool hasSun: wWeather.sunriseMin >= 0
                                        && wWeather.sunsetMin > wWeather.sunriseMin
         readonly property int nowMin: wWeather.wxNow.getHours() * 60
@@ -2150,37 +2838,116 @@ Scope {
             d.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
             return Qt.formatTime(d, Prefs.timeFmt);
         }
+        function hourLabel(h) {
+            if (Prefs.clock24h) return (h < 10 ? "0" : "") + h;
+            var ap = h < 12 ? "AM" : "PM";
+            var hh = h % 12 === 0 ? 12 : h % 12;
+            return hh + " " + ap;
+        }
 
-        Process {
-            id: weatherRead
-            // Same field order the lock scene's reader uses, for the same
-            // reason it uses one process: this is a hot-ish path and six
-            // `cat`s in one `sh` is one fork, not six.
-            command: ["sh", "-c",
-                "for f in big cond sub sunrise sunset; do "
-                + "cat ~/.cache/nyxus/lockweather/$f 2>/dev/null; echo; done"]
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    var p = text.split("\n");
-                    wWeather.big  = (p[0] || "").trim();
-                    wWeather.cond = (p[1] || "").trim();
-                    wWeather.sub  = (p[2] || "").trim();
-                    var sr = parseInt((p[3] || "").trim(), 10);
-                    var ss = parseInt((p[4] || "").trim(), 10);
-                    wWeather.sunriseMin = isNaN(sr) ? -1 : sr;
-                    wWeather.sunsetMin  = isNaN(ss) ? -1 : ss;
-                }
+        // The next 24 hours, every second hour, starting at the current hour.
+        readonly property var strip: {
+            var out = [];
+            if (!wWeather.hasData) return out;
+            var hs = wWeather.fx.hours || [];
+            var start = 0, cur = wWeather.wxNow.getHours();
+            for (var i = 0; i < hs.length; i++)
+                if (hs[i].h === cur) { start = i; break; }
+            for (var j = start; j < hs.length && out.length < 12; j += 2)
+                out.push(hs[j]);
+            return out;
+        }
+        // Official alerts still in force, most serious first (the file's order).
+        readonly property var alerts: {
+            var out = [];
+            if (!wWeather.hasData || !wWeather.alertsOn) return out;
+            var a = wWeather.fx.alerts || [], t = wWeather.wxNow.getTime() / 1000;
+            for (var i = 0; i < a.length; i++)
+                if (!a[i].ends || a[i].ends > t) out.push(a[i]);
+            return out;
+        }
+        // A warning is the one place a card may use the danger colour; a
+        // watch or an advisory is gold; a statement stays quiet.
+        function alertColor(level) {
+            if (level === "warning") return Theme.danger;
+            if (level === "watch" || level === "advisory") return Theme.goldGlow;
+            return Theme.textMuted;
+        }
+        function until(epoch) {
+            if (!epoch) return "";
+            var d = new Date(epoch * 1000);
+            var same = Reminders.dayKey(d) === Reminders.dayKey(wWeather.wxNow);
+            return qsTr("until %1").arg((same ? "" : Qt.formatDate(d, "ddd") + " ")
+                                        + Qt.formatTime(d, Prefs.timeFmt));
+        }
+        readonly property int weekLo: {
+            var v = 999;
+            for (var i = 0; i < wWeather.days.length; i++) v = Math.min(v, wWeather.days[i].lo);
+            return v;
+        }
+        readonly property int weekHi: {
+            var v = -999;
+            for (var i = 0; i < wWeather.days.length; i++) v = Math.max(v, wWeather.days[i].hi);
+            return v;
+        }
+        function dayName(iso, idx) {
+            if (idx === 0) return qsTr("Today");
+            var p = iso.split("-");
+            return Qt.formatDate(new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10)), "ddd");
+        }
+
+        FileView {
+            id: wxFile
+            path: Quickshell.env("HOME") + "/.cache/nyxus/forecast.json"
+            blockLoading: false
+            watchChanges: true
+            printErrors: false           // first run: no cache yet
+            onFileChanged: wxFile.reload()
+            onLoaded: {
+                try { wWeather.fx = JSON.parse(wxFile.text()); }
+                catch (e) { /* half-written or foreign file: keep what is on show */ }
             }
         }
+        Process {
+            id: wxKick
+            command: ["python3", Quickshell.shellPath("forecast-io.py"), "update", "--if-stale", "30"]
+                     .concat(wWeather.alertsOn ? [] : ["--no-alerts"])
+            // A first start has no cache file for the watch to see appear.
+            onExited: wxFile.reload()
+        }
+        // While there is nothing to show (first start, no network yet) look
+        // again every 5 s. It stops with the first data: no cost at rest.
+        Timer {
+            running: wWeather.visible && !wWeather.hasData
+            interval: 5000; repeat: true
+            onTriggered: wxFile.reload()
+        }
+        // One tick a minute, only while shown: moves the daylight marker and
+        // decides whether the cache's owner should be asked for a new copy.
+        // No process is started unless the cache really is stale.
         Timer {
             running: wWeather.visible
             interval: 60000; repeat: true
             triggeredOnStart: true
             onTriggered: {
                 wWeather.wxNow = new Date();
-                weatherRead.running = true;
+                // Belt and braces: the file watch tells the card at once, this
+                // makes sure it is never more than a minute behind the cache.
+                wxFile.reload();
+                if (wWeather.noFetch || wxKick.running)
+                    return;
+                var now = Date.now();
+                var age = wWeather.fx && wWeather.fx.at ? now / 1000 - wWeather.fx.at : 1e9;
+                if (age > 1800 && now - wWeather.lastKick > 600000) {
+                    wWeather.lastKick = now;
+                    wxKick.running = true;
+                }
             }
         }
+
+        // Both faces fill this many pixels, so switching never moves the column.
+        // Seven day rows and a sliver of the eighth (it peeks in and dissolves).
+        readonly property int faceH: 7 * root.rowH + root.peek
 
         ColumnLayout {
             id: wxBody
@@ -2189,29 +2956,21 @@ Scope {
             spacing: Theme.s3
 
             // ── the empty state has to look DELIBERATE, not broken ───────
-            // This used to render a single 30 px em-dash whenever the cache
-            // was missing, which is a box with a dash in it —
-            // indistinguishable from a widget that has crashed, and it was
-            // photographed on hardware and reported as a defect.
-            //
-            // The cause was upstream (nyxus-lock-weather only ran from
-            // hypridle's lock_cmd, so the store had no owner until the first
-            // lock — fixed in conf.d/nyxus-services.conf), but the empty
-            // state still has to hold for the honest cases: no network at
-            // login, or the first 25 s of a boot before the seeding run
-            // lands. So it says what is true, quietly, at caption weight.
+            // No network at login, the first seconds of a boot, or no place
+            // chosen yet: it says what is true, quietly, at caption weight.
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.s5
                 visible: !wWeather.hasData
-                text: qsTr("Waiting for weather.")
+                text: wWeather.needsPlace ? qsTr("Pick a place in Weather.") : qsTr("Waiting for weather.")
                 color: Theme.textDim                          // 8.60:1
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 horizontalAlignment: Text.AlignHCenter
             }
-            // Seam, not a fill — a 2 px glacier hairline so the empty chip
-            // reads as a designed wait, not a crashed box with one line.
+            // Seam, not a fill — a 2 px hairline so the empty chip reads as a
+            // designed wait, not a crashed box with one line.
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.bottomMargin: Theme.s5
@@ -2222,61 +2981,363 @@ Scope {
                 color: Theme.soften(Theme.lookSeam, 0.55)
             }
 
-            RowLayout {
+            // ── now ──────────────────────────────────────────────────────
+            // The sign, the one number you came for, and what the sky is
+            // doing in words. "Feels" sits on the big number's baseline.
+            Item {
+                id: hero
                 Layout.fillWidth: true
                 visible: wWeather.hasData
-                spacing: Theme.s4
-                // `big` is the cache's glyph-plus-temperature string. It is
-                // the one number you came for, so it gets display weight and
-                // the line under it stops repeating it.
+                implicitHeight: 40
+                ChipGlyph {
+                    x: 0
+                    y: 4
+                    step: 2
+                    name: weather(wWeather.nowW.kind || "clouds", wWeather.nowW.day === true)
+                    color: Theme.text
+                }
                 Text {
+                    id: bigTemp
+                    renderType: Theme.textCrisp
+                    x: 32 + Theme.s4
+                    y: root.mid(hero.height, height)
                     text: wWeather.big
                     color: Theme.text                         // 16.70:1
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tDisplay
                     font.features: ({ "tnum": 1 })
                 }
-                Item { Layout.fillWidth: true }
                 Text {
-                    Layout.alignment: Qt.AlignBottom
-                    Layout.bottomMargin: Theme.s3
-                    // `cond` is one of: clear partly clouds fog rain snow
-                    // storm. One word per concept, sentence case.
-                    text: wWeather.cond.length > 0
-                          ? wWeather.cond.charAt(0).toUpperCase()
-                            + wWeather.cond.slice(1)
-                          : ""
-                    color: Theme.textMuted                    // 12.26:1
+                    id: feelsText
+                    renderType: Theme.textCrisp
+                    x: Math.round(hero.width - implicitWidth)
+                    y: root.onBase(bigTemp, feelsText)
+                    text: qsTr("Feels %1").arg(wWeather.nowW.feels + wWeather.deg)
+                    color: Theme.textDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    x: Math.round(hero.width - implicitWidth)
+                    y: feelsText.y - Math.ceil(height) - Theme.s1
+                    text: wWeather.nowW.text || ""
+                    color: Theme.text
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tLabel
+                    font.weight: Theme.wLabel
                 }
             }
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
-                visible: wWeather.hasData && wWeather.sub.length > 0
-                // "feels 19° · ↑26° ↓10° · New Hudson" — written by the
-                // cache, read by the lock screen since 08-12, and by
-                // nothing on the desktop until now.
-                text: wWeather.sub
-                color: Theme.textDim                          // 8.60:1
+                visible: wWeather.hasData && wWeather.days.length > 0
+                text: wWeather.days.length > 0
+                      ? "↑" + wWeather.days[0].hi + wWeather.deg + "  ↓" + wWeather.days[0].lo + wWeather.deg
+                        + "  ·  " + qsTr("Wind %1 %2 %3").arg(wWeather.nowW.wind).arg(wWeather.fx.units.wind).arg(wWeather.nowW.dir)
+                        + (wWeather.fx.place ? "  ·  " + wWeather.fx.place : "")
+                      : ""
+                color: Theme.textMuted
                 font.family: Theme.fUi
-                font.pixelSize: Theme.tMicro
+                font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight
             }
 
-            ChipRule { visible: wWeather.hasSun }
-
-            // Daylight, as the shared meter: the label is the sunrise, the
-            // readout is the sunset, and the track between them is where
-            // now sits. Real minutes from the cache, not a guess — the same
-            // numbers the lock scene lights its sky from.
-            MeterRow {
+            // ── the official alert: plain when there is one, absent when not ─
+            // Its name, until when, and the first sentence of the official
+            // instruction. A tap opens Weather for the whole text.
+            Item {
+                id: alertBox
+                readonly property var a: wWeather.alerts.length > 0 ? wWeather.alerts[0] : null
+                readonly property color tone: alertBox.a ? wWeather.alertColor(alertBox.a.level) : Theme.textMuted
                 Layout.fillWidth: true
-                visible: wWeather.hasSun
-                label: qsTr("Sunrise %1").arg(wWeather.hhmm(wWeather.sunriseMin))
-                value: wWeather.dayFrac
-                readout: qsTr("Sunset %1").arg(wWeather.hhmm(wWeather.sunsetMin))
+                visible: alertBox.a !== null
+                implicitHeight: 40
+                CutRect {
+                    anchors.fill: parent
+                    radius: Theme.r1
+                    gradTop: Theme.soften(alertBox.tone, alertTap.pressed ? 0.26 : (alertHov.hovered ? 0.20 : 0.15))
+                    gradMid: Theme.soften(alertBox.tone, alertTap.pressed ? 0.16 : 0.09)
+                    gradFoot: Theme.soften(alertBox.tone, 0.05)
+                }
+                CutRect {
+                    anchors.fill: parent
+                    radius: Theme.r1
+                    color: "transparent"
+                    borderWidth: 1
+                    borderColor: Theme.soften(alertBox.tone, alertHov.hovered ? 0.80 : 0.55)
+                }
+                ChipGlyph {
+                    x: Theme.s4
+                    y: 4
+                    name: "alert"
+                    color: alertBox.tone
+                }
+                Text {
+                    id: alertName
+                    renderType: Theme.textCrisp
+                    x: Theme.s4 + 16 + Theme.s3
+                    y: Theme.s3
+                    width: alertUntil.x - x - Theme.s3
+                    text: alertBox.a ? alertBox.a.event : ""
+                    color: Theme.text
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tCaption
+                    font.weight: Theme.wStrong
+                    elide: Text.ElideRight
+                }
+                Text {
+                    id: alertUntil
+                    renderType: Theme.textCrisp
+                    x: Math.round(alertBox.width - Theme.s4 - implicitWidth)
+                    y: root.onBase(alertName, alertUntil)
+                    text: alertBox.a ? wWeather.until(alertBox.a.ends) : ""
+                    color: Theme.textMuted
+                    font.family: Theme.fNum
+                    font.pixelSize: Theme.tMicro
+                    font.features: ({ "tnum": 1 })
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    x: Theme.s4
+                    y: Theme.s3 + Theme.s6
+                    width: parent.width - 2 * Theme.s4
+                    text: alertBox.a
+                          ? (wWeather.alerts.length > 1
+                             ? qsTr("+%1 more  ·  ").arg(wWeather.alerts.length - 1) : "")
+                            + (alertBox.a.instruction || alertBox.a.sender)
+                          : ""
+                    color: Theme.textMuted
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tMicro
+                    elide: Text.ElideRight
+                }
+                HoverHandler { id: alertHov; cursorShape: Qt.PointingHandCursor }
+                TapHandler { id: alertTap; onTapped: Bus.openWeather() }
+            }
+
+            ChipRule { visible: wWeather.hasData }
+
+            // ── the face: one fixed box, two things that can fill it ─────
+            Item {
+                Layout.fillWidth: true
+                visible: wWeather.hasData
+                implicitHeight: wWeather.faceH
+
+                // TODAY: the next 24 hours, six in view, the rest a scroll
+                // to the right; then daylight.
+                ChipScroll {
+                    id: hourStrip
+                    chip: wWeather
+                    horizontal: true
+                    visible: !wWeather.week
+                    width: parent.width
+                    height: 68
+                    // Six hours and a sliver of the seventh in view.
+                    readonly property int cellW: 42
+                    wheelStep: hourStrip.cellW
+                    contentHeight: height
+                    contentWidth: wWeather.strip.length * hourStrip.cellW
+                    Repeater {
+                        model: wWeather.strip
+                        delegate: Item {
+                            id: hr
+                            required property var modelData
+                            required property int index
+                            x: index * hourStrip.cellW
+                            width: hourStrip.cellW
+                            height: hourStrip.height
+                            Text {
+                                renderType: Theme.textCrisp
+                                x: root.mid(hr.width, implicitWidth)
+                                y: 0
+                                text: hr.index === 0 ? qsTr("Now") : wWeather.hourLabel(hr.modelData.h)
+                                color: hr.index === 0 ? Theme.text : Theme.textDim
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tMicro
+                            }
+                            ChipGlyph {
+                                x: Math.floor((parent.width - 16) / 2)
+                                y: 16
+                                name: weather(hr.modelData.kind, hr.modelData.day === true)
+                                color: Theme.textMuted
+                            }
+                            Text {
+                                renderType: Theme.textCrisp
+                                x: root.mid(hr.width, implicitWidth)
+                                y: 36
+                                text: hr.modelData.temp + wWeather.deg
+                                color: Theme.text
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tCaption
+                                font.features: ({ "tnum": 1 })
+                            }
+                            // Chance of rain or snow, only when it is worth a look.
+                            Text {
+                                renderType: Theme.textCrisp
+                                x: root.mid(hr.width, implicitWidth)
+                                y: 52
+                                visible: (hr.modelData.pop || 0) >= 15
+                                text: hr.modelData.pop + "%"
+                                color: Theme.tealGlow
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tMicro
+                                font.features: ({ "tnum": 1 })
+                            }
+                        }
+                    }
+                }
+                ChipRule {
+                    visible: !wWeather.week && wWeather.hasSun
+                    y: Math.round((hourStrip.height + sunMeter.y) / 2) - 1
+                    width: parent.width
+                }
+                // Daylight, as the shared meter: the label is the sunrise, the
+                // readout is the sunset, and the track between them is where
+                // now sits.
+                MeterRow {
+                    id: sunMeter
+                    visible: !wWeather.week && wWeather.hasSun
+                    y: Math.round(wWeather.faceH - height)
+                    width: parent.width
+                    label: qsTr("Sunrise %1").arg(wWeather.hhmm(wWeather.sunriseMin))
+                    value: wWeather.dayFrac
+                    readout: qsTr("Sunset %1").arg(wWeather.hhmm(wWeather.sunsetMin))
+                }
+
+                // DAYS: ten days, seven in view.
+                ChipScroll {
+                    id: dayList
+                    chip: wWeather
+                    visible: wWeather.week
+                    width: parent.width
+                    height: wWeather.faceH
+                    contentWidth: width
+                    contentHeight: wWeather.days.length * root.rowH
+                    Repeater {
+                        model: wWeather.week ? wWeather.days : []
+                        delegate: Item {
+                            id: dayRow
+                            required property var modelData
+                            required property int index
+                            y: index * root.rowH
+                            width: dayList.width
+                            height: root.rowH
+                            readonly property real span: Math.max(1, wWeather.weekHi - wWeather.weekLo)
+                            Text {
+                                id: dayLabel
+                                renderType: Theme.textCrisp
+                                x: 0
+                                y: root.mid(dayRow.height, height)
+                                width: 40
+                                text: wWeather.dayName(dayRow.modelData.date, dayRow.index)
+                                color: dayRow.index === 0 ? Theme.text : Theme.textMuted
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tCaption
+                            }
+                            ChipGlyph {
+                                x: 44
+                                y: root.mid(dayRow.height, 16)
+                                name: weather(dayRow.modelData.kind, true)
+                                color: Theme.textMuted
+                            }
+                            // Chance of rain or snow that day.
+                            Text {
+                                id: dayPop
+                                renderType: Theme.textCrisp
+                                x: Math.round(96 - implicitWidth)
+                                y: root.onBase(dayLabel, dayPop)
+                                text: (dayRow.modelData.pop || 0) >= 5 ? dayRow.modelData.pop + "%" : "–"
+                                color: (dayRow.modelData.pop || 0) >= 30 ? Theme.tealGlow : Theme.textDim
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tMicro
+                                font.features: ({ "tnum": 1 })
+                            }
+                            Text {
+                                id: dayLo
+                                renderType: Theme.textCrisp
+                                x: Math.round(132 - implicitWidth)
+                                y: root.onBase(dayLabel, dayLo)
+                                text: dayRow.modelData.lo + wWeather.deg
+                                color: Theme.textDim
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tCaption
+                                font.features: ({ "tnum": 1 })
+                            }
+                            // The day's range on the ten days' scale, in the
+                            // meter's own material (shelf, then a lit fill).
+                            Rectangle {
+                                id: track
+                                x: 140
+                                y: root.mid(dayRow.height, 4)
+                                width: dayRow.width - 140 - 36
+                                height: 4
+                                radius: root.rPip
+                                color: Theme.shelfDeep
+                                Rectangle {
+                                    x: Math.round((dayRow.modelData.lo - wWeather.weekLo) / dayRow.span * (track.width - 4))
+                                    width: Math.max(4, Math.round((dayRow.modelData.hi - dayRow.modelData.lo) / dayRow.span * track.width))
+                                    height: 4
+                                    radius: root.rPip
+                                    gradient: Gradient {
+                                        orientation: Gradient.Horizontal
+                                        GradientStop { position: 0.0; color: Theme.soften(Theme.paintLayers.glacier[5], 0.55) }
+                                        GradientStop { position: 1.0; color: Theme.paintLayers.glacier[5] }
+                                    }
+                                }
+                            }
+                            Text {
+                                id: dayHi
+                                renderType: Theme.textCrisp
+                                x: Math.round(dayRow.width - implicitWidth)
+                                y: root.onBase(dayLabel, dayHi)
+                                text: dayRow.modelData.hi + wWeather.deg
+                                color: Theme.text
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tCaption
+                                font.features: ({ "tnum": 1 })
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── foot: what was read when, and the two doors ──────────────
+            Item {
+                id: foot
+                Layout.fillWidth: true
+                visible: wWeather.hasData
+                implicitHeight: appLink.implicitHeight
+                Text {
+                    id: footText
+                    renderType: Theme.textCrisp
+                    x: 0
+                    y: root.onBase(appLink, footText)
+                    width: faceLink.x - Theme.s2
+                    text: wWeather.week
+                          ? qsTr("Gusts %1 · Humidity %2% · UV %3").arg(wWeather.nowW.gust).arg(wWeather.nowW.humidity)
+                                .arg(wWeather.days.length > 0 ? wWeather.days[0].uv : 0)
+                          : (wWeather.fx && wWeather.fx.at
+                             ? qsTr("Updated %1").arg(Qt.formatTime(new Date(wWeather.fx.at * 1000), Prefs.timeFmt)) : "")
+                    color: Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tMicro
+                    elide: Text.ElideRight
+                }
+                ChipLink {
+                    id: faceLink
+                    x: appLink.x - width
+                    text: wWeather.week ? qsTr("Today") : qsTr("10 days")
+                    rest: Theme.textMuted
+                    onTapped: SettingsStore.setValue("widget_weather_week", !wWeather.week)
+                }
+                ChipLink {
+                    id: appLink
+                    x: foot.width - width + Theme.s2
+                    text: qsTr("Weather")
+                    onTapped: Bus.openWeather()
+                }
             }
         }
     }
@@ -2420,6 +3481,7 @@ Scope {
                     spacing: Theme.s2
 
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         // The source, above the track, at micro weight: a
                         // now-playing card that does not say WHERE the sound
@@ -2435,6 +3497,7 @@ Scope {
                         elide: Text.ElideRight
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: MediaSource.displayTitle.length > 0
                               ? MediaSource.displayTitle : qsTr("Nothing playing")
@@ -2445,6 +3508,7 @@ Scope {
                         elide: Text.ElideRight
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         visible: text.length > 0
                         text: MediaSource.displaySubtitle
@@ -2474,7 +3538,7 @@ Scope {
                     // saturated colour).
                     color: Theme.shelfDeep
                     Rectangle {
-                        width: parent.width * wPlaying.frac
+                        width: Math.round(parent.width * wPlaying.frac)
                         height: parent.height
                         radius: 2
                         color: Theme.lookPale   // 14.00:1 on ice
@@ -2496,6 +3560,7 @@ Scope {
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
+                        renderType: Theme.textCrisp
                         text: wPlaying.fmt(wPlaying.posSec)
                         color: Theme.textDim                  // 8.60:1
                         font.family: Theme.fNum
@@ -2504,6 +3569,7 @@ Scope {
                     }
                     Item { Layout.fillWidth: true }
                     Text {
+                        renderType: Theme.textCrisp
                         text: wPlaying.fmt(wPlaying.lenSec)
                         color: Theme.textDim                  // 8.60:1
                         font.family: Theme.fNum
@@ -2513,58 +3579,39 @@ Scope {
                 }
             }
 
+            // Transport: the shell's one transport family (MediaGlyph), each
+            // key on its own plate so it answers hover and press like every
+            // other control on the cards (2026-11-27).
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.s7
+                spacing: Theme.s4
 
                 Item { Layout.fillWidth: true }
 
-                // Each control dims to the seam rung when the player says it
-                // cannot do the thing. A lit button that does nothing is the
-                // defect; a dim one that says so is the fix.
-                MediaGlyph {
+                ChipKey {
                     name: "prev"
-                    size: Theme.tHead
-                    color: MediaSource.canGoPrevious
-                           ? Theme.textMuted                  // 12.26:1
-                           : Theme.lookSeam     //  4.41:1 on ice
-                    TapHandler {
-                        enabled: MediaSource.canGoPrevious
-                        onTapped: MediaSource.previous()
-                    }
+                    live: MediaSource.canGoPrevious
+                    onTapped: MediaSource.previous()
                 }
-                MediaGlyph {
+                ChipKey {
                     name: MediaSource.playing ? "pause" : "play"
-                    size: Theme.tTitle
-                    color: MediaSource.canTogglePlaying
-                           ? Theme.lookHot     // 13.35:1 on ice
-                           : Theme.lookSeam     //  4.41:1 on ice
-                    TapHandler {
-                        enabled: MediaSource.canTogglePlaying
-                        onTapped: MediaSource.togglePlaying()
-                    }
+                    glyph: 20
+                    rest: Theme.lookHot
+                    live: MediaSource.canTogglePlaying
+                    onTapped: MediaSource.togglePlaying()
                 }
-                MediaGlyph {
+                ChipKey {
                     name: "next"
-                    size: Theme.tHead
-                    color: MediaSource.canGoNext
-                           ? Theme.textMuted                  // 12.26:1
-                           : Theme.lookSeam     //  4.41:1 on ice
-                    TapHandler {
-                        enabled: MediaSource.canGoNext
-                        onTapped: MediaSource.next()
-                    }
+                    live: MediaSource.canGoNext
+                    onTapped: MediaSource.next()
                 }
 
                 Item { Layout.fillWidth: true }
 
-                // The panel that owns media in full. "media" is SidePanel's
-                // own section key.
-                MediaGlyph {
+                ChipKey {
                     name: "more"
-                    size: Theme.tHead
-                    color: Theme.textDim                      // 8.60:1
-                    TapHandler { onTapped: Bus.openMedia() }
+                    rest: Theme.textDim
+                    onTapped: Bus.openMedia()
                 }
             }
         }

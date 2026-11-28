@@ -90,6 +90,8 @@ MediaCrest    1.0 MediaCrest.qml
 # inherited from the call site. Replaces four emoji codepoints on the lock
 # strip and the Nerd Font private-use glyphs on the Crest.
 MediaGlyph    1.0 MediaGlyph.qml
+ChipGlyph     1.0 ChipGlyph.qml
+ChipScroll    1.0 ChipScroll.qml
 # TRK-4221 · the media app's art surface and its visualiser. MediaArt draws
 # the generated sleeve for the 14 tracks that genuinely carry no picture
 # block; MediaViz reads Beat.spectrum and goes STILL on silence.

@@ -244,7 +244,7 @@ SetPage {
         }
         SetRow {
             title: qsTr("Sticky note")
-            sub: qsTr("Scratch note on the wallpaper")
+            sub: qsTr("A short list on the wallpaper: tick, pin, due days")
             available: page.master
             unavailableReason: qsTr("Unavailable")
             SetSwitch { key: "widget_sticky"; defaultValue: true; tone: page.tone }
@@ -258,7 +258,7 @@ SetPage {
         }
         SetRow {
             title: qsTr("Weather")
-            sub: qsTr("Reads the lock-screen cache — does not fetch")
+            sub: qsTr("Now, the next 24 hours, ten days and official alerts")
             available: page.master
             unavailableReason: qsTr("Unavailable")
             SetSwitch { key: "widget_weather"; defaultValue: true; tone: page.tone }
@@ -272,12 +272,47 @@ SetPage {
         }
     }
 
+    SetCard {
+        heading: qsTr("Calendar, weather and note")
+        tone: page.tone
+        note: qsTr("What the classic calendar, weather and note chips show. The weather place is the one set in the Weather app.")
+
+        SetRow {
+            title: qsTr("Days of note")
+            sub: qsTr("Holidays, clock changes, seasons and observances; also in the clock popup and the side panel")
+            SetChoice {
+                key: "calendar_days_of_note"
+                defaultValue: "all"
+                options: [{ value: "all", label: qsTr("All") },
+                          { value: "holidays", label: qsTr("Holidays") },
+                          { value: "none", label: qsTr("Off") }]
+                tone: page.tone
+            }
+        }
+        SetRow {
+            title: qsTr("Weather: ten days first")
+            sub: qsTr("Open the weather chip on the ten-day list instead of today's hours")
+            SetSwitch { key: "widget_weather_week"; defaultValue: false; tone: page.tone }
+        }
+        SetRow {
+            title: qsTr("Weather alerts")
+            sub: qsTr("Official US warnings, watches and advisories for your place")
+            SetSwitch { key: "widget_weather_alerts"; defaultValue: true; tone: page.tone }
+        }
+        SetRow {
+            title: qsTr("Finished notes")
+            sub: qsTr("Keep ticked items on the note until you clear them")
+            SetSwitch { key: "widget_note_show_done"; defaultValue: true; tone: page.tone }
+        }
+    }
+
     SetResetRow {
         what: qsTr("Desktop widgets")
         keys: ["widgets_enabled", "widget_clock", "widget_vitals", "widget_sticky",
                "widget_calendar", "widget_weather", "widget_nowplaying",
                "widget_style", "widget_style_clock", "widget_style_vitals",
                "widget_style_calendar", "widget_style_weather", "widget_style_sticky",
-               "widget_motion"]
+               "widget_motion", "calendar_days_of_note", "widget_weather_week",
+               "widget_weather_alerts", "widget_note_show_done"]
     }
 }

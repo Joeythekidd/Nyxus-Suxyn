@@ -3,18 +3,53 @@
 // Ice day stone: today is an elevated chip, not a teal sweep fill.
 // Weekday headers use the micro style, the same voice every other section
 // header in the shell speaks in.
+//
+// ── 2026-11-27 · THE POLISH PASS (same component, same look) ────────────
+// Used by the desktop calendar card, the clock popup and the side panel, so
+// all three get this at once. What changed, and why:
+//
+//   · ONE COLUMN GRID, ON WHOLE PIXELS. The weekday letters were a RowLayout
+//     and the days a GridLayout, so each letter sat wherever its own glyph
+//     width put it: W, T and F stood 8 to 12 px to the right of their day
+//     columns (measured on the live card). Letters and days now share one
+//     integer column width; nothing lands on a half pixel.
+//   · TODAY IS THE ONLY RING. A federal holiday used to wear the same ring as
+//     today (11, 26 and 27 November 2026 were three identical rings). A
+//     holiday is now a brighter numeral plus its pip. An embedder may name a
+//     selected day (`selYear/selMonth/selDay`); it gets a thinner ring.
+//   · THE PIPS HAVE THEIR OWN ROW. They were anchored to the cell foot and
+//     drew on top of the stone's lower edge. They sit under it now.
+//   · THE ARROWS ARE GEOMETRY with a real hit area (they were the 6 px `‹ ›`
+//     glyphs themselves), and they answer hover and press. The month title
+//     takes you back to today when another month is on show.
+//   · Days answer hover and press. Text is drawn by the shell's crisp text
+//     pipeline (Theme.textCrisp).
+//
+// The contract is unchanged: `now`, `viewYear`, `viewMonth`, and
+// `daySelected(y, m, d)` on every tap. New and optional: the selected day, and
+// `extraCount(y, m, d)` so a note with a due date can mark its day.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
 Item {
     id: calRoot
-    implicitWidth: inner.implicitWidth
+    implicitWidth: 7 * 28
     implicitHeight: inner.implicitHeight
 
     property var now: new Date()
     property int viewYear: now.getFullYear()
     property int viewMonth: now.getMonth()   // 0-based
+
+    // Optional: the day the embedder calls selected (-1 = none). Drawing only.
+    property int selYear: -1
+    property int selMonth: -1
+    property int selDay: -1
+    readonly property bool hasSelection: selDay > 0
+    // Optional: function (y, m, d) -> int, one more mark for a day.
+    property var extraCount: null
+
+    readonly property bool onThisMonth: viewYear === now.getFullYear() && viewMonth === now.getMonth()
 
     readonly property var monthNames: ["January", "February", "March", "April",
                                        "May", "June", "July", "August",
@@ -36,22 +71,30 @@ Item {
     function daysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
     // Monday-first offset for the 1st of the month (0 = Monday).
     function firstOffset(y, m) { return (new Date(y, m, 1).getDay() + 6) % 7; }
+    function step(delta) {
+        var m = calRoot.viewMonth + delta, y = calRoot.viewYear;
+        if (m < 0) { m = 11; y--; } else if (m > 11) { m = 0; y++; }
+        calRoot.viewMonth = m; calRoot.viewYear = y;
+    }
+    function goToday() {
+        calRoot.viewYear = calRoot.now.getFullYear();
+        calRoot.viewMonth = calRoot.now.getMonth();
+    }
 
     // ── TRK-2902 · THE GRID IS AS MANY ROWS AS THE MONTH HAS ────────────
-    // The Repeater's model was the literal 42 — six rows, always. Six rows
-    // is the WORST case (a 31-day month whose 1st falls on a Saturday or
-    // Sunday), and it is rare: over 2026 exactly four months need it. The
-    // other eight drew a whole row of empty cells, 21 px of cell plus one
-    // s2 of row spacing = 25 px of nothing at the bottom of every calendar
-    // this component appears in — the Clock popup and the side panel's
-    // Calendar section both.
-    //
     // Computed from the month, not counted by hand: offset + length, rounded
     // up to whole weeks. A 28-day February that begins on a Monday resolves
-    // to FOUR rows and gives back 50 px.
+    // to FOUR rows.
     readonly property int gridRows:
         Math.ceil((calRoot.firstOffset(calRoot.viewYear, calRoot.viewMonth)
                    + calRoot.daysInMonth(calRoot.viewYear, calRoot.viewMonth)) / 7)
+
+    // The one column grid: whole pixels, shared by the letters and the days.
+    readonly property int cellW: Math.max(1, Math.floor(calRoot.width / 7))
+    readonly property int gridX: Math.floor((calRoot.width - 7 * calRoot.cellW) / 2)
+    readonly property int stone: 20
+    readonly property int cellH: calRoot.stone + Theme.s1 + 3      // stone, gap, pip row
+    readonly property int rowGap: Theme.s1
 
     // §11.1: a live control is a chip of the material. Ice day stones stay
     // the face; this is the shared edge, not a second fill (body/glaze/bleed
@@ -69,181 +112,231 @@ Item {
         bleed: 0
     }
 
+    // A month arrow: geometry, a 24 px hit plate, hover and press.
+    component Arrow: Item {
+        id: arrow
+        property string glyphName: "chevronLeft"
+        signal tapped()
+        width: 24; height: 24
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.s2
+            color: Theme.soften(Theme.stateLayer[5], arrowTap.pressed ? 0.26 : (arrowHov.hovered ? 0.16 : 0))
+        }
+        ChipGlyph {
+            x: 4; y: 4
+            name: arrow.glyphName
+            color: arrowTap.pressed ? Theme.stateLayer[0]
+                 : (arrowHov.hovered ? Theme.text : Theme.textMuted)
+        }
+        HoverHandler { id: arrowHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { id: arrowTap; onTapped: arrow.tapped() }
+    }
+
     ColumnLayout {
         id: inner
         anchors.fill: parent
-        spacing: Theme.s4
+        spacing: Theme.s3
 
-    // ── header ───────────────────────────────────────────────────────
-    RowLayout {
-        Layout.fillWidth: true
+        // ── header ───────────────────────────────────────────────────
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: 24
 
-        Text {
-            text: "‹"
-            color: Theme.textMuted
-            font.pixelSize: Theme.tHead
-            TapHandler {
-                onTapped: {
-                    if (calRoot.viewMonth === 0) {
-                        calRoot.viewMonth = 11;
-                        calRoot.viewYear--;
-                    } else
-                        calRoot.viewMonth--;
-                }
+            Arrow {
+                x: calRoot.gridX + Math.floor((calRoot.cellW - 24) / 2)
+                glyphName: "chevronLeft"
+                onTapped: calRoot.step(-1)
             }
-        }
-        Item { Layout.fillWidth: true }
-        Text {
-            text: calRoot.monthNames[calRoot.viewMonth] + " " + calRoot.viewYear
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tLabel
-            font.weight: Font.Medium
-        }
-        Item { Layout.fillWidth: true }
-        Text {
-            text: "›"
-            color: Theme.textMuted
-            font.pixelSize: Theme.tHead
-            TapHandler {
-                onTapped: {
-                    if (calRoot.viewMonth === 11) {
-                        calRoot.viewMonth = 0;
-                        calRoot.viewYear++;
-                    } else
-                        calRoot.viewMonth++;
-                }
+            Text {
+                id: title
+                renderType: Theme.textCrisp
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: Math.round((parent.height - height) / 2)
+                text: calRoot.monthNames[calRoot.viewMonth] + " " + calRoot.viewYear
+                color: !calRoot.onThisMonth && titleTap.pressed ? calRoot.iceFocus : Theme.text
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tLabel
+                font.weight: Font.Medium
+                HoverHandler { enabled: !calRoot.onThisMonth; cursorShape: Qt.PointingHandCursor }
+                TapHandler { id: titleTap; enabled: !calRoot.onThisMonth; onTapped: calRoot.goToday() }
             }
-        }
-    }
-
-    // ── weekday row ──────────────────────────────────────────────────
-    RowLayout {
-        Layout.fillWidth: true
-        Repeater {
-            model: ["M", "T", "W", "T", "F", "S", "S"]
-            delegate: Text {
-                required property var modelData
-                Layout.fillWidth: true
-                text: modelData
-                color: Theme.textDim
+            // Only when another month is on show: the way back, in the hot voice.
+            Text {
+                id: todayLink
+                renderType: Theme.textCrisp
+                visible: !calRoot.onThisMonth
+                // On the title's baseline, on whole pixels.
+                x: Math.round(title.x + title.width + Theme.s3)
+                y: Math.round(title.y + title.baselineOffset - todayLink.baselineOffset)
+                text: qsTr("TODAY")
+                color: todayTap.pressed ? Theme.text
+                     : (todayHov.hovered ? calRoot.icePeak : Theme.lookHot)
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
-                font.weight: Font.Medium
+                font.weight: Theme.wStrong
                 font.letterSpacing: Theme.trackMicro
-                horizontalAlignment: Text.AlignHCenter
+                HoverHandler { id: todayHov; cursorShape: Qt.PointingHandCursor }
+                TapHandler { id: todayTap; onTapped: calRoot.goToday() }
+            }
+            Arrow {
+                x: calRoot.gridX + 6 * calRoot.cellW + Math.floor((calRoot.cellW - 24) / 2)
+                glyphName: "chevronRight"
+                onTapped: calRoot.step(1)
             }
         }
-    }
 
-    // ── day grid ─────────────────────────────────────────────────────
-    GridLayout {
-        Layout.fillWidth: true
-        columns: 7
-        rowSpacing: Theme.s2
-        columnSpacing: 0
+        // ── weekday row: the same columns the days use ───────────────
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: 12
+            Repeater {
+                model: ["M", "T", "W", "T", "F", "S", "S"]
+                delegate: Text {
+                    required property var modelData
+                    required property int index
+                    renderType: Theme.textCrisp
+                    // Centred over its column, on a whole pixel.
+                    x: calRoot.gridX + index * calRoot.cellW
+                       + Math.round((calRoot.cellW - implicitWidth) / 2)
+                    text: modelData
+                    color: Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tMicro
+                    font.weight: Font.Medium
+                }
+            }
+        }
 
-        Repeater {
-            model: calRoot.gridRows * 7
-            delegate: Item {
-                id: cell
-                required property int index
-                Layout.fillWidth: true
-                Layout.preferredHeight: 21
+        // ── day grid ─────────────────────────────────────────────────
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: calRoot.gridRows * calRoot.cellH + (calRoot.gridRows - 1) * calRoot.rowGap
 
-                readonly property int dayNum: index - calRoot.firstOffset(calRoot.viewYear, calRoot.viewMonth) + 1
-                readonly property bool inMonth: dayNum >= 1 && dayNum <= calRoot.daysInMonth(calRoot.viewYear, calRoot.viewMonth)
-                readonly property bool isToday: inMonth
-                    && dayNum === calRoot.now.getDate()
-                    && calRoot.viewMonth === calRoot.now.getMonth()
-                    && calRoot.viewYear === calRoot.now.getFullYear()
+            Repeater {
+                model: calRoot.gridRows * 7
+                delegate: Item {
+                    id: cell
+                    required property int index
+                    x: calRoot.gridX + (index % 7) * calRoot.cellW
+                    y: Math.floor(index / 7) * (calRoot.cellH + calRoot.rowGap)
+                    width: calRoot.cellW
+                    height: calRoot.cellH
 
-                // Re-reads whenever the store changes: `Reminders.items` is
-                // reassigned on every write rather than mutated, precisely so
-                // this binding fires. Mutating the array in place would leave
-                // the dot stale until something else happened to repaint.
-                readonly property int reminderCount: (Reminders.items, cell.inMonth)
-                    ? Reminders.countForDay(calRoot.viewYear, calRoot.viewMonth, cell.dayNum)
-                    : 0
-                readonly property bool isHoliday: cell.inMonth
-                    && Holidays.hasKind(calRoot.viewYear, calRoot.viewMonth, cell.dayNum, "federal")
-                readonly property bool isDst: cell.inMonth
-                    && Holidays.hasKind(calRoot.viewYear, calRoot.viewMonth, cell.dayNum, "dst")
-                readonly property bool isSeason: cell.inMonth
-                    && Holidays.hasKind(calRoot.viewYear, calRoot.viewMonth, cell.dayNum, "season")
-                readonly property bool isMarked: cell.reminderCount > 0
-                    || cell.isHoliday || cell.isDst || cell.isSeason
+                    readonly property int dayNum: index - calRoot.firstOffset(calRoot.viewYear, calRoot.viewMonth) + 1
+                    readonly property bool inMonth: dayNum >= 1 && dayNum <= calRoot.daysInMonth(calRoot.viewYear, calRoot.viewMonth)
+                    readonly property bool isToday: inMonth
+                        && dayNum === calRoot.now.getDate()
+                        && calRoot.viewMonth === calRoot.now.getMonth()
+                        && calRoot.viewYear === calRoot.now.getFullYear()
+                    readonly property bool isSelected: inMonth && dayNum === calRoot.selDay
+                        && calRoot.viewMonth === calRoot.selMonth && calRoot.viewYear === calRoot.selYear
 
-                // Today only is a stone. Rest days stay open — 42 elevated
-                // discs read as a waffle, not a month.
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 20
-                    height: 20
-                    radius: 10
-                    visible: cell.inMonth
-                    color: cell.isToday ? calRoot.iceElevated
-                         : (cell.isHoliday ? Theme.soften(calRoot.iceFocus, 0.16)
-                         : (cellHov.hovered ? Theme.soften(calRoot.iceHover, 0.18) : "transparent"))
-                    border.width: (cell.isToday || cellHov.hovered || cell.isHoliday) ? 1 : 0
-                    border.color: cell.isToday ? calRoot.iceFocus
-                                : (cell.isHoliday ? calRoot.iceFocus : calRoot.iceHover)
+                    // One read of the day's marks, not one per kind.
+                    readonly property var marks: cell.inMonth
+                        ? Holidays.forDay(calRoot.viewYear, calRoot.viewMonth, cell.dayNum) : []
+                    function has(kind) {
+                        for (var i = 0; i < cell.marks.length; i++)
+                            if (cell.marks[i].kind === kind) return true;
+                        return false;
+                    }
+                    readonly property bool isHoliday: cell.has("federal")
+                    readonly property bool isObserved: cell.has("observed")
+                    readonly property bool isObservance: cell.has("observance")
+                    readonly property bool isDst: cell.has("dst")
+                    readonly property bool isSeason: cell.has("season")
+                    // Re-reads whenever the store changes: `Reminders.items` is
+                    // reassigned on every write rather than mutated, precisely so
+                    // this binding fires.
+                    readonly property int reminderCount: (Reminders.items, cell.inMonth)
+                        ? Reminders.countForDay(calRoot.viewYear, calRoot.viewMonth, cell.dayNum)
+                        : 0
+                    readonly property int extra: (cell.inMonth && calRoot.extraCount)
+                        ? calRoot.extraCount(calRoot.viewYear, calRoot.viewMonth, cell.dayNum) : 0
 
+                    // Today only is a stone. Rest days stay open — 42 elevated
+                    // discs read as a waffle, not a month.
                     Rectangle {
-                        visible: cell.isToday
+                        x: Math.floor((cell.width - calRoot.stone) / 2)
+                        y: 0
+                        width: calRoot.stone
+                        height: calRoot.stone
+                        radius: calRoot.stone / 2
+                        visible: cell.inMonth
+                        color: cellTap.pressed ? Theme.soften(calRoot.iceHover, 0.30)
+                             : (cell.isToday ? calRoot.iceElevated
+                             : (cell.isSelected ? Theme.soften(calRoot.iceHover, 0.14)
+                             : (cellHov.hovered ? Theme.soften(calRoot.iceHover, 0.18) : "transparent")))
+                        border.width: (cell.isToday || cell.isSelected || cellHov.hovered) ? 1 : 0
+                        border.color: cell.isToday ? calRoot.iceFocus
+                                    : (cell.isSelected ? Theme.soften(calRoot.iceHover, 0.70) : calRoot.iceHover)
+
+                        Rectangle {
+                            visible: cell.isToday
+                            x: 6; y: 3
+                            width: 8
+                            height: 1
+                            // TRK-3057 — teal catch, not glacier[6] ice.
+                            color: Theme.soften(Theme.teal, cellHov.hovered ? 0.70 : 0.38)
+                        }
+
+                        Text {
+                            renderType: Theme.textCrisp
+                            anchors.centerIn: parent
+                            text: cell.dayNum
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            font.weight: cell.isToday ? Font.DemiBold
+                                       : (cell.isHoliday ? Font.Medium : Font.Normal)
+                            color: cell.isToday ? Theme.teal
+                                 : (cell.isHoliday ? Theme.tealGlow : Theme.textMuted)
+                        }
+                    }
+
+                    // The pip row, under the stone: reminder (ice), holiday or
+                    // season (teal), daylight saving (gold glow), observance
+                    // (quiet), and the embedder's extra mark (a note due: the
+                    // note's own gold, square so it reads as a pin).
+                    Row {
+                        visible: cell.inMonth
+                        spacing: Theme.s1
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 3
-                        width: 8
-                        height: 1
-                        radius: 0.5
-                        // TRK-3057 — teal catch, not glacier[6] ice. Same
-                        // strength as TRK-3009 (0.38 rest / 0.70 hover).
-                        color: Theme.soften(Theme.teal, cellHov.hovered ? 0.70 : 0.38)
+                        y: calRoot.stone + Theme.s1
+                        Rectangle {
+                            visible: cell.reminderCount > 0
+                            width: 3; height: 3; radius: 1
+                            color: calRoot.iceFocus
+                        }
+                        Rectangle {
+                            visible: cell.isHoliday || cell.isSeason
+                            width: 3; height: 3; radius: 1
+                            color: Theme.teal
+                        }
+                        Rectangle {
+                            visible: cell.isDst
+                            width: 3; height: 3; radius: 1
+                            color: Theme.goldGlow
+                        }
+                        Rectangle {
+                            visible: (cell.isObservance || cell.isObserved) && !cell.isHoliday
+                            width: 3; height: 3; radius: 1
+                            color: Theme.textDim
+                        }
+                        Rectangle {
+                            visible: cell.extra > 0
+                            width: 3; height: 3
+                            color: Theme.gold
+                        }
                     }
 
-                    Text {
-                        anchors.centerIn: parent
-                        text: cell.dayNum
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tMicro
-                        font.weight: cell.isToday ? Font.DemiBold : Font.Normal
-                        color: cell.isToday ? Theme.teal : Theme.textMuted
+                    HoverHandler { id: cellHov; enabled: cell.inMonth; cursorShape: Qt.PointingHandCursor }
+                    TapHandler {
+                        id: cellTap
+                        enabled: cell.inMonth
+                        onTapped: calRoot.daySelected(calRoot.viewYear, calRoot.viewMonth, cell.dayNum)
                     }
-                }
-
-                // Event (ice) and holiday (teal) pips. DST is goldGlow so
-                // the spring-forward / fall-back days are not the same mark
-                // as a federal holiday. Season hinges share the holiday pip
-                // (first day of summer is the one people look for).
-                Row {
-                    visible: cell.inMonth && cell.isMarked
-                    spacing: 1
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    Rectangle {
-                        visible: cell.reminderCount > 0
-                        width: 3; height: 3; radius: 1.5
-                        color: cell.isToday ? Theme.teal : calRoot.iceFocus
-                    }
-                    Rectangle {
-                        visible: cell.isHoliday || cell.isSeason
-                        width: 3; height: 3; radius: 1.5
-                        color: Theme.teal
-                    }
-                    Rectangle {
-                        visible: cell.isDst
-                        width: 3; height: 3; radius: 1.5
-                        color: Theme.goldGlow
-                    }
-                }
-
-                HoverHandler { id: cellHov; enabled: cell.inMonth; cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    enabled: cell.inMonth
-                    onTapped: calRoot.daySelected(calRoot.viewYear, calRoot.viewMonth, cell.dayNum)
                 }
             }
         }
-    }
     }
 }
