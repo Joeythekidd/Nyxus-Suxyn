@@ -280,20 +280,22 @@ SetPage {
         // and it had no setting anywhere before now.
         SetRow {
             title: qsTr("Volume and brightness popup")
+            // Redesign build phase: the popup sits just above the bar now (never over it, and no
+            // longer halfway up the screen); this choice moves it along the bar.
             sub: page.osdPlace === "center"
-                 ? qsTr("In the centre, over whatever you are looking at")
+                 ? qsTr("Just above the bar, in the middle")
                  : page.osdPlace === "right"
-                   ? qsTr("On the right edge, halfway up")
-                   : qsTr("On the left edge, halfway up")
+                   ? qsTr("Just above the bar, on the right")
+                   : qsTr("Just above the bar, on the left")
 
             SetChoice {
                 key: "osd_position"
                 defaultValue: "left"
                 tone: page.tone
                 options: [
-                    { value: "left", label: qsTr("Left edge") },
+                    { value: "left", label: qsTr("Left") },
                     { value: "center", label: qsTr("Centre") },
-                    { value: "right", label: qsTr("Right edge") }
+                    { value: "right", label: qsTr("Right") }
                 ]
             }
         }

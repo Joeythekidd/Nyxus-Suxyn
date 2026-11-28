@@ -435,6 +435,9 @@ AppWindow {
             for (var i = 0; i < r.length; i++) out.push(r[i].separator ? "|" : String(r[i].label));
             return out.join(" / ");
         }
+        // show the "Move to the Trash?" sheet WITHOUT answering it (nothing is moved until its button
+        // is pressed); `unask` puts it away again. Used to look at the dialog on the live shell.
+        function ask(): string { win.askDelete(); return win.askTrash ? "asking" : "nothing to ask about"; }
         function unask(): string { win.askTrash = false; return "cancelled"; }
     }
 

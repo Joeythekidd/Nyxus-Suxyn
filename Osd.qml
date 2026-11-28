@@ -52,12 +52,24 @@
 // Both looks get this identically. Nothing here hard-codes a colour — every
 // tone is a Theme token that already branches on `Theme.lookMagma`, and the
 // 09-16 change is geometry only, so ice and magma render the same card.
+//
+// ══ REDESIGN BUILD PHASE, 2026-11-28 — the port ════════════════════════════
+// Order of work item 7: "OSDs above the bar, never over it". The card is now
+// OsdCard.qml (the approved family: the toast's floating glass, the flyout's
+// slider row, a drawn house glyph, the value in the mono face) and it sits
+// ABOVE THE BOTTOM BAR, on the same baseline as the toast cards, at the
+// left / centre / right that Settings ▸ Notifications still chooses. Lying
+// along the bar it now lives over, it is a row again rather than a column —
+// TRK-4210's own reasoning ("the same shape as the edge it lives on") applied
+// to the new edge. Everything this file READS (Pipewire, the backlight, Caps
+// Lock, the IPC doors) is unchanged. There was no approved render of the OSD.
 pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Pipewire
 import Quickshell.Io
 import QtQuick
+import "SetIcons.js" as SetIcons
 
 PanelWindow {
     id: root
@@ -94,6 +106,21 @@ PanelWindow {
     margins.left: root.place === "left" ? Theme.osdEdgeGap : 0
     margins.right: root.place === "right" ? Theme.osdEdgeGap : 0
 
+    // ── ABOVE THE BAR, NEVER OVER IT ───────────────────── 2026-11-28 ──
+    // Anchored to the bottom edge with the toasts' own margin, so the WINDOW
+    // ends `s5` above the bar's top edge (the bar is `chromeH` tall and takes
+    // that as its exclusive zone) and the CARD sits `bloomPad` further up —
+    // the exact baseline the toast cards use. On the MSI (1080 tall): bar top
+    // 1080 - 84 = 996; window bottom 1080 - (84 + 12) = 984; card bottom
+    // 984 - 24 = 960, 36 px clear of the bar. No placement can put it over
+    // the bar: the margin is measured from the screen edge
+    // (ExclusionMode.Ignore), not from whatever else reserved space.
+    // Horizontal placement is unchanged: Settings' left / centre / right
+    // (`left` alone anchored = bottom-left; nothing anchored sideways =
+    // bottom-centre).
+    anchors.bottom: true
+    margins.bottom: Theme.chromeH + Theme.s5
+
     // TRK-2912: the window is the card plus its bloom, not a second fixed box
     // that would keep the old frame around a smaller card. `card` is
     // `centerIn: parent` and never reads either of these back — see the note
@@ -116,7 +143,7 @@ PanelWindow {
     readonly property color markHot: Theme.paintLayers.magma[5]
     readonly property color iceSeam: Theme.lookSeam
 
-    visible: root.shown || fadeAnim.running
+    visible: root.shown || card.fading
     mask: Region {
         item: root.shown ? card : null
     }
@@ -151,7 +178,9 @@ PanelWindow {
         capsWait.restart();
     }
     function showCaps(on) {
-        root.msgGlyph = "\uf062";
+        // the keyboard glyph: a bare up-arrow read as a typed "↑" beside the text (the verifier's
+        // round-1 point), and it is not a Caps Lock mark anyone would recognise
+        root.msgGlyph = "kb";
         root.msgText = on ? qsTr("Caps Lock on") : qsTr("Caps Lock off");
         root.flash("message");
     }
@@ -326,15 +355,22 @@ PanelWindow {
            ? (root.micMuted ? 0 : 1)
            : (Sys.muted ? 0 : Math.max(0, Math.min(1, Sys.volume))))
 
-    readonly property string glyphText: {
-        if (root.kind === "message")
-            return root.msgGlyph;
+    // The house glyph for the kind (drawn by OsdGlyph; never an icon-font
+    // character). A message's glyph arrives over IPC: a house glyph name is
+    // used as given, a legacy Font Awesome character is drawn as its house twin
+    // (SetIcons.faGlyph, the same map Settings uses), anything else is "info".
+    readonly property string glyphName: {
+        if (root.kind === "message") {
+            var g = String(root.msgGlyph || "");
+            if (g.length > 1)
+                return g;
+            return SetIcons.faGlyph(g) || "info";
+        }
         if (root.kind === "brightness")
-            return "";
+            return "sun";
         if (root.kind === "mic")
-            return root.micMuted ? "" : "";
-        return Sys.muted ? "" : (Sys.volume > 0.5 ? ""
-                                : (Sys.volume > 0 ? "" : ""));
+            return root.micMuted ? "mic-off" : "mic";
+        return Sys.muted ? "sound-off" : "sound";
     }
 
     readonly property string readoutText: {
@@ -347,242 +383,26 @@ PanelWindow {
         return Sys.muted ? "—" : Math.round(Sys.volume * 100) + "%";
     }
 
-    // ⚠ The kind's *word* is no longer drawn — see the note beside `track`.
-    // The glyph carries the kind now.
+    // The kind's *word* is not drawn (since the 09-16 vertical card): the
+    // glyph carries the kind, and mic reads ON/OFF where the other two read a
+    // percent, so the three are told apart at a glance.
 
     readonly property bool silenced: (root.kind === "volume" && Sys.muted)
                                   || (root.kind === "mic" && root.micMuted)
-    readonly property string pipKind: root.kind === "message" ? "off"
-                                    : (root.silenced ? "magma" : "ice")
-    readonly property bool pipPulse: root.shown && root.silenced
+    // (The status pip that sat on the glyph's corner is gone: on a 16 px drawn
+    // glyph it covered a third of it, and the ember glyph, the struck-through
+    // glyph, the empty meter and the readout already say "silenced".)
 
-    Item {
+    OsdCard {
         id: card
         anchors.centerIn: parent
-        // ── THE CARD STANDS UP ─────────────────────────────────── TRK-4210 ──
-        // Owner, 2026-09-16: "instead of it showing up and going sideways can
-        // we make the pop up up and down".
-        //
-        // The three metered kinds were a 260-wide pill with the meter running
-        // left-to-right along its foot. That shape fought the TRK-4133 edge
-        // placement above: a wide pill pinned to a vertical edge is the one
-        // orientation that reaches furthest into the screen while hugging the
-        // least of the edge it is anchored to. Standing it up — 76 × 260 —
-        // makes the card the same shape as the edge it lives on, and makes the
-        // meter climb the way the key does.
-        //
-        // 76 and 260 are the old 260 and (roughly) its layout height swapped:
-        // fixed either way, so the frame never breathes while the value moves.
-        //
-        // A MESSAGE IS NOT METERED and keeps the sideways layout. It is sized
-        // by its sentence to a ceiling it elides past; a sentence has no
-        // vertical reading, and standing the one kind that is actually words on
-        // end would make it the hardest thing here to read.
-        //
-        // Text metrics and constants only — nothing below reads this item's own
-        // width or height back.
-        width: root.kind === "message"
-               ? Math.max(260, Math.min(460, 22 + Theme.s5
-                                             + msgLabel.implicitWidth
-                                             + 2 * Theme.s6))
-               : 76
-        height: root.kind === "message"
-                ? Math.max(msgGlyph.implicitHeight, msgLabel.implicitHeight)
-                  + 2 * Theme.s6
-                : 260
-        clip: true
-        transformOrigin: Item.Center
-
-        readonly property int rad: Theme.r3
-
-        Rectangle {
-            anchors.fill: parent
-            radius: card.rad
-            color: Theme.elevated
-            antialiasing: true
-        }
-        Pane {
-            anchors.fill: parent
-            elevation: 2
-            bloomAtRest: false
-            fill: Theme.panelMid
-            radius: card.rad
-            focusLevel: root.shown ? 0.42 : 0.12
-            live: root.shown && root.kind !== "message" ? 1 : 0
-
-            Rectangle {
-                anchors.fill: parent
-                radius: card.rad
-                gradient: Gradient {
-                    GradientStop { position: 0.00; color: Theme.swellGroundTop }
-                    GradientStop { position: 0.50; color: Theme.swellGroundMid }
-                    GradientStop { position: 1.00; color: Theme.swellGroundFoot }
-                }
-            }
-            GlassEdge {
-                anchors.fill: parent
-                radiusTL: card.rad
-                radiusTR: card.rad
-                radiusBR: card.rad
-                radiusBL: card.rad
-                edging: 0.35
-                body: 0
-                wash: 0
-                glaze: 0
-                bleed: 0
-            }
-            Rectangle {
-                anchors.fill: parent
-                radius: card.rad
-                color: "transparent"
-                border.width: 1
-                border.color: Theme.soften(root.iceSeam, 0.55)
-                antialiasing: true
-            }
-        }
-
-        opacity: root.shown ? 1 : 0
-        scale: root.shown ? 1 : 0.92
-        Behavior on opacity {
-            NumberAnimation {
-                id: fadeAnim
-                duration: Theme.durRise
-                easing.type: Easing.OutQuint
-            }
-        }
-        Behavior on scale {
-            NumberAnimation {
-                duration: Theme.durRise
-                easing.type: Easing.OutQuint
-            }
-        }
-
-        // ── the metered kinds: volume, brightness, mic ──────────────────
-        // Glyph on top, the meter climbing beneath it, the number at the foot.
-        Item {
-            visible: root.kind !== "message"
-            anchors.fill: parent
-            anchors.margins: Theme.s6
-
-            Item {
-                id: mark
-                anchors.top: parent.top
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: 22
-                height: 22
-
-                Text {
-                    renderType: Theme.textCrisp
-                    id: glyph
-                    anchors.fill: parent
-                    text: root.glyphText
-                    color: root.silenced ? root.markHot : Theme.text
-                    font.family: Theme.fIcon
-                    font.pixelSize: 16
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                StatusPip {
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.margins: -1
-                    kind: root.pipKind
-                    pulse: root.pipPulse
-                }
-            }
-
-            // The foot. Anchored first in reading order because `track` spans
-            // the gap between this and `mark` — it reads both, neither reads
-            // it, so there is no cycle.
-            Text {
-                renderType: Theme.textCrisp
-                id: readout
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left
-                anchors.right: parent.right
-                text: root.readoutText
-                color: root.silenced ? root.markHot : Theme.textMuted
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tCaption
-                font.features: ({ "tnum": 1 })
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
-                clip: true
-            }
-
-            // ⚠ The kicker ("VOLUME" / "BRIGHTNESS" / "MICROPHONE") did not
-            // survive the turn to vertical: at 44 px of inner width the word
-            // would elide to nothing legible, and standing it on end to fit
-            // would cost more than it tells you. The glyph already names the
-            // kind, and mic reads ON/OFF where the other two read a percent —
-            // so the three are still told apart at a glance.
-            Rectangle {
-                id: track
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.top: mark.bottom
-                anchors.topMargin: Theme.s5
-                anchors.bottom: readout.top
-                anchors.bottomMargin: Theme.s4
-                width: 6
-                radius: 3
-                color: Theme.soften(Theme.void_, 0.50)
-                clip: true
-                border.width: 1
-                border.color: Theme.soften(root.iceSeam, 0.40)
-                antialiasing: true
-
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
-                    height: parent.height * root.meterValue
-                    radius: track.radius
-                    color: root.markOn
-                    Behavior on height {
-                        NumberAnimation {
-                            duration: Theme.durBase
-                            easing.type: Easing.OutQuint
-                        }
-                    }
-                }
-            }
-        }
-
-        // ── a message: still sideways, because it is a sentence ─────────
-        Item {
-            visible: root.kind === "message"
-            anchors.fill: parent
-            anchors.margins: Theme.s6
-
-            Text {
-                renderType: Theme.textCrisp
-                id: msgGlyph
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                width: 22
-                height: 22
-                text: root.msgGlyph
-                color: Theme.text
-                font.family: Theme.fIcon
-                font.pixelSize: 16
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-
-            Text {
-                renderType: Theme.textCrisp
-                id: msgLabel
-                anchors.left: msgGlyph.right
-                anchors.leftMargin: Theme.s5
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.msgText
-                color: Theme.text
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                elide: Text.ElideRight
-                clip: true
-                verticalAlignment: Text.AlignVCenter
-            }
-        }
+        kind: root.kind
+        value: root.meterValue
+        readout: root.readoutText
+        glyph: root.glyphName
+        message: root.msgText
+        silenced: root.silenced
+        shown: root.shown
+        still: Prefs.reducedMotion
     }
 }

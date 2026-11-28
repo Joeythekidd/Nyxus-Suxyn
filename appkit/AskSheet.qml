@@ -12,6 +12,12 @@ import QtQuick.Layouts
 //   ask.show({ title: "End task?", body: "...", detail: "PID 123",
 //              choices: [{ id: "term", label: "End task" }, { id: "kill", label: "Force quit" }],
 //              defaultId: "term" }, function (id) { ... })   // id is "" on cancel
+//
+// REDESIGN BUILD PHASE 2026-11-28 — the card's material, shape and type only
+// (no approved render of a dialog exists): the canonical floating glass
+// (StartSlab, floorOn, the one 0.90 floor) at r3 instead of the etched,
+// chamfered SetEtch plate; the approved toast's GlassEdge lip and outer rule;
+// `wDialog` 440; s6 padding; the title in the UI face. Behaviour unchanged.
 Item {
     id: sh
     property bool shown: false
@@ -62,25 +68,49 @@ Item {
         Keys.onEnterPressed: function (ev) { if (sh.defaultId.length) sh.pick(sh.defaultId); ev.accepted = true; }
         Keys.onPressed: function (ev) { ev.accepted = true; }   // a modal swallows every other key
     }
-    Rectangle {
+    Item {
         id: card
         anchors.centerIn: parent
-        width: Math.min(parent.width - 2 * Theme.s5, 460)
-        height: col.implicitHeight + 2 * Theme.s5
-        color: "transparent"
-        SetEtch { anchors.fill: parent; cut: Theme.instChamfer; fill: Theme.elevated; edge: FaceKit.instLine }
+        width: Math.min(parent.width - 2 * Theme.s5, Theme.wDialog)
+        height: col.implicitHeight + 2 * Theme.s6
+        StartSlab {
+            anchors.fill: parent
+            anchors.margins: 1
+            cornerRadius: Theme.r3
+            floorOn: true
+            seam: true
+        }
+        GlassEdge {
+            anchors.fill: parent
+            radiusTL: Theme.r3
+            radiusTR: Theme.r3
+            radiusBR: Theme.r3
+            radiusBL: Theme.r3
+            edging: 0.22
+            body: 0
+            wash: 0
+            glaze: 0
+            bleed: 0
+        }
+        SmoothRect {
+            anchors.fill: parent
+            radius: Theme.r3
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.soften(Theme.lookLayer[5], 0.72)
+        }
         MouseArea { anchors.fill: parent }
         ColumnLayout {
             id: col
             anchors.fill: parent
-            anchors.margins: Theme.s5
-            spacing: Theme.s3
+            anchors.margins: Theme.s6
+            spacing: Theme.s4
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: sh.title
                 color: Theme.text
-                font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead; font.weight: Theme.wTitle
+                font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
             }
             Text {
@@ -88,7 +118,7 @@ Item {
                 Layout.fillWidth: true
                 visible: sh.body.length > 0
                 text: sh.body
-                color: FaceKit.instMuted
+                color: Theme.textMuted
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 wrapMode: Text.Wrap
             }
@@ -115,7 +145,7 @@ Item {
             Flow {
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.s2
-                spacing: Theme.s2
+                spacing: Theme.s4
                 layoutDirection: Qt.RightToLeft
                 // right-to-left so the first choice sits at the right edge (the default action)
                 Repeater {

@@ -16,6 +16,14 @@
 // optional password field. Esc = Cancel, Enter = the primary button. The sheet
 // takes the keyboard while it is up (nothing behind it reacts) and says
 // `closed()` when it goes away so the app can take its keys back.
+//
+// REDESIGN BUILD PHASE 2026-11-28 — the card's material, shape and type only.
+// No approved render exists for a dialog; it is built from the grammar (§8:
+// dialogs are FLOATING — the token floor, floorOn, the one 0.90 floor;
+// `wDialog` 440; r3; s6 card padding) and from the approved toast card it now
+// matches: StartSlab instead of the etched, chamfered SetEtch plate, the toast's
+// GlassEdge lip and outer rule, the title in the UI face. Every property,
+// signal, key and click behaviour above is unchanged.
 import QtQuick
 import QtQuick.Layouts
 
@@ -77,33 +85,51 @@ FocusScope {
         onClicked: sh.cancelled()
         onWheel: function (w) { w.accepted = true; }
     }
-    Rectangle {
+    Item {
         id: card
         anchors.centerIn: parent
-        width: Math.min(parent.width - 40, 460)
-        height: col.implicitHeight + 2 * Theme.s7
-        radius: 0
-        color: "transparent"
-        SetEtch {
+        width: Math.min(parent.width - 2 * Theme.s8, Theme.wDialog)
+        height: col.implicitHeight + 2 * Theme.s6
+        StartSlab {
             anchors.fill: parent
-            cut: Theme.instChamfer
-            fill: Theme.elevated
-            edge: FaceKit.instLine
+            anchors.margins: 1
+            cornerRadius: Theme.r3
+            floorOn: true
+            seam: true
+        }
+        GlassEdge {
+            anchors.fill: parent
+            radiusTL: Theme.r3
+            radiusTR: Theme.r3
+            radiusBR: Theme.r3
+            radiusBL: Theme.r3
+            edging: 0.22
+            body: 0
+            wash: 0
+            glaze: 0
+            bleed: 0
+        }
+        SmoothRect {
+            anchors.fill: parent
+            radius: Theme.r3
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.soften(Theme.lookLayer[5], 0.72)
         }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }   // eat clicks
 
         ColumnLayout {
             id: col
             anchors.fill: parent
-            anchors.margins: Theme.s7
-            spacing: Theme.s5
+            anchors.margins: Theme.s6
+            spacing: Theme.s4
 
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: sh.title
                 color: Theme.text
-                font.family: Theme.fUiTitle
+                font.family: Theme.fUi
                 font.pixelSize: Theme.tHead
                 font.weight: Font.DemiBold
                 wrapMode: Text.WordWrap
@@ -113,7 +139,7 @@ FocusScope {
                 visible: sh.body.length > 0
                 Layout.fillWidth: true
                 text: sh.body
-                color: FaceKit.instMuted
+                color: Theme.textMuted
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 wrapMode: Text.WordWrap
@@ -128,7 +154,8 @@ FocusScope {
             }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.s3
+                Layout.topMargin: Theme.s2
+                spacing: Theme.s4
                 Item { Layout.fillWidth: true }
                 SetButton {
                     visible: sh.showCancel
