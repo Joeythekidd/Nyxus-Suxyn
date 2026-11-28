@@ -357,7 +357,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Check again")
-                glyph: ""
                 tone: page.tone
                 busy: checker.running
                 enabled: !page.updating
@@ -366,7 +365,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Install updates")
-                glyph: ""
                 tone: page.tone
                 danger: true
                 confirmText: qsTr("Install now · snapshot first, then update")
@@ -459,7 +457,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Use the updated desktop")
-                glyph: ""
                 tone: page.tone
                 confirmText: qsTr("Switch at next sign-in · your copy is kept")
                 enabled: page.shellModeWhy === "" && !shellModeProc.running && page.shellModeNote === ""
@@ -708,7 +705,7 @@ SetPage {
         note: qsTr("Puts back exactly what the last package change altered, and nothing else. Work you did since is kept. A restore point is taken first, so the undo can itself be undone. It asks for your password.")
 
         SetRow {
-            glyph: "\uf2ea"
+            icon: "refresh"
             title: qsTr("Undo the last package change")
             sub: !page.undoProbed ? qsTr("Checking whether undo works on this system")
                  : qsTr("You see what would change before anything happens")
@@ -727,7 +724,7 @@ SetPage {
 
         SetRow {
             visible: page.undoHeadline !== ""
-            glyph: page.undoDone ? "\uf00c" : (page.undoPlan ? "\uf05a" : "\uf071")
+            icon: page.undoDone ? "check" : (page.undoPlan ? "info" : "warn")
             title: page.undoHeadline
             sub: page.undoDetail
         }
@@ -749,7 +746,7 @@ SetPage {
 
         SetRow {
             visible: !!page.undoPlan
-            glyph: "\uf071"
+            icon: "warn"
             title: qsTr("Undo this change")
             sub: page.undoPlan && page.undoPlan.kernel && page.undoPlan.kernel.is_kernel
                  ? qsTr("This includes a kernel update: the start-up image is rebuilt afterwards. Restart when it finishes.")
@@ -790,10 +787,10 @@ SetPage {
                 spacing: 0
 
                 SetRow {
-                    glyph: tx.modelData.removed.length > 0 && tx.modelData.upgraded.length === 0
-                           && tx.modelData.installed.length === 0 ? "\uf1f8"
+                    icon: tx.modelData.removed.length > 0 && tx.modelData.upgraded.length === 0
+                           && tx.modelData.installed.length === 0 ? "trash"
                          : (tx.modelData.installed.length > 0 && tx.modelData.upgraded.length === 0
-                            ? "\uf019" : "\uf021")
+                            ? "" : "refresh")
                     title: page.stamp(tx.modelData.when)
                     sub: page.txSummary(tx.modelData)
 
@@ -940,7 +937,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Check")
-                glyph: ""
                 tone: page.tone
                 busy: fw.running
                 onClicked: fw.running = true
@@ -999,7 +995,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Reload shell")
-                glyph: ""
                 tone: page.tone
                 danger: true
                 confirmText: qsTr("Reload now · this window will blink")
@@ -1013,7 +1008,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Reload Hyprland")
-                glyph: ""
                 tone: page.tone
                 busy: hyprReload.running
                 onClicked: hyprReload.running = true
@@ -1026,7 +1020,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Re-apply")
-                glyph: ""
                 tone: page.tone
                 onClicked: HyprApply.apply()
             }
