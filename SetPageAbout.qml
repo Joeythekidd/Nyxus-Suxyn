@@ -402,21 +402,21 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf013"
+            icon: "gear"
             title: qsTr("Kernel")
             sub: page.fact("arch")
             valueText: page.fact("kernel")
         }
 
         SetRow {
-            glyph: "\uf02e"
+            icon: "info"
             title: qsTr("Build")
             sub: page.stampedAt === "" ? "" : qsTr("as of ") + page.stampedAt
             valueText: page.fact("buildid")
         }
 
         SetRow {
-            glyph: "\uf017"
+            icon: "clock"
             title: qsTr("Up for")
             valueText: page.fact("uptime")
         }
@@ -427,34 +427,34 @@ SetPage {
         tone: page.tone
 
         SetRow {
-            glyph: "\uf53f"
+            icon: "brush"
             title: qsTr("Look")
             sub: qsTr("Horizon layout, Nyxus Glass, glacier accent")
             valueText: qsTr("Nyxus Suxyn")
         }
 
         SetRow {
-            glyph: "\uf108"
+            icon: "display"
             title: qsTr("Session")
             valueText: page.fact("session") + " · " + page.fact("desktop")
         }
 
         SetRow {
-            glyph: "\uf009"
+            icon: "grid"
             title: qsTr("Compositor")
             sub: qsTr("Hyprland · windows, workspaces and input")
             valueText: page.fact("compositor")
         }
 
         SetRow {
-            glyph: "\uf120"
+            icon: "term"
             title: qsTr("Shell")
             sub: qsTr("Quickshell · the taskbar, Start, panels and this window")
             valueText: page.fact("shell")
         }
 
         SetRow {
-            glyph: "\uf26c"
+            icon: "display"
             title: qsTr("Wayland display")
             valueText: page.fact("wayland")
         }
@@ -481,7 +481,7 @@ SetPage {
         note: qsTr("The report is copied to the clipboard, like every other copy button here.")
 
         SetRow {
-            glyph: "\uf0c5"
+            icon: "clip"
             title: qsTr("Copy system report")
             sub: page.copyNote !== "" ? page.copyNote
                  : qsTr("Everything on this page, as plain text, for a support message")
@@ -490,7 +490,7 @@ SetPage {
 
             SetButton {
                 text: qsTr("Copy")
-                glyph: "\uf0c5"
+                icon: "clip"
                 tone: page.tone
                 busy: copyProc.running
                 enabled: page.collected
@@ -504,7 +504,7 @@ SetPage {
         // TRK-1233: the door to the doctor. About is a report; Health is the
         // check. Same deep-link every other cross-page row uses.
         SetRow {
-            glyph: "\uf21e"
+            icon: "heart"
             title: qsTr("Check this system")
             sub: qsTr("Checks sound, network, disk, sign-in and background services")
             navigates: true
@@ -512,7 +512,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf021"
+            icon: "refresh"
             title: qsTr("Read the system again")
             sub: page.stampedAt === ""
                  ? qsTr("Reading…")
@@ -520,7 +520,7 @@ SetPage {
 
             SetButton {
                 text: qsTr("Refresh")
-                glyph: "\uf021"
+                icon: "refresh"
                 tone: page.tone
                 busy: collector.running
                 onClicked: collector.running = true
@@ -535,7 +535,7 @@ SetPage {
         note: qsTr("How this computer is known on the network. The name changes only when you press Apply, and Settings shows the name the system reads back afterwards.")
 
         SetRow {
-            glyph: "\uf109"
+            icon: "display"
             title: qsTr("Rename this computer")
             sub: page.renameNote !== "" ? page.renameNote
                  : (page.hostnameError(page.renameDraft) !== "" && page.renameDraft !== ""
@@ -589,7 +589,7 @@ SetPage {
         note: qsTr("A plain-text file for a support request: system, hardware, failed services and this start-up's errors. It is written on this computer and never uploaded. Health has the fuller bundle, with a preview.")
 
         SetRow {
-            glyph: "\uf56d"
+            icon: "dl"
             title: qsTr("Export diagnostics")
             sub: page.exportNote !== "" ? page.exportNote
                  : page.exportPath !== "" ? qsTr("Saved to ") + page.exportPath
@@ -603,14 +603,14 @@ SetPage {
                 SetButton {
                     visible: page.exportPath !== ""
                     text: qsTr("Show")
-                    glyph: "\uf07c"
+                    icon: "folder"
                     tone: page.tone
                     onClicked: page.revealExport()
                 }
 
                 SetButton {
                     text: qsTr("Export")
-                    glyph: "\uf56d"
+                    icon: "dl"
                     tone: page.tone
                     busy: exportProc.running
                     busyText: qsTr("Writing…")
