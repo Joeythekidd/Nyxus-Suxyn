@@ -136,6 +136,41 @@ def cmd_create(book: str = DEFAULT_BOOK) -> None:
     print(p.as_posix())
 
 
+def cmd_import(src: str, book: str = DEFAULT_BOOK) -> None:
+    """A text file dropped on the Notes window becomes a NEW note (a copy; the file is not touched).
+
+    Refuses anything that is not a regular file, is over 2 MiB, or is not text: a note is text, and
+    a picture or an archive pulled in by mistake would be a note full of noise.
+    """
+    f = Path(src).expanduser()
+    if not f.is_file():
+        sys.exit("not a file")
+    if f.stat().st_size > 2 * 1024 * 1024:
+        sys.exit("too large to be a note (over 2 MiB)")
+    raw = f.read_bytes()
+    if b"\x00" in raw:
+        sys.exit("not a text file")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        sys.exit("not a text file (not UTF-8)")
+    ROOT.mkdir(parents=True, exist_ok=True)
+    d = _book_dir(book)
+    d.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("note-%Y%m%d-%H%M%S")
+    p = d / f"{stamp}.txt"
+    n = 0
+    while p.exists():
+        n += 1
+        p = d / f"{stamp}-{n}.txt"
+    first = text.lstrip().split("\n", 1)[0].strip()
+    # a note's title is its first line: a file that starts with a blank or a very long line gets its name
+    if not first or len(first) > 80:
+        text = f.stem + "\n\n" + text
+    p.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    print(p.as_posix())
+
+
 def cmd_trash(path: str) -> None:
     """Move to the Trash. If the Trash step fails NOTHING is deleted: the note
     stays where it is and the caller is told in plain words."""
@@ -250,6 +285,9 @@ def main() -> int:
         return 0
     if op == "create":
         cmd_create(sys.argv[2] if len(sys.argv) > 2 else DEFAULT_BOOK)
+        return 0
+    if op == "import" and len(sys.argv) > 2:
+        cmd_import(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else DEFAULT_BOOK)
         return 0
     if op == "trash" and len(sys.argv) > 2:
         cmd_trash(sys.argv[2])

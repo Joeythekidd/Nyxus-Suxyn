@@ -304,6 +304,49 @@ AppWindow {
         Menu.openAtPointer(entries, null, m ? m.word : qsTr("Note"), ax, ay);
     }
 
+    // ── Redesign build phase, INTERACTION_GAPS §5: the note list answers the keyboard and a
+    // right-click, a double-click puts the cursor in the note, and a text file dropped on the window
+    // becomes a new note. ──
+    function stepNote(d) {
+        var v = win.visibleNotes;
+        if (!v.length) return;
+        var at = -1;
+        for (var i = 0; i < v.length; i++) if (v[i].path === win.selectedPath) at = i;
+        var n = at < 0 ? (d > 0 ? 0 : v.length - 1) : Math.max(0, Math.min(v.length - 1, at + d));
+        win.select(v[n].path);
+        var it = noteRows.itemAt(n);
+        if (it) {
+            if (it.y < listFlick.contentY) listFlick.contentY = it.y;
+            else if (it.y + it.height > listFlick.contentY + listFlick.height) listFlick.contentY = it.y + it.height - listFlick.height;
+        }
+    }
+    // the rows of a note's menu; it acts on the note it was opened on (which becomes the open note)
+    function noteMenu(note) {
+        var rows = [];
+        if (!note) return rows;
+        rows.push({ label: qsTr("Open"), icon: "note", action: function () { win.select(note.path); Qt.callLater(function () { editor.forceActiveFocus(); }); } });
+        if (!note.locked)
+            rows.push({ label: qsTr("Copy the note's text"), icon: "clip", action: function () {
+                Quickshell.execDetached(["sh", "-c", 'wl-copy < "$1"', "sh", String(note.path)]); } });
+        rows.push({ label: note.locked ? qsTr("Unlock") : qsTr("Lock"), icon: "lock", action: function () {
+            win.select(note.path);
+            Qt.callLater(function () { if (note.locked) win.unlockCurrent(); else win.lockCurrent(); }); } });
+        rows.push({ separator: true });
+        rows.push({ label: qsTr("Move to Trash"), icon: "trash", hint: "Del", danger: true, action: function () {
+            win.select(note.path);
+            Qt.callLater(win.trashCurrent); } });
+        return rows;
+    }
+    function openNoteMenu(note) {
+        var r = win.noteMenu(note);
+        if (r.length) Menu.openAtPointer(r, null, String(note.title || qsTr("Note")), 0, 0);
+    }
+    function importFile(path) {
+        win.flush();
+        importProc.command = ["python3", win.io(), "import", path, win.book];
+        importProc.running = false;
+        importProc.running = true;
+    }
     function trashCurrent() {
         if (win.selectedPath.length === 0)
             return;
@@ -438,6 +481,9 @@ AppWindow {
         enabled: win.visible
         onActivated: win.flush()
     }
+    // the next / previous note, from anywhere in the window
+    Shortcut { sequences: ["Alt+Down"]; enabled: win.visible; onActivated: win.stepNote(1) }
+    Shortcut { sequences: ["Alt+Up"]; enabled: win.visible; onActivated: win.stepNote(-1) }
     Shortcut {
         sequences: ["Ctrl+N"]
         enabled: win.visible
@@ -484,6 +530,22 @@ AppWindow {
             win.pendingOpen = path;
             win.refresh();
             return path;
+        }
+
+        // ── scripting doors (redesign build phase): read the list, step through it, list a note's
+        // menu rows. They never create, change or trash a note.
+        function state(): string {
+            var v = win.visibleNotes, at = -1;
+            for (var i = 0; i < v.length; i++) if (v[i].path === win.selectedPath) at = i;
+            return JSON.stringify({ open: Bus.notesOpen, book: win.book, notes: v.length, at: at, locked: win.noteLocked });
+        }
+        function step(d: int): string { win.stepNote(d); return "stepped"; }
+        function menu(i: int): string {
+            var v = win.visibleNotes;
+            if (i < 0 || i >= v.length) return "no such note";
+            var r = win.noteMenu(v[i]), out = [];
+            for (var k = 0; k < r.length; k++) out.push(r[k].separator ? "|" : String(r[k].label));
+            return out.join(" / ");
         }
     }
 
@@ -570,6 +632,20 @@ AppWindow {
         }
     }
 
+    Process {
+        id: importProc
+        running: false
+        command: ["python3", win.io(), "list"]
+        onExited: function (code) { if (code !== 0) console.warn("[Notes] import was refused (code " + code + "): not a text file, or too large"); }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var p = String(this.text).trim();
+                if (p.length === 0) return;
+                win.pendingOpen = p;
+                win.refresh();
+            }
+        }
+    }
     Process { id: bakProc; running: false; command: ["python3", win.io(), "list"] }
     Process {
         id: trashProc
@@ -721,6 +797,17 @@ AppWindow {
 
     component Ghost: AppGhost {}
 
+    // a text file dropped on the window becomes a new note in the open notebook (a copy)
+    DropArea {
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onDropped: function (drop) {
+            var u = drop.urls && drop.urls.length ? String(drop.urls[0]) : "";
+            if (u.indexOf("file://") !== 0) return;
+            win.importFile(decodeURIComponent(u.substring(7)));
+            drop.accept(Qt.CopyAction);
+        }
+    }
     RowLayout {
         anchors.fill: parent
         spacing: Theme.s5
@@ -877,6 +964,20 @@ AppWindow {
                     contentHeight: listCol.height
                     interactive: contentHeight > height
                     ScrollRail { flick: listFlick }
+                    // Tab reaches the list; then Up / Down walk the notes, Enter goes into the note,
+                    // Delete moves it to the Trash, Menu opens its menu
+                    activeFocusOnTab: true
+                    Keys.onUpPressed: win.stepNote(-1)
+                    Keys.onDownPressed: win.stepNote(1)
+                    Keys.onReturnPressed: editor.forceActiveFocus()
+                    Keys.onEnterPressed: editor.forceActiveFocus()
+                    Keys.onDeletePressed: if (win.selectedPath.length) win.trashCurrent()
+                    Keys.onMenuPressed: if (win.currentNote) win.openNoteMenu(win.currentNote)
+                    Rectangle {
+                        anchors.fill: parent; z: 9; color: "transparent"; radius: Theme.r1
+                        visible: listFlick.activeFocus
+                        border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                    }
 
                     Column {
                         id: listCol
@@ -884,6 +985,7 @@ AppWindow {
                         spacing: Theme.s3
 
                         Repeater {
+                            id: noteRows
                             model: win.visibleNotes
                             delegate: Item {
                                 id: row
@@ -957,7 +1059,13 @@ AppWindow {
                                 }
 
                                 HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: win.select(row.modelData.path) }
+                                TapHandler {
+                                    onTapped: win.select(row.modelData.path)
+                                    // a double click opens the note for writing: the cursor goes into it
+                                    onDoubleTapped: { win.select(row.modelData.path); Qt.callLater(function () { editor.forceActiveFocus(); }); }
+                                }
+                                TapHandler { acceptedButtons: Qt.RightButton
+                                    onTapped: { win.select(row.modelData.path); win.openNoteMenu(row.modelData); } }
                             }
                         }
 
