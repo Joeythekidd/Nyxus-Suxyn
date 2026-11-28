@@ -420,23 +420,38 @@ SetPage {
                                        : qsTr("Nothing at this priority — a quiet log is a good sign.")
         }
 
-        ColumnLayout {
+        // The lines live in their OWN bounded, scrolling list (like an Event
+        // Viewer pane) instead of 300 Text items laid out inside the page's
+        // column. A ListView builds only the rows on screen, so the cost does
+        // not grow with the line count and long rows cannot feed back into the
+        // page's layout. Each row has a fixed width (the list's width), is
+        // capped at 4 lines and elided, exactly as before.
+        Item {
+            id: linesBox
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s6
             Layout.rightMargin: Theme.s6
             Layout.topMargin: Theme.s3
             Layout.bottomMargin: Theme.s4
-            spacing: 2
+            Layout.preferredHeight: 520
             visible: page.shown.length > 0
 
-            Repeater {
+            ListView {
+                ScrollRail { flick: logView }
+                id: logView
+                anchors.fill: parent
+                anchors.rightMargin: Theme.s4
+                clip: true
+                spacing: 2
                 model: page.shown
+                boundsBehavior: Flickable.StopAtBounds
+                reuseItems: true
 
                 delegate: Text {
-                    renderType: Theme.textCrisp
                     id: line
                     required property var modelData
-                    Layout.fillWidth: true
+                    renderType: Theme.textCrisp
+                    width: logView.width
                     textFormat: Text.PlainText
                     wrapMode: Text.WrapAnywhere
                     maximumLineCount: 4
