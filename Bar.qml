@@ -1283,6 +1283,9 @@ PanelWindow {
             id: sigil
             z: bar.zChrome
             clip: false
+            // 2026-11-28 (Joseph): in the Quiet bar Start rests away too, with the icons; only the
+            // clock stays. It rises with everything else (pointer, menus, Super+grave); Super opens Start.
+            opacity: bar.reveal
             anchors {
                 left: parent.left
                 leftMargin: Theme.s7
