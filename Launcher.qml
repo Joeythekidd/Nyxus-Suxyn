@@ -51,6 +51,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
 import QtQuick.Shapes
+import "StartCalc.js" as StartCalc
 
 PanelWindow {
     id: root
@@ -443,16 +444,52 @@ PanelWindow {
         return s.indexOf("calculator") >= 0 || s.indexOf("notes") >= 0;
     }
 
-    readonly property var pinnedExecs: [
+    // r2: the six pins were written into this file. They are a setting now
+    // (start_pins: the command of each pin, in order); the same six are the default.
+    readonly property int pinCap: 12
+    readonly property var pinDefault: [
         "@files", "chromium", "thunderbird", "@settings", "ghostty",
         "@store"
     ]
+    readonly property var pinnedExecs: {
+        var v = SettingsStore.doc ? SettingsStore.doc.start_pins : undefined;
+        return (v && v.length !== undefined) ? v : root.pinDefault;
+    }
+    function isStartPinned(app) {
+        if (!app) return false;
+        var p = root.pinnedExecs;
+        return p.indexOf(app.exec) >= 0 || (!!app.pinExec && p.indexOf(app.pinExec) >= 0);
+    }
+    function startPin(app) {
+        if (!app || root.isStartPinned(app) || root.pinnedExecs.length >= root.pinCap) return;
+        var a = Array.prototype.slice.call(root.pinnedExecs, 0);
+        a.push(app.exec);
+        SettingsStore.setValue("start_pins", a);
+    }
+    function startUnpin(app) {
+        if (!app) return;
+        var a = [], p = root.pinnedExecs;
+        for (var i = 0; i < p.length; i++)
+            if (p[i] !== app.exec && p[i] !== app.pinExec) a.push(p[i]);
+        SettingsStore.setValue("start_pins", a);
+    }
+    function startPinMove(app, d) {
+        var a = Array.prototype.slice.call(root.pinnedExecs, 0);
+        var i = a.indexOf(app.exec);
+        if (i < 0 && app.pinExec) i = a.indexOf(app.pinExec);
+        var j = i + d;
+        if (i < 0 || j < 0 || j >= a.length) return;
+        var t = a[i]; a[i] = a[j]; a[j] = t;
+        SettingsStore.setValue("start_pins", a);
+    }
     readonly property var pinnedApps: {
         var out = [];
-        for (var i = 0; i < root.pinnedExecs.length; i++)
-            for (var j = 0; j < root.allApps.length; j++)
-                if (root.allApps[j].exec === root.pinnedExecs[i]) {
-                    out.push(root.allApps[j]);
+        // r2: any app can be pinned, not only the built-in ones
+        var pool = root.everyApp;
+        for (var i = 0; i < root.pinnedExecs.length && out.length < root.pinCap; i++)
+            for (var j = 0; j < pool.length; j++)
+                if (pool[j].exec === root.pinnedExecs[i] || pool[j].pinExec === root.pinnedExecs[i]) {
+                    out.push(pool[j]);
                     break;
                 }
         return out;
@@ -465,7 +502,7 @@ PanelWindow {
         for (var i = 0; i < root.pinnedExecs.length; i++)
             pin[root.pinnedExecs[i]] = true;
         if (root.searching)
-            return root.filteredApps;
+            return root.resultRows;   // r2: ranked and grouped; Enter takes row 0
         if (root.activeCat === "allapps")
             return root.everyApp;
         var out = [];
@@ -621,7 +658,7 @@ PanelWindow {
 
         MeterRow {
             Layout.fillWidth: true
-            label: meters.compact ? qsTr("CPU") : qsTr("Processor")
+            label: meters.compact ? qsTr("CPU load") : qsTr("Processor")
             value: Sys.cpuPercent / 100
             readout: Sys.cpuPercent + "%"
             warn: Sys.cpuPercent >= 75
@@ -630,7 +667,7 @@ PanelWindow {
         MeterRow {
             Layout.fillWidth: true
             visible: Sys.hasGpu
-            label: meters.compact ? qsTr("GPU") : qsTr("Graphics")
+            label: meters.compact ? qsTr("GPU load") : qsTr("Graphics")
             value: Sys.gpuPercent / 100
             readout: Sys.gpuText
             warn: Sys.gpuPercent >= 75
@@ -639,7 +676,7 @@ PanelWindow {
         TempMeters { Layout.fillWidth: true; compact: meters.compact }
         MeterRow {
             Layout.fillWidth: true
-            label: meters.compact ? qsTr("RAM") : qsTr("Memory")
+            label: meters.compact ? qsTr("RAM used") : qsTr("Memory")
             value: Sys.memPercent / 100
             readout: Sys.memText || (Sys.memPercent + "%")
             warn: Sys.memPercent >= 75
@@ -900,6 +937,91 @@ PanelWindow {
     property string query: ""
     readonly property bool searching: root.query.trim() !== ""
 
+    // ══ r2 2026-11-27 · search answers, ranks and groups ═════════════════════
+    // A sum or a unit question typed in the box is answered in place (StartCalc.js:
+    // plain arithmetic, nothing leaves the machine). Enter copies the result.
+    readonly property var answer: (root.daily && root.searching) ? StartCalc.answer(root.query) : null
+    property bool answerCopied: false
+    function copyAnswer() {
+        if (!root.answer) return;
+        Quickshell.execDetached(["wl-copy", "--", String(root.answer.copy)]);
+        root.answerCopied = true;
+    }
+    // The matches, best first inside three groups (apps, settings, files). A name that
+    // STARTS with what was typed beats a word inside the name, which beats a match on a
+    // keyword. `head` marks the first row of a group so the list can label it.
+    readonly property var resultRows: {
+        if (!root.searching) return [];
+        var q = root.query.trim().toLowerCase();
+        var src = root.filteredApps;
+        var buckets = { apps: [], settings: [], files: [] };
+        for (var i = 0; i < src.length; i++) {
+            var a = src[i];
+            var name = String(a.name || "").toLowerCase();
+            var sc = name.indexOf(q) === 0 ? 0
+                   : ((" " + name).indexOf(" " + q) >= 0 ? 1 : (name.indexOf(q) >= 0 ? 2 : 3));
+            // matched only through an internal "@settings:…" command word: not a match a
+            // person would recognise ("set" used to list Bluetooth and Wi-Fi for that reason)
+            if (sc === 3 && a.kind !== "desk" && a.kind !== "settings" && a.kind !== "file"
+                    && String(a.exec || "").charAt(0) === "@"
+                    && String(a.keys || "").toLowerCase().indexOf(q) < 0)
+                continue;
+            var g = a.kind === "settings" ? "settings" : (a.kind === "file" ? "files" : "apps");
+            buckets[g].push({ sc: sc, i: i, a: a });
+        }
+        var out = [], order = ["apps", "settings", "files"];
+        for (var b = 0; b < order.length; b++) {
+            var arr = buckets[order[b]];
+            arr.sort(function (x, y) { return (x.sc - y.sc) || (x.i - y.i); });
+            for (var k = 0; k < arr.length; k++) {
+                var r = arr[k].a;
+                out.push({ name: r.name, icon: r.icon, exec: r.exec, pinExec: r.pinExec, cat: r.cat,
+                           kind: r.kind, glyph: r.glyph, keys: r.keys, group: order[b], head: k === 0 });
+            }
+        }
+        return out;
+    }
+    function rowTag(r) {
+        if (!r) return "";
+        if (r.kind === "settings") return qsTr("SETTING");
+        if (r.kind === "file") return String(r.icon) === "text-x-generic" ? qsTr("FILE") : qsTr("FOLDER");
+        return qsTr("APP");
+    }
+    function groupLabel(g) {
+        return g === "settings" ? qsTr("SETTINGS") : (g === "files" ? qsTr("FILES & FOLDERS") : qsTr("APPS"));
+    }
+
+    // ══ r2 · ALL APPS is an A to Z list ══════════════════════════════════════
+    // Two columns that read DOWN (A at the top left, the alphabet continues in the second
+    // column), the letter beside the first app of each letter, and a strip to jump by.
+    readonly property bool alphaMode: root.daily && root.activeCat === "allapps" && !root.searching
+    readonly property int alphaRows: Math.max(1, Math.ceil(root.rosterApps.length / 2))
+    function alphaLetter(a) {
+        var c = String((a && a.name) || "").trim().charAt(0).toUpperCase();
+        return (c >= "A" && c <= "Z") ? c : "#";
+    }
+    function alphaFirst(i) {
+        var arr = root.rosterApps;
+        return i === 0 || (i < arr.length && root.alphaLetter(arr[i]) !== root.alphaLetter(arr[i - 1]));
+    }
+    readonly property var alphaHas: {
+        var m = {};
+        if (root.alphaMode)
+            for (var i = 0; i < root.rosterApps.length; i++)
+                m[root.alphaLetter(root.rosterApps[i])] = true;
+        return m;
+    }
+    function alphaJump(letter) {
+        var arr = root.rosterApps;
+        for (var i = 0; i < arr.length; i++) {
+            if (root.alphaLetter(arr[i]) !== letter) continue;
+            var it = alphaRep.itemAt(i);
+            if (it)
+                dAlphaScroll.contentY = Math.max(0, Math.min(it.y, dAlphaScroll.contentHeight - dAlphaScroll.height));
+            return;
+        }
+    }
+
     // ══ KEYBOARD CURSOR (Start menu) ═════════════════════════════════════
     // Typing always goes to the search box (it keeps focus). The arrows move
     // a visible highlight through the pinned tiles, the app tiles and the
@@ -915,7 +1037,7 @@ PanelWindow {
         root.kbSec = "";
         root.kbIdx = -1;
     }
-    function kbCols(sec) { return sec === "pins" ? 6 : (sec === "apps" ? 4 : 1); }
+    function kbCols(sec) { return sec === "pins" ? 6 : (sec === "apps" ? (root.alphaMode ? 2 : 4) : 1); }
     function kbCount(sec) {
         return sec === "pins" ? root.pinnedApps.length
              : (sec === "apps" || sec === "list") ? root.rosterApps.length : 0;
@@ -937,14 +1059,15 @@ PanelWindow {
         return (root.kbIdx < arr.length) ? arr[root.kbIdx] : null;
     }
     function kbItem() {
-        var rep = root.kbSec === "pins" ? pinRep : (root.kbSec === "apps" ? appRep : listRep);
+        var rep = root.kbSec === "pins" ? pinRep
+                : (root.kbSec === "apps" ? (root.alphaMode ? alphaRep : appRep) : listRep);
         return rep.itemAt(root.kbIdx);
     }
     function kbReveal() {
         if (root.kbSec === "pins" || root.kbIdx < 0)
             return;
         var it = root.kbItem();
-        var fl = root.kbSec === "apps" ? dGridScroll : dListScroll;
+        var fl = root.kbSec === "apps" ? (root.alphaMode ? dAlphaScroll : dGridScroll) : dListScroll;
         if (!it || !fl)
             return;
         if (it.y < fl.contentY)
@@ -964,6 +1087,21 @@ PanelWindow {
         if (root.kbSec === "" || root.kbIdx < 0) {
             if (dy > 0)
                 root.kbGo(secs[0], 0);
+            return;
+        }
+        // r2: the A to Z list reads down its columns, so Up/Down step by one and
+        // Left/Right hop a whole column.
+        if (root.alphaMode && root.kbSec === "apps") {
+            var an = root.kbCount("apps"), ai = root.kbIdx, ar = root.alphaRows;
+            if (dy > 0) {
+                if (ai + 1 < an) root.kbGo("apps", ai + 1);
+            } else if (dy < 0) {
+                if (ai > 0) root.kbGo("apps", ai - 1); else root.kbReset();
+            } else if (dx !== 0) {
+                var aj = ai + dx * ar;
+                if (aj >= 0 && aj < an) root.kbGo("apps", aj);
+                else if (dx > 0 && ai < ar) root.kbGo("apps", an - 1);
+            }
             return;
         }
         var cols = root.kbCols(root.kbSec);
@@ -1053,7 +1191,7 @@ PanelWindow {
         return false;
     }
     // Whatever changes the lists puts the cursor back in the box.
-    onQueryChanged: root.kbReset()
+    onQueryChanged: { root.kbReset(); root.answerCopied = false; }
     onActiveCatChanged: root.kbReset()
     function appMatchesQuery(a, q) {
         if (!q)
@@ -1125,7 +1263,7 @@ PanelWindow {
         return out;
     }
     readonly property string searchCountLabel: {
-        var n = root.filteredApps.length;
+        var n = root.searching ? root.resultRows.length : root.filteredApps.length;
         if (root.searching)
             return n + (n === 1 ? " match" : " matches");
         return n + (n === 1 ? " app" : " apps");
@@ -1370,6 +1508,7 @@ PanelWindow {
         if (!app || !item)
             return;
         var gp = item.mapToItem(null, pos.x, pos.y);
+        gp = Qt.point(Math.round(gp.x), Math.round(gp.y));   // r2 polish: whole pixels
         var pexec = app.pinExec || app.exec;
         var pinned = Tasks.isPinnedExec(pexec);
         var plain = String(app.exec || "").indexOf("@") !== 0;   // a real command line
@@ -1383,6 +1522,15 @@ PanelWindow {
                 Bus.appLaunched();
             } });
         rows.push({ separator: true });
+        // r2: Start's own pins
+        var sp = root.isStartPinned(app);
+        if (sp || root.pinnedExecs.length < root.pinCap)
+            rows.push({ label: sp ? qsTr("Unpin from Start") : qsTr("Pin to Start"),
+                        action: function () { if (sp) root.startUnpin(app); else root.startPin(app); } });
+        if (sp && root.pinnedApps.length > 1) {
+            rows.push({ label: qsTr("Move left"), action: function () { root.startPinMove(app, -1); } });
+            rows.push({ label: qsTr("Move right"), action: function () { root.startPinMove(app, 1); } });
+        }
         rows.push({ label: pinned ? qsTr("Unpin from bar") : qsTr("Pin to bar"),
               action: function () {
                   if (pinned)
@@ -1408,6 +1556,18 @@ PanelWindow {
         Menu.openAtPointer(rows, root.screen, app.name || qsTr("App"), gp.x, gp.y);
     }
     function openContextFor(item, app, pos) {
+        // r2: a Settings page is not an app. It used to get Pin to bar / Uninstall.
+        if (app && app.kind === "settings") {
+            var gp = item.mapToItem(null, pos.x, pos.y);
+        gp = Qt.point(Math.round(gp.x), Math.round(gp.y));   // r2 polish: whole pixels
+            Menu.openAtPointer([
+                { label: qsTr("Open"), action: function () { root.launch(app.exec); } },
+                { separator: true },
+                { label: qsTr("Add to desktop"), action: function () {
+                      Bus.addToDesktop(app.name, "qs ipc call nyxus settingsAt " + String(app.exec).substring(10), app.icon); } }
+            ], root.screen, app.name || qsTr("Setting"), gp.x, gp.y);
+            return;
+        }
         if (app && app.kind === "file")
             root.openFileContext(item, root.filePathFromExec(app.exec), pos, app.name);
         else
@@ -1417,6 +1577,7 @@ PanelWindow {
         if (!path || !item)
             return;
         var gp = item.mapToItem(null, pos.x, pos.y);
+        gp = Qt.point(Math.round(gp.x), Math.round(gp.y));   // r2 polish: whole pixels
         Menu.openAtPointer(root.fileContextEntries(path), root.screen,
                            title || path, gp.x, gp.y);
     }
@@ -1428,6 +1589,15 @@ PanelWindow {
         return "'" + String(s).split("'").join("'\\''") + "'";
     }
     function acceptSearch() {
+        // r2: a sum is answered by copying its result; otherwise the best match opens
+        if (root.answer) {
+            root.copyAnswer();
+            return;
+        }
+        if (root.resultRows.length > 0) {
+            root.launch(root.resultRows[0].exec);
+            return;
+        }
         if (root.filteredApps.length > 0) {
             root.launch(root.filteredApps[0].exec);
             return;
@@ -1672,7 +1842,12 @@ PanelWindow {
     // TRK-4145 — the width test used to read `root.daily && !Theme.lookMagma`,
     // which quietly made MAGMA a 760 build with no system panel. See the note
     // at the GlassChip. A palette does not get a different Start menu.
-    readonly property int swellHeight: Math.min(root.daily ? 560 : 760, availH)
+    // r2 2026-11-27: 560 -> 664 for the daily layout. Measured at 560: the middle column
+    // needs 548 px and has 522, so the recent-files row was pushed off the bottom edge and
+    // never seen on the Favourites view, and the side column lost most of QUICK. 664 holds
+    // two full rows of apps, the recent row and all four quick tiles. Still far inside the
+    // screen (the MSI's 1080 leaves 968).
+    readonly property int swellHeight: Math.min(root.daily ? 664 : 760, availH)
     readonly property int swellWidth: Math.min(
         root.daily ? 1040 : 760, availW)
     readonly property int layerW: swellWidth + Theme.bloomPad
@@ -2414,6 +2589,7 @@ PanelWindow {
                         }
                         Text {
                             renderType: Theme.textCrisp
+                            Layout.topMargin: 2   // r2 polish: onto the typed text's baseline
                             text: root.searchCountLabel
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -2432,7 +2608,7 @@ PanelWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             Layout.rightMargin: Theme.s6
-                            visible: !root.searching && root.activeCat === "all"
+                            visible: !root.searching && root.activeCat === "all" && root.pinnedApps.length > 0
                             spacing: Theme.s4
                             Text {
                                 renderType: Theme.textCrisp
@@ -2450,6 +2626,7 @@ PanelWindow {
                             // entirely, so the head trailed off into nothing.
                             Text {
                                 renderType: Theme.textCrisp
+                                Layout.topMargin: 2   // r2 polish: onto its neighbour's baseline
                                 text: root.pinnedApps.length
                                 color: Theme.soften(Theme.textDim, 0.7)
                                 font.family: Theme.fNum
@@ -2480,7 +2657,7 @@ PanelWindow {
                             id: pinTray
                             Layout.fillWidth: true
                             Layout.rightMargin: Theme.s6
-                            visible: !root.searching && root.activeCat === "all"
+                            visible: !root.searching && root.activeCat === "all" && root.pinnedApps.length > 0
                             implicitHeight: pinDeck.implicitHeight + Theme.s4 * 2
                             focusLevel: 0.22
                             edging: 0.85
@@ -2709,8 +2886,8 @@ PanelWindow {
                             // counted, so the number carries itself.
                             Text {
                                 renderType: Theme.textCrisp
-                                text: root.searching ? root.filteredApps.length
-                                                     : root.rosterApps.length
+                                Layout.topMargin: 2   // r2 polish: onto its neighbour's baseline
+                                text: root.rosterApps.length
                                 color: Theme.soften(Theme.textDim, 0.7)
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tMicro
@@ -2719,7 +2896,7 @@ PanelWindow {
 
                         Flickable {
                             id: dGridScroll
-                            visible: !root.searching
+                            visible: !root.searching && !root.alphaMode
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.minimumHeight: 220
@@ -2785,6 +2962,228 @@ PanelWindow {
                             }
                         }
 
+                        // ── r2 · the answer ──────────────────────────────
+                        // "12*7.5", "15% of 80", "5 ft in cm": answered here. Enter or a
+                        // tap copies the number.
+                        GlassChip {
+                            visible: root.searching && root.answer !== null
+                            Layout.fillWidth: true
+                            Layout.rightMargin: Theme.s6
+                            Layout.preferredHeight: 56
+                            focusLevel: ansTap.pressed ? 1.0 : (ansHov.hovered ? 0.9 : 0.55)
+                            edging: 0.85
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: Theme.s6
+                                anchors.rightMargin: Theme.s6
+                                spacing: Theme.s6
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    text: ""
+                                    font.family: Theme.fIcon
+                                    font.pixelSize: Theme.tHead
+                                    color: root.iceInteractive
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.fillWidth: true
+                                        text: root.answer ? root.answer.line : ""
+                                        color: Theme.textDim
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tCaption
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.fillWidth: true
+                                        text: root.answer ? root.answer.text : ""
+                                        color: Theme.text
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tTitle
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    text: root.answerCopied ? qsTr("COPIED") : "↵   " + qsTr("COPY")
+                                    color: root.answerCopied ? Theme.ok : root.iceInteractive
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tMicro
+                                    font.letterSpacing: Theme.trackMicro
+                                }
+                            }
+                            HoverHandler { id: ansHov; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { id: ansTap; onTapped: root.copyAnswer() }
+                        }
+
+                        // ── r2 · ALL APPS, A to Z ────────────────────────
+                        RowLayout {
+                            visible: root.alphaMode
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.rightMargin: Theme.s3
+                            spacing: Theme.s3
+                            Flickable {
+                                id: dAlphaScroll
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                contentHeight: dAlphaGrid.implicitHeight
+                                clip: true
+                                boundsBehavior: Flickable.StopAtBounds
+                                ScrollRail { flick: dAlphaScroll }
+                                // the same "more below" fade the tile grid has
+                                Rectangle {
+                                    y: dAlphaScroll.contentY + dAlphaScroll.height - height
+                                    width: dAlphaScroll.width
+                                    height: 44
+                                    z: 5
+                                    visible: dAlphaScroll.contentHeight > dAlphaScroll.height + 4
+                                    opacity: Math.min(1, Math.max(0,
+                                        (dAlphaScroll.contentHeight - dAlphaScroll.height - dAlphaScroll.contentY) / 40))
+                                    gradient: Gradient {
+                                        GradientStop { position: 0.0; color: Theme.shelfNone }
+                                        GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.92) }
+                                    }
+                                }
+                                GridLayout {
+                                    id: dAlphaGrid
+                                    width: parent.width - Theme.s6
+                                    flow: GridLayout.TopToBottom
+                                    rows: root.alphaRows
+                                    rowSpacing: 1
+                                    columnSpacing: Theme.s5
+                                    Repeater {
+                                        id: alphaRep
+                                        model: root.alphaMode ? root.rosterApps : []
+                                        delegate: Rectangle {
+                                            id: aRow
+                                            required property var modelData
+                                            required property int index
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 120
+                                            Layout.preferredHeight: 40
+                                            radius: Theme.r1
+                                            color: aRowTap.pressed ? Theme.soften(root.icePrimary, 0.22)
+                                                 : (aRowHov.hovered ? Theme.soften(root.icePrimary, 0.10) : Theme.soften(Theme.void_, 0.30))
+                                            Rectangle {
+                                                anchors.left: parent.left
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: 2
+                                                height: 20
+                                                radius: 1
+                                                color: root.icePrimary
+                                                visible: aRowHov.hovered || root.kbIs("apps", aRow.index)
+                                            }
+                                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                                            Rectangle {
+                                                anchors.fill: parent
+                                                z: 50
+                                                radius: Theme.r1
+                                                color: Theme.soften(root.iceInteractive, 0.10)
+                                                border.width: 2
+                                                border.color: root.iceInteractive
+                                                visible: root.kbIs("apps", aRow.index)
+                                            }
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: Theme.s3
+                                                anchors.rightMargin: Theme.s4
+                                                spacing: Theme.s4
+                                                Text {
+                                                    renderType: Theme.textCrisp
+                                                    Layout.preferredWidth: 16
+                                                    horizontalAlignment: Text.AlignHCenter
+                                                    text: root.alphaFirst(aRow.index) ? root.alphaLetter(aRow.modelData) : ""
+                                                    color: root.iceInteractive
+                                                    font.family: Theme.fUi
+                                                    font.pixelSize: Theme.tLabel
+                                                    font.weight: Font.DemiBold
+                                                }
+                                                CrystalGem {
+                                                    Layout.preferredWidth: 28
+                                                    Layout.preferredHeight: 28
+                                                    hot: aRowHov.hovered
+                                                    iconName: aRow.modelData.icon
+                                                }
+                                                Text {
+                                                    renderType: Theme.textCrisp
+                                                    Layout.fillWidth: true
+                                                    text: aRow.modelData.name
+                                                    color: aRowHov.hovered ? Theme.text : Theme.textMuted
+                                                    font.family: Theme.fUi
+                                                    font.pixelSize: Theme.tBody
+                                                    elide: Text.ElideRight
+                                                    Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                                                }
+                                            }
+                                            HoverHandler { id: aRowHov; cursorShape: Qt.PointingHandCursor }
+                                            TapHandler {
+                                                id: aRowTap
+                                                acceptedButtons: Qt.LeftButton
+                                                onTapped: root.launch(aRow.modelData.exec)
+                                            }
+                                            TapHandler {
+                                                acceptedButtons: Qt.RightButton
+                                                onTapped: function (eventPoint) {
+                                                    root.openContextFor(aRow, aRow.modelData, eventPoint.position);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            // the jump strip: a letter with no apps is dim and does nothing
+                            Item {
+                                id: alphaStrip
+                                Layout.preferredWidth: 16
+                                Layout.fillHeight: true
+                                readonly property int step: Math.max(10, Math.min(16, Math.floor(alphaStrip.height / 27)))
+                                Column {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width
+                                    Repeater {
+                                        model: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N",
+                                                "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "#"]
+                                        delegate: Item {
+                                            id: aLet
+                                            required property string modelData
+                                            readonly property bool has: root.alphaHas[aLet.modelData] === true
+                                            width: 16
+                                            height: alphaStrip.step
+                                            Text {
+                                                renderType: Theme.textCrisp
+                                                anchors.centerIn: parent
+                                                text: aLet.modelData
+                                                font.family: Theme.fUi
+                                                font.pixelSize: Theme.tMicro
+                                                font.weight: Font.Medium
+                                                color: !aLet.has ? Theme.soften(Theme.textDim, 0.45)
+                                                     : (aLetHov.hovered ? Theme.text : root.iceInteractive)
+                                            }
+                                            HoverHandler {
+                                                id: aLetHov
+                                                enabled: aLet.has
+                                                cursorShape: Qt.PointingHandCursor
+                                            }
+                                            // the letter under the pointer gets a small ground, so the 16 px target shows before it is pressed
+                                            Rectangle {
+                                                z: -1
+                                                anchors.fill: parent
+                                                radius: Theme.s2
+                                                color: Theme.soften(root.iceInteractive, aLetTap.pressed ? 0.30 : 0.14)
+                                                visible: aLet.has && (aLetHov.hovered || aLetTap.pressed)
+                                            }
+                                            TapHandler { id: aLetTap; enabled: aLet.has; onTapped: root.alphaJump(aLet.modelData) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         Flickable {
                             id: dListScroll
                             visible: root.searching
@@ -2826,10 +3225,35 @@ PanelWindow {
                                 Repeater {
                                     id: listRep
                                     model: root.rosterApps
-                                    delegate: Rectangle {
-                                        id: dRow
+                                    delegate: ColumnLayout {
+                                        id: dRowWrap
                                         required property var modelData
                                         required property int index
+                                        Layout.fillWidth: true
+                                        spacing: 0
+                                        // r2 · the group's name, above its first row
+                                        Item {
+                                            visible: dRowWrap.modelData.head === true
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: dRowWrap.index === 0 ? 18 : 28
+                                            Text {
+                                                renderType: Theme.textCrisp
+                                                anchors.left: parent.left
+                                                anchors.leftMargin: Theme.s3
+                                                anchors.bottom: parent.bottom
+                                                anchors.bottomMargin: Theme.s3
+                                                text: root.groupLabel(dRowWrap.modelData.group)
+                                                color: Theme.textDim
+                                                font.family: Theme.fUi
+                                                font.pixelSize: Theme.tMicro
+                                                font.weight: Font.Medium
+                                                font.letterSpacing: Theme.trackMicro
+                                            }
+                                        }
+                                    Rectangle {
+                                        id: dRow
+                                        property var modelData: dRowWrap.modelData
+                                        property int index: dRowWrap.index
                                         Rectangle {
                                             anchors.fill: parent
                                             z: 50
@@ -2856,8 +3280,17 @@ PanelWindow {
                                         // far too little to read as a box, just
                                         // enough that a ribbon passing under the
                                         // list cannot take the words with it.
-                                        color: dRowHover.hovered ? Theme.soften(root.icePrimary, 0.10)
-                                                                 : Theme.soften(Theme.void_, 0.30)
+                                        color: dRowTap.pressed ? Theme.soften(root.icePrimary, 0.22)
+                                             : (dRowHover.hovered ? Theme.soften(root.icePrimary, 0.10) : Theme.soften(Theme.void_, 0.30))
+                                        Rectangle {
+                                            anchors.left: parent.left
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: 2
+                                            height: 20
+                                            radius: 1
+                                            color: root.icePrimary
+                                            visible: dRowHover.hovered || root.kbIs("list", dRow.index)
+                                        }
                                         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
 
                                         RowLayout {
@@ -2886,11 +3319,12 @@ PanelWindow {
                                             Item { Layout.fillWidth: true }
                                             Text {
                                                 renderType: Theme.textCrisp
-                                                visible: dRow.modelData.kind === "settings"
-                                                      || dRow.modelData.kind === "file"
-                                                text: dRow.modelData.kind === "settings" ? qsTr("PAGE")
-                                                    : dRow.modelData.kind === "file" ? qsTr("FILE") : ""
-                                                color: Theme.textDim
+                                                // r2: every row says what it is; the top row says Enter opens it
+                                                Layout.topMargin: 2   // r2 polish: onto its neighbour's baseline
+                                                readonly property bool enterRow: dRow.index === 0 && root.kbIdx < 0
+                                                                                 && root.answer === null
+                                                text: (enterRow ? "\u21b5   " : "") + root.rowTag(dRow.modelData)
+                                                color: enterRow ? root.iceInteractive : Theme.textDim
                                                 font.family: Theme.fUi
                                                 font.pixelSize: Theme.tMicro
                                                 font.letterSpacing: Theme.trackMicro
@@ -2898,6 +3332,7 @@ PanelWindow {
                                         }
                                         HoverHandler { id: dRowHover; cursorShape: Qt.PointingHandCursor }
                                         TapHandler {
+                                            id: dRowTap
                                             acceptedButtons: Qt.LeftButton
                                             onTapped: root.launch(dRow.modelData.exec)
                                         }
@@ -2908,6 +3343,7 @@ PanelWindow {
                                             }
                                         }
                                     }
+                                    }
                                 }
                             }
                         }
@@ -2915,7 +3351,7 @@ PanelWindow {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
-                            visible: root.searching && root.filteredApps.length === 0
+                            visible: root.searching && root.resultRows.length === 0 && root.answer === null
                             text: "Nothing matches “" + root.query.trim() + "”.  Press Enter to search everything installed."
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -2936,6 +3372,7 @@ PanelWindow {
                             Layout.fillWidth: true
                             Layout.rightMargin: Theme.s6
                             Layout.preferredHeight: 28
+                            Layout.fillHeight: false   // r2: see apply-start.py step 10
                             spacing: Theme.s4
 
                             Flickable {
@@ -2944,6 +3381,21 @@ PanelWindow {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 clip: true
+                                // r2 · a chip that does not fit fades out at the edge (it was cut
+                                // mid-word against the edition mark)
+                                Rectangle {
+                                    x: dRecentStrip.contentX + dRecentStrip.width - width
+                                    z: 5
+                                    width: 36
+                                    height: dRecentStrip.height
+                                    visible: dRecentStrip.contentWidth > dRecentStrip.width + 2
+                                             && dRecentStrip.contentX < dRecentStrip.contentWidth - dRecentStrip.width - 2
+                                    gradient: Gradient {
+                                        orientation: Gradient.Horizontal
+                                        GradientStop { position: 0.0; color: Theme.shelfNone }
+                                        GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.92) }
+                                    }
+                                }
                                 flickableDirection: Flickable.HorizontalFlick
                                 boundsBehavior: Flickable.StopAtBounds
                                 contentWidth: dRecentRow.implicitWidth
@@ -2962,7 +3414,7 @@ PanelWindow {
                                             Layout.preferredHeight: 28
                                             implicitWidth: dRecentChipRow.implicitWidth + Theme.s5
                                             radius: Theme.r1
-                                            color: dRecentHov.hovered ? Theme.elevated : Theme.soften(Theme.void_, 0.30)
+                                            color: dRecentTap.pressed ? Theme.soften(root.icePrimary, 0.22) : (dRecentHov.hovered ? Theme.elevated : Theme.soften(Theme.void_, 0.30))
                                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                                             RowLayout {
                                                 id: dRecentChipRow
@@ -2989,9 +3441,25 @@ PanelWindow {
                                                     clip: true
                                                     Layout.maximumWidth: 140
                                                 }
+                                                // r2 · how long ago it was used
+                                                Text {
+                                                    renderType: Theme.textCrisp
+                                                    text: String(dRecentChip.modelData.sub || "").split(" \u00b7 ").pop()
+                                                    color: Theme.textDim
+                                                    font.family: Theme.fUi
+                                                    font.pixelSize: Theme.tMicro
+                                                }
                                             }
                                             HoverHandler { id: dRecentHov; cursorShape: Qt.PointingHandCursor }
-                                            TapHandler { onTapped: root.openPath(dRecentChip.modelData.path) }
+                                            TapHandler { id: dRecentTap; onTapped: root.openPath(dRecentChip.modelData.path) }
+                                            // r2 · a file is a file here too: the same menu Files gives it
+                                            TapHandler {
+                                                acceptedButtons: Qt.RightButton
+                                                onTapped: function (eventPoint) {
+                                                    root.openFileContext(dRecentChip, dRecentChip.modelData.path,
+                                                                         eventPoint.position, dRecentChip.modelData.name);
+                                                }
+                                            }
                                         }
                                     }
                                 }

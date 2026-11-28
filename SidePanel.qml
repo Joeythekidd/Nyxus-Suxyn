@@ -205,13 +205,7 @@ PanelWindow {
     // nothing would say why. Both shapes are accepted because a binding that
     // throws takes the ENTIRE surface down in QML, not just the one property;
     // the same reasoning Sys.btDevices records for the Bluetooth list.
-    readonly property int notifCount: {
-        const n = Sys.notifications;
-        if (!n) return 0;
-        if (n.values !== undefined && n.values !== null) return n.values.length;
-        if (n.length !== undefined) return n.length;
-        return 0;
-    }
+    readonly property int notifCount: root.notifList.length
 
     // The two most recent notifications, for Quick's glance. Reads through
     // the same two shapes `notifCount` accepts and for the same reason: a
@@ -222,6 +216,785 @@ PanelWindow {
         const a = (n.values !== undefined && n.values !== null) ? n.values : n;
         if (!a || a.length === undefined) return [];
         return Array.prototype.slice.call(a, 0, 2);
+    }
+
+
+    // ══ r2 2026-11-27 · THE REFINED FLYOUT: helpers and small shared parts ══════════
+    // Nothing here paints the panel: the glass stack, the rail and every colour token
+    // are untouched. These are the data behind the tiles and four small parts that the
+    // sections share, so a heading, a text link and a small button are drawn ONE way.
+
+    // Quick tiles are data, so their order and which ones show can be chosen (settings
+    // keys flyout_tiles / flyout_tiles_hidden). Unknown keys are ignored and new tiles
+    // are appended, so an old settings file can never lose a control.
+    readonly property var tileDefault: ["wifi", "bluetooth", "dnd", "nightlight",
+                                        "mute", "mic", "airplane", "keepawake", "vpn"]
+    // r2 polish · ONE row height and ONE small-button height for the whole panel, both on the
+    // 4 px grid the panel's own geometry uses (TRK-1801). Rows were 34 (and one 46, one 30).
+    readonly property int rowH: 36
+    readonly property int btnH: 28
+    property bool tileEdit: false
+    property string tileSel: ""
+    readonly property var tileOrder: {
+        var saved = (SettingsStore.doc && SettingsStore.doc.flyout_tiles) || [];
+        var out = [];
+        for (var i = 0; i < saved.length; i++) {
+            var k = String(saved[i]);
+            if (root.tileDefault.indexOf(k) >= 0 && out.indexOf(k) < 0)
+                out.push(k);
+        }
+        for (var j = 0; j < root.tileDefault.length; j++)
+            if (out.indexOf(root.tileDefault[j]) < 0)
+                out.push(root.tileDefault[j]);
+        return out;
+    }
+    readonly property var tileHidden: (SettingsStore.doc && SettingsStore.doc.flyout_tiles_hidden) || []
+    function tileIsHidden(k) { return root.tileHidden.indexOf(k) >= 0; }
+    readonly property var tilesShown: {
+        var out = [];
+        for (var i = 0; i < root.tileOrder.length; i++) {
+            var k = root.tileOrder[i];
+            if (root.tileEdit) { out.push(k); continue; }
+            if (root.tileIsHidden(k)) continue;
+            // a VPN tile with no profile behind it is a control that does nothing
+            if (k === "vpn" && !root.vpnAvailable) continue;
+            out.push(k);
+        }
+        return out;
+    }
+    function tileMove(k, d) {
+        var a = root.tileOrder.slice();
+        var i = a.indexOf(k);
+        var j = i + d;
+        if (i < 0 || j < 0 || j >= a.length) return;
+        a[i] = a[j];
+        a[j] = k;
+        SettingsStore.setValue("flyout_tiles", a);
+    }
+    function tileToggleHidden(k) {
+        var h = root.tileHidden.slice();
+        var i = h.indexOf(k);
+        if (i >= 0) h.splice(i, 1); else h.push(k);
+        SettingsStore.setValue("flyout_tiles_hidden", h);
+    }
+    readonly property string btSub: {
+        if (!Sys.btOn) return qsTr("Off");
+        var d = Sys.btDevices || [], names = [];
+        for (var i = 0; i < d.length; i++)
+            if (d[i] && d[i].connected) names.push(Sys.btLabel(d[i]));
+        if (names.length === 1) return names[0];
+        if (names.length > 1) return qsTr("%1 devices").arg(names.length);
+        return qsTr("On");
+    }
+    function tileLabel(k) {
+        switch (k) {
+        case "wifi": return "Wi-Fi";
+        case "bluetooth": return "Bluetooth";
+        case "dnd": return qsTr("Do Not Disturb");
+        case "nightlight": return qsTr("Night Light");
+        case "mute": return qsTr("Mute");
+        case "mic": return qsTr("Mic");
+        case "airplane": return qsTr("Airplane");
+        case "keepawake": return qsTr("Keep Awake");
+        case "vpn": return "VPN";
+        }
+        return k;
+    }
+    function tileIcon(k) {
+        switch (k) {
+        case "wifi": return "";
+        case "bluetooth": return "";
+        case "dnd": return "";
+        case "nightlight": return "";
+        case "mute": return Sys.muted ? "" : "";
+        case "mic": return "";
+        case "airplane": return "";
+        case "keepawake": return "";
+        case "vpn": return "";
+        }
+        return "";
+    }
+    // each pill keeps the tone it has always had
+    function tileTone(k) {
+        var t = { wifi: 0.0, bluetooth: 0.15, airplane: 0.3, vpn: 0.3, nightlight: 0.45,
+                  dnd: 0.6, keepawake: 0.75, mute: 0.9, mic: 0.95 };
+        return t[k] === undefined ? 0.35 : t[k];
+    }
+    function tileActive(k) {
+        switch (k) {
+        case "wifi": return Sys.wifiOn;
+        case "bluetooth": return Sys.btOn;
+        case "dnd": return Sys.dnd;
+        case "nightlight": return SettingsStore.boolValue("display_nightlight", false);
+        case "mute": return Sys.muted;
+        case "mic": return !Sys.micMuted;
+        case "airplane": return !Sys.wifiOn && !Sys.btOn;
+        case "keepawake": return idle.running;
+        case "vpn": return root.vpnActive;
+        }
+        return false;
+    }
+    function tileEnabled(k) {
+        return k === "vpn" ? (root.vpnAvailable && !root.vpnBusy) : true;
+    }
+    function tileSub(k) {
+        switch (k) {
+        case "wifi": return Sys.wifiOn ? (Sys.wifiName || qsTr("On")) : qsTr("Off");
+        case "bluetooth": return root.btSub;
+        case "mic": return Sys.micMuted ? qsTr("Muted") : qsTr("On");
+        case "vpn": return !root.vpnAvailable ? qsTr("No profile")
+                         : (root.vpnActive ? (root.vpnName || qsTr("On")) : qsTr("Off"));
+        }
+        return root.tileActive(k) ? qsTr("On") : qsTr("Off");
+    }
+    // Wi-Fi and Bluetooth have a list behind them: the chevron opens it.
+    function tileHasMore(k) { return k === "wifi" || k === "bluetooth"; }
+    function tileMore(k) { root.openKey(k); }
+    function tileTap(k) {
+        switch (k) {
+        case "wifi": Sys.toggleWifi(); break;
+        case "bluetooth": Sys.toggleBt(); break;
+        case "dnd": Sys.dnd = !Sys.dnd; break;
+        case "nightlight":
+            SettingsStore.setValue("display_nightlight",
+                !SettingsStore.boolValue("display_nightlight", false));
+            HyprApply.applyNight();
+            break;
+        case "mute": Sys.toggleMute(); break;
+        case "mic": Sys.toggleMic(); break;
+        case "airplane":
+            // unchanged from the original pill: all radios, then the adapter
+            var goingOn = !root.tileActive("airplane");
+            Quickshell.execDetached(["sh", "-c", "nmcli radio all " + (goingOn ? "off" : "on")]);
+            if (Sys.btAdapter)
+                Sys.btAdapter.enabled = !goingOn;
+            break;
+        case "keepawake": idle.running = !idle.running; break;
+        case "vpn": root.toggleVpn(); break;
+        }
+    }
+
+    // Where the sound is going, for the one-line link beside SOUND & LIGHT.
+    readonly property string outputName: {
+        var n = Sys.playbackSink || Sys.sink;
+        return n ? Sys.sinkLabel(n) : "";
+    }
+
+    // Battery, in words. No timer: read when the panel is drawn.
+    function battGlyph(p) {
+        return p >= 88 ? "" : (p >= 63 ? "" : (p >= 38 ? "" : (p >= 13 ? "" : "")));
+    }
+    function battLine() {
+        var w = Sys.batteryStatusWord;
+        var b = Sys.battery;
+        var t = b ? Number(Sys.batteryChargingNow ? b.timeToFull : b.timeToEmpty) : 0;
+        var left = "";
+        if (isFinite(t) && t >= 60) {
+            var h = Math.floor(t / 3600), m = Math.round((t % 3600) / 60);
+            var span = h > 0 ? (h + " h " + m + " min") : (m + " min");
+            left = Sys.batteryChargingNow ? qsTr("full in %1").arg(span) : qsTr("%1 left").arg(span);
+        }
+        if (w !== "" && left !== "") return w + ", " + left;
+        return w !== "" ? w : left;
+    }
+
+    // Notifications as one plain list, then grouped by the app that sent them
+    // (newest group first, newest card first inside a group).
+    readonly property var notifList: {
+        const n = Sys.notifications;
+        if (!n) return [];
+        const a = (n.values !== undefined && n.values !== null && typeof n.values !== "function")
+                ? n.values : n;
+        if (!a || a.length === undefined) return [];
+        return Array.prototype.slice.call(a, 0);
+    }
+    readonly property var notifGroups: {
+        var list = root.notifList, by = {}, order = [];
+        for (var i = list.length - 1; i >= 0; i--) {
+            var a = String(list[i].appName || qsTr("Other"));
+            if (by[a] === undefined) { by[a] = []; order.push(a); }
+            by[a].push(list[i]);
+        }
+        var out = [];
+        for (var j = 0; j < order.length; j++)
+            out.push({ app: order[j], items: by[order[j]] });
+        return out;
+    }
+    // When it arrived, as a clock time (never goes stale while the panel is open).
+    // Sys already stamps every notification for its cap (notifBorn); nothing new runs.
+    function notifWhen(n) {
+        var b = n ? Sys.notifBorn["" + n.id] : null;
+        if (!b || !b.t) return "";
+        var d = new Date(b.t);
+        var fmt = SettingsStore.boolValue("clock_24h", false) ? "HH:mm" : "h:mm AP";
+        if (d.toDateString() === (new Date()).toDateString())
+            return Qt.formatTime(d, fmt);
+        return Qt.formatDate(d, "ddd") + " " + Qt.formatTime(d, fmt);
+    }
+    function notifClearGroup(items) {
+        var c = (items || []).slice();
+        for (var i = 0; i < c.length; i++) {
+            try { c[i].dismiss(); } catch (e) { }
+        }
+    }
+
+    function wifiGroup(kind) {
+        var all = Sys.wifiNetworks || [], out = [];
+        for (var i = 0; i < all.length; i++) {
+            var n = all[i];
+            if ((n.connected ? "on" : (n.known ? "saved" : "other")) === kind)
+                out.push(n);
+        }
+        return out;
+    }
+    function btGroup(kind) {
+        var all = Sys.btDevices || [], out = [];
+        for (var i = 0; i < all.length; i++) {
+            var d = all[i];
+            if (((d.paired || d.connected) ? "mine" : "near") === kind)
+                out.push(d);
+        }
+        return out;
+    }
+    function btGlyph(d) {
+        var ic = String((d && d.icon) || "").toLowerCase();
+        if (ic.indexOf("head") >= 0) return "";
+        if (ic.indexOf("audio") >= 0 || ic.indexOf("speaker") >= 0) return "";
+        if (ic.indexOf("mouse") >= 0) return "";
+        if (ic.indexOf("keyboard") >= 0) return "";
+        if (ic.indexOf("phone") >= 0) return "";
+        if (ic.indexOf("computer") >= 0 || ic.indexOf("laptop") >= 0) return "";
+        if (ic.indexOf("gaming") >= 0 || ic.indexOf("joy") >= 0) return "";
+        return "";
+    }
+    function btBattery(d) {
+        if (!d || !d.connected || d.batteryAvailable !== true) return "";
+        var v = Number(d.battery);
+        if (!isFinite(v) || v <= 0) return "";
+        return Math.round(v <= 1 ? v * 100 : v) + "%";
+    }
+    // cliphist prints a picture as "[[ binary data 412 KiB png 1920x1200 ]]"
+    function clipLabel(t) {
+        var m = /^\[\[\s*binary data\s+([0-9.]+\s*\w+)\s+(\w+)\s+(\d+)x(\d+)\s*\]\]$/.exec(String(t));
+        if (!m) return String(t);
+        return qsTr("Picture") + "  ·  " + m[3] + " × " + m[4] + "  ·  " + m[1];
+    }
+
+    // A section heading: small capitals and the hairline, exactly the pair Quick has
+    // always drawn for SOUND & LIGHT. Anything placed inside lands at the right end.
+    component FlyHead: RowLayout {
+        id: fh
+        property string label: ""
+        Layout.fillWidth: true
+        spacing: Theme.s4
+        Text {
+            renderType: Theme.textCrisp
+            text: fh.label
+            color: Theme.textDim
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tMicro
+            font.weight: Font.Medium
+            font.letterSpacing: Theme.trackMicro
+        }
+        Rail { Layout.fillWidth: true; tone: 0.3; strength: 0.22; waist: 0.9 }
+    }
+    // A text link. `quiet` rests grey and lights on hover; `danger` is magma at rest.
+    component FlyLink: Text {
+        id: lk
+        property bool danger: false
+        property bool quiet: false
+        signal clicked
+        renderType: Theme.textCrisp
+        font.family: Theme.fUi
+        font.pixelSize: Theme.tCaption
+        color: lk.danger ? (lkHov.hovered || lk.activeFocus ? root.magmaInteractive : root.magmaPrimary)
+             : (lk.quiet && !lkHov.hovered && !lk.activeFocus ? Theme.textDim : root.iceInteractive)
+        opacity: lkTap.pressed ? 0.6 : 1.0
+        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+        activeFocusOnTab: true
+        Keys.onReturnPressed: lk.clicked()
+        Keys.onEnterPressed: lk.clicked()
+        Keys.onSpacePressed: lk.clicked()
+        // the keyboard's mark: a 1 px rule under the word
+        Rectangle {
+            visible: lk.activeFocus
+            anchors.left: parent.left
+            anchors.right: parent.right
+            y: Math.round(lk.baselineOffset) + 2
+            height: 1
+            color: lk.color
+        }
+        HoverHandler { id: lkHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { id: lkTap; onTapped: lk.clicked() }
+    }
+    // A small button: the shape the notification action buttons already had, now used
+    // for Disconnect / Forget as well. Width is rounded so its label sits on whole pixels.
+    component PillBtn: Rectangle {
+        id: pb
+        property string label: ""
+        property bool danger: false
+        signal clicked
+        readonly property color ink: pb.danger ? root.magmaPrimary : root.unreadInteractive
+        implicitHeight: root.btnH
+        implicitWidth: Math.round(pbLbl.implicitWidth) + Theme.s5 * 2
+        radius: height / 2
+        // rest, hover, pressed: three steps of the same ink
+        color: Theme.soften(pb.ink, pbTap.pressed ? 0.42 : (pbHov.hovered ? 0.28 : 0.16))
+        border.width: 1
+        border.color: pb.activeFocus ? Theme.text : pb.ink
+        activeFocusOnTab: true
+        Keys.onReturnPressed: pb.clicked()
+        Keys.onEnterPressed: pb.clicked()
+        Keys.onSpacePressed: pb.clicked()
+        // a hairline of light under the top edge: the small button is glass too
+        Rectangle {
+            x: pb.height / 2
+            y: 1
+            width: pb.width - pb.height
+            height: 1
+            color: Theme.soften(Theme.text, pbTap.pressed ? 0.04 : 0.16)
+        }
+        Text {
+            id: pbLbl
+            renderType: Theme.textCrisp
+            anchors.centerIn: parent
+            text: pb.label
+            color: Theme.text
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tCaption
+        }
+        HoverHandler { id: pbHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { id: pbTap; onTapped: pb.clicked() }
+    }
+
+    // One Wi-Fi row. Every action goes through the same Sys functions the 2026-11-27
+    // Wi-Fi fix introduced (wifiTap, wifiDisconnect, wifiForget with its question).
+    component WifiRow: ColumnLayout {
+        id: wr
+        property var net
+        readonly property string ssid: wr.net ? String(wr.net.name) : ""
+        readonly property bool on: !!wr.net && !!wr.net.connected
+        readonly property bool busyHere: Sys.wifiBusyName === wr.ssid
+        readonly property bool isOpen: Sys.wifiIsOpen(wr.net)
+        readonly property bool asking: Sys.wifiForgetAsk === wr.ssid
+        Layout.fillWidth: true
+        spacing: Theme.s2
+        Pane {
+            id: wrRow
+            Layout.fillWidth: true
+            Layout.preferredHeight: wr.on ? 48 : root.rowH
+            elevation: 1
+            livingPaint: true
+            radius: Theme.r1
+            fill: Theme.soften(Theme.void_, wr.on || wrTap.pressed ? 0.66 : 0.34)
+            focusLevel: wrTap.pressed ? 0.70 : (wr.on ? 1.0 : (wrHov.hovered ? 0.45 : 0.0))
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Theme.s5
+                anchors.rightMargin: Theme.s5
+                spacing: Theme.s4
+                // four signal bars, every edge on a whole pixel
+                Item {
+                    Layout.preferredWidth: 18
+                    Layout.preferredHeight: 14
+                    Repeater {
+                        model: 4
+                        delegate: Rectangle {
+                            id: wbar
+                            required property int index
+                            x: wbar.index * 5
+                            width: 3
+                            height: 5 + wbar.index * 3
+                            y: 14 - height
+                            radius: 1
+                            color: Sys.wifiPct(wr.net) >= [1, 30, 55, 78][wbar.index]
+                                   ? (wr.on ? root.iceInteractive : Theme.textMuted)
+                                   : Theme.soften(Theme.text, 0.14)
+                        }
+                    }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        text: wr.ssid
+                        color: wr.on ? Theme.text : Theme.textMuted
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tLabel
+                        font.weight: wr.on ? Font.Medium : Font.Normal
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        visible: wr.on
+                        text: (wr.isOpen ? qsTr("Open network") : qsTr("Secured"))
+                              + "  ·  " + qsTr("signal %1%").arg(Sys.wifiPct(wr.net))
+                        color: Theme.textDim
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption
+                        elide: Text.ElideRight
+                    }
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    visible: !wr.isOpen && !wr.on
+                    text: ""
+                    font.family: Theme.fIcon
+                    font.pixelSize: Theme.tMicro
+                    color: Theme.textDim
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.topMargin: 2   // r2 polish: onto its neighbour's baseline
+                    text: wr.busyHere ? (Sys.wifiBusyKind === "disconnect" ? qsTr("Disconnecting…")
+                                      : (Sys.wifiBusyKind === "forget" ? qsTr("Forgetting…") : qsTr("Connecting…")))
+                        : (wr.on ? qsTr("Connected")
+                        : (wr.net && wr.net.known ? qsTr("Saved")
+                        : (wr.isOpen ? qsTr("Open") : "")))
+                    visible: text.length > 0
+                    color: wr.on || wr.busyHere ? root.iceInteractive : Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tCaption
+                }
+            }
+            HoverHandler { id: wrHov; cursorShape: Qt.PointingHandCursor }
+            // r2 polish: Tab reaches it, Enter or Space does what a tap does
+            activeFocusOnTab: true
+            Keys.onReturnPressed: wrTap.act()
+            Keys.onEnterPressed: wrTap.act()
+            Keys.onSpacePressed: wrTap.act()
+            Rectangle {
+                anchors.fill: parent
+                z: 9
+                radius: Theme.r1
+                color: "transparent"
+                border.width: 1
+                border.color: Theme.soften(root.iceInteractive, 0.80)
+                visible: parent.activeFocus
+            }
+            TapHandler {
+                id: wrTap
+                function act() {
+                    Sys.wifiForgetAsk = "";
+                    root.wifiJoinPass = "";
+                    root.wifiShowPass = false;
+                    // Active network: open its details. Saved: switch to it.
+                    // Open network: join. Anything else: ask for the password.
+                    Sys.wifiTap(wr.net);
+                }
+                onTapped: wrTap.act()
+            }
+        }
+        // Details of the network you are on: Disconnect, and Forget behind a question.
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.s2
+            Layout.bottomMargin: Theme.s2
+            spacing: Theme.s4
+            visible: wr.on && Sys.wifiExpanded === wr.ssid
+            Text {
+                renderType: Theme.textCrisp
+                visible: wr.asking
+                Layout.fillWidth: true
+                text: qsTr("Forget %1?").arg(wr.ssid)
+                color: Theme.text
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                elide: Text.ElideRight
+            }
+            PillBtn { visible: !wr.asking; label: qsTr("Disconnect"); onClicked: Sys.wifiDisconnect(wr.ssid) }
+            PillBtn { visible: !wr.asking; label: qsTr("Forget"); danger: true; onClicked: Sys.wifiForgetAsk = wr.ssid }
+            Item { Layout.fillWidth: true; visible: !wr.asking }
+            PillBtn {
+                visible: wr.asking
+                label: qsTr("Yes, forget")
+                danger: true
+                onClicked: { Sys.wifiForgetAsk = ""; Sys.wifiForget(wr.ssid); }
+            }
+            PillBtn { visible: wr.asking; label: qsTr("No"); onClicked: Sys.wifiForgetAsk = "" }
+        }
+    }
+
+    // One Bluetooth row: what kind of thing it is, its name, its battery when the
+    // device reports one, and its state. One tap does the right thing (Sys.btActivate).
+    component BtRow: Pane {
+        id: br
+        property var dev
+        readonly property bool on: !!br.dev && !!br.dev.connected
+        Layout.fillWidth: true
+        Layout.preferredHeight: root.rowH
+        elevation: 1
+        livingPaint: true
+        radius: Theme.r1
+        fill: Theme.soften(Theme.void_, br.on || brTap.pressed ? 0.66 : 0.34)
+        focusLevel: brTap.pressed ? 0.70 : (br.on ? 1.0 : (brHov.hovered ? 0.45 : 0.0))
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: Theme.s5
+            anchors.rightMargin: Theme.s5
+            spacing: Theme.s4
+            Text {
+                renderType: Theme.textCrisp
+                Layout.preferredWidth: 18
+                horizontalAlignment: Text.AlignHCenter
+                text: root.btGlyph(br.dev)
+                font.family: Theme.fIcon
+                font.pixelSize: Theme.tLabel
+                color: br.on ? root.iceInteractive : Theme.textDim
+            }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                text: Sys.btLabel(br.dev)
+                color: br.on ? Theme.text : Theme.textMuted
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tLabel
+                elide: Text.ElideRight
+            }
+            Text {
+                renderType: Theme.textCrisp
+                visible: text.length > 0
+                Layout.topMargin: 2   // r2 polish: onto its neighbour's baseline
+                text: root.btBattery(br.dev)
+                color: Theme.textMuted
+                font.family: Theme.fNum
+                font.pixelSize: Theme.tCaption
+            }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.topMargin: 2   // r2 polish: onto its neighbour's baseline
+                text: Sys.btState(br.dev)
+                color: br.on ? root.iceInteractive : Theme.textDim
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+            }
+        }
+        HoverHandler { id: brHov; cursorShape: Qt.PointingHandCursor }
+        // r2 polish: Tab reaches it, Enter or Space does what a tap does
+        activeFocusOnTab: true
+        Keys.onReturnPressed: brTap.act()
+        Keys.onEnterPressed: brTap.act()
+        Keys.onSpacePressed: brTap.act()
+        Rectangle {
+            anchors.fill: parent
+            z: 9
+            radius: Theme.r1
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.soften(root.iceInteractive, 0.80)
+            visible: parent.activeFocus
+        }
+        TapHandler { id: brTap; function act() { Sys.btActivate(br.dev); }
+            onTapped: brTap.act()}
+    }
+
+    // A media transport button for the Now playing card.
+    component MediaBtn: Item {
+        id: mb
+        property string glyph: ""
+        property bool lead: false
+        signal clicked
+        Layout.preferredWidth: 28
+        Layout.preferredHeight: 28
+        activeFocusOnTab: true
+        Keys.onReturnPressed: mb.clicked()
+        Keys.onEnterPressed: mb.clicked()
+        Keys.onSpacePressed: mb.clicked()
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.r1
+            color: Theme.soften(root.iceInteractive, mbTap.pressed ? 0.26 : (mbHov.hovered ? 0.12 : 0.0))
+            border.width: mb.activeFocus ? 1 : 0
+            border.color: Theme.soften(root.iceInteractive, 0.80)
+            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+        }
+        Text {
+            renderType: Theme.textCrisp
+            anchors.centerIn: parent
+            text: mb.glyph
+            font.family: Theme.fIcon
+            font.pixelSize: mb.lead ? Theme.tHead : Theme.tLabel
+            color: mbHov.hovered || mbTap.pressed || mb.lead ? root.iceInteractive : Theme.textMuted
+            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+        }
+        HoverHandler { id: mbHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { id: mbTap; onTapped: mb.clicked() }
+    }
+
+    // One notification card (the original card, unchanged in look).
+    component NotifCard: SetSlab {
+        id: notif
+        property var n
+        property real ctlStamp: 0   // when one of the card's own controls was last tapped
+        Layout.fillWidth: true
+        // TRK-1801: the RowLayout below insets by Theme.s5 top AND
+        // bottom (24), but this reserved Theme.s7 (20), so every
+        // notification clipped by 4 px.
+        Layout.preferredHeight: notifCol.implicitHeight + Theme.s5 * 2
+        // TRK-3370 — section card onto the widgets' stack.
+        level: 1
+        cornerRadius: Theme.r2
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.margins: Theme.s5
+            spacing: Theme.s5
+
+            Rectangle {
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: Theme.s1
+                Layout.preferredWidth: 4
+                Layout.preferredHeight: notifCol.implicitHeight
+                radius: 2
+                // Owner 2026-08-19: critical is magma, unread/
+                // routine is violet. Same map as Toasts.qml.
+                // One family on the bar — never ice+magma, never
+                // Theme.danger (rose-adjacent red).
+                color: notif.n.urgency === 2
+                       ? Theme.paintLayers.magma[5]
+                       : root.unreadInteractive
+            }
+            ColumnLayout {
+                id: notifCol
+                Layout.fillWidth: true
+                spacing: Theme.s1
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        text: notif.n.summary || notif.n.appName || qsTr("Notification")
+                        color: Theme.text
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tLabel
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        // the group heading carries the app's name; this is when it came
+                        text: root.notifWhen(notif.n)
+                        color: Theme.textDim
+                        font.family: Theme.fNum
+                        font.pixelSize: Theme.tCaption
+                        elide: Text.ElideRight
+                        clip: true
+                        Layout.maximumWidth: 120
+                    }
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    text: notif.n.body || ""
+                    color: Theme.textMuted
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tCaption
+                    wrapMode: Text.WordWrap
+                    visible: !!notif.n.body
+                }
+                // The sender's own action buttons (Reply, Open,
+                // Snooze...), up to three, same as the toast.
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Theme.s3
+                    visible: notifActs.count > 0
+                    Repeater {
+                        id: notifActs
+                        model: {
+                            var out = [];
+                            var acts = notif.n.actions || [];
+                            for (var i = 0; i < acts.length && out.length < 3; i++)
+                                if (String(acts[i].identifier) !== "default" && String(acts[i].text || "") !== "")
+                                    out.push(acts[i]);
+                            return out;
+                        }
+                        delegate: Rectangle {
+                            id: actBtn
+                            required property var modelData
+                            height: root.btnH
+                            width: Math.round(actLbl.implicitWidth) + Theme.s5 * 2   // whole pixels
+                            radius: height / 2
+                            color: Theme.soften(root.unreadInteractive, actTap.pressed ? 0.42 : (actHov.hovered ? 0.28 : 0.16))
+                            Rectangle {
+                                x: actBtn.height / 2
+                                y: 1
+                                width: actBtn.width - actBtn.height
+                                height: 1
+                                color: Theme.soften(Theme.text, actTap.pressed ? 0.04 : 0.16)
+                            }
+                            border.width: 1
+                            border.color: root.unreadInteractive
+                            Text {
+                                id: actLbl
+                                renderType: Theme.textCrisp
+                                anchors.centerIn: parent
+                                text: String(actBtn.modelData.text)
+                                color: Theme.text
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tCaption
+                            }
+                            HoverHandler { id: actHov; cursorShape: Qt.PointingHandCursor }
+                            TapHandler {
+                                id: actTap
+                                onTapped: { notif.ctlStamp = Date.now(); try { actBtn.modelData.invoke(); } catch (e) { } }
+                            }
+                        }
+                    }
+                }
+            }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.alignment: Qt.AlignTop
+                text: ""
+                font.family: Theme.fIcon
+                color: xTap.pressed ? root.magmaPrimary : (xHov.hovered ? root.magmaInteractive : Theme.textDim)
+                font.pixelSize: Theme.tCaption
+                HoverHandler { id: xHov; cursorShape: Qt.PointingHandCursor }
+                TapHandler { id: xTap; onTapped: { notif.ctlStamp = Date.now(); notif.n.dismiss(); } }
+            }
+        }
+        // A Quickshell Notification has no `activate()`: the old tap
+        // did nothing. What a sender asks for on click is its
+        // "default" action; run that, as the toast does.
+        TapHandler {
+            onTapped: {
+                if (Date.now() - notif.ctlStamp < 400)
+                    return;   // the tap belonged to a button or the x
+                var acts = notif.n.actions || [];
+                for (var i = 0; i < acts.length; i++) {
+                    if (String(acts[i].identifier) === "default") {
+                        try { acts[i].invoke(); } catch (e) { }
+                        break;
+                    }
+                }
+            }
+        }
+        // Right-click: Dismiss / Mute this app / Notification settings.
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: function (pt) {
+                var gp = notif.mapToItem(null, pt.position.x, pt.position.y);
+                var app = String(notif.n.appName || "");
+                var rows = [
+                    { label: qsTr("Dismiss"),
+                      action: function () { notif.n.dismiss(); } }
+                ];
+                if (app.length)
+                    rows.push({ label: qsTr("Mute %1").arg(app),
+                                action: function () {
+                                    Sys.setAppNotifyRule(app, "allow", false);
+                                    notif.n.dismiss();
+                                } });
+                rows.push({ separator: true });
+                rows.push({ label: qsTr("Notification settings…"),
+                            action: function () { Bus.openSettings("notifications"); } });
+                Menu.openAtPointer(rows, root.screen, app || qsTr("Notification"), gp.x, gp.y);
+            }
+        }
     }
 
     // ── BRIGHTNESS · ONE WRITER, TWO SLIDERS (TRK-2403) ──────────────
@@ -1014,7 +1787,7 @@ PanelWindow {
                     // an item that sizes ITSELF contributes 0 to the RowLayout's
                     // implicitHeight, which is now the term `panelChrome` reads.
                     Layout.preferredWidth: 34
-                    Layout.preferredHeight: 34
+                    Layout.preferredHeight: root.rowH
 
                     CrystalGem {
                         anchors.fill: parent
@@ -1110,6 +1883,34 @@ PanelWindow {
                     TapHandler {
                         onTapped: root.openQmlSettings("account")
                     }
+                }
+                // r2 · battery at a glance (only on a machine that has one). Tap = Power.
+                Item {
+                    visible: Sys.hasBattery
+                    Layout.preferredWidth: Math.ceil(battRow.implicitWidth)
+                    Layout.preferredHeight: 28
+                    RowLayout {
+                        id: battRow
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.s3
+                        Text {
+                            renderType: Theme.textCrisp
+                            text: Sys.batteryChargingNow ? "" : root.battGlyph(Sys.batteryPercent)
+                            font.family: Theme.fIcon
+                            font.pixelSize: Theme.tLabel
+                            color: (Sys.batteryPercent <= 15 && !Sys.batteryCharging) ? root.magmaPrimary
+                                 : (battHov.hovered ? root.iceInteractive : Theme.textMuted)
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            text: Sys.batteryPercent + "%"
+                            color: battHov.hovered ? Theme.text : Theme.textMuted
+                            font.family: Theme.fNum
+                            font.pixelSize: Theme.tCaption
+                        }
+                    }
+                    HoverHandler { id: battHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: root.openKey("battery") }
                 }
                 // Opens the real PowerMenu rather than reimplementing it —
                 // that surface is the one ceremony in this system and there
@@ -1492,8 +2293,9 @@ PanelWindow {
                                : (btnHov.hovered ? Theme.textMuted : Theme.textDim)
                         font.family: Theme.fIcon
                         font.pixelSize: Theme.tHead
-                        scale: railTap.pressed ? 0.90
-                             : (btnHov.hovered || railBtn.isOn ? 1.10 : 1.0)
+                        // r2: the ON icon is no longer held at 1.10 (a glyph scaled all the
+                        // time is drawn soft). Its colour, ground and key bar carry "on".
+                        scale: railTap.pressed ? 0.90 : (btnHov.hovered ? 1.10 : 1.0)
                         Behavior on color {
                             ColorAnimation {
                                 duration: Theme.durQuick
@@ -1540,8 +2342,47 @@ PanelWindow {
                         color: root.unreadPrimary
                     }
 
+                    // r2 · the icon's name, beside it, while the panel is closed (the bar's
+                    // icons have had captions since 2026-11-27; the rail had none).
+                    Rectangle {
+                        visible: opacity > 0.01
+                        opacity: btnHov.hovered && !root.expanded ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: -width - Theme.s3
+                        width: Math.round(railCap.implicitWidth) + Theme.s5 * 2
+                        height: 26
+                        radius: Theme.r1
+                        color: Theme.soften(Theme.void_, 0.90)
+                        border.width: 1
+                        border.color: Theme.soften(Theme.lookSeam, 0.45)
+                        Text {
+                            id: railCap
+                            renderType: Theme.textCrisp
+                            anchors.centerIn: parent
+                            text: railBtn.modelData.title
+                            color: Theme.text
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                        }
+                    }
                     HoverHandler { id: btnHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { id: railTap; onTapped: root.show(railBtn.index) }
+                    // r2 polish: Tab reaches it, Enter or Space does what a tap does
+                    activeFocusOnTab: true
+                    Keys.onReturnPressed: railTap.act()
+                    Keys.onEnterPressed: railTap.act()
+                    Keys.onSpacePressed: railTap.act()
+                    Rectangle {
+                        anchors.fill: parent
+                        z: 9
+                        radius: Theme.r1
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Theme.soften(root.iceInteractive, 0.80)
+                        visible: parent.activeFocus
+                    }
+                    TapHandler { id: railTap; function act() { root.show(railBtn.index); }
+                        onTapped: railTap.act()}
                 }
             }
 
@@ -1631,112 +2472,80 @@ PanelWindow {
                 // build already has. Item 55 adds VPN for the same reason:
                 // `nyxus-vpn` is shipped, so the real control belongs here
                 // even if the grid now spills into a fifth row.
-                GridLayout {
+                // r2 · the same pills in the same two columns, drawn from a list so their
+                // order and which ones show can be chosen. An odd count: the last pill
+                // takes the whole row (TRK-1801's rule), so there is never a hole.
+                ColumnLayout {
                     Layout.fillWidth: true
-                    columns: 2
-                    columnSpacing: Theme.s4
-                    rowSpacing: Theme.s4
-                    TogglePill {
-                        label: "Wi-Fi"; sub: Sys.wifiOn ? (Sys.wifiName || qsTr("Nearby")) : qsTr("Off")
-                        icon: ""; active: Sys.wifiOn; tone: 0.0
-                        onToggled: root.openKey("wifi")
-                    }
-                    TogglePill {
-                        label: "Bluetooth"; sub: Sys.btOn ? qsTr("Nearby") : qsTr("Off")
-                        icon: ""; active: Sys.btOn; tone: 0.15
-                        onToggled: root.openKey("bluetooth")
-                    }
-                    TogglePill {
-                        label: qsTr("Airplane"); sub: active ? qsTr("On") : qsTr("Off")
-                        icon: ""; active: !Sys.wifiOn && !Sys.btOn; tone: 0.3
-                        onToggled: {
-                            // Going ON kills both radios; going OFF restores both.
-                            var goingOn = !active;
-                            Quickshell.execDetached(["sh", "-c",
-                                "nmcli radio all " + (goingOn ? "off" : "on")]);
-                            if (Sys.btAdapter)
-                                Sys.btAdapter.enabled = !goingOn;
+                    spacing: Theme.s4
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 2
+                        columnSpacing: Theme.s4
+                        rowSpacing: Theme.s4
+                        Repeater {
+                            model: root.tilesShown
+                            delegate: TogglePill {
+                                id: qTile
+                                required property string modelData
+                                required property int index
+                                Layout.columnSpan: (qTile.index === root.tilesShown.length - 1
+                                                    && root.tilesShown.length % 2 === 1) ? 2 : 1
+                                label: root.tileLabel(qTile.modelData)
+                                sub: root.tileSub(qTile.modelData)
+                                icon: root.tileIcon(qTile.modelData)
+                                tone: root.tileTone(qTile.modelData)
+                                active: root.tileEdit ? root.tileSel === qTile.modelData
+                                                      : root.tileActive(qTile.modelData)
+                                enabled: root.tileEdit || root.tileEnabled(qTile.modelData)
+                                more: root.tileHasMore(qTile.modelData)
+                                editMark: !root.tileEdit ? ""
+                                        : (root.tileIsHidden(qTile.modelData) ? "hidden" : "shown")
+                                onToggled: {
+                                    if (root.tileEdit)
+                                        root.tileSel = qTile.modelData;
+                                    else
+                                        root.tileTap(qTile.modelData);
+                                }
+                                onMoreTapped: root.tileMore(qTile.modelData)
+                            }
                         }
                     }
-                    TogglePill {
-                        label: "VPN"
-                        sub: !root.vpnAvailable ? qsTr("No profile")
-                             : (root.vpnActive ? qsTr("On") : qsTr("Off"))
-                        icon: ""
-                        active: root.vpnActive
-                        enabled: root.vpnAvailable && !root.vpnBusy
-                        tone: 0.3
-                        onToggled: root.toggleVpn()
-                    }
-                    TogglePill {
-                        // TRK-3154 — same Prefs key as SetPageDisplay. A local
-                        // `property bool on` disagreed with Settings and did
-                        // not survive a reload. Command matches applyNight().
-                        label: qsTr("Night Light")
-                        sub: SettingsStore.boolValue("display_nightlight", false)
-                             ? qsTr("On") : qsTr("Off")
-                        icon: ""
-                        active: SettingsStore.boolValue("display_nightlight", false)
-                        tone: 0.45
-                        // audit-0908 / TRK-3966. This carried its own copy of
-                        // the wlsunset command — the comment above says
-                        // "Command matches applyNight()", which is the
-                        // admission that there were two of them and nothing
-                        // enforcing the match. There was a real difference,
-                        // too: this copy swallowed the "wlsunset is not
-                        // installed" message that the page's copy printed.
-                        // Both now call the one applier, which reads the key
-                        // this line has just written and is also what
-                        // re-applies the warmth at login.
-                        onToggled: {
-                            SettingsStore.setValue("display_nightlight",
-                                !SettingsStore.boolValue("display_nightlight", false));
-                            HyprApply.applyNight();
+                    // Edit: pick a tile, then move it or hide it. Saved at once.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s6
+                        Text {
+                            renderType: Theme.textCrisp
+                            visible: root.tileEdit && root.tileSel === ""
+                            Layout.fillWidth: true
+                            text: qsTr("Pick a tile, then move or hide it.")
+                            color: Theme.textDim
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            elide: Text.ElideRight
                         }
-                    }
-                    TogglePill {
-                        label: qsTr("Do Not Disturb"); sub: Sys.dnd ? qsTr("On") : qsTr("Off")
-                        icon: ""; active: Sys.dnd; tone: 0.6
-                        onToggled: Sys.dnd = !Sys.dnd
-                    }
-                    // Keep awake. hypridle will lock mid-film or mid-download and
-                    // there has never been a switch for it. systemd-inhibit holds the
-                    // lock for exactly as long as its CHILD lives, so `running` IS the
-                    // state — there is no flag to fall out of sync with reality, and a
-                    // crashed shell releases the lock instead of leaving the machine
-                    // awake forever.
-                    TogglePill {
-                        label: qsTr("Keep Awake"); sub: idle.running ? qsTr("On") : qsTr("Off")
-                        icon: ""; active: idle.running; tone: 0.75
-                        // `running = false` and not `signal(15)`: setting running is
-                        // the documented way to stop a Quickshell Process, it is what
-                        // the reload() helpers below already use, and nothing else in
-                        // this shell calls signal() — so this is one API rather than
-                        // two doing the same job.
-                        onToggled: idle.running = !idle.running
-                    }
-                    // TRK-2823a. The subtitle names the state of THE PILL, not
-                    // the state of the audio, because `active: Sys.muted` is what
-                    // paints it. It read `Muted / On`, so an unmuted machine drew
-                    // a flat, unlit pill captioned "On" and the two disagreed on
-                    // screen. Every sibling here says On/Off against its own
-                    // `active:`; this one now does too. Do not "restore" Muted --
-                    // NYXUS_GLASS_VOICE_AND_COPY rule 5 forbids restating the
-                    // label in the value, and rule 6 forbids a second word for a
-                    // concept the other six already spell On/Off.
-                    TogglePill {
-                        label: qsTr("Mute"); sub: Sys.muted ? qsTr("On") : qsTr("Off")
-                        icon: Sys.muted ? "" : ""
-                        active: Sys.muted; tone: 0.9
-                        onToggled: Sys.toggleMute()
-                    }
-                    TogglePill {
-                        label: qsTr("Mic")
-                        sub: Sys.micMuted ? qsTr("Muted") : qsTr("On")
-                        icon: ""
-                        active: !Sys.micMuted
-                        tone: 0.95
-                        onToggled: Sys.toggleMic()
+                        FlyLink {
+                            visible: root.tileEdit && root.tileSel !== ""
+                            text: "‹  " + qsTr("Earlier")
+                            onClicked: root.tileMove(root.tileSel, -1)
+                        }
+                        FlyLink {
+                            visible: root.tileEdit && root.tileSel !== ""
+                            text: qsTr("Later") + "  ›"
+                            onClicked: root.tileMove(root.tileSel, 1)
+                        }
+                        FlyLink {
+                            visible: root.tileEdit && root.tileSel !== ""
+                            text: root.tileIsHidden(root.tileSel) ? qsTr("Show") : qsTr("Hide")
+                            onClicked: root.tileToggleHidden(root.tileSel)
+                        }
+                        Item { Layout.fillWidth: true; visible: !(root.tileEdit && root.tileSel === "") }
+                        FlyLink {
+                            quiet: !root.tileEdit
+                            text: root.tileEdit ? qsTr("Done") : qsTr("Edit tiles")
+                            onClicked: { root.tileEdit = !root.tileEdit; root.tileSel = ""; }
+                        }
                     }
                 }
 
@@ -1749,19 +2558,15 @@ PanelWindow {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s5
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.s4
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("SOUND & LIGHT")
-                            color: Theme.textDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
-                            font.weight: Font.Medium
-                            font.letterSpacing: Theme.trackMicro
+                    // r2 · the heading also says where the sound is going; one tap opens Sound.
+                    FlyHead {
+                        label: qsTr("SOUND & LIGHT")
+                        FlyLink {
+                            quiet: true
+                            visible: root.outputName !== ""
+                            text: root.outputName + "  \u203a"
+                            onClicked: root.openKey("output")
                         }
-                        Rail { Layout.fillWidth: true; tone: 0.3; strength: 0.22; waist: 0.9 }
                     }
                     SliderRow {
                         Layout.fillWidth: true
@@ -1780,32 +2585,27 @@ PanelWindow {
                 }
 
                 // ── NOW PLAYING ──────────────────────────────────────
-                // Present only when a player is registered AND has a track:
-                // `hasPlayer` alone printed "Unknown track" at an idle
-                // player (WIP-640(b)), and an empty card is the defect this
-                // whole section exists to stop repeating.
+                // r2 · back, and only while a track is loaded (Sys.playerHasTrack: paused
+                // is not gone). Art, title, artist, and previous / play / next. No
+                // progress line: a line that moves needs a timer, and this panel adds none.
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s5
-                    visible: false
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.s4
+                    visible: Sys.playerHasTrack
+                    FlyHead {
+                        label: qsTr("NOW PLAYING")
                         Text {
                             renderType: Theme.textCrisp
-                            text: qsTr("NOW PLAYING")
+                            visible: Sys.playerIdentity !== ""
+                            text: Sys.playerIdentity
                             color: Theme.textDim
                             font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
-                            font.weight: Font.Medium
-                            font.letterSpacing: Theme.trackMicro
+                            font.pixelSize: Theme.tCaption
                         }
-                        Rail { Layout.fillWidth: true; tone: 0.3; strength: 0.22; waist: 0.9 }
                     }
-                    // TRK-3370 — section card onto the widgets' stack.
                     SetSlab {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 82
+                        Layout.preferredHeight: 76
                         level: 1
                         cornerRadius: Theme.r2
                         RowLayout {
@@ -1830,10 +2630,19 @@ PanelWindow {
                                 Image {
                                     id: quickArt
                                     anchors.fill: parent
+                                    sourceSize.width: 50    // r2 polish: decoded at the size drawn
+                                    sourceSize.height: 50
                                     fillMode: Image.PreserveAspectCrop
                                     source: (Sys.hasPlayer && Sys.player.trackArtUrl)
                                             ? Sys.player.trackArtUrl : ""
                                     visible: status === Image.Ready
+                                }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: Theme.r1
+                                    color: "transparent"
+                                    border.width: 1
+                                    border.color: Theme.soften(Theme.lookSeam, 0.55)
                                 }
                             }
                             ColumnLayout {
@@ -1846,6 +2655,7 @@ PanelWindow {
                                     color: Theme.text
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
+                                    font.weight: Font.Medium
                                     elide: Text.ElideRight
                                 }
                                 Text {
@@ -1858,14 +2668,23 @@ PanelWindow {
                                     elide: Text.ElideRight
                                 }
                             }
-                            Text {
-                                renderType: Theme.textCrisp
-                                text: Sys.playerPlaying ? "" : ""
-                                font.family: Theme.fIcon
-                                font.pixelSize: Theme.tHead
-                                color: playHov.hovered ? root.iceInteractive : Theme.textMuted
-                                HoverHandler { id: playHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: Sys.playerTogglePlaying() }
+                            RowLayout {
+                                spacing: 0
+                                MediaBtn {
+                                    glyph: ""
+                                    opacity: Sys.playerCanGoPrevious ? 1 : 0.35
+                                    onClicked: Sys.playerPrevious()
+                                }
+                                MediaBtn {
+                                    lead: true
+                                    glyph: Sys.playerPlaying ? "" : ""
+                                    onClicked: Sys.playerTogglePlaying()
+                                }
+                                MediaBtn {
+                                    glyph: ""
+                                    opacity: Sys.playerCanGoNext ? 1 : 0.35
+                                    onClicked: Sys.playerNext()
+                                }
                             }
                         }
                     }
@@ -2088,7 +2907,7 @@ PanelWindow {
                     id: hpRow
                     required property var modelData
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 34
+                    Layout.preferredHeight: root.rowH
                     elevation: 1
                     livingPaint: true
                     radius: Theme.r1
@@ -2112,19 +2931,35 @@ PanelWindow {
                             text: Sys.btLabel(hpRow.modelData)
                             color: hpRow.modelData.connected ? Theme.text : Theme.textMuted
                             font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
+                            font.pixelSize: Theme.tLabel
                             elide: Text.ElideRight
                         }
                         Text {
                             renderType: Theme.textCrisp
+                            Layout.topMargin: 2   // r2 polish: onto its neighbour's baseline
                             text: Sys.btState(hpRow.modelData)
                             color: hpRow.modelData.connected ? root.iceInteractive : Theme.textDim
                             font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
+                            font.pixelSize: Theme.tCaption
                         }
                     }
                     HoverHandler { id: hpHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { id: hpTap; onTapped: Sys.btActivate(hpRow.modelData) }
+                    // r2 polish: Tab reaches it, Enter or Space does what a tap does
+                    activeFocusOnTab: true
+                    Keys.onReturnPressed: hpTap.act()
+                    Keys.onEnterPressed: hpTap.act()
+                    Keys.onSpacePressed: hpTap.act()
+                    Rectangle {
+                        anchors.fill: parent
+                        z: 9
+                        radius: Theme.r1
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Theme.soften(root.iceInteractive, 0.80)
+                        visible: parent.activeFocus
+                    }
+                    TapHandler { id: hpTap; function act() { Sys.btActivate(hpRow.modelData); }
+                        onTapped: hpTap.act()}
                 }
             }
             Text {
@@ -2163,7 +2998,7 @@ PanelWindow {
                     required property var modelData
                     readonly property bool current: Sys.sink === sinkRow.modelData
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 34
+                    Layout.preferredHeight: root.rowH
                     elevation: 1
                     livingPaint: true
                     radius: Theme.r1
@@ -2189,12 +3024,27 @@ PanelWindow {
                             text: Sys.sinkLabel(sinkRow.modelData)
                             color: sinkRow.current ? Theme.text : Theme.textMuted
                             font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
+                            font.pixelSize: Theme.tLabel
                             elide: Text.ElideRight
                         }
                     }
                     HoverHandler { id: sinkHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { id: sinkTap; onTapped: Sys.setSink(sinkRow.modelData) }
+                    // r2 polish: Tab reaches it, Enter or Space does what a tap does
+                    activeFocusOnTab: true
+                    Keys.onReturnPressed: sinkTap.act()
+                    Keys.onEnterPressed: sinkTap.act()
+                    Keys.onSpacePressed: sinkTap.act()
+                    Rectangle {
+                        anchors.fill: parent
+                        z: 9
+                        radius: Theme.r1
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Theme.soften(root.iceInteractive, 0.80)
+                        visible: parent.activeFocus
+                    }
+                    TapHandler { id: sinkTap; function act() { Sys.setSink(sinkRow.modelData); }
+                        onTapped: sinkTap.act()}
                 }
             }
 
@@ -2263,7 +3113,7 @@ PanelWindow {
                             text: Sys.streamLabel(appRow.modelData)
                             color: Theme.text
                             font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
+                            font.pixelSize: Theme.tLabel
                             elide: Text.ElideRight
                         }
                         // What is playing, when the app told us something
@@ -2271,11 +3121,12 @@ PanelWindow {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.maximumWidth: 150
+                            Layout.topMargin: 2   // r2 polish: onto its neighbour's baseline
                             text: Sys.streamDetail(appRow.modelData)
                             visible: text.length > 0
                             color: Theme.textDim
                             font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
+                            font.pixelSize: Theme.tCaption
                             elide: Text.ElideRight
                         }
                     }
@@ -2380,152 +3231,29 @@ PanelWindow {
                 visible: Sys.wifiOn && Sys.hasWifi && Sys.wifiNetworks.length === 0
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.s2
-                Repeater {
-                    model: Sys.wifiNetworks
-                    delegate: ColumnLayout {
-                      id: wifiRowCol
-                      required property var modelData
-                      Layout.fillWidth: true
-                      spacing: Theme.s2
-                    Pane {
-                        id: netRow
-                        property var modelData: wifiRowCol.modelData
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 34
-                    elevation: 1
-                    livingPaint: true
-                    radius: Theme.r1
-                    fill: Theme.soften(Theme.void_, netRow.modelData.connected || netTap.pressed ? 0.66 : 0.34)
-                    focusLevel: netTap.pressed ? 0.70
-                              : (netRow.modelData.connected ? 1.0 : (netHov.hovered ? 0.45 : 0.0))
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.s5
-                        anchors.rightMargin: Theme.s5
-                        spacing: Theme.s4
-
-                        // Signal strength as three rising bars — drawn, not a
-                        // glyph, for the same reason Vitals.qml is.
-                        Row {
-                            Layout.preferredWidth: 14
-                            spacing: 2
-                            Repeater {
-                                model: 3
-                                delegate: Rectangle {
-                                    id: bar
-                                    required property int index
-                                    width: 3
-                                    height: 4 + bar.index * 4
-                                    y: 12 - height
-                                    radius: 1
-                                    color: Sys.wifiPct(netRow.modelData) >= (bar.index + 1) * 28
-                                           ? (netRow.modelData.connected ? root.iceInteractive : Theme.textMuted)
-                                           : Theme.soften(Theme.text, 0.14)
-                                }
-                            }
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            Layout.fillWidth: true
-                            text: netRow.modelData.name
-                            color: netRow.modelData.connected ? Theme.text : Theme.textMuted
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            readonly property bool busyHere: Sys.wifiBusyName === String(netRow.modelData.name)
-                            text: busyHere ? (Sys.wifiBusyKind === "disconnect" ? qsTr("Disconnecting…")
-                                              : (Sys.wifiBusyKind === "forget" ? qsTr("Forgetting…") : qsTr("Connecting…")))
-                                : (netRow.modelData.connected ? qsTr("Connected")
-                                : (netRow.modelData.known ? qsTr("Saved")
-                                : (Sys.wifiIsOpen(netRow.modelData) ? qsTr("Open") : qsTr("Locked"))))
-                            color: netRow.modelData.connected || busyHere ? root.iceInteractive : Theme.textDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
+            // r2 · the same rows, grouped the way every desktop groups them: the network
+            // you are on, the ones this machine knows, everything else.
+            Repeater {
+                model: [
+                    { key: "on",    label: qsTr("CONNECTED") },
+                    { key: "saved", label: qsTr("SAVED") },
+                    { key: "other", label: qsTr("OTHER NETWORKS") }
+                ]
+                delegate: ColumnLayout {
+                    id: wg
+                    required property var modelData
+                    readonly property var nets: root.wifiGroup(wg.modelData.key)
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+                    visible: wg.nets.length > 0
+                    FlyHead { label: wg.modelData.label; Layout.bottomMargin: Theme.s2 }
+                    Repeater {
+                        model: wg.nets
+                        delegate: WifiRow {
+                            required property var modelData
+                            net: modelData
                         }
                     }
-                    HoverHandler { id: netHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler {
-                        id: netTap
-                        onTapped: {
-                            Sys.wifiForgetAsk = "";
-                            root.wifiJoinPass = "";
-                            root.wifiShowPass = false;
-                            // saved -> switch now (even while connected to another);
-                            // the active row opens Disconnect / Forget; a new secured
-                            // network asks for its password; an open one just joins.
-                            Sys.wifiTap(netRow.modelData);
-                        }
-                    }
-                    }
-                    // Active network: details + Disconnect / Forget. Forget asks first.
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: Theme.s5
-                        Layout.rightMargin: Theme.s5
-                        spacing: Theme.s5
-                        visible: wifiRowCol.modelData.connected && Sys.wifiExpanded === String(wifiRowCol.modelData.name)
-                        Text {
-                            renderType: Theme.textCrisp
-                            visible: Sys.wifiForgetAsk === String(wifiRowCol.modelData.name)
-                            text: qsTr("Forget %1?").arg(String(wifiRowCol.modelData.name))
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            visible: Sys.wifiForgetAsk !== String(wifiRowCol.modelData.name)
-                            text: qsTr("Disconnect")
-                            color: root.iceInteractive
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            TapHandler { onTapped: Sys.wifiDisconnect(String(wifiRowCol.modelData.name)) }
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            visible: Sys.wifiForgetAsk !== String(wifiRowCol.modelData.name)
-                            text: qsTr("Forget")
-                            color: root.magmaPrimary
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            TapHandler { onTapped: Sys.wifiForgetAsk = String(wifiRowCol.modelData.name) }
-                        }
-                        Item { Layout.fillWidth: true; visible: Sys.wifiForgetAsk !== String(wifiRowCol.modelData.name) }
-                        Text {
-                            renderType: Theme.textCrisp
-                            visible: Sys.wifiForgetAsk === String(wifiRowCol.modelData.name)
-                            text: qsTr("Yes, forget")
-                            color: root.magmaPrimary
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            TapHandler {
-                                onTapped: {
-                                    var n = String(wifiRowCol.modelData.name);
-                                    Sys.wifiForgetAsk = "";
-                                    Sys.wifiForget(n);
-                                }
-                            }
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            visible: Sys.wifiForgetAsk === String(wifiRowCol.modelData.name)
-                            text: qsTr("No")
-                            color: root.iceInteractive
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            TapHandler { onTapped: Sys.wifiForgetAsk = "" }
-                        }
-                    }
-                }
                 }
             }
 
@@ -2611,7 +3339,7 @@ PanelWindow {
                     spacing: Theme.s3
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 30
+                        Layout.preferredHeight: 32   // r2 polish: grid
                         radius: Theme.r1
                         color: Theme.soften(Theme.void_, 0.50)
                         border.width: 1
@@ -2744,61 +3472,27 @@ PanelWindow {
                 visible: text.length > 0
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.s2
-                Repeater {
-                    model: Sys.btDevices
-                    delegate: Pane {
-                        id: btRow
-                        required property var modelData
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 34
-                    elevation: 1
-                    livingPaint: true
-                    radius: Theme.r1
-                    fill: Theme.soften(Theme.void_, btRow.modelData.connected || btTap.pressed ? 0.66 : 0.34)
-                    focusLevel: btTap.pressed ? 0.70
-                              : (btRow.modelData.connected ? 1.0 : (btHov.hovered ? 0.45 : 0.0))
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.s5
-                        anchors.rightMargin: Theme.s5
-                        spacing: Theme.s4
-
-                        // A filled dot for connected, a ring for known,
-                        // nothing for a stranger — drawn, like the Wi-Fi bars,
-                        // rather than a glyph.
-                        Rectangle {
-                            Layout.preferredWidth: 8
-                            Layout.preferredHeight: 8
-                            radius: 4
-                            color: btRow.modelData.connected ? root.iceInteractive : "transparent"
-                            border.width: btRow.modelData.connected ? 0 : 1
-                            border.color: btRow.modelData.paired ? Theme.textMuted
-                                                                 : Theme.soften(Theme.text, 0.18)
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            Layout.fillWidth: true
-                            text: Sys.btLabel(btRow.modelData)
-                            color: btRow.modelData.connected ? Theme.text : Theme.textMuted
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: Sys.btState(btRow.modelData)
-                            color: btRow.modelData.connected ? root.iceInteractive : Theme.textDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
+            // r2 · your own devices first, then what is merely nearby.
+            Repeater {
+                model: [
+                    { key: "mine", label: qsTr("MY DEVICES") },
+                    { key: "near", label: qsTr("NEARBY") }
+                ]
+                delegate: ColumnLayout {
+                    id: bg
+                    required property var modelData
+                    readonly property var devs: root.btGroup(bg.modelData.key)
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+                    visible: bg.devs.length > 0
+                    FlyHead { label: bg.modelData.label; Layout.bottomMargin: Theme.s2 }
+                    Repeater {
+                        model: bg.devs
+                        delegate: BtRow {
+                            required property var modelData
+                            dev: modelData
                         }
                     }
-                    HoverHandler { id: btHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { id: btTap; onTapped: Sys.btActivate(btRow.modelData) }
-                }
                 }
             }
         }
@@ -3044,6 +3738,7 @@ PanelWindow {
 
             RowLayout {
                 Layout.fillWidth: true
+                spacing: Theme.s4
                 Text {
                     renderType: Theme.textCrisp
                     visible: root.notifCount === 0
@@ -3070,199 +3765,44 @@ PanelWindow {
                     font.pixelSize: Theme.tCaption
                 }
                 Item { Layout.fillWidth: true }
-                // ── TRK-2935 · CLEAR ALL IS DESTRUCTIVE, SO IT IS MAGMA ──
-                // This dropped a whole queue of missed toasts and painted
-                // itself `unreadInteractive` — glacier, the SAFE interactive
-                // rung this panel uses for every rest/hover affordance. It
-                // therefore looked exactly like "Settings" at the bottom of
-                // the same panel. Owner 2026-08-19 map: magma = destructive;
-                // 2026-08-24: destructive carries magma AT REST.
-                //
-                // NO ARMING HERE, deliberately, and the distinction is the
-                // amount of loss. `cliphist wipe` above destroys content the
-                // user PUT somewhere — text they copied, gone. This drops
-                // notices the system pushed at them and which they have by
-                // definition already missed; nothing they authored is lost,
-                // and the queue refills on the next event. Arming a chore
-                // people do several times a day to clear noise is how a
-                // confirm step gets trained into a reflex, which is what
-                // makes confirms stop working on the wipe that matters. So:
-                // the colour tells the truth, and the tap stays one tap.
-                //
-                // magma[5] at rest, magma[0] on hover — SetButton's own
-                // rest -> hover rungs, not a third pairing.
-                Text {
-                    renderType: Theme.textCrisp
+                // r2 · silence from where the notices are, without going back to Quick
+                FlyLink {
+                    quiet: !Sys.dnd
+                    text: Sys.dnd ? qsTr("Do Not Disturb is on") : qsTr("Do Not Disturb")
+                    onClicked: Sys.dnd = !Sys.dnd
+                }
+                // TRK-2935: Clear all is destructive, so it is magma at rest; one tap,
+                // no arming (the reasoning is kept in the live file's history).
+                FlyLink {
                     visible: root.notifCount > 0
+                    danger: true
                     text: qsTr("Clear all")
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    color: clrAllHov.hovered ? root.magmaInteractive
-                                             : root.magmaPrimary
-                    Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                    HoverHandler { id: clrAllHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: Sys.clearNotifications() }
+                    onClicked: Sys.clearNotifications()
                 }
             }
 
+            // r2 · grouped by the app that sent them; each group clears on its own.
             Repeater {
-                model: Sys.notifications
-                delegate: SetSlab {
-                    id: notif
+                model: root.notifGroups
+                delegate: ColumnLayout {
+                    id: ng
                     required property var modelData
                     Layout.fillWidth: true
-                    // TRK-1801: the RowLayout below insets by Theme.s5 top AND
-                    // bottom (24), but this reserved Theme.s7 (20), so every
-                    // notification clipped by 4 px.
-                    Layout.preferredHeight: notifCol.implicitHeight + Theme.s5 * 2
-                    // TRK-3370 — section card onto the widgets' stack.
-                    level: 1
-                    cornerRadius: Theme.r2
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: Theme.s5
-                        spacing: Theme.s5
-
-                        Rectangle {
-                            Layout.alignment: Qt.AlignTop
-                            Layout.topMargin: Theme.s1
-                            Layout.preferredWidth: 4
-                            Layout.preferredHeight: notifCol.implicitHeight
-                            radius: 2
-                            // Owner 2026-08-19: critical is magma, unread/
-                            // routine is violet. Same map as Toasts.qml.
-                            // One family on the bar — never ice+magma, never
-                            // Theme.danger (rose-adjacent red).
-                            color: notif.modelData.urgency === 2
-                                   ? Theme.paintLayers.magma[5]
-                                   : root.unreadInteractive
-                        }
-                        ColumnLayout {
-                            id: notifCol
-                            Layout.fillWidth: true
-                            spacing: Theme.s1
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Text {
-                                    renderType: Theme.textCrisp
-                                    Layout.fillWidth: true
-                                    text: notif.modelData.summary || notif.modelData.appName || qsTr("Notification")
-                                    color: Theme.text
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tLabel
-                                    font.weight: Font.Medium
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    renderType: Theme.textCrisp
-                                    text: (notif.modelData.appName || "").toUpperCase()
-                                    color: Theme.textDim
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tMicro
-                                    font.letterSpacing: Theme.trackMicro
-                                    elide: Text.ElideRight
-                                    clip: true
-                                    Layout.maximumWidth: 120
-                                }
-                            }
-                            Text {
-                                renderType: Theme.textCrisp
-                                Layout.fillWidth: true
-                                text: notif.modelData.body || ""
-                                color: Theme.textMuted
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                wrapMode: Text.WordWrap
-                                visible: !!notif.modelData.body
-                            }
-                            // The sender's own action buttons (Reply, Open,
-                            // Snooze...), up to three, same as the toast.
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: Theme.s3
-                                visible: notifActs.count > 0
-                                Repeater {
-                                    id: notifActs
-                                    model: {
-                                        var out = [];
-                                        var acts = notif.modelData.actions || [];
-                                        for (var i = 0; i < acts.length && out.length < 3; i++)
-                                            if (String(acts[i].identifier) !== "default" && String(acts[i].text || "") !== "")
-                                                out.push(acts[i]);
-                                        return out;
-                                    }
-                                    delegate: Rectangle {
-                                        id: actBtn
-                                        required property var modelData
-                                        height: 26
-                                        width: actLbl.implicitWidth + Theme.s5 * 2
-                                        radius: 13
-                                        color: Theme.soften(root.unreadInteractive, actHov.hovered ? 0.28 : 0.16)
-                                        border.width: 1
-                                        border.color: root.unreadInteractive
-                                        Text {
-                                            id: actLbl
-                                            renderType: Theme.textCrisp
-                                            anchors.centerIn: parent
-                                            text: String(actBtn.modelData.text)
-                                            color: Theme.text
-                                            font.family: Theme.fUi
-                                            font.pixelSize: Theme.tCaption
-                                        }
-                                        HoverHandler { id: actHov; cursorShape: Qt.PointingHandCursor }
-                                        TapHandler {
-                                            onTapped: { try { actBtn.modelData.invoke(); } catch (e) { } }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            Layout.alignment: Qt.AlignTop
-                            text: ""
-                            font.family: Theme.fIcon
-                            color: Theme.textDim
-                            font.pixelSize: Theme.tCaption
-                            TapHandler { onTapped: notif.modelData.dismiss() }
+                    spacing: Theme.s3
+                    FlyHead {
+                        label: String(ng.modelData.app).toUpperCase()
+                               + (ng.modelData.items.length > 1 ? "   " + ng.modelData.items.length : "")
+                        FlyLink {
+                            quiet: true
+                            text: qsTr("Clear")
+                            onClicked: root.notifClearGroup(ng.modelData.items)
                         }
                     }
-                    // A Quickshell Notification has no `activate()`: the old tap
-                    // did nothing. What a sender asks for on click is its
-                    // "default" action; run that, as the toast does.
-                    TapHandler {
-                        onTapped: {
-                            var acts = notif.modelData.actions || [];
-                            for (var i = 0; i < acts.length; i++) {
-                                if (String(acts[i].identifier) === "default") {
-                                    try { acts[i].invoke(); } catch (e) { }
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                    // Right-click: Dismiss / Mute this app / Notification settings.
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        onTapped: function (pt) {
-                            var gp = notif.mapToItem(null, pt.position.x, pt.position.y);
-                            var app = String(notif.modelData.appName || "");
-                            var rows = [
-                                { label: qsTr("Dismiss"),
-                                  action: function () { notif.modelData.dismiss(); } }
-                            ];
-                            if (app.length)
-                                rows.push({ label: qsTr("Mute %1").arg(app),
-                                            action: function () {
-                                                Sys.setAppNotifyRule(app, "allow", false);
-                                                notif.modelData.dismiss();
-                                            } });
-                            rows.push({ separator: true });
-                            rows.push({ label: qsTr("Notification settings…"),
-                                        action: function () { Bus.openSettings("notifications"); } });
-                            Menu.openAtPointer(rows, root.screen, app || qsTr("Notification"), gp.x, gp.y);
+                    Repeater {
+                        model: ng.modelData.items
+                        delegate: NotifCard {
+                            required property var modelData
+                            n: modelData
                         }
                     }
                 }
@@ -3370,7 +3910,7 @@ PanelWindow {
                         id: remRow
                         required property var modelData
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 30
+                        Layout.preferredHeight: 32   // r2 polish: grid
                         elevation: 1
                         livingPaint: true
                         radius: Theme.r1
@@ -3504,7 +4044,7 @@ PanelWindow {
                         id: clipRow
                         required property var modelData
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 34
+                        Layout.preferredHeight: root.rowH
                     elevation: 1
                     livingPaint: true
                     radius: Theme.r1
@@ -3515,7 +4055,7 @@ PanelWindow {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
                         anchors.rightMargin: Theme.s5
-                        text: clipRow.modelData.text
+                        text: root.clipLabel(clipRow.modelData.text)   // r2: a picture says so
                         color: Theme.textMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
@@ -3523,9 +4063,23 @@ PanelWindow {
                         verticalAlignment: Text.AlignVCenter
                     }
                     HoverHandler { id: clipHov; cursorShape: Qt.PointingHandCursor }
+                    // r2 polish: Tab reaches it, Enter or Space does what a tap does
+                    activeFocusOnTab: true
+                    Keys.onReturnPressed: clipTap.act()
+                    Keys.onEnterPressed: clipTap.act()
+                    Keys.onSpacePressed: clipTap.act()
+                    Rectangle {
+                        anchors.fill: parent
+                        z: 9
+                        radius: Theme.r1
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Theme.soften(root.iceInteractive, 0.80)
+                        visible: parent.activeFocus
+                    }
                     TapHandler {
                         id: clipTap
-                        onTapped: {
+                        function act() {
                             // Decode by the entry's cliphist id and put it back
                             // on the clipboard. `cliphist decode` takes the id
                             // on stdin, which is why this is a shell pipeline
@@ -3535,6 +4089,7 @@ PanelWindow {
                                 + " | cliphist decode | wl-copy"]);
                             root.collapse();
                         }
+                        onTapped: clipTap.act()
                     }
                 }
                 }
@@ -3616,7 +4171,7 @@ PanelWindow {
                     id: capRow
                     required property var modelData
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 34
+                    Layout.preferredHeight: root.rowH
                     elevation: 1
                     livingPaint: true
                     radius: Theme.r1
@@ -3642,25 +4197,40 @@ PanelWindow {
                             text: capRow.modelData.label
                             color: capHov.hovered || capTap.pressed ? Theme.text : Theme.textMuted
                             font.family: Theme.fUi
-                            font.pixelSize: Theme.tBody
+                            font.pixelSize: Theme.tLabel
                         }
                     }
                     HoverHandler { id: capHov; cursorShape: Qt.PointingHandCursor }
+                    // r2 polish: Tab reaches it, Enter or Space does what a tap does
+                    activeFocusOnTab: true
+                    Keys.onReturnPressed: capTap.act()
+                    Keys.onEnterPressed: capTap.act()
+                    Keys.onSpacePressed: capTap.act()
+                    Rectangle {
+                        anchors.fill: parent
+                        z: 9
+                        radius: Theme.r1
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Theme.soften(root.iceInteractive, 0.80)
+                        visible: parent.activeFocus
+                    }
                     TapHandler {
                         id: capTap
-                        onTapped: {
+                        function act() {
                             // Collapse FIRST — a region selector that opens
                             // under this panel is unusable.
                             root.collapse();
                             Quickshell.execDetached(capRow.modelData.cmd);
                         }
+                        onTapped: capTap.act()
                     }
                 }
             }
             Pane {
                 id: recRow
                 Layout.fillWidth: true
-                Layout.preferredHeight: 34
+                Layout.preferredHeight: root.rowH
                 elevation: 1
                 livingPaint: true
                 radius: Theme.r1
@@ -3685,19 +4255,34 @@ PanelWindow {
                         text: RecordWatch.active ? qsTr("Stop recording") : qsTr("Record")
                         color: recHov.hovered || recTap.pressed ? Theme.text : Theme.textMuted
                         font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
+                        font.pixelSize: Theme.tLabel
                     }
                 }
                 HoverHandler { id: recHov; cursorShape: Qt.PointingHandCursor }
+                // r2 polish: Tab reaches it, Enter or Space does what a tap does
+                activeFocusOnTab: true
+                Keys.onReturnPressed: recTap.act()
+                Keys.onEnterPressed: recTap.act()
+                Keys.onSpacePressed: recTap.act()
+                Rectangle {
+                    anchors.fill: parent
+                    z: 9
+                    radius: Theme.r1
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Theme.soften(root.iceInteractive, 0.80)
+                    visible: parent.activeFocus
+                }
                 TapHandler {
                     id: recTap
-                    onTapped: {
+                    function act() {
                         root.collapse();
                         if (RecordWatch.active)
                             RecordWatch.stop();
                         else
                             RecordWatch.toggle();
                     }
+                    onTapped: recTap.act()
                 }
             }
         }
@@ -3741,6 +4326,17 @@ PanelWindow {
                     anchors.margins: Theme.s5
                     spacing: Theme.s4
 
+                    // r2 · the section is called Power and never said how much was left.
+                    MeterRow {
+                        Layout.fillWidth: true
+                        visible: Sys.hasBattery
+                        label: qsTr("Battery")
+                        value: Sys.batteryPercent / 100
+                        readout: Sys.batteryPercent + "%"
+                                 + (root.battLine() !== "" ? "  ·  " + root.battLine() : "")
+                        warn: Sys.batteryPercent <= 25 && !Sys.batteryCharging
+                        hot: Sys.batteryPercent <= 10 && !Sys.batteryCharging
+                    }
                     MeterRow {
                         Layout.fillWidth: true
                         label: qsTr("Processor")
@@ -3834,7 +4430,7 @@ PanelWindow {
                             text: UpdateWatch.label
                             color: UpdateWatch.hasUpdates ? Theme.ok : Theme.text
                             font.family: Theme.fUi
-                            font.pixelSize: Theme.tBody
+                            font.pixelSize: Theme.tLabel
                         }
                         Text {
                             renderType: Theme.textCrisp
@@ -3846,15 +4442,30 @@ PanelWindow {
                         }
                     }
                     HoverHandler { id: updHov; cursorShape: Qt.PointingHandCursor }
+                    // r2 polish: Tab reaches it, Enter or Space does what a tap does
+                    activeFocusOnTab: true
+                    Keys.onReturnPressed: updTap.act()
+                    Keys.onEnterPressed: updTap.act()
+                    Keys.onSpacePressed: updTap.act()
+                    Rectangle {
+                        anchors.fill: parent
+                        z: 9
+                        radius: Theme.r1
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Theme.soften(root.iceInteractive, 0.80)
+                        visible: parent.activeFocus
+                    }
                     TapHandler {
                         id: updTap
-                        onTapped: {
+                        function act() {
                             root.collapse();
                             if (UpdateWatch.hasUpdates)
                                 UpdateWatch.openStore();
                             else
                                 UpdateWatch.openSettings();
                         }
+                        onTapped: updTap.act()
                     }
                 }
                 Pane {
@@ -3874,12 +4485,27 @@ PanelWindow {
                         font.pixelSize: Theme.tCaption
                     }
                     HoverHandler { id: rbHov; cursorShape: Qt.PointingHandCursor }
+                    // r2 polish: Tab reaches it, Enter or Space does what a tap does
+                    activeFocusOnTab: true
+                    Keys.onReturnPressed: rbTap.act()
+                    Keys.onEnterPressed: rbTap.act()
+                    Keys.onSpacePressed: rbTap.act()
+                    Rectangle {
+                        anchors.fill: parent
+                        z: 9
+                        radius: Theme.r1
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Theme.soften(root.iceInteractive, 0.80)
+                        visible: parent.activeFocus
+                    }
                     TapHandler {
                         id: rbTap
-                        onTapped: {
+                        function act() {
                             root.collapse();
                             UpdateWatch.openBackup();
                         }
+                        onTapped: rbTap.act()
                     }
                 }
             }
@@ -3919,6 +4545,9 @@ PanelWindow {
                     ]
                     delegate: TogglePill {
                         required property var modelData
+                        // r2: three pills share 312 px; with the icon cell "Balanced" and
+                        // "Performance" were cut to "Balan…" / "Perfor…". The word wins.
+                        bare: true
                         label: modelData.label
                         icon: modelData.icon
                         tone: modelData.tone
@@ -3969,7 +4598,7 @@ PanelWindow {
                     id: diskRow
                     required property var modelData
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 34
+                    Layout.preferredHeight: root.rowH
                     elevation: 1
                     livingPaint: true
                     radius: Theme.r1
@@ -4013,6 +4642,7 @@ PanelWindow {
                         // above.
                         Text {
                             renderType: Theme.textCrisp
+                            Layout.topMargin: 2   // r2 polish: onto its neighbour's baseline
                             text: qsTr("Eject")
                             color: ejHov.hovered ? root.magmaInteractive : root.magmaPrimary
                             font.family: Theme.fUi
@@ -4032,14 +4662,29 @@ PanelWindow {
                         }
                     }
                     HoverHandler { id: diskHov; cursorShape: Qt.PointingHandCursor }
+                    // r2 polish: Tab reaches it, Enter or Space does what a tap does
+                    activeFocusOnTab: true
+                    Keys.onReturnPressed: diskTap.act()
+                    Keys.onEnterPressed: diskTap.act()
+                    Keys.onSpacePressed: diskTap.act()
+                    Rectangle {
+                        anchors.fill: parent
+                        z: 9
+                        radius: Theme.r1
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Theme.soften(root.iceInteractive, 0.80)
+                        visible: parent.activeFocus
+                    }
                     TapHandler {
                         id: diskTap
-                        onTapped: {
+                        function act() {
                             if (!diskRow.modelData.mount)
                                 return;
                             root.collapse();
                             Quickshell.execDetached(["xdg-open", diskRow.modelData.mount]);
                         }
+                        onTapped: diskTap.act()
                     }
                 }
             }
