@@ -601,6 +601,7 @@ FloatingWindow {
         if (!win.visible && Bus.settingsOpen)
             Bus.settingsOpen = false;
         if (win.visible) {
+            win.probeProtection();
             surface.openBegin();
             surface.forceActiveFocus();
             DiagnosticBus.append("rack: window mapped");
@@ -859,7 +860,9 @@ FloatingWindow {
                                 spacing: Theme.s2
 
                                 SetIndexRow {
-                                    disc: SetIcons.CATEGORY_DISC[navEntry.modelData.id] || ""
+                                    // Privacy & security wears the protection state's shield (round 2)
+                                    disc: navEntry.modelData.id === "privacy" ? win.protDisc
+                                                                              : (SetIcons.CATEGORY_DISC[navEntry.modelData.id] || "")
                                     glyph: SetIcons.CATEGORY_GLYPH[navEntry.modelData.id] || "gear"
                                     label: navEntry.modelData.title
                                     // the Updates entry carries a real, changing number
@@ -1259,6 +1262,46 @@ FloatingWindow {
         }
     }
 
+    // ── PROTECTION: is anything guarding the machine? ───────────────────────────
+    // The same three probes Home ran on its own (a firewall, an encrypted volume, Secure Boot), now
+    // held by the window (round 2) so the Home row, the Rooms row and the index entry of Privacy &
+    // security show ONE state: the shield carried its tick while the chip said "0 of 3 on". Probed
+    // each time Home is built and each time the window opens.
+    property bool protFw: false
+    property bool protEnc: false
+    property bool protSb: false
+    property bool protProbed: false
+    readonly property int protScore: (win.protFw ? 1 : 0) + (win.protEnc ? 1 : 0) + (win.protSb ? 1 : 0)
+    // The glyph by state: all three on = the shield with the tick ("security-high"); one or two =
+    // "security-medium"; none = "security-low"; not probed yet = "security-medium" (no claim either
+    // way). medium / low are the icon theme's names for those states. SetDiscArt.js has no drawing
+    // for either yet, so SetDisc draws the house outline shield (NyxIcons "shield": outline, no tick,
+    // no fill) for both, from the row's / entry's "shield" glyph, until Foundation adds them.
+    readonly property string protDisc: !win.protProbed ? "security-medium"
+                                       : (win.protScore === 3 ? "security-high"
+                                          : (win.protScore === 0 ? "security-low" : "security-medium"))
+    function probeProtection() { protProbe.running = true; }
+    Process {
+        id: protProbe
+        running: true
+        command: ["sh", "-c",
+            'f=$(systemctl is-active firewalld 2>/dev/null); u=$(systemctl is-active ufw 2>/dev/null); '
+          + 'if [ "$f" = active ] || [ "$u" = active ]; then echo fw=1; else echo fw=0; fi; '
+          + 'l=$(lsblk -o FSTYPE -n 2>/dev/null | grep -c crypto_LUKS || true); '
+          + 'if [ "${l:-0}" -gt 0 ]; then echo enc=1; else echo enc=0; fi; '
+          + 'p=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c; '
+          + 'if [ -r "$p" ] && [ "$(od -An -t u1 "$p" 2>/dev/null | awk \'{print $NF}\')" = 1 ]; then echo sb=1; else echo sb=0; fi']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(this.text);
+                win.protFw = t.indexOf("fw=1") >= 0;
+                win.protEnc = t.indexOf("enc=1") >= 0;
+                win.protSb = t.indexOf("sb=1") >= 0;
+                win.protProbed = true;
+            }
+        }
+    }
+
     // ══ HOME ════════════════════════════════════════════════════════════
     // Windows' landing / the macOS account header: who you are, what this
     // machine is, the five things people check most, and the switches they
@@ -1282,31 +1325,8 @@ FloatingWindow {
             boundsBehavior: Flickable.StopAtBounds
             ScrollRail { flick: homeFlick }
 
-            // Protection: is anything guarding the machine? The same three probes as before.
-            property bool fw: false
-            property bool enc: false
-            property bool sb: false
-            property bool probed: false
-            readonly property int score: (fw ? 1 : 0) + (enc ? 1 : 0) + (sb ? 1 : 0)
-            Process {
-                running: true
-                command: ["sh", "-c",
-                    'f=$(systemctl is-active firewalld 2>/dev/null); u=$(systemctl is-active ufw 2>/dev/null); '
-                  + 'if [ "$f" = active ] || [ "$u" = active ]; then echo fw=1; else echo fw=0; fi; '
-                  + 'l=$(lsblk -o FSTYPE -n 2>/dev/null | grep -c crypto_LUKS || true); '
-                  + 'if [ "${l:-0}" -gt 0 ]; then echo enc=1; else echo enc=0; fi; '
-                  + 'p=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c; '
-                  + 'if [ -r "$p" ] && [ "$(od -An -t u1 "$p" 2>/dev/null | awk \'{print $NF}\')" = 1 ]; then echo sb=1; else echo sb=0; fi']
-                stdout: StdioCollector {
-                    onStreamFinished: {
-                        var t = String(this.text);
-                        homeFlick.fw = t.indexOf("fw=1") >= 0;
-                        homeFlick.enc = t.indexOf("enc=1") >= 0;
-                        homeFlick.sb = t.indexOf("sb=1") >= 0;
-                        homeFlick.probed = true;
-                    }
-                }
-            }
+            // Protection: the window's probe (win.prot*), run again each time Home is built.
+            Component.onCompleted: win.probeProtection()
             // NO DATA YET (round 2): until Sys has measured / (or when its figures are not numbers) the
             // Storage row says "Checking…", shows no percentage and keeps its meter as an EMPTY TRACK, so
             // the row has the height it has with data (the meter row is 64) and nothing moves when the
@@ -1360,21 +1380,22 @@ FloatingWindow {
                 SetCard {
                     heading: qsTr("Status")
                     SetRow {
-                        disc: "security-high"
+                        disc: win.protDisc
+                        icon: "shield"
                         title: qsTr("Protection")
-                        sub: !homeFlick.probed ? qsTr("Checking…")
-                             : (homeFlick.fw ? qsTr("Firewall on") : qsTr("Firewall off: inbound is open"))
-                               + " · " + (homeFlick.enc ? qsTr("Encrypted volume present")
-                                                        : qsTr("Encrypted volumes: none on this machine"))
-                               + " · " + (homeFlick.sb ? qsTr("Secure Boot: firmware reports it is on")
-                                                       : qsTr("Secure Boot: firmware reports it is off"))
-                        chip: !homeFlick.probed ? "" : (homeFlick.score === 3 ? qsTr("Secured")
-                                                                              : qsTr("%1 of 3 on").arg(homeFlick.score))
-                        chipTone: homeFlick.score === 3 ? "ok" : (homeFlick.score === 0 ? "hot" : "warn")
+                        sub: !win.protProbed ? qsTr("Checking…")
+                             : (win.protFw ? qsTr("Firewall on") : qsTr("Firewall off: inbound is open"))
+                               + " · " + (win.protEnc ? qsTr("Encrypted volume present")
+                                                      : qsTr("Encrypted volumes: none on this machine"))
+                               + " · " + (win.protSb ? qsTr("Secure Boot: firmware reports it is on")
+                                                     : qsTr("Secure Boot: firmware reports it is off"))
+                        chip: !win.protProbed ? "" : (win.protScore === 3 ? qsTr("Secured")
+                                                                          : qsTr("%1 of 3 on").arg(win.protScore))
+                        chipTone: win.protScore === 3 ? "ok" : (win.protScore === 0 ? "hot" : "warn")
                         implicitHeight: Theme.gramRowHero
                         navigates: true
                         chevron: false
-                        onActivated: win.openKey(!homeFlick.fw ? "firewall" : (!homeFlick.sb ? "secboot" : "security"))
+                        onActivated: win.openKey(!win.protFw ? "firewall" : (!win.protSb ? "secboot" : "security"))
                     }
                     SetRow {
                         disc: "drive-harddisk"
@@ -1441,7 +1462,9 @@ FloatingWindow {
                             id: room
                             required property var modelData
                             readonly property int pages: SettingsCatalog.inCategory(room.modelData.id).length
-                            disc: SetIcons.CATEGORY_DISC[room.modelData.id] || ""
+                            // Privacy & security wears the protection state's shield (round 2)
+                            disc: room.modelData.id === "privacy" ? win.protDisc
+                                                                  : (SetIcons.CATEGORY_DISC[room.modelData.id] || "")
                             icon: SetIcons.CATEGORY_GLYPH[room.modelData.id] || "gear"
                             title: room.modelData.title
                             sub: room.modelData.blurb
