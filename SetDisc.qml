@@ -24,7 +24,17 @@ Item {
                                             Theme.tealGlow, Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum,
                                             Theme.textBase, Theme.ok, Theme.danger, Theme.warn)
     readonly property string drawnName: d.disc !== "" ? d.disc : (SetIcons.GLYPH_DISC[d.glyph] || "")
+    // TWO TIERS (grammar 9d): above 20 px the full disc; at 20 px and under the glyph ALONE, no
+    // ground and no ring (the search field's 18 px magnifier is a bare glyph in the approved render;
+    // a ring at that size is a faint halo). Same drawings, same Theme colours.
+    readonly property bool small: d.size <= 20
     readonly property string src: {
+        if (d.small) {
+            if (d.drawnName !== "" && SetIcons.hasSm(d.drawnName))
+                return SetIcons.smArtUrl(d.drawnName, Theme.textBase, Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn);
+            var g = (d.drawnName !== "" && SetIcons.ART_FALLBACK[d.drawnName] !== undefined) ? SetIcons.ART_FALLBACK[d.drawnName] : d.glyph;
+            return SetIcons.glyphSmUrl(g, String(Theme.textBase));
+        }
         if (d.drawnName !== "") {
             if (SetIcons.hasArt(d.drawnName)) return SetIcons.artUrl(d.drawnName, d.pal);
             if (SetIcons.ART_FALLBACK[d.drawnName] !== undefined) return SetIcons.discUrl(SetIcons.ART_FALLBACK[d.drawnName], d.pal);
