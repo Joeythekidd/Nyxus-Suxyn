@@ -110,7 +110,10 @@ Item {
         return s;
     }
     // 44 with a title only, 56 with a caption, 64 when a meter rides under it (the approved Storage row)
-    readonly property int baseH: row.meter >= 0 ? 64 : (row.caption !== "" ? Theme.gramRowRoomy : Theme.gramRowBase)
+    // ... and 56 too when a neighbour in the same section has a caption (SetCard.anyCaption), so a
+    // section is one even stack
+    readonly property bool roomyGroup: row.parent !== null && row.parent.anyCaption === true
+    readonly property int baseH: row.meter >= 0 ? 64 : ((row.caption !== "" || row.roomyGroup) ? Theme.gramRowRoomy : Theme.gramRowBase)
 
     implicitWidth: 480
     implicitHeight: Theme.up4(Math.max(row.baseH,

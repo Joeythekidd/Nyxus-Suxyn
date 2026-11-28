@@ -107,6 +107,15 @@ Item {
                 id: rowColumn
                 width: parent.width
                 spacing: Theme.s2
+                // EVEN RHYTHM: when any row of this section has a caption, every row of it takes the
+                // captioned height, so a row with only a title is not a shorter card among taller ones
+                // (the page verifier failed About for exactly that: 42 px rows among 54 px ones).
+                readonly property bool anyCaption: {
+                    var k = rowColumn.children;
+                    for (var i = 0; i < k.length; i++)
+                        if (k[i] && k[i].isSetRow === true && k[i].visible && String(k[i].caption) !== "") return true;
+                    return false;
+                }
             }
         }
 
