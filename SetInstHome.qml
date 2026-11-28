@@ -3,11 +3,15 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 
+// GRAMMAR 9 rule 1 (2026-11-28): the three instruments STACK. They were a
+// RowLayout of 420+230+230, which at the wColumn 680 reading measure squeezed
+// every one of them and truncated "Encrypted volumes", "Secure Boot" and
+// "No encrypted volumes on this machine".
 // SetInstHome — HOME's status board (redesign 2026-11-22): a 3-segment
 // protection ring (firewall / encrypted volumes / Secure Boot, read from the
 // same facts the Security page reads), storage as a pip bar, updates as a pill.
 // Read-only; every figure is live or probed once on open.
-RowLayout {
+ColumnLayout {
     id: board
     signal openKey(string key)
     spacing: Theme.s6
@@ -41,7 +45,6 @@ RowLayout {
     // --- protection -----------------------------------------------------
     SetInstrument {
         Layout.fillWidth: true
-        Layout.preferredWidth: 420
         label: qsTr("Protection")
         status: !board.probed ? qsTr("Checking") : board.score === 3 ? qsTr("Secured")
                 : qsTr("%1 of 3 on").arg(board.score)
@@ -157,7 +160,6 @@ RowLayout {
     // --- storage --------------------------------------------------------
     SetInstrument {
         Layout.fillWidth: true
-        Layout.preferredWidth: 230
         label: qsTr("Storage")
         live: qsTr("this machine")
         SetNum {
@@ -177,7 +179,6 @@ RowLayout {
     // --- updates --------------------------------------------------------
     SetInstrument {
         Layout.fillWidth: true
-        Layout.preferredWidth: 230
         label: qsTr("Updates")
         status: UpdateWatch.count > 0 ? UpdateWatch.label
                 : UpdateWatch.checkedAt > 0 ? qsTr("Up to date") : qsTr("Not checked")
