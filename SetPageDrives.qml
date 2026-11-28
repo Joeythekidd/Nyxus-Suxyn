@@ -399,9 +399,9 @@ SetPage {
                     anchors.fill: parent
                     anchors.margins: Theme.s3
                     radius: Theme.r1
-                    color: Theme.soften(Theme.paintLayers.magma[5], 0.06)
+                    color: Theme.soften(Qt.color(Theme.paintLayers.magma[5]), 0.06)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.paintLayers.magma[5], 0.55)
+                    border.color: Theme.soften(Qt.color(Theme.paintLayers.magma[5]), Theme.aBorder)
                 }
 
                 ColumnLayout {

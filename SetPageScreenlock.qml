@@ -277,7 +277,7 @@ SetPage {
                 color: "transparent"
                 radius: Theme.r2
                 border.width: Theme.hair
-                border.color: Theme.soften(Theme.paintLayers["glacier"][0], 0.07)
+                border.color: Theme.soften(Qt.color(Theme.paintLayers["glacier"][0]), Theme.aFaint)
             }
             Text {
                 renderType: Theme.textCrisp
