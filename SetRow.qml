@@ -24,6 +24,11 @@ Item {
     id: row
 
     property string glyph: ""
+    // GRAMMAR 9c2 + 9d: a SYSTEM row's icon is a ring-less glyph with NO tile
+    // and NO plate, following the look. NyxIcon is already that tier (stroke
+    // set, no disc). `glyph` keeps the legacy etched plate so the 51 pages
+    // still using it are migrated one surface at a time, not all at once.
+    property string icon: ""
     property string title: ""
     property string sub: ""
 
@@ -125,9 +130,26 @@ Item {
         anchors.rightMargin: Theme.s6
         spacing: Theme.s5
 
-        // v2 icon tile (mockup .ri): 32 etched tile, TL/BR cut 4, lit on hover
+        // GRAMMAR 9c2: system icon - ring-less glyph, no tile, no plate.
         Item {
-            visible: row.glyph !== ""
+            visible: row.icon !== ""
+            Layout.alignment: Qt.AlignVCenter
+            Layout.preferredWidth: 32
+            Layout.preferredHeight: 32
+            NyxIcon {
+                anchors.centerIn: parent
+                name: row.icon
+                size: 20                      // 9d SMALL tier: no ring, no disc
+                color: hov.hovered || tap.pressed || row.activeFocus
+                       ? FaceKit.l6 : FaceKit.l0
+                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+            }
+        }
+
+        // LEGACY v2 icon tile (mockup .ri): 32 etched tile, TL/BR cut 4.
+        // Out of rule under 9c2; kept until each page is migrated to `icon`.
+        Item {
+            visible: row.glyph !== "" && row.icon === ""
             Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: 32
             Layout.preferredHeight: 32

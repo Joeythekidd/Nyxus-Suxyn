@@ -1340,18 +1340,19 @@ FloatingWindow {
                 }
 
                 // quick tiles
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.s5
-
-                    SetTile {
+                // GRAMMAR 9 rule 1 + 9c2: system items are rows, not
+                // side-by-side tiles. At wColumn 680 the three tiles also
+                // truncated their values.
+                SetCard {
+                    heading: qsTr("Quick settings")
+                    SetRow {
                         icon: "wifi"
                         title: qsTr("Wi-Fi")
-                        on: Sys.wifiOn
-                        value: Sys.wifiName
+                        valueText: Sys.wifiOn ? (Sys.wifiName || qsTr("On")) : qsTr("Off")
+                        navigates: true
                         onActivated: win.openKey("network")
                     }
-                    SetTile {
+                    SetRow {
                         readonly property int connected: {
                             var n = 0;
                             var d = Sys.btDevices;
@@ -1361,15 +1362,17 @@ FloatingWindow {
                         }
                         icon: "bt"
                         title: qsTr("Bluetooth")
-                        on: Sys.btOn
-                        value: !Sys.btOn ? qsTr("Off")
-                               : connected > 0 ? qsTr("On · %1 connected").arg(connected) : qsTr("On")
+                        valueText: !Sys.btOn ? qsTr("Off")
+                                   : connected > 0 ? qsTr("On \u00b7 %1 connected").arg(connected)
+                                                   : qsTr("On")
+                        navigates: true
                         onActivated: win.openKey("bluetooth")
                     }
-                    SetTile {
+                    SetRow {
                         icon: "brush"
                         title: qsTr("Look")
-                        value: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier")
+                        valueText: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier")
+                        navigates: true
                         onActivated: win.openKey("appearance")
                     }
                 }
@@ -1385,20 +1388,18 @@ FloatingWindow {
                     color: FaceKit.dim
                     Layout.leftMargin: Theme.s2
                 }
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: Math.max(1, Math.min(4, Math.floor((width + Theme.s5) / 230)))
-                    columnSpacing: Theme.s5
-                    rowSpacing: Theme.s5
+                // GRAMMAR 9 rule 1 + 9c2: the rooms are system navigation,
+                // so they are one column of rows with ring-less glyphs, not a
+                // 4-column tile grid.
+                SetCard {
                     Repeater {
                         model: SettingsCatalog.categories
-                        delegate: SetTile {
+                        delegate: SetRow {
                             required property var modelData
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 104
                             icon: win.navIcon(modelData.id)
                             title: modelData.title
-                            value: modelData.blurb
+                            sub: modelData.blurb
+                            navigates: true
                             onActivated: win.openCategory(modelData.id)
                         }
                     }
