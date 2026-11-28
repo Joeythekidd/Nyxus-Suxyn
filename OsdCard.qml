@@ -70,6 +70,10 @@ Item {
         floorOn: true
         seam: true
     }
+    // Direction A floor mode "token": the one shared floor at
+    // Theme.floorAlpha. Restored after a stale push reverted this file.
+    SurfaceFloor { cornerRadius: Theme.r3 }
+
     GlassEdge {
         anchors.fill: parent
         radiusTL: card.rad
