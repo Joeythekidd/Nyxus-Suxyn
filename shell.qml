@@ -541,6 +541,9 @@ ShellRoot {
     Launcher {}
     Clock {}
     UsbDock {}
+    // The quick sheet at the top edge (owner 2026-11-27). Builds nothing
+    // until the first pull; at rest it is one 2 px strip and no timer.
+    PullDown {}
     PowerMenu {}
     TaskView {}
     Toasts {}
@@ -731,6 +734,9 @@ ShellRoot {
         // Owner 2026-11-27. `barHold` keeps the quiet bar's icons on show
         // until it is called again, and answers with the state it left.
         function barHold(): string { Bus.barHeld = !Bus.barHeld; return Bus.barHeld ? "held" : "released"; }
+        // `pulldown` drops / lifts the quick sheet at the top edge (PullDown.qml)
+        // and answers with the state it left.
+        function pulldown(): string { Bus.togglePullDown(); return Bus.pullDownOpen ? "open" : "closed"; }
         // The clock surface is the fifth overlay and was the only one with no
         // IPC door, so the one thing a person can only reach by CLICKING the
         // bar clock was also the one thing no nested-preview run could ever

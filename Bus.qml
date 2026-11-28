@@ -147,6 +147,25 @@ Singleton {
     // `barHeld`: the bar's icons are held on show by key (Bar § THE QUIET
     // BAR). A plain toggle: `qs ipc call nyxus barHold`.
     property bool barHeld: false
+    // `pullDownOpen`: the quick sheet that hangs from the top edge
+    // (PullDown.qml). It is the quick glance; the side panel stays the full
+    // one, so opening either closes the other — two panels of switches open
+    // at once is two answers to one question.
+    property bool pullDownOpen: false
+    function togglePullDown() {
+        if (pullDownOpen) {
+            pullDownOpen = false
+            return
+        }
+        clockOpen = false
+        usbDockOpen = false
+        launcherOpen = false
+        flyoutOpen = false
+        powerOpen = false
+        taskViewOpen = false
+        emojiOpen = false
+        pullDownOpen = true
+    }
     function toggleUsbDock() {
         clockOpen = false
         launcherOpen = false
