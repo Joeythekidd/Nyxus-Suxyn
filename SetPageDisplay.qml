@@ -740,7 +740,6 @@ SetPage {
         note: qsTr("If you cannot read this, wait. The previous setting comes back on its own.")
 
         SetRow {
-            glyph: ""
             title: qsTr("Going back in ") + page.countdown + (page.countdown === 1 ? qsTr(" second") : qsTr(" seconds"))
             sub: qsTr("The new ") + page.pendingMonitor + qsTr(" is in use · keep it or undo")
 
@@ -748,13 +747,11 @@ SetPage {
                 spacing: Theme.s4
                 SetButton {
                     text: qsTr("Keep")
-                    glyph: ""
                     tone: page.tone
                     onClicked: page.keep()
                 }
                 SetButton {
                     text: qsTr("Undo")
-                    glyph: ""
                     tone: page.tone
                     onClicked: page.undo()
                 }
@@ -792,7 +789,6 @@ SetPage {
             delegate: SetRow {
                 id: res
                 required property var modelData
-                glyph: ""
                 title: qsTr("Resolution")
                 sub: qsTr("Size of the picture on %1").arg(String(modelData.name))
 
@@ -817,7 +813,6 @@ SetPage {
             delegate: SetRow {
                 id: rate
                 required property var modelData
-                glyph: ""
                 icon: "refresh"      // the approved row wears the refresh arrow (the title's last word, "rate", picked a bolt)
                 title: qsTr("Refresh rate")
                 sub: qsTr("How often the screen redraws")
@@ -843,7 +838,6 @@ SetPage {
             delegate: SetRow {
                 id: sc
                 required property var modelData
-                glyph: ""
                 title: qsTr("Scale")
                 sub: qsTr("Make text and apps larger or smaller")
 
@@ -871,7 +865,6 @@ SetPage {
               : qsTr("Night light needs the wlsunset package. Without it the switch stays off.")
 
         SetRow {
-            glyph: ""
             title: qsTr("Brightness")
             sub: page.backlightDevice !== ""
                  ? qsTr("How bright the built-in screen is")
@@ -908,7 +901,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Night light")
             sub: qsTr("Warmer colours in the evening") + " · "
                  + (SettingsStore.boolValue("display_nightlight", false) ? qsTr("on") : qsTr("off"))
@@ -923,7 +915,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Warmth")
             sub: qsTr("Lower is warmer · 6500 K is daylight, 4000 K is a warm room")
             available: page.hasSunset
@@ -946,7 +937,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("When")
             sub: qsTr("Evenings run 8 pm to 6 am · Custom uses your own hours")
             available: page.hasSunset
@@ -971,7 +961,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Warm from")
             sub: qsTr("When the warmer colours start")
             visible: SettingsStore.stringValue("display_nightlight_when", "now") === "custom"
@@ -995,7 +984,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Cool again")
             sub: qsTr("When the colours go back to normal")
             visible: SettingsStore.stringValue("display_nightlight_when", "now") === "custom"
@@ -1019,7 +1007,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("ICC display")
             sub: qsTr("Which screen gets the profile")
             available: page.iccAvailable && page.monitors.length > 0
@@ -1037,7 +1024,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             icon: "brush"            // a colour profile: the colour glyph, as on the row above it
             title: qsTr("ICC profile")
             sub: page.iccProfiles.length > 0
@@ -1057,7 +1043,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Apply ICC")
             sub: qsTr("System default switches it off · a profile is applied again at sign-in")
             available: page.iccAvailable && page.monitors.length > 0
@@ -1094,7 +1079,6 @@ SetPage {
         // This is that control. It belongs on Display because the thing it
         // governs is what a second screen becomes.
         SetRow {
-            glyph: ""
             title: qsTr("Ten-Foot Mode")
             sub: qsTr("Turns a TV screen into a full-screen media browser · off keeps it an ordinary desktop")
             available: true
@@ -1120,7 +1104,7 @@ SetPage {
             delegate: SetRow {
                 id: rot
                 required property var modelData
-                glyph: "\uf021"
+                icon: "refresh"
                 title: qsTr("Orientation")
                 sub: String(modelData.name)
 
@@ -1162,7 +1146,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf0e7"
+            icon: "bolt"
             title: qsTr("Adaptive sync")
             sub: qsTr("Smoother in games · a few screens flicker on the desktop, so try Fullscreen only")
 
