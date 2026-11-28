@@ -175,11 +175,11 @@ PanelWindow {
         // 13q13 pins the visible nyxus name as "Media"; do not rename here
         // without migrating that roster.
         { name: qsTr("Media"),          icon: "nyxus-media"      ,        exec: "nyxus-media",             cat: "media"  },
-        { name: qsTr("Mix"),            icon: "mixxx",                    exec: "nyxus-mix",              cat: "media", keys: "mixxx dj mix crossfade cue hook deck beat record" },
+        { name: qsTr("Mix"),            icon: "mixxx",                    exec: "nyxus-mix", req: "mixxx", cat: "media", keys: "mixxx dj mix crossfade cue hook deck beat record" },
         { name: qsTr("Drums"),          icon: "org.hydrogenmusic.Hydrogen", exec: "hydrogen",             cat: "media", keys: "hydrogen drums 808 kick hat snare beat" },
-        { name: qsTr("Bass"),           icon: "surge-xt",                 exec: "nyxus-bass",             cat: "media", keys: "surge synth 808 bass sub" },
+        { name: qsTr("Bass"),           icon: "surge-xt",                 exec: "nyxus-bass", req: "/usr/bin/Surge XT", cat: "media", keys: "surge synth 808 bass sub" },
         { name: qsTr("Studio"),         icon: "ardour",                   exec: "ardour9",                cat: "media", keys: "ardour daw mashup arrange bounce" },
-        { name: qsTr("Video"),          icon: "mpv",                      exec: "nyxus-video",            cat: "media"  },
+        { name: qsTr("Video"),          icon: "mpv",                      exec: "nyxus-video", req: "mpv", cat: "media"  },
         { name: qsTr("Viewer"),         icon: "nyxus-viewer"   ,          exec: "@viewer",                cat: "media"  },
         { name: qsTr("Reader"),         icon: "nyxus-reader"   ,          exec: "@reader",                cat: "media"  },
         { name: qsTr("Screenshot"),     icon: "nyxus-screenshot"     ,    exec: "@screenshot",            cat: "media"  },
@@ -266,6 +266,10 @@ PanelWindow {
             if (a.needs === "brain" && !Bus.brainAvailable)
                 continue;
             if (missing[root.execBinary(a.exec)] === true)
+                continue;
+            // 2026-11-27: `req` names the program a wrapper really needs (nyxus-mix ends
+            // in `exec mixxx`), so a tile whose wrapper exists but whose program does not hides too.
+            if (a.req && missing[a.req] === true)
                 continue;
             out.push(a);
         }
@@ -362,6 +366,9 @@ PanelWindow {
             var b = root.execBinary(root.appRoster[i].exec);
             if (b.length && bins.indexOf(b) < 0)
                 bins.push(b);
+            var rq = String(root.appRoster[i].req || "");
+            if (rq.length && bins.indexOf(rq) < 0)
+                bins.push(rq);
         }
         if (!bins.length)
             return;
@@ -388,6 +395,8 @@ PanelWindow {
         }
     }
     Component.onCompleted: root.probeExecs()
+    // 2026-11-27: and again whenever the installed-app list changes (install / remove)
+    onDesktopAppsChanged: root.probeExecs()
 
     // The six that get the big tiles. A curated constant, not a ranking:
     // see the header — there is no usage data in this build and inventing an

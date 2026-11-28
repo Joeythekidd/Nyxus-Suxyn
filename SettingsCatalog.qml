@@ -688,6 +688,10 @@ Singleton {
             var blurb = p.blurb.toLowerCase();
             var words = (p.keywords + "," + p.key).toLowerCase();
             var tokens = words.split(",").map(function (w) { return w.trim(); });
+            // 2026-11-27: the developer fallback page answers only its own words
+            // ("pending", "fallback", "debug"), never an everyday search like "set".
+            if (p.key === "pending" && !terms.some(function (t) { return tokens.indexOf(t) >= 0; }))
+                continue;
             var score = 0;
             var missed = false;
             var hit = null;

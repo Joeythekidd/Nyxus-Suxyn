@@ -4135,7 +4135,11 @@ PanelWindow {
                     if (!line.trim())
                         continue;
                     const f = {};
-                    for (const m of line.matchAll(/([A-Z]+)="([^"]*)"/g))
+                    // 2026-11-27: this engine has no String.matchAll; the old line threw on
+                    // every read, so REMOVABLE MEDIA never listed anything.
+                    const re = /([A-Z]+)="([^"]*)"/g;
+                    let m;
+                    while ((m = re.exec(line)) !== null)
                         f[m[1]] = m[2];
                     if (!f.PATH)
                         continue;
