@@ -356,7 +356,7 @@ SetPage {
               : ""
 
         SetRow {
-            glyph: ""
+            icon: "chip"
             title: qsTr("Which services")
             sub: page.scope === "user"
                  ? qsTr("Your own services · no password needed")
@@ -378,7 +378,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "filter"
             title: qsTr("Show")
             sub: page.failedCount > 0
                  ? (page.failedCount === 1 ? qsTr("1 service has failed") : page.failedCount + qsTr(" services have failed"))
@@ -402,7 +402,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "search"
             title: qsTr("Filter")
             sub: qsTr("Matches the name or the description")
 
@@ -418,7 +418,7 @@ SetPage {
 
                 SetButton {
                     text: qsTr("Refresh")
-                    glyph: ""
+                    icon: "refresh"
                     tone: page.tone
                     busy: userList.running || systemList.running
                     onClicked: page.refresh()
@@ -438,7 +438,7 @@ SetPage {
 
         SetRow {
             visible: page.selectedUnit !== null
-            glyph: ""
+            icon: "gear"
             title: page.selectedUnit ? page.selectedUnit.unit : ""
             sub: page.selectedUnit
                  ? ((page.selectedUnit.description !== "" ? page.selectedUnit.description + " · " : "")
@@ -464,7 +464,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Start")
-                glyph: ""
                 tone: page.tone
                 enabled: !actionProc.running && page.selectedUnit !== null
                          && page.selectedUnit.active !== "active"
@@ -473,7 +472,6 @@ SetPage {
             }
             SetButton {
                 text: qsTr("Stop")
-                glyph: ""
                 danger: true
                 confirmText: qsTr("Click again to stop")
                 tone: page.tone
@@ -485,7 +483,6 @@ SetPage {
             }
             SetButton {
                 text: qsTr("Restart")
-                glyph: ""
                 tone: page.tone
                 enabled: !actionProc.running && page.selectedUnit !== null
                 busy: actionProc.running && page.pendingVerb === "restart"
@@ -493,7 +490,7 @@ SetPage {
             }
             SetButton {
                 text: qsTr("Enable")
-                glyph: ""
+                icon: "check"
                 tone: page.tone
                 visible: page.canToggleEnable(page.selectedUnit)
                 enabled: !actionProc.running && page.selectedUnit !== null
@@ -503,7 +500,7 @@ SetPage {
             }
             SetButton {
                 text: qsTr("Disable")
-                glyph: ""
+                icon: "warn"
                 danger: true
                 confirmText: qsTr("Click again to disable")
                 tone: page.tone
