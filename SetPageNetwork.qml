@@ -1844,6 +1844,7 @@ SetPage {
         }
         SetRow {
             title: qsTr("Bluetooth")
+            sub: qsTr("Headphones, speakers, keyboards and other nearby devices")
             navigates: true
             onActivated: Bus.openSettings("bluetooth")
         }
@@ -1867,6 +1868,7 @@ SetPage {
         }
         SetRow {
             title: qsTr("Printers & scanners")
+            sub: qsTr("Add a printer and see what is waiting to print")
             navigates: true
             onActivated: Bus.openSettings("printers")
         }
