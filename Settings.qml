@@ -1304,6 +1304,12 @@ FloatingWindow {
                     }
                 }
             }
+            // NO DATA YET (round 2): until Sys has measured / (or when its figures are not numbers) the
+            // Storage row says "Checking…", shows no percentage and keeps its meter as an EMPTY TRACK, so
+            // the row has the height it has with data (the meter row is 64) and nothing moves when the
+            // figures land. It never prints "undefined", "NaN" or a "0%" nobody measured.
+            readonly property bool diskKnown: typeof Sys.diskText === "string" && Sys.diskText !== ""
+                                              && typeof Sys.diskPercent === "number" && isFinite(Sys.diskPercent)
             readonly property int btConnected: {
                 var n = 0, d = Sys.btDevices;
                 for (var i = 0; i < d.length; i++)
@@ -1322,8 +1328,10 @@ FloatingWindow {
                 SetCard {
                     heading: qsTr("Account")
                     SetRow {
+                        // the machine facts arrive a moment after the window is made: a plain name until then,
+                        // never a blank title
                         title: win.machineFact("realname") !== "" ? win.machineFact("realname")
-                                                                 : win.machineFact("user")
+                               : (win.machineFact("user") !== "" ? win.machineFact("user") : qsTr("Your account"))
                         sub: win.machineFact("admin") === "yes"
                              ? qsTr("Local account · Administrator") : qsTr("Local account")
                         implicitHeight: Theme.gramRowHero
@@ -1338,7 +1346,7 @@ FloatingWindow {
                     }
                     SetRow {
                         disc: "computer-laptop"
-                        title: win.machineFact("host")
+                        title: win.machineFact("host") !== "" ? win.machineFact("host") : qsTr("This computer")
                         sub: win.machineFact("model")
                         valueText: qsTr("Rename")
                         navigates: true
@@ -1368,16 +1376,19 @@ FloatingWindow {
                     SetRow {
                         disc: "drive-harddisk"
                         title: qsTr("Storage")
-                        sub: Sys.diskText !== "" ? Sys.diskText + qsTr(" used") : qsTr("Measuring…")
-                        meter: Sys.diskPercent / 100
-                        valueText: Sys.diskPercent + "%"
+                        sub: homeFlick.diskKnown ? Sys.diskText + qsTr(" used") : qsTr("Checking…")
+                        meter: homeFlick.diskKnown ? Sys.diskPercent / 100 : 0
+                        valueText: homeFlick.diskKnown ? Sys.diskPercent + "%" : ""
                         navigates: true
                         onActivated: win.openKey("storage")
                     }
                     SetRow {
                         disc: "system-software-update"
                         title: qsTr("Updates")
-                        sub: UpdateWatch.count > 0 ? UpdateWatch.label : qsTr("Up to date")
+                        // "Up to date" only after a check has run (UpdateWatch.checkedAt, the same rule as
+                        // SetInstHome); a machine that never checked says so
+                        sub: UpdateWatch.count > 0 ? UpdateWatch.label
+                             : (UpdateWatch.checkedAt > 0 ? qsTr("Up to date") : qsTr("Not checked"))
                         chip: UpdateWatch.count > 0 ? String(UpdateWatch.count) : ""
                         chipTone: "warn"
                         navigates: true
@@ -1390,7 +1401,10 @@ FloatingWindow {
                     SetRow {
                         disc: "network-wireless"
                         title: qsTr("Wi-Fi")
-                        sub: Sys.wifiOn ? (Sys.wifiName || qsTr("Not connected")) : qsTr("The wireless radio is off")
+                        // Sys.wifiName is "On" / "Off" when no network is joined: those are states, not names
+                        sub: !Sys.wifiOn ? qsTr("The wireless radio is off")
+                             : (Sys.wifiName && Sys.wifiName !== "On" && Sys.wifiName !== "Off" ? Sys.wifiName
+                                                                                                 : qsTr("Not connected"))
                         chip: Sys.wifiOn ? qsTr("On") : qsTr("Off")
                         chipTone: Sys.wifiOn ? "ok" : "dim"
                         navigates: true
