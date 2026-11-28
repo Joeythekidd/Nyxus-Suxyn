@@ -31,78 +31,28 @@ Item {
     width: Theme.wFlyout
 
     property var host: null
-    property bool floorOn: true
+    property bool floorOn: false
     // which section is opened in place: "" | "sound" | "network" | "bluetooth" | "clipboard" | "capture"
     property string opened: ""
 
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-    readonly property string symDir: "file:///usr/share/icons/"
-    readonly property var symMap: ({
-        "wifi": "Papirus/16x16/symbolic/devices/network-wireless-symbolic",
-        "wifi-4": "Papirus/16x16/symbolic/status/network-wireless-signal-excellent-symbolic",
-        "wifi-3": "Papirus/16x16/symbolic/status/network-wireless-signal-good-symbolic",
-        "wifi-2": "Papirus/16x16/symbolic/status/network-wireless-signal-ok-symbolic",
-        "wifi-1": "Papirus/16x16/symbolic/status/network-wireless-signal-weak-symbolic",
-        "wifi-0": "Papirus/16x16/symbolic/status/network-wireless-signal-none-symbolic",
-        "wifi-off": "Papirus/16x16/symbolic/status/network-wireless-disabled-symbolic",
-        "wifi-lock": "Papirus/16x16/symbolic/status/network-wireless-encrypted-symbolic",
-        "bt": "Papirus/16x16/symbolic/devices/bluetooth-symbolic",
-        "bt-off": "Papirus/16x16/symbolic/status/bluetooth-disabled-symbolic",
-        "dnd": "Papirus/16x16/symbolic/status/notifications-disabled-symbolic",
-        "bell": "Papirus/16x16/symbolic/apps/preferences-system-notifications-symbolic",
-        "night": "Papirus/16x16/symbolic/status/night-light-symbolic",
-        "vol-muted": "Papirus/16x16/symbolic/status/audio-volume-muted-symbolic",
-        "vol-low": "Papirus/16x16/symbolic/status/audio-volume-low-symbolic",
-        "vol-mid": "Papirus/16x16/symbolic/status/audio-volume-medium-symbolic",
-        "vol-high": "Papirus/16x16/symbolic/status/audio-volume-high-symbolic",
-        "mic": "Papirus/16x16/symbolic/status/microphone-sensitivity-high-symbolic",
-        "mic-off": "Papirus/16x16/symbolic/status/microphone-sensitivity-muted-symbolic",
-        "airplane": "Papirus/16x16/symbolic/status/airplane-mode-symbolic",
-        "awake": "Papirus/16x16/symbolic/actions/view-reveal-symbolic",
-        "vpn": "Papirus/16x16/symbolic/status/network-vpn-symbolic",
-        "bright": "Papirus/16x16/symbolic/status/display-brightness-symbolic",
-        "play": "NYXUS-Dark/scalable/actions/media-playback-start-symbolic",
-        "pause": "NYXUS-Dark/scalable/actions/media-playback-pause-symbolic",
-        "prev": "Papirus/16x16/symbolic/actions/media-skip-backward-symbolic",
-        "next": "Papirus/16x16/symbolic/actions/media-skip-forward-symbolic",
-        "speaker": "Papirus/16x16/symbolic/devices/audio-speakers-symbolic",
-        "headphones": "Papirus/16x16/symbolic/devices/audio-headphones-symbolic",
-        "card": "Papirus/16x16/symbolic/devices/audio-card-symbolic",
-        "app": "Papirus/16x16/symbolic/categories/applications-multimedia-symbolic",
-        "mouse": "Papirus/16x16/symbolic/devices/input-mouse-symbolic",
-        "keyboard": "Papirus/16x16/symbolic/devices/input-keyboard-symbolic",
-        "phone": "Papirus/16x16/symbolic/devices/phone-symbolic",
-        "computer": "Papirus/16x16/symbolic/devices/computer-symbolic",
-        "pad": "Papirus/16x16/symbolic/devices/input-gaming-symbolic",
-        "paste": "NYXUS-Dark/scalable/actions/edit-paste-symbolic",
-        "image": "Papirus/16x16/symbolic/mimetypes/image-x-generic-symbolic",
-        "camera": "Papirus/16x16/symbolic/devices/camera-photo-symbolic",
-        "record": "Papirus/16x16/symbolic/actions/media-record-symbolic",
-        "stop": "Papirus/16x16/symbolic/actions/media-playback-stop-symbolic",
-        "window": "Papirus/16x16/symbolic/actions/focus-windows-symbolic",
-        "screen": "Papirus/16x16/symbolic/actions/view-fullscreen-symbolic",
-        "picker": "Papirus/16x16/symbolic/actions/color-select-symbolic",
-        "lock": "Papirus/16x16/symbolic/actions/system-lock-screen-symbolic",
-        "sleep": "Papirus/16x16/symbolic/status/weather-clear-night-symbolic",
-        "restart": "Papirus/16x16/symbolic/actions/system-reboot-symbolic",
-        "shutdown": "NYXUS-Dark/symbolic/apps/system-shutdown-symbolic",
-        "battery": "Papirus/16x16/symbolic/status/battery-full-symbolic",
-        "drive": "Papirus/16x16/symbolic/devices/drive-removable-media-symbolic",
-        "profile-power-saver": "Papirus/16x16/symbolic/status/power-profile-power-saver-symbolic",
-        "profile-balanced": "Papirus/16x16/symbolic/status/power-profile-balanced-symbolic",
-        "profile-performance": "Papirus/16x16/symbolic/status/power-profile-performance-symbolic",
-        "check": "Papirus/16x16/symbolic/actions/object-select-symbolic",
-        "chev": "NYXUS-Dark/scalable/actions/go-next-symbolic",
-        "down": "Papirus/16x16/symbolic/actions/pan-down-symbolic",
-        "close": "NYXUS-Dark/scalable/actions/window-close-symbolic",
-        "refresh": "NYXUS-Dark/scalable/actions/view-refresh-symbolic",
-        "eject": "Papirus/16x16/symbolic/actions/media-eject-symbolic"
+    // The flyout draws SYSTEM controls, so every icon is a GlyphIcon (the system tier: the one NyxIcons
+    // stroke set, ring-less at 20 px or less, disc with ring above). Our own names map onto it. A state
+    // the stroke set has no second drawing for (off, muted) is said by ink and the row's own text.
+    readonly property var glyphMap: ({
+        "wifi": "wifi", "wifi-4": "wifi", "wifi-3": "wifi", "wifi-2": "wifi", "wifi-1": "wifi", "wifi-0": "wifi",
+        "wifi-off": "wifi", "wifi-lock": "lock", "bt": "bt", "bt-off": "bt", "dnd": "bell", "bell": "bell",
+        "night": "moon", "vol-muted": "sound", "vol-low": "sound", "vol-mid": "sound", "vol-high": "sound",
+        "mic": "sound", "mic-off": "sound", "airplane": "net", "awake": "eye", "vpn": "shield", "bright": "sun",
+        "play": "play", "pause": "pause", "prev": "prev", "next": "next", "speaker": "sound",
+        "headphones": "sound", "card": "card", "app": "apps", "mouse": "mouse", "keyboard": "kb",
+        "phone": "phone", "computer": "display", "pad": "grid", "paste": "clip", "image": "img",
+        "camera": "cam", "record": "cam", "stop": "x", "window": "win", "screen": "display", "picker": "brush",
+        "lock": "lock", "sleep": "moon", "restart": "refresh", "shutdown": "power", "battery": "battery",
+        "drive": "disk", "profile-power-saver": "battery", "profile-balanced": "chip", "profile-performance": "bolt",
+        "check": "check", "chev": "chev", "down": "chevd", "close": "x", "refresh": "refresh", "eject": "up"
     })
-    // The files the icon-theme lookup of the approved render resolved to: the house theme's own
-    // symbolic where it has one (NYXUS-Dark), otherwise Papirus 16 px symbolic, which it inherits.
-    // The 16 px drawings at every screen scale (measured: the 24 px drawings on a 2x screen moved
-    // the match with the approved render from 2.6 % to 3.7 %).
-    function sym(name) { var f = fly.symMap[name]; return f ? fly.symDir + f + ".svg" : ""; }
+    function glyph(name) { var g = fly.glyphMap[name]; return g ? g : "gear"; }
 
     // ── what the host is asked, guarded so the card also draws with no host (the harness) ──
     function h(name, fallback) { return (fly.host && fly.host[name] !== undefined) ? fly.host[name] : fallback; }
@@ -225,30 +175,14 @@ Item {
             HoverHandler { id: actHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: lb.actionTapped() } }
     }
-    // a tinted symbolic glyph at its exact device size (FxIcon)
+    // a system glyph (GlyphIcon): theme ink by default, ring-less at 20 px or less, disc above
     component Glyph: Item {
         id: g
         property string name: ""
         property int size: 16
-        property color color: Theme.text
+        property color color: Theme.tealGlow
         width: size; height: size
-        Image {
-            id: gIm
-            anchors.fill: parent
-            visible: false
-            source: fly.sym(g.name)
-            sourceSize: Qt.size(Math.round(g.size * fly.dpr), Math.round(g.size * fly.dpr))
-            fillMode: Image.PreserveAspectFit
-            smooth: true; mipmap: false; cache: true
-        }
-        // the tint is a shader over the same exact-size bitmap: tint colour x glyph alpha (the
-        // approved FxIcon; shaders/icontint.frag). No layer, so a green stays that green.
-        ShaderEffect {
-            anchors.fill: parent
-            property variant src: gIm
-            property color tint: g.color
-            fragmentShader: Qt.resolvedUrl("shaders/icontint.frag.qsb")
-        }
+        GlyphIcon { anchors.fill: parent; name: fly.glyph(g.name); size: g.size; color: g.color }
     }
     // the switch (FxToggle)
     component Toggle: SmoothRect {
@@ -256,8 +190,8 @@ Item {
         property bool on: false
         signal toggled()
         width: 40; height: 24; radius: 12
-        color: t.on ? Theme.soften(Theme.accent, 0.55) : Theme.soften(Theme.text, 0.10)
-        border.width: 1; border.color: t.on ? Theme.soften(Theme.lookSeam, 0.8) : Theme.soften(Theme.text, 0.12)
+        color: t.on ? Theme.soften(Theme.accent, Theme.aBorder) : Theme.soften(Theme.text, Theme.aWash)
+        border.width: 1; border.color: t.on ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
         SmoothRect {
             width: 16; height: 16; radius: 8; y: 4
@@ -274,47 +208,62 @@ Item {
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: t.toggled() }
     }
-    // the slider bar (FxBar with its knob): drag, click, wheel, arrow keys
+    // the slider bar (FxBar with its knob): drag, click, wheel, arrow keys.
+    // ONE-WAY: `value` is what the system says and is never written back from here. While the knob is
+    // held the bar shows the pointer's own position (`held`), so the knob can not fight the hand, and
+    // the new value is committed ONCE, on release (`moved`). A click, a wheel step or an arrow key is
+    // a whole gesture of its own and commits at once. (The old bar emitted on every pixel of the drag
+    // and drew `value` straight back from Sys, which made the knob chase itself.)
     component Bar: Item {
         id: b
         property real value: 0.5
+        property bool dragging: false
+        property real held: 0
+        readonly property real shown: b.dragging ? b.held : b.value
         signal moved(real v)
         height: 16
-        function setFromX(px) { b.moved(Math.max(0, Math.min(1, (px - 8) / Math.max(1, b.width - 16)))); }
+        function clamp(v) { return Math.max(0, Math.min(1, v)); }
+        function fromX(px) { return b.clamp((px - 8) / Math.max(1, b.width - 16)); }
         Item {
             id: groove
             y: 4; width: parent.width; height: 8
-            SmoothRect { anchors.fill: parent; radius: 4; color: Theme.soften(Theme.void_, 0.9)
-                border.width: 1; border.color: Theme.soften(Theme.text, 0.07) }
+            SmoothRect { anchors.fill: parent; radius: 4; color: Theme.soften(Theme.void_, Theme.aFocus)
+                border.width: 1; border.color: Theme.soften(Theme.text, Theme.aFaint) }
             Rectangle {
                 x: 1; y: 1; antialiasing: true
-                width: Math.round(Math.max(parent.height - 2, (parent.width - 2) * b.value)); height: parent.height - 2; radius: height / 2
+                width: Math.round(Math.max(parent.height - 2, (parent.width - 2) * b.shown)); height: parent.height - 2; radius: height / 2
                 gradient: Gradient { orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: Theme.lookLayer[3] }
                     GradientStop { position: 1; color: Theme.lookLayer[5] } }
             }
         }
         SmoothRect { width: 16; height: 16; radius: 8; y: 0
-            x: Math.round(Math.min(b.width - width, Math.max(0, b.width * b.value - width / 2)))
-            color: Theme.text; border.width: 1; border.color: (bHov.hovered || bDrag.active || b.activeFocus) ? Theme.accent : Theme.lookSeam }
+            x: Math.round(Math.min(b.width - width, Math.max(0, b.width * b.shown - width / 2)))
+            color: Theme.text; border.width: 1; border.color: (bHov.hovered || b.dragging || b.activeFocus) ? Theme.accent : Theme.lookSeam }
         HoverHandler { id: bHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: function (pt) { b.setFromX(pt.position.x); } }
+        TapHandler { onTapped: function (pt) { b.moved(b.fromX(pt.position.x)); } }
         DragHandler { id: bDrag; target: null
-            onCentroidChanged: if (active) b.setFromX(centroid.position.x) }
+            onActiveChanged: {
+                if (active) { b.held = b.fromX(centroid.position.x); b.dragging = true; }
+                else if (b.dragging) { b.dragging = false; b.moved(b.held); }
+            }
+            onCentroidChanged: if (active) b.held = b.fromX(centroid.position.x) }
         WheelHandler {
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: function (ev) { b.moved(Math.max(0, Math.min(1, b.value + (ev.angleDelta.y > 0 ? 0.02 : -0.02)))); ev.accepted = true; }
+            onWheel: function (ev) { b.moved(b.clamp(b.value + (ev.angleDelta.y > 0 ? 0.02 : -0.02))); ev.accepted = true; }
         }
         activeFocusOnTab: true
-        Keys.onLeftPressed:  b.moved(Math.max(0, b.value - 0.02))
-        Keys.onRightPressed: b.moved(Math.min(1, b.value + 0.02))
+        Keys.onLeftPressed:  b.moved(b.clamp(b.value - 0.02))
+        Keys.onRightPressed: b.moved(b.clamp(b.value + 0.02))
     }
     // a slider line of SOUND & LIGHT: glyph, bar, mono readout
     component SliderLine: Item {
         id: sl
         property string icon: ""
         property real value: 0
-        property string readout: Math.round(sl.value * 100) + "%"
+        property string readout: Math.round(sbar.shown * 100) + "%"
+        readonly property bool dragging: sbar.dragging
+        readonly property real shown: sbar.shown
         property bool iconTaps: false
         signal moved(real v)
         signal iconTapped()
@@ -322,7 +271,7 @@ Item {
         Glyph { y: 10; name: sl.icon; color: slIc.hovered && sl.iconTaps ? Theme.text : Theme.textMuted
             HoverHandler { id: slIc; enabled: sl.iconTaps; cursorShape: Qt.PointingHandCursor }
             TapHandler { enabled: sl.iconTaps; onTapped: sl.iconTapped() } }
-        Bar { x: 32; y: 10; width: parent.width - 32 - 48; value: sl.value; onMoved: function (v) { sl.moved(v); } }
+        Bar { id: sbar; x: 32; y: 10; width: parent.width - 32 - 48; value: sl.value; onMoved: function (v) { sl.moved(v); } }
         T { x: parent.width - width; y: 8; width: 40; horizontalAlignment: Text.AlignRight; text: sl.readout
             mono: true; font.pixelSize: Theme.tLabel; lineHeight: 20 }
     }
@@ -350,8 +299,8 @@ Item {
         readonly property int lead: r.icon === "" ? Theme.s6 : Theme.s4 + 28 + Theme.s4
         SmoothRect {
             anchors.fill: parent; radius: Theme.r2
-            color: r.hot ? Theme.soften(r.danger ? Theme.danger : Theme.accent, 0.16) : "transparent"
-            border.width: r.hot ? 1 : 0; border.color: Theme.soften(Theme.lookSeam, 0.5)
+            color: r.hot ? Theme.soften(r.danger ? Theme.danger : Theme.accent, Theme.gVeil) : "transparent"
+            border.width: r.hot ? 1 : 0; border.color: Theme.soften(Theme.lookSeam, Theme.aBorder)
             Behavior on color { ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
         }
         HoverHandler { id: rHov; cursorShape: r.taps ? Qt.PointingHandCursor : Qt.ArrowCursor }
@@ -368,11 +317,9 @@ Item {
         Keys.onEnterPressed:  if (r.taps) r.tapped()
         Keys.onSpacePressed:  if (r.taps) r.tapped()
         Keys.onMenuPressed: { var rows = r.menuRows ? r.menuRows() : []; if (rows && rows.length > 0) Menu.openAtPointer(rows, null, r.title, 0, 0); }
-        SmoothRect {
+        Glyph {
             visible: r.icon !== ""
-            x: Theme.s4; y: Math.round((r.height - 28) / 2); width: 28; height: 28; radius: Theme.r1
-            color: Theme.soften(Theme.accent, r.current ? 0.45 : 0.20); border.width: 1; border.color: Theme.soften(Theme.lookSeam, 0.5)
-            Glyph { anchors.centerIn: parent; name: r.icon }
+            name: r.icon; x: Theme.s4; y: Math.round((r.height - 28) / 2); size: 28
             HoverHandler { enabled: r.iconTaps; cursorShape: Qt.PointingHandCursor }
             TapHandler { enabled: r.iconTaps; onTapped: r.iconTapped() }
         }
@@ -423,12 +370,11 @@ Item {
         signal tapped()
         signal contextRequested()
         radius: Theme.r2
-        color: c.on ? Theme.soften(Theme.accent, cHov.hovered ? 0.38 : 0.30) : Theme.soften(Theme.text, cHov.hovered ? 0.10 : 0.06)
-        border.width: 1; border.color: c.on ? Theme.soften(Theme.lookSeam, 0.9) : Theme.soften(Theme.text, 0.10)
+        color: c.on ? Theme.soften(Theme.accent, cHov.hovered ? Theme.aHover : Theme.aHover) : Theme.soften(Theme.text, cHov.hovered ? Theme.aWash : Theme.aFaint)
+        border.width: 1; border.color: c.on ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
         Behavior on color { ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
-        SmoothRect { x: Theme.s4; y: Theme.s4; width: 28; height: 28; radius: Theme.r1
-            color: c.on ? Theme.soften(Theme.text, 0.18) : Theme.soften(Theme.text, 0.08)
-            Glyph { anchors.centerIn: parent; name: c.icon } }
+        Glyph { x: Theme.s4 + Theme.s2; y: Theme.s4 + Theme.s2; size: 20; name: c.icon
+            color: c.on ? Theme.text : Theme.tealGlow }
         Column { x: Theme.s4; y: parent.height - height - Theme.s4; width: parent.width - 2 * Theme.s4
             T { width: parent.width; text: c.label; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                 font.pixelSize: Theme.tLabel; font.weight: Font.Medium; lineHeight: 15 }
@@ -447,7 +393,7 @@ Item {
     }
 
     // ══ the card ════════════════════════════════════════════════════════════════════════════
-    StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 2; seam: true; floorOn: fly.floorOn }
+    StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 2; seam: true; floorOn: false }
     // a click on the card's own ground must not fall through to whatever dismisses the flyout
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton }
 
@@ -460,7 +406,7 @@ Item {
             x: Theme.s8; y: 16; height: 40
             width: Math.min(hdr.width - Theme.s8 - (hdr.width - (batt.visible ? batt.x : pw.x)) - Theme.s4, av.width + Theme.s4 + Math.max(whoName.implicitWidth, whoHost.implicitWidth))
             SmoothRect { id: av; width: 40; height: 40; radius: 20
-                color: Theme.soften(Theme.accent, 0.35); border.width: 1; border.color: Theme.lookSeam
+                color: Theme.soften(Theme.accent, Theme.aHover); border.width: 1; border.color: Theme.lookSeam
                 T { anchors.centerIn: parent; visible: !face.visible
                     text: String(fly.h("userName", "") || "?").charAt(0).toUpperCase()
                     font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; lineHeight: 20 }
@@ -483,7 +429,7 @@ Item {
             TapHandler { onTapped: if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account") }
         }
         SmoothRect { id: pw; x: parent.width - Theme.s8 - width; y: 18; width: 36; height: 36; radius: Theme.r2
-            color: Theme.soften(Theme.text, pwHov.hovered ? 0.12 : 0.07); border.width: 1; border.color: Theme.soften(Theme.text, 0.12)
+            color: Theme.soften(Theme.text, pwHov.hovered ? Theme.aWash : Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash)
             Glyph { anchors.centerIn: parent; name: "shutdown" }
             HoverHandler { id: pwHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: { fly.collapse(); Bus.togglePower(); } }
@@ -494,11 +440,11 @@ Item {
                 border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) } }
         SmoothRect { id: batt; visible: Sys.hasBattery
             x: pw.x - Theme.s4 - width; y: 22; width: 66 + 8; height: 28; radius: 14
-            color: Theme.soften(Theme.text, 0.07); border.width: 1; border.color: Theme.soften(Theme.text, 0.12)
+            color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash)
             Glyph { x: Theme.s4 + 2; y: 6; name: "battery"
                 color: (Sys.batteryPercent <= 15 && !Sys.batteryCharging) ? Theme.danger : Theme.ok }
             T { x: 30; y: 6; width: 36; text: Sys.batteryPercent + "%"; font.pixelSize: Theme.tLabel; lineHeight: 16 } }
-        Rectangle { x: Theme.s8; y: 71; width: parent.width - 2 * Theme.s8; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+        Rectangle { x: Theme.s8; y: 71; width: parent.width - 2 * Theme.s8; height: 1; color: Theme.soften(Theme.lookSeam, Theme.aHover) }
     }
 
     // ── the one scrolling column ──
@@ -547,8 +493,8 @@ Item {
                     action: (fly.h("outputName", "") || qsTr("Output")) + (fly.opened === "sound" ? "  ⌄" : "  ›")
                     onActionTapped: fly.opened = (fly.opened === "sound" ? "" : "sound") }
                 Column { width: parent.width; spacing: Theme.s2
-                    SliderLine { icon: fly.volIcon; value: Math.min(1, Sys.volume); iconTaps: true
-                        readout: Math.round(Sys.volume * 100) + "%"
+                    SliderLine { id: volLine; icon: fly.volIcon; value: Math.min(1, Sys.volume); iconTaps: true
+                        readout: Math.round((volLine.dragging ? volLine.shown : Sys.volume) * 100) + "%"
                         onMoved: function (v) { Sys.setVolume(v); }
                         onIconTapped: Sys.toggleMute() }
                     SliderLine { visible: fly.h("hasBacklight", false); icon: "bright"; value: fly.h("brightness", 0)
@@ -643,13 +589,13 @@ Item {
                             T { leftPadding: Theme.s4; text: qsTr("Password for %1").arg(fly.h("wifiJoinSsid", ""))
                                 color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 20 }
                             SmoothRect { width: parent.width; height: 36; radius: Theme.r2
-                                color: Theme.soften(Theme.void_, 0.9); border.width: 1
-                                border.color: passIn.activeFocus ? Theme.soften(Theme.accent, 0.9) : Theme.soften(Theme.text, 0.12)
+                                color: Theme.soften(Theme.void_, Theme.aFocus); border.width: 1
+                                border.color: passIn.activeFocus ? Theme.soften(Theme.accent, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
                                 TextInput { id: passIn
                                     anchors { fill: parent; leftMargin: Theme.s5; rightMargin: Theme.s5 }
                                     verticalAlignment: TextInput.AlignVCenter; clip: true
                                     color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
-                                    selectionColor: Theme.soften(Theme.accent, 0.6); selectedTextColor: Theme.text
+                                    selectionColor: Theme.soften(Theme.accent, Theme.aBorder); selectedTextColor: Theme.text
                                     echoMode: fly.h("wifiShowPass", false) ? TextInput.Normal : TextInput.Password
                                     text: fly.h("wifiJoinPass", "")
                                     onTextEdited: if (fly.host) fly.host.wifiJoinPass = text
@@ -795,7 +741,7 @@ Item {
                                     }
                                     width: col.width; height: ncCol.height + 2 * Theme.s4
                                     SmoothRect { anchors.fill: parent; radius: Theme.r2
-                                        color: Theme.soften(Theme.text, ncHov.hovered ? 0.09 : 0.05); border.width: 1; border.color: Theme.soften(Theme.text, 0.10) }
+                                        color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash) }
                                     HoverHandler { id: ncHov }
                                     Column { id: ncCol; x: Theme.s5; y: Theme.s4; width: parent.width - 2 * Theme.s5; spacing: 2
                                         Item { width: parent.width; height: 20
@@ -967,14 +913,14 @@ Item {
         }
     }
     // the scroll position, as a thin thumb on the right edge of the column
-    Rectangle {
+    SmoothRect {
         visible: fl.contentHeight > fl.height + 1
         opacity: (fl.moving || scrollAnim.running) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-        x: fly.width - 5; width: 3; radius: 1.5
+        x: fly.width - Theme.s2 - 1; width: 3; radius: 2
         y: fl.y + Theme.s2 + (fl.height - 2 * Theme.s2 - height) * (fl.contentY / Math.max(1, fl.contentHeight - fl.height))
         height: Math.max(24, (fl.height - 2 * Theme.s2) * fl.height / Math.max(1, fl.contentHeight))
-        color: Theme.soften(Theme.text, 0.30)
+        color: Theme.soften(Theme.text, Theme.aHover)
     }
 
     // ── state the rows share ──
