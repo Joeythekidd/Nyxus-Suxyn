@@ -294,6 +294,7 @@ SetIndexRow          1.0 SetIndexRow.qml
 SetInstClassic       1.0 SetInstClassic.qml
 StartSlab            1.0 StartSlab.qml
 StartCard            1.0 StartCard.qml
+FlyCard                   1.0 FlyCard.qml
 # TRK-3313 — the Settings utility hub: a DRAWER inside the Settings window
 # (profile, look stones, pinned/active apps, security posture, drives).
 # NOT a layer surface — see TRK-3260.
