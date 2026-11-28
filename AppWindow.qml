@@ -106,18 +106,18 @@ FloatingWindow {
     // kind: min | max | top | ws ; arg: workspace for ws
     function winDo(kind, arg) {
         if (kind === "max") win.maxFlag = !win.maximised;
-        winAct.running = false;
-        winAct.command = ["sh", "-c",
-            "t=\"$1\"; shift; "
-            + "hyprctl dispatch focuswindow \"title:^${t}\\$\" >/dev/null 2>&1; "
-            + "case \"$1\" in "
-            + "min) exec nyxus-minimize ;; "
-            + "max) exec hyprctl dispatch fullscreen 1 ;; "
-            + "top) exec hyprctl dispatch pin ;; "
-            + "ws)  exec hyprctl dispatch movetoworkspacesilent \"$2\" ;; "
-            + "esac",
-            "winact", win._titleRegex(), kind, arg || ""];
-        winAct.running = true;
+        // Through HyprCompat, so it works on Hyprland 0.56 and on 0.57 (Lua) alike.
+        const sel = "title:^" + win._titleRegex() + "$";
+        HyprCompat.dispatch("focuswindow " + sel);
+        if (kind === "min") {
+            winAct.running = false; winAct.command = ["nyxus-minimize"]; winAct.running = true;
+        } else if (kind === "max") {
+            HyprCompat.dispatch("fullscreen 1");
+        } else if (kind === "top") {
+            HyprCompat.dispatch("pin");
+        } else if (kind === "ws") {
+            HyprCompat.dispatch("movetoworkspacesilent " + String(arg) + "," + sel);
+        }
     }
     function windowMenuEntries() {
         var rows = [

@@ -166,6 +166,10 @@ Singleton {
             return "hl.dsp.exec_cmd(" + luaStr(arg) + ")";
         case "exit":
             return "hl.dsp.exit()";
+        case "pin":
+            return "hl.dsp.window.pin(" + (arg === "" ? "" : "{ window = " + luaStr(arg) + " }") + ")";
+        case "bringactivetotop":
+            return "hl.dsp.window.bring_to_top()";
         }
         console.warn("HyprCompat: no 0.57 translation for dispatcher '" + name + "', sending as-is");
         return s;
