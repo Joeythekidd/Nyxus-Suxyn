@@ -824,6 +824,7 @@ SetPage {
 
                 SetChoice {
                     tone: page.tone
+                    segmentLimit: 0     // approved: Refresh rate is the value pill (a list of Hz), Scale is the chips
                     options: page.rates(rate.modelData)
                     value: Number(rate.modelData.refreshRate).toFixed(2)
                     onChosen: function (v) {
@@ -848,6 +849,7 @@ SetPage {
 
                 SetChoice {
                     tone: page.tone
+                    segmentLimit: 6
                     value: Number(sc.modelData.scale).toFixed(6)
                     options: page.scaleOptions(sc.modelData)
                     onChosen: function (v) {
