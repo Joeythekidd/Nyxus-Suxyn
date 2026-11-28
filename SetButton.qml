@@ -205,6 +205,10 @@ Item {
     //   ghost                no ground, hairline edge
     //   danger               ember family; arms on the first press (unchanged)
     // Press / busy / armed / done logic above is untouched; only paint moved.
+    // HOVER AND PRESS (polish 2026-11-28): one shared treatment, HoverWash, for every variant: a soft
+    // wash and a 1 px sheen on hover, a slight dim under a press. The face no longer changes its own fill,
+    // edge or (danger) label colour on hover or press, so a hovered button has exactly one treatment.
+    // The fills and edges below are the REST values of the ladder above; armed and focus are unchanged.
     readonly property bool _lit: hov.hovered
     readonly property bool _down: tap.pressed
     readonly property bool _off: !btn.enabled
@@ -215,19 +219,26 @@ Item {
         anchors.fill: parent
         radius: Theme.r1
         opacity: btn._off ? 0.4 : 1
-        color: btn._armed ? Theme.soften(btn._dangerInk, btn._down ? 0.45 : 0.34)
-             : btn._primaryRest ? Theme.soften(Theme.accent, btn._down ? 0.55 : btn._lit ? 0.42 : 0.30)
-             : btn._dangerRest ? (btn._lit || btn._down ? Theme.soften(btn._dangerInk, btn._down ? 0.26 : 0.18) : Theme.soften(Theme.text, 0.07))
-             : btn.ghost ? Theme.soften(Theme.textDim, btn._down ? Theme.aRim : btn._lit ? Theme.aWash : 0)
-             : Theme.soften(Theme.textDim, btn._down ? 0.30 : btn._lit ? Theme.aRim : Theme.aWash)
+        color: btn._armed ? Theme.soften(btn._dangerInk, 0.34)
+             : btn._primaryRest ? Theme.soften(Theme.accent, 0.30)
+             : btn._dangerRest ? Theme.soften(Theme.text, 0.07)
+             : btn.ghost ? Theme.soften(Theme.textDim, 0)
+             : Theme.soften(Theme.textDim, Theme.aWash)
         border.width: btn.activeFocus && !btn._off ? 2 : 1
         border.color: btn.activeFocus && !btn._off
                       ? Theme.soften(btn.danger ? btn._dangerInk : Theme.tokenAccentInteractive, Theme.aFocus)
                     : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
-                    : btn._dangerRest ? (btn._lit ? Theme.soften(btn._dangerInk, 0.9) : Theme.soften(Theme.text, 0.12))
+                    : btn._dangerRest ? Theme.soften(Theme.text, 0.12)
                     : btn._primaryRest ? Theme.soften(Theme.accent, 0.9)
-                    : btn.ghost && !btn._lit ? Theme.soften(Theme.lookSeam, Theme.aHover)
-                    : Theme.soften(Theme.lookSeam, btn._lit ? Theme.aFocus : Theme.aStrong)
+                    : btn.ghost ? Theme.soften(Theme.lookSeam, Theme.aHover)
+                    : Theme.soften(Theme.lookSeam, Theme.aStrong)
+
+        HoverWash {
+            anchors.fill: parent
+            radius: face.radius
+            hovered: btn._lit
+            pressed: btn._down
+        }
 
         Row {
             anchors.centerIn: parent
@@ -274,7 +285,7 @@ Item {
                 id: label
                 anchors.verticalCenter: parent.verticalCenter
                 text: btn._label
-                color: btn.danger && !btn._done ? (btn._armed || btn._lit || btn.activeFocus ? Theme.text : btn._dangerInk)
+                color: btn.danger && !btn._done ? (btn._armed || btn.activeFocus ? Theme.text : btn._dangerInk)
                                                 : Theme.text
                 font.family: Theme.fUi
                 font.pixelSize: btn.small ? Theme.tLabel : Theme.tBody

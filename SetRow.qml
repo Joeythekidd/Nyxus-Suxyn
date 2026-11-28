@@ -97,7 +97,13 @@ Item {
 
     visible: row.available
 
-    readonly property bool hot: row.navigates && row.available && (hov.hovered || tap.pressed || row.activeFocus)
+    // HOVER AND PRESS are the one shared treatment (polish 2026-11-28): HoverWash, a soft wash and a 1 px
+    // sheen over Theme.durHover, a slight dim under a press. Every row you can act on gets it: a row that
+    // goes somewhere, and a row carrying a control. A row that only shows something (a status line) does
+    // not. Hover used to lift the card's rim, tint it and light the chevron; that is now keyboard focus
+    // alone, so a hovered row has exactly one treatment.
+    readonly property bool hot: row.navigates && row.available && row.activeFocus
+    readonly property bool interactive: row.available && (row.navigates || controlSlot.visibleChildren.length > 0)
     // The approved captions are one plain line with no closing full stop. A caption that is a
     // single sentence drops its own; one that is several sentences keeps its punctuation.
     // " — " inside a title or caption is written with the approved separator (the em dash also
@@ -145,6 +151,12 @@ Item {
         anchors.fill: parent; radius: Theme.r2; antialiasing: true
         color: Theme.soften(Theme.accent, 0.12)
         visible: row.hot
+    }
+    HoverWash {
+        anchors.fill: parent
+        radius: Theme.r2
+        hovered: row.interactive && hov.hovered
+        pressed: row.navigates && row.available && tap.pressed
     }
 
     Item {

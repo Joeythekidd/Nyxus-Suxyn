@@ -16,20 +16,29 @@ Item {
 
     width: parent ? parent.width : 224
     height: 40
+    // HOVER AND PRESS: the one shared treatment, HoverWash (polish 2026-11-28). It replaces the faint
+    // accent fill and the brighter label a hovered entry used to get. The CURRENT entry keeps its lit pill
+    // and tick and takes no wash: it is where you already are.
     readonly property bool hot: hov.hovered && !nav.current
 
     SmoothRect {
         anchors.fill: parent; radius: Theme.r2
-        color: nav.current ? Theme.soften(Theme.accent, 0.20) : (nav.hot ? Theme.soften(Theme.accent, Theme.aFaint) : "transparent")
+        color: nav.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
         border.width: nav.current ? 1 : 0
         border.color: Theme.soften(Theme.lookSeam, 0.8)
     }
     Rectangle { visible: nav.current; x: 0; anchors.verticalCenter: parent.verticalCenter
         width: 4; height: 20; radius: 2; color: Theme.accent }
+    HoverWash {
+        anchors.fill: parent
+        radius: Theme.r2
+        hovered: nav.hot
+        pressed: tap.pressed && !nav.current
+    }
     SetDisc { x: Theme.s6; anchors.verticalCenter: parent.verticalCenter; disc: nav.disc; glyph: nav.glyph; size: 22 }
     Text { x: Theme.s6 + 22 + Theme.s4 + 2; anchors.verticalCenter: parent.verticalCenter
         width: parent.width - x - cnt.width - Theme.s6 - Theme.s4; elide: Text.ElideRight
-        text: nav.label; color: nav.current || nav.hot ? Theme.text : Theme.textMuted
+        text: nav.label; color: nav.current ? Theme.text : Theme.textMuted
         font.family: Theme.fUi; font.pixelSize: Theme.tBody
         font.weight: nav.current ? Font.DemiBold : Font.Normal; renderType: Theme.textCrisp }
     Text { id: cnt
@@ -42,5 +51,5 @@ Item {
         border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
     }
     HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: nav.tapped() }
+    TapHandler { id: tap; onTapped: nav.tapped() }
 }
