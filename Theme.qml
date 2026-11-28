@@ -2821,6 +2821,7 @@ Singleton {
     readonly property int  iconIndex:    22    // a Settings index entry disc
     readonly property real aGlyphFaint:  0.35  // the unreached part of a level glyph (Wi-Fi, volume) and
                                                // the drawing under an "off" slash
+    readonly property real aSparkFill:   0.25  // the top of a spark chart's area fill (SetSpark; it was a bare 0.25)
 
     // ── THE GLASS EDGE'S THREE COLOUR POOLS (GlassEdgeFine, the approved glass). They were literal
     // per-look vectors in GlassEdgeFine.qml; now tokens with the same values (to 1/255): Glacier plum /
