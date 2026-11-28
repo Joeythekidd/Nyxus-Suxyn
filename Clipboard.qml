@@ -84,7 +84,7 @@ AppWindow {
         rows.push({ label: e.pinned ? qsTr("Unpin") : qsTr("Pin"), icon: "star", action: function () { win.pinEntry(e); } });
         if (!e.pinned) {
             rows.push({ separator: true });
-            rows.push({ label: qsTr("Delete"), icon: "trash", hint: "Del", danger: true,
+            rows.push({ label: qsTr("Delete"), icon: "trash", hint: "Del", danger: true, confirm: true,
                         action: function () { win.run(["delete", e.id], qsTr("Entry deleted.")); } });
         }
         return rows;

@@ -226,7 +226,7 @@ PanelWindow {
     function cardMenu(c) {
         var rows = [
             { label: qsTr("Switch to this window"), action: function () { root.focusClient(c) } },
-            { label: qsTr("Close window"), danger: true, action: function () { root.closeClient(c) } },
+            { label: qsTr("Close window"), danger: true, confirm: false, action: function () { root.closeClient(c) } },
             { separator: true }
         ]
         for (var i = 0; i < root.desks.length; i++)

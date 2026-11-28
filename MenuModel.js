@@ -107,3 +107,20 @@ function findPrefix(rows, prefix, from) {
     }
     return -1;
 }
+
+// Destructive rows confirm from a STRUCTURED flag on the entry, never from the words of the label
+// (a word list missed "Uninstall", "Format", "Reset", "Sign out", and broke under any translation).
+//   confirm: true    always arm first (first press arms, a second press inside 4 s acts)
+//   confirm: false   a deliberate decision: the row is recoverable, or opens its own dialog, or only closes
+//   (absent)         a danger:true row arms by default; the safe direction is to ask
+// tools/gate-menu-confirm.sh asserts that every literal danger:true menu entry in the tree says
+// confirm: explicitly, so an omission is a build failure, not a silent one-press delete.
+function needsConfirm(e) {
+    if (!e)
+        return false;
+    if (e.confirm === false)
+        return false;
+    if (e.confirm === true)
+        return true;
+    return e.danger === true;
+}

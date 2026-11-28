@@ -248,9 +248,9 @@ AppWindow {
                 { label: many ? qsTr("Restore %1 items").arg(n) : qsTr("Restore"),
                   action: function () { win.restoreSelected(); } },
                 { label: many ? qsTr("Delete %1 items permanently…").arg(n) : qsTr("Delete permanently…"),
-                  danger: true, action: function () { win.askDelPerm(sel); } },
+                  danger: true, confirm: false, action: function () { win.askDelPerm(sel); } },
                 { separator: true },
-                { label: qsTr("Empty Trash…"), danger: true, action: function () { win.askEmptyTrash(); } }
+                { label: qsTr("Empty Trash…"), danger: true, confirm: false, action: function () { win.askEmptyTrash(); } }
             ];
         }
         var ent = win.entOf(path);
@@ -278,9 +278,9 @@ AppWindow {
             rows.push({ label: qsTr("Paste into folder"), action: function () { win.paste(path); } });
         rows.push({ label: qsTr("Rename…"), enabled: !many, action: function () { win.askRename(path); } });
         rows.push({ label: many ? qsTr("Move %1 items to Trash").arg(n) : qsTr("Move to Trash"),
-                    danger: true, action: function () { win.trashSelected(); } });
+                    danger: true, confirm: false, action: function () { win.trashSelected(); } });
         rows.push({ label: many ? qsTr("Delete %1 items permanently…").arg(n) : qsTr("Delete permanently…"),
-                    danger: true, action: function () { win.askDelPerm(sel); } });
+                    danger: true, confirm: false, action: function () { win.askDelPerm(sel); } });
         rows.push({ separator: true });
         rows.push({ label: qsTr("Open containing folder"), enabled: !many,
                     action: function () { Quickshell.execDetached(win.actCmd("open-folder", path)); } });
@@ -304,7 +304,7 @@ AppWindow {
     function viewEntries() {
         var rows = [];
         if (win.inTrash) {
-            rows.push({ label: qsTr("Empty Trash…"), danger: true, enabled: win.entries.length > 0,
+            rows.push({ label: qsTr("Empty Trash…"), danger: true, confirm: false, enabled: win.entries.length > 0,
                         action: function () { win.askEmptyTrash(); } });
             rows.push({ separator: true });
         } else {
@@ -361,7 +361,7 @@ AppWindow {
         if (section === "bookmark") {
             rows.push({ label: qsTr("Rename label…"), action: function () { win.askRelabel(info); } });
             rows.push({ separator: true });
-            rows.push({ label: qsTr("Remove from sidebar"), danger: true,
+            rows.push({ label: qsTr("Remove from sidebar"), danger: true, confirm: false,
                         action: function () { win.removeBookmark(info.path); } });
         } else if (section === "device" || section === "network") {
             rows.push({ separator: true });
@@ -370,7 +370,7 @@ AppWindow {
                         action: function () { win.unmountDev(info); } });
         } else if (info.path === "trash:///") {
             rows.push({ separator: true });
-            rows.push({ label: qsTr("Empty Trash…"), danger: true, action: function () { win.askEmptyTrash(); } });
+            rows.push({ label: qsTr("Empty Trash…"), danger: true, confirm: false, action: function () { win.askEmptyTrash(); } });
         }
         return rows;
     }

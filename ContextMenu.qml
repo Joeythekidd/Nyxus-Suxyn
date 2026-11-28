@@ -486,7 +486,7 @@ PanelWindow {
             { label: "Scan with Hemera",   icon: "shield", cmd: root.actCmd("scan", path) },
             { separator: true },
             { label: "Move to Trash",      icon: "trash",  cmd: root.actCmd("trash", path) },
-            { label: "Delete permanently", icon: "x", danger: true,
+            { label: "Delete permanently", icon: "x", danger: true, confirm: true,
               cmd: root.actCmd("delete", path) },
             { separator: true },
             { label: "Properties",         icon: "info",   cmd: root.actCmd("properties", path) }

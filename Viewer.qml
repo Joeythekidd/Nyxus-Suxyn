@@ -114,7 +114,7 @@ AppWindow {
         rows.push({ label: qsTr("Copy path"), icon: "code", cmd: win.actCmd("copy-path", path) });
         if (isCurrent) {
             rows.push({ separator: true });
-            rows.push({ label: qsTr("Move to Trash"), icon: "trash", hint: "Del", danger: true, action: function () { win.askDelete(); } });
+            rows.push({ label: qsTr("Move to Trash"), icon: "trash", hint: "Del", danger: true, confirm: false, action: function () { win.askDelete(); } });
             rows.push({ separator: true });
         }
         if (win.isArchivePath(path)) {
