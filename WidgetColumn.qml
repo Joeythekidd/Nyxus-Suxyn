@@ -1,0 +1,885 @@
+// Nyxus Suxyn — WidgetColumn: the desktop widgets as ONE stream (redesign build phase, 2026-11-28).
+//
+// PORTED FROM THE APPROVED MOCKUP, .preview-home/shell/FxWidgetColumn.qml (renders FxWidgets-magma.png,
+// top of the stream, and FxWidgetsAll-magma.png, the same stream scrolled). LAYOUT_GRAMMAR rule 4:
+// "The widget column is one continuous borderless stream — no frame, panel or background behind the
+// scroll area; each widget is its own glass card floating in it. Kinetic momentum scrolling." Rule 5:
+// the Start menu's machine meters live here now, inside VITALS (MACHINE).
+//
+// WHAT IT REPLACES: Widgets.qml drew six free-floating cards, each its own layer surface, dragged
+// anywhere on the desktop and snapped to a 24 px grid. Here the cards are one column, Theme.wWidget
+// wide, stacked Theme.s6 apart, scrolling as one stream (the wheel over any card scrolls it, with
+// momentum). A card is moved by dragging it up or down WITHIN the stream; the new order is handed to
+// the host to save. Nothing is drawn behind the cards: between them is wallpaper.
+//
+// MATERIAL: each card is the canonical widget glass, the live classic chip's own stack (`Glass` below:
+// Pane panelMid + swell ramp + GlassEdge body 0 + MirrorEdge 10/0.46 + the seam). Desktop-level surface,
+// so NO floor (LAYOUT_GRAMMAR 1c: widgets are only ever over wallpaper). Hover is light, never an outline.
+//
+// HOST CONTRACT. This file draws and routes input; it reads no singleton but Theme and starts no
+// process. Everything it shows comes from `host` (Widgets.qml live; MockWidgetHost in the harness),
+// and everything it does is a call on `host`:
+//   data    clockTime clockDate clockPlace clockNext · vitRings vitMeters vitTrace vitTraceLabel ·
+//           noteItems noteOpenCount noteDoneCount noteSavedAt · calTitle calYear calMonth calToday
+//           calSelDay calMarks calFocusLine · wxHas wxNote wxPlace wxTemp wxIcon wxCond wxFeels wxSun
+//           wxAlert · mpTitle mpSub mpSource mpPlaying mpFrac mpTimes mpCanSeek mpCanPrev mpCanNext
+//           mpCanToggle · orderCustom
+//   actions openApp(slug) saveOrder(order) resetOrder() hide(slug) openSettings() openMenu(entries,
+//           title) copyText(s) copyFor(slug) canRefresh(slug) refresh(slug) · noteAdd(text)
+//           noteToggle(i) notePin(i) noteDue(i) noteRemove(i) noteClearDone() · calDayTapped(y,m,d)
+//           calBackToToday() · mpPrev() mpToggle() mpNext() mpSeek(f)
+import QtQuick
+
+Flickable {
+    id: col
+
+    property var host: null
+    // The visible widgets, in stream order. The host leaves hidden ones out.
+    property var slugs: []
+    // The whole saved order, hidden widgets included, so a move keeps them where they were.
+    property var order: slugs
+    // The flyout is open over the right edge: the cards step back (owner 2026-09-07: dim, not hide).
+    property bool dimmed: false
+
+    readonly property int wWidget: Theme.wWidget
+    width: wWidget
+    clip: true
+    contentWidth: wWidget
+    contentHeight: stream.height
+    topMargin: Theme.s6
+    bottomMargin: Theme.s6
+    contentY: -Theme.s6
+    flickDeceleration: 1500
+    maximumFlickVelocity: 4000
+    boundsBehavior: Flickable.DragAndOvershootBounds
+
+    opacity: col.dimmed ? 0.22 : 1
+    Behavior on opacity { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
+
+    // ── what the host window needs ──────────────────────────────────────────────────────────────────
+    // The input region: only the part of the column the stream actually covers, so the wallpaper
+    // below a short stream stays click-through. (Beside the column is outside the window entirely.)
+    readonly property real inputTop: Math.max(0, -col.contentY)
+    readonly property real inputBottom: Math.min(col.height, stream.height - col.contentY)
+    // The note's field has the caret (the host opens keyboard focus for exactly this long), or the
+    // pointer is on the note (so the click that focuses the field can be given the keys).
+    readonly property bool editing: col.noteField !== null && col.noteField.activeFocus
+    property bool stickyHover: false
+    property Item noteField: null
+
+    // ── the host, guarded so the column also draws with no host ─────────────────────────────────────
+    function h(name, fallback) { return (col.host && col.host[name] !== undefined && col.host[name] !== null) ? col.host[name] : fallback; }
+    function call(name, a, b, c) { if (col.host && typeof col.host[name] === "function") return col.host[name](a, b, c); return undefined; }
+
+    // ── ordering ────────────────────────────────────────────────────────────────────────────────────
+    ListModel { id: slots }
+    property bool animOn: false
+    // Keep the model in the host's order without rebuilding delegates (a rebuilt note would drop the
+    // caret mid-word): move what exists, insert what is new, remove what is gone.
+    function syncSlots() {
+        if (col.dragSlug !== "") return;
+        var want = col.slugs || [];
+        for (var i = 0; i < want.length; i++) {
+            if (i < slots.count && slots.get(i).slug === want[i]) continue;
+            var at = -1;
+            for (var j = i + 1; j < slots.count; j++) if (slots.get(j).slug === want[i]) { at = j; break; }
+            if (at >= 0) slots.move(at, i, 1);
+            else slots.insert(i, { slug: want[i] });
+        }
+        while (slots.count > want.length) slots.remove(slots.count - 1);
+        col.relayout();
+    }
+    onSlugsChanged: syncSlots()
+    Component.onCompleted: { syncSlots(); Qt.callLater(function () { col.relayout(); col.animOn = true; }); }
+
+    function shownNow() { var out = []; for (var i = 0; i < slots.count; i++) out.push(slots.get(i).slug); return out; }
+    // Put a new visible order back into the full order: hidden widgets keep their places.
+    function mergeOrder(shown) {
+        var full = (col.order && col.order.length) ? col.order.slice() : shown.slice();
+        var k = 0;
+        for (var i = 0; i < full.length; i++) if (shown.indexOf(full[i]) >= 0) full[i] = shown[k++];
+        for (; k < shown.length; k++) full.push(shown[k]);
+        return full;
+    }
+    function sameList(a, b) { if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+    function moveBy(slug, delta) {
+        var s = col.shownNow(), i = s.indexOf(slug), j = i + delta;
+        if (i < 0 || j < 0 || j >= s.length) return;
+        s.splice(j, 0, s.splice(i, 1)[0]);
+        col.call("saveOrder", col.mergeOrder(s));
+    }
+
+    // Layout: every card's slot, top to bottom, one s6 apart (the mockup's Column spacing).
+    function relayout() {
+        var y = 0;
+        for (var i = 0; i < rep.count; i++) {
+            var it = rep.itemAt(i);
+            if (!it) continue;
+            it.slotY = y;
+            y += it.height + Theme.s6;
+        }
+        stream.height = Math.max(0, y - Theme.s6);
+    }
+    function relayoutLater() { Qt.callLater(col.relayout); }
+    function cardFor(slug) { for (var i = 0; i < rep.count; i++) { var it = rep.itemAt(i); if (it && it.slug === slug) return it; } return null; }
+    function faceFor(slug) { var c = col.cardFor(slug); return c ? c.face : null; }
+
+    // ── drag a card up or down the stream ───────────────────────────────────────────────────────────
+    property string dragSlug: ""
+    property real grabDY: 0        // where in the card the pointer took hold
+    property real pointerVY: 0     // pointer, in the column's own (viewport) coordinates
+    function dragBegin(card, vy, cardY) { col.grabDY = cardY; col.pointerVY = vy; col.dragSlug = card.slug; }
+    function dragStep() {
+        for (var guard = 0; guard < 8; guard++) {
+            var s = col.shownNow(), i = s.indexOf(col.dragSlug);
+            if (i < 0) return;
+            var me = rep.itemAt(i), c = me.dragY + me.height / 2;
+            var nx = i + 1 < rep.count ? rep.itemAt(i + 1) : null;
+            var pv = i > 0 ? rep.itemAt(i - 1) : null;
+            if (nx && c > nx.slotY + nx.height / 2) { slots.move(i, i + 1, 1); col.relayout(); continue; }
+            if (pv && c < pv.slotY + pv.height / 2) { slots.move(i, i - 1, 1); col.relayout(); continue; }
+            return;
+        }
+    }
+    function dragEnd() {
+        if (col.dragSlug === "") return;
+        col.dragSlug = "";
+        col.relayout();
+        var s = col.shownNow();
+        if (!col.sameList(s, col.slugs || [])) col.call("saveOrder", col.mergeOrder(s));
+        else col.syncSlots();
+    }
+    // Near the top or bottom edge while carrying a card, the stream scrolls under it.
+    Timer {
+        interval: 16; repeat: true
+        running: col.dragSlug !== "" && (col.pointerVY < Theme.s10 || col.pointerVY > col.height - Theme.s10)
+        onTriggered: {
+            var lo = -col.topMargin, hi = Math.max(lo, stream.height + col.bottomMargin - col.height);
+            var step = col.pointerVY < Theme.s10 ? -Theme.s4 : Theme.s4;
+            col.contentY = Math.max(lo, Math.min(hi, col.contentY + step));
+            col.dragStep();
+        }
+    }
+
+    // ── a click, and the right-click menu ───────────────────────────────────────────────────────────
+    function activate(slug) {
+        if (slug === "sticky" && col.noteField) { col.noteField.forceActiveFocus(); return; }
+        col.call("openApp", slug);
+    }
+    readonly property var appNames: ({ clock: qsTr("Clock"), vitals: qsTr("Hardware"), sticky: qsTr("Notes"),
+        calendar: qsTr("Calendar"), weather: qsTr("Weather"), nowplaying: qsTr("Media") })
+    readonly property var appGlyphs: ({ clock: "clock", vitals: "chip", sticky: "note", calendar: "cal",
+        weather: "cloud", nowplaying: "music" })
+    readonly property var copyNames: ({ clock: qsTr("Copy time"), vitals: qsTr("Copy readings"), sticky: qsTr("Copy note"),
+        calendar: qsTr("Copy date"), weather: qsTr("Copy weather"), nowplaying: qsTr("Copy track") })
+    readonly property var titles: ({ clock: qsTr("Clock"), vitals: qsTr("Vitals"), sticky: qsTr("Sticky"),
+        calendar: qsTr("Calendar"), weather: qsTr("Weather"), nowplaying: qsTr("Now playing") })
+    property var lastMenu: []
+    function menuFor(slug) {
+        var e = [];
+        e.push({ label: qsTr("Open %1").arg(col.appNames[slug] || slug), icon: col.appGlyphs[slug] || "apps",
+                 action: function () { col.call("openApp", slug); } });
+        var copy = col.call("copyFor", slug);
+        if (copy !== undefined && copy !== null && String(copy) !== "")
+            e.push({ label: col.copyNames[slug] || qsTr("Copy"), icon: "clip", action: function () { col.call("copyText", String(col.call("copyFor", slug))); } });
+        if (col.call("canRefresh", slug) === true)
+            e.push({ label: qsTr("Refresh"), icon: "refresh", action: function () { col.call("refresh", slug); } });
+        if (slug === "sticky" && col.h("noteDoneCount", 0) > 0)
+            e.push({ label: qsTr("Clear %1 done").arg(col.h("noteDoneCount", 0)), icon: "check", action: function () { col.call("noteClearDone"); } });
+        if (slug === "calendar" && col.h("calSelDay", -1) > 0)
+            e.push({ label: qsTr("Back to today"), icon: "clock", action: function () { col.call("calBackToToday"); } });
+        if (slug === "nowplaying" && col.h("mpCanToggle", false))
+            e.push({ label: col.h("mpPlaying", false) ? qsTr("Pause") : qsTr("Play"), icon: col.h("mpPlaying", false) ? "pause" : "play",
+                     action: function () { col.call("mpToggle"); } });
+        var s = col.shownNow(), i = s.indexOf(slug);
+        var moves = [];
+        if (i > 0) moves.push({ label: qsTr("Move up"), icon: "up", action: function () { col.moveBy(slug, -1); } });
+        if (i >= 0 && i < s.length - 1) moves.push({ label: qsTr("Move down"), icon: "down", action: function () { col.moveBy(slug, 1); } });
+        if (col.h("orderCustom", false)) moves.push({ label: qsTr("Reset order"), icon: "list", action: function () { col.call("resetOrder"); } });
+        if (moves.length > 0) { e.push({ separator: true }); e = e.concat(moves); }
+        e.push({ separator: true });
+        e.push({ label: qsTr("Hide this widget"), icon: "eye", action: function () { col.call("hide", slug); } });
+        e.push({ label: qsTr("Widget settings"), icon: "gear", action: function () { col.call("openSettings"); } });
+        return e;
+    }
+    function openMenuFor(slug) {
+        col.lastMenu = col.menuFor(slug);
+        col.call("openMenu", col.lastMenu, col.titles[slug] || slug);
+    }
+
+    // ══ the stream ══════════════════════════════════════════════════════════════════════════════════
+    // NOTHING behind it: no Rectangle, no panel, no frame. Only cards.
+    Item {
+        id: stream
+        width: col.wWidget
+        height: 0
+        Repeater {
+            id: rep
+            model: slots
+            delegate: Card {}
+            onItemAdded: col.relayoutLater()
+            onItemRemoved: col.relayoutLater()
+        }
+    }
+
+    // ══ parts (the mockup's preview helpers, on the live tokens) ═════════════════════════════════════
+
+    // text on a whole-pixel baseline grid (FxT)
+    component T: Text {
+        property bool mono: false
+        color: Theme.text
+        font.family: mono ? Theme.fNum : Theme.fUi
+        font.pixelSize: Theme.tBody
+        lineHeightMode: Text.FixedHeight
+        lineHeight: Math.round(font.pixelSize * 1.4)
+        renderType: Theme.textCrisp
+        verticalAlignment: Text.AlignVCenter
+    }
+    // the section label: tLabel caps, tracked, never boxed (FxLabel)
+    component Label: T {
+        color: Theme.textDim
+        font.pixelSize: Theme.tLabel
+        font.weight: Font.DemiBold
+        font.letterSpacing: Theme.trackMicro
+        font.capitalization: Font.AllUppercase
+        lineHeight: Theme.lhLabel
+    }
+    // meter groove with its fill (FxBar)
+    component Groove: Item {
+        id: b
+        property real value: 0
+        height: 8
+        SmoothRect { anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.soften(Theme.void_, 0.9)
+            border.width: 1; border.color: Theme.soften(Theme.text, 0.07) }
+        Rectangle {
+            x: 1; y: 1; antialiasing: true
+            width: Math.round(Math.max(parent.height - 2, (parent.width - 2) * Math.max(0, Math.min(1, b.value))))
+            height: parent.height - 2; radius: height / 2
+            gradient: Gradient { orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Theme.lookLayer[3] }
+                GradientStop { position: 1; color: Theme.lookLayer[5] } }
+        }
+    }
+    // the arc gauge, drawn at device resolution (FxRing)
+    component Ring: Canvas {
+        id: rg
+        property real p: 0
+        property color track: Qt.rgba(1, 1, 1, 0.08)
+        property color arc: Theme.lookLayer[4]
+        readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+        width: 120; height: 120
+        canvasSize: Qt.size(width * dpr, height * dpr)
+        renderTarget: Canvas.Image
+        onPChanged: requestPaint()
+        onArcChanged: requestPaint()
+        // a Canvas asked to paint before it is `available` paints nothing, and the rings stayed
+        // empty until a reading changed (seen live: no rings for the first seconds after a start)
+        onAvailableChanged: if (available) requestPaint()
+        onPaint: {
+            var g = getContext("2d"); g.reset();   // the context is already in item units (Canvas applies the dpr)
+            g.lineWidth = 8; g.lineCap = "round";
+            g.strokeStyle = rg.track; g.beginPath(); g.arc(60, 60, 52, 0.75 * Math.PI, 2.25 * Math.PI); g.stroke();
+            var p = Math.max(0, Math.min(1, rg.p));
+            g.strokeStyle = rg.arc; g.beginPath(); g.arc(60, 60, 52, 0.75 * Math.PI, (0.75 + 1.5 * p) * Math.PI); g.stroke();
+        }
+        Component.onCompleted: requestPaint()
+    }
+    // a tinted symbolic icon at its exact device size (FxIcon). By path, so no theme lookup can swap
+    // the picture: the same files the approved render resolved to.
+    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property string symDir: "file:///usr/share/icons/"
+    readonly property var symMap: ({
+        "weather-clear-symbolic": "Papirus/16x16/symbolic/status/weather-clear-symbolic",
+        "weather-clear-night-symbolic": "Papirus/16x16/symbolic/status/weather-clear-night-symbolic",
+        "weather-few-clouds-symbolic": "Papirus/16x16/symbolic/status/weather-few-clouds-symbolic",
+        "weather-few-clouds-night-symbolic": "Papirus/16x16/symbolic/status/weather-few-clouds-night-symbolic",
+        "weather-overcast-symbolic": "Papirus/16x16/symbolic/status/weather-overcast-symbolic",
+        "weather-fog-symbolic": "Papirus/16x16/symbolic/status/weather-fog-symbolic",
+        "weather-showers-scattered-symbolic": "Papirus/16x16/symbolic/status/weather-showers-scattered-symbolic",
+        "weather-showers-symbolic": "Papirus/16x16/symbolic/status/weather-showers-symbolic",
+        "weather-snow-symbolic": "Papirus/16x16/symbolic/status/weather-snow-symbolic",
+        "weather-storm-symbolic": "Papirus/16x16/symbolic/status/weather-storm-symbolic",
+        "weather-windy-symbolic": "Papirus/16x16/symbolic/status/weather-windy-symbolic",
+        "weather-severe-alert-symbolic": "Papirus/16x16/symbolic/status/weather-severe-alert-symbolic",
+        "play": "NYXUS-Dark/scalable/actions/media-playback-start-symbolic",
+        "pause": "NYXUS-Dark/scalable/actions/media-playback-pause-symbolic",
+        "prev": "Papirus/16x16/symbolic/actions/media-skip-backward-symbolic",
+        "next": "Papirus/16x16/symbolic/actions/media-skip-forward-symbolic"
+    })
+    function sym(name) { var f = col.symMap[name]; return f ? col.symDir + f + ".svg" : ""; }
+    component Glyph: Item {
+        id: g
+        property string name: ""
+        property int size: 16
+        property color color: Theme.text
+        width: size; height: size
+        Image {
+            id: gIm
+            anchors.fill: parent
+            visible: false
+            source: col.sym(g.name)
+            sourceSize: Qt.size(Math.round(g.size * col.dpr), Math.round(g.size * col.dpr))
+            fillMode: Image.PreserveAspectFit
+            smooth: true; mipmap: false; cache: true
+        }
+        ShaderEffect {
+            anchors.fill: parent
+            property variant src: gIm
+            property color tint: g.color
+            fragmentShader: Qt.resolvedUrl("shaders/icontint.frag.qsb")
+        }
+    }
+    // one MACHINE row: label, mono reading, the groove (the mockup's Meter)
+    component Meter: Item {
+        id: mt
+        property string label: ""
+        property string val: ""
+        property real v: 0
+        width: parent ? parent.width : 0
+        height: 40
+        T { text: mt.label; color: Theme.textMuted; font.pixelSize: Theme.tLabel; anchors { left: parent.left; top: parent.top } }
+        T { text: mt.val; mono: true; font.pixelSize: Theme.tLabel; anchors { right: parent.right; top: parent.top } }
+        Groove { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.s2 } value: mt.v }
+    }
+    // a small text action inside a face: answers hover and press, takes the click so the card under
+    // it does not also act
+    component Link: T {
+        id: lk
+        signal tapped()
+        color: lkArea.pressed ? Theme.text : (lkArea.containsMouse ? Theme.text : Theme.textMuted)
+        font.pixelSize: Theme.tCaption
+        MouseArea { id: lkArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
+            acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onClicked: lk.tapped() }
+    }
+    // a 16 px house glyph you can press (row actions, transport)
+    component IconKey: Item {
+        id: ik
+        property string name: "x"
+        property int glyph: 16
+        property bool on: false
+        property color onColor: Theme.lookHot
+        property bool theme: false        // true: a symbolic icon by path (Glyph), false: NyxIcon
+        signal tapped()
+        width: 24; height: 24
+        SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+            color: Theme.soften(Theme.text, ikArea.pressed ? 0.16 : (ikArea.containsMouse ? 0.10 : 0)) }
+        NyxIcon { visible: !ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
+            color: ik.on ? ik.onColor : (ikArea.containsMouse ? Theme.text : Theme.textMuted) }
+        Glyph { visible: ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
+            color: ikArea.containsMouse ? Theme.text : Theme.textMuted }
+        MouseArea { id: ikArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
+            cursorShape: Qt.PointingHandCursor; onClicked: ik.tapped() }
+    }
+
+    // ══ the canonical widget glass (LAYOUT_GRAMMAR 1b: the live classic chip, Widgets.qml:733-888) ═══
+    // Pane panelMid at elevation 1 · the swell ramp · GlassEdge body 0 / wash 0 / edging 0.85 (glaze and
+    // bleed at their 1.0 defaults) · MirrorEdge depth 10 / strength 0.46 · the seam. NO floor: a widget only
+    // ever has wallpaper behind it (1c). Hover and press are LIGHT on the same rim (focusLevel), and the seam
+    // brightens with hover, exactly as the chip did; nothing else changes.
+    // The approved render draws every card as `SetSlab { cornerRadius: r2; seam: true }` and nothing
+    // else; StartSlab is that component in the live tree (the same file the Start menu, the flyout
+    // and the toasts stand on), so the card is that, with NO floor: a widget only ever has
+    // wallpaper behind it (LAYOUT_GRAMMAR 1c). The first port assembled the old chip's stack by
+    // hand (Pane + swell + GlassEdge + MirrorEdge + seam); the verifier saw a faint warm patch in
+    // it that the approved glass does not have, and it was there in the harness too (Pane's own
+    // sweep). Hover and press are the slab's own `lifted` light.
+    // StartSlab stands on the approved render's own (dithered, anti-aliased) glass files; see the
+    // notes at the top of StartSlab.qml and CutRectFine.qml.
+    component Glass: StartSlab {
+        id: gl
+        property bool hovered: false
+        property bool pressed: false
+        cornerRadius: Theme.r2
+        seam: true
+        lifted: gl.hovered || gl.pressed
+    }
+
+    // ══ the card: glass, the whole-card gestures, and its face ═══════════════════════════════════════
+    component Card: Item {
+        id: card
+        required property string slug
+        required property int index
+        property real slotY: 0
+        readonly property bool dragging: col.dragSlug === card.slug
+        readonly property real dragY: col.pointerVY + col.contentY - col.grabDY
+        readonly property alias face: faceLd.item
+        width: col.wWidget
+        height: faceLd.item ? Math.max(faceLd.item.minH, Math.ceil(faceLd.item.implicitHeight)) : 0
+        y: card.dragging ? card.dragY : card.slotY
+        z: card.dragging ? 10 : 0
+        onHeightChanged: col.relayoutLater()
+        Behavior on y {
+            enabled: col.animOn && !card.dragging
+            NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove }
+        }
+
+        Glass {
+            anchors.fill: parent
+            hovered: hov.hovered || card.dragging
+            pressed: bg.pressed && bg.pressedButtons === Qt.LeftButton && card.slug !== "sticky"
+        }
+        HoverHandler {
+            id: hov
+            onHoveredChanged: if (card.slug === "sticky") col.stickyHover = hovered
+        }
+
+        // The card's own gestures, UNDER the face: a press that lands on a control in the face is that
+        // control's; anything else is the card's. Left click opens the widget's app, a left drag moves
+        // the card along the stream, right click opens the widget's menu. The wheel is not taken, so
+        // it reaches the stream.
+        MouseArea {
+            id: bg
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            preventStealing: true
+            cursorShape: card.dragging ? Qt.ClosedHandCursor : (card.slug === "sticky" ? Qt.IBeamCursor : Qt.PointingHandCursor)
+            property real pressVY: 0
+            property bool moved: false
+            onPressed: function (m) {
+                bg.moved = false;
+                if (m.button !== Qt.LeftButton) return;
+                bg.pressVY = bg.mapToItem(col, m.x, m.y).y;
+            }
+            onPositionChanged: function (m) {
+                if (!(m.buttons & Qt.LeftButton)) return;
+                var vy = bg.mapToItem(col, m.x, m.y).y;
+                if (!bg.moved) {
+                    if (Math.abs(vy - bg.pressVY) < Qt.styleHints.startDragDistance) return;
+                    bg.moved = true;
+                    col.dragBegin(card, bg.pressVY, bg.pressVY - (card.y - col.contentY));
+                }
+                col.pointerVY = vy;
+                col.dragStep();
+            }
+            onReleased: function (m) { if (m.button === Qt.LeftButton && bg.moved) col.dragEnd(); }
+            onCanceled: if (bg.moved) col.dragEnd()
+            onClicked: function (m) {
+                if (bg.moved) return;
+                if (m.button === Qt.RightButton) col.openMenuFor(card.slug);
+                else col.activate(card.slug);
+            }
+        }
+
+        Loader {
+            id: faceLd
+            anchors.fill: parent
+            sourceComponent: card.slug === "clock" ? clockFace
+                           : card.slug === "vitals" ? vitalsFace
+                           : card.slug === "sticky" ? stickyFace
+                           : card.slug === "calendar" ? calendarFace
+                           : card.slug === "weather" ? weatherFace
+                           : card.slug === "nowplaying" ? playingFace : null
+        }
+    }
+
+    // ══ the faces ═══════════════════════════════════════════════════════════════════════════════════
+
+    // ---- CLOCK (mockup 348 x 235) ----
+    Component {
+        id: clockFace
+        Item {
+            readonly property int minH: 235
+            implicitHeight: clockCol.implicitHeight + 2 * Theme.s6
+            Column {
+                id: clockCol
+                anchors { left: parent.left; leftMargin: Theme.s6; verticalCenter: parent.verticalCenter }
+                spacing: Theme.s4
+                Label { text: qsTr("Clock") }
+                T { text: col.h("clockTime", ""); font.pixelSize: 56; font.weight: Font.Light; lineHeight: 64 }
+                T { text: col.h("clockDate", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted; font.letterSpacing: 1.5 }
+                T { visible: text !== ""; text: col.h("clockPlace", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                // the next reminder or alarm, only when there is one
+                T { visible: text !== ""; text: col.h("clockNext", ""); font.pixelSize: Theme.tCaption; color: Theme.lookHot }
+            }
+        }
+    }
+
+    // ---- VITALS (mockup 348 x 756): two rings, the MACHINE meters (Start's, moved here), the CPU trace ----
+    Component {
+        id: vitalsFace
+        Item {
+            readonly property int minH: 756
+            implicitHeight: vCol.implicitHeight + 2 * Theme.s6
+            Column {
+                id: vCol
+                x: Theme.s6; y: Theme.s6
+                width: parent.width - 2 * Theme.s6
+                spacing: Theme.s6
+                Label { text: qsTr("Vitals") }
+                Row {
+                    id: rings
+                    spacing: Theme.s4
+                    width: parent.width
+                    Repeater {
+                        model: col.h("vitRings", [])
+                        delegate: Item {
+                            required property var modelData
+                            width: (rings.width - Theme.s4) / 2
+                            height: 168
+                            Ring {
+                                x: Math.round((parent.width - 120) / 2)
+                                p: modelData.p
+                                T { anchors.centerIn: parent; text: Math.round(modelData.p * 100) + "%"; font.pixelSize: Theme.tTitle
+                                    font.family: Theme.fUiTitle; font.weight: Font.Medium; lineHeight: 26 }
+                            }
+                            T { anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 124 }
+                                text: modelData.n; color: Theme.textMuted; font.pixelSize: Theme.tLabel; font.letterSpacing: 1.5 }
+                            T { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
+                                text: modelData.t; mono: true; font.pixelSize: Theme.tHead }
+                        }
+                    }
+                }
+                Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Label { text: qsTr("Machine") }
+                Column {
+                    width: parent.width
+                    spacing: Theme.s4
+                    Repeater {
+                        model: col.h("vitMeters", [])
+                        delegate: Meter {
+                            required property var modelData
+                            label: modelData.label; val: modelData.val; v: modelData.v
+                        }
+                    }
+                }
+                Label { text: col.h("vitTraceLabel", "") }
+                Canvas {
+                    id: trace
+                    width: parent.width; height: 120
+                    property var samples: col.h("vitTrace", [])
+                    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                    canvasSize: Qt.size(width * dpr, height * dpr)
+                    renderTarget: Canvas.Image
+                    onSamplesChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
+                    onPaint: {
+                        var c = getContext("2d"); c.reset();
+                        c.strokeStyle = Qt.rgba(1, 1, 1, 0.07); c.lineWidth = 1;
+                        for (var g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, g * 30 + 0.5); c.lineTo(width, g * 30 + 0.5); c.stroke(); }
+                        var s = trace.samples || [];
+                        if (s.length < 2) return;
+                        c.strokeStyle = Theme.lookLayer[4]; c.lineWidth = 2; c.lineJoin = "round"; c.beginPath();
+                        for (var i = 0; i < s.length; i++) {
+                            var v = Math.max(0, Math.min(1, Number(s[i])));
+                            var x = i / (s.length - 1) * width, y = height - v * height;
+                            if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+                        }
+                        c.stroke();
+                    }
+                    Component.onCompleted: requestPaint()
+                }
+            }
+        }
+    }
+
+    // ---- STICKY (mockup 348 x 308): ruled lines; each row a note, the next free line is where you write ----
+    Component {
+        id: stickyFace
+        Item {
+            id: sf
+            readonly property int minH: 308
+            readonly property int pitch: Theme.s9 + Theme.s4          // a ruled row and the gap under it
+            readonly property var items: col.h("noteItems", [])
+            readonly property int rows: Math.max(6, sf.items.length + 1)
+            readonly property int firstY: Theme.s6 + Theme.lhLabel + Theme.s4
+            property alias field: addField
+            implicitHeight: sf.firstY + sf.rows * sf.pitch + Theme.s9 - Theme.s4
+            Component.onCompleted: col.noteField = addField
+            Component.onDestruction: if (col.noteField === addField) col.noteField = null
+
+            Label { x: Theme.s6; y: Theme.s6; text: qsTr("Sticky") }
+            // right of the label: "Clear 2 done" when there is something to clear, else when it last saved
+            Link {
+                visible: col.h("noteDoneCount", 0) > 0
+                anchors { right: parent.right; rightMargin: Theme.s6 }
+                y: Theme.s6; lineHeight: Theme.lhLabel
+                text: qsTr("Clear %1 done").arg(col.h("noteDoneCount", 0))
+                onTapped: col.call("noteClearDone")
+            }
+            T {
+                visible: col.h("noteDoneCount", 0) === 0 && text !== ""
+                anchors { right: parent.right; rightMargin: Theme.s6 }
+                y: Theme.s6; lineHeight: Theme.lhLabel
+                text: col.h("noteSavedAt", "") !== "" ? qsTr("Saved %1").arg(col.h("noteSavedAt", "")) : ""
+                color: Theme.textDim; font.pixelSize: Theme.tCaption
+            }
+
+            // the ruling
+            Repeater {
+                model: sf.rows
+                delegate: Rectangle {
+                    required property int index
+                    x: Theme.s6; y: sf.firstY + index * sf.pitch + Theme.s9 - 1
+                    width: sf.width - 2 * Theme.s6; height: 1
+                    color: Theme.soften(Theme.text, 0.10)
+                }
+            }
+            // the notes, one per line, sitting on it
+            Repeater {
+                id: noteRep
+                model: sf.items
+                delegate: Item {
+                    id: nr
+                    required property var modelData
+                    required property int index
+                    readonly property bool hot: nrHov.hovered
+                    x: Theme.s6; y: sf.firstY + index * sf.pitch
+                    width: sf.width - 2 * Theme.s6; height: Theme.s9
+                    HoverHandler { id: nrHov }
+                    // the box (a thing to do); a plain note gets a quiet dot
+                    SmoothRect {
+                        id: box
+                        visible: nr.modelData.task === true
+                        x: 0; y: Theme.s9 - 4 - 16
+                        width: 16; height: 16; radius: Theme.s2; antialiasing: true
+                        color: nr.modelData.done ? Theme.soften(Theme.accent, 0.55) : (boxArea.containsMouse ? Theme.soften(Theme.text, 0.10) : "transparent")
+                        border.width: 1
+                        border.color: nr.modelData.done ? Theme.lookSeam : Theme.soften(Theme.text, boxArea.containsMouse ? 0.60 : 0.35)
+                        NyxIcon { visible: nr.modelData.done === true; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.text }
+                        MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
+                            onClicked: col.call("noteToggle", nr.modelData.idx) }
+                    }
+                    Rectangle { visible: nr.modelData.task !== true; x: 6; y: Theme.s9 - 4 - 10; width: 4; height: 4; radius: 2; color: Theme.textDim }
+                    T {
+                        x: 16 + Theme.s4
+                        y: Theme.s9 - 4 - height
+                        width: nr.width - x - (nr.hot ? acts.width + Theme.s2 : tail.width + (tail.width > 0 ? Theme.s2 : 0))
+                        text: nr.modelData.text
+                        color: nr.modelData.done ? Theme.textDim : Theme.text
+                        font.strikeout: nr.modelData.done === true
+                        elide: Text.ElideRight
+                    }
+                    // the due day and the pin, at the right end
+                    Row {
+                        id: tail
+                        visible: !nr.hot
+                        anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 4 }
+                        spacing: Theme.s2
+                        T { visible: nr.modelData.due !== "" && !nr.modelData.done; text: nr.modelData.due; mono: true
+                            font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
+                            color: nr.modelData.dueHot ? Theme.lookHot : Theme.textMuted }
+                        NyxIcon { visible: nr.modelData.pin === true; name: "star"; size: 16; color: Theme.lookHot }
+                    }
+                    // pointing at a row shows what you can do to it: set the day, pin, remove
+                    Row {
+                        id: acts
+                        visible: nr.hot
+                        anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 0 }
+                        spacing: 0
+                        IconKey { visible: !nr.modelData.done; name: "cal"; on: nr.modelData.due !== ""; onTapped: col.call("noteDue", nr.modelData.idx) }
+                        IconKey { name: "star"; on: nr.modelData.pin === true; onTapped: col.call("notePin", nr.modelData.idx) }
+                        IconKey { name: "x"; onTapped: col.call("noteRemove", nr.modelData.idx) }
+                    }
+                }
+            }
+            // the next free line: click and write; Enter hands the text to the host
+            TextInput {
+                id: addField
+                x: Theme.s6
+                y: sf.firstY + sf.items.length * sf.pitch + Theme.s9 - 4 - height
+                width: sf.width - 2 * Theme.s6
+                height: Math.round(Theme.tBody * 1.4)
+                verticalAlignment: TextInput.AlignVCenter
+                color: Theme.text
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tBody
+                renderType: Theme.textCrisp
+                selectByMouse: true
+                activeFocusOnPress: true
+                clip: addField.text.length > 0     // the dropped placeholder must not be cut off
+                selectionColor: Theme.soften(Theme.accent, 0.45)
+                onAccepted: { var t = addField.text.trim(); if (t !== "") col.call("noteAdd", t); addField.text = ""; }
+                Keys.onEscapePressed: { addField.text = ""; addField.focus = false; }
+                HoverHandler { cursorShape: Qt.IBeamCursor }
+                T {
+                    // On an EMPTY note the approved render sets "Click to write a note" 12 px lower,
+                    // across the first rule (FxWidgetColumn.qml:86, y 62). Reproduced as approved;
+                    // once there is a note, or the caret is in the line, the words sit on the line.
+                    readonly property int drop: (!addField.activeFocus && sf.items.length === 0) ? 12 : 0
+                    x: 0; y: drop; width: parent.width; height: parent.height
+                    visible: addField.text.length === 0
+                    text: addField.activeFocus ? qsTr("Type, then Enter.  @fri sets a day,  ! pins")
+                                               : (sf.items.length === 0 ? qsTr("Click to write a note") : qsTr("Add a note"))
+                    color: Theme.textDim
+                    font.pixelSize: addField.activeFocus ? Theme.tCaption : Theme.tBody
+                    elide: Text.ElideRight
+                }
+            }
+        }
+    }
+
+    // ---- CALENDAR (mockup 348 x 399): the month, today marked, the day marks under the numbers ----
+    Component {
+        id: calendarFace
+        Item {
+            id: cf
+            readonly property int minH: 399
+            readonly property int year: col.h("calYear", 2026)
+            readonly property int month: col.h("calMonth", 0)
+            readonly property int offset: new Date(cf.year, cf.month, 1).getDay()   // Sunday-first, as approved
+            readonly property int days: new Date(cf.year, cf.month + 1, 0).getDate()
+            readonly property int cells: Math.ceil((cf.offset + cf.days) / 7) * 7
+            readonly property var marks: col.h("calMarks", ({}))
+            function dayItem(d) { return dayRep.itemAt(d - 1 + cf.offset); }
+            implicitHeight: calCol.implicitHeight + 2 * Theme.s6
+            Column {
+                id: calCol
+                x: Theme.s6; y: Theme.s6
+                width: parent.width - 2 * Theme.s6
+                spacing: Theme.s4
+                Label { text: qsTr("Calendar") }
+                T { text: col.h("calTitle", ""); font.pixelSize: Theme.tTitle }
+                Grid {
+                    id: grid
+                    columns: 7
+                    readonly property int cw: Math.floor(calCol.width / 7)
+                    width: 7 * cw
+                    Repeater {
+                        model: [qsTr("S"), qsTr("M"), qsTr("T"), qsTr("W"), qsTr("T"), qsTr("F"), qsTr("S")]
+                        delegate: Item {
+                            required property var modelData
+                            width: grid.cw; height: Theme.s9
+                            T { anchors.centerIn: parent; text: modelData; color: Theme.textDim; font.pixelSize: Theme.tCaption }
+                        }
+                    }
+                    Repeater {
+                        id: dayRep
+                        model: cf.cells
+                        delegate: Item {
+                            id: cell
+                            required property int index
+                            readonly property int d: index - cf.offset + 1
+                            readonly property bool inMonth: d >= 1 && d <= cf.days
+                            readonly property bool today: inMonth && d === col.h("calToday", -1)
+                            readonly property bool sel: inMonth && !today && d === col.h("calSelDay", -1)
+                            readonly property var mk: inMonth ? (cf.marks[String(d)] || null) : null
+                            width: grid.cw; height: Theme.gramRowBase
+                            SmoothRect {
+                                visible: cell.today || cell.sel || (cell.inMonth && dayArea.containsMouse)
+                                anchors.centerIn: parent; width: 36; height: 36; radius: Theme.r2; antialiasing: true
+                                color: cell.today ? Theme.soften(Theme.accent, 0.55)
+                                     : Theme.soften(Theme.text, dayArea.pressed ? 0.14 : (cell.sel ? 0.08 : 0.06))
+                                border.width: cell.today || cell.sel ? 1 : 0
+                                border.color: cell.today ? Theme.lookSeam : Theme.soften(Theme.accent, Theme.aStrong)
+                            }
+                            T { anchors.centerIn: parent; visible: cell.inMonth; text: cell.d; mono: true
+                                font.pixelSize: Theme.tBody; font.weight: cell.today ? Font.DemiBold : Font.Normal }
+                            // the day marks: reminder, holiday or season, clock change, observance, a note due
+                            Row {
+                                visible: cell.mk !== null
+                                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.s2 }
+                                spacing: Theme.s1
+                                Rectangle { visible: !!cell.mk && cell.mk.rem > 0; width: 4; height: 4; radius: 2; color: Theme.text }
+                                Rectangle { visible: !!cell.mk && cell.mk.hol === true; width: 4; height: 4; radius: 2; color: Theme.teal }
+                                Rectangle { visible: !!cell.mk && cell.mk.dst === true; width: 4; height: 4; radius: 2; color: Theme.goldGlow }
+                                Rectangle { visible: !!cell.mk && cell.mk.obs === true; width: 4; height: 4; radius: 2; color: Theme.textDim }
+                                Rectangle { visible: !!cell.mk && cell.mk.note > 0; width: 4; height: 4; color: Theme.gold }
+                            }
+                            MouseArea {
+                                id: dayArea
+                                anchors.fill: parent
+                                enabled: cell.inMonth
+                                hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: col.call("calDayTapped", cf.year, cf.month, cell.d)
+                            }
+                        }
+                    }
+                }
+                // what the day you picked (or today) is: a holiday, reminders, notes due
+                T { visible: text !== ""; width: parent.width; text: col.h("calFocusLine", ""); color: Theme.textMuted
+                    font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+            }
+        }
+    }
+
+    // ---- WEATHER (mockup 348 x 302) ----
+    Component {
+        id: weatherFace
+        Item {
+            id: wf
+            readonly property int minH: 302
+            readonly property var alert: col.h("wxAlert", null)
+            implicitHeight: (col.h("wxHas", false) ? wxCol.implicitHeight : wxWait.y + wxWait.implicitHeight) + 2 * Theme.s6
+            Glyph {
+                visible: col.h("wxHas", false)
+                x: col.wWidget - Theme.s6 - 48; y: 56
+                name: col.h("wxIcon", "weather-overcast-symbolic"); size: 48; color: Theme.textMuted
+            }
+            Label { visible: !col.h("wxHas", false); x: Theme.s6; y: Theme.s6; text: qsTr("Weather") }
+            T { id: wxWait; visible: !col.h("wxHas", false); x: Theme.s6; y: Theme.s6 + Theme.lhLabel + Theme.s4
+                text: col.h("wxNote", qsTr("Waiting for weather.")); color: Theme.textDim }
+            Column {
+                id: wxCol
+                visible: col.h("wxHas", false)
+                x: Theme.s6; y: Theme.s6
+                width: parent.width - 2 * Theme.s6
+                spacing: Theme.s4
+                Label { text: qsTr("Weather") }
+                T { text: col.h("wxPlace", ""); font.pixelSize: Theme.tHead }
+                T { text: col.h("wxTemp", ""); font.pixelSize: 64; font.weight: Font.Light; mono: true; lineHeight: 72 }
+                T { text: col.h("wxCond", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted }
+                T { text: col.h("wxFeels", ""); color: Theme.textMuted }
+                Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                T { text: col.h("wxSun", ""); color: Theme.textMuted; font.pixelSize: Theme.tLabel }
+                // an official alert, only while one is in force; a tap opens Weather for the whole text
+                Item {
+                    visible: wf.alert !== null
+                    width: parent.width; height: Theme.s10
+                    SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                        color: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, alArea.containsMouse ? 0.20 : 0.12)
+                        border.width: 1; border.color: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, Theme.aBorder) }
+                    Glyph { x: Theme.s4; y: (parent.height - 16) / 2; name: "weather-severe-alert-symbolic"; size: 16
+                        color: wf.alert ? wf.alert.tone : Theme.textMuted }
+                    T { x: Theme.s4 + 16 + Theme.s4; y: (parent.height - height) / 2
+                        width: parent.width - x - alUntil.width - 2 * Theme.s4
+                        text: wf.alert ? wf.alert.event : ""; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    T { id: alUntil; anchors { right: parent.right; rightMargin: Theme.s4 } y: (parent.height - height) / 2
+                        text: wf.alert ? wf.alert.until : ""; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textMuted }
+                    MouseArea { id: alArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
+                        cursorShape: Qt.PointingHandCursor; onClicked: col.call("openApp", "weather") }
+                }
+            }
+        }
+    }
+
+    // ---- NOW PLAYING (not in the approved scenes; built in their language: label, title, groove, keys) ----
+    Component {
+        id: playingFace
+        Item {
+            readonly property int minH: 0
+            implicitHeight: mpCol.implicitHeight + 2 * Theme.s6
+            Column {
+                id: mpCol
+                x: Theme.s6; y: Theme.s6
+                width: parent.width - 2 * Theme.s6
+                spacing: Theme.s4
+                Label { text: col.h("mpSource", "") !== "" ? col.h("mpSource", "") : qsTr("Now playing") }
+                T { width: parent.width; text: col.h("mpTitle", ""); font.pixelSize: Theme.tHead; elide: Text.ElideRight }
+                T { visible: text !== ""; width: parent.width; text: col.h("mpSub", ""); color: Theme.textMuted; elide: Text.ElideRight }
+                Item {
+                    visible: col.h("mpFrac", -1) >= 0
+                    width: parent.width; height: Theme.s6
+                    Groove { id: mpBar; anchors.verticalCenter: parent.verticalCenter; width: parent.width; value: col.h("mpFrac", 0) }
+                    MouseArea { anchors.fill: parent; enabled: col.h("mpCanSeek", false); acceptedButtons: Qt.LeftButton
+                        cursorShape: Qt.PointingHandCursor; onClicked: function (m) { col.call("mpSeek", Math.max(0, Math.min(1, m.x / width))); } }
+                }
+                Item {
+                    width: parent.width; height: Theme.gramRowCompact
+                    T { anchors.verticalCenter: parent.verticalCenter; text: col.h("mpTimes", ""); mono: true; font.pixelSize: Theme.tLabel; color: Theme.textMuted }
+                    Row {
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        spacing: Theme.s2
+                        IconKey { visible: col.h("mpCanPrev", false); theme: true; name: "prev"; width: Theme.gramRowCompact; height: Theme.gramRowCompact; onTapped: col.call("mpPrev") }
+                        IconKey { visible: col.h("mpCanToggle", false); theme: true; name: col.h("mpPlaying", false) ? "pause" : "play"; glyph: 20
+                            width: Theme.gramRowCompact; height: Theme.gramRowCompact; onTapped: col.call("mpToggle") }
+                        IconKey { visible: col.h("mpCanNext", false); theme: true; name: "next"; width: Theme.gramRowCompact; height: Theme.gramRowCompact; onTapped: col.call("mpNext") }
+                    }
+                }
+            }
+        }
+    }
+}

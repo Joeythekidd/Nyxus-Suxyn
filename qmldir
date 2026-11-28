@@ -212,6 +212,7 @@ GlassMaterial 1.0 GlassMaterial.qml
 StateEdge     1.0 StateEdge.qml
 ScrollRail    1.0 ScrollRail.qml
 Widgets       1.0 Widgets.qml
+WidgetColumn  1.0 WidgetColumn.qml
 PaneFine      1.0 PaneFine.qml
 CutRectFine   1.0 CutRectFine.qml
 GlassEdgeFine 1.0 GlassEdgeFine.qml
