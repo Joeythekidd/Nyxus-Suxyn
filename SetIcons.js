@@ -307,6 +307,12 @@ function artUrl(name, p) {
 // house glyph for the same subject stands in, so they are the same family and follow the look
 var ART_FALLBACK = { "computer": "display", "dialog-question": "help", "dialog-warning": "warn", "edit-find": "search" };
 function discUrl(name, p) {
+    // SIZE. Measured on a 64 px disc (2026-11-28, after the both-looks verifier saw two glyph sizes
+    // in one section): the hand-drawn glyphs span about 30-44 px (laptop 42 x 33, home 44 x 42,
+    // bluetooth 30 x 48) and the house glyphs, at the first scale of 1.42, only about 28 x 28. At
+    // 1.72 they span about 34 x 34 and still clear the ring (a 36 x 36 chip's corner is 25.5 from
+    // the centre, the ring's inner edge 27.9). The stroke is divided by the same factor, so the
+    // line on screen is unchanged (2.96 x 1.42 = 2.44 x 1.72; fine glyphs 2.3 x 1.42 = 1.9 x 1.72).
     // WEIGHT. The hand-drawn discs carry a 2.1 px line on a 32 px disc (3.68 units x 1.14 on the 64
     // box). The house glyphs are generated at that same weight (2.96 units x 1.42), so a page that
     // mixes drawn and generated discs is one weight. At that weight a glyph with a SMALL CLOSED
@@ -317,7 +323,7 @@ function discUrl(name, p) {
     var k = String(name || "gear"), ck = "gen|" + k + "|" + p.key;
     if (_cache[ck]) return _cache[ck];
     var svg = _shell(p)
-        + '<g transform="translate(32 32) scale(1.42) translate(-12 -12)" fill="none" stroke="' + p.ink + '" stroke-width="' + (DISC_FINE.indexOf(k) >= 0 ? 2.3 : 2.96) + '" stroke-linecap="round" stroke-linejoin="round">'
+        + '<g transform="translate(32 32) scale(1.72) translate(-12 -12)" fill="none" stroke="' + p.ink + '" stroke-width="' + (DISC_FINE.indexOf(k) >= 0 ? 1.9 : 2.44) + '" stroke-linecap="round" stroke-linejoin="round">'
         + glyphSvg(k, p.ink) + '</g></svg>';
     _cache[ck] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
     return _cache[ck];

@@ -24,6 +24,8 @@ SetPage {
         + ":" + Quickshell.env("PATH")
 
     title: qsTr("Wi-Fi")
+    // Wi-Fi is joined to a network right now (it may or may not be the one carrying the traffic)
+    readonly property bool wifiJoined: Sys.wifiOn && String(Sys.wifiName || "") !== ""
     // This page IS the Network & internet page of the approved render (Wi-Fi, other networks,
     // wired, VPN, airplane mode on one page): Settings.qml heads it with the section's name
     // (`sectionPages`), with no third crumb.
@@ -1760,8 +1762,11 @@ SetPage {
             unavailableReason: page.wifiIf === "" ? qsTr("No Wi-Fi adapter") : qsTr("Wi-Fi is off")
             SetButton {
                 text: page.hotspotOn ? qsTr("Stop hotspot") : qsTr("Start hotspot")
-                danger: !page.hotspotOn && page.det.type === "wifi"
-                primary: !page.hotspotOn && page.det.type !== "wifi"
+                // Starting the hotspot takes the Wi-Fi radio, so it drops whatever Wi-Fi network is
+                // joined, whether or not the internet goes through it: red label and a second click
+                // whenever Wi-Fi is joined to a network (it warned only when Wi-Fi carried the traffic).
+                danger: !page.hotspotOn && page.wifiJoined
+                primary: !page.hotspotOn && !page.wifiJoined
                 confirmText: qsTr("Click again · your Wi-Fi disconnects")
                 tone: page.tone
                 busy: hsStart.running || hsStop.running
