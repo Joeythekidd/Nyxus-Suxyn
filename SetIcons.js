@@ -36,9 +36,14 @@ var HOUSE = ["preferences-system", "preferences-desktop-theme", "preferences-des
              "applications-development", "tools-report-bug", "computer", "edit-find"];
 
 // house glyph -> the drawn disc for that subject (a redrawn st-icon or a NYXUS-Dark disc)
+// NOT in this table: "net". The traffic-arrows disc (nyxus-netusage) is the Network SECTION's mark:
+// it is drawn larger and two-tone, and belongs to the index entry and the section's own rows that
+// name it (`disc:`). An ordinary row about addresses or settings that resolves to the "net" glyph
+// gets the generated glyph at the same size and weight as its neighbours (the both-looks verifier
+// failed the Network page twice on the section mark standing on ordinary rows).
 var GLYPH_DISC = {
     "home": "go-home", "bt": "preferences-system-bluetooth", "wifi": "network-wireless",
-    "net": "nyxus-netusage", "apps": "applications-all", "access": "accessibility",
+    "apps": "applications-all", "access": "accessibility",
     "moon": "weather-clear-night", "refresh": "view-refresh", "zoom": "st-scale",
     "gear": "preferences-system", "brush": "preferences-desktop-theme", "display": "preferences-desktop-display",
     "shield": "security-high", "shieldok": "security-high", "user": "user-info", "help": "help-about",
