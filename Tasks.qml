@@ -809,15 +809,19 @@ Singleton {
             else
                 out.push({ label: qsTr("Close all %1 windows…").arg(n), danger: true,
                            action: function () {
+                               // Redesign build phase: the question was a greyed row, and a menu no
+                               // longer draws rows that cannot act (grammar 9c). It is the menu's
+                               // header now, so the two answers still sit under what they answer.
                                Menu.openAt(c.x, c.y, [
-                                   { label: qsTr("Close all %1 windows?").arg(n), enabled: false },
                                    { label: qsTr("Yes, close them all"), danger: true,
                                      action: function () { tasks.closeAllWindows(entry); } },
                                    { label: qsTr("Cancel"), action: function () {} }
-                               ], c.screen, entry.name);
+                               ], c.screen, qsTr("Close all %1 %2 windows?").arg(n).arg(entry.name));
                            } });
-            out.push({ label: n > 1 ? qsTr("Move all to desktop  ›") : qsTr("Move to desktop  ›"),
-                       action: function () {
+            // Redesign build phase: a real submenu (the menu has them now). It was a row with
+            // "›" typed into its label that replaced the menu with a second one.
+            out.push({ label: n > 1 ? qsTr("Move all to desktop") : qsTr("Move to desktop"),
+                       items: (function () {
                            var ids = tasks.desktopIds();
                            var rows = [];
                            for (var d = 0; d < ids.length; d++)
@@ -828,8 +832,8 @@ Singleton {
                                                        tasks.moveWindowToDesktop(ws[a], id);
                                                } });
                                })(ids[d]);
-                           Menu.openAt(c.x, c.y, rows, c.screen, qsTr("Move to desktop"));
-                       } });
+                           return rows;
+                       })() });
         }
 
         out.push({ separator: true });

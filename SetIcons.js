@@ -218,6 +218,27 @@ function glyphSvg(name) {
     }
     return out;
 }
+// A ring-less small glyph (the <= 20 px tier, grammar 9d) drawn from the 88-glyph set as an SVG,
+// at the SAME stroke weight and with the same soft rasterising as the hand-drawn small glyphs
+// (st-icons/*-sm.svg: 64 box, stroke 3.92 under a 1.43 scale = 1.4 px at 16 px). A menu that
+// used the drawn glyph on one row and the pixel-snapped painter (NyxIcon) on the next showed two
+// weights side by side; with this, every row is one rendering. `color` is "#rrggbb".
+var _smCache = {};
+// drawings with many strokes close together read heavier at 16 px than the open ones; they are
+// drawn a little finer so a row of them looks like one weight (optical compensation)
+var SM_DENSE = ["chip", "card", "layers", "grid", "apps", "widget", "cal", "list", "trash", "log", "kb", "calc", "printer"];
+function glyphSmUrl(name, color) {
+    // the ink of the hand-drawn small glyphs is #edf1ff in both looks (grammar 9b); only a danger
+    // row passes its own colour
+    var k = String(name || "gear"), c = String(color || "#edf1ff"), key = k + "|" + c;
+    if (_smCache[key]) return _smCache[key];
+    var w = SM_DENSE.indexOf(k) >= 0 ? 1.82 : 2.19;
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">'
+        + '<g transform="translate(32 32) scale(2.56) translate(-12 -12)" fill="none" stroke="' + c
+        + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round">' + glyphSvg(k) + '</g></svg>';
+    _smCache[key] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    return _smCache[key];
+}
 var _cache = {};
 function discUrl(name) {
     var k = String(name || "gear");
