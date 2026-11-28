@@ -357,7 +357,7 @@ SetPage {
               + qsTr("Every change is applied right away, and your shortcuts come back after Hyprland reloads.")
 
         SetRow {
-            glyph: ""
+            icon: "kb"
             title: !page.probed ? qsTr("Checking Hyprland…")
                    : page.info.version ? qsTr("Hyprland %1").arg(page.info.version)
                    : qsTr("Hyprland is not responding")
@@ -368,7 +368,7 @@ SetPage {
         }
         SetRow {
             visible: page.probed && page.info.userFile !== undefined
-            glyph: page.info.linked ? "" : ""
+            icon: page.info.linked ? "check" : "warn"
             title: page.info.linked ? qsTr("Loaded at sign-in") : qsTr("Not included in your Hyprland settings yet")
             sub: page.info.linked
                  ? qsTr("%1 is included in your Hyprland settings").arg(page.info.userFile)
@@ -377,7 +377,7 @@ SetPage {
             SetButton {
                 visible: !page.info.linked
                 text: qsTr("Copy line")
-                glyph: ""
+                icon: "clip"
                 tone: page.tone
                 onClicked: {
                     copyProc.command = ["wl-copy", "--", String(page.info.includeLine || "")];
@@ -387,7 +387,7 @@ SetPage {
         }
         SetRow {
             visible: page.loadError !== ""
-            glyph: ""
+            icon: "warn"
             title: qsTr("Could not read the shortcuts")
             sub: page.loadError
         }
@@ -401,7 +401,7 @@ SetPage {
 
         SetRow {
             visible: page.userBinds.length === 0 && !page.editing
-            glyph: ""
+            icon: "plus"
             title: qsTr("None yet")
             sub: qsTr("Add one by picking the keys and what they do")
         }
@@ -412,7 +412,7 @@ SetPage {
                 id: uRow
                 required property var modelData
                 readonly property var u: modelData
-                glyph: ""
+                icon: "kb"
                 title: u.label !== "" ? u.label : u.actionText
                 sub: {
                     var bits = [u.actionText];
@@ -426,7 +426,6 @@ SetPage {
                     spacing: Theme.s4
                     SetButton {
                         text: qsTr("Edit")
-                        glyph: ""
                         tone: page.tone
                         enabled: !saveProc.running
                         onClicked: page.startEdit(uRow.u)
@@ -443,7 +442,7 @@ SetPage {
 
         SetRow {
             visible: !page.editing
-            glyph: ""
+            icon: "plus"
             title: qsTr("Add a shortcut")
             sub: qsTr("Run an app or command, switch workspace, or act on a window")
             SetButton {
@@ -662,7 +661,7 @@ SetPage {
         heading: qsTr("Find a key")
         tone: page.tone
         SetRow {
-            glyph: ""
+            icon: "search"
             title: qsTr("Search")
             sub: page.query === "" ? qsTr("By key, by what it does, or by group")
                                    : qsTr("%1 of %2 shown").arg(page.shown.length).arg(page.binds.length)
@@ -685,7 +684,7 @@ SetPage {
             model: page.conflicts
             delegate: SetRow {
                 required property var modelData
-                glyph: ""
+                icon: "warn"
                 title: modelData.chord
                 sub: modelData.rows.join(" · ")
                 valueText: qsTr("conflict")
