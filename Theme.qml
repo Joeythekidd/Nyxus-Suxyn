@@ -2822,6 +2822,40 @@ Singleton {
     readonly property real aGlyphFaint:  0.35  // the unreached part of a level glyph (Wi-Fi, volume) and
                                                // the drawing under an "off" slash
 
+    // ── INSTRUMENT ROLES (Lane 5 request, 2026-11-28: lanes/lane5/TOKEN_REQUESTS_FACEKIT.md). ──────────
+    // The per-look literals FaceKit.qml carried, as named tokens with EXACTLY the same two values, so the
+    // instrument faces render pixel-identical when FaceKit reads these (the lead's rule: a value already
+    // right in both looks keeps both values). Read by FaceKit and the instrument parts only; nothing the
+    // bar or the lock screen loads reads them.
+    // NAME TRAP: Theme.instWarn is the ORANGE warn rung (FaceKit's `warn`); FaceKit.instWarn is the
+    // instrument's warn as shown (gold on Magma). Theme.instHot is the hot shown with the gold warn.
+    // Lane 5's first request file used other names for three of these: warnRung = instWarn,
+    // hotRung = instHotRung, textFaint = instFaint.
+    readonly property color instShelf:     lookMagma ? "#0d0403" : "#03080a"   // the ground under the cards
+    readonly property color instSeam:      lookMagma ? "#6a2a1f" : "#4f7fa6"   // seam / rim
+    readonly property color instWarn:      lookMagma ? "#ff872e" : "#f47d2b"   // the orange warn rung
+    readonly property color instHotRung:   lookMagma ? "#f5d76e" : "#d84e22"   // the hot rung
+    readonly property color instGold:      lookMagma ? "#e8a021" : "#b07a2a"   // the gold rung
+    readonly property color instPipHot:    "#d84e22"                           // a lit pip (one value, both looks)
+    readonly property color instHot:       lookMagma ? "#ff5a36" : instHotRung // hot, beside the gold warn
+    readonly property color instEdgeTop:   lookMagma ? Qt.rgba(1.000, 0.769, 0.627, 0.30) : Qt.rgba(0.839, 0.957, 1.000, 0.46) // bright top edge
+    readonly property color instEdgeSide:  lookMagma ? Qt.rgba(0.745, 0.314, 0.173, 0.36) : Qt.rgba(0.431, 0.667, 0.843, 0.32) // side edge
+    readonly property color instEdgeBot:   lookMagma ? Qt.rgba(1.000, 0.502, 0.204, 0.46) : Qt.rgba(0.157, 0.314, 0.471, 0.40) // foot edge
+    readonly property color instLip:       lookMagma ? Qt.rgba(1.000, 0.471, 0.188, 0.14) : "transparent"                    // one-hair lip (Magma: heat rises)
+    readonly property color instHi:        lookMagma ? Qt.rgba(1.000, 0.863, 0.784, 0.05) : Qt.rgba(0.933, 0.988, 1.000, 0.09) // highlight
+    readonly property color instSheen:     lookMagma ? Qt.rgba(1.000, 0.627, 0.431, 0.03) : soften(Qt.color(lookLayer[5]), 0.055) // sheen
+    readonly property color instLine:      lookMagma ? Qt.rgba(0.690, 0.298, 0.165, 0.40) : soften(Qt.color(lookLayer[4]), 0.40)  // instrument rule
+    readonly property color instLineSoft:  lookMagma ? Qt.rgba(0.690, 0.298, 0.165, 0.24) : soften(Qt.color(lookLayer[4]), 0.24)  // separators
+    readonly property color instPipOff:    lookMagma ? Qt.rgba(0.588, 0.227, 0.133, 0.42) : soften(Qt.color(lookLayer[4]), 0.32)  // an unlit pip
+    readonly property color instLit:       lookMagma ? "#ffb27a" : Qt.color(lookLayer[6])                                        // the peak of a lit part
+    readonly property color instGlow:      lookMagma ? Qt.rgba(1.0, 0.471, 0.157, 0.36) : soften(Qt.color(lookLayer[0]), 0.34)    // glow off a lit part
+    readonly property color instScroll:    lookMagma ? Qt.rgba(1.0, 0.529, 0.180, 0.26) : Qt.rgba(0.718, 0.902, 0.949, 0.26)     // scrollbar thumb
+    readonly property color instScrollHot: lookMagma ? Qt.rgba(1.0, 0.529, 0.180, 0.50) : Qt.rgba(0.718, 0.902, 0.949, 0.48)     // scrollbar thumb, hot
+    readonly property color instFocus:     lookMagma ? "#ffb27a" : Qt.color(lookLayer[0])                                        // focus ring
+    readonly property color instMuted:     lookMagma ? "#dacdc6" : textMuted   // tinted muted text
+    readonly property color instDim:       lookMagma ? "#b49f95" : textDim     // tinted dim text
+    readonly property color instFaint:     lookMagma ? "#8c776d" : "#7d88aa"   // the faintest label, below dim
+
     // ── THE START CARD'S OWN MEASURES ────────────────────────────────────
     // The approved Start render (.preview-home/shots/StartCanon*.png) was
     // drawn with the grammar's ORIGINAL numbers: a 560 column and the s4
