@@ -1882,18 +1882,11 @@ AppWindow {
             Layout.leftMargin: Theme.s4
             spacing: Theme.s3
 
-            AppInst {
-                Layout.fillWidth: true
-                label: qsTr("Location")
-                status: win.listing || win.searching ? qsTr("Working") : (win.inTrash ? qsTr("Trash") : (win.searchMode ? qsTr("Search") : qsTr("Local")))
-                level: win.listing || win.searching ? 1 : 0
-                live: win.freeText
-                readonly property int nSel: win.selPaths.length
-                readouts: [{ label: qsTr("Folders"), value: String(win.folderCount) },
-                           { label: qsTr("Files"), value: String(win.fileCount) },
-                           { label: qsTr("Selected"), value: String(nSel) },
-                           { label: qsTr("Hidden"), value: String(win.hiddenCount), level: -1 }]
-            }
+            // Redesign build phase, scope change S-2 (INTERACTION_GAPS "Remove the Files app's
+            // Folders / Files / Selected / Hidden stats box"): the box that sat here repeated what the
+            // footer already says (folders, files, selected, free space, hidden) and took the top of
+            // the window. It is gone; the one thing it alone showed, that a folder is still being
+            // read, is in the footer now.
 
             RowLayout {
                 Layout.fillWidth: true
@@ -2506,6 +2499,8 @@ AppWindow {
                             if (win.notice.length) t += "  ·  " + win.notice;
                             return t;
                         }
+                        if (win.listing && win.folderCount + win.fileCount === 0)
+                            return qsTr("Reading this folder…");
                         var s = qsTr("%1 folders, %2 files").arg(win.folderCount).arg(win.fileCount);
                         if (win.selPaths.length && !win.pickMode)
                             s += "  ·  " + qsTr("%1 selected").arg(win.selPaths.length);
