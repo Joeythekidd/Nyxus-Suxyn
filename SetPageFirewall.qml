@@ -386,7 +386,7 @@ SetPage {
         note: qsTr("Everything not listed here is blocked from outside. Changes are saved for good, and you are asked for your password once.")
 
         SetRow {
-            glyph: "\uf3ed"
+            icon: "shield"
             title: qsTr("Firewall type")
             sub: !page.probed ? qsTr("Checking…")
                  : (page.firewalldLive ? qsTr("firewalld is running · the rules below are its own")
@@ -399,7 +399,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf0ac"
+            icon: "globe"
             title: qsTr("Zone")
             sub: page.routeDev !== ""
                  ? qsTr("Rules apply per zone · your internet connection (%1) is in the highlighted one").arg(page.routeDev)
@@ -451,7 +451,7 @@ SetPage {
             delegate: SetRow {
                 id: svcRow
                 required property var modelData
-                glyph: "\uf233"
+                icon: "chip"
                 title: qsTr("Service · %1").arg(String(svcRow.modelData))
                 sub: qsTr("Let in from other devices on this zone")
 
@@ -476,7 +476,7 @@ SetPage {
             delegate: SetRow {
                 id: portRow
                 required property var modelData
-                glyph: "\uf796"
+                icon: "net"
                 title: qsTr("Port · %1").arg(String(portRow.modelData))
                 sub: qsTr("Let in from other devices on this zone")
 
@@ -495,7 +495,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf002"
+            icon: "search"
             title: qsTr("Find a service")
             sub: qsTr("Type part of a name (for example ssh, http, samba), then pick it.")
             available: page.firewalldLive
@@ -511,7 +511,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf067"
+            icon: "plus"
             title: qsTr("Allow a service")
             sub: page.svcPick !== ""
                  ? qsTr("%1 will be let in on zone %2").arg(page.svcPick).arg(page.zone)
@@ -550,7 +550,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf796"
+            icon: "net"
             title: qsTr("Allow a port")
             sub: page.portNum === "" ? qsTr("A number from 1 to 65535, or a range like 8000-8010")
                  : (page.validPort(page.portNum)
