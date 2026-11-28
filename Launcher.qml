@@ -587,11 +587,14 @@ PanelWindow {
         if (h < 21) return "Evening";
         return "Night";
     }
-    // One line, rotated through the hour so it is not always "Welcome back".
-    readonly property string helloLine: {
+    // The greeting NAMES THE TIME OF DAY, the way a person would say it (LAYOUT_GRAMMAR 6b; owner
+    // 2026-11-28: "the time-of-day Caveat greeting ('Late night, cosmic' style), not 'Welcome back'").
+    // Every line is about the hour. The four daytime pools used to end in "Welcome back, %1", which
+    // showed for minutes 40-59 of every hour from 05:00 on and is the one line that says nothing
+    // about the time; it is gone, and no new wording was invented to fill its place: those pools
+    // rotate their two approved lines.
+    function helloAt(h, minute) {
         var n = root.userName;
-        var h = clock.date.getHours();
-        var i = Math.floor(clock.date.getMinutes() / 20) % 3;
         var pool;
         if (h < 5)
             pool = [qsTr("Still up, %1").arg(n),
@@ -599,22 +602,19 @@ PanelWindow {
                     qsTr("Quiet hours, %1").arg(n)];
         else if (h < 12)
             pool = [qsTr("Good morning, %1").arg(n),
-                    qsTr("Morning, %1").arg(n),
-                    qsTr("Welcome back, %1").arg(n)];
+                    qsTr("Morning, %1").arg(n)];
         else if (h < 17)
             pool = [qsTr("Good afternoon, %1").arg(n),
-                    qsTr("Afternoon, %1").arg(n),
-                    qsTr("Welcome back, %1").arg(n)];
+                    qsTr("Afternoon, %1").arg(n)];
         else if (h < 21)
             pool = [qsTr("Good evening, %1").arg(n),
-                    qsTr("Evening, %1").arg(n),
-                    qsTr("Welcome back, %1").arg(n)];
+                    qsTr("Evening, %1").arg(n)];
         else
             pool = [qsTr("Good night, %1").arg(n),
-                    qsTr("Night, %1").arg(n),
-                    qsTr("Welcome back, %1").arg(n)];
-        return pool[i];
+                    qsTr("Night, %1").arg(n)];
+        return pool[Math.floor(minute / 20) % pool.length];
     }
+    readonly property string helloLine: root.helloAt(clock.date.getHours(), clock.date.getMinutes())
 
     // A ring gauge for Daily's vitals rail: full-circle hairline track, the
     // value as an arc of its tone, the number in the middle. Drawn, not a
@@ -2045,6 +2045,13 @@ PanelWindow {
             return names.join(", ");
         }
         function hide(): string { Bus.launcherOpen = false; return root.startState(); }
+        // every greeting the Start can ever show (24 hours x 3 slots), for checks: no input, no state
+        function greetings(): string {
+            var seen = [];
+            for (var h = 0; h < 24; h++)
+                for (var m = 0; m < 60; m += 20) { var g = root.helloAt(h, m); if (seen.indexOf(g) < 0) seen.push(g); }
+            return JSON.stringify({ now: root.helloLine, all: seen });
+        }
     }
     SystemClock {
         id: clock
