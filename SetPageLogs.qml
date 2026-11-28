@@ -288,7 +288,7 @@ SetPage {
         note: qsTr("The last 300 matching lines, newest first. Nothing can be changed here.")
 
         SetRow {
-            glyph: ""
+            icon: "warn"
             title: qsTr("Errors since start-up")
             sub: qsTr("Errors and worse since the computer started")
             valueText: page.errorsSinceBoot < 0 ? "—" : String(page.errorsSinceBoot)
@@ -297,7 +297,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "clock"
             title: qsTr("Time range")
             SetChoice {
                 id: rangeChoice
@@ -316,7 +316,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "filter"
             title: qsTr("Priority")
             SetChoice {
                 id: levelChoice
@@ -336,7 +336,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "chip"
             title: qsTr("Unit")
             sub: qsTr("Only services that have written to the log")
             SetChoice {
@@ -353,7 +353,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "search"
             title: qsTr("Text filter")
             sub: qsTr("Matches the message or the program name")
 
@@ -370,7 +370,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "refresh"
             title: qsTr("Refresh or copy")
             sub: page.copyNote !== "" ? page.copyNote
                  : page.loaded ? page.shown.length + qsTr(" lines shown") : qsTr("Reading…")
@@ -379,14 +379,14 @@ SetPage {
                 spacing: Theme.s3
                 SetButton {
                     text: qsTr("Refresh")
-                    glyph: ""
+                    icon: "refresh"
                     tone: page.tone
                     busy: reader.running
                     onClicked: { page.copyNote = ""; page.reload(); }
                 }
                 SetButton {
                     text: qsTr("Copy")
-                    glyph: ""
+                    icon: "clip"
                     tone: page.tone
                     enabled: page.loaded && page.shown.length > 0
                     busy: copyProc.running
