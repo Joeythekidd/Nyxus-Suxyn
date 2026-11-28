@@ -233,7 +233,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Apply")
-                glyph: ""
                 tone: page.tone
                 busy: gtkApply.running
                 onClicked: { themeList.running = true; HyprApply.apply(); page.applyGtk(); }
