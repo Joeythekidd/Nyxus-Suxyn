@@ -136,14 +136,17 @@ Item {
         if (menu.open) menu.hi = Math.min(choice._opts.length - 1, menu.hi + 1); else choice._step(1);
     }
     Keys.onEscapePressed: function (e) { if (menu.open) menu.close(); else e.accepted = false; }
-    // Home / End and PageUp / PageDown in the open list (verifier round 2, F5.1: they did nothing)
+    // Home / End and PageUp / PageDown in the open list (verifier round 2, F5.1: they did nothing). A page
+    // is what the open list shows at once less one row (it holds at most 280 px of 30 px rows), as a
+    // desktop list pages.
     Keys.onPressed: function (e) {
         if (choice.segmented || !menu.open) { e.accepted = false; return; }
         var last = choice._opts.length - 1;
+        var page = Math.max(1, Math.floor(((menu.instance ? menu.instance.menuHeight : 280) - 8) / 30) - 1);
         if (e.key === Qt.Key_Home) menu.hi = 0;
         else if (e.key === Qt.Key_End) menu.hi = last;
-        else if (e.key === Qt.Key_PageUp) menu.hi = Math.max(0, menu.hi - 5);
-        else if (e.key === Qt.Key_PageDown) menu.hi = Math.min(last, menu.hi + 5);
+        else if (e.key === Qt.Key_PageUp) menu.hi = Math.max(0, menu.hi - page);
+        else if (e.key === Qt.Key_PageDown) menu.hi = Math.min(last, menu.hi + page);
         else { e.accepted = false; return; }
         e.accepted = true;
     }

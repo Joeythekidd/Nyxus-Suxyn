@@ -62,8 +62,12 @@ Item {
         if (rows.length > 0) Menu.openAtPointer(rows, null, "", 0, 0);
     }
     // a press of the pointer on the field (passive: it takes nothing from the input) tells a click focus
-    // from a keyboard focus
-    PointHandler { id: fieldPtr; acceptedButtons: Qt.LeftButton | Qt.RightButton }
+    // from a keyboard focus. It reaches this handler in the SAME delivery as the press that gave the input
+    // its focus (the input is above it and takes the press first), so the flag is set before the deferred
+    // caret placement below runs, however short the click.
+    property bool _pressSinceFocus: false
+    PointHandler { id: fieldPtr; acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onActiveChanged: if (active) field._pressSinceFocus = true }
 
     // focus ring: a 2-hair gap and a 2-hair ring OUTSIDE the cut (mockup .field:focus)
     SmoothRect {
@@ -121,7 +125,10 @@ Item {
         // caret stayed at 0 and typing went in front of the value); a click places it where it lands.
         onActiveFocusChanged: {
             if (!input.activeFocus) { input.cursorPosition = 0; return; }
-            Qt.callLater(function () { if (input.activeFocus && !fieldPtr.active) input.cursorPosition = input.text.length; });
+            field._pressSinceFocus = fieldPtr.active;
+            Qt.callLater(function () {
+                if (input.activeFocus && !field._pressSinceFocus && !fieldPtr.active) input.cursorPosition = input.text.length;
+            });
         }
         onTextChanged: if (!input.activeFocus) input.cursorPosition = 0
         Component.onCompleted: input.cursorPosition = 0

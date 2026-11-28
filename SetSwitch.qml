@@ -47,7 +47,7 @@ Item {
         color: sw.checked ? Theme.soften(Theme.accent, hov.hovered ? Theme.aSolid : Theme.aFocus)
                           : Theme.soften(Theme.textDim, hov.hovered ? Theme.aHover : Theme.aRim)
         border.width: 1
-        border.color: sw.checked ? Theme.soften(Theme.accent, 1.0)
+        border.color: sw.checked ? Theme.soften(Theme.accent, Theme.aSolid)
                                  : Theme.soften(Theme.lookSeam, hov.hovered ? Theme.aFocus : Theme.aStrong)
         Rectangle {
             width: 16; height: 16; radius: 8; y: 4
