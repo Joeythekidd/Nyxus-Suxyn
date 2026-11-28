@@ -70,6 +70,49 @@ AppWindow {
         listProc.running = false;
         listProc.running = true;
     }
+    // ── Redesign build phase, INTERACTION_GAPS §10 (Clipboard app): the list answers the keyboard
+    // (Up / Down, Enter copies, Delete removes an unpinned entry) and a right-click. ──
+    property int cur: -1
+    function stepRow(d) {
+        if (!win.shown.length) return;
+        win.cur = Math.max(0, Math.min(win.shown.length - 1, (win.cur < 0 ? (d > 0 ? 0 : win.shown.length - 1) : win.cur + d)));
+    }
+    function entryMenu(e) {
+        var rows = [];
+        if (!e) return rows;
+        rows.push({ label: qsTr("Copy"), icon: "clip", hint: "Enter", action: function () { win.copyEntry(e); } });
+        rows.push({ label: e.pinned ? qsTr("Unpin") : qsTr("Pin"), icon: "star", action: function () { win.pinEntry(e); } });
+        if (!e.pinned) {
+            rows.push({ separator: true });
+            rows.push({ label: qsTr("Delete"), icon: "trash", hint: "Del", danger: true,
+                        action: function () { win.run(["delete", e.id], qsTr("Entry deleted.")); } });
+        }
+        return rows;
+    }
+    function openEntryMenu(e) {
+        var r = win.entryMenu(e);
+        if (r.length) Menu.openAtPointer(r, null, qsTr("Clipboard"), 0, 0);
+    }
+    function onListKey(key) {
+        var e = (win.cur >= 0 && win.cur < win.shown.length) ? win.shown[win.cur] : null;
+        switch (key) {
+        case Qt.Key_Down: win.stepRow(1); return true;
+        case Qt.Key_Up: win.stepRow(-1); return true;
+        case Qt.Key_Home: if (win.shown.length) win.cur = 0; return true;
+        case Qt.Key_End: if (win.shown.length) win.cur = win.shown.length - 1; return true;
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+            if (e) { win.copyEntry(e); return true; }
+            return false;
+        case Qt.Key_Delete:
+            if (e && !e.pinned) { win.run(["delete", e.id], qsTr("Entry deleted.")); return true; }
+            return false;
+        case Qt.Key_Menu:
+            if (e) { win.openEntryMenu(e); return true; }
+            return false;
+        }
+        return false;
+    }
 
     Component.onCompleted: win.refresh()
 
@@ -185,6 +228,10 @@ AppWindow {
                 contentHeight: rows.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollRail { flick: clipList }
+                // the list takes the keys when the window opens and when Tab reaches it
+                activeFocusOnTab: true
+                focus: true
+                Keys.onPressed: function (ev) { ev.accepted = win.onListKey(ev.key); }
 
                 ColumnLayout {
                     id: rows
@@ -206,6 +253,7 @@ AppWindow {
                         delegate: Pane {
                             id: row
                             required property var modelData
+                            required property int index
                             Layout.fillWidth: true
                             Layout.preferredHeight: modelData.kind === "image" ? 104 : 60
                             elevation: 1
@@ -298,8 +346,20 @@ AppWindow {
                                     onClicked: win.run(["delete", row.modelData.id], qsTr("Entry deleted."))
                                 }
                             }
+                            // (this line was here twice, with the same id: the file did not load, so the
+                            // Clipboard app could not open at all. One of the 33 findings that pre-date the
+                            // redesign; found while fixing the app's interaction gaps.)
                             HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
-                            HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
+                            // INTERACTION_GAPS §10: a click on a row copies it, a right-click opens its menu
+                            TapHandler { onTapped: { win.cur = row.index; win.copyEntry(row.modelData); } }
+                            TapHandler { acceptedButtons: Qt.RightButton
+                                onTapped: { win.cur = row.index; win.openEntryMenu(row.modelData); } }
+                            // the keyboard's row
+                            Rectangle {
+                                anchors.fill: parent; z: 9; radius: Theme.r1; color: "transparent"
+                                visible: win.cur === row.index && clipList.activeFocus
+                                border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                            }
                         }
                     }
                 }
