@@ -179,9 +179,8 @@ Item {
     // all the way without risking the focus floor, and it needs to in order
     // to be visible at all.
     readonly property real strikeMix: root._magma ? 0.95 : 0.72
-    // 2026-11-27 (Joseph: "plum and glacier fading into each other"): glacier look only.
-    // Rim ends: glacier[0] and Theme.plum (#ae206c, 3.14:1 on the void, a legal rim).
-    // Glow ends: glacier[5] and Theme.plumGlow. Magma keeps its ember pair.
+    // 2026-11-27 (Joseph: "plum and glacier fading into each other", then 11-28: the GLOW only, keep
+    // the edges): glacier look only, the outer glow drifts glacier[5] <-> Theme.plumGlow. Magma unchanged.
     readonly property string cIce:      "7fe8ff"
     readonly property string cPlum:     "ae206c"
     readonly property string cIceGlow:  "b7e6f2"
@@ -357,10 +356,10 @@ Item {
         // glacier[5] → glacier[3] (glow, not a 3:1 state stop).
         const t = Math.max(0, Math.min(1, root.iceT));
         const k = Math.max(0, Math.min(1, root.strike));
-        // glacier: end A runs ice -> plum while end B runs plum -> ice, so over one cycle the
-        // two colours trade corners and always fade into each other along the rim.
-        let a = root._magma ? mixHex(root.cLightA, root.cDarkEnd, t) : mixHex(root.cIce, root.cPlum, t);
-        let b = root._magma ? mixHex(root.cLightB, root.cDarkEnd, t) : mixHex(root.cPlum, root.cIce, t);
+        // The edge (border line) stays the original glacier pair in both looks (Joseph 11-28: the glow,
+        // not the edges). Only the outer glow below drifts ice <-> plum in the glacier look.
+        let a = mixHex(root.cLightA, root.cDarkEnd, t);
+        let b = mixHex(root.cLightB, root.cDarkEnd, t);
 
         // THE STRIKE, on the rim. The glacier pair is pushed toward the
         // galaxy accent -- violet_glow #aa6ece into plum_glow #d765a2 -- so a
@@ -374,8 +373,8 @@ Item {
         }
 
         let parts = [];
-        for (let i = 0; i < 6; i++)   // magma: alternating pair as before; glacier: one smooth a -> b ramp
-            parts.push("rgba(" + (root._magma ? (i % 2 === 0 ? a : b) : mixHex(a, b, i / 5)) + "ff)");
+        for (let i = 0; i < 6; i++)
+            parts.push("rgba(" + (i % 2 === 0 ? a : b) + "ff)");
 
         const aHi = Math.min(0x55, Math.round(0x33 * (1 + t * 0.35))).toString(16).padStart(2, "0");
         const aLo = Math.min(0x44, Math.round(0x26 * (1 + t * 0.35))).toString(16).padStart(2, "0");
