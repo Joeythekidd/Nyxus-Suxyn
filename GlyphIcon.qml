@@ -30,6 +30,7 @@ Item {
     }
     // ring: the look's own ramp, drawn at device resolution
     Canvas {
+        id: ring
         visible: gi.disc
         anchors.fill: parent
         canvasSize: Qt.size(gi.size, gi.size)
@@ -51,9 +52,9 @@ Item {
             ctx.arc(S / 2, S / 2, S / 2 - w / 2, 0, Math.PI * 2, false);
             ctx.stroke();
         }
-        Connections { target: Theme; function onLookMagmaChanged() { requestPaint() } }
-        Component.onCompleted: requestPaint()
-        onWidthChanged: requestPaint()
+        Connections { target: Theme; function onLookMagmaChanged() { ring.requestPaint() } }
+        Component.onCompleted: ring.requestPaint()
+        onWidthChanged: ring.requestPaint()
     }
     NyxIcon {
         name: Icons.has(gi.name) ? gi.name : "gear"
