@@ -183,6 +183,118 @@ AppWindow {
             win.refresh();
         }
     }
+    // ── Redesign build phase, INTERACTION_GAPS §6: the keyboard moves through days and months, a
+    // double-click on a day starts an event there, right-click opens a menu on a day or an event,
+    // Delete removes the event the keyboard is on, the wheel turns the months, an event can be
+    // dragged to another day, and an .ics file dropped on the window is imported. ──
+    property int evCur: -1                   // the keyboard's row among the chosen day's events
+    function takeKeys() { keyHost.forceActiveFocus(); }
+    function moveSel(days) {
+        var d = new Date(win.selYear, win.selMonth, win.selDay + days);
+        win.evCur = -1;
+        win.pickDay(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+    function moveSelMonths(n) {
+        var d = new Date(win.selYear, win.selMonth + n, 1);
+        var last = win.daysInMonth(d.getFullYear(), d.getMonth());
+        win.evCur = -1;
+        win.pickDay(d.getFullYear(), d.getMonth(), Math.min(win.selDay, last));
+    }
+    function isToday(y, m, d) { var n = new Date(); return y === n.getFullYear() && m === n.getMonth() && d === n.getDate(); }
+    // a one-off event of the calendar's own can be moved by dragging; a repeating one and an alarm
+    // from the reminders store cannot (moving one occurrence is a different question), so they are
+    // not offered the drag at all
+    function canMove(ev) { return !!ev && !!ev.id && ev.source !== "reminders" && (!ev.repeat || ev.repeat === "none"); }
+    function moveEvent(ev, y, m, d) {
+        if (!win.canMove(ev)) return false;
+        if (win.iso(y, m, d) === String(ev.iso || "")) return false;
+        win.openEdit(ev);
+        win.dlg = false;
+        win.edY = y; win.edM = m; win.edD = d;
+        win.saveDialog();
+        return true;
+    }
+    // a copy of an event, opened in the dialog on the day it was taken from; nothing is stored until Save
+    function duplicateEvent(ev) {
+        if (!ev || ev.source === "reminders") return;
+        win.openEdit(ev);
+        win.edId = "";
+        var parts = String(ev.iso || "").split("-");
+        if (parts.length === 3) { win.edY = parseInt(parts[0], 10); win.edM = parseInt(parts[1], 10) - 1; win.edD = parseInt(parts[2], 10); }
+        win.edOccIso = ""; win.edOccRepeat = "none";
+    }
+    function eventMenu(ev) {
+        var rows = [];
+        if (!ev) return rows;
+        rows.push({ label: qsTr("Edit"), icon: "pen", action: function () { win.openEdit(ev); } });
+        if (ev.source !== "reminders")
+            rows.push({ label: qsTr("Duplicate"), icon: "card", action: function () { win.duplicateEvent(ev); } });
+        rows.push({ separator: true });
+        rows.push({ label: qsTr("Delete"), icon: "trash", hint: "Del", danger: true, action: function () { win.askRemove(ev, false); } });
+        return rows;
+    }
+    function dayMenu(y, m, d) {
+        var rows = [{ label: qsTr("New event here"), icon: "plus", hint: "Enter",
+                      action: function () { win.pickDay(y, m, d); win.openNew(); } }];
+        if (!win.isToday(win.selYear, win.selMonth, win.selDay) || win.viewMonth !== new Date().getMonth() || win.viewYear !== new Date().getFullYear())
+            rows.push({ label: qsTr("Go to today"), icon: "cal", hint: "Home", action: function () { win.goToday(); } });
+        return rows;
+    }
+    function openEventMenu(ev) {
+        var r = win.eventMenu(ev);
+        if (r.length) Menu.openAtPointer(r, null, String(ev.title || qsTr("Event")), 0, 0);
+    }
+    function openDayMenu(y, m, d) {
+        win.pickDay(y, m, d);
+        Menu.openAtPointer(win.dayMenu(y, m, d), null, d + " " + win.monthNames[m] + " " + y, 0, 0);
+    }
+    function findEvent(id, isoDay) {
+        for (var i = 0; i < win.events.length; i++)
+            if (String(win.events[i].id) === String(id) && (!isoDay || String(win.events[i].iso || "") === String(isoDay))) return win.events[i];
+        return null;
+    }
+    // One place for the window's keys (not while the dialog is up, and not while a field has the keys).
+    function onKey(key, mods) {
+        if (win.dlg || ask.shown) return false;
+        var ctrl = (mods & Qt.ControlModifier) !== 0;
+        var shift = (mods & Qt.ShiftModifier) !== 0;
+        if (mods & Qt.AltModifier) return false;
+        var day = win.selEvents();
+        switch (key) {
+        case Qt.Key_Left:  win.moveSel(-1); return true;
+        case Qt.Key_Right: win.moveSel(1); return true;
+        case Qt.Key_Up:    win.moveSel(-7); return true;
+        case Qt.Key_Down:  win.moveSel(7); return true;
+        case Qt.Key_PageUp:   win.moveSelMonths(shift ? -12 : -1); return true;
+        case Qt.Key_PageDown: win.moveSelMonths(shift ? 12 : 1); return true;
+        case Qt.Key_Home:
+        case Qt.Key_T:
+            win.evCur = -1; win.goToday(); return true;
+        case Qt.Key_Tab:
+            if (!day.length) return false;
+            win.evCur = (win.evCur + 1) % day.length; return true;
+        case Qt.Key_Backtab:
+            if (!day.length) return false;
+            win.evCur = (win.evCur + day.length - 1 + (win.evCur < 0 ? 1 : 0)) % day.length; return true;
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+            if (win.evCur >= 0 && win.evCur < day.length) win.openEdit(day[win.evCur]);
+            else win.openNew();
+            return true;
+        case Qt.Key_N:
+            if (ctrl || mods === 0) { win.openNew(); return true; }
+            return false;
+        case Qt.Key_Delete:
+            if (win.evCur >= 0 && win.evCur < day.length) { win.askRemove(day[win.evCur], false); return true; }
+            if (day.length === 1) { win.askRemove(day[0], false); return true; }
+            return false;
+        case Qt.Key_Menu:
+            if (win.evCur >= 0 && win.evCur < day.length) win.openEventMenu(day[win.evCur]);
+            else win.openDayMenu(win.selYear, win.selMonth, win.selDay);
+            return true;
+        }
+        return false;
+    }
     // Quick add: an ALL-DAY event on the selected day, no alert. (It used to
     // be forced to 09:00 and filed twice; use the dialog for a time or an alert.)
     function addDraft() {
@@ -368,8 +480,9 @@ AppWindow {
         icsProc.running = true;
     }
 
-    onOpenChanged: if (open) win.refresh()
-    onVisibleChanged: if (visible) win.refresh()
+    onOpenChanged: if (open) { win.refresh(); Qt.callLater(win.takeKeys); }
+    onVisibleChanged: if (visible) { win.refresh(); Qt.callLater(win.takeKeys); }
+    onSelDayChanged: win.evCur = -1
 
     IpcHandler {
         target: "calendar"
@@ -388,6 +501,40 @@ AppWindow {
         }
         function answer(id: string): string { ask.pick(id); return ask.shown ? ask.title : "closed"; }
         function state(): string { return "dlg=" + win.dlg + " sheet=" + (ask.shown ? ask.title : "none") + " events=" + win.events.length; }
+
+        // ── scripting doors (redesign build phase): where the calendar is, its keys by name, and
+        // the menus' rows, so it can be checked without injecting input. They call the same functions
+        // the keys and the pointer call.
+        function where(): string {
+            var day = win.selEvents(), titles = [];
+            for (var i = 0; i < day.length; i++) titles.push(String(day[i].title));
+            return JSON.stringify({ open: Bus.calendarOpen, view: win.view, month: win.viewYear + "-" + win.p2(win.viewMonth + 1),
+                                    sel: win.iso(win.selYear, win.selMonth, win.selDay), evCur: win.evCur, dayEvents: titles,
+                                    dlg: win.dlg, edTitle: win.edTitle, edDate: win.iso(win.edY, win.edM, win.edD), edId: win.edId });
+        }
+        function key(name: string, mods: string): string {
+            var map = { "Left": Qt.Key_Left, "Right": Qt.Key_Right, "Up": Qt.Key_Up, "Down": Qt.Key_Down, "PageUp": Qt.Key_PageUp,
+                        "PageDown": Qt.Key_PageDown, "Home": Qt.Key_Home, "Tab": Qt.Key_Tab, "Enter": Qt.Key_Return, "N": Qt.Key_N };
+            if (map[name] === undefined) return "unknown key";
+            var m = 0;
+            if (mods.indexOf("shift") >= 0) m |= Qt.ShiftModifier;
+            if (mods.indexOf("ctrl") >= 0) m |= Qt.ControlModifier;
+            return win.onKey(map[name], m) ? "handled" : "not handled";
+        }
+        function wheel(steps: int): string { win.shift(steps > 0 ? 1 : -1); return win.viewYear + "-" + win.p2(win.viewMonth + 1); }
+        function dayMenuRows(): string {
+            var r = win.dayMenu(win.selYear, win.selMonth, win.selDay), out = [];
+            for (var i = 0; i < r.length; i++) out.push(r[i].separator ? "|" : String(r[i].label));
+            return out.join(" / ");
+        }
+        function eventMenuRows(i: int): string {
+            var day = win.selEvents();
+            if (i < 0 || i >= day.length) return "no such event on the chosen day";
+            var r = win.eventMenu(day[i]), out = [];
+            for (var k = 0; k < r.length; k++) out.push(r[k].separator ? "|" : String(r[k].label));
+            return out.join(" / ") + "   (movable by drag: " + win.canMove(day[i]) + ")";
+        }
+        function dblclick(): string { win.openNew(); return "dlg=" + win.dlg; }
     }
 
     Process {
@@ -484,9 +631,23 @@ AppWindow {
         Ghost { mark: "+"; onTapped: ts.changed(ts.h, (ts.m + 5) % 60) }
     }
 
+    // an .ics file dropped anywhere on the window is imported (it took a typed path only)
+    DropArea {
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onDropped: function (drop) {
+            var u = drop.urls && drop.urls.length ? String(drop.urls[0]) : "";
+            if (u.indexOf("file://") !== 0 || !/\.ics$/i.test(u)) return;
+            win.importIcs(decodeURIComponent(u.substring(7)));
+            drop.accept(Qt.CopyAction);
+        }
+    }
     ColumnLayout {
+        id: keyHost
         anchors.fill: parent
         spacing: Theme.s3
+        focus: true
+        Keys.onPressed: function (ev) { ev.accepted = win.onKey(ev.key, ev.modifiers); }
 
         AppInst {
             Layout.fillWidth: true
@@ -563,6 +724,17 @@ AppWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     columns: 7
+                    WheelHandler {
+                        id: monthWheel
+                        property real acc: 0
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        onWheel: function (ev) {
+                            monthWheel.acc += ev.angleDelta.y;
+                            if (monthWheel.acc >= 120) { monthWheel.acc = 0; win.shift(-1); }
+                            else if (monthWheel.acc <= -120) { monthWheel.acc = 0; win.shift(1); }
+                            ev.accepted = true;
+                        }
+                    }
                     rowSpacing: 4
                     columnSpacing: 4
                     Repeater {
@@ -631,7 +803,27 @@ AppWindow {
                                 }
                             }
                             HoverHandler { id: cellHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: win.pickDay(cell.cy, cell.cm, cell.cd) }
+                            TapHandler {
+                                onTapped: { win.pickDay(cell.cy, cell.cm, cell.cd); win.takeKeys(); }
+                                onDoubleTapped: { win.pickDay(cell.cy, cell.cm, cell.cd); win.openNew(); }
+                            }
+                            TapHandler { acceptedButtons: Qt.RightButton
+                                onTapped: { win.takeKeys(); win.openDayMenu(cell.cy, cell.cm, cell.cd); } }
+                            // an event dragged from the day's list lands on this day
+                            DropArea {
+                                id: cellDrop
+                                anchors.fill: parent
+                                keys: ["application/x-nyxus-event"]
+                                onDropped: function (drop) {
+                                    var raw = String(drop.getDataAsString("application/x-nyxus-event") || "").split("|");
+                                    var ev = win.findEvent(raw[0], raw[1]);
+                                    if (ev && win.moveEvent(ev, cell.cy, cell.cm, cell.cd)) drop.accept(Qt.MoveAction);
+                                }
+                            }
+                            Rectangle {
+                                anchors.fill: parent; radius: Theme.r1; visible: cellDrop.containsDrag
+                                color: Theme.soften(Theme.accent, 0.18); border.width: 1; border.color: Theme.soften(Theme.accent, 0.8)
+                            }
                         }
                     }
                 }
@@ -716,6 +908,7 @@ AppWindow {
                                 elide: Text.ElideRight
                             }
                             TapHandler { onTapped: win.openEdit(modelData) }
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.openEventMenu(modelData) }
                         }
                     }
                     Text {
@@ -773,9 +966,30 @@ AppWindow {
                             Repeater {
                                 model: win.selEvents()
                                 delegate: Item {
+                                    id: evRow
                                     required property var modelData
+                                    required property int index
                                     width: evCol.width
                                     height: 48
+                                    // the keyboard's row (Tab walks the day's events)
+                                    Rectangle {
+                                        anchors.fill: parent; z: 5; radius: Theme.r1; color: "transparent"
+                                        visible: win.evCur === evRow.index
+                                        border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                                    }
+                                    TapHandler { acceptedButtons: Qt.RightButton
+                                        onTapped: { win.evCur = evRow.index; win.openEventMenu(evRow.modelData); } }
+                                    // drag a one-off event onto a day of the month to move it there
+                                    Item {
+                                        id: evProxy
+                                        width: 1; height: 1
+                                        Drag.active: evDrag.active
+                                        Drag.dragType: Drag.Automatic
+                                        Drag.supportedActions: Qt.MoveAction
+                                        Drag.mimeData: ({ "application/x-nyxus-event": String(evRow.modelData.id) + "|" + String(evRow.modelData.iso || "") })
+                                    }
+                                    DragHandler { id: evDrag; target: null; dragThreshold: 10
+                                        enabled: win.canMove(evRow.modelData) && win.view === "month" }
                                     SetEtch {
                                         anchors.fill: parent
                                         cut: Theme.instChamferSm
