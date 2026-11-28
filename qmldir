@@ -286,6 +286,12 @@ SetSlab              1.0 SetSlab.qml
 # SmoothRect: a rounded rectangle whose edge is analytic (one device pixel of AA).
 SmoothRect           1.0 SmoothRect.qml
 SmoothBorder         1.0 SmoothBorder.qml
+# Redesign build phase 2026-11-28 — the Settings kit's new pieces: the disc icon every row and
+# index entry carries, the status chip, and one entry of the section index.
+SetDisc              1.0 SetDisc.qml
+SetChip              1.0 SetChip.qml
+SetIndexRow          1.0 SetIndexRow.qml
+SetInstClassic       1.0 SetInstClassic.qml
 StartSlab            1.0 StartSlab.qml
 StartCard            1.0 StartCard.qml
 # TRK-3313 — the Settings utility hub: a DRAWER inside the Settings window

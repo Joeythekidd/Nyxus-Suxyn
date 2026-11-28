@@ -31,6 +31,7 @@
 // alias that captures its own siblings and makes an item its own child.
 import QtQuick
 import QtQuick.Layouts
+import "SetIcons.js" as SetIcons
 
 Item {
     id: page
@@ -48,6 +49,18 @@ Item {
     property int gutter: Theme.s9
 
     default property alias body: column.data
+
+    // Redesign build phase 2026-11-28. The glyph of the section this page belongs to: a row
+    // that has no icon of its own takes it (SetRow walks up to here), so every row on the
+    // page carries a disc and none is left bare. `entry` is the catalog entry the page
+    // files declare; a page opened without one gets the gear.
+    readonly property string setPageGlyph: {
+        var e = page.entry;
+        if (e === undefined || e === null) return "gear";
+        if (e.cat !== undefined && SetIcons.CATEGORY_GLYPH[e.cat] !== undefined)
+            return SetIcons.CATEGORY_GLYPH[e.cat];
+        return "gear";
+    }
 
     // Emitted each time the Settings window is shown again while this page is
     // still loaded (the window keeps its page across close and reopen). A page
@@ -96,7 +109,7 @@ Item {
         anchors.fill: parent
         clip: true
         contentWidth: width
-        contentHeight: frame.implicitHeight + Theme.s9
+        contentHeight: frame.implicitHeight + 2 * Theme.s8
         boundsBehavior: Flickable.StopAtBounds
         flickDeceleration: 3500
 
@@ -104,13 +117,18 @@ Item {
             id: frame
             // GRAMMAR s3: centred in the content area, pixel-snapped
             x: Math.max(page.gutter, Math.round((flick.width - width) / 2))
+            y: Theme.s8          // the column starts one gutter under the header and scrolls with the page
             width: Math.max(0, Math.min(page.colMax, flick.width - 2 * page.gutter))
             spacing: Theme.s6
 
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
-                visible: page.blurb !== ""
+                // The approved pages open on their first section, with no intro line. The
+                // sentence is still each page's `blurb` and is the caption of its row on the
+                // section's landing page; it is shown here only to someone who has asked for
+                // help text everywhere.
+                visible: page.blurb !== "" && Prefs.settingsHelp
                 text: page.blurb
                 color: Theme.textDim
                 font.family: Theme.fUi

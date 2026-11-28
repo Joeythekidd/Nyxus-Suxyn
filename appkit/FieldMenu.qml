@@ -18,13 +18,20 @@ Item {
             t.forceActiveFocus();
             var has = String(t.selectedText || "").length > 0;
             var ro = t.readOnly === true;
-            Menu.openAtPointer([
-                { label: qsTr("Cut"), enabled: has && !ro, action: function () { t.cut(); } },
-                { label: qsTr("Copy"), enabled: has, action: function () { t.copy(); } },
-                { label: qsTr("Paste"), enabled: !ro, action: function () { t.paste(); } },
-                { separator: true },
-                { label: qsTr("Select all"), enabled: String(t.text || "").length > 0, action: function () { t.selectAll(); } }
-            ], null, "", 0, 0);
+            // NO DISABLED ROWS (grammar 9c, owner ruling 2026-11-28): an action that cannot run
+            // right now is not shown. Cut and Copy need a selection, Cut and Paste a field that
+            // can be written, Select all something to select.
+            var some = String(t.text || "").length > 0;
+            var rows = [];
+            if (has && !ro) rows.push({ label: qsTr("Cut"), action: function () { t.cut(); } });
+            if (has)        rows.push({ label: qsTr("Copy"), action: function () { t.copy(); } });
+            if (!ro)        rows.push({ label: qsTr("Paste"), action: function () { t.paste(); } });
+            if (some) {
+                if (rows.length > 0) rows.push({ separator: true });
+                rows.push({ label: qsTr("Select all"), action: function () { t.selectAll(); } });
+            }
+            if (rows.length > 0)
+                Menu.openAtPointer(rows, null, "", 0, 0);
         }
     }
 }

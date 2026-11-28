@@ -81,7 +81,7 @@ Item {
         return choice._opts.length === 0 ? choice.emptyText : String(choice.value);
     }
 
-    implicitWidth: segmented ? segRow.implicitWidth : Math.max(150, btn.implicitWidth)
+    implicitWidth: segmented ? segRow.implicitWidth : btn.implicitWidth
     implicitHeight: Theme.instBtnH
     activeFocusOnTab: true
     opacity: choice.enabled ? 1.0 : 0.4
@@ -153,145 +153,57 @@ Item {
     // separated by 1-hair rules; the chosen thumb is INSET by a 2-hair dark
     // ring, with a 3-hair white top highlight. Pips: 3 squares of 2 device px.
     property bool small: false
-    Item {
+    // ── few options: the segmented chips (approved StSegment) ───────────────
+    // A row of small pills; the chosen one takes the accent. It replaces the etched,
+    // chamfered detent strip with its glow stack and three-pip foot.
+    Row {
         id: segRow
         visible: choice.segmented
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: segLay.implicitWidth
-        width: implicitWidth
+        spacing: Theme.s2
         height: choice.small ? Theme.instBtnHSm : Theme.instBtnH
 
-        SetEtch {
-            anchors.fill: parent
-            cut: choice.small ? Theme.instChamferSm : Theme.instChamfer
-            fill: Qt.rgba(0, 0, 0, 0.30)
-            edge: choice.activeFocus ? FaceKit.instLit : FaceKit.instLine
-            hi: "transparent"; lip: "transparent"
-        }
-        // 2-hair inner top shadow
-        Rectangle {
-            x: Theme.hair * 2; y: Theme.hair
-            width: parent.width - 4 * Theme.hair; height: Theme.hair * 2
-            color: Qt.rgba(0, 0, 0, 0.35)
-        }
-        // focus ring: 2 hair gap + 2 hair ring outside the cut
-        SetEtch {
-            visible: choice.activeFocus && choice.segmented
-            anchors.fill: parent
-            anchors.margins: -(Theme.instFocusGap + Theme.instFocusRing) * Theme.hair
-            cut: (choice.small ? Theme.instChamferSm : Theme.instChamfer) + 4 * Theme.hair
-            fill: "transparent"; edge: FaceKit.instFocus
-            edgeWidth: Theme.instFocusRing * Theme.hair
-            hi: "transparent"; lip: "transparent"; snap: false
-        }
-
-        RowLayout {
-            id: segLay
-            anchors.fill: parent
-            spacing: 0
-
-            Repeater {
-                model: choice.segmented ? choice._opts : []
-                delegate: Item {
-                    id: seg
-                    required property var modelData
-                    required property int index
-                    readonly property bool on: modelData.value === choice.value
-                    readonly property bool lit: segHov.hovered || segTap.pressed
-                    readonly property bool first: index === 0
-                    readonly property bool last: index === choice._opts.length - 1
-                    readonly property real ring: 2 * Theme.hair
-                    Layout.fillHeight: true
-                    implicitWidth: Math.max(choice.small ? 32 : 48,
-                                            Theme.up4(segText.implicitWidth + 2 * (choice.small ? Theme.s4 : Theme.s6)))
-                    implicitHeight: choice.small ? Theme.instBtnHSm : Theme.instBtnH
-
-                    // separator (none beside the chosen option)
-                    Rectangle {
-                        visible: !seg.first && !seg.on && !(choice._opts[seg.index - 1].value === choice.value)
-                        x: 0; y: Theme.hair * 4
-                        width: Theme.hair; height: parent.height - Theme.hair * 8
-                        color: FaceKit.instLineSoft
-                    }
-                    // hover wash
-                    Rectangle {
-                        anchors.fill: parent; anchors.margins: seg.ring
-                        visible: seg.lit && !seg.on
-                        color: FaceKit.instWash
-                    }
-                    // chosen: glow (stepped halos), dark ring, lit thumb
-                    Repeater {
-                        model: seg.on && choice.enabled ? [2, 4, 6, 8] : []
-                        delegate: SetEtch {
-                            required property int modelData
-                            anchors.fill: parent; anchors.margins: -modelData
-                            z: -1
-                            cut: 8; edgeWidth: 0; snap: false
-                            fill: FaceKit.a(FaceKit.instGlow, 0.04)
-                        }
-                    }
-                    SetEtch {
-                        visible: seg.on
-                        anchors.fill: parent
-                        cutTL: seg.first ? (choice.small ? Theme.instChamferSm : Theme.instChamfer) : 0
-                        cutBR: seg.last ? (choice.small ? Theme.instChamferSm : Theme.instChamfer) : 0
-                        edgeWidth: 0; fill: Theme.void_; snap: false
-                    }
-                    SetEtch {
-                        visible: seg.on
-                        anchors.fill: parent; anchors.margins: seg.ring
-                        cutTL: seg.first ? 4 : 0; cutBR: seg.last ? 4 : 0
-                        edgeWidth: 0; snap: false
-                        gradient: true
-                        fillTop: choice.enabled ? FaceKit.instLit : FaceKit.instLineSoft
-                        fill: choice.enabled ? FaceKit.instAcc : FaceKit.instLineSoft
-                    }
-                    Rectangle {                       // 3-hair white top highlight
-                        visible: seg.on
-                        x: seg.ring + (seg.first ? 4 : 0); y: seg.ring
-                        width: parent.width - 2 * seg.ring - (seg.first ? 4 : 0)
-                        height: 3 * Theme.hair
-                        color: Qt.rgba(1, 1, 1, 0.45)
-                    }
-
-                    Text {
-                        renderType: Theme.textCrisp
-                        id: segText
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.verticalCenterOffset: choice.small ? 0 : -Theme.px(3)
-                        text: seg.modelData.label.toUpperCase()
-                        color: !choice.enabled ? (seg.on ? Theme.void_ : FaceKit.instFaint) : seg.on ? FaceKit.instInk : (seg.lit ? Theme.text : FaceKit.instMuted)
-                        font.family: FaceKit.fNum
-                        font.pixelSize: Theme.instTLabel + 1
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: 1.4
-                        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                    }
-
-                    // pip rule under the label: 3 pips of 2 device px, 2 apart (not on small)
-                    Row {
-                        visible: !choice.small
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: Theme.px(5)
-                        spacing: Theme.px(2)
-                        Repeater {
-                            model: 3
-                            Rectangle {
-                                required property int index
-                                width: Theme.px(2); height: Theme.px(2)
-                                color: seg.on ? FaceKit.instInk : FaceKit.instPipOff
-                            }
-                        }
-                    }
-
-                    HoverHandler { id: segHov; enabled: choice.enabled; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { id: segTap; enabled: choice.enabled; onTapped: choice.select(seg.modelData.value) }
+        Repeater {
+            model: choice.segmented ? choice._opts : []
+            delegate: SmoothRect {
+                id: seg
+                required property var modelData
+                required property int index
+                readonly property bool on: modelData.value === choice.value
+                readonly property bool lit: segHov.hovered || segTap.pressed
+                width: 2 * Math.ceil((segText.implicitWidth + (choice.small ? Theme.s5 : Theme.s6) * 2 - 4) / 2)
+                height: segRow.height
+                radius: Theme.r1
+                color: seg.on ? Theme.soften(Theme.accent, 0.30)
+                              : Theme.soften(Theme.textDim, seg.lit ? Theme.aRim : 0.08)
+                border.width: 1
+                border.color: seg.on ? Theme.soften(Theme.accent, 0.9)
+                                     : Theme.soften(Theme.lookSeam, seg.lit ? Theme.aFocus : 0.6)
+                Text {
+                    renderType: Theme.textCrisp
+                    id: segText
+                    anchors.centerIn: parent
+                    text: seg.modelData.label
+                    color: Theme.text
+                    font.family: Theme.fNum
+                    font.pixelSize: Theme.tLabel
+                    font.weight: seg.on ? Font.DemiBold : Font.Normal
                 }
+                HoverHandler { id: segHov; enabled: choice.enabled; cursorShape: Qt.PointingHandCursor }
+                TapHandler { id: segTap; enabled: choice.enabled; onTapped: choice.select(seg.modelData.value) }
             }
         }
+    }
+    // keyboard focus on the segmented form
+    SmoothRect {
+        visible: choice.activeFocus && choice.segmented
+        anchors.fill: segRow
+        anchors.margins: -3
+        radius: Theme.r1 + 3
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
     }
 
     // ── MENU BUTTON ─────────────────────────────────────────────────────
@@ -301,125 +213,48 @@ Item {
     // hover glacier[3]@0.18. Height stays 26. Segmented SwirlChip /
     // StateEdge, popover crown (TRK-3012), delegates, createObject
     // are not this block.
-    Rectangle {
+    // ── many options: the value pill with a chevron (approved StChoice) ─────
+    // It replaces the 26 px glass capsule with its living-paint chip, sheen and lip.
+    SmoothRect {
         id: btn
         visible: !choice.segmented
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: btnText.implicitWidth + chev.implicitWidth + 3 * Theme.s4
-        width: Math.max(implicitWidth, choice.width)
-        height: 26
+        // content-fit, as the approved pill is: the chevron follows the value (no fixed width)
+        implicitWidth: 2 * Math.ceil((Math.min(btnText.implicitWidth, 260) + Theme.s6 * 2 + 12) / 2)
+        width: implicitWidth
+        height: choice.small ? Theme.instBtnHSm : Theme.instBtnH
         radius: Theme.r1
-        antialiasing: true
-        color: Theme.soften(Theme.void_, 0.34)
-        border.width: 1
-        border.color: choice.iceHairline
-
-        SwirlChip {
-            id: btnSwirl
-            anchors.fill: parent
-            anchors.margins: 1
-            z: 0
-            bare: true
-            cornerRadius: Theme.r1
-            enabled: choice.enabled && choice._opts.length > 0
-            hostHovered: btnHov.hovered
-            hostPressed: btnTap.pressed
-        }
-
-        // Hover wash. Typed markWash — never soften(paintLayers.glacier[3]).
-        Rectangle {
-            anchors.fill: parent
-            z: 1
-            radius: Theme.r1
-            visible: btnHov.hovered || btnTap.pressed
-            color: Theme.soften(choice.markWash, 0.06)
-        }
-
-        // TRK-3060 — inner 5 px sheen along the TOP (glacier peak ×
-        // tealGlow 0.30), then a 3 px glacier[0] lip under it. Straights
-        // only, inset by r1 so the band never enters the corner (GlassEdge
-        // TRK-932). Sheen is a sheen, not a fill. Calendar fail: 1 px
-        // is invisible. Segmented / popover / createObject are not this block.
-        Rectangle {
-            id: iceSheen
-            z: 2
-            y: 1
-            height: Math.min(5, Math.max(2, Math.round(parent.height * 0.14)))
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: Theme.r1
-            anchors.rightMargin: Theme.r1
-            // TRK-3685 — capsule ends. The icon tiles' brow is a rounded bar,
-            // not a cut stripe; a square-ended band inside a rounded body is
-            // the one detail that made these read as painted-on rather than
-            // built-in. Same one-line change in SetButton, SetChoice's
-            // segments and TogglePill, so all four crowns are one shape.
-            radius: height / 2
-            color: Theme.soften(choice.swirlPeak,
-                                (btnHov.hovered || btnTap.pressed) ? 0.40 : 0.22)
-        }
-
-        Rectangle {
-            id: iceLip
-            z: 2
-            y: iceSheen.y + iceSheen.height
-            height: Math.min(3, Math.max(2, Math.round(parent.height * 0.10)))
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: Theme.r1
-            anchors.rightMargin: Theme.r1
-            radius: height / 2                     // TRK-3685 — capsule ends
-            color: Theme.soften(choice.markFocus,
-                                (btnHov.hovered || btnTap.pressed) ? 0.22 : 0.12)
-        }
-
-        // Hidden at idle so seams.idle glacier[0]@0.22 cannot cover the
-        // glacier[4] hairline (BTN TRK-3023). Hover / press / focus /
-        // open still get StateEdge.
-        StateEdge {
-            z: 2
-            hovered: btnHov.hovered
-            focusRing: choice.activeFocus
-            pressed: btnTap.pressed
-            checked: menu.open
-            controlEnabled: choice.enabled && choice._opts.length > 0
-            radius: Theme.r1
-            visible: btnHov.hovered || btnTap.pressed
-                     || choice.activeFocus || menu.open
-        }
+        color: Theme.soften(Theme.textDim, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
+        border.width: choice.activeFocus ? 2 : 1
+        border.color: choice.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                    : Theme.soften(Theme.lookSeam, (btnHov.hovered || menu.open) ? Theme.aFocus : Theme.aStrong)
 
         Text {
             renderType: Theme.textCrisp
             id: btnText
-            z: 3
             anchors.left: parent.left
-            anchors.leftMargin: Theme.s4
+            anchors.leftMargin: Theme.s6
             anchors.right: chev.left
-            anchors.rightMargin: Theme.s3
+            anchors.rightMargin: Theme.s2
             anchors.verticalCenter: parent.verticalCenter
             text: choice.currentLabel
             color: choice._opts.length === 0 ? Theme.textDim : Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tLabel
+            font.family: Theme.fNum
+            font.pixelSize: Theme.tBody
             elide: Text.ElideRight
         }
-
         Text {
-            renderType: Theme.textCrisp
             id: chev
-            z: 3
             anchors.right: parent.right
-            anchors.rightMargin: Theme.s4
+            anchors.rightMargin: Theme.s4 + 2
             anchors.verticalCenter: parent.verticalCenter
-            text: "\uf078"                       // chevron-down
-            font.family: Theme.fIcon
-            font.pixelSize: Theme.tCaption
-            color: btnHov.hovered || menu.open || choice.activeFocus
-                   ? choice.markFocus : Theme.textMuted
-            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+            anchors.verticalCenterOffset: -2
+            text: "⌄"
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tHead
+            color: btnHov.hovered || menu.open || choice.activeFocus ? Theme.text : Theme.textMuted
         }
-
         HoverHandler {
             id: btnHov
             enabled: choice.enabled && choice._opts.length > 0
@@ -428,10 +263,7 @@ Item {
         TapHandler {
             id: btnTap
             enabled: choice.enabled && choice._opts.length > 0
-            onTapped: {
-                menu.open ? menu.close() : menu.show();
-                btnSwirl.ignite();
-            }
+            onTapped: menu.open ? menu.close() : menu.show()
         }
     }
 
@@ -505,65 +337,13 @@ Item {
                 TapHandler { onTapped: menu.close() }
             }
 
-            Pane {
+            // the list's card: the canonical floating slab (it sits over the page)
+            StartSlab {
                 anchors.fill: parent
-                elevation: 3
-                radius: Theme.r2
-                // TRK-3370 — the widgets' stack: opaque elevated floor as
-                // the Pane fill, panelMid + swellGround below, body 0 (a
-                // body over the slab is the WIP-259 failure). Supersedes the
-                // soften(void_) wash + body 1 this popover carried.
-                fill: Theme.elevated
-
-                HoverHandler { id: popHov }
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.r2
-                    color: Theme.panelMid
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.r2
-                    gradient: Gradient {
-                        GradientStop { position: 0.00; color: Theme.swellGroundTop }
-                        GradientStop { position: 0.50; color: Theme.swellGroundMid }
-                        GradientStop { position: 1.00; color: Theme.swellGroundFoot }
-                    }
-                }
-
-                GlassEdge {
-                    anchors.fill: parent
-                    radiusTL: Theme.r2; radiusTR: Theme.r2
-                    radiusBR: Theme.r2; radiusBL: Theme.r2
-                    body: 0
-                    wash: 0
-                    glaze: 0.7
-                    edging: 0.9
-                }
-                // TRK-3012 — ice crown on the popover face. Same 1 px
-                // glacier[6] hairline as Widgets TRK-3003. Not a second
-                // Pane. No Item.scale.
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.leftMargin: Theme.r2
-                    anchors.rightMargin: Theme.r2
-                    y: 1
-                    height: 1
-                    color: Theme.soften(Theme.tokenAccentPeak,
-                                        popHov.hovered ? 0.70 : 0.38)
-                }
-                MirrorEdge {
-                    // TRK-3653 - depth 14 was set and strength was not; 0.62 is what every other depth-12/14 surface runs.
-                    // It had no `strength`, so it took the component default while
-                    // the rest of the build had moved off it. Found by
-                    // docs/proof/audit-0901/glass-consistency.py, not by eye.
-                    strength: 0.62
-                    radiusTL: Theme.r2; radiusTR: Theme.r2
-                    radiusBR: Theme.r2; radiusBL: Theme.r2
-                    depth: 14
-                }
+                cornerRadius: Theme.r2
+                level: 1
+                floorOn: true
+                ground: Theme.elevated
             }
 
             ListView {

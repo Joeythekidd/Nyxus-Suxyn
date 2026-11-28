@@ -22,7 +22,17 @@
 //
 //   `done`      the action finished. Says so for a moment and returns to rest.
 //               Set it from the process's `onExited`; it clears itself.
+// ── REDESIGN BUILD PHASE 2026-11-28 · the face ──────────────────────────────
+// The button now belongs to the approved control family (the value pill and the segmented chips
+// of .preview-home/shell/StChoice.qml / StSegment.qml): a 32 px rounded pill, a quiet fill, a
+// hairline border. PRIMARY takes the accent the chosen segment takes. DANGER is the same pill in
+// the danger colour, and still asks twice. It replaces the etched, chamfered plate with its glow
+// stack, white top highlight and pressed shadow.
+// The contract and the press / confirm / busy / done logic are untouched (`text`, `icon`, `glyph`,
+// `primary`, `danger`, `ghost`, `small`, `busy`, `clicked()`), so nothing that uses it changed:
+// the Settings pages, and the first-party apps and sheets that share it.
 import QtQuick
+import "SetIcons.js" as SetIcons
 
 Item {
     id: btn
@@ -110,11 +120,8 @@ Item {
     // (glacier[6] × tealGlow 0.30); lip stays glacier[0]. Magma numbers
     // do not move.
     property real tone: 0.35
-    readonly property color markFocus: Theme.stateLayer[0]
-    readonly property color markSeam: Theme.lookSeam
     // TRK-3060 — 5 px sheen only: glacier peak toward swirl teal glow.
     // Mix at the call site. Both args are already `property color`.
-    readonly property color swirlPeak: Theme.mix(Theme.tokenAccentPeak, Theme.tealGlow, 0.30)
     readonly property color markDanger: Theme.paintLayers.magma[5]
     readonly property color markDangerCap: Theme.paintLayers.magma[0]
 
@@ -189,11 +196,6 @@ Item {
     }
 
     // Confirmation snap — Theme.curveSnap's job. Local scale, not a veil.
-    scale: btn._armed ? 1.04 : 1.0
-    transformOrigin: Item.Center
-    Behavior on scale {
-        NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic }
-    }
 
     // ── THE ETCHED PLATE (instrument family, 2026-11-25) ─────────────────
     // Chamfered (top-left / bottom-right) plate from SetEtch, colours from the
@@ -203,79 +205,33 @@ Item {
     //   ghost                no ground, hairline edge
     //   danger               ember family; arms on the first press (unchanged)
     // Press / busy / armed / done logic above is untouched; only paint moved.
-    Item {
+    readonly property bool _lit: hov.hovered
+    readonly property bool _down: tap.pressed
+    readonly property bool _off: !btn.enabled
+    readonly property color _dangerInk: Theme.danger
+
+    SmoothRect {
         id: face
         anchors.fill: parent
-
-        readonly property bool lit: hov.hovered
-        readonly property bool down: tap.pressed
-        readonly property bool off: !btn.enabled
-        readonly property color ground: Theme.soften(Theme.void_, 0.82)
-        readonly property real cutPx: btn.small ? Theme.instChamferSm : Theme.instChamfer
-
-        // glow under a primary: three stepped low-alpha halos (no blur pass), <= 12 px
-        Repeater {
-            model: btn._primaryRest && !face.off ? [2, 4, 6, 8, 10, 12] : []
-            delegate: SetEtch {
-                required property int modelData
-                anchors.fill: parent; anchors.margins: -modelData
-                cut: face.cutPx + modelData; edgeWidth: 0; snap: false
-                fill: FaceKit.a(FaceKit.instGlow, 0.032)
-            }
-        }
-
-        SetEtch {
-            id: plate
-            anchors.fill: parent
-            cut: face.cutPx
-            gradient: btn._primaryRest && !face.off
-            fillTop: FaceKit.instLit
-            fill: face.off ? "transparent"
-                : btn._armed ? Theme.soften(btn.markDanger, 0.34)
-                : btn._primaryRest ? (face.lit ? FaceKit.instLit : FaceKit.instAcc)
-                : btn._dangerRest ? Theme.mix(face.ground, Theme.soften(btn.markDanger, 1), face.down ? 0.34 : face.lit ? 0.26 : 0.16)
-                : btn.ghost ? (face.down ? FaceKit.instWashHot : face.lit ? FaceKit.instWash : "transparent")
-                : face.down ? Theme.mix(Theme.void_, FaceKit.instAcc, 0.04)
-                : Theme.mix(face.ground, FaceKit.instAcc, face.lit ? 0.22 : 0.09)
-            // single-colour overrides; undefined = the lit bevel from FaceKit
-            edge: face.off ? FaceKit.instLineSoft
-                : btn._armed ? Theme.soften(btn.markDanger, 0.95)
-                : btn._dangerRest ? Theme.soften(btn.markDanger, face.lit ? 0.90 : 0.70)
-                : btn.ghost && !face.lit ? FaceKit.instLine
-                : undefined
-            edgeTop: btn._primaryRest ? "#ffffff"
-                   : face.down ? FaceKit.instEdgeSide
-                   : face.lit ? FaceKit.instLit : FaceKit.instEdgeTop
-            edgeSide: face.lit ? FaceKit.l4 : FaceKit.instEdgeSide
-            hi: btn._primaryRest ? Qt.rgba(1, 1, 1, 0.55) : face.down || face.off ? "transparent" : FaceKit.instHi
-            lip: face.off ? "transparent" : FaceKit.instLip
-            Behavior on fill { ColorAnimation { duration: Theme.durQuick } }
-        }
-
-        // pressed: inner shadow under the top edge
-        Rectangle {
-            visible: face.down && !face.off
-            x: Theme.hair * 2; y: Theme.hair * 2
-            width: parent.width - 4 * Theme.hair; height: Theme.hair * 3
-            color: Qt.rgba(0, 0, 0, 0.30)
-        }
-
-        // focus: 2 hair gap + 2 hair ring OUTSIDE the cut (follows the chamfer)
-        SetEtch {
-            visible: btn.activeFocus && !face.off
-            anchors.fill: parent
-            anchors.margins: -(Theme.instFocusGap + Theme.instFocusRing) * Theme.hair
-            cut: face.cutPx + (Theme.instFocusGap + Theme.instFocusRing) * Theme.hair
-            fill: "transparent"; edge: btn.danger ? btn.markDangerCap : FaceKit.instFocus
-            edgeWidth: Theme.instFocusRing * Theme.hair
-            hi: "transparent"; lip: "transparent"; snap: false
-        }
+        radius: Theme.r1
+        opacity: btn._off ? 0.4 : 1
+        color: btn._armed ? Theme.soften(btn._dangerInk, btn._down ? 0.45 : 0.34)
+             : btn._primaryRest ? Theme.soften(Theme.accent, btn._down ? 0.55 : btn._lit ? 0.42 : 0.30)
+             : btn._dangerRest ? Theme.soften(btn._dangerInk, btn._down ? 0.26 : btn._lit ? 0.20 : Theme.gVeil)
+             : btn.ghost ? Theme.soften(Theme.textDim, btn._down ? Theme.aRim : btn._lit ? Theme.aWash : 0)
+             : Theme.soften(Theme.textDim, btn._down ? 0.30 : btn._lit ? Theme.aRim : Theme.aWash)
+        border.width: btn.activeFocus && !btn._off ? 2 : 1
+        border.color: btn.activeFocus && !btn._off
+                      ? Theme.soften(btn.danger ? btn._dangerInk : Theme.tokenAccentInteractive, Theme.aFocus)
+                    : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
+                    : btn._dangerRest ? Theme.soften(btn._dangerInk, btn._lit ? 0.9 : Theme.aStrong)
+                    : btn._primaryRest ? Theme.soften(Theme.accent, 0.9)
+                    : btn.ghost && !btn._lit ? Theme.soften(Theme.lookSeam, Theme.aHover)
+                    : Theme.soften(Theme.lookSeam, btn._lit ? Theme.aFocus : Theme.aStrong)
 
         Row {
-            z: 3
             anchors.centerIn: parent
             spacing: btn._gap
-
             NyxIcon {
                 visible: btn.icon !== "" && !btn.busy
                 anchors.verticalCenter: parent.verticalCenter
@@ -283,24 +239,19 @@ Item {
                 size: btn.small ? 12 : 16
                 color: label.color
             }
-            Text {
-                renderType: Theme.textCrisp
-                id: glyphText
+            // a legacy Font Awesome glyph is drawn as its house-glyph twin, never as the font
+            NyxIcon {
+                visible: btn.glyph !== "" && btn.icon === "" && !btn.busy && SetIcons.faGlyph(btn.glyph) !== ""
                 anchors.verticalCenter: parent.verticalCenter
-                visible: btn.glyph !== "" && btn.icon === "" && !btn.busy
-                text: btn.glyph
-                font.family: Theme.fIcon
-                font.pixelSize: btn.small ? 12 : 16
+                name: SetIcons.faGlyph(btn.glyph) || "gear"
+                size: btn.small ? 12 : 16
                 color: label.color
             }
-
-            // busy: a three-pip marching indicator (was a spinning glyph).
-            // Gated on the WINDOW being visible (WIP-245).
             Row {
                 id: spinner
                 anchors.verticalCenter: parent.verticalCenter
                 visible: btn.busy
-                spacing: Theme.instPipGap
+                spacing: 3
                 property int step: 0
                 Timer {
                     interval: 160; repeat: true
@@ -311,27 +262,21 @@ Item {
                     model: 3
                     Rectangle {
                         required property int index
-                        width: Theme.px(4); height: Theme.px(4)
-                        color: index === spinner.step ? FaceKit.instLit : FaceKit.instPipOff
+                        width: 4; height: 4; radius: 2
+                        color: index === spinner.step ? Theme.text : Theme.soften(Theme.textDim, Theme.aRule)
                     }
                 }
             }
-
             Text {
                 renderType: Theme.textCrisp
                 id: label
                 anchors.verticalCenter: parent.verticalCenter
                 text: btn._label
-                color: face.off ? FaceKit.instFaint
-                     : btn._armed ? btn.markDangerCap
-                     : btn._done ? Theme.text
-                     : btn.danger ? (face.lit || btn.activeFocus ? btn.markDangerCap : btn.markDanger)
-                     : btn._primaryRest ? FaceKit.instInk
-                     : (face.lit || btn.activeFocus ? FaceKit.instLit : Theme.text)
+                color: btn.danger && !btn._done ? (btn._armed || btn._lit || btn.activeFocus ? Theme.text : btn._dangerInk)
+                                                : Theme.text
                 font.family: Theme.fUi
-                font.pixelSize: btn.small ? Theme.instTCap : Theme.instTBody
+                font.pixelSize: btn.small ? Theme.tLabel : Theme.tBody
                 font.weight: btn._armed || btn._primaryRest ? Font.DemiBold : Font.Medium
-                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
             }
         }
     }

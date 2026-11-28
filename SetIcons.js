@@ -1,0 +1,210 @@
+// SetIcons.js — ONE icon source for Settings (redesign build phase, 2026-11-28).
+//
+// GRAMMAR 9b/9d: every icon on a surface is one family, and above 20 px that family is the DISC:
+// dark ground, the rose-to-cyan ring, a white outline glyph. The approved Settings renders
+// (.preview-home/shots/StSettings*.png) put a 32 px disc on every row and a 22 px disc on every
+// index entry. The live rows had three other things instead: a ring-less 20 px glyph, a
+// Font Awesome character on an etched plate, or (452 of 598 rows) nothing.
+//
+// So a row's icon is resolved here, in this order:
+//   1. a DRAWN disc: one of the redrawn icons (st-icons/, ported from the preview) or one of the
+//      NYXUS-Dark discs, when the row names one (`disc`) or its glyph has a drawn counterpart;
+//   2. otherwise a disc GENERATED around the house glyph set (NyxIcons.js, the 88 line glyphs):
+//      the same circle, the same ring, the same stroke colour, with that glyph inside.
+// The glyph itself comes from the row's own `icon`, else its old Font Awesome `glyph` (mapped
+// below, one for one), else the words of its title, else the page's own glyph. Nothing is ever
+// left as a bare letter, and nothing comes from a second icon family.
+.pragma library
+.import "NyxIcons.js" as Icons
+
+// the redrawn discs that exist as files in st-icons/
+var DRAWN = ["accessibility", "airplane-mode", "applications-all", "computer-laptop", "go-home",
+             "network-vpn", "network-wired-disconnected", "network-wireless",
+             "network-wireless-encrypted", "nyxus-netusage", "preferences-system-bluetooth",
+             "st-scale", "system-lock-screen", "view-refresh", "weather-clear-night"];
+
+// the discs the house icon theme (NYXUS-Dark) draws itself. A name NOT in this list would be
+// answered by an inherited theme (Papirus, Adwaita) with an icon from another family, so only
+// these are ever asked of the theme.
+var HOUSE = ["preferences-system", "preferences-desktop-theme", "preferences-desktop-display",
+             "preferences-desktop-locale", "preferences-desktop-wallpaper", "preferences-desktop-screensaver",
+             "preferences-desktop", "security-high", "system-software-update", "system-software-install",
+             "user-info", "help-about", "drive-harddisk", "drive-removable-media", "dialog-information",
+             "dialog-warning", "dialog-error", "dialog-question", "utilities-terminal",
+             "utilities-system-monitor", "system-search", "system-shutdown", "system-run",
+             "applications-development", "tools-report-bug", "computer", "edit-find"];
+
+// house glyph -> the drawn disc for that subject (a redrawn st-icon or a NYXUS-Dark disc)
+var GLYPH_DISC = {
+    "home": "go-home", "bt": "preferences-system-bluetooth", "wifi": "network-wireless",
+    "net": "nyxus-netusage", "apps": "applications-all", "access": "accessibility",
+    "moon": "weather-clear-night", "refresh": "view-refresh", "zoom": "st-scale",
+    "gear": "preferences-system", "brush": "preferences-desktop-theme", "display": "preferences-desktop-display",
+    "shield": "security-high", "shieldok": "security-high", "user": "user-info", "help": "help-about",
+    "info": "dialog-information", "warn": "dialog-warning", "disk": "drive-harddisk",
+    "usb": "drive-removable-media", "term": "utilities-terminal", "search": "system-search",
+    "power": "system-shutdown", "code": "applications-development", "img": "preferences-desktop-wallpaper",
+    "lock": "system-lock-screen"
+};
+// Settings categories -> the disc in the approved index (StWindow.qml `index`)
+var CATEGORY_DISC = {
+    "": "go-home", "system": "preferences-system", "devices": "preferences-system-bluetooth",
+    "network": "nyxus-netusage", "personal": "preferences-desktop-theme", "apps": "applications-all",
+    "accounts": "user-info", "time": "preferences-desktop-locale", "access": "accessibility",
+    "privacy": "security-high", "updates": "system-software-update", "about": "help-about"
+};
+var CATEGORY_GLYPH = {
+    "": "home", "system": "display", "devices": "bt", "network": "wifi", "personal": "brush",
+    "apps": "apps", "accounts": "user", "time": "clock", "access": "access", "privacy": "shield",
+    "updates": "refresh", "about": "info", "developer": "code"
+};
+
+// the Font Awesome characters the pages used, each to the house glyph that means the same thing
+var FA = {
+    "f071": "warn", "f05a": "info", "f017": "clock", "f021": "refresh", "f084": "key", "f1da": "clock",
+    "f002": "search", "f013": "gear", "f067": "plus", "f0ac": "globe", "f108": "display", "f0c5": "clip",
+    "f3ed": "shield", "f233": "chip", "f796": "net", "f2db": "chip", "f11c": "kb", "f130": "sound",
+    "f120": "term", "f109": "display", "f03e": "img", "f2ea": "refresh", "f0a0": "disk", "f0e7": "bolt",
+    "f070": "eye", "002b": "plus", "f2f1": "refresh", "f0b0": "filter", "f1eb": "wifi", "f0e8": "net",
+    "f6ff": "net", "f505": "shield", "f03d": "cam", "f02e": "info", "f53f": "brush", "f009": "grid",
+    "f26c": "display", "f21e": "heart", "f56d": "dl", "f135": "bolt", "f030": "cam", "f07c": "folder",
+    "f2f9": "refresh", "f0c7": "disk", "f0c3": "code", "f05e": "warn", "f031": "type", "f240": "battery",
+    "f15b": "note", "f2ed": "trash", "f1ab": "globe", "f133": "cal", "f062": "up", "f072": "share",
+    "f3fd": "bolt", "f3c5": "globe", "f624": "drop", "f00c": "check", "f519": "wifi", "f56f": "dl",
+    "f1e6": "bolt", "f011": "power", "f186": "moon", "f2dc": "snow", "f466": "box", "f15c": "log",
+    "f1f8": "trash", "f1b3": "box", "f1b2": "box", "f200": "grid", "f07b": "folder", "f1c0": "disk",
+    "f119": "info", "f028": "sound", "f1f6": "bell", "f1fc": "brush", "f538": "chip", "f17c": "term"
+};
+// a row that never had an icon: the first of these words found in its title decides
+var WORDS = [
+    ["wi-fi", "wifi"], ["wifi", "wifi"], ["hotspot", "wifi"], ["bluetooth", "bt"], ["paired", "bt"],
+    ["ethernet", "net"], ["network", "net"], ["vpn", "shield"], ["firewall", "shield"], ["dns", "globe"],
+    ["proxy", "globe"], ["airplane", "share"], ["night", "moon"], ["brightness", "sun"],
+    ["resolution", "display"], ["refresh", "refresh"], ["scale", "zoom"], ["display", "display"],
+    ["screen", "display"], ["monitor", "display"], ["volume", "sound"], ["microphone", "sound"],
+    ["sound", "sound"], ["audio", "sound"], ["output", "sound"], ["input", "sound"], ["music", "music"],
+    ["lyrics", "music"], ["notif*", "bell"], ["disturb", "bell"],
+    ["password", "key"], ["passkey", "key"], ["encrypt*", "key"], ["sign-in", "key"], ["lock", "lock"],
+    ["security", "shield"], ["privacy", "shield"], ["permission", "shield"], ["protect*", "shield"], ["camera", "cam"],
+    ["keyboard", "kb"], ["keys", "kb"], ["shortcut", "kb"], ["super", "kb"], ["typing", "kb"],
+    ["layout", "kb"], ["repeat", "kb"], ["pointer", "cur"], ["cursor", "cur"], ["mouse", "mouse"],
+    ["touchpad", "mouse"], ["scroll", "mouse"], ["printer", "printer"], ["scanner", "printer"],
+    ["usb", "usb"], ["removable", "usb"], ["drive", "disk"], ["disk", "disk"], ["storage", "disk"],
+    ["backup", "disk"], ["snapshot", "disk"], ["trash", "trash"], ["package", "box"], ["flatpak", "box"],
+    ["update", "refresh"], ["firmware", "chip"], ["hardware", "chip"], ["processor", "chip"],
+    ["memory", "chip"], ["machine", "chip"], ["kernel", "term"], ["terminal", "term"], ["shell", "term"],
+    ["battery", "battery"], ["power", "power"], ["sleep", "moon"], ["awake", "eye"], ["lid", "display"],
+    ["speed", "bolt"], ["motion", "wind"], ["animat*", "wind"], ["blur", "layers"], ["layer", "layers"],
+    ["theme", "brush"], ["look", "brush"], ["paint", "brush"], ["colour", "brush"], ["color", "brush"],
+    ["corner", "brush"], ["mark", "brush"], ["wallpaper", "img"], ["picture", "img"], ["sky", "globe"],
+    ["planet", "globe"], ["earth", "globe"], ["widget", "widget"], ["weather", "cloud"],
+    ["clock", "clock"], ["time", "clock"], ["date", "cal"], ["seconds", "clock"], ["zone", "globe"],
+    ["language", "globe"], ["format", "cal"], ["font", "type"], ["text", "type"], ["size", "zoom"],
+    ["start", "apps"], ["menu", "apps"], ["app", "apps"], ["taskbar", "win"], ["bar", "win"],
+    ["window", "win"], ["desktop", "win"], ["account", "user"], ["user", "user"], ["icc", "brush"],
+    ["administrator", "user"], ["name", "pen"], ["rename", "pen"], ["note", "note"], ["sticky", "note"],
+    ["clipboard", "clip"], ["copy", "clip"], ["folder", "folder"], ["file", "folder"], ["log", "log"],
+    ["phone", "phone"], ["shar*", "share"], ["device", "usb"], ["search", "search"], ["find", "search"],
+    ["filter", "filter"], ["help", "help"], ["about", "info"], ["system", "gear"], ["preview", "eye"],
+    ["hide", "eye"], ["show", "eye"], ["confirm", "check"], ["reset", "refresh"], ["reload", "refresh"],
+    ["temperature", "temp"], ["warmth", "temp"], ["when", "clock"], ["schedule", "clock"], ["hours", "clock"],
+    ["orientation", "refresh"], ["rotat*", "refresh"], ["sync", "bolt"], ["mirror", "layers"], ["arrange", "grid"],
+    ["mode", "filter"], ["host", "globe"], ["port", "net"], ["gateway", "net"], ["address", "net"],
+    ["hotspot", "wifi"], ["fan", "wind"], ["accessib*", "access"], ["contrast", "access"]
+];
+
+function faGlyph(ch) {
+    var s = String(ch || "");
+    if (s === "") return "";
+    var cp = ("0000" + s.charCodeAt(0).toString(16)).slice(-4);
+    return FA[cp] || "";
+}
+// A word counts where it STARTS a word of the title ("name" in "Computer name", not in "unnamed"),
+// and of the words that do, the one that comes LAST in the title wins: titles are written
+// qualifier-first ("Screen lock", "Night light schedule"), so the last word is the subject.
+function wordGlyph(title) {
+    var t = " " + String(title || "").toLowerCase().replace(/[^a-z0-9-]+/g, " ") + " ";
+    if (t.trim() === "") return "";
+    var best = "", at = -1;
+    for (var i = 0; i < WORDS.length; i++) {
+        var w = WORDS[i][0], stem = w.charAt(w.length - 1) === "*";
+        if (stem) w = w.substring(0, w.length - 1);
+        var k = t.lastIndexOf(" " + w);
+        if (k < 0) continue;
+        if (!stem) {
+            // the whole word, or its plural: "app" is not "apply", "name" is not "named"
+            var after = t.substring(k + 1 + w.length, k + 3 + w.length);
+            if (!(after.charAt(0) === " " || after === "s " || after === "es"))
+                continue;
+        }
+        if (k > at) { at = k; best = WORDS[i][1]; }
+    }
+    return best;
+}
+// the house glyph for a row: its own icon, its old font glyph, its title, then the page's
+function pick(icon, fa, title, pageGlyph) {
+    var g = String(icon || "");
+    if (g !== "" && Icons.ICONS[g]) return g;
+    g = faGlyph(fa);            if (g !== "") return g;
+    g = wordGlyph(title);       if (g !== "") return g;
+    g = String(pageGlyph || ""); if (g !== "" && Icons.ICONS[g]) return g;
+    return "gear";
+}
+function isDrawn(name) { return DRAWN.indexOf(String(name)) >= 0; }
+function isHouse(name) { return HOUSE.indexOf(String(name)) >= 0; }
+// Where the house theme keeps each of those. The FILE is named rather than asked of the icon
+// provider: "drive-harddisk" exists twice in NYXUS-Dark (the disc under apps/, a filled drive
+// under devices/) and the provider answered with the wrong one on the live desktop.
+var HOUSE_DIR = { "edit-find": "actions", "computer": "devices", "dialog-warning": "status", "dialog-question": "status" };
+function houseFile(name) {
+    return "file:///usr/share/icons/NYXUS-Dark/scalable/" + (HOUSE_DIR[name] || "apps") + "/" + name + ".svg";
+}
+
+// ---- the generated disc --------------------------------------------------------------------------
+// The circle, the ring and the ink are the redrawn set's own numbers (st-icons/go-home.svg): r 29 on
+// a 64 box, a 2.2 ring on the 5-stop rose-to-cyan gradient, #edf1ff strokes at 4.2 with round ends.
+function n(v) { return Math.round(v * 100) / 100; }
+function glyphSvg(name) {
+    var cmds = Icons.ICONS[name] || Icons.ICONS["gear"], out = "";
+    for (var i = 0; i < cmds.length; i++) {
+        var t = cmds[i].split(" "), op = t[0], a = t.slice(1), j, d;
+        if (op === "P" || op === "Z" || op === "F") {
+            d = "";
+            for (j = 0; j < a.length; j++) { var p = a[j].split(","); d += (j ? "L" : "M") + n(+p[0]) + " " + n(+p[1]); }
+            if (op !== "P") d += "Z";
+            out += '<path d="' + d + '"' + (op === "F" ? ' fill="#edf1ff" stroke="none"' : '') + '/>';
+        } else if (op === "R" || op === "Q") {
+            var x = +a[0], y = +a[1], w = +a[2], h = +a[3], c = +(a[4] || 0), x1 = x + w, y1 = y + h;
+            d = op === "R"
+                ? "M" + n(x + c) + " " + n(y) + "L" + n(x1) + " " + n(y) + "L" + n(x1) + " " + n(y1 - c) + "L" + n(x1 - c) + " " + n(y1)
+                  + "L" + n(x) + " " + n(y1) + "L" + n(x) + " " + n(y + c) + "Z"
+                : "M" + n(x + c) + " " + n(y) + "L" + n(x1 - c) + " " + n(y) + "L" + n(x1) + " " + n(y + c) + "L" + n(x1) + " " + n(y1 - c)
+                  + "L" + n(x1 - c) + " " + n(y1) + "L" + n(x + c) + " " + n(y1) + "L" + n(x) + " " + n(y1 - c) + "L" + n(x) + " " + n(y + c) + "Z";
+            out += '<path d="' + d + '"/>';
+        } else if (op === "C") {
+            out += '<circle cx="' + n(+a[0]) + '" cy="' + n(+a[1]) + '" r="' + n(+a[2]) + '"/>';
+        } else if (op === "A") {
+            var cx = +a[0], cy = +a[1], r = +a[2], a0 = +a[3] * Math.PI / 180, a1 = +a[4] * Math.PI / 180;
+            var large = Math.abs(+a[4] - +a[3]) > 180 ? 1 : 0;
+            out += '<path d="M' + n(cx + r * Math.cos(a0)) + " " + n(cy + r * Math.sin(a0)) + "A" + n(r) + " " + n(r) + " 0 " + large
+                 + " 1 " + n(cx + r * Math.cos(a1)) + " " + n(cy + r * Math.sin(a1)) + '"/>';
+        } else if (op === "D") {
+            out += '<circle cx="' + n(+a[0]) + '" cy="' + n(+a[1]) + '" r="1.1" fill="#edf1ff" stroke="none"/>';
+        }
+    }
+    return out;
+}
+var _cache = {};
+function discUrl(name) {
+    var k = String(name || "gear");
+    if (_cache[k]) return _cache[k];
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs>'
+        + '<radialGradient id="bg" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="#040b0e"/><stop offset="100%" stop-color="#020506"/></radialGradient>'
+        + '<linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5cc6ea"/><stop offset="28%" stop-color="#7a63f0"/>'
+        + '<stop offset="58%" stop-color="#aa6ece"/><stop offset="85%" stop-color="#d765a2"/><stop offset="100%" stop-color="#ae206c"/></linearGradient></defs>'
+        + '<circle cx="32" cy="32" r="29" fill="url(#bg)" stroke="url(#ring)" stroke-width="2.2"/>'
+        + '<g transform="translate(32 32) scale(1.42) translate(-12 -12)" fill="none" stroke="#edf1ff" stroke-width="2.96" stroke-linecap="round" stroke-linejoin="round">'
+        + glyphSvg(k) + '</g></svg>';
+    _cache[k] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    return _cache[k];
+}

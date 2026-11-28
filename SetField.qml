@@ -14,8 +14,16 @@
 // `text` is two-way: set it to fill the field, read it (or `edited`) to hear
 // the user. `accepted` fires on Enter. `invalid` draws the warning seam — for
 // a field whose value would be refused, said BEFORE the button is pressed.
+// ── REDESIGN BUILD PHASE 2026-11-28 · the face, and the right-click menu ────
+// The field's well is now the Start search field's (approved StartCard): a rounded well on the
+// card, a hairline that turns to the accent when it has the caret. It replaces the etched,
+// chamfered well with its inner shadow.
+// INTERACTION_GAPS 15 / "gaps not on his list" 1: a text field had no right-click menu on any
+// Settings page. It has one now (Cut / Copy / Paste / Select all, appkit/FieldMenu), added HERE so
+// all of them get it. A caller that already hangs its own FieldMenu on the field keeps that one.
 import QtQuick
 import QtQuick.Layouts
+import "./appkit"
 
 Item {
     id: field
@@ -39,32 +47,32 @@ Item {
     function focusField() { input.forceActiveFocus(); }
 
     // focus ring: a 2-hair gap and a 2-hair ring OUTSIDE the cut (mockup .field:focus)
-    SetEtch {
+    SmoothRect {
         anchors.fill: parent
-        anchors.margins: -(Theme.hair * 4)
-        cut: 8 + Theme.hair * 4
-        visible: input.activeFocus
-        edge: FaceKit.a(FaceKit.instFocus, 0.70)
-        edgeWidth: Theme.hair * 2
-        fill: "transparent"
-        hi: "transparent"; lip: "transparent"
+        radius: Theme.r1
+        color: Theme.soften(Theme.void_, Theme.aBorder)
+        border.width: input.activeFocus || field.invalid ? 2 : 1
+        border.color: field.invalid ? Theme.danger
+                    : input.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                    : Theme.soften(Theme.lookSeam, hh.hovered ? Theme.aFocus : Theme.aStrong)
     }
-    SetEtch {
+    // the built-in right-click menu, unless the caller brought one
+    property bool _ownMenu: false
+    Component.onCompleted: {
+        for (var i = 0; i < field.children.length; i++) {
+            var c = field.children[i];
+            if (c && c !== builtinMenu && c.target !== undefined && String(c).indexOf("FieldMenu") >= 0) {
+                field._ownMenu = true;
+                break;
+            }
+        }
+    }
+    Loader {
+        id: builtinMenu
         anchors.fill: parent
-        cut: 8
-        fill: Qt.rgba(0, 0, 0, 0.32)
-        edge: field.invalid ? Theme.danger
-              : input.activeFocus ? FaceKit.instLit
-              : hh.hovered ? FaceKit.a(FaceKit.instAcc, 0.60) : FaceKit.instLine
-        hi: "transparent"; lip: "transparent"
-    }
-    // the well: a 2-hair dark shadow under the top edge
-    Rectangle {
-        anchors.left: parent.left; anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.leftMargin: 8; anchors.topMargin: Theme.hair
-        height: Theme.hair * 2
-        color: Qt.rgba(0, 0, 0, 0.45)
+        z: 10
+        active: !field._ownMenu
+        sourceComponent: FieldMenu { target: input }
     }
     HoverHandler { id: hh; cursorShape: Qt.IBeamCursor }
 
@@ -75,11 +83,11 @@ Item {
         anchors.leftMargin: Theme.s5
         anchors.rightMargin: Theme.s5
         verticalAlignment: TextInput.AlignVCenter
-        color: FaceKit.text
+        color: Theme.text
         selectionColor: Theme.soften(Theme.tokenAccentInteractive, 0.45)
         selectedTextColor: Theme.text
         font.family: field.numeric ? Theme.fNum : Theme.fUi
-        font.pixelSize: field.numeric ? Theme.instTCap : Theme.instTBody
+        font.pixelSize: field.numeric ? Theme.tLabel : Theme.tBody
         selectByMouse: true
         clip: true
         maximumLength: field.maximumLength
@@ -92,9 +100,9 @@ Item {
             width: parent.width
             visible: input.text === "" && !input.activeFocus
             text: field.placeholder
-            color: FaceKit.instDim
+            color: Theme.textDim
             font.family: Theme.fUi
-            font.pixelSize: Theme.instTBody
+            font.pixelSize: Theme.tBody
             elide: Text.ElideRight
         }
     }

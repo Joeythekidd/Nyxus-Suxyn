@@ -1,13 +1,9 @@
 import QtQuick
 
-// AppInst — the app-window instrument header/readout block (2026-11-25).
-// SetInstGeneric with app-sized padding, so apps and Settings pages share ONE
-// component and one set of props (label, status, level, live, headline,
-// subtitle, readouts, ring*, pip*, spark). Sits at the top of an AppWindow
-// content slot:
-//   AppInst { label: qsTr("Location"); status: qsTr("Live");
-//             readouts: [{label: "Items", value: "42"}] }
-SetInstGeneric {
+// The apps' hero instrument. It derives from SetInstClassic (the instrument as it was), not from
+// SetInstGeneric, which the Settings rebuild turned into a one-row section (2026-11-28). The apps
+// are a later surface of the redesign; until their pass they look exactly as they did.
+SetInstClassic {
     pad: Theme.s6
     padTop: Theme.s5
 }

@@ -1,11 +1,12 @@
+// Nyxus Suxyn — SetEmpty: there is nothing here yet (redesign build phase, 2026-11-28).
+//
+// It was a dashed, square-cornered frame with an etched cut-corner plate. It is now a quiet card of
+// the approved family: the same glass card as a row, a disc, a title, one line of what to do, and
+// the action if the page gives one. An error wears the danger tint. Name, `icon`, `title`, `text`,
+// `error` and the default action slot are unchanged.
 import QtQuick
 import QtQuick.Layouts
 
-// SetEmpty — the empty / error state of the instrument family (v2,
-// 2026-11-25): a 48 gem with an icon, a title, a line of text and an optional
-// action. `error` swaps the dashed hairline for a danger-tinted box. The
-// action slot takes any child (usually a SetButton).
-//   icon  NyxIcon name   title   text   error  danger variant
 Item {
     id: em
     property string icon: "info"
@@ -16,41 +17,20 @@ Item {
 
     implicitWidth: 320
     implicitHeight: Theme.up4(col.implicitHeight + 2 * Theme.s8)
+    Layout.fillWidth: true
 
-    PxSnap { id: snp }
-    readonly property color tone: error ? Theme.danger : FaceKit.instLit
-
-    // dashed hairline frame (device-pixel dashes) or danger box
-    Canvas {
-        id: frame
+    StartSlab {
         anchors.fill: parent
-        canvasSize: Qt.size(Math.max(1, width), Math.max(1, height))
-        renderTarget: Canvas.Image
-        antialiasing: false
-        transform: Translate { x: snp.dx; y: snp.dy }
-        readonly property string key: [width, height, em.error, Theme.dpr, FaceKit.instLine, em.tone].join("|")
-        onKeyChanged: requestPaint()
-        onPaint: {
-            var c = getContext("2d"); c.reset(); c.scale(1 / Theme.dpr, 1 / Theme.dpr);
-            var d = Theme.dpr, W = Math.round(width * d), H = Math.round(height * d), h = Math.max(1, Math.round(d));
-            if (em.error) {
-                c.fillStyle = FaceKit.a(em.tone, 0.46);
-                c.fillRect(0, 0, W, h); c.fillRect(0, H - h, W, h); c.fillRect(0, 0, h, H); c.fillRect(W - h, 0, h, H);
-                return;
-            }
-            c.fillStyle = FaceKit.instLine;
-            var on = Math.round(4 * d), off = Math.round(4 * d);
-            for (var x = 0; x < W; x += on + off) { var w = Math.min(on, W - x); c.fillRect(x, 0, w, h); c.fillRect(x, H - h, w, h); }
-            for (var y = 0; y < H; y += on + off) { var l = Math.min(on, H - y); c.fillRect(0, y, h, l); c.fillRect(W - h, y, h, l); }
-        }
+        cornerRadius: Theme.r2
+        level: 1
+        floorOn: true
+        ground: Theme.elevated
     }
-    Rectangle {
+    SmoothRect {
         visible: em.error
-        anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0; color: FaceKit.a(em.tone, 0.07) }
-            GradientStop { position: 1; color: "transparent" }
-        }
+        anchors.fill: parent; radius: Theme.r2
+        color: Theme.soften(Theme.danger, Theme.gVeil)
+        border.width: 1; border.color: Theme.soften(Theme.danger, Theme.aRule)
     }
 
     ColumnLayout {
@@ -58,49 +38,41 @@ Item {
         anchors.centerIn: parent
         width: parent.width - 2 * Theme.s6
         spacing: Theme.s4
-        Item {
+        SetDisc {
             Layout.alignment: Qt.AlignHCenter
-            implicitWidth: Theme.s12; implicitHeight: Theme.s12
-            width: Theme.s12; height: Theme.s12
-            SetEtch {
-                anchors.fill: parent
-                cut: 8
-                gradient: true
-                fillTop: FaceKit.a(em.tone, 0.18)
-                fill: FaceKit.a(em.tone, 0.04)
-                edge: FaceKit.a(em.tone, em.error ? 0.60 : 0.46)
-            }
-            NyxIcon { anchors.centerIn: parent; name: em.icon; size: 24; color: em.tone }
+            Layout.preferredWidth: 40; Layout.preferredHeight: 40
+            glyph: em.icon; size: 40
         }
         Text {
             renderType: Theme.textCrisp
             Layout.alignment: Qt.AlignHCenter
+            Layout.maximumWidth: col.width
             visible: em.title !== ""
             text: em.title
+            elide: Text.ElideRight
             font.family: Theme.fUi
-            font.pixelSize: Theme.instTBody
-            font.weight: Font.DemiBold
-            color: FaceKit.text
+            font.pixelSize: Theme.tBody
+            font.weight: Font.Medium
+            color: Theme.text
         }
         Text {
             renderType: Theme.textCrisp
             Layout.alignment: Qt.AlignHCenter
-            Layout.maximumWidth: 320
+            Layout.maximumWidth: Math.min(360, col.width)
             visible: em.text !== ""
             text: em.text
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
             font.family: Theme.fUi
-            font.pixelSize: Theme.instTCap
-            color: FaceKit.instDim
+            font.pixelSize: Theme.tCaption + 1
+            color: Theme.textMuted
         }
         Item {
-            id: actBox
             Layout.alignment: Qt.AlignHCenter
             visible: act.children.length > 0
             implicitWidth: act.childrenRect.width
             implicitHeight: act.childrenRect.height
-            Row { id: act }
+            Row { id: act; spacing: Theme.s4 }
         }
     }
 }
