@@ -172,17 +172,8 @@ Item {
             card.openSubmenu(i, byKey);
             return;
         }
-        if (M.needsConfirm(e) && card.armedIndex !== i) {   // first press arms, second acts
-            card.armedIndex = i;
-            armT.restart();
-            return;
-        }
-        card.armedIndex = -1;
         card.picked(e);
     }
-    property int armedIndex: -1
-    onCurrentIndexChanged: if (card.armedIndex !== card.currentIndex) card.armedIndex = -1
-    Timer { id: armT; interval: 4000; onTriggered: card.armedIndex = -1 }
     function activateCurrent() { card.activateRow(card.currentIndex, true); }
     function openSubmenu(i, focusFirst) {
         hoverT.stop();
@@ -505,7 +496,7 @@ Item {
                         x: card.hasLead ? Theme.s6 + card.glyphPx + Theme.s4 : Theme.s6
                         width: Math.max(0, trailBox.x - x - Theme.s4)
                         y: Math.round((row.height - height) / 2)
-                        text: (card.armedIndex === row.index) ? qsTr("Confirm: %1").arg(M.labelOf(row.e)) : M.labelOf(row.e)
+                        text: M.labelOf(row.e)
                         color: row.ink
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody

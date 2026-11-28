@@ -72,7 +72,6 @@ Clock         1.0 Clock.qml
 UsbDock       1.0 UsbDock.qml
 PullDown      1.0 PullDown.qml
 PowerMenu     1.0 PowerMenu.qml
-PowerCard     1.0 PowerCard.qml
 TaskView      1.0 TaskView.qml
 Toasts        1.0 Toasts.qml
 # B2-c 2026-08-17 — the volume OSD. §4.12 named it, §6 listed it, and it had

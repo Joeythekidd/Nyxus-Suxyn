@@ -80,7 +80,7 @@ Item {
             floorOn: true
             seam: true
         }
-        GlassEdgeFine {
+        GlassEdge {
             anchors.fill: parent
             radiusTL: Theme.r3
             radiusTR: Theme.r3
@@ -138,7 +138,7 @@ Item {
                 Layout.fillWidth: true
                 visible: sh.warn.length > 0
                 text: sh.warn
-                color: Theme.warn
+                color: Theme.paintLayers.magma[0]
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Theme.wStrong
                 wrapMode: Text.Wrap
             }
@@ -153,12 +153,13 @@ Item {
                     SetButton {
                         required property var modelData
                         text: modelData.label
+                        small: true
                         primary: modelData.id === sh.defaultId
                         ghost: modelData.id !== sh.defaultId
                         onClicked: sh.pick(modelData.id)
                     }
                 }
-                SetButton { text: sh.cancelLabel; ghost: true; onClicked: sh.pick("") }
+                SetButton { text: sh.cancelLabel; small: true; ghost: true; onClicked: sh.pick("") }
             }
         }
     }

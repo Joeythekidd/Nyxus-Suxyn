@@ -107,17 +107,3 @@ function findPrefix(rows, prefix, from) {
     }
     return -1;
 }
-
-// A danger row that destroys something asks once before it acts (lane 4, "danger rows ask before
-// destroying"): the first press arms it ("Confirm: Delete"), a second press inside 4 s does it.
-// Exempt: rows that open their own dialog (label ends in an ellipsis), rows that are recoverable
-// (Trash), rows that only close or restart something, and any row that says `confirm: false`.
-function needsConfirm(e) {
-    if (!e || e.danger !== true || e.confirm === false)
-        return false;
-    var l = labelOf(e);
-    if (/(…|\.\.\.)\s*$/.test(l))
-        return false;
-    return /delete|forget|permanent|erase|wipe|remove|clear|empty/i.test(l)
-        && !/trash|sidebar/i.test(l);
-}

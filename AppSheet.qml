@@ -97,7 +97,7 @@ FocusScope {
             floorOn: true
             seam: true
         }
-        GlassEdgeFine {
+        GlassEdge {
             anchors.fill: parent
             radiusTL: Theme.r3
             radiusTR: Theme.r3
@@ -152,23 +152,16 @@ FocusScope {
                 onAccepted: sh.accept()
                 Component.onCompleted: pw.inputItem.echoMode = TextInput.Password
             }
-            // a Flow, right to left, so four buttons wrap instead of running out of the card;
-            // the primary action is declared first and so sits at the right edge
-            Flow {
+            RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.s2
                 spacing: Theme.s4
-                layoutDirection: Qt.RightToLeft
+                Item { Layout.fillWidth: true }
                 SetButton {
-                    text: sh.primaryText
-                    primary: true
-                    onClicked: sh.accept()
-                }
-                SetButton {
-                    visible: sh.secondaryText.length > 0
-                    text: sh.secondaryText
+                    visible: sh.showCancel
+                    text: sh.cancelText
                     ghost: true
-                    onClicked: sh.secondary()
+                    onClicked: sh.cancelled()
                 }
                 SetButton {
                     visible: sh.tertiaryText.length > 0
@@ -177,10 +170,15 @@ FocusScope {
                     onClicked: sh.tertiary()
                 }
                 SetButton {
-                    visible: sh.showCancel
-                    text: sh.cancelText
+                    visible: sh.secondaryText.length > 0
+                    text: sh.secondaryText
                     ghost: true
-                    onClicked: sh.cancelled()
+                    onClicked: sh.secondary()
+                }
+                SetButton {
+                    text: sh.primaryText
+                    primary: true
+                    onClicked: sh.accept()
                 }
             }
         }
