@@ -52,7 +52,9 @@ PreviewKit {
             try {
                 kit.say(kit.audit(good) === "", "a good row (value, chip, switch, meter) reports no fault");
                 kit.say(kit.audit(plain) === "", "a good title-only row reports no fault");
-                kit.say(kit.audit(victim) === "", "a good row reports no fault for what ANOTHER row draws over it (that row reports it)");
+                var fv = kit.audit(victim);
+                kit.say(fv.indexOf("of the row 'Rename' lies over this row's card") >= 0,
+                        "the row under another row's stray part reports it too (seen even if that row is never audited)");
                 var f1 = kit.audit(lowCtl);
                 kit.say(f1.indexOf("outside its row") >= 0 && f1.indexOf("Updates") >= 0 && f1.indexOf("centred") >= 0,
                         "a trailing control drawn one row low: outside its card, over the next card, not centred on its row");

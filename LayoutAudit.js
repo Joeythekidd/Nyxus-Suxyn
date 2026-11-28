@@ -101,7 +101,7 @@ function collect(root) {
         if (it.width <= 0 && it.height <= 0 && _kids(it).length === 0) return;
         var p = it.mapToItem(root, 0, 0);
         var me = { x: p.x, y: p.y, w: it.width, h: it.height };
-        if (_isRow(it) && it.height > 0) {
+        if (_isRow(it)) {                         // a row of 0 px still owns what it draws (a height that did not resolve)
             var card = clip ? _inter(me, clip) : me;
             owner = { item: it, card: me, vis: card, title: String(it.title || "(untitled)") };
             rows.push(owner);
@@ -144,6 +144,11 @@ function rowFaults(row, tail, root) {
     for (i = 0; i < D.rows.length; i++) if (D.rows[i].item === row) { me = D.rows[i]; break; }
     if (!me) return "";
     var card = me.card, told = [];
+    if (card.h < 1) {
+        var parts = 0;
+        for (i = 0; i < D.leaves.length; i++) if (D.leaves[i].owner === me && D.leaves[i].item !== row) parts++;
+        if (parts > 0) f.push("this row is " + _r(card.h) + " px high (its height did not resolve) and draws " + parts + " parts");
+    }
     function under(it) { for (var p = it.parent; p; p = p.parent) if (told.indexOf(p) >= 0) return true; return false; }
     for (i = 0; i < D.leaves.length; i++) {
         var L = D.leaves[i];
@@ -158,7 +163,15 @@ function rowFaults(row, tail, root) {
             }
             if (bad) told.push(L.item);
         } else if (L.owner !== me && me.vis) {
-            if (L.owner !== null && L.owner !== undefined) continue;      // other rows report their own
+            if (L.owner !== null && L.owner !== undefined) {
+                // another row's part over THIS card: said here too, so the fault is seen even when the
+                // row that draws it is never audited itself (Settings' audit skips rows of 0 px)
+                if (me.vis.h > 0.5 && _inter(L.box, me.vis)) {
+                    f.push(L.desc + " of the row '" + L.owner.title + "' lies over this row's card");
+                    told.push(L.item);
+                }
+                continue;
+            }
             if (!_inter(L.box, me.vis)) continue;
             // painted ABOVE the card it covers (a heading, a chip, a popup, a face), or a TEXT hidden under
             // it; a surface or a picture behind the card (the page ground, the wallpaper) is not a fault
