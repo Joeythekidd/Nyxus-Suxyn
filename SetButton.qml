@@ -53,9 +53,14 @@ Item {
     // none: if two controls want it, the page is wrong, not the button.
     // `danger` wins where both are set — a destructive action's warning
     // outranks a page's suggestion, and `_armed` overrides everything.
+    // ROUND 2 (2026-11-28, owner rule "action buttons one style, only the dangerous action
+    // accented"; decided for the owner and logged): `primary` no longer paints anything. It is kept
+    // so the pages that set it do not break, and the face it used to get is the face every button has.
     property bool primary: false
     // 2026-11-25 instrument family: quiet variant (hairline, no ground) and
     // the compact size. Both default off, so every existing call is unchanged.
+    // ROUND 2: `ghost` and `small` no longer change the button either (same face, edge, height,
+    // padding, glyph and type as every other button); kept so their callers do not break.
     property bool ghost: false
     property bool small: false
     property bool busy: false
@@ -142,12 +147,12 @@ Item {
     // v2: padding 16 (12 small), glyph 16 (12 small) + gap 8 (4 small); width
     // rounded UP to the 4 px grid so the neighbours stay on whole device px.
     property string icon: ""          // NyxIcon name (preferred over `glyph`)
-    readonly property real _padX: btn.small ? Theme.s5 : Theme.s6
-    readonly property real _gap: btn.small ? Theme.s2 : Theme.s4
+    readonly property real _padX: Theme.s6
+    readonly property real _gap: Theme.s4
     readonly property bool _hasGlyph: (btn.icon !== "" || btn.glyph !== "") && !btn.busy
-    implicitWidth: Theme.up4(label.implicitWidth + (btn._hasGlyph ? (btn.small ? 12 : 16) + btn._gap : 0)
+    implicitWidth: Theme.up4(label.implicitWidth + (btn._hasGlyph ? Theme.iconMenu + btn._gap : 0)
                              + (btn.busy ? 12 + btn._gap : 0) + 2 * btn._padX)
-    implicitHeight: btn.small ? Theme.instBtnHSm : Theme.instBtnH
+    implicitHeight: Theme.instBtnH
 
     readonly property string _label: btn.busy ? btn.busyText
                                    : btn._done ? btn.doneText
@@ -204,6 +209,11 @@ Item {
     //   primary              lit accent ground, ink label
     //   ghost                no ground, hairline edge
     //   danger               ember family; arms on the first press (unchanged)
+    // ROUND 2 · ONE STYLE (2026-11-28): every variant now has the SAME face (Theme.textDim at aWash),
+    // the same edge (Theme.lookSeam at aStrong), the same 32 px height and the same padding, glyph and
+    // type, and differs only in INK: neutral Theme.text for default / primary / ghost, the danger ink
+    // for danger. The states keep their own paint: armed (the ember fill and edge, DemiBold, the
+    // confirm label), focus (the 2 px ring), busy (the dots), done, disabled (face at 0.4).
     // Press / busy / armed / done logic above is untouched; only paint moved.
     // HOVER AND PRESS (polish 2026-11-28): one shared treatment, HoverWash, for every variant: a soft
     // wash and a 1 px sheen on hover, a slight dim under a press. The face no longer changes its own fill,
@@ -220,17 +230,11 @@ Item {
         radius: Theme.r1
         opacity: btn._off ? 0.4 : 1
         color: btn._armed ? Theme.soften(btn._dangerInk, 0.34)
-             : btn._primaryRest ? Theme.soften(Theme.accent, 0.30)
-             : btn._dangerRest ? Theme.soften(Theme.text, 0.07)
-             : btn.ghost ? Theme.soften(Theme.textDim, 0)
              : Theme.soften(Theme.textDim, Theme.aWash)
         border.width: btn.activeFocus && !btn._off ? 2 : 1
         border.color: btn.activeFocus && !btn._off
                       ? Theme.soften(btn.danger ? btn._dangerInk : Theme.tokenAccentInteractive, Theme.aFocus)
                     : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
-                    : btn._dangerRest ? Theme.soften(Theme.text, 0.12)
-                    : btn._primaryRest ? Theme.soften(Theme.accent, 0.9)
-                    : btn.ghost ? Theme.soften(Theme.lookSeam, Theme.aHover)
                     : Theme.soften(Theme.lookSeam, Theme.aStrong)
 
         HoverWash {
@@ -249,7 +253,7 @@ Item {
                 visible: btn.icon !== "" && !btn.busy
                 anchors.verticalCenter: parent.verticalCenter
                 name: btn.icon !== "" ? btn.icon : "gear"
-                size: btn.small ? 12 : Theme.iconMenu
+                size: Theme.iconMenu
                 color: label.color
             }
             // a legacy Font Awesome glyph is drawn as its house-glyph twin, never as the font
@@ -257,7 +261,7 @@ Item {
                 visible: btn.glyph !== "" && btn.icon === "" && !btn.busy && SetIcons.faGlyph(btn.glyph) !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 name: SetIcons.faGlyph(btn.glyph) || "gear"
-                size: btn.small ? 12 : Theme.iconMenu
+                size: Theme.iconMenu
                 color: label.color
             }
             Row {
@@ -288,8 +292,8 @@ Item {
                 color: btn.danger && !btn._done ? (btn._armed || btn.activeFocus ? Theme.text : btn._dangerInk)
                                                 : Theme.text
                 font.family: Theme.fUi
-                font.pixelSize: btn.small ? Theme.tLabel : Theme.tBody
-                font.weight: btn._armed || btn._primaryRest ? Font.DemiBold : Font.Medium
+                font.pixelSize: Theme.tBody
+                font.weight: btn._armed ? Font.DemiBold : Font.Medium
             }
         }
     }
