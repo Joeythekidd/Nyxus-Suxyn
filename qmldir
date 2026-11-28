@@ -407,11 +407,33 @@ AppField        1.0 AppField.qml
 SetChromeBtn    1.0 SetChromeBtn.qml
 SetTab          1.0 SetTab.qml
 SurfaceFloor 1.0 SurfaceFloor.qml
+# icon tiers: AppPlate (app tier, also the old slab) + GlyphIcon (system tier)
+GlyphIcon       1.0 GlyphIcon.qml
+# SmoothRect: SDF rounded rect (needs SmoothBorder + shaders/smooth.frag.qsb); AppPlate/GlyphIcon draw with it
+SmoothBorder    1.0 SmoothBorder.qml
+SmoothRect      1.0 SmoothRect.qml
 # polish primitives (2026-11-28) — owner: polish-primitives agent
-SmoothBorder 1.0 SmoothBorder.qml
-SmoothRect   1.0 SmoothRect.qml
 CanonEdge    1.0 CanonEdge.qml
 HoverWash    1.0 HoverWash.qml
 Presence     1.0 Presence.qml
 FocusRing    1.0 FocusRing.qml
 GreetingGlow 1.0 GreetingGlow.qml
+# RESTORED 2026-11-28 by polish-primitives: be8bddb (token-floor) dropped these registrations
+WidgetColumn  1.0 WidgetColumn.qml
+PaneFine      1.0 PaneFine.qml
+CutRectFine   1.0 CutRectFine.qml
+GlassEdgeFine 1.0 GlassEdgeFine.qml
+MirrorEdgeFine 1.0 MirrorEdgeFine.qml
+SetDisc              1.0 SetDisc.qml
+SetChip              1.0 SetChip.qml
+SetIndexRow          1.0 SetIndexRow.qml
+SetInstClassic       1.0 SetInstClassic.qml
+StartSlab            1.0 StartSlab.qml
+StartCard            1.0 StartCard.qml
+FlyCard                   1.0 FlyCard.qml
+MenuCard                  1.0 MenuCard.qml
+ToastCard     1.0 ToastCard.qml
+ToastStack    1.0 ToastStack.qml
+OsdCard       1.0 OsdCard.qml
+OsdGlyph      1.0 OsdGlyph.qml
+singleton LookIcons 1.0 LookIcons.qml
