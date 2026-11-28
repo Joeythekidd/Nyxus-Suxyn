@@ -57,8 +57,8 @@ Item {
             }
             var c = sp._c;
             var gr = ctx.createLinearGradient(0, 0, 0, H);
-            gr.addColorStop(0, Qt.rgba(c.r, c.g, c.b, 0.25));
-            gr.addColorStop(1, Qt.rgba(c.r, c.g, c.b, 0));
+            gr.addColorStop(0, Theme.soften(c, Theme.aRim));     // the alpha ladder (6c): was a bare 0.25
+            gr.addColorStop(1, Theme.soften(c, 0));
             ctx.beginPath(); ctx.moveTo(X(0), H - hw);
             for (var i = 0; i < n; ++i) ctx.lineTo(X(i), Y(i));
             ctx.lineTo(X(n - 1), H - hw); ctx.closePath();

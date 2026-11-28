@@ -232,19 +232,21 @@ Item {
         Row {
             anchors.centerIn: parent
             spacing: btn._gap
-            NyxIcon {
+            // the shared glyph (SetGlyph: the same drawing, weight and ink as the menus and the rows;
+            // it was NyxIcon's pixel-snapped painter, a second rendering of the same glyphs)
+            SetGlyph {
                 visible: btn.icon !== "" && !btn.busy
                 anchors.verticalCenter: parent.verticalCenter
-                name: btn.icon
-                size: btn.small ? 12 : 16
+                name: btn.icon !== "" ? btn.icon : "gear"
+                size: btn.small ? 12 : Theme.iconMenu
                 color: label.color
             }
             // a legacy Font Awesome glyph is drawn as its house-glyph twin, never as the font
-            NyxIcon {
+            SetGlyph {
                 visible: btn.glyph !== "" && btn.icon === "" && !btn.busy && SetIcons.faGlyph(btn.glyph) !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 name: SetIcons.faGlyph(btn.glyph) || "gear"
-                size: btn.small ? 12 : 16
+                size: btn.small ? 12 : Theme.iconMenu
                 color: label.color
             }
             Row {
@@ -297,4 +299,5 @@ Item {
     activeFocusOnTab: btn.enabled
     Keys.onSpacePressed: btn.press()
     Keys.onReturnPressed: btn.press()
+    Keys.onEnterPressed: btn.press()          // the keypad's Enter too (lane 1, KitTest)
 }

@@ -35,6 +35,8 @@ Item {
     property int maximumLength: 32767
     property alias inputItem: input
     readonly property bool editing: input.activeFocus
+    // a control that answers the right button itself: the row it sits on leaves that click to it (SetRow)
+    readonly property bool ownsContextMenu: true
 
     signal edited(string text)
     signal accepted()
@@ -79,6 +81,9 @@ Item {
     TextInput {
         renderType: Theme.textCrisp
         id: input
+        // Tab reaches every field (lane 1, 2026-11-28): a TextInput is not in the Tab chain by default,
+        // so no Settings text field could be reached from the keyboard
+        activeFocusOnTab: field.enabled
         anchors.fill: parent
         anchors.leftMargin: Theme.s5
         anchors.rightMargin: Theme.s5

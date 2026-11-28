@@ -112,14 +112,29 @@ Item {
     implicitHeight: Theme.instBtnH
     activeFocusOnTab: true
     opacity: choice.enabled ? 1.0 : 0.4
-    Keys.onSpacePressed: {
-        if (!choice.segmented && choice._opts.length > 0)
-            menu.open ? menu.close() : menu.show();
+    // THE OPEN LIST IS OPERATED FROM THE KEYBOARD (lane 1, 2026-11-28, "no dead ends"): Space / Enter
+    // opened the list, and then no key could move in it, pick from it or close it; only the pointer
+    // could. Now: Up / Down move the highlight (it starts on the current value), Enter / Space pick
+    // the highlighted option, Esc closes without choosing. With the list closed, Up / Down step the
+    // value as a native drop-down does.
+    function _activate() {
+        if (choice.segmented || choice._opts.length === 0) return;
+        if (menu.open && menu.hi >= 0 && menu.hi < choice._opts.length) choice.select(choice._opts[menu.hi].value);
+        else menu.open ? menu.close() : menu.show();
     }
-    Keys.onReturnPressed: {
-        if (!choice.segmented && choice._opts.length > 0)
-            menu.open ? menu.close() : menu.show();
+    Keys.onSpacePressed: choice._activate()
+    Keys.onReturnPressed: choice._activate()
+    Keys.onEnterPressed: choice._activate()
+    Keys.onUpPressed: function (e) {
+        if (choice.segmented) { e.accepted = false; return; }
+        if (menu.open) menu.hi = Math.max(0, menu.hi - 1); else choice._step(-1);
     }
+    Keys.onDownPressed: function (e) {
+        if (choice.segmented) { e.accepted = false; return; }
+        if (menu.open) menu.hi = Math.min(choice._opts.length - 1, menu.hi + 1); else choice._step(1);
+    }
+    Keys.onEscapePressed: function (e) { if (menu.open) menu.close(); else e.accepted = false; }
+    onActiveFocusChanged: if (!choice.activeFocus && menu.open && !menu.pointerInside) menu.close()
     // ── TRK-3730 · THE SEGMENTED FORM COULD BE FOCUSED BUT NOT OPERATED ──
     // `activeFocusOnTab` is true for BOTH renderings, but only the dropdown
     // answered the keyboard (Space/Return open the menu). A segmented choice
@@ -303,6 +318,8 @@ Item {
         id: menu
         property bool open: false
         property var instance: null
+        property int hi: -1                 // the keyboard highlight in the open list
+        property bool pointerInside: false  // a click in the list must not close it through the focus change
 
         function show() {
             if (menu.instance)
@@ -325,7 +342,11 @@ Item {
                 "menuWidth": 240,
                 "menuHeight": wanted
             });
+            menu.hi = 0;
+            for (var i = 0; i < choice._opts.length; ++i)
+                if (choice._opts[i].value === choice.value) { menu.hi = i; break; }
             menu.open = true;
+            choice.forceActiveFocus();
         }
 
         function close() {
@@ -334,6 +355,8 @@ Item {
                 menu.instance = null;
             }
             menu.open = false;
+            menu.hi = -1;
+            menu.pointerInside = false;
         }
     }
 
@@ -381,11 +404,13 @@ Item {
                 clip: true
                 model: choice._opts
                 boundsBehavior: Flickable.StopAtBounds
-                currentIndex: -1
-
+                currentIndex: menu.hi
+                onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                HoverHandler { onHoveredChanged: menu.pointerInside = hovered }
                 delegate: Item {
                     id: opt
                     required property var modelData
+                    required property int index
                     width: ListView.view.width
                     height: modelData.sub === "" ? 30 : 42
                     readonly property bool on: modelData.value === choice.value
@@ -397,7 +422,7 @@ Item {
                         color: "transparent"
 
                         StateEdge {
-                            hovered: optHov.hovered
+                            hovered: optHov.hovered || opt.index === menu.hi
                             focusRing: false
                             pressed: optTap.pressed
                             checked: opt.on
