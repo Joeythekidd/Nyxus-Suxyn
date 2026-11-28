@@ -406,7 +406,6 @@ SetPage {
 
                     SetButton {
                         text: pr.modelData.state === "paused" ? qsTr("Resume") : qsTr("Pause")
-                        glyph: ""
                         tone: page.tone
                         busy: page.busyTag === "pause-" + pr.modelData.name
                         onClicked: page.act("pause-" + pr.modelData.name,
@@ -416,7 +415,6 @@ SetPage {
 
                     SetButton {
                         text: qsTr("Make default")
-                        glyph: ""
                         tone: page.tone
                         enabled: !pr.isDefault
                         busy: page.busyTag === "def-" + pr.modelData.name
@@ -426,7 +424,6 @@ SetPage {
 
                     SetButton {
                         text: qsTr("Test page")
-                        glyph: ""
                         tone: page.tone
                         busy: page.busyTag === "test-" + pr.modelData.name
                         onClicked: page.act("test-" + pr.modelData.name, ["sh", "-c",
@@ -481,7 +478,6 @@ SetPage {
 
                     SetButton {
                         text: qsTr("Cancel")
-                        glyph: ""
                         danger: true
                         confirmText: "Cancel " + jb.modelData.id
                         tone: page.tone
@@ -508,7 +504,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Clear queue")
-                glyph: ""
                 danger: true
                 confirmText: page.jobs.length === 1
                              ? "Cancel 1 job" : "Cancel " + page.jobs.length + " jobs"
@@ -604,7 +599,6 @@ SetPage {
 
                     SetButton {
                         text: qsTr("Add")
-                        glyph: ""
                         tone: page.tone
                         busy: page.busyTag === "add-" + cand.queueName
                         onClicked: page.act("add-" + cand.queueName,
