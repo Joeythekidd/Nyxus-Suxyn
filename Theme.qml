@@ -2856,8 +2856,11 @@ Singleton {
     readonly property color plateMid:  lookMagma ? Qt.tint(surfaceBase, Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.07))
                                                  : Qt.darker(Qt.color(iceLayer[1]), 3.4)
     readonly property color plateFoot: lookMagma ? voidBase                     : Qt.darker(Qt.color(iceLayer[1]), 14)
-    // the plate's hairline edge: the Magma icons' own 0.22 amber; on Glacier as it was
-    readonly property color plateEdge: lookMagma ? Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.22)
+    // The plate's hairline edge: the look's glow at the same faint strength in both looks. (It was
+    // 0.22 on Magma for one commit, copied from the Magma icons, whose edge is 2 units on a 512 box:
+    // a twentieth of a pixel at this size. As a 1 px border on a 28 px plate that was a bright ring
+    // all the way round; the approved plate has only a soft top light.)
+    readonly property color plateEdge: lookMagma ? soften(tealGlow, aWash)
                                                  : soften(Qt.color(iceLayer[4]), aWash)
 
     // The floor (grammar s1c). ONE rule, two cases - not two materials.
