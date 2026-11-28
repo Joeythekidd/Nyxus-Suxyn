@@ -260,24 +260,24 @@ SetPage {
         tone: page.tone
         SetRow {
             visible: !page.probed
-            glyph: ""
+            icon: "disk"
             title: qsTr("Reading the drives…")
         }
         SetRow {
             visible: page.failed
-            glyph: ""
+            icon: "warn"
             title: qsTr("Could not read the drives")
             sub: qsTr("The disk list did not answer · nothing was changed")
         }
         SetRow {
             visible: page.dryRun
-            glyph: ""
+            icon: "code"
             title: qsTr("Test mode")
             sub: qsTr("Open, eject and format are only described, never run")
         }
         SetRow {
             visible: page.note !== ""
-            glyph: page.noteBad ? "" : ""
+            icon: page.noteBad ? "warn" : "info"
             title: page.noteBad ? qsTr("That did not happen") : qsTr("Done")
             sub: page.note
         }
@@ -302,7 +302,7 @@ SetPage {
                                   : "")
 
             SetRow {
-                glyph: d.system ? "" : d.removable ? "" : ""
+                icon: d.system ? "" : d.removable ? "" : "disk"
                 title: d.name + (d.tran !== "" ? "  ·  " + d.tran.toUpperCase() : "")
                 sub: {
                     var bits = [];
@@ -325,14 +325,13 @@ SetPage {
                     SetButton {
                         visible: d.formatOk && !diskCard.formOpen
                         text: qsTr("Format…")
-                        glyph: ""
+                        icon: "trash"
                         tone: page.tone
                         enabled: !page.fmtRunning && !actProc.running
                         onClicked: page.openFormat(diskCard.d)
                     }
                     SetButton {
                         text: qsTr("Eject")
-                        glyph: ""
                         danger: true
                         confirmText: qsTr("Close and power off %1").arg(diskCard.d.name)
                         busy: page.busyDev === diskCard.d.path
@@ -349,7 +348,7 @@ SetPage {
                     id: partRow
                     required property var modelData
                     readonly property var p: modelData
-                    glyph: p.system ? "" : p.mounted ? "" : ""
+                    icon: p.system ? "" : p.mounted ? "folder" : "folder"
                     title: "   " + p.name + (p.label !== "" ? "  “" + p.label + "”" : "")
                     sub: {
                         var bits = [p.fstype !== "" ? p.fstype : qsTr("no filesystem")];
@@ -365,7 +364,7 @@ SetPage {
                         visible: !partRow.p.system && partRow.p.fstype !== ""
                                  && partRow.p.fstype !== "swap" && partRow.p.fstype !== "crypto_LUKS"
                         text: partRow.p.mounted ? qsTr("Close") : qsTr("Open")
-                        glyph: partRow.p.mounted ? "" : ""
+                        icon: partRow.p.mounted ? "eye" : "folder"
                         tone: page.tone
                         busy: page.busyDev === partRow.p.path
                         enabled: !page.fmtRunning
@@ -384,7 +383,7 @@ SetPage {
             // card note already says it for built-in and system disks)
             SetRow {
                 visible: diskCard.d.removable && !diskCard.d.system && !diskCard.d.formatOk
-                glyph: ""
+                icon: "warn"
                 title: qsTr("Can't format this drive now")
                 sub: diskCard.d.formatWhy.join(" · ")
             }
@@ -557,7 +556,7 @@ SetPage {
                             visible: page.plan !== null && page.plan.eligible
                             text: page.confirmMatches ? qsTr("Erase and format %1").arg(diskCard.d.name)
                                                       : qsTr("Type the name to enable")
-                            glyph: ""
+                            icon: "trash"
                             danger: true
                             confirmText: qsTr("Erase %1 now").arg(diskCard.d.name)
                             enabled: page.confirmMatches && page.labelProblem === ""
@@ -597,7 +596,7 @@ SetPage {
               + qsTr("Close everything on the drive first. The drive gets one partition, and you type its name to confirm. Formatting cannot be undone.")
 
         SetRow {
-            glyph: ""
+            icon: "refresh"
             title: qsTr("Re-read the drives")
             sub: qsTr("The list also follows plugging in and pulling out")
             SetButton {
