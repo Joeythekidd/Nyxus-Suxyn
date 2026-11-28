@@ -68,8 +68,13 @@ WEIGHT = {("airplane-mode", "disc"): 2.1 / 1.7, ("airplane-mode", "sm"): 1.40 / 
           ("system-search", "disc"): 2.1 / 2.6, ("system-shutdown", "disc"): 2.1 / 2.6}
 def reweigh(body, f):
     return re.sub(r'stroke-width="([\d.]+)"', lambda m: 'stroke-width="%.2f"' % (float(m.group(1)) * f), body)
+# Round 3: NYXUS-Dark discs NOT taken. "preferences-desktop" is a ring with eight rays: the sun's picture, the
+# same collapse the old "Settings" mark was (verifier r2, R1.e); since round 2 every disc also gives the small
+# glyph, so it drew a sun for "Desktop" at 16 px too. SetIcons.ALIAS sends the name to the house "win" glyph.
+DROP = {"preferences-desktop"}
 art, skipped, left = {}, [], {}
 for n, d in [(x, st) for x in names_drawn] + [(x, house) for x in names_house]:
+    if n in DROP: skipped.append((n, "dropped: draws the sun")); continue
     p = pathlib.Path(d) / (n + ".svg")
     if not p.exists(): skipped.append((n, "no file")); continue
     s = re.sub(r"<!--.*?-->", "", p.read_text(), flags=re.S)

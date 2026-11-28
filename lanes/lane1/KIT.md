@@ -98,14 +98,15 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
   short line in the ink. No drawing uses `Theme.warn` or `Theme.ok` as decoration. `Theme.ok` is used only where the
   mark IS a status: the lock of `network-vpn` / `network-wireless-encrypted` and the tick of `security-high`
   ("secured"; owner's call).
-- **One name, one drawing at both tiers** (`harness/tierpairs.py`: 50 identical, 10 differ only in a dot's radius, 0
+- **One name, one drawing at both tiers** (`harness/tierpairs.py`: 49 identical, 10 differ only in a dot's radius, 0
   different). Round 3: `network-wireless-encrypted` and `network-wired-disconnected` take their small glyph FROM the
   disc drawing (they were separate files with 2 arcs / no plug body / a red X).
 - **States keep their own drawings:** the Wi-Fi family is ONE drawing at both tiers (round 3): `wifi` (connected) =
   `network-wireless` = `wifi-4`; `wifi-3` … `wifi-0` the same drawing with the arcs the signal does not reach (and at
   `wifi-0` the base) at `Theme.aGlyphFaint`; `wifi-off` the same drawing with one slash; `wifi-lock` the same arcs with
   the lock. Four volume levels in one geometry, scattered showers != showers, night light != sleep (= suspend, one
-  action), restart != refresh, the Settings cog (six teeth and a hub) != the sun (a ring with eight rays).
+  action), restart != refresh, the Settings cog (six teeth and a hub) != the sun (a ring with eight rays), and
+  `preferences-desktop` is the house window glyph (its NYXUS-Dark disc was a ring with eight rays, the sun again).
 
 ## 2. Colour: tokens to use (grammar 9c3, 6c)
 - **Ink**:

@@ -323,7 +323,10 @@ var ALIAS = {
     "back": "chevl", "go-previous-symbolic": "chevl",
     "go-up-symbolic": "chevu", "pan-down-symbolic": "chevd", "pan-end-symbolic": "chev", "pan-start-symbolic": "chevl",
     "edit-find-symbolic": "search", "system-search-symbolic": "search",
-    "preferences-system-symbolic": "gear", "system-lock-screen-symbolic": "system-lock-screen"
+    "preferences-system-symbolic": "gear", "system-lock-screen-symbolic": "system-lock-screen",
+    // round 3: the NYXUS-Dark "preferences-desktop" disc is the sun's picture (a ring with eight rays); Desktop is the
+    // house window glyph at both tiers (the generator no longer takes that disc)
+    "preferences-desktop": "win"
 };
 // house glyph for a DRAWN name, for a tier the drawing does not exist in (a disc-only drawing at 16 px,
 // a small-only drawing at 32 px): the inverse of GLYPH_DISC plus the small drawings' subjects
