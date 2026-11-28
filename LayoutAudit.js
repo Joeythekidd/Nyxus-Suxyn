@@ -33,8 +33,12 @@ function _isLoader(it) { return it.sourceComponent !== undefined && it.status !=
 function _isRow(it) { return it.isSetRow === true; }
 function _drawsSelf(it) {
     // a Rectangle draws when it has a colour, a gradient or a border
-    if (it.border !== undefined && it.radius !== undefined && it.color !== undefined)
-        return (it.color.a > 0.004) || (it.border.width > 0 && it.border.color.a > 0.004) || (it.gradient !== undefined && it.gradient !== null);
+    // (Qt's border pen is "width 1, black" by default and is NOT drawn until it is set; a pen left at that
+    // default is not counted: round-3 verifier F4.2, a transparent Rectangle reported as drawn)
+    if (it.border !== undefined && it.radius !== undefined && it.color !== undefined) {
+        var b = it.border, defaultPen = b.width === 1 && b.color.r === 0 && b.color.g === 0 && b.color.b === 0 && b.color.a === 1;
+        return (it.color.a > 0.004) || (b.width > 0 && b.color.a > 0.004 && !defaultPen) || (it.gradient !== undefined && it.gradient !== null);
+    }
     if (it.fragmentShader !== undefined) return true;          // ShaderEffect
     if (it.renderTarget !== undefined) return true;            // Canvas
     if (it.containsMode !== undefined) return true;            // Shape
@@ -54,7 +58,16 @@ function _paintBox(it) {
         var va = it.verticalAlignment;
         var x = (ha & 2) ? it.width - pw : ((ha & 4) ? (it.width - pw) / 2 : 0);
         var y = (va & 64) ? it.height - ph : ((va & 128) ? (it.height - ph) / 2 : 0);
-        return { x: x, y: y, w: pw, h: ph };
+        var tb = { x: x, y: y, w: pw, h: ph };
+        // a Text with clip: true is cut at its own box by Qt (round-3 verifier F4.1)
+        if (it.clip) tb = _inter(tb, { x: 0, y: 0, w: it.width, h: it.height }) || { x: 0, y: 0, w: 0, h: 0 };
+        return tb;
+    }
+    if (it.containsMode !== undefined && it.boundingRect !== undefined && it.boundingRect !== null && it.boundingRect.width !== undefined) {
+        // a Shape draws its paths, which can run far past its own box (round-3 verifier F4.3)
+        var br = it.boundingRect, sb = (br.width > 0 || br.height > 0) ? { x: br.x, y: br.y, w: br.width, h: br.height }
+                                                                     : { x: 0, y: 0, w: it.width, h: it.height };
+        return it.clip ? (_inter(sb, { x: 0, y: 0, w: it.width, h: it.height }) || { x: 0, y: 0, w: 0, h: 0 }) : sb;
     }
     if (_isImage(it) && it.paintedWidth > 0)
         return { x: (it.width - it.paintedWidth) / 2, y: (it.height - it.paintedHeight) / 2, w: it.paintedWidth, h: it.paintedHeight };
@@ -118,7 +131,6 @@ function collect(root) {
     var rows = [], leaves = [], pend = [], seen = new Set();
     function walk(it, clip, owner, depth) {
         if (!it || depth > 60 || !it.visible || it.opacity <= 0.004 || seen.has(it)) return;
-        if (it.auditTransient === true) return;   // a hover tooltip floats over the page by design (SetRow)
         seen.add(it);
         if (it.width <= 0 && it.height <= 0 && _kids(it).length === 0) return;
         var me = _mapBox(it, root, { x: 0, y: 0, w: it.width, h: it.height });
@@ -129,6 +141,8 @@ function collect(root) {
         }
         if (_isLoader(it) && it.status === 2) pend.push({ owner: owner, what: "a part still loading" });
         if (_isImage(it) && it.status === 2) pend.push({ owner: owner, what: "a picture still loading" });
+        if (it.ownerRow !== undefined && it.shown === true)
+            pend.push({ owner: owner, what: "a tooltip is open (take the audit with the pointer away)" });
         if (_isText(it) && /^\s*(…|\.\.\.)\s*$|^(Checking|Measuring|Loading|Scanning|Reading|Looking|Searching|Waiting|Probing|Counting)\b/.test(String(it.text)))
             pend.push({ owner: owner, what: "placeholder '" + String(it.text).substring(0, 32) + "'" });
         var kids = _kids(it);

@@ -44,7 +44,7 @@ Item {
         radius: Theme.rFull
         // the pointer over it lights it in BOTH states (an on switch had no hover at all: KitTest, lane 1).
         // At rest the approved values (StSwitch: accent 0.85 / textDim 0.22); under the pointer one rung up.
-        color: sw.checked ? Theme.soften(Theme.accent, hov.hovered ? 1.0 : Theme.aFocus)
+        color: sw.checked ? Theme.soften(Theme.accent, hov.hovered ? Theme.aSolid : Theme.aFocus)
                           : Theme.soften(Theme.textDim, hov.hovered ? Theme.aHover : Theme.aRim)
         border.width: 1
         border.color: sw.checked ? Theme.soften(Theme.accent, 1.0)

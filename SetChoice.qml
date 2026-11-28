@@ -110,7 +110,9 @@ Item {
 
     implicitWidth: segmented ? segRow.implicitWidth : btn.implicitWidth
     implicitHeight: Theme.instBtnH
-    activeFocusOnTab: true
+    // an empty value pill is not a control: no Tab stop, nothing to open (verifier round 2, F5.2); it is
+    // drawn as the plain text of `emptyText` (below), not as a greyed pill
+    activeFocusOnTab: choice._opts.length > 0
     opacity: choice.enabled ? 1.0 : 0.4
     // THE OPEN LIST IS OPERATED FROM THE KEYBOARD (lane 1, 2026-11-28, "no dead ends"): Space / Enter
     // opened the list, and then no key could move in it, pick from it or close it; only the pointer
@@ -134,6 +136,17 @@ Item {
         if (menu.open) menu.hi = Math.min(choice._opts.length - 1, menu.hi + 1); else choice._step(1);
     }
     Keys.onEscapePressed: function (e) { if (menu.open) menu.close(); else e.accepted = false; }
+    // Home / End and PageUp / PageDown in the open list (verifier round 2, F5.1: they did nothing)
+    Keys.onPressed: function (e) {
+        if (choice.segmented || !menu.open) { e.accepted = false; return; }
+        var last = choice._opts.length - 1;
+        if (e.key === Qt.Key_Home) menu.hi = 0;
+        else if (e.key === Qt.Key_End) menu.hi = last;
+        else if (e.key === Qt.Key_PageUp) menu.hi = Math.max(0, menu.hi - 5);
+        else if (e.key === Qt.Key_PageDown) menu.hi = Math.min(last, menu.hi + 5);
+        else { e.accepted = false; return; }
+        e.accepted = true;
+    }
     onActiveFocusChanged: if (!choice.activeFocus && menu.open && !menu.pointerInside) menu.close()
     // ── TRK-3730 · THE SEGMENTED FORM COULD BE FOCUSED BUT NOT OPERATED ──
     // `activeFocusOnTab` is true for BOTH renderings, but only the dropdown
@@ -267,8 +280,9 @@ Item {
         width: implicitWidth
         height: choice.small ? Theme.instBtnHSm : Theme.instBtnH
         radius: Theme.r1
-        color: Theme.soften(Theme.textDim, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
-        border.width: choice.activeFocus ? 2 : 1
+        color: choice._opts.length === 0 ? "transparent"
+             : Theme.soften(Theme.textDim, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
+        border.width: choice._opts.length === 0 ? 0 : (choice.activeFocus ? 2 : 1)
         border.color: choice.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
                     : Theme.soften(Theme.lookSeam, (btnHov.hovered || menu.open) ? Theme.aFocus : Theme.aStrong)
 
@@ -281,7 +295,7 @@ Item {
             anchors.rightMargin: Theme.s2
             anchors.verticalCenter: parent.verticalCenter
             text: choice.shown(choice.currentLabel)
-            color: choice._opts.length === 0 ? Theme.textDim : Theme.text
+            color: choice._opts.length === 0 ? Theme.textMuted : Theme.text
             font.family: Theme.fNum
             font.pixelSize: Theme.tBody
             elide: Text.ElideRight

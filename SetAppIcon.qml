@@ -60,9 +60,9 @@ Item {
             x: Theme.s4; y: 0; width: parent.width - 2 * Theme.s4; height: Theme.lookOutlineW
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Theme.soften(rule.acc, 0) }
+                GradientStop { position: 0.0; color: Theme.soften(rule.acc, Theme.aNone) }
                 GradientStop { position: 0.5; color: Theme.soften(rule.acc, Theme.aFocus) }
-                GradientStop { position: 1.0; color: Theme.soften(rule.acc, 0) }
+                GradientStop { position: 1.0; color: Theme.soften(rule.acc, Theme.aNone) }
             }
         }
     }

@@ -16,7 +16,31 @@ SLOT = {"#edf1ff": "@INK@", "#eefcff": "@INK@",
         "#d8a464": "@ACC@"}
 # Grammar 9d "no fills in the system set": the filled shapes of three NYXUS-Dark discs drawn as outlines
 # (a dot of 2-3 units, like the house set's D, stays). Exact text in, exact text out; checked below.
+COG = ('<path d="M28.64 21.00 L28.76 15.31 L35.24 15.31 L35.36 21.00 L39.84 23.59 L44.83 20.85 L48.07 26.47 L43.21 29.41 '
+       'L43.21 34.59 L48.07 37.53 L44.83 43.15 L39.84 40.41 L35.36 43.00 L35.24 48.69 L28.76 48.69 L28.64 43.00 L24.16 40.41 '
+       'L19.17 43.15 L15.93 37.53 L20.79 34.59 L20.79 29.41 L15.93 26.47 L19.17 20.85 L24.16 23.59 Z" fill="none" '
+       'stroke="#edf1ff" stroke-width="4.2" stroke-linejoin="round"/><circle cx="32" cy="32" r="5" fill="none" stroke="#edf1ff" stroke-width="4.2"/>')
 FILL_TO_LINE = {
+    # round 3 (verifier r2, R1.e): the NYXUS-Dark "Settings" mark was a ring with eight rays, the same picture
+    # as the sun at 16 px. Redrawn as a cog: six square teeth on one closed outline and a hub, at the family weight.
+    "preferences-system": "REPLACE:" + COG,
+    # round 3 (verifier r2, R1.d, 9d "no fills"): the palette's four paint dabs as rings; the "i" stem as a
+    # line; the disk's LED as a short slit in the ink (it was a green status dot: decoration); the USB
+    # stick's two contacts as two short lines. The "i" and "?" dots stay points: see the proposed 9d amendment.
+    "preferences-desktop-theme": [
+        ('<circle cx="26" cy="26" r="3" fill="#aa6ece"/>', '<circle cx="26" cy="26" r="3.2" fill="none" stroke="#aa6ece" stroke-width="2.6"/>'),
+        ('<circle cx="38" cy="26" r="3" fill="#5cc6ea"/>', '<circle cx="38" cy="26" r="3.2" fill="none" stroke="#5cc6ea" stroke-width="2.6"/>'),
+        ('<circle cx="26" cy="38" r="3" fill="#2cf597"/>', '<circle cx="26" cy="38" r="3.2" fill="none" stroke="#2cf597" stroke-width="2.6"/>'),
+        ('<circle cx="38" cy="38" r="3" fill="#d8a464"/>', '<circle cx="38" cy="38" r="3.2" fill="none" stroke="#d8a464" stroke-width="2.6"/>')],
+    "dialog-information": [
+        ('<rect x="30" y="28" width="4" height="14" rx="1" fill="#5cc6ea"/>',
+         '<path d="M32 30 V40" fill="none" stroke="#5cc6ea" stroke-width="4.2" stroke-linecap="round"/>')],
+    "drive-harddisk": [
+        ('<circle cx="42" cy="32" r="2" fill="#2cf597"/>',
+         '<path d="M40 32 H44" fill="none" stroke="#edf1ff" stroke-width="2.6" stroke-linecap="round"/>')],
+    "drive-removable-media": [
+        ('<rect x="28" y="16" width="3" height="4" fill="#edf1ff"/>', '<path d="M29.5 16.8 V19.2" fill="none" stroke="#edf1ff" stroke-width="2.4" stroke-linecap="round"/>'),
+        ('<rect x="33" y="16" width="3" height="4" fill="#edf1ff"/>', '<path d="M34.5 16.8 V19.2" fill="none" stroke="#edf1ff" stroke-width="2.4" stroke-linecap="round"/>')],
     "preferences-desktop-wallpaper": [
         ('<circle cx="22" cy="26" r="3" fill="#edf1ff"/>',
          '<circle cx="22" cy="26" r="3.2" fill="none" stroke="#edf1ff" stroke-width="3.2"/>'),
@@ -48,9 +72,13 @@ for n, d in [(x, st) for x in names_drawn] + [(x, house) for x in names_house]:
     if not m or 'viewBox="0 0 64 64"' not in s: skipped.append((n, "not a standard disc")); continue
     body = s[m.end():s.rindex("</svg>")]
     body = re.sub(r"\s*\n\s*", "", body).strip()
-    for a, b in FILL_TO_LINE.get(n, []):
-        if a not in body: sys.exit("FILL_TO_LINE: %s changed; redo the outline by hand" % n)
-        body = body.replace(a, b)
+    fix = FILL_TO_LINE.get(n, [])
+    if isinstance(fix, str) and fix.startswith("REPLACE:"):
+        body = fix[len("REPLACE:"):]
+    else:
+        for a, b in fix:
+            if a not in body: sys.exit("FILL_TO_LINE: %s changed; redo the outline by hand" % n)
+            body = body.replace(a, b)
     if (n, "disc") in WEIGHT: body = reweigh(body, WEIGHT[(n, "disc")])
     if "url(#" in body: skipped.append((n, "glyph uses its own gradient")); continue
     def rep(mm):
@@ -62,8 +90,8 @@ for n, d in [(x, st) for x in names_drawn] + [(x, house) for x in names_house]:
         # accent tokens, never a status colour. They were @R2@, @ACC@, a green (@OK@ on Glacier, warn-gold
         # on Magma through @DECO@) and #d8a464 (@WARN@): now four stops of the look's ring, so the four dabs
         # stay four different colours and all follow the look (lane 1 round 2, verifier 3b).
-        body = body.replace('<circle cx="26" cy="38" r="3" fill="#2cf597"/>', '<circle cx="26" cy="38" r="3" fill="@R3@"/>')
-        body = body.replace('<circle cx="38" cy="38" r="3" fill="#d8a464"/>', '<circle cx="38" cy="38" r="3" fill="@R1@"/>')
+        body = body.replace('<circle cx="26" cy="38" r="3.2" fill="none" stroke="#2cf597"', '<circle cx="26" cy="38" r="3.2" fill="none" stroke="@R3@"')
+        body = body.replace('<circle cx="38" cy="38" r="3.2" fill="none" stroke="#d8a464"', '<circle cx="38" cy="38" r="3.2" fill="none" stroke="@R1@"')
         if "#2cf597" in body.lower() or "#d8a464" in body.lower(): sys.exit("palette dabs changed; redo by hand")
     art[n] = re.sub(r"#[0-9a-fA-F]{6}\b", rep, body)
 # DERIVED: the Ethernet port on a live link = the unplugged drawing without its badge (the red ring
@@ -89,6 +117,32 @@ for p2 in sorted(pathlib.Path(st).glob("*-sm.svg")):
     if "url(#" in body: skipped.append((p2.name, "small glyph uses a gradient")); continue
     sm[p2.name[:-7]] = re.sub(r"#[0-9a-fA-F]{6}\b", rep_sm := (lambda mm: SLOT.get(mm.group(0).lower(), mm.group(0))), body)
     for c in re.findall(r"#[0-9a-fA-F]{6}\b", sm[p2.name[:-7]]): left.setdefault(c, []).append(p2.name)
+# Round 3 (verifier r2, R1.c): two hand-drawn small files were NOT the disc drawing (Wi-Fi with a lock: 2 arcs
+# small, 3 on the disc; Ethernet unplugged: the plug body missing small, its X red small and white on the
+# disc). Their small glyph is DERIVED from the disc like the others, so it is the same drawing.
+FORCE_DERIVE = {"network-wireless-encrypted", "network-wired-disconnected"}
+for n in FORCE_DERIVE:
+    if n in sm: del sm[n]
+# Round 3 (verifier r2, R1.b, R1.d): the Wi-Fi LEVELS are the hand-drawn network-wireless itself (the ring and
+# three arcs: no filled dot), with the parts the signal does not reach drawn faint (@FAINT@ = Theme.aGlyphFaint):
+#   wifi-0 all faint · wifi-1 the ring · wifi-2 + the first arc · wifi-3 + the second · wifi-4 = network-wireless
+# and wifi-off = network-wireless with one slash. So on, off and every level are ONE drawing, both tiers.
+def wifi_family(markup):
+    parts = re.findall(r"<(?:circle|path)\b[^>]*/>", markup)
+    if len(parts) != 4: sys.exit("network-wireless changed (%d parts); redo the Wi-Fi family by hand" % len(parts))
+    head = markup[:markup.index(parts[0])]; tail = markup[markup.rindex(parts[3]) + len(parts[3]):]
+    def faint(el): return el.replace("/>", ' opacity="@FAINT@"/>', 1)
+    out = {}
+    for lv in range(5):
+        out["wifi-%d" % lv] = head + "".join(p if i < lv else faint(p) for i, p in enumerate(parts)) + tail
+    w = re.search(r'stroke-width="([\d.]+)"', parts[1]).group(1)
+    slash = '<path d="M14 12 L50 52" fill="none" stroke="@INK@" stroke-width="%s" stroke-linecap="round"/>' % w
+    out["wifi-off"] = head + "".join(parts) + slash + tail
+    return out
+art.update(wifi_family(art["network-wireless"]))
+sm.update(wifi_family(sm["network-wireless"]))
+for n in ("st-netusage-b", "st-netusage-c"):   # rejected candidates (the owner chose A = nyxus-netusage); unused
+    art.pop(n, None); sm.pop(n, None)
 # ONE NAME, ONE DRAWING AT BOTH TIERS (grammar 9d: "the small tier is the same drawing with the disc and
 # ring removed"; verifier r1, 3c f-k). A disc drawing with no hand-drawn small file gets its small glyph
 # DERIVED from the same markup: scaled by 4/3 about the centre, which is the ratio of the hand-drawn pairs
@@ -100,7 +154,7 @@ for n, g in sorted(art.items()):
     sm[n] = '<g transform="translate(32 32) scale(1.3333) translate(-32 -32)">' + g + '</g>'
     derived.append(n)
 js = ["// SetDiscArt.js: GENERATED by work/icons/mk-discart.py from the drawn disc SVGs. Do not edit by hand.",
-      "// Glyph markup only; colours are slots (@INK@ @ACC@ @R1@..@R4@ @G0@ @G1@ @OK@ @BAD@ @WARN@ @DECO@) filled from Theme by SetIcons.js.",
+      "// Glyph markup only; colours are slots (@INK@ @ACC@ @R1@..@R4@ @G0@ @G1@ @OK@ @BAD@ @WARN@ @DECO@) filled from Theme by SetIcons.js; @FAINT@ is the faint alpha (Theme.aGlyphFaint).",
       ".pragma library", "var ART = " + json.dumps(art, indent=0, sort_keys=True) + ";",
       "var SM = " + json.dumps(sm, indent=0, sort_keys=True) + ";",
       "// small glyphs derived from the disc drawing (no hand-drawn small file): " + ", ".join(derived),

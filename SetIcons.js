@@ -81,7 +81,9 @@ var FA = {
     "f3fd": "gauge", "f3c5": "marker", "f624": "gauge", "f00c": "check", "f519": "broadcast", "f56f": "dl",
     "f1e6": "plug", "f011": "power", "f186": "moon", "f2dc": "flake", "f466": "box", "f15c": "doc",
     "f1f8": "trash", "f1b3": "box", "f1b2": "box", "f200": "pie", "f07b": "folder", "f1c0": "database",
-    "f119": "frown", "f028": "sound-high", "f1f6": "bell-off", "f1fc": "brush", "f538": "chip", "f17c": "term"
+    "f119": "frown", "f028": "sound-high", "f1f6": "bell-off", "f1fc": "brush", "f538": "chip", "f17c": "term",
+    // added round 3: every code point a file in the tree passes (fa-coverage.py checks it)
+    "f001": "music", "f005": "star", "f007": "user", "f008": "film", "f00a": "grid", "f00d": "x", "f015": "home", "f019": "dl", "f01e": "refresh", "f023": "lock", "f02f": "printer", "f03a": "list", "f040": "pen", "f048": "prev", "f04b": "play", "f04c": "pause", "f04d": "stop", "f051": "next", "f052": "eject", "f054": "chev", "f057": "x-circle", "f058": "check-circle", "f061": "right", "f063": "down", "f06d": "fire", "f06e": "eye", "f085": "gear", "f0ad": "wrench", "f0c2": "cloud", "f0c9": "menu", "f0e2": "undo", "f0e4": "gauge", "f0ea": "edit-paste-symbolic", "f0ec": "swap", "f0f3": "bell", "f10b": "phone", "f10c": "circle", "f111": "circle", "f121": "code", "f12e": "box", "f132": "shield", "f185": "sun", "f187": "box", "f193": "access", "f1c1": "doc", "f1c6": "box", "f1c9": "code", "f1ec": "calc", "f234": "user-plus", "f245": "cur", "f249": "note", "f25a": "cur", "f287": "usb", "f294": "bt", "f2ce": "broadcast", "f2d0": "win", "f2d2": "window", "f2f5": "logout", "f49e": "box", "f503": "user-minus", "f6a9": "sound-off"
 };
 // a row that never had an icon: the first of these words found in its title decides
 var WORDS = [
@@ -198,14 +200,8 @@ function isHouse(name) { return HOUSE.indexOf(String(name)) >= 0; }
 // approved mic-off draws it; mic, mic-off and sound-off are the OSD's own drawings (OsdGlyph.qml), so the
 // OSD and the flyout show the same microphone.
 var EXTRA = {
-    // Wi-Fi strength: ONE geometry for all five levels (verifier r1: the full state was another drawing).
-    // Four arcs round (12,20), radii 4 / 8 / 12 / 16, and the dot; a level draws its reached arcs solid.
-    "wifi-0":     ["~D 12 20", "~A 12 20 4 230 310", "~A 12 20 8 230 310", "~A 12 20 12 230 310", "~A 12 20 16 230 310"],
-    "wifi-1":     ["D 12 20", "A 12 20 4 230 310", "~A 12 20 8 230 310", "~A 12 20 12 230 310", "~A 12 20 16 230 310"],
-    "wifi-2":     ["D 12 20", "A 12 20 4 230 310", "A 12 20 8 230 310", "~A 12 20 12 230 310", "~A 12 20 16 230 310"],
-    "wifi-3":     ["D 12 20", "A 12 20 4 230 310", "A 12 20 8 230 310", "A 12 20 12 230 310", "~A 12 20 16 230 310"],
-    "wifi-4":     ["D 12 20", "A 12 20 4 230 310", "A 12 20 8 230 310", "A 12 20 12 230 310", "A 12 20 16 230 310"],
-    "wifi-off":   ["D 12 20", "A 12 20 4 230 310", "A 12 20 8 230 310", "A 12 20 12 230 310", "A 12 20 16 230 310", "P 4,3 20,21"],
+    // (Wi-Fi levels and off: the hand-drawn network-wireless family in SetDiscArt since round 3, so the
+    // flyout's "wifi" (connected), every level and "off" are one drawing; no filled dot.)
     "bt-off":     ["P 7,7 17,17 12,21 12,3 17,7 7,17", "P 4,3 20,21"],
     "bell-off":   ["A 12 11 6 180 360", "P 6,11 6,16 4,18 20,18 18,16 18,11", "P 10,21 14,21", "P 4,3 20,21"],
     // microphone: the OSD's own drawings (OsdGlyph.qml), so the OSD and the flyout show one microphone
@@ -217,10 +213,10 @@ var EXTRA = {
     "sound-mid":  ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "A 12 12 3.5 -45 45", "A 12 12 6.75 -45 45", "~A 12 12 10 -45 45"],
     "sound-high": ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "A 12 12 3.5 -45 45", "A 12 12 6.75 -45 45", "A 12 12 10 -45 45"],
     "headphones": ["A 12 13 8 180 360", "Q 3 13 5 8 1", "Q 16 13 5 8 1"],
-    "speaker":    ["R 6 2 12 20 2", "C 12 15 3", "D 12 7"],
+    "speaker":    ["R 6 2 12 20 2", "C 12 15 3", "C 12 7 2"],
     "soundcard":  ["Q 3 5 18 11 1", "P 6,16 6,19", "P 9,16 9,19", "P 12,16 12,19", "C 16 10.5 2.5"],
     "media":      ["Q 3 4 18 16 3", "Z 10,8.5 15.5,12 10,15.5"],
-    "pad":        ["Q 2 7 20 11 3", "P 5,12 9,12", "P 7,10 7,14", "D 15 11", "D 18 14"],
+    "pad":        ["Q 2 7 20 11 3", "P 5,12 9,12", "P 7,10 7,14", "C 15.5 10.5 1.8", "C 18 14 1.8"],
     "record":     ["C 12 12 8", "C 12 12 3"],
     "stop":       ["R 6 6 12 12 0"],
     "screen":     ["P 3,8 3,3 8,3", "P 16,3 21,3 21,8", "P 21,16 21,21 16,21", "P 8,21 3,21 3,16"],
@@ -266,11 +262,21 @@ var EXTRA = {
     "flask":      ["P 9,3 15,3", "P 10,3 10,9 4,19 5,21 19,21 20,19 14,9 14,3", "P 6.5,15 17.5,15"],
     "ban":        ["C 12 12 9", "P 5.6,5.6 18.4,18.4"],
     "marker":     ["Z 12,21 6,13 6,9 9,5 15,5 18,9 18,13", "C 12 10 2"],
-    "broadcast":  ["D 12 10", "A 12 10 4 -45 45", "A 12 10 4 135 225", "A 12 10 8 -45 45", "A 12 10 8 135 225", "P 12,12 12,21"],
+    "broadcast":  ["C 12 10 2", "A 12 10 4 -45 45", "A 12 10 4 135 225", "A 12 10 8 -45 45", "A 12 10 8 135 225", "P 12,12 12,21"],
     "plug":       ["P 9,3 9,8", "P 15,3 15,8", "Z 6,8 18,8 18,12 15,16 9,16 6,12", "P 12,16 12,21"],
     "pie":        ["A 11 13 8 0 270", "P 11,5 11,13 19,13", "A 12.5 11.5 8 270 360", "P 12.5,3.5 12.5,11.5 20.5,11.5"],
     "database":   ["Z 4,6 6,4 12,3 18,4 20,6 18,8 12,9 6,8", "P 4,6 4,18", "P 20,6 20,18", "P 4,18 6,20 12,21 18,20 20,18", "P 4,12 6,14 12,15 18,14 20,12"],
-    "frown":      ["C 12 12 9", "D 9 10", "D 15 10", "P 8.5,17 10,15.5 14,15.5 15.5,17"],
+    "frown":      ["C 12 12 9", "P 9,9 9,11", "P 15,9 15,11", "P 8.5,17 10,15.5 14,15.5 15.5,17"],
+    "x-circle":   ["C 12 12 9", "P 9,9 15,15", "P 15,9 9,15"],
+    "check-circle": ["C 12 12 9", "P 8,12 11,15 16,9"],
+    "right":      ["P 4,12 19,12", "P 13,6 19,12 13,18"],
+    "fire":       ["Z 12,2 17,9 18,14 15,20 12,21 9,20 6,14 7,9 10,12"],
+    "wrench":     ["P 4,20 11.5,12.5", "A 15 9 5 -20 280"],
+    "menu":       ["P 4,6 20,6", "P 4,12 20,12", "P 4,18 20,18"],
+    "swap":       ["P 4,8 18,8", "P 15,5 18,8 15,11", "P 20,16 6,16", "P 9,13 6,16 9,19"],
+    "circle":     ["C 12 12 8"],
+    "user-plus":  ["C 9 8 3.5", "A 9 21 7 180 360", "P 19,7 19,13", "P 16,10 22,10"],
+    "user-minus": ["C 9 8 3.5", "A 9 21 7 180 360", "P 16,10 22,10"],
     // chevrons the house set lacks (it has right and down)
     "chevl":      ["P 15,6 9,12 15,18"],
     "chevu":      ["P 6,15 12,9 18,15"]
@@ -347,7 +353,7 @@ function resolve(name) {
     var isArt = Art.ART[k] !== undefined || Art.SM[k] !== undefined;
     if (isArt) return { drawn: k, glyph: DRAWN_GLYPH[k] || ART_FALLBACK[k] || "gear", known: true };
     if (hasGlyph(k)) return { drawn: GLYPH_DISC[k] || "", glyph: k, known: true };
-    return { drawn: "", glyph: "gear", known: false };
+    return { drawn: GLYPH_DISC["gear"] || "", glyph: "gear", known: false };   // the same cog as "gear", not the nut
 }
 function names() {
     var out = Object.keys(Icons.ICONS).concat(Object.keys(EXTRA), Object.keys(Art.SM), Object.keys(Art.ART), Object.keys(ALIAS));
@@ -403,10 +409,13 @@ function glyphSvg(name, ink, faint) {
 var _smCache = {};
 // drawings with many strokes close together read heavier at 16 px than the open ones; they are
 // drawn a little finer so a row of them looks like one weight (optical compensation)
-var SM_DENSE = ["chip", "card", "layers", "grid", "apps", "widget", "cal", "list", "trash", "log", "kb", "calc", "printer"];
+// Round 3 (verifier r2, R1.f): no lighter "dense" glyphs any more. Every generated glyph is drawn at the tier
+// weight (1.40 px at 16, 2.10 px at 32); only the two HAND-DRAWN 4-square grids (applications-all,
+// document-open-with) stay lighter, as the approved StMenuIcons render draws them (measured 1.20 vs 1.38).
+var SM_DENSE = [];
 // The same idea for the 32 px DISCS, kept as its own list so the menus' glyphs (verified as they
 // are) do not change with it: glyphs with a small closed shape, drawn finer so it stays open.
-var DISC_FINE = SM_DENSE.concat(["disk", "eye", "cam", "img", "book", "note", "music", "pen", "globe", "gear", "clip", "box", "bag", "brain", "phone", "key"]);
+var DISC_FINE = [];
 function glyphSmUrl(name, color, faint) {
     // `color` is REQUIRED and comes from Theme on the QML side (owner 2026-11-28: every icon colour
     // is bound to Theme, none is a literal here). A caller that forgets it gets no picture and a
@@ -451,12 +460,14 @@ function _shell(p) {
 // a hand-drawn SMALL glyph (SetDiscArt.SM), its colours filled from the caller's Theme colours:
 // ink, the accent stroke, and the three status colours
 function hasSm(name) { return Art.SM[String(name)] !== undefined; }
-function smArtUrl(name, ink, acc, ok, bad, warn) {
-    var k = "sm|" + name + "|" + [ink, acc, ok, bad, warn].join("|");
+function smArtUrl(name, ink, acc, ok, bad, warn, faint) {
+    var f = faint === undefined ? 0.35 : +faint;    // Theme.aGlyphFaint from the caller (SetGlyph, SetDisc)
+    var k = "sm|" + name + "|" + [ink, acc, ok, bad, warn, f].join("|");
     if (_smCache[k]) return _smCache[k];
     var g = String(Art.SM[String(name)]).replace(/@INK@/g, String(ink)).replace(/@ACC@/g, String(acc))
         .replace(/@R[1-4]@/g, String(acc)).replace(/@G[01]@/g, "none")
-        .replace(/@OK@/g, String(ok)).replace(/@BAD@/g, String(bad)).replace(/@WARN@/g, String(warn));
+        .replace(/@OK@/g, String(ok)).replace(/@BAD@/g, String(bad)).replace(/@WARN@/g, String(warn))
+        .replace(/@FAINT@/g, String(f));
     _smCache[k] = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">' + g + '</svg>');
     return _smCache[k];
 }
@@ -470,7 +481,8 @@ function artUrl(name, p) {
     var g = String(Art.ART[String(name)])
         .replace(/@INK@/g, p.ink).replace(/@ACC@/g, p.r[0]).replace(/@R1@/g, p.r[1]).replace(/@R2@/g, p.r[2])
         .replace(/@R3@/g, p.r[3]).replace(/@R4@/g, p.r[4]).replace(/@G0@/g, p.g0).replace(/@G1@/g, p.g1)
-        .replace(/@OK@/g, p.ok).replace(/@BAD@/g, p.bad).replace(/@WARN@/g, p.warn).replace(/@DECO@/g, p.deco);
+        .replace(/@OK@/g, p.ok).replace(/@BAD@/g, p.bad).replace(/@WARN@/g, p.warn).replace(/@DECO@/g, p.deco)
+        .replace(/@FAINT@/g, String(p.faint));
     _cache[k] = "data:image/svg+xml;utf8," + encodeURIComponent(_shell(p) + g + '</svg>');
     return _cache[k];
 }

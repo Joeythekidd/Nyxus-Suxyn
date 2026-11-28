@@ -212,21 +212,28 @@ Item {
     function layoutFaults() { return LayoutAudit.rowFaults(row, tail, null); }
     function layoutPending() { return LayoutAudit.pending(LayoutAudit.pageRoot(row), row).join("; "); }
 
-    // THE CUT CAPTION, IN FULL: a tooltip, as a desktop shows one (lane 1 round 2).
-    // It never showed: the Timer set `shown` in onTriggered, and onRunningChanged (a one-shot timer stops as
-    // it fires) cleared it at once. Now `shown` is cleared when the pointer LEAVES the row. And it is no longer
-    // a card hung under the row over the next one: it is a detached popup on the window's own content layer,
-    // above every row, beside the pointer (below it, or above it near the window's foot), the way Windows and
-    // macOS place a tooltip. `auditTransient` tells the layout check that a hover tooltip floats over the page
-    // by design. The owner can overrule the placement.
+    // THE CUT CAPTION, IN FULL: a tooltip, as a desktop shows one (lane 1, rounds 2 and 3).
+    // - It never showed (round 1): the Timer set `shown` and onRunningChanged cleared it at once. `shown` is now
+    //   cleared when the pointer leaves the row, on a press (any button), on a key the row gets, and when the
+    //   row moves under the pointer (a scroll).
+    // - It sits CLEAR of the row it describes (round 3, verifier F5.4: it covered its own caption): just below
+    //   the row's bottom edge, or just above its top edge near the window's foot, never over the row itself.
+    //   It is a popup on the window's content layer, above the rows, like a desktop tooltip; while it is open
+    //   it lies over the row below (or above), and the layout check reports that as it reports any popup over
+    //   a row (it has no way to be skipped); LayoutAudit.pending() says a tooltip is open, so an audit is taken
+    //   with the pointer away.
     Timer { id: tipTimer; interval: 650
         running: hov.hovered && (capText.truncated || row.fullCaption.length > row.caption.length + 1)
         onTriggered: tip.open() }
     Connections { target: hov; function onHoveredChanged() { if (!hov.hovered) tip.shown = false; } }
+    PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) tip.shown = false }
+    Timer { interval: 100; repeat: true; running: tip.shown
+        onTriggered: { var p = row.mapToItem(null, 0, 0); if (Math.abs(p.x - tip.atX) > 0.5 || Math.abs(p.y - tip.atY) > 0.5) tip.shown = false; } }
     Item {
         id: tip
         property bool shown: false
-        readonly property bool auditTransient: true
+        property real atX: 0
+        property real atY: 0
         readonly property Item ownerRow: row
         parent: row.Window.window ? row.Window.window.contentItem : row
         z: 9000
@@ -234,10 +241,12 @@ Item {
         width: Math.min(460, Math.max(160, tipText.implicitWidth + 2 * Theme.s4))
         height: tipText.implicitHeight + 2 * Theme.s4
         function open() {
-            var host = tip.parent;
-            var p = row.mapToItem(host, hov.point.position.x, hov.point.position.y);
-            tip.x = Math.max(Theme.s2, Math.min(p.x, host.width - tip.width - Theme.s2));
-            tip.y = (p.y + Theme.s7 + tip.height <= host.height - Theme.s2) ? p.y + Theme.s7 : Math.max(Theme.s2, p.y - tip.height - Theme.s4);
+            var host = tip.parent, r = row.mapToItem(host, 0, 0);
+            var px = row.mapToItem(host, hov.point.position.x, 0).x;
+            tip.x = Math.max(Theme.s2, Math.min(px - Theme.s6, host.width - tip.width - Theme.s2));
+            var below = r.y + row.height + Theme.s2;
+            tip.y = (below + tip.height <= host.height - Theme.s2) ? below : Math.max(Theme.s2, r.y - tip.height - Theme.s2);
+            var s = row.mapToItem(null, 0, 0); tip.atX = s.x; tip.atY = s.y;
             tip.shown = true;
         }
         StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true }
@@ -290,6 +299,7 @@ Item {
     function _keyMenu() { var r = row.contextRows(); if (r.length > 0) Menu.openAtPointer(r, null, "", 0, 0); }
     Keys.onMenuPressed: row._keyMenu()
     Keys.onPressed: function (e) {
+        tip.shown = false;                     // a key closes the tooltip
         if (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier)) { row._keyMenu(); e.accepted = true; }
     }
     activeFocusOnTab: row.navigates && row.available

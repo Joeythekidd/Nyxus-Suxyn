@@ -2822,14 +2822,20 @@ Singleton {
     readonly property real aGlyphFaint:  0.35  // the unreached part of a level glyph (Wi-Fi, volume) and
                                                // the drawing under an "off" slash
     readonly property real aSparkFill:   0.25  // the top of a spark chart's area fill (SetSpark; it was a bare 0.25)
+    readonly property real aNone:        0.0   // fully clear: the clear end of a fade a painter draws at 0 (a Canvas
+                                               // gradient, a Rectangle gradient); CutRect needs aClear instead
+    readonly property real aSolid:       1.0   // fully opaque: a fill at full strength (the hovered ON switch)
 
     // ── THE GLASS EDGE'S THREE COLOUR POOLS (GlassEdgeFine, the approved glass). They were literal
-    // per-look vectors in GlassEdgeFine.qml; now tokens with the same values (to 1/255): Glacier plum /
-    // teal / plum, Magma gold / the look seam / near-black. Read only by GlassEdgeFine. Lane 1.
-    // Written as the exact floats the shader was given (a hex rounds to 1/255 and moved the dither).
-    readonly property color glassPoolA: lookMagma ? Qt.rgba(0.969, 0.659, 0.231, 1) : Qt.rgba(0.682, 0.125, 0.424, 1)
-    readonly property color glassPoolB: lookMagma ? lookSeam                         : Qt.rgba(0.039, 0.635, 0.839, 1)
-    readonly property color glassPoolC: lookMagma ? Qt.rgba(0.020, 0.008, 0.012, 1) : Qt.rgba(0.537, 0.098, 0.333, 1)
+    // per-look vectors in GlassEdgeFine.qml; now tokens with the same values: Glacier plum / teal / plum,
+    // Magma gold / the look seam / near-black. Read only by GlassEdgeFine. Lane 1.
+    // They are VECTORS, not colours, on purpose: a `color` keeps 16-bit channels (0.969 became 0.968994),
+    // which moved the shader's dither by one level on every glass surface (verifier round 2, R4). A
+    // vector4d carries the exact floats the shader was given before. x, y, z = the colour; w unused.
+    readonly property vector4d glassPoolA: lookMagma ? Qt.vector4d(0.969, 0.659, 0.231, 0) : Qt.vector4d(0.682, 0.125, 0.424, 0)
+    readonly property vector4d glassPoolB: lookMagma ? Qt.vector4d(lookSeam.r, lookSeam.g, lookSeam.b, 0)
+                                                     : Qt.vector4d(0.039, 0.635, 0.839, 0)
+    readonly property vector4d glassPoolC: lookMagma ? Qt.vector4d(0.020, 0.008, 0.012, 0) : Qt.vector4d(0.537, 0.098, 0.333, 0)
 
     // ── INSTRUMENT ROLES (Lane 5 request, 2026-11-28: lanes/lane5/TOKEN_REQUESTS_FACEKIT.md). ──────────
     // The per-look literals FaceKit.qml carried, as named tokens with EXACTLY the same two values, so the

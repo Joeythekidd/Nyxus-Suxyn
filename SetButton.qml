@@ -222,7 +222,10 @@ Item {
              : Theme.soften(Theme.textDim, btn._down ? 0.30 : btn._lit ? Theme.aRim : Theme.aWash)
         border.width: btn.activeFocus && !btn._off ? 2 : 1
         border.color: btn.activeFocus && !btn._off
-                      ? Theme.soften(btn.danger ? btn._dangerInk : Theme.tokenAccentInteractive, Theme.aFocus)
+                      // the focus ring is the focus colour on EVERY button, the destructive one too: Theme.danger
+                      // is for errors only, never focus (Theme.qml, KIT.md). It was red on a danger button
+                      // (verifier round 2, F7.4: the code changed, the rule stands)
+                      ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
                     : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
                     : btn._dangerRest ? (btn._lit ? Theme.soften(btn._dangerInk, 0.9) : Theme.soften(Theme.text, 0.12))
                     : btn._primaryRest ? Theme.soften(Theme.accent, 0.9)

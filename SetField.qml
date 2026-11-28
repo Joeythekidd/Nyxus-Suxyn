@@ -47,6 +47,23 @@ Item {
     implicitHeight: Theme.instBtnH
 
     function focusField() { input.forceActiveFocus(); }
+    // the field's menu, the same rows as its right-click menu (appkit/FieldMenu): Cut / Copy need a
+    // selection, Cut / Paste a writable field, Select all some text; nothing greyed
+    function openMenu() {
+        var t = input, has = String(t.selectedText || "").length > 0, ro = t.readOnly === true;
+        var some = String(t.text || "").length > 0, rows = [];
+        if (has && !ro) rows.push({ label: qsTr("Cut"), action: function () { t.cut(); } });
+        if (has)        rows.push({ label: qsTr("Copy"), action: function () { t.copy(); } });
+        if (!ro)        rows.push({ label: qsTr("Paste"), action: function () { t.paste(); } });
+        if (some) {
+            if (rows.length > 0) rows.push({ separator: true });
+            rows.push({ label: qsTr("Select all"), action: function () { t.selectAll(); } });
+        }
+        if (rows.length > 0) Menu.openAtPointer(rows, null, "", 0, 0);
+    }
+    // a press of the pointer on the field (passive: it takes nothing from the input) tells a click focus
+    // from a keyboard focus
+    PointHandler { id: fieldPtr; acceptedButtons: Qt.LeftButton | Qt.RightButton }
 
     // focus ring: a 2-hair gap and a 2-hair ring OUTSIDE the cut (mockup .field:focus)
     SmoothRect {
@@ -98,11 +115,22 @@ Item {
         maximumLength: field.maximumLength
         onTextEdited: field.edited(input.text)
         onAccepted: field.accepted()
-        // a field that is not being edited shows the START of its text, as a desktop field does (it showed
-        // the end, its first letters cut: the caret sits at the end after the text is set; KitGallery, round 2)
-        onActiveFocusChanged: if (!input.activeFocus) input.cursorPosition = 0
+        // A field that is not being edited shows the START of its text, as a desktop field does (round 2:
+        // it showed the end, its first letters cut). Taking focus from the KEYBOARD or from code puts the
+        // caret at the END, as ff0dbbf did and as a desktop field does on Tab (round-2 verifier F5.7: the
+        // caret stayed at 0 and typing went in front of the value); a click places it where it lands.
+        onActiveFocusChanged: {
+            if (!input.activeFocus) { input.cursorPosition = 0; return; }
+            Qt.callLater(function () { if (input.activeFocus && !fieldPtr.active) input.cursorPosition = input.text.length; });
+        }
         onTextChanged: if (!input.activeFocus) input.cursorPosition = 0
         Component.onCompleted: input.cursorPosition = 0
+        // the keyboard opens the field's OWN menu (Shift+F10, the Menu key), the one the right button opens
+        // (round-2 verifier F5.6: they opened the ROW's menu, or nothing outside a row)
+        Keys.onMenuPressed: field.openMenu()
+        Keys.onPressed: function (e) {
+            if (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier)) { field.openMenu(); e.accepted = true; }
+        }
 
         Text {
             renderType: Theme.textCrisp

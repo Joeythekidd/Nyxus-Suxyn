@@ -224,9 +224,16 @@ Item {
     readonly property real _kbStep: sld.snap > 0 ? sld.snap : sld._span / 100
     Keys.onLeftPressed:  sld._commit(sld._shown - sld._kbStep, true)
     Keys.onRightPressed: sld._commit(sld._shown + sld._kbStep, true)
+    // Up / Down step like Right / Left, PageUp / PageDown move a tenth of the range, as a desktop
+    // slider does (verifier round 2, F5.3: they did nothing)
+    Keys.onUpPressed:   sld._commit(sld._shown + sld._kbStep, true)
+    Keys.onDownPressed: sld._commit(sld._shown - sld._kbStep, true)
     Keys.onPressed: function (e) {
+        var page = Math.max(sld._kbStep, sld._span / 10);
         if (e.key === Qt.Key_Home) { sld._commit(sld.from, true); e.accepted = true; }
         else if (e.key === Qt.Key_End) { sld._commit(sld.to, true); e.accepted = true; }
+        else if (e.key === Qt.Key_PageUp) { sld._commit(sld._shown + page, true); e.accepted = true; }
+        else if (e.key === Qt.Key_PageDown) { sld._commit(sld._shown - page, true); e.accepted = true; }
     }
 
     SmoothRect {

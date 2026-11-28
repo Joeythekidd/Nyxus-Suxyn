@@ -58,7 +58,7 @@ Item {
             var c = sp._c;
             var gr = ctx.createLinearGradient(0, 0, 0, H);
             gr.addColorStop(0, Theme.soften(c, Theme.aSparkFill)); // a named value (6c), the same 0.25 as before
-            gr.addColorStop(1, Theme.soften(c, 0));
+            gr.addColorStop(1, Theme.soften(c, Theme.aNone));
             ctx.beginPath(); ctx.moveTo(X(0), H - hw);
             for (var i = 0; i < n; ++i) ctx.lineTo(X(i), Y(i));
             ctx.lineTo(X(n - 1), H - hw); ctx.closePath();

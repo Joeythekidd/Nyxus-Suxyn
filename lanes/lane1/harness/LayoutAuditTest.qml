@@ -52,7 +52,7 @@ PreviewKit {
     }
     function findTip(it, d) {
         if (!it || d > 6) return null;
-        if (it.auditTransient === true && it.ownerRow === tipRow) return it;
+        if (it.ownerRow === tipRow) return it;
         for (var i = 0; i < it.children.length; i++) { var t = kit.findTip(it.children[i], d + 1); if (t) return t; }
         return null;
     }
@@ -87,8 +87,18 @@ PreviewKit {
                 console.log("PV: tip debug hot=" + tipRow.hot + " shown=" + (tipItem ? tipItem.shown : "-") + " parent=" + (tipItem ? tipItem.parent : "-") + " cap=" + tipRow.caption.length + "/" + tipRow.fullCaption.length);
                 kit.say(tipItem !== null && tipItem.visible, "the hover tip SHOWS after 650 ms on a cut caption (it never did), visible=" + (tipItem ? tipItem.visible : "no tip"));
                 kit.say(tipItem !== null && tipItem.parent !== tipRow, "the tip is a detached popup on the window layer, not a card hung in the row");
+                var tb = tipItem ? tipItem.mapToItem(stage, 0, 0) : null, rb = tipRow.mapToItem(stage, 0, 0);
+                var clear = tb !== null && (tb.y >= rb.y + tipRow.height || tb.y + tipItem.height <= rb.y);
+                kit.say(clear, "the tip sits CLEAR of the row it describes (tip y " + (tb ? Math.round(tb.y) + ".." + Math.round(tb.y + tipItem.height) : "-") + ", row " + Math.round(rb.y) + ".." + Math.round(rb.y + tipRow.height) + ")");
                 var f5 = kit.audit(tipRow);
-                kit.say(f5 === "", "the open tooltip is not counted as the row's part (a transient popup), got '" + f5 + "'");
+                kit.say(f5 === "", "the tip is not drawn on its own row, got '" + f5 + "'");
+                var fu = kit.audit(under);
+                kit.say(fu.indexOf("not part of any row") >= 0, "the row under the open tip REPORTS it (no skip: a popup over a row is said), got '" + fu.substring(0, 90) + "'");
+                kit.say(String(tipRow.layoutPending()).indexOf("tooltip is open") >= 0, "pending() says a tooltip is open, got '" + tipRow.layoutPending() + "'");
+                tc.mouseClick(stage, c.x, c.y, Qt.RightButton); tc.wait(200);
+                kit.say(!tipItem.visible, "a click on the row closes the tip");
+                tc.mouseMove(stage, c.x + 3, c.y); tc.wait(50); tc.mouseMove(stage, c.x, c.y); tc.wait(1100);
+                kit.say(tipItem.visible, "it opens again after a rest");
                 tc.mouseMove(stage, 5, 5); tc.wait(300);
                 kit.say(tipItem !== null && !tipItem.visible, "the tip goes when the pointer leaves the row");
                 tc.mouseMove(stage, c.x, c.y); tc.wait(1200);   // and back, for the picture
