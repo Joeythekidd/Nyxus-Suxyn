@@ -102,16 +102,33 @@ AppWindow {
                 return true;
         return false;
     }
+    // Redesign build phase, INTERACTION_GAPS §4: the page is a picture of the page, so text cannot
+    // be selected on it; what CAN be done is to copy the page's text whole (pdftotext), from the
+    // menu and with Ctrl+C. Fullscreen and Print are in the menu too. Nothing is greyed.
+    readonly property bool isPdf: /\.pdf$/i.test(win.docPath)
+    function copyPageText() {
+        if (!win.docPath.length || !win.isPdf) return false;
+        Quickshell.execDetached(["sh", "-c", 'pdftotext -f "$2" -l "$2" -layout "$1" - | wl-copy', "sh", win.docPath, String(win.page)]);
+        win.status = qsTr("Copied the text of page %1").arg(win.page);
+        return true;
+    }
     function fileContextEntries(path) {
-        var rows = [
-            { label: qsTr("Open containing folder"), cmd: win.actCmd("open-folder", path) },
-            { label: qsTr("Copy path"), cmd: win.actCmd("copy-path", path) }
-        ];
-        if (win.isArchivePath(path)) {
-            rows.push({ label: qsTr("Extract here"), cmd: win.actCmd("extract-here", path) });
-            rows.push({ label: qsTr("Extract to folder"), cmd: win.actCmd("extract-to", path) });
+        var rows = [];
+        if (path === win.docPath && win.isPdf)
+            rows.push({ label: qsTr("Copy this page's text"), icon: "clip", hint: "Ctrl+C", action: function () { win.copyPageText(); } });
+        if (path === win.docPath) {
+            rows.push({ label: win.fullscreen ? qsTr("Leave full screen") : qsTr("Full screen"), icon: "display", hint: "F",
+                        action: function () { win.goFullscreen(!win.fullscreen); } });
+            rows.push({ label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { win.printDoc(); } });
+            rows.push({ separator: true });
         }
-        rows.push({ label: qsTr("Create archive"), cmd: win.actCmd("create-archive", path) });
+        rows.push({ label: qsTr("Open containing folder"), icon: "folder", cmd: win.actCmd("open-folder", path) });
+        rows.push({ label: qsTr("Copy path"), icon: "code", cmd: win.actCmd("copy-path", path) });
+        if (win.isArchivePath(path)) {
+            rows.push({ label: qsTr("Extract here"), icon: "dl", cmd: win.actCmd("extract-here", path) });
+            rows.push({ label: qsTr("Extract to folder"), icon: "box", cmd: win.actCmd("extract-to", path) });
+        }
+        rows.push({ label: qsTr("Create archive"), icon: "layers", cmd: win.actCmd("create-archive", path) });
         return rows;
     }
     function openFileContext(item, path, pos, title) {
@@ -246,6 +263,9 @@ AppWindow {
         case Qt.Key_B:
             if (ctrl) { win.toggleMark(); return true; }
             return false;
+        case Qt.Key_C:
+            if (ctrl) return win.copyPageText();
+            return false;
         case Qt.Key_Escape:
             if (win.fullscreen) { win.goFullscreen(false); return true; }
             if (win.findOn) { win.closeFind(); return true; }
@@ -351,6 +371,24 @@ AppWindow {
             return path;
         }
         function dismiss(): string { Bus.readerOpen = false; return "hidden"; }
+
+        // ── scripting doors (redesign build phase): read the reader, press a key by name, list the
+        // menu's rows; the same functions the keys and the pointer call.
+        function state(): string {
+            return JSON.stringify({ open: Bus.readerOpen, doc: win.docPath, page: win.page, pages: win.pages,
+                                    fullscreen: win.fullscreen, isPdf: win.isPdf, status: win.status });
+        }
+        function key(name: string, mods: string): string {
+            var map = { "Right": Qt.Key_Right, "Left": Qt.Key_Left, "Home": Qt.Key_Home, "End": Qt.Key_End, "F": Qt.Key_F,
+                        "Escape": Qt.Key_Escape, "C": Qt.Key_C };
+            if (map[name] === undefined) return "unknown key";
+            return win.onKey(map[name], mods.indexOf("ctrl") >= 0 ? Qt.ControlModifier : 0) ? "handled" : "not handled";
+        }
+        function menu(): string {
+            var r = win.fileContextEntries(win.docPath), out = [];
+            for (var i = 0; i < r.length; i++) out.push(r[i].separator ? "|" : String(r[i].label));
+            return out.join(" / ");
+        }
     }
 
     Process {
@@ -723,6 +761,23 @@ AppWindow {
                 TapHandler {
                     acceptedButtons: Qt.LeftButton
                     onTapped: win.takeKeys()
+                    // a double click is full screen (it was on F / F11 and a button only)
+                    onDoubleTapped: if (win.docPath.length) win.goFullscreen(!win.fullscreen)
+                }
+                // a document dropped on the reader opens here
+                DropArea {
+                    anchors.fill: parent
+                    keys: ["text/uri-list"]
+                    onDropped: function (drop) {
+                        var u = drop.urls && drop.urls.length ? String(drop.urls[0]) : "";
+                        if (u.indexOf("file://") !== 0) return;
+                        var pth = decodeURIComponent(u.substring(7));
+                        if (pth === win.docPath) return;
+                        Quickshell.execDetached(NyxOpen.note(pth));
+                        win.openPath(pth);
+                        Qt.callLater(win.takeKeys);
+                        drop.accept(Qt.CopyAction);
+                    }
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
