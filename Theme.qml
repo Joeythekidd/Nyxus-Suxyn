@@ -2758,6 +2758,71 @@ Singleton {
     readonly property int instTCap:   12   // /16  fUi / fNum 500
     readonly property int instTLabel: 10   // /16  fNum 600 caps +0.16em
 
+    // ─────────────────────────────────────────────────────────────────────
+    // REDESIGN GRAMMAR TOKENS — REDESIGN/LAYOUT_GRAMMAR.md is the spec.
+    // Added 2026-11-28 as the shared basis for the full-surface redesign.
+    // Rule: nothing below invents a proportion the system already has. Where
+    // a live value exists it is ALIASED, not replaced, so no surface shifts.
+    // ─────────────────────────────────────────────────────────────────────
+
+    // Widths (grammar s3). wFlyout/wWidget/wMenu are the measured live values.
+    readonly property int wColumn:  680   // the one-column content measure (owner-approved)
+    readonly property int wContent: 960   // the area a wColumn centres inside (680 + 2x140)
+    readonly property int wFlyout:  400   // == live nyxus-side
+    readonly property int wWidget:  348   // == every live widget
+    readonly property int wMenu:    260   // == live menu clamp
+    readonly property int wDialog:  440
+    readonly property int wNav:     240   // Settings section index
+
+    // Row heights (grammar s4). ALIASED to the live instrument rows: the
+    // grammar's proposed rowBase 44 was measured against the live SetRow and
+    // did NOT match - instRowH is 64, used by 51 of 56 Settings pages. Taking
+    // 44 would have shrunk every settings row by 20px. Decided for review.
+    readonly property int rowCompact: instRowHMono   // 40, the live dense/mono row
+    readonly property int rowBase:    instRowH       // 64, the live settings row
+    readonly property int rowRoomy:   76             // a row carrying a subtitle
+    readonly property int rowHero:    96             // the one row a surface leads with
+
+    // The alpha ladder (grammar s6c). Every tint alpha comes from here.
+    readonly property real aClear:  0.004  // a gradient's clear end (CutRect needs non-zero)
+    readonly property real aFaint:  0.07   // resting wash fill
+    readonly property real aWash:   0.10   // hover fill
+    readonly property real aRim:    0.22   // fade mid-stop, quiet rim
+    readonly property real aHover:  0.35   // hover border
+    readonly property real aRule:   0.45   // dividers
+    readonly property real aBorder: 0.55   // tile, card and field borders
+    readonly property real aStrong: 0.70   // avatar border, accent tint
+    readonly property real aFocus:  0.85   // focused field border, accent rule peak
+    readonly property real aLogo:   0.85   // brand logo on an app plate
+
+    // Named values that were raw numbers (grammar s6c).
+    readonly property real trackLabel: 1.6  // small-caps label letter-spacing
+    readonly property int  rPlate:     10   // app-plate radius, off the NYXUS-Dark icons
+    readonly property int  hStart:     672  // Start card height
+    readonly property int  lhBody:     20   // body line height (the caret uses this)
+
+    // The floor (grammar s1c). ONE rule, two cases - not two materials.
+    // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating
+    // surfaces sit over app windows and need a floor or the window reads
+    // through. 0.90 chosen by measurement over a busy window, 2026-11-28.
+    readonly property real floorAlpha: 0.90
+
+    // The z ladder (grammar s8). Within a surface, then between surfaces.
+    readonly property int zFloor:   0
+    readonly property int zPaint:   1
+    readonly property int zSwell:   2
+    readonly property int zEdge:    3
+    readonly property int zSeam:    4
+    readonly property int zContent: 10
+    readonly property int zScrim:   50
+    readonly property int zDesktop: 0
+    readonly property int zWidgets: 10
+    readonly property int zPanels:  20
+    readonly property int zMenus:   30
+    readonly property int zDialogs: 40
+    readonly property int zToasts:  50
+    readonly property int zOsd:     60
+
     // The chamfer is NOT a Theme token. It is a setting, and it lives in
     // Prefs.panelChamfer — Prefs reads Theme, so a Theme that read Prefs
     // back would close a singleton cycle. Surfaces take it from there.
