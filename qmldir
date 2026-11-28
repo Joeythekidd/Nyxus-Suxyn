@@ -407,3 +407,11 @@ AppField        1.0 AppField.qml
 SetChromeBtn    1.0 SetChromeBtn.qml
 SetTab          1.0 SetTab.qml
 SurfaceFloor 1.0 SurfaceFloor.qml
+# polish primitives (2026-11-28) — owner: polish-primitives agent
+SmoothBorder 1.0 SmoothBorder.qml
+SmoothRect   1.0 SmoothRect.qml
+CanonEdge    1.0 CanonEdge.qml
+HoverWash    1.0 HoverWash.qml
+Presence     1.0 Presence.qml
+FocusRing    1.0 FocusRing.qml
+GreetingGlow 1.0 GreetingGlow.qml

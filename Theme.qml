@@ -3102,6 +3102,47 @@ Singleton {
 
     readonly property int riseDist: 14   // how far small things travel up
 
+    // ══ POLISH PRIMITIVES (owner's polish spec, 2026-11-28) ══════════════
+    // Surfaces READ these; nobody invents their own. Components that use
+    // them: SmoothRect (crisp edge), CanonEdge (the ONE canonical edge),
+    // HoverWash (hover/press), Presence (open/close), FocusRing, GreetingGlow.
+    // Named durations the owner asked for (motionMs zeroes them under
+    // Prefs.reducedMotion):
+    readonly property int durHover:  motionMs(120)   // hover wash / sheen in+out
+    readonly property int durOpen:   motionMs(160)   // open/close fade and rise, no bounce
+    readonly property int openRisePx: 6              // how far an opening surface rises
+    // Hover = soft lit wash + faint sheen; press = slight dim. Alphas are
+    // multipliers of the ladder, not new colours.
+    readonly property real hoverWashA:  aWash        // 0.10 lit wash
+    readonly property real hoverSheenA: 0.14         // 1 px top sheen, peak
+    readonly property real pressDimA:   0.16         // slight dim under a press
+    // Search focus ring: thin and lit, never a second outline colour.
+    readonly property real focusRingW:     1        // logical px, snapped to device px
+    readonly property int  focusRingGap:   2        // gap outside the field
+    readonly property real focusRingA:     aFocus
+    readonly property real focusRingHaloA: aRim
+    // Greeting: very soft glow in the theme colour, barely there.
+    readonly property real greetGlowA: 0.13
+    // THE canonical edge = the live widgets' `classic` face (Widgets.qml
+    // 733-888). Read by CanonEdge.qml; surfaces that look dull used
+    // glaze 0.42 / bleed 0.55 instead.
+    readonly property real edgePaintMid:      0.34
+    readonly property real edgeGlaze:         1.0
+    readonly property real edgeBleed:         1.0
+    readonly property real edgeEdging:        0.85
+    readonly property int  edgeMirrorDepth:   10
+    readonly property real edgeMirrorStrength: 0.46
+    readonly property real edgeSeamA:         0.45   // seam = soften(lookSeam, edgeSeamA)
+    readonly property real edgeSeamHoverA:    0.85
+    readonly property color edgeSeam:         soften(lookSeam, edgeSeamA)
+    readonly property color pressDim:         soften(swellGroundFoot, pressDimA)
+    readonly property color hoverWash:        soften(plumGlow, hoverWashA)
+    readonly property color hoverSheen:       soften(text, hoverSheenA)
+    readonly property color focusRing:        soften(plumGlow, focusRingA)
+    readonly property color focusRingHalo:    soften(plumGlow, focusRingHaloA)
+    readonly property color greetGlow:        soften(plumGlow, greetGlowA)
+
+
     // ── elevation · light, never shadow ──────────────────────────────
     // On a near-black desktop a drop shadow is invisible, and faking one
     // gives a dirty smudge. Things nearer to you EMIT MORE LIGHT.
