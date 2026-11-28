@@ -19,7 +19,7 @@ SetPage {
         + ":" + Quickshell.env("PATH")
 
     title: qsTr("Phone")
-    blurb: qsTr("KDE Connect devices, pairing requests, file send and phone actions.")
+    blurb: qsTr("Your phones through KDE Connect: pairing, sending files and phone actions.")
 
     property var devices: []
     property var installedPlugins: ({})
@@ -177,15 +177,15 @@ SetPage {
     SetCard {
         heading: qsTr("KDE Connect")
         tone: page.tone
-        note: qsTr("Uses KDE Connect's D-Bus API. Pairing requests are shown by device name; NYXUS never accepts or requests pairing by itself.")
+        note: qsTr("Uses KDE Connect. Pairing requests are shown by device name, and Nyxus never accepts or requests pairing by itself.")
 
         SetIceFace {
             compact: true
-            kicker: qsTr("DAEMON")
-            reading: page.phoneTools.gdbus ? qsTr("D-Bus") : qsTr("Missing")
+            kicker: qsTr("SERVICE")
+            reading: page.phoneTools.gdbus ? qsTr("Ready") : qsTr("Missing")
             caption: page.phoneTools.kdeconnectApp
                      ? qsTr("KDE Connect app can be opened from here")
-                     : qsTr("kdeconnect-app is not on PATH")
+                     : qsTr("The KDE Connect app is not installed")
             selected: !!page.phoneTools.gdbus
         }
 
@@ -193,7 +193,7 @@ SetPage {
             compact: true
             kicker: qsTr("PLUGINS")
             reading: page.installedPlugins.share ? qsTr("Installed") : qsTr("Missing")
-            caption: qsTr("Share, clipboard, find-my-phone and SFTP are probed per paired device")
+            caption: qsTr("Sharing, clipboard, find my phone and file browsing are checked for each paired phone")
             selected: !!page.installedPlugins.share
         }
 
@@ -222,12 +222,12 @@ SetPage {
     SetCard {
         heading: qsTr("Phones")
         tone: page.tone
-        note: qsTr("Reachable devices can request pairing. A phone that asks to pair appears here until you accept or decline it.")
+        note: qsTr("A phone in range can ask to pair. It appears here until you accept or decline it.")
 
         SetRow {
             visible: page.devices.length === 0
             title: qsTr("Paired phone")
-            sub: qsTr("No KDE Connect device is visible right now")
+            sub: qsTr("No phone is visible right now")
         }
 
         Repeater {
@@ -241,8 +241,8 @@ SetPage {
                 reading: String(modelData.name || modelData.id || qsTr("Phone"))
                 caption: String(modelData.type || qsTr("device")) + " · " + String(modelData.id || "")
                 detail: modelData.pairRequestedByPeer
-                        ? qsTr("This device is asking to pair; accept only if you recognise it")
-                        : modelData.paired ? qsTr("Ready for KDE Connect plugins")
+                        ? qsTr("This device is asking to pair · accept only if you recognise it")
+                        : modelData.paired ? qsTr("Ready to use")
                         : qsTr("Not paired")
                 selected: String(modelData.id || "") === page.selectedDeviceId
                 interactive: true
@@ -254,7 +254,7 @@ SetPage {
     SetCard {
         heading: qsTr("Pairing")
         tone: page.tone
-        note: qsTr("Accept is deliberate and named. Request Pair only asks the selected reachable device; it does not trust it automatically.")
+        note: qsTr("Accepting is always your choice. Request pair only asks the selected phone; it is not trusted automatically.")
 
         SetRow {
             title: qsTr("Selected device")
@@ -304,11 +304,11 @@ SetPage {
     SetCard {
         heading: qsTr("Phone actions")
         tone: page.tone
-        note: qsTr("These are KDE Connect plugin calls on the selected paired phone. Missing plugins disable their own button instead of pretending.")
+        note: qsTr("These actions work on the selected paired phone. A button is switched off when its feature is missing.")
 
         SetRow {
             title: qsTr("File to send")
-            sub: qsTr("Type a file path; KDE Connect sends that file to the phone")
+            sub: qsTr("Type the path to a file to send it to the phone")
             available: page.hasSelection && !!page.selectedDevice.paired
             unavailableReason: qsTr("Choose a paired phone first")
 
@@ -383,8 +383,8 @@ SetPage {
             kicker: qsTr("REMOTE MEDIA")
             reading: page.hasCapability("mprisremote") ? qsTr("Available") : qsTr("Missing")
             caption: page.hasCapability("notifications")
-                     ? qsTr("Phone notifications and remote media plugins are exposed by KDE Connect")
-                     : qsTr("Remote media is probed; phone notifications plugin is missing")
+                     ? qsTr("Phone notifications and remote media are available")
+                     : qsTr("Phone notifications are not available")
             selected: page.hasCapability("mprisremote")
         }
     }

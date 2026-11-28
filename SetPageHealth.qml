@@ -38,7 +38,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Health")
-    blurb: qsTr("What the desktop leans on, whether it is up, and what to do when it is not.")
+    blurb: qsTr("Whether the desktop is working, and what to do when it is not.")
 
     // ── state ───────────────────────────────────────────────────────────
     property var checks: []
@@ -108,7 +108,7 @@ SetPage {
         if (!page.doctorDone)
             return page.doctorError !== "" ? page.doctorError : "nyxus doctor is running…";
         return page.summary.ok + " OK · " + page.summary.warn + " WARN · " + page.summary.fail + " FAIL"
-               + (page.doctorStamp !== "" ? " · as of " + page.doctorStamp : "");
+               + (page.doctorStamp !== "" ? qsTr(" · as of ") + page.doctorStamp : "");
     }
     function serviceRows() {
         var out = [];
@@ -340,7 +340,7 @@ SetPage {
         status: !page.doctorDone ? (page.doctorError !== "" ? qsTr("No answer") : qsTr("Reading"))
                 : page.summary.fail > 0 ? qsTr("Failing") : page.summary.warn > 0 ? qsTr("Warnings") : qsTr("All passing")
         level: !page.doctorDone ? -1 : page.summary.fail > 0 ? 2 : page.summary.warn > 0 ? 1 : 0
-        live: page.doctorStamp !== "" ? qsTr("last run ") + page.doctorStamp : ""
+        live: page.doctorStamp !== "" ? qsTr("last checked ") + page.doctorStamp : ""
         ringFrac: page.doctorDone && page.checkTotal > 0 ? page.summary.ok / page.checkTotal : -1
         ringHot: page.doctorDone && page.summary.fail > 0
         ringValue: page.doctorDone ? String(page.summary.ok) : ""
@@ -355,8 +355,8 @@ SetPage {
     SetCard {
         heading: qsTr("This machine, right now")
         tone: page.tone
-        note: qsTr("Every row is computed by `nyxus doctor` on this machine; nothing here calls out. ")
-              + "A WARN is a note, a FAIL names what is broken and the line under it is the fix."
+        note: qsTr("Every row is checked on this computer; nothing here uses the internet. ")
+              + qsTr("A warning is a note, a failure names what is broken and the line under it is the fix.")
 
         SetRow {
             title: qsTr("Health")
@@ -367,7 +367,7 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Run the checks again")
-            sub: page.doctorStamp === "" ? qsTr("Reading…") : qsTr("Last read at ") + page.doctorStamp + ". Nothing here polls."
+            sub: page.doctorStamp === "" ? qsTr("Reading…") : qsTr("Last read at ") + page.doctorStamp + qsTr(" · press Refresh to check again")
 
             SetButton {
                 text: qsTr("Refresh")
@@ -382,31 +382,31 @@ SetPage {
     SetCard {
         heading: qsTr("Service")
         tone: page.tone
-        note: qsTr("Oil-change reminders from the same doctor as the checks. ")
-              + "Every number is measured on this machine. A missing tool says unavailable, never zero."
+        note: qsTr("Upkeep reminders from the same checks. ")
+              + qsTr("Every number is measured on this computer. A missing tool says unavailable, never zero.")
 
         SetRow {
             visible: page.serviceRows().length === 0 && page.doctorDone
             title: qsTr("Nothing waiting")
-            sub: qsTr("Disk, SMART, backup, updates age, RAM, NIC and thermal are OK or unavailable.")
+            sub: qsTr("Disk, backup, updates, memory, network and heat are fine or not available")
         }
 
         SetRow {
             visible: !page.doctorDone
-            title: qsTr("Waiting for the doctor…")
+            title: qsTr("Checking…")
         }
 
         SetRow {
             glyph: ""
             title: qsTr("Battery remaining")
             sub: !Sys.hasBattery
-                 ? qsTr("unavailable — this machine has no battery")
+                 ? qsTr("Not available · this computer has no battery")
                  : (Sys.batteryCharging
                     ? qsTr("%1% remaining").arg(Sys.batteryPercent)
                       + (Sys.batteryStatusWord.length ? " · " + Sys.batteryStatusWord : "")
                     : (qsTr("%1% remaining").arg(Sys.batteryPercent)
                        + (!Sys.batteryCharging && Sys.batteryPercent <= 15
-                          ? "\n" + qsTr("If you wait: the session will sleep, then the machine will go dark")
+                          ? "\n" + qsTr("If you wait: the computer will sleep, then switch off")
                           : "")))
         }
 
@@ -414,8 +414,8 @@ SetPage {
             glyph: ""
             title: qsTr("Screen time")
             sub: Sys.uptimeText.length > 0
-                 ? qsTr("%1 since boot · session, not per-app").arg(Sys.uptimeText)
-                 : qsTr("unavailable — session uptime has not been read")
+                 ? qsTr("%1 since start-up · whole session, not per app").arg(Sys.uptimeText)
+                 : qsTr("Not available · the session time has not been read")
         }
 
         Repeater {
@@ -438,8 +438,8 @@ SetPage {
 
         SetRow {
             glyph: ""
-            title: qsTr("Live trend")
-            sub: qsTr("Same 5 s ambient tick as the desktop (never a second poll). Processor, memory, temperature, network.")
+            title: qsTr("Recent trend")
+            sub: qsTr("Processor, memory, temperature and network, updated every few seconds")
         }
         Canvas {
             id: healthSpark
@@ -490,7 +490,7 @@ SetPage {
         // nyxus-welcome fires once on first login. The Health page re-runs it
         // on demand so the user can see whether audio, network, Bluetooth,
         // displays and backup are actually working on this machine.
-        note: qsTr("The first login runs this once and stores the result. Refresh re-runs the same checks without changing hardware.")
+        note: qsTr("The first sign-in runs this once and keeps the result. Refresh runs the same checks again without changing anything.")
 
         SetRow {
             visible: !page.hardwareDone
@@ -507,7 +507,7 @@ SetPage {
                 title: hw.modelData.name
                 sub: hw.modelData.detail
                      + (hw.modelData.level !== "ok" && hw.modelData.fix
-                        ? "\nfix: " + hw.modelData.fix : "")
+                        ? "\n" + qsTr("Fix: ") + hw.modelData.fix : "")
                 valueText: page.levelText(hw.modelData.level)
             }
         }
@@ -519,8 +519,8 @@ SetPage {
 
         SetRow {
             visible: page.checks.length === 0
-            title: page.doctorError !== "" ? page.doctorError : qsTr("Waiting for the doctor…")
-            sub: page.doctorError !== "" ? qsTr("Health checks could not run on this machine.") : ""
+            title: page.doctorError !== "" ? page.doctorError : qsTr("Checking…")
+            sub: page.doctorError !== "" ? qsTr("The health checks could not run on this computer") : ""
         }
 
         Repeater {
@@ -531,9 +531,9 @@ SetPage {
                 glyph: page.levelGlyph(chk.modelData.level)
                 title: chk.modelData.name
                 sub: chk.modelData.detail
-                     + (chk.modelData.level !== "ok" && chk.modelData.fix ? "\nfix: " + chk.modelData.fix : "")
+                     + (chk.modelData.level !== "ok" && chk.modelData.fix ? "\n" + qsTr("Fix: ") + chk.modelData.fix : "")
                      + (chk.modelData.level !== "ok" && chk.modelData.if_ignored
-                        ? "\nif you wait: " + chk.modelData.if_ignored : "")
+                        ? "\n" + qsTr("If you wait: ") + chk.modelData.if_ignored : "")
 
                 // The level chip: hairline + text in the level's rung. No fill.
                 SetPill {
@@ -547,13 +547,13 @@ SetPage {
     SetCard {
         heading: qsTr("Units and timers")
         tone: page.tone
-        note: qsTr("The nyxus-* user units can be switched off here (disable + stop) and back on. ")
-              + "PipeWire, WirePlumber, the portals and the polkit agent are listed so you can see them, "
-              + "and are not switchable — the desktop does not work without them."
+        note: qsTr("The Nyxus background services can be switched off here and back on. ")
+              + qsTr("Sound, the permission prompts and the other core services are listed so you can see them, "
+                     + "but they cannot be switched off because the desktop does not work without them.")
 
         SetRow {
             visible: page.units.length === 0
-            title: page.statusError !== "" ? page.statusError : qsTr("Waiting for the inventory…")
+            title: page.statusError !== "" ? page.statusError : qsTr("Listing services…")
         }
 
         Repeater {
@@ -581,9 +581,8 @@ SetPage {
     SetCard {
         heading: qsTr("Session processes")
         tone: page.tone
-        note: qsTr("What Hyprland starts at login — the shell and its supervisor, the wallpaper engine, the keyring, ")
-              + "the portals, the clipboard watchers, the NYXUS daemons. An inactive row is something the session "
-              + "is supposed to start and has not; the doctor above says whether that matters."
+        note: qsTr("What the desktop starts at sign-in: the shell, the wallpaper, the keyring, the clipboard and the Nyxus background services. ")
+              + qsTr("An inactive row is something that should have started and has not; the checks above say whether that matters.")
 
         Repeater {
             model: page.processes
@@ -603,13 +602,13 @@ SetPage {
     SetCard {
         heading: qsTr("Diagnostic bundle")
         tone: page.tone
-        note: qsTr("Nothing is collected until this preview is visible. The archive contains only the files listed here, and each payload is passed through the same redactor before it is written.")
+        note: qsTr("Nothing is collected until this preview is visible. The archive contains only the files listed here, and private details are removed before it is written.")
 
         SetRow {
             visible: !page.diagnosticPreviewDone
             glyph: ""
-            title: page.diagnosticPreviewError !== "" ? page.diagnosticPreviewError : qsTr("Building privacy preview…")
-            sub: page.diagnosticPreviewError !== "" ? qsTr("Diagnostic bundle is unavailable.") : ""
+            title: page.diagnosticPreviewError !== "" ? page.diagnosticPreviewError : qsTr("Building the preview…")
+            sub: page.diagnosticPreviewError !== "" ? qsTr("The diagnostic bundle is not available") : ""
         }
 
         Repeater {
@@ -625,7 +624,7 @@ SetPage {
         SetRow {
             visible: page.diagnosticPreviewDone
             glyph: ""
-            title: qsTr("Redacted before writing")
+            title: qsTr("Removed before saving")
             sub: page.previewRows("redactions").join(" · ")
         }
 
@@ -640,8 +639,8 @@ SetPage {
             glyph: ""
             title: qsTr("Create diagnostic bundle")
             sub: page.reportPath !== ""
-                 ? "Written: " + page.reportPath + " — path is on the clipboard"
-                 : "Writes ~/Downloads/nyxus-diagnostics-<date>.tar.gz and copies its path"
+                 ? qsTr("Saved to ") + page.reportPath + qsTr(" · the path is copied")
+                 : qsTr("Saves a diagnostics file to Downloads and copies its location")
 
             SetButton {
                 text: qsTr("Create bundle")
@@ -657,7 +656,7 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("In a terminal")
-            sub: qsTr("`nyxus doctor` (full, with the update check) · `nyxus status` · `nyxus status --off <unit>`")
+            sub: qsTr("`nyxus doctor` for the full check · `nyxus status` for services")
         }
     }
 }

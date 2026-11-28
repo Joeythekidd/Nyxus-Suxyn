@@ -24,7 +24,7 @@ SetPage {
         + ":" + Quickshell.env("PATH")
 
     title: qsTr("Wi-Fi")
-    blurb: qsTr("Scan, join, and forget wireless networks. Ethernet is a fact on this page too.")
+    blurb: qsTr("Scan, join and forget Wi-Fi networks. Wired connections are shown here too.")
 
     property string joinName: ""
     property string joinPass: ""
@@ -380,7 +380,7 @@ SetPage {
                 page.joinName = "";
                 ipProc.running = true;
             } else {
-                page.lastNote = qsTr("Could not join — wrong password, or NetworkManager refused.");
+                page.lastNote = qsTr("Could not join · wrong password, or NetworkManager refused.");
                 netActMark.fail();
             }
         }
@@ -410,7 +410,7 @@ SetPage {
                 page.joinHidden = false; page.joinPass = ""; page.hiddenName = "";
             } else {
                 var why = String(hiddenErr.text || "").trim().split("\n").pop();
-                page.lastNote = why !== "" ? why : qsTr("Could not join that network (nmcli exit %1).").arg(code);
+                page.lastNote = why !== "" ? why : qsTr("Could not join that network (error %1).").arg(code);
             }
         }
     }
@@ -420,7 +420,7 @@ SetPage {
         command: ["nmcli", "device", "wifi", "rescan"]
         onExited: function (code) {
             if (code !== 0)
-                page.lastNote = qsTr("Rescan did not run (no Wi-Fi device, or nmcli refused).");
+                page.lastNote = qsTr("The scan did not run. There is no Wi-Fi device, or it was refused.");
         }
     }
 
@@ -583,7 +583,7 @@ SetPage {
         stderr: StdioCollector { id: radioErr }
         onExited: function (code) {
             page.airNote = code === 0 ? ""
-                : qsTr("NetworkManager refused the radio change: %1").arg(
+                : qsTr("The radio change was refused: %1").arg(
                       String(radioErr.text || "").trim() || ("exit " + code));
             airCheck.restart();
         }
@@ -595,8 +595,8 @@ SetPage {
         onTriggered: {
             if (page.airplaneOn !== page.airWant && page.airNote === "")
                 page.airNote = page.airWant
-                    ? qsTr("A radio is still on — a hardware switch or another app may be holding it.")
-                    : qsTr("A radio is still off — check for a hardware Wi-Fi switch or key.");
+                    ? qsTr("A radio is still on · a hardware switch or another app may be holding it")
+                    : qsTr("A radio is still off · check for a Wi-Fi switch or key");
             page.refreshNet();
         }
     }
@@ -638,7 +638,7 @@ SetPage {
         onExited: function (code) {
             var err = String(vpnActErr.text || "").trim().replace(/^nyxus-vpn: /, "");
             if (code !== 0)
-                page.vpnNote = qsTr("%1 — %2").arg(page.vpnBusyName).arg(err !== "" ? err : ("exit " + code));
+                page.vpnNote = qsTr("%1 · %2").arg(page.vpnBusyName).arg(err !== "" ? err : ("exit " + code));
             else
                 page.vpnNote = "";
             page.vpnBusyName = "";
@@ -675,11 +675,11 @@ SetPage {
                     p = decodeURIComponent(p.slice(7));
                 var lower = p.toLowerCase();
                 if (page.vpnKind === "wg" && !/\.conf$/.test(lower)) {
-                    page.vpnNote = qsTr("A WireGuard file ends in .conf — %1 was not imported.").arg(p);
+                    page.vpnNote = qsTr("A WireGuard file ends in .conf · %1 was not imported.").arg(p);
                     return;
                 }
                 if (page.vpnKind === "ovpn" && !/\.(ovpn|conf)$/.test(lower)) {
-                    page.vpnNote = qsTr("An OpenVPN file ends in .ovpn — %1 was not imported.").arg(p);
+                    page.vpnNote = qsTr("An OpenVPN file ends in .ovpn · %1 was not imported.").arg(p);
                     return;
                 }
                 page.vpnNote = qsTr("Importing %1…").arg(p);
@@ -698,10 +698,10 @@ SetPage {
         onExited: function (code) {
             var err = String(vpnImportErr.text || "").trim();
             page.vpnNote = code === 0
-                ? qsTr("Imported. It is listed below — connect when you are ready.")
+                ? qsTr("Imported. It is listed below · connect when you are ready.")
                 : qsTr("Import failed: %1").arg(err !== "" ? err.split("\n").slice(-2).join(" ") : ("exit " + code))
                   + (page.vpnKind === "wg"
-                     ? qsTr(" (WireGuard names the connection after the file, so the name must be a short interface name like wg0.conf.)")
+                     ? qsTr(" (WireGuard uses the file name, so it must be short, like wg0.conf.)")
                      : "");
             page.refreshNet();
         }
@@ -868,8 +868,8 @@ SetPage {
             } else {
                 page.pskText = "";
                 page.pskNote = code === 0
-                    ? qsTr("No password is stored for this network (it may be open, or kept in a keyring).")
-                    : qsTr("NetworkManager did not hand the password out: %1").arg(
+                    ? qsTr("No password is saved for this network. It may be open.")
+                    : qsTr("The password could not be shown: %1").arg(
                           String(pskErr.text || "").trim() || ("exit " + code));
             }
         }
@@ -934,7 +934,7 @@ SetPage {
         summary: page.freshNets.length > 0 ? qsTr("%1 in range").arg(page.freshNets.length) : qsTr("None in range")
         tone: page.tone
         visible: Sys.hasWifi && Sys.wifiOn
-        note: qsTr("A new network asks for the password here, and NetworkManager keeps it for next time.")
+        note: qsTr("A new network asks for its password here, and it is remembered for next time.")
 
         Repeater {
             model: page.freshNets
@@ -970,7 +970,7 @@ SetPage {
             visible: page.freshNets.length === 0 && page.nets.length > 0
             disc: "network-wireless"
             title: qsTr("No other networks in range")
-            sub: qsTr("Everything nearby is already saved, or the scan is quiet")
+            sub: qsTr("Everything nearby is already saved, or nothing is in range")
         }
 
         // GAP-02 #1, and a row of the approved page: a network that does not announce itself
@@ -994,12 +994,12 @@ SetPage {
         heading: qsTr("Join a network")
         tone: page.tone
         visible: page.joinName !== "" || page.joinHidden
-        note: qsTr("Password stays in this window. nmcli is the backend, not the UI.")
+        note: qsTr("The password stays in this window.")
 
         SetIceFace {
             kicker: qsTr("JOIN")
             caption: page.joinHidden ? qsTr("A hidden network") : page.joinName
-            detail: page.joinHidden ? qsTr("Its name, then its password (leave the password empty for an open network)")
+            detail: page.joinHidden ? qsTr("Its name, then its password · leave the password empty for an open network")
                                     : qsTr("Network password")
             attention: (netActMark.pending || netActMark.failed)
                        && page.actSsid === page.joinName
@@ -1100,7 +1100,7 @@ SetPage {
                 sub: erow.modelData.state === "connected"
                      ? qsTr("Connected · %1").arg(String(erow.modelData.conn))
                      : (erow.modelData.state === "unavailable" ? qsTr("No cable plugged in")
-                        : (erow.modelData.state === "unmanaged" ? qsTr("Not managed by NetworkManager")
+                        : (erow.modelData.state === "unmanaged" ? qsTr("Not managed by the system")
                            : (erow.modelData.state === "disconnected" ? qsTr("Cable in, not connected")
                               : String(erow.modelData.state))))
                 chip: erow.modelData.state === "connected" ? qsTr("Connected") : qsTr("Not connected")
@@ -1112,7 +1112,7 @@ SetPage {
     SetCard {
         heading: qsTr("VPN")
         tone: page.tone
-        note: qsTr("WireGuard and OpenVPN connections kept by NetworkManager. Import the file your VPN provider gave you.")
+        note: qsTr("WireGuard and OpenVPN connections. Import the file your VPN provider gave you.")
 
         // The approved VPN section is ONE row: what there is, a count, and the way in. It opens to
         // the saved connections' own rows and the two import rows. (It was an empty-state card and
@@ -1120,7 +1120,7 @@ SetPage {
         SetRow {
             disc: "network-vpn"
             title: qsTr("VPN")
-            sub: !page.vpnTool ? qsTr("The VPN helper (nyxus-vpn) is not installed on this machine")
+            sub: !page.vpnTool ? qsTr("VPN needs the Nyxus VPN helper, which is not installed")
                  : page.vpnRows.length === 0 ? qsTr("No VPN set up")
                  : page.vpnRows.filter(function (v) { return v.on; }).length > 0 ? qsTr("Connected") : qsTr("Not connected")
             valueText: page.vpnRows.length === 0 ? qsTr("None") : String(page.vpnRows.length)
@@ -1175,7 +1175,7 @@ SetPage {
             title: qsTr("Import a WireGuard file")
             sub: (picker.running || vpnImport.running) && page.vpnKind === "wg"
                  ? qsTr("Choose the file in the Files window…")
-                 : qsTr("The .conf your provider gave you. It is copied into NetworkManager; the original stays put")
+                 : qsTr("The .conf file your provider gave you · the original is left in place")
             navigates: !picker.running && !vpnImport.running
             onActivated: page.pickFile("wg")
         }
@@ -1185,7 +1185,7 @@ SetPage {
             title: qsTr("Import an OpenVPN file")
             sub: (picker.running || vpnImport.running) && page.vpnKind === "ovpn"
                  ? qsTr("Choose the file in the Files window…")
-                 : qsTr("The .ovpn your provider gave you. It is copied into NetworkManager; the original stays put")
+                 : qsTr("The .ovpn file your provider gave you · the original is left in place")
             navigates: !picker.running && !vpnImport.running
             onActivated: page.pickFile("ovpn")
         }
@@ -1201,7 +1201,7 @@ SetPage {
     SetCard {
         heading: qsTr("Airplane mode")
         tone: page.tone
-        note: qsTr("Turns off Wi-Fi and Bluetooth together — the same switch as the flyout. Turning it off brings both back.")
+        note: qsTr("Turns off Wi-Fi and Bluetooth together, like the flyout switch. Turning it off brings both back.")
 
         SetRow {
             glyph: "\uf072"
@@ -1209,7 +1209,7 @@ SetPage {
             sub: page.airNote !== "" ? page.airNote
                  : (page.airplaneOn ? qsTr("Wi-Fi and Bluetooth are off") : qsTr("Radios are on"))
             available: page.airAvailable
-            unavailableReason: qsTr("No Wi-Fi or Bluetooth radio on this machine")
+            unavailableReason: qsTr("This computer has no Wi-Fi or Bluetooth")
 
             SetSwitch {
                 checked: page.airplaneOn
@@ -1234,8 +1234,8 @@ SetPage {
         note: qsTr("Hotel and cafe Wi-Fi can look connected until you sign in on a page. This opens that page. It never opens a browser by itself.")
 
         SetIceFace {
-            kicker: qsTr("PORTAL")
-            reading: qsTr("NEEDED")
+            kicker: qsTr("SIGN-IN")
+            reading: qsTr("Needed")
             caption: qsTr("This network is waiting for a sign-in")
             selected: true
         }
@@ -1263,18 +1263,18 @@ SetPage {
     }
 
     SetCard {
-        heading: qsTr("Captive portal")
+        heading: qsTr("Network sign-in check")
         tone: page.tone
-        note: qsTr("NetworkManager's own connectivity state is the source of truth; NYXUS does not invent a second web probe.")
+        note: qsTr("Whether you can reach the internet comes from the system's own connection check.")
         visible: !page.portal
 
         SetIceFace {
             compact: true
-            kicker: qsTr("NETWORKMANAGER")
+            kicker: qsTr("CONNECTION CHECK")
             reading: page.connectivityState !== "" ? page.connectivityState : qsTr("Unknown")
             caption: page.connectivityCheck
-                     ? qsTr("Connectivity checking is enabled")
-                     : qsTr("Connectivity checking is off or unavailable")
+                     ? qsTr("Internet checking is on")
+                     : qsTr("Internet checking is off or not available")
             selected: page.connectivityState === "online"
         }
     }
@@ -1282,11 +1282,11 @@ SetPage {
     SetCard {
         heading: qsTr("Proxy")
         tone: page.tone
-        note: qsTr("Writes GNOME system proxy keys and exports http_proxy/https_proxy for new systemd and D-Bus launched apps. Already-running apps need a restart; apps that ignore system proxy still need their own setting.")
+        note: qsTr("Sets the system proxy for apps you open from now on. Apps that are already running need a restart, and apps that ignore the system proxy need their own setting.")
 
         SetRow {
             title: qsTr("Mode")
-            sub: qsTr("Manual proxy is for offices and hotels that require one.")
+            sub: qsTr("For offices and hotels that require a proxy")
 
             SetChoice {
                 tone: page.tone
@@ -1301,9 +1301,9 @@ SetPage {
 
         SetRow {
             title: qsTr("HTTP host")
-            sub: qsTr("Example: proxy.office.local")
+            sub: qsTr("For example proxy.office.local")
             available: page.proxyMode === "manual"
-            unavailableReason: qsTr("Manual proxy is off")
+            unavailableReason: qsTr("Set Mode to Manual first")
 
             TextInput {
                 renderType: Theme.textCrisp
@@ -1320,9 +1320,9 @@ SetPage {
 
         SetRow {
             title: qsTr("HTTP port")
-            sub: qsTr("Used for http_proxy and, by default, all_proxy.")
+            sub: qsTr("Used for web traffic unless set otherwise")
             available: page.proxyMode === "manual"
-            unavailableReason: qsTr("Manual proxy is off")
+            unavailableReason: qsTr("Set Mode to Manual first")
 
             TextInput {
                 renderType: Theme.textCrisp
@@ -1339,9 +1339,9 @@ SetPage {
 
         SetRow {
             title: qsTr("HTTPS host")
-            sub: qsTr("Leave blank to reuse the HTTP proxy.")
+            sub: qsTr("Leave blank to use the HTTP proxy")
             available: page.proxyMode === "manual"
-            unavailableReason: qsTr("Manual proxy is off")
+            unavailableReason: qsTr("Set Mode to Manual first")
 
             TextInput {
                 renderType: Theme.textCrisp
@@ -1358,9 +1358,9 @@ SetPage {
 
         SetRow {
             title: qsTr("HTTPS port")
-            sub: qsTr("Leave blank to reuse the HTTP port.")
+            sub: qsTr("Leave blank to use the HTTP port")
             available: page.proxyMode === "manual"
-            unavailableReason: qsTr("Manual proxy is off")
+            unavailableReason: qsTr("Set Mode to Manual first")
 
             TextInput {
                 renderType: Theme.textCrisp
@@ -1377,9 +1377,9 @@ SetPage {
 
         SetRow {
             title: qsTr("Ignore hosts")
-            sub: qsTr("Comma-separated no_proxy list.")
+            sub: qsTr("Addresses that skip the proxy, separated by commas")
             available: page.proxyMode === "manual"
-            unavailableReason: qsTr("Manual proxy is off")
+            unavailableReason: qsTr("Set Mode to Manual first")
 
             TextInput {
                 renderType: Theme.textCrisp
@@ -1424,7 +1424,7 @@ SetPage {
         heading: qsTr("Known networks")
         tone: page.tone
         visible: Sys.hasWifi && Sys.wifiOn
-        note: qsTr("Tap a saved plate to connect or disconnect. Forget drops the remembered password.")
+        note: qsTr("Tap a saved network to connect or disconnect. Forget removes its saved password.")
 
         SetIceFace {
             visible: page.knownNets.length === 0
@@ -1506,7 +1506,7 @@ SetPage {
     SetCard {
         heading: qsTr("Connection details")
         tone: page.tone
-        note: qsTr("Live facts for the connection your internet goes through. Read-only.")
+        note: qsTr("Facts about the connection your internet goes through. Nothing can be changed here.")
 
         SetIceFace {
             visible: page.detRead && !page.det.dev
@@ -1546,7 +1546,7 @@ SetPage {
             visible: !!page.det.dev
             glyph: "\uf2db"
             title: qsTr("Hardware address (MAC)")
-            sub: qsTr("Can differ per network when MAC randomisation is on")
+            sub: qsTr("Can differ for each network when address hiding is on")
             valueText: String(page.det.mac || qsTr("unknown"))
         }
         SetRow {
@@ -1567,7 +1567,7 @@ SetPage {
             title: qsTr("Wi-Fi password")
             sub: page.pskNote !== "" ? page.pskNote
                  : (page.pskText !== "" && page.pskUuid === page.det.uuid
-                    ? page.pskText : qsTr("Hidden. Show may ask for your password first."))
+                    ? page.pskText : qsTr("Hidden · Show may ask for your password first"))
             SetButton {
                 text: page.pskText !== "" && page.pskUuid === page.det.uuid ? qsTr("Hide") : qsTr("Show")
                 glyph: "\uf06e"
@@ -1591,7 +1591,7 @@ SetPage {
     SetCard {
         heading: qsTr("Connection settings")
         tone: page.tone
-        note: qsTr("IP address, DNS and metered for one saved network. Nothing changes until you press Apply.")
+        note: qsTr("IP address, DNS and metered use for one saved network. Nothing changes until you press Apply.")
 
         SetRow {
             glyph: "\uf013"
@@ -1619,7 +1619,7 @@ SetPage {
             glyph: "\uf0e8"
             title: qsTr("IP settings")
             sub: page.ipMethod === "manual" ? qsTr("You type the address, gateway and DNS")
-                                            : qsTr("The router hands out the address (DHCP)")
+                                            : qsTr("The router gives out the address")
             available: page.editConn !== null
             unavailableReason: qsTr("Pick a network first")
             SetChoice {
@@ -1674,7 +1674,7 @@ SetPage {
         SetRow {
             glyph: "\uf624"
             title: qsTr("Metered connection")
-            sub: qsTr("Yes tells apps that respect it to hold back big downloads")
+            sub: qsTr("Yes asks apps to hold back big downloads")
             available: page.editConn !== null
             unavailableReason: qsTr("Pick a network first")
             SetChoice {
@@ -1697,7 +1697,7 @@ SetPage {
             glyph: "\uf00c"
             title: qsTr("Apply connection settings")
             sub: page.editProblem !== "" ? page.editProblem
-                 : (page.editActive ? qsTr("This network is in use: it disconnects for a few seconds and reconnects")
+                 : (page.editActive ? qsTr("This network is in use · it drops for a few seconds, then reconnects")
                                     : qsTr("Saved now, used the next time this network connects"))
             available: page.editConn !== null
             unavailableReason: qsTr("Pick a network first")
@@ -1713,7 +1713,7 @@ SetPage {
                     text: qsTr("Apply")
                     primary: !page.editActive
                     danger: page.editActive
-                    confirmText: qsTr("Click again — connection drops briefly")
+                    confirmText: qsTr("Click again · the connection drops briefly")
                     tone: page.tone
                     busy: editWrite.running || editUp.running
                     enabled: page.editValid && !editWrite.running && !editUp.running
@@ -1734,12 +1734,12 @@ SetPage {
     SetCard {
         heading: qsTr("Mobile hotspot")
         tone: page.tone
-        note: qsTr("Shares this PC's connection over Wi-Fi. Most laptop Wi-Fi cards have one radio, so starting the hotspot disconnects you from your current Wi-Fi — other devices only get internet if this PC is on Ethernet.")
+        note: qsTr("Shares this computer's connection over Wi-Fi. Most Wi-Fi cards have one radio, so starting the hotspot disconnects you from your current Wi-Fi. Other devices only get internet if this computer is on Ethernet.")
 
         SetRow {
             glyph: "\uf519"
             title: qsTr("Hotspot")
-            sub: page.hotspotOn ? qsTr("On — other devices can join %1").arg(page.hsSsid !== "" ? page.hsSsid : page.hotspotName)
+            sub: page.hotspotOn ? qsTr("On · other devices can join %1").arg(page.hsSsid !== "" ? page.hsSsid : page.hotspotName)
                                 : qsTr("Off")
             available: page.wifiIf !== "" && Sys.wifiOn
             unavailableReason: page.wifiIf === "" ? qsTr("No Wi-Fi adapter") : qsTr("Wi-Fi is off")
@@ -1747,7 +1747,7 @@ SetPage {
                 text: page.hotspotOn ? qsTr("Stop hotspot") : qsTr("Start hotspot")
                 danger: !page.hotspotOn && page.det.type === "wifi"
                 primary: !page.hotspotOn && page.det.type !== "wifi"
-                confirmText: qsTr("Click again — your Wi-Fi disconnects")
+                confirmText: qsTr("Click again · your Wi-Fi disconnects")
                 tone: page.tone
                 busy: hsStart.running || hsStop.running
                 enabled: !hsStart.running && !hsStop.running
@@ -1779,7 +1779,7 @@ SetPage {
             glyph: "\uf084"
             title: qsTr("Hotspot password")
             sub: page.hsPass !== "" && page.hsPass.length < 8 ? qsTr("At least 8 characters")
-                 : qsTr("Leave empty and NetworkManager makes a strong one for you")
+                 : qsTr("Leave empty and a strong one is made for you")
             NyxField { implicitWidth: 200; text: page.hsPass; placeholder: qsTr("optional"); secret: true
                        onEdited: function (t) { page.hsPass = t; } }
         }
@@ -1823,7 +1823,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Firewall")
-            sub: qsTr("Inbound policy — same switch as Security")
+            sub: qsTr("Blocks unwanted connections · same switch as in Security")
             navigates: true
             onActivated: Bus.openSettings("firewall")
         }
@@ -1834,19 +1834,19 @@ SetPage {
         }
         SetRow {
             title: qsTr("Sound")
-            sub: qsTr("Default output — tap a stone, no terminal")
+            sub: qsTr("Choose where sound plays")
             navigates: true
             onActivated: Bus.openSettings("sound")
         }
         SetRow {
             title: qsTr("Display")
-            sub: qsTr("Monitors and Night Light")
+            sub: qsTr("Screens and Night light")
             navigates: true
             onActivated: Bus.openSettings("display")
         }
         SetRow {
             title: qsTr("USB & removable")
-            sub: qsTr("Mount, eject, automount")
+            sub: qsTr("Open, eject and open automatically")
             navigates: true
             onActivated: Bus.openSettings("usb")
         }

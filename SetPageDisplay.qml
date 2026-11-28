@@ -57,7 +57,7 @@ SetPage {
         + ":" + Quickshell.env("PATH")
 
     title: qsTr("Display")
-    blurb: qsTr("Resolution, refresh, brightness, and the paint behind your windows.")
+    blurb: qsTr("Resolution, refresh rate, brightness and Night light.")
 
     property var monitors: []
     property bool probed: false
@@ -131,7 +131,7 @@ SetPage {
                     console.warn("Display: " + m);
             }
         }
-        onExited: function (code) { page.track(code, qsTr("Could not read the list of screens from Hyprland.")); }
+        onExited: function (code) { page.track(code, qsTr("Could not read the list of screens.")); }
     }
 
     Process {
@@ -147,7 +147,7 @@ SetPage {
             }
         }
         onRunningChanged: if (!actor.running) page.probe()
-        onExited: function (code) { page.track(code, qsTr("The screen change was not accepted by Hyprland.")); }
+        onExited: function (code) { page.track(code, qsTr("The screen change was not accepted.")); }
     }
 
     // Hyprland's monitor keyword takes one string:
@@ -359,7 +359,7 @@ SetPage {
 
     function mirrorSourceOptions(name) {
         var out = [{ value: "", label: qsTr("Extend normally"),
-                     sub: qsTr("Do not duplicate another output") }];
+                     sub: qsTr("Each screen has its own desktop") }];
         var picked = String(name || "");
         for (var i = 0; i < page.monitors.length; ++i) {
             var m = page.monitors[i];
@@ -446,7 +446,7 @@ SetPage {
 
     function iccProfileOptions() {
         var out = [{ value: "", label: qsTr("System default"),
-                     sub: qsTr("Turn off the ICC override for this output") }];
+                     sub: qsTr("Use the screen's own colours") }];
         for (var i = 0; i < page.iccProfiles.length; ++i) {
             var p = page.iccProfiles[i];
             out.push({ value: String(p.path || ""),
@@ -727,7 +727,7 @@ SetPage {
             visible: page.probed && page.monitors.length === 0
             disc: "computer-laptop"
             title: qsTr("No display found")
-            sub: qsTr("The compositor reported no outputs. Run the checks again from System ▸ Health.")
+            sub: qsTr("No screens were found · run the checks again from System, Health")
         }
     }
 
@@ -737,14 +737,12 @@ SetPage {
         heading: qsTr("Keep this display setting?")
         tone: page.tone
         visible: page.pendingMonitor !== ""
-        note: qsTr("If you cannot read this, wait — the previous setting comes back ")
-              + "on its own."
+        note: qsTr("If you cannot read this, wait. The previous setting comes back on its own.")
 
         SetRow {
             glyph: ""
-            title: "Reverting in " + page.countdown + " second"
-                   + (page.countdown === 1 ? "" : "s")
-            sub: "The change has been applied to " + page.pendingMonitor
+            title: qsTr("Going back in ") + page.countdown + (page.countdown === 1 ? qsTr(" second") : qsTr(" seconds"))
+            sub: qsTr("The new ") + page.pendingMonitor + qsTr(" is in use · keep it or undo")
 
             RowLayout {
                 spacing: Theme.s4
@@ -777,15 +775,15 @@ SetPage {
         heading: qsTr("Resolution and refresh")
         tone: page.tone
         note: page.lastError !== "" ? page.lastError
-              : "Only the modes your display reports are offered. A change is "
-                + "undone automatically if you do not confirm it."
+              : qsTr("Only the modes your display supports are offered. A change is "
+                     + "undone automatically if you do not confirm it.")
 
         SetIceFace {
             visible: page.probed && page.monitors.length === 0
             compact: true
             kicker: qsTr("DISPLAY")
-            caption: qsTr("Hyprland is not reporting any monitor")
-            detail: qsTr("That normally means this shell is not running under Hyprland.")
+            caption: qsTr("No screen was found")
+            detail: qsTr("That usually means the desktop is not running under Hyprland.")
         }
 
         Repeater {
@@ -866,10 +864,8 @@ SetPage {
         heading: qsTr("Colour and comfort")
         tone: page.tone
         note: page.hasSunset
-              ? "Night Light warms the output through wlsunset. One switch, "
-                + "same as the flyout — not a second pill."
-              : "Night Light needs wlsunset installed; without it the switch "
-                + "says so rather than doing nothing."
+              ? qsTr("Night light warms the screen colours. It is the same switch as in the flyout.")
+              : qsTr("Night light needs the wlsunset package. Without it the switch stays off.")
 
         SetRow {
             glyph: ""
@@ -884,7 +880,7 @@ SetPage {
             available: page.hasBacklight
             unavailableReason: page.backlightReason !== ""
                                ? page.backlightReason
-                               : "no backlight on this machine"
+                               : qsTr("This computer has no controllable backlight")
 
             SetSlider {
                 key: "display_brightness"
@@ -914,7 +910,7 @@ SetPage {
             sub: qsTr("Warmer colours in the evening") + " · "
                  + (SettingsStore.boolValue("display_nightlight", false) ? qsTr("on") : qsTr("off"))
             available: page.hasSunset
-            unavailableReason: qsTr("wlsunset is not installed")
+            unavailableReason: qsTr("Night light needs the wlsunset package")
             SetSwitch {
                 key: "display_nightlight"
                 defaultValue: false
@@ -926,11 +922,11 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Warmth")
-            sub: qsTr("Lower is warmer: 6500 K is daylight, 4000 K a warm room")
+            sub: qsTr("Lower is warmer · 6500 K is daylight, 4000 K is a warm room")
             available: page.hasSunset
                        && SettingsStore.boolValue("display_nightlight", false)
-            unavailableReason: page.hasSunset ? qsTr("Night Light is off")
-                                              : "wlsunset is not installed"
+            unavailableReason: page.hasSunset ? qsTr("Turn on Night light first")
+                                              : qsTr("Night light needs the wlsunset package")
 
             SetSlider {
                 key: "display_temp"
@@ -949,11 +945,11 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("When")
-            sub: qsTr("Evenings are 8 pm to 6 am; Custom keeps your own hours")
+            sub: qsTr("Evenings run 8 pm to 6 am · Custom uses your own hours")
             available: page.hasSunset
                        && SettingsStore.boolValue("display_nightlight", false)
-            unavailableReason: page.hasSunset ? qsTr("Night Light is off")
-                                              : "wlsunset is not installed"
+            unavailableReason: page.hasSunset ? qsTr("Turn on Night light first")
+                                              : qsTr("Night light needs the wlsunset package")
 
             SetChoice {
                 key: "display_nightlight_when"
@@ -974,12 +970,12 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Warm from")
-            sub: qsTr("Start of the custom Night Light window.")
+            sub: qsTr("When the warmer colours start")
             visible: SettingsStore.stringValue("display_nightlight_when", "now") === "custom"
             available: page.hasSunset
                        && SettingsStore.boolValue("display_nightlight", false)
-            unavailableReason: page.hasSunset ? qsTr("Night Light is off")
-                                              : "wlsunset is not installed"
+            unavailableReason: page.hasSunset ? qsTr("Turn on Night light first")
+                                              : qsTr("Night light needs the wlsunset package")
 
             SetSlider {
                 key: "display_nightlight_start"
@@ -998,12 +994,12 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Cool again")
-            sub: qsTr("End of the custom Night Light window.")
+            sub: qsTr("When the colours go back to normal")
             visible: SettingsStore.stringValue("display_nightlight_when", "now") === "custom"
             available: page.hasSunset
                        && SettingsStore.boolValue("display_nightlight", false)
-            unavailableReason: page.hasSunset ? qsTr("Night Light is off")
-                                              : "wlsunset is not installed"
+            unavailableReason: page.hasSunset ? qsTr("Turn on Night light first")
+                                              : qsTr("Night light needs the wlsunset package")
 
             SetSlider {
                 key: "display_nightlight_end"
@@ -1022,10 +1018,10 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("ICC display")
-            sub: qsTr("The output that receives the profile.")
+            sub: qsTr("Which screen gets the profile")
             available: page.iccAvailable && page.monitors.length > 0
             unavailableReason: page.iccReason !== "" ? page.iccReason
-                               : qsTr("colormgr is not installed")
+                               : qsTr("Colour profiles need the colormgr package, which is missing")
 
             SetChoice {
                 tone: page.tone
@@ -1041,11 +1037,11 @@ SetPage {
             glyph: ""
             title: qsTr("ICC profile")
             sub: page.iccProfiles.length > 0
-                 ? qsTr("Profiles from the system and user colour folders.")
-                 : qsTr("No ICC or ICM files were found.")
+                 ? qsTr("Colour profiles found on this computer")
+                 : qsTr("No colour profile files were found")
             available: page.iccAvailable && page.monitors.length > 0
             unavailableReason: page.iccReason !== "" ? page.iccReason
-                               : qsTr("colormgr is not installed")
+                               : qsTr("Colour profiles need the colormgr package, which is missing")
 
             SetChoice {
                 tone: page.tone
@@ -1059,10 +1055,10 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Apply ICC")
-            sub: qsTr("System default turns the override off; a profile is re-applied at login.")
+            sub: qsTr("System default switches it off · a profile is applied again at sign-in")
             available: page.iccAvailable && page.monitors.length > 0
             unavailableReason: page.iccReason !== "" ? page.iccReason
-                               : qsTr("colormgr is not installed")
+                               : qsTr("Colour profiles need the colormgr package, which is missing")
 
             SetButton {
                 text: qsTr("Apply profile")
@@ -1096,7 +1092,7 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Ten-Foot Mode")
-            sub: qsTr("Turns an HDMI screen into a full-screen media browser you drive from the couch. Off leaves it an ordinary desktop.")
+            sub: qsTr("Turns a TV screen into a full-screen media browser · off keeps it an ordinary desktop")
             available: true
             SetSwitch {
                 key: "floor_enabled"
@@ -1112,9 +1108,7 @@ SetPage {
     SetCard {
         heading: qsTr("Orientation & sync")
         tone: page.tone
-        note: qsTr("A rotation goes through the same confirm-or-revert as a mode ")
-              + "change. A screen you cannot read your way out of is worse "
-              + "rotated than at the wrong resolution."
+        note: qsTr("A rotation asks you to keep or undo it, just like a resolution change, in case the screen becomes unreadable.")
 
         Repeater {
             model: page.monitors
@@ -1166,9 +1160,7 @@ SetPage {
         SetRow {
             glyph: "\uf0e7"
             title: qsTr("Adaptive sync")
-            sub: qsTr("Lets the display match its refresh rate to what is being drawn. ")
-                 + "Smoother in games; a few panels flicker on the desktop, which "
-                 + "is what the third setting is for."
+            sub: qsTr("Smoother in games · a few screens flicker on the desktop, so try Fullscreen only")
 
             SetChoice {
                 key: "display_vrr"
@@ -1317,7 +1309,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Selected output")
-            sub: qsTr("Click or drag a rectangle, then apply the staged layout.")
+            sub: qsTr("Click or drag a screen, then apply the layout")
             valueText: page.draftLabel()
 
             SetChoice {
@@ -1330,10 +1322,10 @@ SetPage {
         }
 
         SetRow {
-            title: qsTr("Layout command")
+            title: qsTr("Layout")
             sub: page.arrangementDirty()
-                 ? qsTr("Ready to apply with a rollback timer")
-                 : qsTr("Matches Hyprland's current layout")
+                 ? qsTr("Ready to apply · you can undo it for 15 seconds")
+                 : qsTr("Matches the current layout")
 
             RowLayout {
                 spacing: Theme.s4
@@ -1360,22 +1352,22 @@ SetPage {
         heading: qsTr("Mirror displays")
         tone: page.tone
         visible: page.probed
-        note: qsTr("Duplicate one output onto another with Hyprland's mirror monitor keyword. This uses the same fifteen-second Keep/Undo path as resolution and arrangement changes.")
+        note: qsTr("Show one screen on another. Like resolution changes, it can be undone for fifteen seconds.")
 
         SetIceFace {
             visible: page.monitors.length < 2
             compact: true
             kicker: qsTr("MIRROR")
-            reading: qsTr("NEEDS TWO")
-            caption: qsTr("Connect a second output before offering a duplicate display.")
+            reading: qsTr("Needs two")
+            caption: qsTr("Connect a second screen to mirror")
         }
 
         SetRow {
-            title: qsTr("Mirror output")
-            sub: qsTr("The screen that stops being an independent desktop.")
+            title: qsTr("Mirror screen")
+            sub: qsTr("The screen that shows a copy of another")
             valueText: page.modeLabel(page.pickedMirrorMonitor())
             available: page.monitors.length >= 2
-            unavailableReason: qsTr("Only one display is connected")
+            unavailableReason: qsTr("Needs a second display connected")
 
             SetChoice {
                 tone: page.tone
@@ -1394,7 +1386,7 @@ SetPage {
             title: qsTr("Show")
             sub: page.mirrorDetail()
             available: page.monitors.length >= 2
-            unavailableReason: qsTr("Only one display is connected")
+            unavailableReason: qsTr("Needs a second display connected")
 
             SetChoice {
                 tone: page.tone
@@ -1406,12 +1398,12 @@ SetPage {
         }
 
         SetRow {
-            title: qsTr("Mirror command")
+            title: qsTr("Mirror")
             sub: page.mirrorDirty()
-                 ? qsTr("Ready to apply with a rollback timer")
-                 : qsTr("Matches Hyprland's current mirror state")
+                 ? qsTr("Ready to apply · you can undo it for 15 seconds")
+                 : qsTr("Matches the current mirroring")
             available: page.monitors.length >= 2
-            unavailableReason: qsTr("Only one display is connected")
+            unavailableReason: qsTr("Needs a second display connected")
 
             RowLayout {
                 spacing: Theme.s4
@@ -1545,7 +1537,7 @@ SetPage {
                     console.warn("Display: brightness — " + m);
             }
         }
-        onExited: function (code) { page.track(code, qsTr("Could not change the brightness (brightnessctl failed).")); }
+        onExited: function (code) { page.track(code, qsTr("Could not change the brightness.")); }
     }
 
     // The night-light Process that stood here moved to HyprApply with the
@@ -1606,11 +1598,11 @@ SetPage {
     SetCard {
         heading: qsTr("Also on this machine")
         tone: page.tone
-        note: qsTr("Wi-Fi, Bluetooth, sound, printers — the same Devices story.")
+        note: qsTr("Other settings for connecting and using devices.")
 
         SetRow {
             title: qsTr("Wi-Fi")
-            sub: qsTr("Scan, join, forget")
+            sub: qsTr("Scan, join and forget networks")
             navigates: true
             onActivated: Bus.openSettings("network")
         }
@@ -1621,7 +1613,7 @@ SetPage {
         }
         SetRow {
             title: qsTr("Sound")
-            sub: qsTr("Default output — tap a stone, no terminal")
+            sub: qsTr("Choose where sound plays")
             navigates: true
             onActivated: Bus.openSettings("sound")
         }

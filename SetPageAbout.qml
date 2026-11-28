@@ -53,7 +53,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("About this system")
-    blurb: qsTr("Nyxus Suxyn — this machine, this installation, Horizon glass, ice accent.")
+    blurb: qsTr("What this computer is, what it runs and how long it has been on.")
 
     // ── the report ──────────────────────────────────────────────────────
     // One flat map, filled by the collector below. Every row binds to a key
@@ -169,8 +169,8 @@ SetPage {
                     var now = String(next["statichost"] || next["host"] || "").toLowerCase();
                     page.renameNote = now === page.renameWanted
                         ? qsTr("Renamed to ") + now + qsTr(". New shells and the login screen will use it.")
-                        : qsTr("hostnamectl reported success, but the system still reads ")
-                          + (now || "—") + qsTr(". Nothing was assumed.");
+                        : qsTr("The system accepted the change, but the name still reads ")
+                          + (now || "—") + qsTr(".");
                 }
                 if (page.renameDraft === "")
                     page.renameDraft = page.currentName;
@@ -230,7 +230,7 @@ SetPage {
         onExited: function (code) {
             page.copyNote = code === 0
                 ? qsTr("Copied. Paste it wherever you need it.")
-                : qsTr("Could not copy (wl-copy exit ") + code + ").";
+                : qsTr("Could not copy (error ") + code + ").";
         }
     }
     property string copyNote: ""
@@ -279,7 +279,7 @@ SetPage {
                 if (/access denied|not authorized|authentication|interactive/i.test(e))
                     page.renameNote = qsTr("Administrator permission was not granted, so the name was not changed.");
                 else
-                    page.renameNote = qsTr("The rename did not go through (exit ") + code + ")"
+                    page.renameNote = qsTr("The rename did not go through (error ") + code + ")"
                                       + (e !== "" ? ": " + e : ".");
             } else {
                 // Success is what the system reads back, not exit 0.
@@ -342,7 +342,7 @@ SetPage {
         }
         onExited: function (code) {
             if (code !== 0 || page.exportPath === "") {
-                page.exportNote = qsTr("Could not write the diagnostics file (exit ") + code + ").";
+                page.exportNote = qsTr("Could not write the diagnostics file (error ") + code + ").";
                 page.exportPath = "";
                 return;
             }
@@ -378,8 +378,7 @@ SetPage {
     SetCard {
         heading: qsTr("This machine")
         tone: page.tone
-        note: qsTr("Nyxus Suxyn. Horizon layout, Nyxus Glass, glacier/ice accent. ")
-              + "Suxyn is the edition name on this stamp."
+        note: qsTr("Nyxus Suxyn is the name of this edition. The details below describe this computer.")
 
         SetRow {
             title: page.fact("edition") === page.unknownText
@@ -430,7 +429,7 @@ SetPage {
         SetRow {
             glyph: "\uf53f"
             title: qsTr("Look")
-            sub: qsTr("Horizon layout, Nyxus Glass, glacier/ice chrome")
+            sub: qsTr("Horizon layout, Nyxus Glass, glacier accent")
             valueText: qsTr("Nyxus Suxyn")
         }
 
@@ -443,14 +442,14 @@ SetPage {
         SetRow {
             glyph: "\uf009"
             title: qsTr("Compositor")
-            sub: qsTr("Hyprland — windows, workspaces, input and the border")
+            sub: qsTr("Hyprland · windows, workspaces and input")
             valueText: page.fact("compositor")
         }
 
         SetRow {
             glyph: "\uf120"
             title: qsTr("Shell")
-            sub: qsTr("Quickshell — the taskbar, Start menu, panels and this window")
+            sub: qsTr("Quickshell · the taskbar, Start, panels and this window")
             valueText: page.fact("shell")
         }
 
@@ -479,8 +478,7 @@ SetPage {
     SetCard {
         heading: qsTr("Report")
         tone: page.tone
-        note: qsTr("The copy goes to the Wayland clipboard through wl-copy, which is ")
-              + "what every other copy button in this build uses."
+        note: qsTr("The report is copied to the clipboard, like every other copy button here.")
 
         SetRow {
             glyph: "\uf0c5"
@@ -488,7 +486,7 @@ SetPage {
             sub: page.copyNote !== "" ? page.copyNote
                  : qsTr("Everything on this page, as plain text, for a support message")
             available: !page.collected || page.facts["hasWlcopy"] === "yes"
-            unavailableReason: qsTr("wl-copy (wl-clipboard) is not installed, so nothing can be put on the clipboard.")
+            unavailableReason: qsTr("Copying needs the wl-clipboard package, which is not installed")
 
             SetButton {
                 text: qsTr("Copy")
@@ -508,7 +506,7 @@ SetPage {
         SetRow {
             glyph: "\uf21e"
             title: qsTr("Check this system")
-            sub: qsTr("nyxus doctor — portals, keyring, polkit, audio, network, disk, units — and the off switches")
+            sub: qsTr("Checks sound, network, disk, sign-in and background services")
             navigates: true
             onActivated: Bus.openSettings("health")
         }
@@ -517,8 +515,8 @@ SetPage {
             glyph: "\uf021"
             title: qsTr("Read the system again")
             sub: page.stampedAt === ""
-                 ? "Reading…"
-                 : "Last read at " + page.stampedAt + ". Nothing here polls."
+                 ? qsTr("Reading…")
+                 : qsTr("Last read at ") + page.stampedAt + qsTr(" · press Refresh to read again")
 
             SetButton {
                 text: qsTr("Refresh")
@@ -544,7 +542,7 @@ SetPage {
                     ? page.hostnameError(page.renameDraft)
                     : qsTr("Letters, numbers and hyphens, up to 63 characters"))
             available: !page.collected || page.facts["hasHostnamectl"] === "yes"
-            unavailableReason: qsTr("hostnamectl is not available on this system, so the name cannot be changed here.")
+            unavailableReason: qsTr("Renaming needs the hostnamectl tool, which is missing")
 
             RowLayout {
                 spacing: Theme.s3
@@ -588,16 +586,16 @@ SetPage {
     SetCard {
         heading: qsTr("Diagnostics")
         tone: page.tone
-        note: qsTr("A plain-text file for a support request: OS, kernel, hardware, failed services, this boot's errors and the compositor version. It is written on this computer and never uploaded. Health has the fuller, previewed bundle.")
+        note: qsTr("A plain-text file for a support request: system, hardware, failed services and this start-up's errors. It is written on this computer and never uploaded. Health has the fuller bundle, with a preview.")
 
         SetRow {
             glyph: "\uf56d"
             title: qsTr("Export diagnostics")
             sub: page.exportNote !== "" ? page.exportNote
-                 : page.exportPath !== "" ? qsTr("Written: ") + page.exportPath
-                 : qsTr("Saves a timestamped text file to Desktop (or your home folder), then opens its folder")
+                 : page.exportPath !== "" ? qsTr("Saved to ") + page.exportPath
+                 : qsTr("Saves a text file to Desktop and opens its folder")
             available: !page.collected || page.facts["hasJournal"] === "yes"
-            unavailableReason: qsTr("journalctl is not available, so this boot's errors cannot be collected.")
+            unavailableReason: qsTr("Needs the journalctl tool to collect errors, which is missing")
 
             RowLayout {
                 spacing: Theme.s3

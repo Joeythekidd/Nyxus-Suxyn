@@ -14,7 +14,7 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Desktop widgets")
-    blurb: qsTr("Chips on the wallpaper. None of them is the bar clock.")
+    blurb: qsTr("Small widgets on the wallpaper. None of them is the bar clock.")
 
     readonly property bool master: SettingsStore.boolValue("widgets_enabled", true)
 
@@ -134,13 +134,13 @@ SetPage {
     SetCard {
         heading: qsTr("Desktop widgets")
         tone: page.tone
-        note: qsTr("Turning this off hides every chip below and stops their timers. Drag a chip to move it — it snaps to a 24 px grid and stays off the bar and the icon column. The taskbar clock, calendar popup, Calendar app, and lock-screen weather are unaffected.")
+        note: qsTr("Turning this off hides every widget below. Drag a widget to move it. It snaps to a grid and stays clear of the bar and the icons. The taskbar clock, calendar popup, Calendar app and lock-screen weather are unaffected.")
 
         SetRow {
             title: qsTr("Desktop widgets")
             sub: page.master
-                 ? qsTr("Chips can show on the wallpaper")
-                 : qsTr("All six hidden — the taskbar clock stays")
+                 ? qsTr("Widgets can show on the wallpaper")
+                 : qsTr("All six are hidden · the taskbar clock stays")
             SetSwitch { key: "widgets_enabled"; defaultValue: true; tone: page.tone }
         }
     }
@@ -148,7 +148,7 @@ SetPage {
     SetCard {
         heading: qsTr("Style")
         tone: page.tone
-        note: qsTr("One look for all five widgets: Classic is the chips as they shipped; the other five are full themes for the clock, system vitals, calendar, weather, note and Now Playing. Themed cards are a little wider, so the left column sits 36 px further left. Every style reads the same data and adds no polling.")
+        note: qsTr("One look for all five widgets. Classic is the original look; the other five are full themes for the clock, system vitals, calendar, weather, note and Now Playing. Themed cards are a little wider, so the left column sits slightly further left. Every style shows the same information.")
 
         GridLayout {
             Layout.fillWidth: true
@@ -207,18 +207,18 @@ SetPage {
     SetCard {
         heading: qsTr("Motion and colour")
         tone: page.tone
-        note: qsTr("Ambient motion is the spinning rings, fluid and orbits, capped at 30 frames a second and paused while a widget is hidden, the screen is locked, a fullscreen window covers the desktop or reduced motion is on. Off, a widget redraws only when a value changes.")
+        note: qsTr("Ambient motion is the spinning rings, fluid and orbits. It pauses while a widget is hidden, the screen is locked, a fullscreen window covers the desktop or Reduce motion is on. When off, a widget only changes when its information does.")
 
         SetRow {
             title: qsTr("Ambient motion")
             sub: qsTr("Spinning rings, fluid, orbits")
             available: !Prefs.reducedMotion
-            unavailableReason: qsTr("Reduced motion is on")
+            unavailableReason: qsTr("Turn off Reduce motion in Accessibility first")
             SetSwitch { key: "widget_motion"; defaultValue: true; tone: page.tone }
         }
         SetRow {
             title: qsTr("Colours")
-            sub: qsTr("Follow the look (Glacier / Magma) set in Appearance")
+            sub: qsTr("Follows the look chosen in Appearance")
             valueText: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier")
         }
     }
@@ -226,48 +226,48 @@ SetPage {
     SetCard {
         heading: qsTr("Which chips")
         tone: page.tone
-        note: qsTr("The five chips ship on. Now Playing is off by default and hides itself when nothing is playing.")
+        note: qsTr("The first five are on to start with. Now Playing is off to start with and hides itself when nothing is playing.")
 
         SetRow {
             title: qsTr("Clock")
-            sub: qsTr("Big time on the wallpaper — not the taskbar clock")
+            sub: qsTr("A big clock on the wallpaper · not the taskbar clock")
             available: page.master
-            unavailableReason: qsTr("Unavailable")
+            unavailableReason: qsTr("Turn on Desktop widgets first")
             SetSwitch { key: "widget_clock"; defaultValue: true; tone: page.tone }
         }
         SetRow {
             title: qsTr("Vitals")
-            sub: qsTr("Battery and volume — the flyout still has them")
+            sub: qsTr("Battery and volume · the flyout still has them")
             available: page.master
-            unavailableReason: qsTr("Unavailable")
+            unavailableReason: qsTr("Turn on Desktop widgets first")
             SetSwitch { key: "widget_vitals"; defaultValue: true; tone: page.tone }
         }
         SetRow {
             title: qsTr("Sticky note")
-            sub: qsTr("A short list on the wallpaper: tick, pin, due days")
+            sub: qsTr("A short list on the wallpaper")
             available: page.master
-            unavailableReason: qsTr("Unavailable")
+            unavailableReason: qsTr("Turn on Desktop widgets first")
             SetSwitch { key: "widget_sticky"; defaultValue: true; tone: page.tone }
         }
         SetRow {
             title: qsTr("Calendar")
-            sub: qsTr("Month peek — not the Calendar app, not the clock popup")
+            sub: qsTr("A glimpse of the month · not the Calendar app")
             available: page.master
-            unavailableReason: qsTr("Unavailable")
+            unavailableReason: qsTr("Turn on Desktop widgets first")
             SetSwitch { key: "widget_calendar"; defaultValue: true; tone: page.tone }
         }
         SetRow {
             title: qsTr("Weather")
             sub: qsTr("Now, the next 24 hours, ten days and official alerts")
             available: page.master
-            unavailableReason: qsTr("Unavailable")
+            unavailableReason: qsTr("Turn on Desktop widgets first")
             SetSwitch { key: "widget_weather"; defaultValue: true; tone: page.tone }
         }
         SetRow {
             title: qsTr("Now Playing")
-            sub: qsTr("Transport card for the current track")
+            sub: qsTr("Play, pause and skip for the current track")
             available: page.master
-            unavailableReason: qsTr("Unavailable")
+            unavailableReason: qsTr("Turn on Desktop widgets first")
             SetSwitch { key: "widget_nowplaying"; defaultValue: false; tone: page.tone }
         }
     }
@@ -275,11 +275,11 @@ SetPage {
     SetCard {
         heading: qsTr("Calendar, weather and note")
         tone: page.tone
-        note: qsTr("What the classic calendar, weather and note chips show. The weather place is the one set in the Weather app.")
+        note: qsTr("What the classic calendar, weather and note widgets show. The weather place is the one set in the Weather app.")
 
         SetRow {
             title: qsTr("Days of note")
-            sub: qsTr("Holidays, clock changes, seasons and observances; also in the clock popup and the side panel")
+            sub: qsTr("Holidays, clock changes and seasons · also in the clock popup and side panel")
             SetChoice {
                 key: "calendar_days_of_note"
                 defaultValue: "all"
@@ -291,7 +291,7 @@ SetPage {
         }
         SetRow {
             title: qsTr("Weather: ten days first")
-            sub: qsTr("Open the weather chip on the ten-day list instead of today's hours")
+            sub: qsTr("Open the weather widget on the ten-day list instead of today's hours")
             SetSwitch { key: "widget_weather_week"; defaultValue: false; tone: page.tone }
         }
         SetRow {

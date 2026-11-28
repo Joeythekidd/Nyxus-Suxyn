@@ -11,7 +11,7 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Secure Boot")
-    blurb: qsTr("A firmware report. This page cannot turn Secure Boot on or enrol keys.")
+    blurb: qsTr("A report from the firmware. This page cannot turn Secure Boot on or add keys.")
 
     property string sb: ""
     property string efi: "0"
@@ -63,7 +63,7 @@ SetPage {
         label: qsTr("Secure boot")
         status: page.efi !== "1" ? qsTr("No UEFI") : (page.sb === "1" ? qsTr("Enforced") : (page.sb === "0" ? qsTr("Off") : qsTr("Unknown")))
         level: page.sb === "1" ? 0 : (page.efi !== "1" || page.sb === "" ? -1 : 1)
-        live: qsTr("firmware report")
+        live: qsTr("firmware")
         readouts: [
             { label: qsTr("Firmware"), value: page.efi === "1" ? qsTr("UEFI") : qsTr("BIOS") },
             { label: qsTr("State"), value: page.sb === "1" ? qsTr("On") : (page.sb === "0" ? qsTr("Off") : "—"), level: page.sb === "0" ? 1 : 0 },
@@ -75,11 +75,11 @@ SetPage {
         heading: qsTr("Firmware")
         tone: page.tone
         note: page.lastNote !== "" ? page.lastNote
-              : qsTr("Enrolling keys and turning Secure Boot on or off are done in the firmware setup screen, not here — a switch on this page could not actually apply.")
+              : qsTr("Adding keys and turning Secure Boot on or off are done in the firmware setup screen, not here.")
 
         SetRow {
             title: qsTr("Firmware type")
-            sub: page.efi === "1" ? qsTr("This is a UEFI machine") : qsTr("This machine boots with legacy BIOS, not UEFI")
+            sub: page.efi === "1" ? qsTr("This computer starts with UEFI") : qsTr("This computer starts with legacy BIOS, not UEFI")
             valueText: page.efi === "1" ? qsTr("UEFI") : qsTr("Legacy BIOS")
         }
 
@@ -101,7 +101,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Security")
-            sub: qsTr("Lock now, encryption, firewall, scan")
+            sub: qsTr("Lock now, encryption and firewall")
             navigates: true
             onActivated: Bus.openSettings("security")
         }

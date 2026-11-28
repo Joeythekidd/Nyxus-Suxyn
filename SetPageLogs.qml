@@ -29,7 +29,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Logs")
-    blurb: qsTr("What the system has been saying — errors, warnings and messages from every service.")
+    blurb: qsTr("Errors, warnings and messages from every service.")
 
     property bool thisBoot: true
     // "all" | "warn" | "err"
@@ -170,7 +170,7 @@ SetPage {
             onStreamFinished: {
                 var e = String(this.text).trim();
                 page.readError = /insufficient permissions|No journal files/i.test(e)
-                    ? qsTr("This account cannot read the whole system journal; only its own lines are shown.")
+                    ? qsTr("This account cannot read the whole system log · only its own lines are shown")
                     : (e !== "" ? e.split("\n")[0] : "");
             }
         }
@@ -224,7 +224,7 @@ SetPage {
         running: false
         onExited: function (code) {
             page.copyNote = code === 0 ? qsTr("Copied ") + page.shown.length + qsTr(" lines.")
-                                       : qsTr("Could not copy (wl-copy exit ") + code + ").";
+                                       : qsTr("Could not copy (error ") + code + ").";
         }
     }
 
@@ -270,7 +270,7 @@ SetPage {
         label: qsTr("Journal")
         status: !page.hasJournal ? qsTr("No journal") : (page.loaded ? qsTr("Read") : qsTr("Reading…"))
         level: !page.hasJournal || !page.loaded ? -1 : (page.errorsSinceBoot > 0 ? 1 : 0)
-        live: page.thisBoot ? qsTr("this boot") : qsTr("everything")
+        live: page.thisBoot ? qsTr("since start-up") : qsTr("everything")
         readouts: [
             { label: qsTr("Lines"), value: page.loaded ? String(page.shown.length) : "—" },
             { label: qsTr("Warnings"), value: page.loaded ? String(page.warnCount) : "—",
@@ -285,15 +285,15 @@ SetPage {
     SetCard {
         heading: qsTr("Journal")
         tone: page.tone
-        note: qsTr("Read-only. The last 300 matching lines, newest first.")
+        note: qsTr("The last 300 matching lines, newest first. Nothing can be changed here.")
 
         SetRow {
             glyph: ""
-            title: qsTr("Errors since boot")
-            sub: qsTr("Entries at priority error or worse, this boot")
+            title: qsTr("Errors since start-up")
+            sub: qsTr("Errors and worse since the computer started")
             valueText: page.errorsSinceBoot < 0 ? "—" : String(page.errorsSinceBoot)
             available: page.hasJournal
-            unavailableReason: qsTr("journalctl is not available on this system.")
+            unavailableReason: qsTr("Needs the journalctl tool, which is missing")
         }
 
         SetRow {
@@ -304,7 +304,7 @@ SetPage {
                 tone: page.tone
                 value: page.thisBoot ? "boot" : "all"
                 options: [
-                    { value: "boot", label: qsTr("This boot") },
+                    { value: "boot", label: qsTr("Since start-up") },
                     { value: "all",  label: qsTr("Everything") }
                 ]
                 onChosen: function (v) {
@@ -338,7 +338,7 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Unit")
-            sub: qsTr("Only services that have written to the journal")
+            sub: qsTr("Only services that have written to the log")
             SetChoice {
                 id: unitChoice
                 tone: page.tone
@@ -417,7 +417,7 @@ SetPage {
             icon: "check"
             title: qsTr("Nothing matches")
             text: page.level === "all" ? qsTr("Try another unit or filter.")
-                                       : qsTr("Nothing at this priority — a quiet log is a good sign.")
+                                       : qsTr("Nothing at this level · a quiet log is a good sign")
         }
 
         // The lines live in their OWN bounded, scrolling list (like an Event

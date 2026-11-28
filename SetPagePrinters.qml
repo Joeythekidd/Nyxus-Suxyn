@@ -36,7 +36,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Printers & scanners")
-    blurb: qsTr("Add a printer, watch what is printing, and check what it has left.")
+    blurb: qsTr("Add a printer, watch what is printing and check ink levels.")
 
     property var printers: []
     property var jobs: []
@@ -335,7 +335,7 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Printer")
-        status: !page.gathered ? qsTr("Reading") : (!page.cupsUp ? qsTr("CUPS down") : (page.printers.length === 0 ? qsTr("None added") : qsTr("Ready")))
+        status: !page.gathered ? qsTr("Reading") : (!page.cupsUp ? qsTr("Not running") : (page.printers.length === 0 ? qsTr("None added") : qsTr("Ready")))
         level: !page.gathered || page.printers.length === 0 ? -1 : (!page.cupsUp ? 2 : 0)
         live: page.defaultPrinter
         readouts: [
@@ -356,9 +356,9 @@ SetPage {
         SetIceFace {
             visible: !page.cupsUp
             kicker: "CUPS"
-            caption: qsTr("Printing service is not available")
-            detail: qsTr("CUPS is what discovers printers and holds the queue. Without it ")
-                    + "nothing on this page can work."
+            caption: qsTr("The printing service is not available")
+            detail: qsTr("The printing service finds printers and holds the queue. Without it ")
+                    + qsTr("nothing on this page can work.")
         }
 
         SetIceFace {
@@ -366,7 +366,7 @@ SetPage {
             compact: true
             kicker: qsTr("PRINTERS")
             caption: qsTr("No printer is set up yet")
-            detail: qsTr("Anything found on the network or over USB is listed under Add a printer below.")
+            detail: qsTr("Printers found on the network or by USB are listed under Add a printer below.")
         }
 
         Repeater {
@@ -445,8 +445,8 @@ SetPage {
     SetCard {
         heading: qsTr("Queue")
         tone: page.tone
-        note: qsTr("Cancelling a job cannot un-print pages the printer has already ")
-              + "started. Anything still in its own memory finishes."
+        note: qsTr("Cancelling a job cannot undo pages the printer has already ")
+              + qsTr("started. Anything still in the printer's memory finishes.")
 
         SetIceFace {
             visible: page.jobs.length === 0
@@ -497,7 +497,7 @@ SetPage {
             visible: page.jobs.length > 0
             compact: true
             kicker: qsTr("CLEAR QUEUE")
-            caption: qsTr("Cancels every job on every printer, including other people's")
+            caption: qsTr("Cancels every job on every printer, including other people's jobs")
         }
 
         RowLayout {
@@ -524,8 +524,8 @@ SetPage {
         tone: page.tone
         visible: page.subject !== ""
         note: page.subject !== ""
-              ? "Reported by " + page.subject + " over IPP. Printers that do not "
-                + "publish levels show nothing here rather than a guess."
+              ? qsTr("Reported by ") + page.subject + qsTr(". Printers that do not "
+                + "report levels show nothing here rather than a guess.")
               : ""
 
         SetIceFace {
@@ -534,7 +534,7 @@ SetPage {
             kicker: qsTr("SUPPLIES")
             caption: qsTr("This printer does not report its levels")
             detail: qsTr("Most USB inkjets do not. Network printers usually do, and the ")
-                    + "figure comes straight from the printer."
+                    + qsTr("figure comes straight from the printer.")
         }
 
         Repeater {
@@ -546,7 +546,7 @@ SetPage {
                 reading: modelData.level >= 0 ? modelData.level + "%" : "—"
                 caption: modelData.name
                 detail: modelData.level < 0 ? qsTr("Reported, but not as a percentage")
-                      : modelData.level <= 10 ? "Low — worth ordering a replacement"
+                      : modelData.level <= 10 ? qsTr("Low · worth ordering a replacement")
                       : ""
                 fillPct: modelData.level >= 0 ? modelData.level : -1
             }
@@ -557,9 +557,8 @@ SetPage {
     SetCard {
         heading: qsTr("Add a printer")
         tone: page.tone
-        note: qsTr("Added with the driverless IPP Everywhere profile, which is what ")
-              + "modern printers speak. No driver is downloaded and nothing is "
-              + "fetched from the internet."
+        note: qsTr("Printers are added without a driver, the way modern printers work. ")
+              + qsTr("Nothing is downloaded from the internet.")
 
         SetIceFace {
             visible: page.candidates.length === 0
@@ -567,8 +566,8 @@ SetPage {
             kicker: page.gathered ? qsTr("NONE NEW") : qsTr("LOOKING")
             caption: page.gathered ? qsTr("Nothing new found") : qsTr("Looking…")
             detail: page.gathered
-                    ? "Everything CUPS can see is already set up. Network printers "
-                      + "must be switched on and on the same network to be found."
+                    ? qsTr("Everything that can be seen is already set up. Network printers "
+                           + "must be switched on and on the same network to be found.")
                     : ""
         }
 
@@ -619,7 +618,7 @@ SetPage {
         SetIceFace {
             compact: true
             kicker: qsTr("LOOK AGAIN")
-            caption: qsTr("Re-reads the printers, the queue and the network")
+            caption: qsTr("Checks the printers, the queue and the network again")
             interactive: true
             // TRK-1781: discovering is BUSY, not switched on.
             attention: collector.running
@@ -641,10 +640,9 @@ SetPage {
         note: page.subject === ""
               ? ""
               : (page.optionsRead
-                 ? "Read from " + page.subject + " just now, and applied to it "
-                   + "for every job that does not ask for something else. "
-                   + "Stored by CUPS in your own lpoptions."
-                 : "Reading what " + page.subject + " is currently set to…")
+                 ? qsTr("Read from ") + page.subject + qsTr(" just now, and applied to it "
+                   + "for every job that does not ask for something else.")
+                 : qsTr("Reading what ") + page.subject + qsTr(" is currently set to…"))
 
         RowLayout {
             Layout.fillWidth: true
@@ -694,10 +692,10 @@ SetPage {
             // Three states, not two: -1 is "this queue has not been asked
             // yet", which is not the same as OFF (TRK-3975).
             reading: page.duplexState < 0 ? qsTr("—")
-                     : (page.duplex ? qsTr("ON") : qsTr("OFF"))
+                     : (page.duplex ? qsTr("On") : qsTr("Off"))
             caption: page.duplexState < 0
                      ? qsTr("Reading this printer's setting…")
-                     : qsTr("Only takes effect on printers that can do it")
+                     : qsTr("Only works on printers that can do it")
             selected: page.duplex
             interactive: true
             // TRK-4162 — this also carried
@@ -783,11 +781,11 @@ SetPage {
     SetCard {
         heading: qsTr("Also on this machine")
         tone: page.tone
-        note: qsTr("Wi-Fi, Bluetooth, sound, displays — the same Devices story.")
+        note: qsTr("Other settings for connecting and using devices.")
 
         SetRow {
             title: qsTr("Wi-Fi")
-            sub: qsTr("Scan, join, forget")
+            sub: qsTr("Scan, join and forget networks")
             navigates: true
             onActivated: Bus.openSettings("network")
         }
@@ -798,13 +796,13 @@ SetPage {
         }
         SetRow {
             title: qsTr("Sound")
-            sub: qsTr("Default output — tap a stone, no terminal")
+            sub: qsTr("Choose where sound plays")
             navigates: true
             onActivated: Bus.openSettings("sound")
         }
         SetRow {
             title: qsTr("Display")
-            sub: qsTr("Monitors and Night Light")
+            sub: qsTr("Screens and Night light")
             navigates: true
             onActivated: Bus.openSettings("display")
         }

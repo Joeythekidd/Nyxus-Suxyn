@@ -19,7 +19,7 @@ SetPage {
         + ":" + Quickshell.env("PATH")
 
     title: qsTr("File Sharing")
-    blurb: qsTr("Open network shares, and see what is missing for serving this computer.")
+    blurb: qsTr("Open shared folders on other computers, and see what is missing to share this one.")
 
     property var shareTools: ({})
     property var sharePackages: ({})
@@ -113,11 +113,11 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Sharing")
-        status: page.servingActive ? qsTr("Serving") : (page.servingPossible ? qsTr("Off") : qsTr("Not set up"))
+        status: page.servingActive ? qsTr("Sharing") : (page.servingPossible ? qsTr("Off") : qsTr("Not set up"))
         level: page.servingActive ? 0 : -1
         readouts: [
             { label: qsTr("Folders"), value: String(page.shares.length) },
-            { label: qsTr("Serving"), value: page.servingActive ? qsTr("On") : qsTr("Off"), level: page.servingActive ? 1 : 0 },
+            { label: qsTr("Sharing"), value: page.servingActive ? qsTr("On") : qsTr("Off"), level: page.servingActive ? 1 : 0 },
             { label: qsTr("Available"), value: page.servingPossible ? qsTr("Yes") : qsTr("No") }
         ]
     }
@@ -125,24 +125,24 @@ SetPage {
     SetCard {
         heading: qsTr("Browse another computer")
         tone: page.tone
-        note: qsTr("This direction opens a remote SMB, SFTP or NFS location through gio/GVFS. It does not open a port on this machine.")
+        note: qsTr("This opens a shared folder on another computer. It does not open anything on this one.")
 
         SetIceFace {
             compact: true
-            kicker: qsTr("SMB CLIENT")
-            reading: page.sharePackages["gvfs-smb"] ? qsTr("Packaged") : qsTr("Missing")
+            kicker: qsTr("BROWSING")
+            reading: page.sharePackages["gvfs-smb"] ? qsTr("Installed") : qsTr("Missing")
             caption: page.shareTools.gio
-                     ? qsTr("gio opens network locations in Files")
-                     : qsTr("gio is not on PATH")
+                     ? qsTr("Network folders open in Files")
+                     : qsTr("Browsing needs the gio tool, which is missing")
             detail: page.sharePackages["gvfs-wsdd"] && page.sharePackages["gvfs-dnssd"]
-                    ? qsTr("Windows and mDNS discovery backends are packaged")
-                    : qsTr("Discovery backend is missing")
+                    ? qsTr("Windows and local network discovery are installed")
+                    : qsTr("Network discovery is not installed")
             selected: !!page.sharePackages["gvfs-smb"]
         }
 
         SetRow {
             title: qsTr("Network browser")
-            sub: qsTr("Show advertised Windows, Mac and NAS shares")
+            sub: qsTr("Shows Windows, Mac and NAS shares that announce themselves")
 
             SetButton {
                 text: qsTr("Open Network")
@@ -154,7 +154,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Direct address")
-            sub: qsTr("Use smb://host/share, sftp://host/ or nfs://host/export")
+            sub: qsTr("Type an address like smb://host/share or sftp://host/")
 
             TextInput {
                 renderType: Theme.textCrisp
@@ -188,25 +188,25 @@ SetPage {
     SetCard {
         heading: qsTr("Share from this computer")
         tone: page.tone
-        note: qsTr("Serving opens this machine to the network, so it is off by default and only ever shares one named folder after an exact confirmation.")
+        note: qsTr("Sharing opens this computer to the network, so it is off by default and only shares one named folder after you type an exact confirmation.")
 
         SetIceFace {
             compact: true
-            kicker: qsTr("SAMBA SERVER")
-            reading: page.sharePackages.samba ? qsTr("Packaged") : qsTr("Not packaged")
+            kicker: qsTr("SHARING")
+            reading: page.sharePackages.samba ? qsTr("Installed") : qsTr("Not installed")
             caption: page.sharePackages.samba
-                     ? (!page.shareTools.smbd ? qsTr("Samba is in the ISO list; smbd is not on this host")
-                        : page.servingActive ? qsTr("Samba is running") : qsTr("Samba is installed but serving is off"))
-                     : qsTr("Serving needs the samba package; browsing does not")
-            detail: qsTr("The whole home directory is refused")
+                     ? (!page.shareTools.smbd ? qsTr("Samba is part of the system, but its service is not installed")
+                        : page.servingActive ? qsTr("Samba is running") : qsTr("Samba is installed, but sharing is off"))
+                     : qsTr("Sharing needs the samba package · browsing does not")
+            detail: qsTr("Your whole home folder cannot be shared")
             selected: page.servingActive
         }
 
         SetRow {
             title: qsTr("Serving switch")
-            sub: qsTr("Starts Samba and opens the Samba firewall service; no folder is shared until you add one below")
+            sub: qsTr("Starts Samba and opens its firewall port · no folder is shared until you add one below")
             available: (page.sharePackages.samba === true)
-            unavailableReason: qsTr("Serving needs the samba package")
+            unavailableReason: qsTr("Sharing needs the samba package, which is missing")
         }
 
         Text {
@@ -214,7 +214,7 @@ SetPage {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
-            text: qsTr("To turn on serving, type exactly: ENABLE FILE SHARING")
+            text: qsTr("To turn on sharing, type exactly: ENABLE FILE SHARING")
             color: Theme.textDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
@@ -243,7 +243,7 @@ SetPage {
             spacing: Theme.s4
 
             SetButton {
-                text: qsTr("Turn on serving")
+                text: qsTr("Turn on sharing")
                 danger: true
                 confirmText: qsTr("Start Samba")
                 tone: page.tone
@@ -257,7 +257,7 @@ SetPage {
         SetRow {
             visible: page.shares.length === 0
             title: qsTr("Shared folders")
-            sub: page.servingActive ? qsTr("No folder is shared") : qsTr("Serving is off")
+            sub: page.servingActive ? qsTr("No folder is shared") : qsTr("Sharing is off")
         }
 
         Repeater {
@@ -268,16 +268,16 @@ SetPage {
                 kicker: qsTr("SHARE")
                 reading: String(modelData.name || "")
                 caption: String(modelData.path || "")
-                detail: qsTr("Read-only SMB usershare")
+                detail: qsTr("Shared read only")
                 selected: true
             }
         }
 
         SetRow {
             title: qsTr("Share name")
-            sub: qsTr("Letters, numbers, dash or underscore")
+            sub: qsTr("Letters, numbers, dashes or underscores")
             available: page.servingPossible
-            unavailableReason: qsTr("Turn on Samba serving first")
+            unavailableReason: qsTr("Turn on sharing first")
 
             TextInput {
                 renderType: Theme.textCrisp
@@ -294,9 +294,9 @@ SetPage {
 
         SetRow {
             title: qsTr("Folder")
-            sub: qsTr("Use an absolute path; never choose the whole home directory")
+            sub: qsTr("Type the full path · never your whole home folder")
             available: page.servingPossible
-            unavailableReason: qsTr("Turn on Samba serving first")
+            unavailableReason: qsTr("Turn on sharing first")
 
             TextInput {
                 renderType: Theme.textCrisp
@@ -318,7 +318,7 @@ SetPage {
             Layout.rightMargin: Theme.s4
             text: page.sharePhrase !== ""
                   ? qsTr("To share, type exactly: %1").arg(page.sharePhrase)
-                  : qsTr("Enter one folder and share name to see the confirmation phrase.")
+                  : qsTr("Enter a folder and share name to see what to type to confirm.")
             color: Theme.textDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption

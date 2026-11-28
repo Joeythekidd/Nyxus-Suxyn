@@ -11,7 +11,7 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Windowing")
-    blurb: qsTr("Hyprland — floating by default, snap on drag-to-edge.")
+    blurb: qsTr("How windows behave: floating by default, snapping at the screen edge.")
 
     property string version: ""
     property string lastNote: ""
@@ -75,18 +75,18 @@ SetPage {
     SetCard {
         heading: qsTr("Hyprland")
         tone: page.tone
-        note: qsTr("Tiling is a keybind, not the default. This page does not pretend to be a full compositor control panel.")
+        note: qsTr("Tiling is a keyboard shortcut, not the default. This page covers only the basics of Hyprland.")
 
         SetRow {
             title: qsTr("Version")
-            sub: qsTr("Floating by default, snap on drag-to-edge")
+            sub: qsTr("Floating windows that snap at the screen edge")
             valueText: page.version !== "" ? page.version : "—"
         }
 
         SetRow {
-            title: qsTr("Reload configuration")
+            title: qsTr("Reload settings")
             sub: page.lastNote !== "" ? page.lastNote
-                                      : qsTr("Keeps windows open — the same reload Updates uses")
+                                      : qsTr("Applies changes without closing your windows")
 
             SetButton {
                 text: qsTr("Reload")
@@ -98,7 +98,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Display")
-            sub: qsTr("Resolution, scale, Night Light")
+            sub: qsTr("Resolution, scale and Night light")
             navigates: true
             onActivated: Bus.openSettings("display")
         }
@@ -112,13 +112,13 @@ SetPage {
     SetCard {
         heading: qsTr("Unfocused windows")
         tone: page.tone
-        note: qsTr("Blur is a real GPU pass. It is off until you switch it on, and the strength below is the only part of it that costs nothing to change.")
+        note: qsTr("Blur uses the graphics chip and is off until you switch it on.")
 
         SetRow {
             title: qsTr("Blur unfocused windows")
             sub: page.frostOn
-                 ? qsTr("Text becomes unreadable; the window's shape stays. The focused window is never blurred.")
-                 : qsTr("Every window stays sharp")
+                 ? qsTr("On · text in other windows is hidden, the focused one stays sharp")
+                 : qsTr("Off · every window stays sharp")
 
             SetSwitch {
                 key: "frost_enabled"
@@ -135,9 +135,9 @@ SetPage {
         // until you click away from the window is a control nobody can aim.
         SetRow {
             title: qsTr("Blur strength")
-            sub: qsTr("Blur only, or blur with added shade")
+            sub: qsTr("Plain blur, or blur with a little shade")
             available: page.frostOn
-            unavailableReason: qsTr("Blur is off")
+            unavailableReason: qsTr("Turn on Blur unfocused windows first")
 
             SetChoice {
                 key: "frost_strength"

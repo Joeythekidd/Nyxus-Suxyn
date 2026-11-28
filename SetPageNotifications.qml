@@ -148,7 +148,7 @@ SetPage {
         label: qsTr("Inbox")
         status: Sys.dnd ? qsTr("Quiet") : (page.quietNow ? qsTr("Quiet hours") : qsTr("Open"))
         level: Sys.dnd || page.quietNow ? -1 : 0
-        live: Sys.dnd ? qsTr("Do not disturb is on") : (page.quietOn ? qsTr("Quiet hours ") + page.quietFrom + "–" + page.quietTo : "")
+        live: Sys.dnd ? qsTr("Do Not Disturb is on") : (page.quietOn ? qsTr("Quiet hours ") + page.quietFrom + "–" + page.quietTo : "")
         readouts: [
             { label: qsTr("Waiting"), value: String(page.liveCount) },
             { label: qsTr("Shown for"), value: String(page.toastSecs), unit: "s" },
@@ -163,9 +163,9 @@ SetPage {
     SetCard {
         heading: qsTr("Interruptions")
         tone: page.tone
-        note: qsTr("Quiet stays on after a reload. In-shell timers and reminders ")
-              + qsTr("honour it. Quiet hours, if already set elsewhere, ")
-              + qsTr("are the same window — not a second clock.")
+        note: qsTr("Do Not Disturb stays on after a restart. Timers and reminders ")
+              + qsTr("honour it. Quiet hours set elsewhere ")
+              + qsTr("are the same schedule, not a second one.")
 
         // Redesign build phase: the header's bell is not in the approved header, so the list of
         // what arrived opens from here (the drawer is the same one the bell opened).
@@ -180,8 +180,8 @@ SetPage {
         SetRow {
             title: qsTr("Do Not Disturb")
             sub: Sys.dnd
-                 ? qsTr("Quiet. Toasts and in-shell nags wait. Still saved after reload.")
-                 : qsTr("Notifications appear as they arrive. Quiet survives a reload.")
+                 ? qsTr("On · notifications wait · stays on after a restart")
+                 : qsTr("Off · notifications appear as they arrive")
 
             SetSwitch {
                 tone: page.tone
@@ -193,10 +193,10 @@ SetPage {
         SetRow {
             title: qsTr("Quiet hours")
             sub: !page.quietOn
-                 ? qsTr("Off. Turn on to hold notifications every night on a schedule.")
+                 ? qsTr("Off · turn on to hold notifications on a nightly schedule")
                  : page.quietNow
-                   ? qsTr("On now — notifications wait until %1.").arg(page._timeLabel(page.quietTo))
-                   : qsTr("Every day from %1 to %2.").arg(page._timeLabel(page.quietFrom))
+                   ? qsTr("On now · notifications wait until %1").arg(page._timeLabel(page.quietTo))
+                   : qsTr("Every day from %1 to %2").arg(page._timeLabel(page.quietFrom))
                                                       .arg(page._timeLabel(page.quietTo))
 
             SetSwitch {
@@ -210,7 +210,7 @@ SetPage {
             title: qsTr("Quiet from")
             sub: qsTr("When the quiet window starts")
             available: page.quietOn
-            unavailableReason: qsTr("Quiet hours are off")
+            unavailableReason: qsTr("Turn on Quiet hours first")
 
             SetChoice {
                 tone: page.tone
@@ -226,7 +226,7 @@ SetPage {
                  ? qsTr("Start and end are the same, so quiet hours never begin")
                  : qsTr("When notifications come back")
             available: page.quietOn
-            unavailableReason: qsTr("Quiet hours are off")
+            unavailableReason: qsTr("Turn on Quiet hours first")
 
             SetChoice {
                 tone: page.tone
@@ -251,13 +251,13 @@ SetPage {
             title: qsTr("Waiting")
             sub: page.liveCount === 0
                  ? qsTr("Nothing held")
-                 : qsTr("Notifications the shell is currently holding")
+                 : qsTr("Notifications being held for you")
             valueText: page.liveCount === 0 ? "0" : String(page.liveCount)
         }
 
         SetRow {
             title: qsTr("Lock screen")
-            sub: qsTr("Notifications and media while locked — the live switches are in Privacy ▸ Lock screen")
+            sub: qsTr("Notifications and media while locked · the switches are in Privacy")
             navigates: true
             onActivated: Bus.openSettings("screenlock")
         }
@@ -281,10 +281,10 @@ SetPage {
         SetRow {
             title: qsTr("Volume and brightness popup")
             sub: page.osdPlace === "center"
-                 ? qsTr("Dead centre, over whatever you are looking at — where every other desktop puts it")
+                 ? qsTr("In the centre, over whatever you are looking at")
                  : page.osdPlace === "right"
-                   ? qsTr("Pinned to the right edge, halfway up, clear of your work")
-                   : qsTr("Pinned to the left edge, halfway up, clear of your work")
+                   ? qsTr("On the right edge, halfway up")
+                   : qsTr("On the left edge, halfway up")
 
             SetChoice {
                 key: "osd_position"
@@ -304,7 +304,7 @@ SetPage {
             // edge drains over exactly this many seconds, and it stops while
             // the pointer is anywhere over the stack — so the number below is
             // a floor on reading time, not a race against it.
-            sub: qsTr("Before a toast fades on its own. Hovering the stack holds it, and urgent ones ignore it entirely.")
+            sub: qsTr("Before a notice fades · hovering holds it, urgent ones stay")
 
             SetSlider {
                 key: "toast_seconds"
@@ -321,7 +321,7 @@ SetPage {
         // either way: the record is in the flyout.
         SetRow {
             title: qsTr("How many at once")
-            sub: qsTr("Past this the oldest card closes and a counted pill takes its place. Every one is still in the panel.")
+            sub: qsTr("Beyond this the oldest closes · all stay in the panel")
 
             SetSlider {
                 key: "toast_stack"
@@ -332,7 +332,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Corner")
-            sub: qsTr("Bottom of the screen only — left or right. Top corners covered the tab strip.")
+            sub: qsTr("Bottom left or bottom right of the screen")
 
             SetChoice {
                 tone: page.tone
@@ -347,7 +347,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Sound")
-            sub: qsTr("Uses the build's own notification sound")
+            sub: qsTr("Plays the standard notification sound")
 
             SetSwitch {
                 tone: page.tone
@@ -368,14 +368,13 @@ SetPage {
         heading: qsTr("What is on the card")
         tone: page.tone
         note: qsTr("The sender's icon, then the summary, then the message. ")
-              + qsTr("Urgent notifications carry a full-height ember rail and an ")
-              + qsTr("inset rule instead of a short ice tick, so the kind reads ")
-              + qsTr("from the shape before the colour — and they never fade on ")
-              + qsTr("a timer.")
+              + qsTr("Urgent notifications have a tall ember bar instead of a short ice tick, ")
+              + qsTr("so you can tell them apart by shape before colour. ")
+              + qsTr("They never fade on a timer.")
 
         SetRow {
             title: qsTr("App buttons")
-            sub: qsTr("Reply, Snooze, Open — the app's own actions, as chips on the card. Apps that offer none simply do not show any.")
+            sub: qsTr("Reply, Snooze, Open and other actions from the app · shown only if the app offers them")
 
             SetSwitch {
                 tone: page.tone
@@ -386,7 +385,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Time left")
-            sub: qsTr("A hairline along the card's bottom edge, draining as its time runs out. Held still while you hover the stack.")
+            sub: qsTr("A thin line along the bottom that shrinks as time runs out · paused on hover")
 
             SetSwitch {
                 tone: page.tone
@@ -402,8 +401,8 @@ SetPage {
         SetRow {
             title: qsTr("Motion")
             sub: page.stillOn
-                 ? qsTr("Reduce motion is on — cards appear and go without animating. The switch is in Accessibility ▸ Reduce motion.")
-                 : qsTr("Cards grow into the stack and collapse out of it. The switch is in Accessibility ▸ Reduce motion.")
+                 ? qsTr("Reduce motion is on · cards appear and go without animating")
+                 : qsTr("Cards slide into the stack · Reduce motion in Accessibility turns this off")
             navigates: true
             onActivated: Bus.openSettings("access")
         }
@@ -413,8 +412,7 @@ SetPage {
     SetCard {
         heading: qsTr("What may interrupt you")
         tone: page.tone
-        note: qsTr("These are the desktop's own announcements. Applications ask the ")
-              + "notification server directly and are governed by Do Not Disturb."
+        note: qsTr("These are the desktop's own announcements. Apps send their own notifications, and those follow Do Not Disturb.")
 
         // TRK-3423: `usb_notify` is OWNED by the USB page now — it has the
         // switch, the automount pair it belongs beside, and the reset row.
@@ -422,8 +420,8 @@ SetPage {
         // a USB setting, and USB had no reset at all.
         SetRow {
             title: qsTr("Removable drives")
-            sub: page.usbOn ? qsTr("On — set under USB & removable devices")
-                            : qsTr("Off — set under USB & removable devices")
+            sub: page.usbOn ? qsTr("On · set in USB & removable devices")
+                            : qsTr("Off · set in USB & removable devices")
             navigates: true
             onActivated: Bus.openSettings("usb")
         }
@@ -448,7 +446,7 @@ SetPage {
         // that happened in complete silence.
         SetRow {
             title: qsTr("Wired")
-            sub: qsTr("When an ethernet cable or a dock's network port comes up or goes down")
+            sub: qsTr("When a network cable is plugged in or removed")
 
             SetSwitch {
                 key: "notify_wired"
@@ -459,7 +457,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Bluetooth")
-            sub: qsTr("When a device connects or disconnects — headphones especially")
+            sub: qsTr("When a device connects or disconnects, such as headphones")
 
             SetSwitch {
                 key: "notify_bluetooth"
@@ -481,7 +479,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Updates")
-            sub: qsTr("Available updates already toast from the checker. Install lives under Updates.")
+            sub: qsTr("New updates are announced here · install them in Updates")
             navigates: true
             onActivated: Bus.openSettings("updates")
         }

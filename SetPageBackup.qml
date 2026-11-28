@@ -77,13 +77,13 @@ SetPage {
         if (s === "")
             return "";
         if (s.indexOf("no reachable target") >= 0)
-            return qsTr("No backup destination is reachable — plug in the drive you set up, or add one below.");
+            return qsTr("No backup destination is reachable · plug in the drive you set up, or add one below.");
         if (s.indexOf("is plugged in") >= 0 && s.indexOf("no drive labelled") >= 0)
             return qsTr("The drive this destination points at is not plugged in.");
         if (s.indexOf("not mounted") >= 0)
             return qsTr("The drive is plugged in but not mounted, so nothing can be written to it.");
         if (s.indexOf("is not a NyxusBackup folder") >= 0)
-            return qsTr("That folder holds no NYXUS backup — there is no NyxusBackup directory inside it.");
+            return qsTr("That folder holds no NYXUS backup · there is no NyxusBackup directory inside it.");
         if (s.indexOf("holds no backups") >= 0)
             return qsTr("That destination has no backups on it yet.");
         if (s.indexOf("is not a folder that exists right now") >= 0)
@@ -93,7 +93,7 @@ SetPage {
         if (s.indexOf("snapshot") >= 0 && s.indexOf("no ") === 0)
             return qsTr("There is no snapshot on that destination to restore from.");
         if (s.indexOf("rsync is not installed") >= 0)
-            return qsTr("The copying tool (rsync) is not installed, so backups cannot run on this machine.");
+            return qsTr("The copying tool rsync is not installed, so backups cannot run on this computer.");
         if (s.indexOf("rsync exit") >= 0)
             return qsTr("The copy stopped part-way. The backup tool reported: %1")
                        .arg(s.replace(/^rsync exit [0-9]+:\s*/, ""));
@@ -140,9 +140,9 @@ SetPage {
                 // ALLOW_USERS empty, so it refuses to list for anyone but
                 // root. Installs made after TRK-3745 set it during
                 // postinstall; this machine predates that.
-                page.listNote = qsTr("snapper will not list snapshots for this account — its root config allows nobody but the administrator to read it. The button below asks for a password and shows them anyway.");
+                page.listNote = qsTr("Snapshots can only be listed by an administrator. The button below asks for a password and shows them.");
             else
-                page.listNote = qsTr("Snapshots could not be listed (snapper missing, or this machine's root is not btrfs).");
+                page.listNote = qsTr("Snapshots could not be listed. The snapshot tool may be missing, or this disk does not support them.");
         }
     }
 
@@ -265,7 +265,7 @@ SetPage {
     function snapTitle(s) {
         var d = String(s.description || "");
         if (s.type === "post")
-            return qsTr("Package change: %1").arg(d !== "" ? d : qsTr("pacman"));
+            return qsTr("Package change: %1").arg(d !== "" ? d : qsTr("package manager"));
         if (d === "timeline")
             return qsTr("Hourly restore point");
         if (d === "")
@@ -294,7 +294,7 @@ SetPage {
 
     function exitText(code) {
         if (code === 124 || code === 137)
-            return qsTr("No answer in time — either the password prompt was not answered or the work ran past its limit. Nothing was changed.");
+            return qsTr("No answer in time · either the password prompt was not answered or the work ran past its limit. Nothing was changed.");
         if (code === 126 || code === 127)
             return qsTr("The password prompt was cancelled or refused, so nothing was changed.");
         return "";
@@ -338,13 +338,13 @@ SetPage {
                 page.undoReady = !!(v && v.ok === true && !v.refusal);
                 page.undoWhy = page.undoReady ? ""
                              : (v && v.headline ? String(v.headline)
-                                                : qsTr("nyxus-undo is not installed, so nothing can be put back from here."));
+                                                : qsTr("The undo tool is not installed, so nothing can be put back from here."));
             }
         }
         onExited: function (code) {
             if (code === 127) {
                 page.undoReady = false;
-                page.undoWhy = qsTr("nyxus-undo is not installed, so nothing can be put back from here.");
+                page.undoWhy = qsTr("The undo tool is not installed, so nothing can be put back from here.");
             }
         }
     }
@@ -411,7 +411,7 @@ SetPage {
             page.rbHead = v && v.headline ? String(v.headline) : qsTr("Could not check what would change");
             page.rbDetail = v && v.detail ? String(v.detail)
                           : (page.exitText(code) !== "" ? page.exitText(code)
-                             : qsTr("nyxus-undo exited %1 without a readable answer.").arg(code));
+                             : qsTr("The undo tool stopped (%1) without a readable answer.").arg(code));
         }
     }
 
@@ -429,7 +429,7 @@ SetPage {
             page.rbHead = v && v.headline ? String(v.headline) : qsTr("The change did not report back");
             page.rbDetail = v && v.detail ? String(v.detail)
                           : (page.exitText(code) !== "" ? page.exitText(code)
-                             : qsTr("nyxus-undo exited %1 without a readable answer.").arg(code));
+                             : qsTr("The undo tool stopped (%1) without a readable answer.").arg(code));
             page.diskReload();
         }
     }
@@ -562,7 +562,7 @@ SetPage {
         SetRow {
             glyph: "\uf030"
             title: qsTr("Take a snapshot now")
-            sub: qsTr("Polkit will ask. Nothing opens a terminal.")
+            sub: qsTr("Asks for your password · no terminal opens")
 
             SetButton {
                 text: qsTr("Snapshot")
@@ -584,7 +584,7 @@ SetPage {
         heading: qsTr("Restore from a snapshot")
         tone: page.tone
         visible: page.diskRead && page.shownSnaps.length > 0
-        note: qsTr("Browsing changes nothing. Undo and roll back show you what would change first, take a fresh restore point, and only then act — and both ask for your password.")
+        note: qsTr("Browsing changes nothing. Undo and roll back show you what would change first, take a fresh restore point, and only then act. Both ask for your password.")
 
         SetRow {
             title: qsTr("Snapshot")
@@ -612,7 +612,7 @@ SetPage {
         SetRow {
             glyph: "\uf07c"
             title: qsTr("Restore files from this snapshot")
-            sub: qsTr("Opens it read-only in Files. Copy back what you need; nothing else changes.")
+            sub: qsTr("Opens it in Files, read only · copy back what you need")
             available: !!page.chosenSnap && page.chosenSnap.browsable
             unavailableReason: qsTr("This snapshot's files are not readable from this account.")
 
@@ -637,7 +637,7 @@ SetPage {
             visible: !!page.chosenSnap && page.chosenSnap.type === "post"
             glyph: "\uf2ea"
             title: qsTr("Undo just this package change")
-            sub: qsTr("Puts back what this one change altered. Everything you did since is kept.")
+            sub: qsTr("Puts back what this change altered · later work is kept")
             available: page.undoReady
             unavailableReason: page.undoWhy
 
@@ -655,8 +655,8 @@ SetPage {
             glyph: "\uf1da"
             title: qsTr("Roll back the system to this snapshot")
             sub: page.chosenSnap && page.chosenSnap.num >= page.latest
-                 ? qsTr("This is the newest snapshot, so there is nothing to roll back to.")
-                 : qsTr("Every system file changed since #%1 goes back. Your home folder is not touched. It finishes when you restart.")
+                 ? qsTr("This is the newest snapshot · nothing to roll back to")
+                 : qsTr("System files changed since #%1 go back · your home folder is not touched · finishes on restart")
                        .arg(page.chosenSnap ? page.chosenSnap.num : 0)
             available: page.undoReady
             unavailableReason: page.undoWhy
@@ -699,8 +699,8 @@ SetPage {
             glyph: "\uf071"
             title: page.rbMode === "pair" ? qsTr("Undo this change") : qsTr("Roll back now")
             sub: page.rbMode === "pair"
-                 ? qsTr("A restore point of the system as it is now is taken first, so this can be undone too.")
-                 : qsTr("A restore point of the system as it is now is taken first. Changes made after #%1 are kept. Restart when it finishes — open programs keep the newer files until then.")
+                 ? qsTr("A restore point is taken first, so this can be undone too")
+                 : qsTr("A restore point is taken first · restart when it finishes, open programs keep newer files until then")
                        .arg(page.latest)
 
             SetButton {
@@ -708,11 +708,11 @@ SetPage {
                 tone: page.tone
                 danger: true
                 confirmText: page.rbMode === "pair"
-                             ? qsTr("Undo now — #%1 → #%2").arg(page.rbPlan ? page.rbPlan.pre : 0)
+                             ? qsTr("Undo now · #%1 to #%2").arg(page.rbPlan ? page.rbPlan.pre : 0)
                                                           .arg(page.rbPlan ? page.rbPlan.post : 0)
-                             : qsTr("Roll back to #%1 — restart after").arg(page.rbPlan ? page.rbPlan.pre : 0)
+                             : qsTr("Roll back to #%1 · restart after").arg(page.rbPlan ? page.rbPlan.pre : 0)
                 busy: rbApplyProc.running
-                busyText: qsTr("Working — do not turn off…")
+                busyText: qsTr("Working · do not turn off…")
                 enabled: !!page.rbPlan && !rbApplyProc.running
                 onClicked: page.rbApply()
             }
@@ -722,13 +722,13 @@ SetPage {
             visible: page.rbDone && page.rbMode === "rollback"
             glyph: "\uf2f9"
             title: qsTr("Restart to finish")
-            sub: qsTr("Save your work first. The system starts up with the rolled-back files.")
+            sub: qsTr("Save your work first · the system restarts with the older files")
 
             SetButton {
                 text: qsTr("Restart now")
                 tone: page.tone
                 danger: true
-                confirmText: qsTr("Restart now — open apps close")
+                confirmText: qsTr("Restart now · open apps close")
                 onClicked: rebootProc.running = true
             }
         }
@@ -737,7 +737,7 @@ SetPage {
             visible: page.grubBtrfs
             glyph: "\uf05a"
             title: qsTr("Just want to look?")
-            sub: qsTr("Restart and pick the snapshots entry in the start-up menu to try an older system without changing this one.")
+            sub: qsTr("Restart and pick the snapshots entry in the start-up menu to try an older system")
         }
     }
 
@@ -897,7 +897,7 @@ SetPage {
             onStreamFinished: {
                 var raw = String(this.text).trim();
                 if (raw === "") {
-                    page.bkNote = qsTr("Backup status could not be read (the backup helper gave no answer).");
+                    page.bkNote = qsTr("Backup status could not be read.");
                     return;
                 }
                 var v = null;
@@ -984,9 +984,9 @@ SetPage {
                 }
                 var t = v.target || {};
                 page.bkNote = t.reachable
-                    ? qsTr("Added %1 — reachable now (%2, %3 mode).")
+                    ? qsTr("Added %1 · reachable now (%2, %3 mode).")
                           .arg(String(v.added)).arg(String(t.fstype)).arg(String(t.mode))
-                    : qsTr("Added %1 — not reachable right now: %2")
+                    : qsTr("Added %1 · not reachable right now: %2")
                           .arg(String(v.added)).arg(String(t.why || ""));
                 page.bkNewName = "";
                 page.bkNewWhere = "";
@@ -1067,14 +1067,14 @@ SetPage {
                 if (ran.length === 0) {
                     var sk = v.skipped || [];
                     page.bkNote = sk.length > 0
-                        ? qsTr("Nothing ran — %1: %2").arg(String(sk[0].target)).arg(String(sk[0].why))
-                        : qsTr("Nothing ran — no destination was reachable.");
+                        ? qsTr("Nothing ran · %1: %2").arg(String(sk[0].target)).arg(String(sk[0].why))
+                        : qsTr("Nothing ran · no destination was reachable.");
                 } else if (v.dry_run) {
                     page.bkNote = qsTr("Dry run: %1 file(s) would be copied. Nothing was written.").arg(files);
                 } else {
                     page.bkNote = v.ok
                         ? qsTr("Backup finished: %1 file(s) copied.").arg(files)
-                        : qsTr("Backup had a problem — see ~/.cache/nyxus/backup.log.");
+                        : qsTr("Backup had a problem. Details are in the backup log.");
                 }
                 page.bkReload();
                 page.bkReloadList();
@@ -1199,13 +1199,13 @@ SetPage {
         heading: qsTr("Off this disk")
         tone: page.tone
         visible: page.bkProbed && !page.bkPresent
-        note: qsTr("Snapshots above live on this drive and die with it. The off-disk backup is a separate tool.")
+        note: qsTr("Snapshots above live on this drive and are lost with it. Off-disk backup is a separate tool.")
 
         SetIceFace {
             compact: true
             kicker: qsTr("NOT INSTALLED")
-            caption: qsTr("nyxus-backup is not on this system")
-            detail: qsTr("Nothing on this half of the page can run without it.")
+            caption: qsTr("The backup tool is not installed")
+            detail: qsTr("Nothing below can run without it")
         }
     }
 
@@ -1242,7 +1242,7 @@ SetPage {
                     text: qsTr("Forget")
                     tone: page.tone
                     danger: true
-                    confirmText: qsTr("Click again — the files on it stay")
+                    confirmText: qsTr("Click again · the files on it stay")
                     busy: bkRemoveProc.running
                     enabled: !bkRemoveProc.running
                     onClicked: page.bkRemoveTarget(tgRow.modelData.name)
@@ -1271,8 +1271,8 @@ SetPage {
             visible: page.bkNewIsLabel
             title: qsTr("Drive")
             sub: page.bkDrives.length > 0
-                 ? qsTr("Drives plugged in now, other than the system disk")
-                 : (page.bkDrivesFailed ? qsTr("Could not look for drives (the drive helper failed). Press Look again.")
+                 ? qsTr("Drives plugged in now, apart from the system disk")
+                 : (page.bkDrivesFailed ? qsTr("Could not look for drives · press Look again")
                                         : qsTr("No other drive with a label is plugged in"))
 
             RowLayout {
@@ -1303,7 +1303,7 @@ SetPage {
         SetRow {
             title: page.bkNewIsLabel ? qsTr("Drive label") : qsTr("Folder")
             sub: page.bkNewIsLabel ? qsTr("Filled in when you pick a drive; type it if it is not listed")
-                                   : qsTr("A folder that is already mounted, e.g. /run/media/you/Backup")
+                                   : qsTr("A folder that is already connected, for example /run/media/you/Backup")
 
             SetField {
                 id: bkWhereField
@@ -1355,7 +1355,7 @@ SetPage {
         heading: qsTr("Restore")
         tone: page.tone
         visible: page.bkPresent
-        note: qsTr("The product act. Preview is rsync's own dry run; Restore writes only after that preview and a second tap. A registered USB stick toasts through nyxus-backup offer — the same tool, not a second copy.")
+        note: qsTr("Preview shows what would change without writing anything. Restore writes files back only after that preview and a second tap. A saved USB stick offers a restore when you plug it in.")
 
         SetIceFace {
             visible: page.bkListNote !== ""
@@ -1404,7 +1404,7 @@ SetPage {
                 text: qsTr("Restore %1").arg(page.bkRestoreSet)
                 tone: page.tone
                 danger: true
-                confirmText: qsTr("Restore now — writes these files back")
+                confirmText: qsTr("Restore now · writes these files back")
                 busy: bkRestoreProc.running && !bkRestoreProc.dry
                 // The dry run is not advice, it is the gate: nothing is
                 // written until this window has shown what would change.
@@ -1419,7 +1419,7 @@ SetPage {
             kicker: qsTr("WOULD CHANGE")
             caption: page.bkPreviewLine
             detail: page.bkPreview.length === 0
-                    ? qsTr("Nothing would change — this machine already matches the snapshot.")
+                    ? qsTr("Nothing would change · this computer already matches the snapshot")
                     : ""
         }
 
@@ -1451,7 +1451,7 @@ SetPage {
         // `status --json` still feeds this page — for the targets and the
         // schedule, which are configuration — and its `last_run` / `summary`
         // are deliberately not read here.
-        note: qsTr("Your files, your desktop settings, and a list of the packages you installed on purpose. A dry run writes nothing. What each run copied is recorded, and is not shown on this page.")
+        note: qsTr("Your files, your desktop settings, and a list of the packages you installed on purpose. A dry run writes nothing.")
 
         // TRK-4300: the schedule is a real switch now, and its sub line is the
         // timer's own state (`systemctl --user is-enabled / is-active
@@ -1461,12 +1461,12 @@ SetPage {
             glyph: "\uf017"
             title: qsTr("Back up every day")
             sub: !page.bkScheduled
-                 ? qsTr("Off — the daily timer (nyxus-backup.timer) is disabled")
+                 ? qsTr("Off · no daily backup runs")
                  : (page.bkActive
                     ? (page.bkNext !== "" && page.bkNext !== "n/a"
-                       ? qsTr("On — next run %1. A day the drive is not plugged in is skipped quietly.").arg(page.bkNext)
-                       : qsTr("On — the daily timer is running"))
-                    : qsTr("On — the timer is enabled but not running yet; it starts at your next sign-in"))
+                       ? qsTr("On · next run %1 · skipped if the drive is not plugged in").arg(page.bkNext)
+                       : qsTr("On · a backup runs every day"))
+                    : qsTr("On · starts at your next sign-in"))
             available: page.bkTargets.length > 0 || page.bkScheduled
             unavailableReason: qsTr("Add a backup drive first")
 

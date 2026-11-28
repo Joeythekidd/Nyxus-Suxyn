@@ -123,13 +123,13 @@ SetPage {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 if (!v) {
-                    page.note = qsTr("No readable answer; the list below is re-read as it is.");
+                    page.note = qsTr("No readable answer · the list below is unchanged");
                     page.noteBad = true;
                 } else if (!v.ok) {
                     page.note = String(v.error || qsTr("That did not work."));
                     page.noteBad = true;
                 } else {
-                    page.note = v.dryRun ? qsTr("Test mode — nothing was changed: ")
+                    page.note = v.dryRun ? qsTr("Test mode · nothing was changed: ")
                                            + String(v.output || (v.log || []).join("  ·  "))
                                          : "";
                     page.noteBad = false;
@@ -192,7 +192,7 @@ SetPage {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 if (!v) {
-                    page.fmtResult = qsTr("No readable answer from the format helper.");
+                    page.fmtResult = qsTr("The formatting tool gave no readable answer.");
                     page.fmtResultBad = true;
                 } else if (!v.ok) {
                     page.fmtResult = (v.refused ? qsTr("Refused: ") : qsTr("Not formatted: "))
@@ -200,7 +200,7 @@ SetPage {
                     page.fmtResultBad = true;
                 } else {
                     page.fmtResult = v.dryRun
-                        ? qsTr("Test mode — nothing was erased. It would run: ") + (v.log || []).join("  ·  ")
+                        ? qsTr("Test mode · nothing was erased. It would run: ") + (v.log || []).join("  ·  ")
                         : (v.image ? qsTr("Formatted the disk image (%1).").arg(page.fsName(page.fmtFs))
                                    : String(v.result || qsTr("Formatted.")));
                     page.fmtResultBad = false;
@@ -245,9 +245,9 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Drives")
-        status: !page.probed ? qsTr("Reading") : page.failed ? qsTr("Unreadable") : page.dryRun ? qsTr("Test mode") : qsTr("Live")
+        status: !page.probed ? qsTr("Reading") : page.failed ? qsTr("Unreadable") : page.dryRun ? qsTr("Test mode") : qsTr("Ready")
         level: !page.probed ? -1 : page.failed ? 1 : 0
-        live: qsTr("udisks2")
+        live: qsTr("disks")
         readouts: [
             { label: qsTr("Disks"), value: page.probed && !page.failed ? String(page.disks.length) : "—" },
             { label: qsTr("Mounted"), value: page.probed && !page.failed ? String(page.mountedCount) : "—" },
@@ -267,13 +267,13 @@ SetPage {
             visible: page.failed
             glyph: ""
             title: qsTr("Could not read the drives")
-            sub: qsTr("lsblk did not answer. Nothing was changed.")
+            sub: qsTr("The disk list did not answer · nothing was changed")
         }
         SetRow {
             visible: page.dryRun
             glyph: ""
             title: qsTr("Test mode")
-            sub: qsTr("Mount, eject and format are only described here, never run.")
+            sub: qsTr("Open, eject and format are only described, never run")
         }
         SetRow {
             visible: page.note !== ""
@@ -296,9 +296,9 @@ SetPage {
             heading: d.model
             tone: page.tone
             note: d.system
-                  ? qsTr("This computer runs from this disk (%1). It cannot be formatted, ejected or unmounted here.")
+                  ? qsTr("This computer runs from this disk (%1) · it cannot be formatted or ejected here")
                     .arg(d.systemWhy.join(", "))
-                  : (!d.removable ? qsTr("A built-in disk. Its partitions can be opened and closed; only removable drives can be formatted.")
+                  : (!d.removable ? qsTr("A built-in disk · partitions can be opened and closed, but only removable drives can be formatted")
                                   : "")
 
             SetRow {
@@ -334,7 +334,7 @@ SetPage {
                         text: qsTr("Eject")
                         glyph: ""
                         danger: true
-                        confirmText: qsTr("Unmount + power off %1").arg(diskCard.d.name)
+                        confirmText: qsTr("Close and power off %1").arg(diskCard.d.name)
                         busy: page.busyDev === diskCard.d.path
                         enabled: !page.fmtRunning
                         onClicked: page.act("disk-eject", diskCard.d.path)
@@ -415,7 +415,7 @@ SetPage {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: page.plan === null ? qsTr("Checking %1…").arg(diskCard.d.name)
-                              : page.plan.eligible ? qsTr("Format %1 — this erases everything on it").arg(diskCard.d.name)
+                              : page.plan.eligible ? qsTr("Format %1 · this erases everything on it").arg(diskCard.d.name)
                               : qsTr("%1 cannot be formatted").arg(diskCard.d.name)
                         color: page.plan !== null && page.plan.eligible ? Theme.paintLayers.magma[0] : Theme.text
                         font.family: Theme.fUi
@@ -445,7 +445,7 @@ SetPage {
                         visible: page.plan !== null && page.plan.eligible
                         Layout.fillWidth: true
                         text: page.plan === null ? ""
-                              : qsTr("Will be erased: the whole of %1 (%2, %3):")
+                              : qsTr("This will erase all of %1 (%2, %3):")
                                 .arg(page.plan.disk.name).arg(page.plan.disk.model).arg(page.plan.disk.sizeText)
                         color: Theme.textDim
                         font.family: Theme.fUi
@@ -470,7 +470,7 @@ SetPage {
                         renderType: Theme.textCrisp
                         visible: page.plan !== null && page.plan.eligible && page.plan.erase.length === 0
                         Layout.leftMargin: Theme.s4
-                        text: qsTr("• no partitions — the drive looks empty")
+                        text: qsTr("• no partitions · the drive looks empty")
                         color: Theme.text
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
@@ -494,7 +494,7 @@ SetPage {
                         SetChoice {
                             options: [
                                 { value: "exfat", label: "exFAT", sub: qsTr("Windows, macOS, Linux, cameras") },
-                                { value: "fat32", label: "FAT32", sub: qsTr("Oldest devices; files up to 4 GB") },
+                                { value: "fat32", label: "FAT32", sub: qsTr("Older devices · files up to 4 GB") },
                                 { value: "ext4", label: "ext4", sub: qsTr("Linux only") }
                             ]
                             value: page.fmtFs
@@ -541,7 +541,7 @@ SetPage {
                         }
                         SetField {
                             Layout.maximumWidth: 320
-                            placeholder: qsTr("the device name, to confirm")
+                            placeholder: qsTr("Type the device name to confirm")
                             text: page.fmtConfirm
                             invalid: page.fmtConfirm !== "" && !page.confirmMatches
                             onEdited: function (t) { page.fmtConfirm = t; }
@@ -592,9 +592,9 @@ SetPage {
     SetCard {
         heading: qsTr("About formatting")
         tone: page.tone
-        note: qsTr("Only removable drives can be formatted here — USB sticks, SD cards, external drives. ")
-              + qsTr("A disk this computer runs from (/, /home, /boot or swap) is always refused, and so is a built-in disk. ")
-              + qsTr("Close everything on the drive first. The drive gets one partition, and you type its device name to confirm.")
+        note: qsTr("Only removable drives can be formatted here: USB sticks, SD cards and external drives. ")
+              + qsTr("A disk this computer runs from is always refused, and so is a built-in disk. ")
+              + qsTr("Close everything on the drive first. The drive gets one partition, and you type its name to confirm. Formatting cannot be undone.")
 
         SetRow {
             glyph: ""
@@ -610,7 +610,7 @@ SetPage {
         }
         SetRow {
             title: qsTr("Storage")
-            sub: qsTr("Free space, what is using it, the trash")
+            sub: qsTr("Free space, what is using it and the bin")
             navigates: true
             onActivated: Bus.openSettings("storage")
         }

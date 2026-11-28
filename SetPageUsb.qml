@@ -51,7 +51,7 @@ SetPage {
         note: UsbWatch.lastError !== ""
               ? qsTr("The last action didn't complete.")
               : qsTr("Drives appear and disappear here as you plug them in and pull ")
-                + "them out — the list follows the kernel, it is not polled."
+                + qsTr("them out.")
 
         SetRow {
             visible: UsbWatch.devices.length === 0
@@ -111,27 +111,26 @@ SetPage {
         heading: qsTr("When you plug something in")
         tone: page.tone
         note: qsTr("With both of these off, nothing is watching and no background ")
-              + "process runs at all — the udev monitor only exists while one "
-              + "of them is on."
+              + qsTr("process runs. Watching only starts while one of them is on.")
 
         SetRow {
             glyph: ""
             title: qsTr("Show a notification")
-            sub: qsTr("A toast naming the drive when it is connected, and again when it is removed")
+            sub: qsTr("A pop-up naming the drive when it is connected and when it is removed")
             SetSwitch { key: "usb_notify"; defaultValue: true; tone: page.tone }
         }
 
         SetRow {
             glyph: ""
             title: qsTr("Open it automatically")
-            sub: qsTr("Mounts the drive as soon as it appears, so it is ready without a click")
+            sub: qsTr("Opens the drive as soon as it appears, so it is ready without a click")
             SetSwitch { key: "usb_automount"; defaultValue: true; tone: page.tone }
         }
 
         SetRow {
             glyph: ""
             title: qsTr("After connecting")
-            sub: qsTr("What to do once a drive is ready. Ask is the plug-in toast; there is no extra dialog.")
+            sub: qsTr("What to do once a drive is ready · Ask shows the plug-in pop-up")
 
             SetChoice {
                 key: "usb_action"
@@ -162,15 +161,14 @@ SetPage {
 
         SetRow {
             glyph: ""
-            title: qsTr("Drives are mounted automatically")
-            sub: qsTr("Under your own account. No administrator password is needed.")
+            title: qsTr("Drives open automatically")
+            sub: qsTr("Under your own account · no administrator password is needed")
         }
 
         SetRow {
             glyph: ""
-            title: qsTr("Nothing polls")
-            sub: qsTr("The system announces the change the moment it happens, and the ")
-                 + "list is read once in response. An idle machine runs no timer for this."
+            title: qsTr("Always up to date")
+            sub: qsTr("The list updates the moment a drive is plugged in or removed")
         }
     }
 

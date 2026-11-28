@@ -28,7 +28,7 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Keyboard shortcuts")
-    blurb: qsTr("Every shortcut Hyprland has right now, and your own. Search, add, change or switch off yours.")
+    blurb: qsTr("Every shortcut in use right now, and your own. Search, add, change or switch off yours.")
 
     readonly property string io: decodeURIComponent(
         String(Qt.resolvedUrl("settings-io.py")).replace(/^file:\/\//, ""))
@@ -62,7 +62,7 @@ SetPage {
 
     function groupTitle(g) {
         switch (g) {
-        case "Your shortcuts": return qsTr("Your shortcuts — live");
+        case "Your shortcuts": return qsTr("Your shortcuts");
         case "Apps & commands": return qsTr("Apps & commands");
         case "Windows & focus": return qsTr("Windows & focus");
         case "Workspaces": return qsTr("Workspaces");
@@ -125,7 +125,7 @@ SetPage {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 page.probed = true;
-                if (!v) { page.loadError = qsTr("No readable answer from the helper."); return; }
+                if (!v) { page.loadError = qsTr("No readable answer."); return; }
                 page.loadError = v.ok ? "" : String(v.error || "");
                 page.binds = v.binds || [];
                 page.userBinds = v.user || [];
@@ -199,7 +199,7 @@ SetPage {
         if (!/^(code:\d{1,3}|[A-Za-z0-9_]{1,32})$/.test(page.edKey))
             return qsTr("“%1” is not a key name Hyprland knows").arg(page.edKey);
         if (page.edMods.length === 0 && !/^(F\d{1,2}|Print|XF86\w+|Pause|Scroll_Lock)$/.test(page.edKey))
-            return qsTr("Add at least one of Super, Ctrl or Alt — a plain key would stop typing it");
+            return qsTr("Add at least one of Super, Ctrl or Alt · a plain key would stop typing it");
         if (page.edAction === "exec" && page.edArg.trim() === "")
             return qsTr("Say which command to run");
         if ((page.edAction === "workspace" || page.edAction === "movetoworkspace")
@@ -298,8 +298,8 @@ SetPage {
                 } else {
                     page.saveBad = (v.live && v.live.errors && v.live.errors.length > 0);
                     page.saveNote = page.saveBad
-                        ? qsTr("Saved, but Hyprland said: %1").arg(v.live.errors.join(" · "))
-                        : qsTr("Saved and active now.");
+                        ? qsTr("Saved, but it reported a problem: %1").arg(v.live.errors.join(" · "))
+                        : qsTr("Saved and working now.");
                     page.editing = false;
                 }
             }
@@ -353,26 +353,26 @@ SetPage {
     SetCard {
         heading: qsTr("Where your shortcuts live")
         tone: page.tone
-        note: qsTr("Your shortcuts are kept in their own file, written for both the classic and the new Hyprland, and never in the main config. ")
-              + qsTr("Every change is applied right away, and the shell puts them back after Hyprland reloads its config.")
+        note: qsTr("Your shortcuts are kept in their own file, separate from the main settings. ")
+              + qsTr("Every change is applied right away, and your shortcuts come back after Hyprland reloads.")
 
         SetRow {
             glyph: ""
-            title: !page.probed ? qsTr("Asking Hyprland…")
+            title: !page.probed ? qsTr("Checking Hyprland…")
                    : page.info.version ? qsTr("Hyprland %1").arg(page.info.version)
-                   : qsTr("Hyprland is not answering")
+                   : qsTr("Hyprland is not responding")
             sub: !page.probed ? "" : page.info.lua
-                 ? qsTr("Lua config (%1)").arg(page.info.config || "")
-                 : qsTr("hyprland.conf (%1)").arg(page.info.config || "")
+                 ? qsTr("Settings file (%1)").arg(page.info.config || "")
+                 : qsTr("Settings file (%1)").arg(page.info.config || "")
             valueText: page.probed ? qsTr("%1 shortcuts").arg(page.binds.length) : ""
         }
         SetRow {
             visible: page.probed && page.info.userFile !== undefined
             glyph: page.info.linked ? "" : ""
-            title: page.info.linked ? qsTr("Loaded at sign-in") : qsTr("Not included by your config yet")
+            title: page.info.linked ? qsTr("Loaded at sign-in") : qsTr("Not included in your Hyprland settings yet")
             sub: page.info.linked
-                 ? qsTr("%1 is included by your config.").arg(page.info.userFile)
-                 : qsTr("They work now and after reloads. To load them with Hyprland itself, add this line to %1:  %2")
+                 ? qsTr("%1 is included in your Hyprland settings").arg(page.info.userFile)
+                 : qsTr("They work now and after reloads. To load them with Hyprland itself, add this line to %1: %2")
                    .arg(page.info.config || "").arg(page.info.includeLine || "")
             SetButton {
                 visible: !page.info.linked
@@ -403,7 +403,7 @@ SetPage {
             visible: page.userBinds.length === 0 && !page.editing
             glyph: ""
             title: qsTr("None yet")
-            sub: qsTr("Add one: pick the keys and what they do")
+            sub: qsTr("Add one by picking the keys and what they do")
         }
 
         Repeater {
@@ -523,7 +523,7 @@ SetPage {
                     SetField {
                         Layout.preferredWidth: 110
                         Layout.fillWidth: false
-                        placeholder: qsTr("key, e.g. T")
+                        placeholder: qsTr("A key, for example T")
                         text: page.edKey
                         invalid: page.edKey !== "" && !/^(code:\d{1,3}|[A-Za-z0-9_]{1,32})$/.test(page.edKey)
                         onEdited: function (t) { page.edKey = t.trim(); }
@@ -591,8 +591,8 @@ SetPage {
                 SetField {
                     visible: page.edAction === "exec" || page.edAction === "workspace"
                              || page.edAction === "movetoworkspace"
-                    placeholder: page.edAction === "exec" ? qsTr("e.g. firefox, or qs ipc call nyxus notes")
-                                                          : qsTr("e.g. 3")
+                    placeholder: page.edAction === "exec" ? qsTr("For example firefox")
+                                                          : qsTr("For example 3")
                     text: page.edArg
                     onEdited: function (t) { page.edArg = t; }
                 }
@@ -605,7 +605,7 @@ SetPage {
                     font.pixelSize: Theme.tLabel
                 }
                 SetField {
-                    placeholder: qsTr("Optional — shown in this list, e.g. Open Firefox")
+                    placeholder: qsTr("Optional · shown in this list, for example Open Firefox")
                     text: page.edLabel
                     maximumLength: 60
                     onEdited: function (t) { page.edLabel = t; }
@@ -669,7 +669,7 @@ SetPage {
             SetField {
                 Layout.preferredWidth: 300
                 implicitWidth: 300
-                placeholder: qsTr("Search Super, screenshot, workspace…")
+                placeholder: qsTr("Search for Super, screenshot, workspace…")
                 onEdited: function (t) { page.query = t; }
             }
         }
@@ -679,7 +679,7 @@ SetPage {
         visible: page.conflicts.length > 0
         heading: qsTr("Conflicts")
         tone: page.tone
-        note: qsTr("Two binds hold the same chord. Hyprland runs both on 0.56; this page shows the collision instead of pretending one wins.")
+        note: qsTr("Two shortcuts use the same keys. Both run, and this page shows the clash.")
 
         Repeater {
             model: page.conflicts

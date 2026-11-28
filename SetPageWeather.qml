@@ -9,7 +9,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Weather")
-    blurb: qsTr("Units and the live sky. Same file the Weather window reads.")
+    blurb: qsTr("Units, the sky picture and how often the weather updates.")
 
     property string units: "imperial"
     property bool pendingUnits: false
@@ -57,21 +57,21 @@ SetPage {
         label: qsTr("Weather")
         status: page.failedUnits ? qsTr("Unreadable") : (page.pendingUnits ? qsTr("Updating") : qsTr("Ready"))
         level: page.failedUnits ? 1 : 0
-        live: qsTr("weather.json")
+        live: qsTr("weather")
         readouts: [
             { label: qsTr("Units"), value: page.units === "imperial" ? "°F" : "°C" },
             { label: qsTr("Wind"), value: page.units === "imperial" ? "mph" : "km/h" },
             { label: qsTr("Refresh"), value: String(SettingsStore.value("app_weather_refresh_mins", 60)), unit: "min" },
-            { label: qsTr("Live sky"), value: SettingsStore.value("app_weather_live_sky", true) ? qsTr("On") : qsTr("Off") }
+            { label: qsTr("Sky picture"), value: SettingsStore.value("app_weather_live_sky", true) ? qsTr("On") : qsTr("Off") }
         ]
     }
 
     SetCard {
-        heading: qsTr("Reading")
+        heading: qsTr("Weather")
         tone: page.tone
         SetRow {
             title: qsTr("Units")
-            sub: page.units === "imperial" ? qsTr("Fahrenheit, mph") : qsTr("Celsius, km/h")
+            sub: page.units === "imperial" ? qsTr("Fahrenheit and mph") : qsTr("Celsius and km/h")
             valueText: page.units === "imperial" ? "°F" : "°C"
             SetSwitch {
                 checked: page.units === "imperial"
@@ -86,11 +86,13 @@ SetPage {
             }
         }
         SetRow {
-            title: qsTr("Live sky in the window")
+            title: qsTr("Sky picture")
+            sub: qsTr("Show the moving sky behind the forecast")
             SetSwitch { key: "app_weather_live_sky"; defaultValue: true }
         }
         SetRow {
-            title: qsTr("Refresh every (minutes)")
+            title: qsTr("Refresh every")
+            sub: qsTr("How often the weather updates, in minutes")
             SetSlider {
                 key: "app_weather_refresh_mins"
                 defaultValue: 60

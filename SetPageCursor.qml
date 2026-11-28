@@ -69,8 +69,8 @@ SetPage {
                         value: name,
                         label: name,
                         sub: isNaN(count) ? ""
-                             : count < 20 ? count + " shapes · inherits the rest"
-                                          : count + " shapes"
+                             : count < 20 ? count + qsTr(" shapes · the rest come from the default")
+                                          : count + qsTr(" shapes")
                     });
                 }
                 out.sort(function (a, b) { return a.label.localeCompare(b.label); });
@@ -105,7 +105,7 @@ SetPage {
                     console.warn("Cursor: " + m);
             }
         }
-        onExited: function (code) { page.track(code, qsTr("Could not set the cursor for other apps (gsettings did not accept it).")); }
+        onExited: function (code) { page.track(code, qsTr("Could not set the pointer for other apps.")); }
     }
 
     function applyGtk() {
@@ -149,8 +149,8 @@ SetPage {
         heading: qsTr("Pointer theme")
         tone: page.tone
         note: page.probed && page.themes.length === 0
-              ? qsTr("No cursor themes are installed beyond the built-in pointer. Installing one puts it in this list.")
-              : qsTr("Applications already running keep the old pointer until they restart.")
+              ? qsTr("No pointer themes are installed besides the built-in one. An installed theme appears in this list.")
+              : qsTr("Apps that are already open keep the old pointer until they restart.")
 
         SetRow {
             title: qsTr("Theme")
@@ -168,7 +168,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Size")
-            sub: qsTr("Bigger pointers are easier to follow on a large or high-resolution screen")
+            sub: qsTr("Bigger pointers are easier to follow on a large screen")
 
             SetSlider {
                 key: "cursor_size"
@@ -184,7 +184,7 @@ SetPage {
         // square of exactly the pixel dimensions the pointer will occupy.
         SetRow {
             title: qsTr("Preview")
-            sub: qsTr("Exactly how many pixels the pointer will take up")
+            sub: qsTr("How big the pointer will look")
 
             Item {
                 implicitWidth: Math.max(page.cursorSize, 16)
@@ -207,23 +207,23 @@ SetPage {
     SetCard {
         heading: qsTr("Finding the pointer")
         tone: page.tone
-        note: qsTr("Saved for later — nothing on this build can act on these two yet, so nothing changes on screen until support is added.")
+        note: qsTr("Saved for later. Nothing here can act on these two yet, so nothing changes on screen.")
 
         SetRow {
             title: qsTr("Hide while typing")
             available: false
-            unavailableReason: qsTr("Unavailable")
+            unavailableReason: qsTr("Not available yet · this desktop cannot do it")
         }
 
         SetRow {
             title: qsTr("Enlarge on shake")
             available: false
-            unavailableReason: qsTr("Unavailable")
+            unavailableReason: qsTr("Not available yet · this desktop cannot do it")
         }
 
         SetRow {
             title: qsTr("Re-apply")
-            sub: qsTr("Pushes the theme and size to the compositor again")
+            sub: qsTr("Sends the theme and size to the desktop again")
 
             SetButton {
                 text: qsTr("Apply")

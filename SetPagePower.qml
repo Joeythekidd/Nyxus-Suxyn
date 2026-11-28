@@ -36,7 +36,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Power")
-    blurb: qsTr("Saver, Balanced, Performance — and what the battery is doing.")
+    blurb: qsTr("Power profile, battery, lid and power button, sleep.")
 
     // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
@@ -49,11 +49,11 @@ SetPage {
 
     readonly property var profiles: [
         { value: "power-saver", label: qsTr("Power saver"),
-          sub: qsTr("Lower clocks, longer battery") },
+          sub: qsTr("Slower, but the battery lasts longer") },
         { value: "balanced", label: qsTr("Balanced"),
-          sub: qsTr("The usual default") },
+          sub: qsTr("The usual choice") },
         { value: "performance", label: qsTr("Performance"),
-          sub: qsTr("Full clocks, more heat") }
+          sub: qsTr("Fastest, but warmer and louder") }
     ]
 
     // Re-read when the Settings window is shown again, so nothing here is
@@ -162,7 +162,7 @@ SetPage {
                                         && !lidWriter.running
     readonly property string lidWhyNot: !page.logindRead
         ? qsTr("Could not read the current lid policy")
-        : !page.hasPkexec ? qsTr("Needs pkexec (polkit) to change system policy")
+        : !page.hasPkexec ? qsTr("Changing this needs the administrator prompt, which is missing")
         : qsTr("Applying…")
 
     Process {
@@ -228,12 +228,12 @@ SetPage {
             var w = page.lidWant;
             page.lidWant = null;
             if (page.logindFromFile)
-                page.logindNote = qsTr("Saved. Could not ask logind to confirm — showing the file.");
+                page.logindNote = qsTr("Saved. Could not ask logind to confirm · showing the file.");
             else if (w.HandleLidSwitch === page.lidBattery
                      && w.HandleLidSwitchExternalPower === page.lidAc
                      && w.HandleLidSwitchDocked === page.lidDocked
                      && w.HandlePowerKey === page.powerKey)
-                page.logindNote = qsTr("Applied — logind confirms the new policy.");
+                page.logindNote = qsTr("Applied · logind confirms the new policy.");
             else
                 page.logindNote = qsTr("Saved, but logind still reports the old policy. It takes effect after a restart.");
         }
@@ -357,7 +357,7 @@ SetPage {
                     var j = JSON.parse(String(this.text).trim() || "{}");
                     if (j.missing) {
                         page.hibAvailable = false;
-                        page.hibReason = qsTr("nyxus-hibernate is not installed");
+                        page.hibReason = qsTr("The hibernate tool is not installed");
                         return;
                     }
                     page.hibAvailable = j.available === true;
@@ -530,13 +530,13 @@ SetPage {
     SetCard {
         heading: qsTr("Battery")
         tone: page.tone
-        note: qsTr("The same source as the bar.")
+        note: qsTr("The same battery reading as the bar.")
 
         SetRow {
             title: Sys.hasBattery ? qsTr("Battery") : qsTr("Power")
             sub: Sys.hasBattery
                  ? (Sys.batteryCharging ? qsTr("Charging or on AC") : qsTr("On battery"))
-                 : qsTr("This machine has no battery")
+                 : qsTr("This computer has no battery")
             valueText: Sys.hasBattery ? (Sys.batteryPercent + "%") : qsTr("AC")
         }
 
@@ -556,7 +556,7 @@ SetPage {
             glyph: ""
             title: qsTr("Charge cycles")
             sub: page.batCycles > 0
-                 ? qsTr("Full charge-and-drain cycles so far")
+                 ? qsTr("Full charge and drain cycles so far")
                  : qsTr("This battery does not report a cycle count")
             valueText: page.batCycles > 0 ? String(page.batCycles) : "—"
         }
@@ -573,9 +573,9 @@ SetPage {
                                                 : qsTr("Checking what this battery supports…"))
                  : (HardwareCaps.hasChargeLimit
                     ? (HardwareCaps.chargeLimitIsZero || HardwareCaps.chargeLimit >= 100
-                       ? qsTr("Charges to full. Open to stop it earlier and keep the battery healthier.")
-                       : qsTr("Stops charging at %1%. Open to change it.").arg(HardwareCaps.chargeLimit))
-                    : qsTr("This battery has no charge limit setting, so it always charges to full."))
+                       ? qsTr("Charges to full · open to stop earlier and keep the battery healthier")
+                       : qsTr("Stops charging at %1% · open to change it").arg(HardwareCaps.chargeLimit))
+                    : qsTr("This battery has no charge limit, so it always charges to full"))
             navigates: HardwareCaps.hasChargeLimit
             onActivated: if (HardwareCaps.hasChargeLimit) Bus.openSettings("hardware")
         }
@@ -583,14 +583,14 @@ SetPage {
         SetRow {
             visible: page.batRead && !page.batPresent
             title: qsTr("Battery health")
-            sub: qsTr("No battery found — nothing to measure")
+            sub: qsTr("No battery found · nothing to measure")
         }
     }
 
     SetCard {
         heading: qsTr("Lid and power button")
         tone: page.tone
-        note: qsTr("System policy, applied by logind. A change asks for your password once and takes effect at once. The lock screen still comes up before any sleep.")
+        note: qsTr("A change asks for your password once and applies straight away. The lock screen still comes up before any sleep.")
 
         SetRow {
             glyph: ""
@@ -655,23 +655,23 @@ SetPage {
         SetRow {
             visible: page.logindNote !== "" || page.logindFromFile
             title: page.logindNote !== "" ? page.logindNote
-                                          : qsTr("Showing the saved file — logind could not be asked")
+                                          : qsTr("Showing the saved settings · the current ones could not be read")
         }
     }
 
     SetCard {
         heading: qsTr("Sleep")
         tone: page.tone
-        note: qsTr("There is no automatic sleep timer — this machine stays awake until you close the lid or choose Sleep.")
+        note: qsTr("There is no automatic sleep timer. This computer stays awake until you close the lid or choose Sleep.")
 
         SetRow {
             glyph: ""
             title: qsTr("Sleep now")
-            sub: qsTr("Lock, then suspend to memory. Any key or the lid wakes it.")
+            sub: qsTr("Locks the screen, then sleeps · any key or the lid wakes it")
             available: page.sleepAllowed
             unavailableReason: page.canSuspend === ""
-                               ? qsTr("Could not ask logind whether sleep is allowed")
-                               : qsTr("The system does not allow sleep here (logind answers “%1”)").arg(page.canSuspend)
+                               ? qsTr("Could not check whether sleep is allowed")
+                               : qsTr("The system does not allow sleep here (it said “%1”)").arg(page.canSuspend)
 
             SetButton {
                 text: qsTr("Sleep")
@@ -685,12 +685,12 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Hibernate")
-            sub: qsTr("Save everything to disk and power off. Slower to wake, uses no battery.")
+            sub: qsTr("Saves everything to disk and powers off · slower to wake, uses no battery")
             available: page.hibAvailable
             unavailableReason: !page.hibChecked ? qsTr("Checking…")
                                : (page.hibReason !== ""
                                   ? qsTr("Not available: %1").arg(page.hibReason)
-                                  : qsTr("Not available on this machine"))
+                                  : qsTr("Not available on this computer"))
 
             SetButton {
                 text: qsTr("Hibernate")

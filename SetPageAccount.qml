@@ -180,7 +180,7 @@ SetPage {
             if (pwProc.origin === "self")
                 page.pwNote = msg;
             else if (pwProc.origin === "add" && !ok)
-                page.usersNote = qsTr("Account %1 was created, but its password was not set: %2 It cannot sign in until it has one — use Set password on its row.")
+                page.usersNote = qsTr("Account %1 was created, but its password was not set: %2 It cannot sign in until it has one · use Set password on its row.")
                                  .arg(pwProc.target).arg(msg);
             else
                 page.usersNote = msg;
@@ -318,7 +318,7 @@ SetPage {
         if (grant)
             return "";
         if (u.name === page.userName)
-            return qsTr("You cannot take administrator away from yourself here — ask another administrator.");
+            return qsTr("You cannot take administrator away from yourself here · ask another administrator.");
         if (page.adminCount <= 1)
             return qsTr("This is the only administrator. The computer must keep one.");
         return "";
@@ -622,7 +622,7 @@ SetPage {
     SetCard {
         heading: qsTr("Signed in")
         tone: page.tone
-        note: qsTr("Your name, picture and machine name. Fingerprint enrolment stays on the lock and sign-in surfaces.")
+        note: qsTr("Your name, picture and machine name. Fingerprint enrolment stays on the lock and sign-in screens.")
 
         SetRow {
             title: qsTr("You")
@@ -635,8 +635,8 @@ SetPage {
             title: qsTr("Account picture")
             sub: page.faceNote !== ""
                  ? page.faceNote
-                 : (Sys.hasFace ? qsTr("Saved as ~/.face — Start and the flyout show it")
-                                : qsTr("Pick one below or browse for any picture"))
+                 : (Sys.hasFace ? qsTr("Start and the flyout show this picture")
+                                : qsTr("The picture shown for this account"))
 
             SetAvatar {
                 id: avatar
@@ -711,19 +711,19 @@ SetPage {
             visible: !page.zenityHere && page.pictures.length === 0
             title: qsTr("Browse for a picture")
             available: false
-            unavailableReason: qsTr("No file chooser (zenity) is installed and ~/Pictures has no pictures to offer.")
+            unavailableReason: qsTr("Needs the zenity file chooser, which is not installed")
         }
 
         SetRow {
             title: qsTr("This machine")
-            sub: qsTr("Host name (hostname, then hostnamectl, then /etc/hostname)")
+            sub: qsTr("The name this computer goes by")
             valueText: page.hostName !== "" ? page.hostName : "—"
         }
 
         SetRow {
             glyph: ""
             title: qsTr("Machine name")
-            sub: qsTr("Letters, numbers, and hyphens — used on the network and by other machines")
+            sub: qsTr("Letters, numbers and hyphens · shown on the network")
             visible: page.isAdmin
 
             Field {
@@ -761,8 +761,8 @@ SetPage {
             visible: !page.isAdmin
             title: qsTr("Rename")
             available: false
-            unavailableReason: qsTr("Unavailable")
-            sub: qsTr("An administrator has to rename this machine. This account is not in wheel or sudo.")
+            unavailableReason: qsTr("Only an administrator can rename this computer")
+            sub: qsTr("This account is not an administrator")
         }
 
         SetRow {
@@ -776,7 +776,7 @@ SetPage {
     SetCard {
         heading: qsTr("Password")
         tone: page.tone
-        note: qsTr("The system asks for an administrator password before it changes yours. The new password goes to chpasswd on its input, never on a command line.")
+        note: qsTr("The system asks for an administrator password before it changes yours. The new password is never shown in a command line.")
 
         SetRow {
             glyph: "\uf084"
@@ -789,7 +789,7 @@ SetPage {
             title: qsTr("Confirm new password")
             sub: page.pwNew === "" ? qsTr("Type it again")
                  : (page.pwProblem !== "" ? page.pwProblem
-                    : (page.pwNew.length < 8 ? qsTr("They match. Short passwords are easy to guess — 8 or more characters is better.")
+                    : (page.pwNew.length < 8 ? qsTr("They match · 8 or more characters is safer")
                                              : qsTr("They match.")))
             Field { secret: true; hint: qsTr("Again"); text: page.pwAgain; onTextChanged: page.pwAgain = text }
         }
@@ -833,7 +833,7 @@ SetPage {
         SetRow {
             visible: page.usersProbed && page.users.length === 0
             title: qsTr("No accounts found")
-            sub: qsTr("getent passwd returned no people with a login shell")
+            sub: qsTr("No one with a sign-in was found on this computer")
         }
 
         Repeater {
@@ -886,7 +886,7 @@ SetPage {
                         glyph: "\uf503"
                         danger: true
                         visible: !urow.isMe
-                        confirmText: qsTr("Remove %1 — home folder kept").arg(urow.modelData.name)
+                        confirmText: qsTr("Remove %1 · home folder kept").arg(urow.modelData.name)
                         enabled: !page.usersBusy && page.removeRefusal(urow.modelData) === ""
                         busy: delProc.running && delProc.who === urow.modelData.name
                         onClicked: page.removeUser(urow.modelData)
@@ -898,7 +898,7 @@ SetPage {
         SetRow {
             visible: page.users.length > 0 && page.adminCount <= 1
             title: qsTr("One administrator")
-            sub: qsTr("The last administrator cannot be removed or demoted, so the computer always has one.")
+            sub: qsTr("The last administrator cannot be removed or demoted")
         }
 
         RowLayout {
@@ -920,7 +920,7 @@ SetPage {
         SetRow {
             visible: page.addOpen
             title: qsTr("Login name")
-            sub: page.newName === "" ? qsTr("Lowercase, no spaces — e.g. sam")
+            sub: page.newName === "" ? qsTr("Lowercase, no spaces · for example sam")
                  : (page.userNameProblem(page.newName) !== "" ? page.userNameProblem(page.newName) : qsTr("Available"))
             Field { hint: qsTr("sam"); text: page.newName; onTextChanged: page.newName = text }
         }
@@ -947,7 +947,7 @@ SetPage {
         SetRow {
             visible: page.addOpen
             title: qsTr("Administrator")
-            sub: qsTr("Can install software and change system settings (joins the wheel group)")
+            sub: qsTr("Can install software and change system settings")
             SetSwitch {
                 tone: page.tone
                 checked: page.newAdmin
@@ -986,7 +986,7 @@ SetPage {
             visible: page.resetFor !== ""
             glyph: "\uf084"
             title: qsTr("New password for %1").arg(page.resetFor)
-            sub: qsTr("Replaces their current password. They are not asked for the old one.")
+            sub: qsTr("Replaces their current password without asking for it")
             Field { secret: true; hint: qsTr("Password"); text: page.resetPw; onTextChanged: page.resetPw = text }
         }
         SetRow {
@@ -1032,19 +1032,19 @@ SetPage {
     SetCard {
         heading: qsTr("This session")
         tone: page.tone
-        note: qsTr("Facts from the account you are in now. Administrator rights are changed under Other users.")
+        note: qsTr("Facts about the account you are in now. Administrator rights are changed under Other users.")
 
         SetRow {
             title: qsTr("User ID")
-            sub: page.loginShell !== "" ? page.loginShell : qsTr("Login shell unknown")
+            sub: page.loginShell !== "" ? page.loginShell : qsTr("Sign-in program unknown")
             valueText: page.uid !== "" ? page.uid : "—"
         }
 
         SetRow {
             title: qsTr("Role")
             sub: page.isAdmin
-                 ? qsTr("This account is in wheel or sudo — the first user from install is an administrator, like Windows or Apple.")
-                 : qsTr("Not in wheel or sudo. Administrator actions will ask for another account.")
+                 ? qsTr("Administrator · can change system settings")
+                 : qsTr("Standard · system changes ask for an administrator")
             valueText: page.isAdmin ? qsTr("Administrator") : qsTr("Standard")
         }
 
@@ -1056,8 +1056,8 @@ SetPage {
         SetRow {
             title: qsTr("Disk encryption")
             sub: Number(page.luksCount) > 0
-                 ? qsTr("%1 LUKS volume(s) — a fact, not a switch. Install hid the encrypt checkbox.").arg(page.luksCount)
-                 : qsTr("No LUKS volumes. Turning encryption on is an install-time choice.")
+                 ? qsTr("%1 encrypted volume(s) · set when the system was installed").arg(page.luksCount)
+                 : qsTr("No encrypted volumes · encryption is chosen at install")
             valueText: Number(page.luksCount) > 0 ? qsTr("On") : qsTr("Off")
         }
 
@@ -1068,18 +1068,18 @@ SetPage {
 
         SetRow {
             title: qsTr("Session")
-            sub: qsTr("Hyprland + Quickshell — the glass desktop. Windowing and Rooms live under System.")
+            sub: qsTr("Hyprland desktop · windows and Rooms are under System")
         }
     }
 
     SetCard {
         heading: qsTr("Find this machine")
         tone: page.tone
-        note: qsTr("What this computer can honestly say if it is lost. There is no GPS, no phone ping, and no cloud account. A full Find My needs an owner call.")
+        note: qsTr("What this computer can tell you if it is lost. There is no GPS, no phone ping and no cloud account.")
 
         SetRow {
             title: qsTr("This machine")
-            sub: qsTr("The name already on this page. Not a location.")
+            sub: qsTr("Its name, not its location")
             valueText: page.hostName !== "" ? page.hostName : "—"
         }
 
@@ -1102,8 +1102,8 @@ SetPage {
         SetRow {
             title: qsTr("Disk encryption")
             sub: Number(page.luksCount) > 0
-                 ? qsTr("%1 LUKS volume(s) — the same read-only fact as above.").arg(page.luksCount)
-                 : qsTr("No LUKS volumes. Not a switch.")
+                 ? qsTr("%1 encrypted volume(s) · for information only").arg(page.luksCount)
+                 : qsTr("No encrypted volumes · for information only")
             valueText: Number(page.luksCount) > 0 ? qsTr("On") : qsTr("Off")
         }
 
@@ -1139,13 +1139,13 @@ SetPage {
     SetCard {
         heading: qsTr("Guest")
         tone: page.tone
-        note: qsTr("A confined second account, not an administrator. The greeter lists passwd users; there is no auto-login and no dedicated Guest button (that would touch the look-seat).")
+        note: qsTr("A limited second account that is not an administrator. It appears in the sign-in list; there is no automatic sign-in.")
 
         SetRow {
             title: qsTr("Guest")
             sub: page.guestExists
-                 ? qsTr("Account guest exists. Not wheel. Sign-in is the greeter user list.")
-                 : qsTr("Creates /home/guest with no administrator groups. Polkit will ask.")
+                 ? qsTr("Guest account exists · sign in from the user list")
+                 : qsTr("Adds a limited guest account · asks for your password")
             valueText: page.guestExists ? qsTr("Present") : qsTr("Not created")
         }
 
@@ -1158,7 +1158,7 @@ SetPage {
             SetButton {
                 text: qsTr("Create guest account")
                 danger: true
-                confirmText: qsTr("Create guest — not an administrator")
+                confirmText: qsTr("Create guest · not an administrator")
                 busy: guestCreate.running
                 enabled: !guestCreate.running
                 onClicked: guestCreate.running = true
@@ -1185,14 +1185,14 @@ SetPage {
 
         SetRow {
             title: qsTr("Lock screen")
-            sub: qsTr("Earth, moon, and what shows while locked")
+            sub: qsTr("What shows while the screen is locked")
             navigates: true
             onActivated: Bus.openSettings("screenlock")
         }
 
         SetRow {
             title: qsTr("Keep awake")
-            sub: qsTr("Screensaver and idle lock timers.")
+            sub: qsTr("Screensaver and idle lock timers")
             navigates: true
             onActivated: Bus.openSettings("idle")
         }

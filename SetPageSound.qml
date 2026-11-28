@@ -17,7 +17,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Sound")
-    blurb: qsTr("Output, input, per-application volume. Tap a stone for the default — no terminal.")
+    blurb: qsTr("Output, input and the volume of each app.")
 
     // TRK-3435 — shipped-first PATH through `env`, so argv never crosses a
     // shell. Same form as Bar.qml's zone menu; HardwareCaps.qml carries the
@@ -132,10 +132,9 @@ SetPage {
         heading: qsTr("Output")
         tone: page.tone
         note: page.sinks.length === 0
-              ? "PipeWire is reporting no output devices at all. That is a "
-                + "service problem rather than a settings one — check that "
-                + "wireplumber is running."
-              : "Tap a stone to make it the default output — no terminal. The lens is live volume."
+              ? qsTr("No sound outputs were found at all. That is a "
+                     + "problem with the sound service rather than a setting.")
+              : qsTr("Tap a stone to choose where sound plays. The lens shows the volume.")
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -177,7 +176,7 @@ SetPage {
             reading: page._pct(Sys.volume)
             caption: Sys.playbackSink ? page._label(Sys.playbackSink) : ""
             detail: Sys.muted
-                    ? "Muted" : "To 150% — quiet laptop speakers on a loud video"
+                    ? qsTr("Muted") : qsTr("Goes up to 150% · for quiet speakers")
             fillPct: page._fill(Sys.playbackSink)
             selected: Sys.muted
         }
@@ -214,22 +213,22 @@ SetPage {
     SetCard {
         heading: qsTr("Interface sounds")
         tone: page.tone
-        note: qsTr("Clicks, notifications, battery, and USB from the shell. ")
-              + "This fader does not move YouTube or the output device."
+        note: qsTr("Clicks, notifications, battery and USB sounds from the desktop. ")
+              + qsTr("This does not change the volume of music or videos.")
 
         SetRow {
             glyph: ""
             title: qsTr("System UI sounds")
-            sub: qsTr("On plays the build's glass events. Off is silent in the shell.")
+            sub: qsTr("On plays desktop sounds · off keeps the desktop silent")
             SetSwitch { key: "ui_sounds"; defaultValue: true; tone: page.tone }
         }
 
         SetRow {
             glyph: ""
             title: qsTr("UI volume")
-            sub: qsTr("Separate from media. Default 40%.")
+            sub: qsTr("Separate from music and videos · 40% to start")
             available: SettingsStore.boolValue("ui_sounds", true)
-            unavailableReason: qsTr("Interface sounds are off")
+            unavailableReason: qsTr("Turn on System UI sounds first")
             SetSlider {
                 key: "ui_sound_volume"
                 defaultValue: 0.40
@@ -245,16 +244,16 @@ SetPage {
             title: qsTr("Press")
             sub: qsTr("Soft click when a control takes the press")
             available: SettingsStore.boolValue("ui_sounds", true)
-            unavailableReason: qsTr("Interface sounds are off")
+            unavailableReason: qsTr("Turn on System UI sounds first")
             SetSwitch { key: "ui_sound_press"; defaultValue: true; tone: page.tone }
         }
 
         SetRow {
             glyph: ""
             title: qsTr("Notify")
-            sub: qsTr("Toast and message chime")
+            sub: qsTr("Chime for notifications and messages")
             available: SettingsStore.boolValue("ui_sounds", true)
-            unavailableReason: qsTr("Interface sounds are off")
+            unavailableReason: qsTr("Turn on System UI sounds first")
             SetSwitch { key: "ui_sound_notify"; defaultValue: true; tone: page.tone }
         }
 
@@ -263,16 +262,16 @@ SetPage {
             title: qsTr("Knock")
             sub: qsTr("Bump when something hits a screen edge")
             available: SettingsStore.boolValue("ui_sounds", true)
-            unavailableReason: qsTr("Interface sounds are off")
+            unavailableReason: qsTr("Turn on System UI sounds first")
             SetSwitch { key: "ui_sound_knock"; defaultValue: true; tone: page.tone }
         }
 
         SetRow {
             glyph: ""
             title: qsTr("Lock")
-            sub: qsTr("Lock and unlock from the shell. Session bind still chimes.")
+            sub: qsTr("Plays when the screen locks and unlocks")
             available: SettingsStore.boolValue("ui_sounds", true)
-            unavailableReason: qsTr("Interface sounds are off")
+            unavailableReason: qsTr("Turn on System UI sounds first")
             SetSwitch { key: "ui_sound_lock"; defaultValue: true; tone: page.tone }
         }
     }
@@ -280,15 +279,15 @@ SetPage {
     SetCard {
         heading: qsTr("Applications")
         tone: page.tone
-        note: qsTr("Each application keeps its own level. PipeWire remembers it, so ")
-              + "turning one down here stays turned down the next time it runs."
+        note: qsTr("Each app keeps its own level. It is remembered, so ")
+              + qsTr("turning one down here stays turned down the next time it runs.")
 
         SetIceFace {
             visible: page.playing.length === 0
             compact: true
             kicker: qsTr("PLAYING")
             caption: qsTr("Nothing is playing")
-            detail: qsTr("Applications appear here while they make sound.")
+            detail: qsTr("Apps appear here while they make sound.")
         }
 
         Repeater {
@@ -347,7 +346,7 @@ SetPage {
     SetCard {
         heading: qsTr("Input")
         tone: page.tone
-        note: qsTr("Every microphone, not only the default — the one you are not using is the one that is hissing.")
+        note: qsTr("Every microphone, not only the default, so you can mute the one that hisses.")
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -441,8 +440,8 @@ SetPage {
             kicker: qsTr("LISTENING")
             reading: String(page.recording.length)
             caption: page.recording.length === 1
-                     ? "1 application is listening"
-                     : page.recording.length + " applications are listening"
+                     ? qsTr("1 app is listening")
+                     : page.recording.length + qsTr(" apps are listening")
             detail: {
                 var names = [];
                 for (var i = 0; i < page.recording.length; ++i)
@@ -477,11 +476,11 @@ SetPage {
             title: qsTr("Keep songs while they play")
             sub: TapeState.armed
                  ? (TapeState.waitingForNextTrack
-                    ? qsTr("On — starts with the next song")
-                    : qsTr("On — keeping: %1").arg(TapeState.taping))
-                 : qsTr("Off — nothing is being recorded")
+                    ? qsTr("On · starts with the next song")
+                    : qsTr("On · keeping: %1").arg(TapeState.taping))
+                 : qsTr("Off · nothing is being recorded")
             available: page.tapeOk
-            unavailableReason: qsTr("Needs parec, playerctl and ffmpeg on this machine.")
+            unavailableReason: qsTr("Needs the parec, playerctl and ffmpeg tools, which are missing")
 
             SetSwitch {
                 checked: TapeState.armed
@@ -516,7 +515,7 @@ SetPage {
         //    transient armed-ness above. TapeState.qml's header says why.
         SetRow {
             title: qsTr("Which sound to keep")
-            sub: qsTr("Effects are a listening preference, not part of the song — and baking "
+            sub: qsTr("Effects are a listening preference, not part of the song · and baking "
                     + "them in applies them a second time on playback.")
 
             SetChoice {
@@ -535,7 +534,7 @@ SetPage {
 
         SetRow {
             title: qsTr("File format")
-            sub: qsTr("The stream is already compressed, so lossless buys no detail back — it "
+            sub: qsTr("The stream is already compressed, so lossless buys no detail back · it "
                     + "avoids a second round of loss on a recording that happened once.")
 
             SetChoice {
@@ -577,7 +576,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Open my kept songs")
-            sub: qsTr("They are in Media, under Kept — grouped by artist and album.")
+            sub: qsTr("They are in Media, under Kept · grouped by artist and album.")
             navigates: true
             onActivated: Bus.openMedia()
         }
@@ -586,12 +585,12 @@ SetPage {
     SetCard {
         heading: qsTr("System sounds")
         tone: page.tone
-        note: qsTr("Suxyn ice bell — the live pack. Test is the instrument arpeggio; Preview all plays every event.")
+        note: qsTr("Test plays a short tune; Preview all plays every desktop sound.")
 
         SetRow {
             title: qsTr("GTK sound pack")
             available: false
-            unavailableReason: qsTr("Not wired. Interface sounds above are the live pack.")
+            unavailableReason: qsTr("Not available · use the interface sounds above")
         }
 
         SetButton {
@@ -610,7 +609,7 @@ SetPage {
             glyph: ""
             tone: page.tone
             busy: previewAll.running
-            busyText: qsTr("Playing the pack…")
+            busyText: qsTr("Playing the sounds…")
             enabled: !testSound.running
             onClicked: previewAll.running = true
         }
@@ -619,11 +618,11 @@ SetPage {
     SetCard {
         heading: qsTr("Also on this machine")
         tone: page.tone
-        note: qsTr("Wi-Fi, Bluetooth, displays, printers — the same Devices story.")
+        note: qsTr("Other settings for connecting and using devices.")
 
         SetRow {
             title: qsTr("Wi-Fi")
-            sub: qsTr("Scan, join, forget")
+            sub: qsTr("Scan, join and forget networks")
             navigates: true
             onActivated: Bus.openSettings("network")
         }
@@ -634,7 +633,7 @@ SetPage {
         }
         SetRow {
             title: qsTr("Display")
-            sub: qsTr("Monitors and Night Light")
+            sub: qsTr("Screens and Night light")
             navigates: true
             onActivated: Bus.openSettings("display")
         }

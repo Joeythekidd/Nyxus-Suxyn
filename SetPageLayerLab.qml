@@ -9,7 +9,7 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Layer lab")
-    blurb: qsTr("Same 7-stop ladder, different hues. Watch the bar, a widget, and a stone together. Wear one to try it; Glacier puts the house back.")
+    blurb: qsTr("The same seven shades in different colours. Watch the bar and a widget together. Wear one to try it; Glacier puts the standard colours back.")
 
     // ── TRK-4161 · which card reads as WORN ─────────────────────────────
     // This was `Prefs.swirlPreview` alone, and on this machine that key sat
@@ -84,7 +84,7 @@ SetPage {
         label: qsTr("Ladder")
         status: qsTr("Wearing %1").arg(page.wearing.charAt(0).toUpperCase() + page.wearing.slice(1))
         level: 0
-        live: qsTr("7-stop paint ladder")
+        live: qsTr("seven shades")
         readouts: [
             { label: qsTr("Dye"), value: page.wearing.charAt(0).toUpperCase() + page.wearing.slice(1) },
             { label: qsTr("Stops"), value: String(Theme.paintRamp.length) },
@@ -95,7 +95,7 @@ SetPage {
     SetCard {
         heading: qsTr("On the bar now")
         tone: page.tone
-        note: qsTr("The strip is the living paint at this dye. Wear Magma also switches the complete look (ember rims and seams). Wear Glacier puts ice back.")
+        note: qsTr("The strip shows the living paint in this colour. Wearing Magma also switches the whole look. Wearing Glacier puts ice back.")
 
         Rectangle {
             Layout.fillWidth: true
@@ -124,7 +124,7 @@ SetPage {
         tone: page.tone
         layerId: "glacier"
         layerLabel: qsTr("Glacier")
-        layerNote: qsTr("House ice")
+        layerNote: qsTr("The standard ice colours")
         ramp: page.rampOf("glacier")
         wearing: page.wearing === "glacier"
         onWearRequested: function (id) { page.wear(id); }
@@ -133,7 +133,7 @@ SetPage {
         tone: page.tone
         layerId: "rose"
         layerLabel: qsTr("Rose")
-        layerNote: qsTr("Teal into plum — how the widgets got that colour")
+        layerNote: qsTr("Teal into plum · the colour the widgets use")
         ramp: page.rampOf("rose")
         wearing: page.wearing === "rose"
         onWearRequested: function (id) { page.wear(id); }
@@ -142,7 +142,7 @@ SetPage {
         tone: page.tone
         layerId: "magma"
         layerLabel: qsTr("Magma")
-        layerNote: qsTr("Ember / what matters")
+        layerNote: qsTr("Ember and hot orange")
         ramp: page.rampOf("magma")
         wearing: page.wearing === "magma"
         onWearRequested: function (id) { page.wear(id); }
@@ -160,7 +160,7 @@ SetPage {
         tone: page.tone
         layerId: "wine"
         layerLabel: qsTr("Wine")
-        layerNote: qsTr("New dusty rose")
+        layerNote: qsTr("Dusty rose")
         ramp: page.rampOf("wine")
         wearing: page.wearing === "wine"
         onWearRequested: function (id) { page.wear(id); }

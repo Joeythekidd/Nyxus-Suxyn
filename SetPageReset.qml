@@ -21,7 +21,7 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Reset")
-    blurb: qsTr("Back to the shipped defaults — one page at a time, or all of it.")
+    blurb: qsTr("Back to the standard settings, one page at a time or all at once.")
 
     readonly property int keyCount: {
         var d = SettingsStore.doc;
@@ -65,7 +65,7 @@ SetPage {
     }
 
     SetInstGeneric {
-        label: qsTr("Danger zone")
+        label: qsTr("Reset")
         status: SettingsStore.parseError !== "" ? qsTr("Unreadable") : qsTr("Disarmed")
         level: SettingsStore.parseError !== "" ? 2 : -1
         live: SettingsStore.loaded ? qsTr("nothing staged") : qsTr("reading…")
@@ -79,29 +79,29 @@ SetPage {
     }
 
     SetCard {
-        heading: qsTr("The settings file")
+        heading: qsTr("Your saved settings")
         tone: page.tone
-        note: qsTr("One file, ~/.config/nyxus/settings.json — the shell and the GTK control center both read and write it. Removing a key puts that setting back to what a fresh install has.")
+        note: qsTr("All your settings are kept in one file. Resetting a setting puts it back to what a fresh install has.")
 
         SetRow {
             glyph: ""
-            title: qsTr("Where it is")
+            title: qsTr("Where it is kept")
             sub: SettingsStore.path
             valueText: SettingsStore.loaded
-                       ? (SettingsStore.parseError !== "" ? "unreadable"
-                          : (page.keyCount === 0 ? "defaults"
-                             : page.keyCount + (page.keyCount === 1 ? " key" : " keys")))
-                       : "reading…"
+                       ? (SettingsStore.parseError !== "" ? qsTr("unreadable")
+                          : (page.keyCount === 0 ? qsTr("defaults")
+                             : page.keyCount + (page.keyCount === 1 ? qsTr(" setting changed") : qsTr(" settings changed"))))
+                       : qsTr("reading…")
         }
 
         SetRow {
             glyph: ""
-            title: qsTr("Schema")
+            title: qsTr("File version")
             sub: SettingsStore.schemaVersion === SettingsStore.schemaCurrent
-                 ? "Version " + SettingsStore.schemaVersion + " — current. Older files are migrated on load, after a backup."
+                 ? qsTr("Version ") + SettingsStore.schemaVersion + qsTr(" · up to date")
                  : (SettingsStore.schemaVersion > SettingsStore.schemaCurrent
-                    ? "Version " + SettingsStore.schemaVersion + " is NEWER than this shell's " + SettingsStore.schemaCurrent + ". Left untouched."
-                    : "Version " + SettingsStore.schemaVersion + " — will migrate to " + SettingsStore.schemaCurrent + " on the next load.")
+                    ? qsTr("Version ") + SettingsStore.schemaVersion + qsTr(" is newer than this desktop's ") + SettingsStore.schemaCurrent + qsTr(" · left untouched")
+                    : qsTr("Version ") + SettingsStore.schemaVersion + qsTr(" · will be updated to ") + SettingsStore.schemaCurrent + qsTr(" next time"))
             valueText: "v" + SettingsStore.schemaVersion
         }
 
@@ -109,15 +109,15 @@ SetPage {
             glyph: ""
             title: qsTr("Last backup")
             sub: SettingsStore.lastBackup === ""
-                 ? "None this session. A backup is written beside the file before any migration or full reset."
+                 ? qsTr("None yet · a backup is made before any update or full reset")
                  : SettingsStore.lastBackup
         }
 
         SetRow {
             glyph: ""
-            title: qsTr("Dry-run the migration")
+            title: qsTr("Preview the update")
             sub: page.dryRunText === ""
-                 ? "Lists what a migration would change in the file now, and changes nothing."
+                 ? qsTr("Lists what an update would change · nothing is changed")
                  : page.dryRunText
 
             SetButton {
@@ -157,8 +157,8 @@ SetPage {
         // drifted. The list here can no longer be wrong without the page
         // itself being wrong.
         note: SettingsIndex.resetPageCount > 0
-              ? qsTr("Each of these pages has a Reset row at the bottom that clears only its own keys. Counted from the pages, not typed here.")
-              : qsTr("No page in this build carries its own Reset row — everything below resets the whole file.")
+              ? qsTr("Each of these pages has a Reset row at the bottom that resets only that page.")
+              : qsTr("No page has its own Reset row · everything below resets all settings")
 
         Repeater {
             model: SettingsIndex.resetPages
@@ -176,15 +176,15 @@ SetPage {
     SetCard {
         heading: qsTr("Everything")
         tone: page.tone
-        note: qsTr("Backs the file up beside itself, then writes a fresh one. The GTK control center's settings live in the same file and reset with it. Two taps.")
+        note: qsTr("Saves a backup, then starts again with the standard settings. Takes two taps.")
 
         SetRow {
             glyph: ""
             title: qsTr("Reset all settings")
             sub: page.keyCount === 0
-                 ? "The file already holds nothing but its schema version."
-                 : (page.keyCount === 1 ? "One key" : page.keyCount + " keys")
-                   + " will be removed after a backup to settings.json.bak-reset-<stamp>."
+                 ? qsTr("Nothing has been changed from the standard settings")
+                 : (page.keyCount === 1 ? qsTr("One setting") : page.keyCount + qsTr(" settings"))
+                   + qsTr(" will be reset after a backup is saved · this cannot be undone from here")
 
             SetButton {
                 text: qsTr("Reset all")

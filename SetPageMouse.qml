@@ -39,7 +39,7 @@ SetPage {
                 } catch (e) {
                     console.warn("Mouse: hyprctl devices did not return JSON — " + e);
                     page.listFailed = true;
-                    page.fail(qsTr("Hyprland gave no readable list of mice and touchpads."));
+                    page.fail(qsTr("No readable list of mice and touchpads."));
                     page.probed = true;
                     return;
                 }
@@ -54,7 +54,7 @@ SetPage {
                     else
                         m.push(all[i]);
                 }
-                page.clearFail(qsTr("Hyprland gave no readable list of mice and touchpads."));
+                page.clearFail(qsTr("No readable list of mice and touchpads."));
                 page.listFailed = false;
                 page.mice = m;
                 page.touchpads = t;
@@ -66,7 +66,7 @@ SetPage {
                 page.listFailed = true;
                 page.probed = true;
             }
-            page.track(code, qsTr("Could not read the list of mice and touchpads from Hyprland."));
+            page.track(code, qsTr("Could not read the list of mice and touchpads."));
         }
     }
 
@@ -81,7 +81,7 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Pointer")
-        status: !page.probed ? qsTr("Reading") : (page.listFailed ? qsTr("Not readable") : (page.mice.length + page.touchpads.length > 0 ? qsTr("Live") : qsTr("No device")))
+        status: !page.probed ? qsTr("Reading") : (page.listFailed ? qsTr("Not readable") : (page.mice.length + page.touchpads.length > 0 ? qsTr("Ready") : qsTr("No device")))
         level: !page.probed || page.mice.length + page.touchpads.length === 0 ? -1 : 0
         live: page.mice.length > 0 ? String(page.mice[0].name || "") : ""
         readouts: [
@@ -96,7 +96,7 @@ SetPage {
         heading: qsTr("Pointer")
         tone: page.tone
         note: page.probed && page.mice.length === 0
-              ? qsTr("No mouse is reported. These still apply — they are system-wide — but nothing is using them yet.")
+              ? qsTr("No mouse is connected. These settings still apply to any you plug in.")
               : ""
 
         SetRow {
@@ -116,7 +116,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Acceleration")
-            sub: qsTr("Adaptive travels further when you move quickly; Flat is one-to-one")
+            sub: qsTr("Adaptive goes further when you move quickly · Flat is one to one")
 
             SetChoice {
                 key: "mouse_accel_profile"
@@ -149,13 +149,13 @@ SetPage {
 
         SetRow {
             title: qsTr("Swap buttons")
-            sub: qsTr("Left-handed layout — the right button becomes the primary one")
+            sub: qsTr("Left-handed layout · the right button becomes the main one")
             SetSwitch { key: "mouse_left_handed"; defaultValue: false; tone: page.tone }
         }
 
         SetRow {
             title: qsTr("Focus follows pointer")
-            sub: qsTr("Windows become active when the pointer moves over them, without a click")
+            sub: qsTr("Windows become active when the pointer moves over them")
             SetSwitch {
                 tone: page.tone
                 checked: page.follow

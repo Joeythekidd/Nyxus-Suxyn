@@ -15,7 +15,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Apps & defaults")
-    blurb: qsTr("Which app opens the browser, photos, mail, and files.")
+    blurb: qsTr("Which app opens web pages, photos, mail and files.")
 
     property var everyday: []
     property var media: []
@@ -174,7 +174,7 @@ SetPage {
         label: qsTr("Defaults")
         status: !page.probed ? qsTr("Reading") : (page.lastFailed ? qsTr("Check") : (page.rolesPartial > 0 ? qsTr("%1 partial").arg(page.rolesPartial) : qsTr("Set")))
         level: !page.probed ? -1 : (page.lastFailed ? 1 : (page.rolesPartial > 0 ? 1 : 0))
-        live: qsTr("xdg-mime")
+        live: qsTr("default apps")
         readouts: [
             { label: qsTr("Roles"), value: page.probed ? String(page.allRoles.length) : "—" },
             { label: qsTr("Set"), value: page.probed ? String(page.rolesSet) : "—", level: page.probed && page.rolesSet < page.allRoles.length ? 1 : 0 },
@@ -186,7 +186,7 @@ SetPage {
     SetCard {
         heading: qsTr("Everyday")
         tone: page.tone
-        note: qsTr("Folders open Files — the glass file manager. Choosing an app here gives it every type of that kind it can open, not just one.")
+        note: qsTr("Folders open in Files. Choosing an app here sets it for every kind of file it can open, not just one.")
 
         Repeater {
             model: page.everyday
@@ -212,14 +212,14 @@ SetPage {
         SetRow {
             visible: page.probed && page.everyday.length === 0
             title: qsTr("Defaults")
-            sub: qsTr("Unavailable")
+            sub: qsTr("The list of apps could not be read")
         }
     }
 
     SetCard {
         heading: qsTr("Photos & media")
         tone: page.tone
-        note: qsTr("Music opens Media. Photos open Viewer — the glass gallery. The bar popup is unchanged.")
+        note: qsTr("Music opens in Media and photos open in Viewer. The bar popup is unchanged.")
 
         Repeater {
             model: page.media
@@ -246,7 +246,7 @@ SetPage {
     SetCard {
         heading: qsTr("Documents")
         tone: page.tone
-        note: qsTr("Plain text opens Notes. PDFs open Reader — the glass viewer.")
+        note: qsTr("Plain text opens in Notes and PDFs open in Reader.")
 
         Repeater {
             model: page.documents

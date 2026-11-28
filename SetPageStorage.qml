@@ -187,7 +187,7 @@ SetPage {
         onExited: function (code) {
             var label = cleaner.what;
             if (code === 0)
-                page.cleanNote = qsTr("%1: done — sizes below are measured again.").arg(label);
+                page.cleanNote = qsTr("%1: done · sizes below are measured again.").arg(label);
             else if (code === 124 || code === 137)
                 page.cleanNote = qsTr("%1: no answer to the password prompt in time, so nothing was removed.").arg(label);
             else if (code === 126)
@@ -443,7 +443,7 @@ SetPage {
         label: qsTr("Disk")
         status: page.rootPct < 0 ? qsTr("Not readable") : page.rootPct >= 95 ? qsTr("Almost full") : page.rootPct >= 85 ? qsTr("Getting full") : qsTr("Healthy")
         level: page.rootPct < 0 ? -1 : page.rootPct >= 95 ? 2 : page.rootPct >= 85 ? 1 : 0
-        live: qsTr("root filesystem")
+        live: qsTr("system disk")
         ringFrac: page.rootPct >= 0 ? page.rootPct / 100 : -1
         ringHot: page.rootPct >= 85
         ringValue: page.rootPct >= 0 ? String(Math.round(page.rootPct)) : ""
@@ -459,7 +459,7 @@ SetPage {
     SetCard {
         heading: qsTr("This system")
         tone: page.tone
-        note: qsTr("The root filesystem. Refresh by leaving and returning.")
+        note: qsTr("The disk the system runs from. Leave and return to refresh it.")
 
         SetRow {
             title: qsTr("System disk")
@@ -485,13 +485,13 @@ SetPage {
             title: qsTr("Old package downloads")
             sub: !page.measured ? qsTr("Measuring…")
                  : (page.pacOld.n + page.pacGone.n) === 0
-                   ? qsTr("Keeps the last two versions of each installed package. Nothing to clean now.")
-                   : qsTr("Keeps the last two versions of each installed package. %1 can go.")
+                   ? qsTr("Keeps the last two versions of each package · nothing to clean now")
+                   : qsTr("Keeps the last two versions of each package · %1 can go")
                          .arg(page.fmtBytes(page.pacOld.bytes + page.pacGone.bytes))
             valueText: page.measured ? page.fmtBytes(page.cleanValue("PKG", "")) : ""
             available: !page.measured || (page.hasPaccache && page.hasPkexecTool)
-            unavailableReason: !page.hasPaccache ? qsTr("Needs paccache — install pacman-contrib")
-                                                 : qsTr("Needs pkexec (polkit)")
+            unavailableReason: !page.hasPaccache ? qsTr("Needs the pacman-contrib package, which is not installed")
+                                                 : qsTr("Needs the administrator prompt, which is missing")
 
             SetButton {
                 text: qsTr("Clean")
@@ -511,7 +511,7 @@ SetPage {
             sub: qsTr("Trims the system journal down to its newest 200 MB")
             valueText: page.measured ? page.fmtBytes(page.parseHuman(page.cleanValue("JOURNAL", ""))) : ""
             available: !page.measured || page.hasPkexecTool
-            unavailableReason: qsTr("Needs pkexec (polkit)")
+            unavailableReason: qsTr("Needs the administrator prompt, which is missing")
 
             SetButton {
                 text: qsTr("Trim")
@@ -529,13 +529,13 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Trash")
-            sub: qsTr("Files you deleted. They cannot be put back after this.")
+            sub: qsTr("Files you deleted · they cannot be put back once emptied")
             valueText: page.measured ? page.fmtBytes(page.cleanValue("TRASH", "0")) : ""
 
             SetButton {
                 text: qsTr("Empty")
                 danger: true
-                confirmText: qsTr("Empty Trash — cannot Put Back after this")
+                confirmText: qsTr("Empty Trash · cannot be undone")
                 tone: page.tone
                 enabled: page.measured && Number(page.cleanValue("TRASH", "0")) > 4096 && !cleaner.running
                 busy: cleaner.running && cleaner.what === qsTr("Trash")
@@ -548,14 +548,14 @@ SetPage {
             title: qsTr("Unused packages")
             sub: !page.measured ? qsTr("Measuring…")
                  : page.orphans.length === 0
-                   ? qsTr("Nothing installed only as a leftover dependency")
-                   : qsTr("%1 leftover dependencies nothing needs: %2")
+                   ? qsTr("No leftover packages")
+                   : qsTr("%1 leftover packages nothing needs: %2")
                          .arg(page.orphans.length)
                          .arg(page.orphans.slice(0, 4).join(", ") + (page.orphans.length > 4 ? "…" : ""))
             valueText: page.measured && page.orphans.length > 0
                        ? page.fmtBytes(page.cleanValue("ORPHAN_SIZE", "")) : ""
             available: !page.measured || page.hasPkexecTool
-            unavailableReason: qsTr("Needs pkexec (polkit)")
+            unavailableReason: qsTr("Needs the administrator prompt, which is missing")
 
             SetButton {
                 text: qsTr("Remove")
@@ -594,7 +594,7 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Thumbnail cache")
-            sub: qsTr("Picture previews. Files makes them again as you browse.")
+            sub: qsTr("Picture previews · Files makes them again as you browse")
             valueText: page.measured ? page.fmtBytes(page.cleanValue("THUMBS", "0")) : ""
 
             SetButton {
@@ -624,7 +624,7 @@ SetPage {
     SetCard {
         heading: qsTr("What is using space")
         tone: page.tone
-        note: qsTr("Counting every file takes a minute or so, so it only runs when you ask. It runs at the lowest priority.")
+        note: qsTr("Counting every file takes a minute or so, so it only runs when you ask.")
 
         SetRow {
             glyph: ""
@@ -667,7 +667,7 @@ SetPage {
         SetRow {
             visible: page.analysed && page.systemRows.length > 0
             title: qsTr("Programs and system")
-            sub: qsTr("Outside your home folder. Bars compare these with each other.")
+            sub: qsTr("Outside your home folder · bars compare them with each other")
         }
 
         Repeater {
@@ -689,7 +689,7 @@ SetPage {
             glyph: ""
             title: qsTr("Snapshots")
             sub: page.rootSnapshots >= 0
-                 ? qsTr("%1 system restore points. They share space with the live system, so their real size needs administrator access.").arg(page.rootSnapshots)
+                 ? qsTr("%1 restore points · they share space with the system, so their real size needs administrator access").arg(page.rootSnapshots)
                  : qsTr("Not readable without administrator access")
             navigates: true
             onActivated: Bus.openSettings("backup")
@@ -699,7 +699,7 @@ SetPage {
     SetCard {
         heading: qsTr("Volumes")
         tone: page.tone
-        note: qsTr("Encrypted volumes show as crypto_LUKS. Removable eject is USB.")
+        note: qsTr("Encrypted volumes show as crypto_LUKS. Removable drives can be ejected.")
 
         Repeater {
             model: page.disks
@@ -720,7 +720,7 @@ SetPage {
 
         SetRow {
             title: qsTr("USB & removable")
-            sub: qsTr("Mount, eject, plug-in notifications")
+            sub: qsTr("Open, eject and plug-in notifications")
             navigates: true
             onActivated: Bus.openSettings("usb")
         }
@@ -729,18 +729,18 @@ SetPage {
     SetCard {
         heading: qsTr("Disk management")
         tone: page.tone
-        note: qsTr("UDisks2 handles mount, unlock and format through polkit. The format path is blocked on the system disk and requires the exact phrase shown below.")
+        note: qsTr("Opening, unlocking and formatting ask for your password. Formatting is blocked on the system disk and needs the exact phrase shown below.")
 
         SetIceFace {
             compact: true
-            kicker: qsTr("BACKEND")
-            reading: page.storageTools.udisksctl ? qsTr("UDisks2") : qsTr("Missing")
+            kicker: qsTr("DISK TOOLS")
+            reading: page.storageTools.udisksctl ? qsTr("Ready") : qsTr("Missing")
             caption: page.storageTools.udisksctl
-                     ? qsTr("udisksctl is packaged for mount and unlock")
-                     : qsTr("udisksctl is not on PATH")
+                     ? qsTr("Opening and unlocking drives is available")
+                     : qsTr("The disk tool is not installed")
             detail: page.storageTools.smartctl
-                    ? qsTr("smartctl is available for SMART health")
-                    : qsTr("SMART needs smartmontools")
+                    ? qsTr("Disk health checks are available")
+                    : qsTr("Disk health checks need the smartmontools package")
             selected: !!page.storageTools.udisksctl
         }
 
@@ -776,7 +776,7 @@ SetPage {
         SetRow {
             title: qsTr("Selected")
             sub: page.selectedDisk.system
-                 ? qsTr("System disk: format, unlock and mount operations are refused")
+                 ? qsTr("System disk · it cannot be formatted, unlocked or opened here")
                  : page.selectedDiskLabel
         }
 
@@ -822,8 +822,8 @@ SetPage {
         SetRow {
             title: qsTr("Format as")
             sub: page.selectedDisk.canFormat
-                 ? qsTr("Type the confirmation phrase before the destructive button arms")
-                 : qsTr("Only unmounted non-system writable disks can be formatted")
+                 ? qsTr("Type the phrase below to enable the button · formatting erases everything")
+                 : qsTr("Only closed, non-system disks can be formatted")
 
             SetChoice {
                 tone: page.tone
@@ -844,7 +844,7 @@ SetPage {
             Layout.rightMargin: Theme.s4
             text: page.formatPhrase !== ""
                   ? qsTr("To format, type exactly: %1").arg(page.formatPhrase)
-                  : qsTr("Select a volume to see the format confirmation phrase.")
+                  : qsTr("Select a volume to see what to type to confirm.")
             color: Theme.textDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
@@ -896,11 +896,11 @@ SetPage {
     SetCard {
         heading: qsTr("Trash")
         tone: page.tone
-        note: qsTr("Put Back lives in Files on the Trash view. Empty here does the same thing as the rest of the build.")
+        note: qsTr("Put Back is in Files, in the Trash view. Emptying here does the same as there.")
 
         SetRow {
             title: qsTr("Weekly empty")
-            sub: qsTr("Once a week, empty the Trash. Off until you turn it on.")
+            sub: qsTr("Empties the Trash once a week · off until you turn it on")
 
             SetSwitch {
                 tone: page.tone
@@ -923,7 +923,7 @@ SetPage {
             SetButton {
                 text: qsTr("Empty now")
                 danger: true
-                confirmText: qsTr("Empty Trash — cannot Put Back after this")
+                confirmText: qsTr("Empty Trash · cannot be undone")
                 tone: page.tone
                 busy: trashEmpty.running
                 onClicked: trashEmpty.running = true

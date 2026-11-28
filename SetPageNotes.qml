@@ -36,8 +36,8 @@ SetPage {
         command: ["python3", Quickshell.shellPath("notes-io.py"), "list"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { var r = JSON.parse(String(this.text)); page.noteRows = Array.isArray(r) ? r : []; page.clearFail(qsTr("Could not read your notes (the notes helper gave no readable list).")); }
-                catch (e) { page.noteRows = []; page.fail(qsTr("Could not read your notes (the notes helper gave no readable list).")); }
+                try { var r = JSON.parse(String(this.text)); page.noteRows = Array.isArray(r) ? r : []; page.clearFail(qsTr("Could not read your notes.")); }
+                catch (e) { page.noteRows = []; page.fail(qsTr("Could not read your notes.")); }
             }
         }
         onExited: function (code) { page.track(code, qsTr("Could not read your notes.")); }
@@ -62,7 +62,7 @@ SetPage {
         tone: page.tone
         SetRow {
             title: qsTr("Write in")
-            sub: qsTr("First line is still the title")
+            sub: qsTr("The first line is still the title")
             SetChoice {
                 key: "app_notes_format"
                 defaultValue: "Markdown"
@@ -71,7 +71,7 @@ SetPage {
         }
         SetRow {
             title: qsTr("Type size")
-            sub: qsTr("Notes window only")
+            sub: qsTr("Size of the writing in the Notes app")
             SetSlider {
                 key: "app_notes_font_size"
                 defaultValue: 13
@@ -80,11 +80,12 @@ SetPage {
         }
         SetRow {
             title: qsTr("Notebook sidebar")
+            sub: qsTr("Shows your list of notes beside the page")
             SetSwitch { key: "app_notes_sidebar"; defaultValue: true }
         }
         SetRow {
-            title: qsTr("Autosave after (seconds)")
-            sub: qsTr("0 writes on close")
+            title: qsTr("Autosave after")
+            sub: qsTr("How long to wait before saving, in seconds · 0 saves only on close")
             SetSlider {
                 key: "app_notes_autosave_secs"
                 defaultValue: 10

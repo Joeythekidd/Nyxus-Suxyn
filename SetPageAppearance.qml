@@ -177,13 +177,13 @@ SetPage {
         heading: qsTr("Look")
         tone: page.tone
         brief: qsTr("Two complete themes, the mark, and the corners of the shell's panels.")
-        note: qsTr("Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer — not a photo of the two flattened together.")
+        note: qsTr("Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer · not a photo of the two flattened together.")
               + " " + qsTr("NYXUS is the default. This switch moves five things only: the mark on the bar, the lock fallback, the login screen, system sounds, and the password mask. Desktop paint and widgets are the Desktop theme below.")
-              + " " + qsTr("Cut corners instead of round ones, the way the login card is. It applies to the shell\u2019s own PANELS \u2014 the surfaces things sit on. App windows keep their rounded corners: the compositor cannot draw a cut one (measured 2026-09-06). Switches, sliders, pills and rows stay round on purpose too \u2014 a cut corner means \u201cthis is a surface\u201d, a round one means \u201cthis is a control\u201d. Rounded is the shipped look and nothing changes until you pick Cut.")
+              + " " + qsTr("Cut corners instead of round ones, the way the login card is. It applies to the desktop\u2019s own panels, the surfaces things sit on. App windows keep their rounded corners because the compositor cannot draw cut ones. Switches, sliders and rows stay round on purpose: a cut corner means a surface, a round one means a control. Rounded is the standard look and nothing changes until you pick Cut.")
 
         SetRow {
             title: qsTr("Theme")
-            sub: page.lookSet === "magma" ? qsTr("Live magma + Starlight") : qsTr("Glacier + plum")
+            sub: page.lookSet === "magma" ? qsTr("Hot magma colours and the Starlight sky") : qsTr("Cool glacier and plum")
 
             // Writes key: "look_set" (plus the four keys each look carries)
             // and refreshes Ghostty — exactly what the two stones did.
@@ -244,8 +244,8 @@ SetPage {
 
         SetRow {
             title: qsTr("Mark")
-            sub: page.markTheme === "alien" ? qsTr("The etched mark, and the Ocular")
-                                            : qsTr("The medallion, and the Earth")
+            sub: page.markTheme === "alien" ? qsTr("The etched mark and the Ocular")
+                                            : qsTr("The medallion and the Earth")
 
             // 13q19 greps `key: "mark_theme"` — this choice writes that key,
             // through applyTheme() so the sound theme follows.
@@ -267,7 +267,7 @@ SetPage {
         SetRow {
             title: qsTr("Panel corners")
             sub: page.panelChamfer > 0 ? qsTr("Machined, like the login card")
-                                       : qsTr("The shipped look")
+                                       : qsTr("Soft rounded corners")
 
             // 13q19 greps `key: "panel_chamfer"` — this choice writes it.
             SetChoice {
@@ -298,13 +298,13 @@ SetPage {
     SetCard {
         heading: qsTr("Living paint")
         tone: page.tone
-        note: qsTr("On the bar: swirls on/off, always vs hover, follow music, the visualizer, and lyrics. The filaments stay BQ. PAINT is pale glacier. BLACK SHADOW is the optional black-filament look. Rose, magma and violet are not a pick — magma is still destroy/record, violet is still unread/DND.")
+        note: qsTr("Swirls on the bar: on or off, always or on hover, following music, the visualiser and lyrics. PAINT is pale glacier. BLACK SHADOW is the optional black-filament look. Rose, magma and violet colours keep their own meanings, so they are not a choice here.")
 
         SetRow {
             title: qsTr("Living paint")
             sub: page.paintOn
                  ? qsTr("Swirls on the bar")
-                 : qsTr("Off — no swirls on the bar")
+                 : qsTr("Off · no swirls on the bar")
             SetSwitch {
                 tone: page.tone
                 checked: page.paintOn
@@ -315,8 +315,8 @@ SetPage {
         SetRow {
             title: qsTr("Motion")
             sub: page.motion === "interactive"
-                 ? qsTr("Only when the pointer is over the Line")
-                 : qsTr("Motion even at rest")
+                 ? qsTr("Only when the pointer is over the bar")
+                 : qsTr("Always moving, even at rest")
 
             // 13q19 greps `key: "swirl_motion"` — this choice writes that key.
             SetChoice {
@@ -346,9 +346,9 @@ SetPage {
         // a stop instead of leaving all three dark.
         SetRow {
             title: qsTr("Paint strength")
-            sub: page.paintStrength < 0.80 ? qsTr("Least paint per stroke")
-                 : page.paintStrength < 1.20 ? qsTr("The strength the Line is tuned at")
-                 : qsTr("Most paint — the dye reads heavier")
+            sub: page.paintStrength < 0.80 ? qsTr("Least paint")
+                 : page.paintStrength < 1.20 ? qsTr("The standard amount of paint")
+                 : qsTr("Most paint · heavier colour")
 
             // 13q19 greps `key:` on the writers it polices; key: "swirl_intensity"
             // is not one it forbids (that list is swirl_layer and the
@@ -361,7 +361,7 @@ SetPage {
                        : page.paintStrength < 1.20 ? "shipped" : "bold"
                 options: [
                     { value: "soft",    label: qsTr("SOFT") },
-                    { value: "shipped", label: qsTr("SHIPPED") },
+                    { value: "shipped", label: qsTr("STANDARD") },
                     { value: "bold",    label: qsTr("BOLD") }
                 ]
                 onChosen: function (v) {
@@ -382,10 +382,10 @@ SetPage {
         SetRow {
             title: qsTr("Filaments")
             sub: page.swirlMode === "shadow" || page.swirlMode === "shadow-rendered"
-                 ? qsTr("Filaments go black and block a faint glow")
+                 ? qsTr("Black filaments with a faint glow")
                  : page.swirlMode === "shadow-dim" ? qsTr("Same look, a little darker")
-                 : page.swirlMode === "shadow-darkest" ? qsTr("The lowest of the four rungs")
-                 : qsTr("Shipped — pale glacier filaments")
+                 : page.swirlMode === "shadow-darkest" ? qsTr("The darkest setting")
+                 : qsTr("Pale glacier filaments")
 
             // Writer for Prefs.swirlMode, key: "swirl_mode". 13q19 greps motion,
             // forbids swirl_layer / value magma, and forbids a pointer-trail picker.
@@ -428,10 +428,10 @@ SetPage {
             SetRow {
                 title: qsTr("Sky")
                 sub: page.sky === "headliner"
-                     ? qsTr("Starlight — fibre stars, the one you use")
+                     ? qsTr("Starlight · a sky of fine stars")
                      : page.sky === "layered"
-                       ? qsTr("Layers — this still, cut so the chips sit in it")
-                       : qsTr("Picture — the still, chosen in Wallpaper Studio")
+                       ? qsTr("Layers · the picture, cut so widgets sit in it")
+                       : qsTr("Picture · chosen in Wallpaper Studio")
 
                 SetChoice {
                     key: "sky_mode"
@@ -454,8 +454,8 @@ SetPage {
                 visible: Prefs.lookSet === "magma"
                 title: qsTr("Lava planet")
                 sub: Prefs.nearPlate
-                     ? qsTr("The world sits over the stars. Turn it off for bare Starlight.")
-                     : qsTr("Off — Starlight alone, nothing in front of it.")
+                     ? qsTr("On · the planet sits in front of the stars")
+                     : qsTr("Off · just the Starlight sky")
 
                 SetSwitch {
                     key: "magma_planet"
@@ -488,18 +488,18 @@ SetPage {
         // taking the click, rather than for MAGMA to start obeying a
         // picker built for the ICE paint.
         note: Theme.lookMagma
-            ? qsTr("The MAGMA look brings its own ember dye, so these stay off while it is on. Switch back to ICE in Look to choose a swirl colour.")
-            : qsTr("Look only. Tapping a colour turns PAINT on so you can see the dye. For widgets + stones + the bar on one page, open Layer lab from Personalization. Put GLACIER back when you are done.")
+            ? qsTr("The MAGMA look brings its own ember colours, so these stay off while it is on. Switch back to ICE in Look to choose a swirl colour.")
+            : qsTr("Preview only. Tapping a colour turns PAINT on so you can see it. For widgets and the bar on one page, open Layer lab from Personalization. Put GLACIER back when you are done.")
 
         SetRow {
             title: qsTr("Swirl colour")
             sub: page.swirlPreview === "rose" ? qsTr("Teal into plum")
-                 : page.swirlPreview === "magma" ? qsTr("Ember / hot")
-                 : page.swirlPreview === "violet" ? qsTr("Orchid / plum")
-                 : page.swirlPreview === "wine" ? qsTr("New dusty rose")
-                 : qsTr("House — pale ice")
+                 : page.swirlPreview === "magma" ? qsTr("Ember and hot orange")
+                 : page.swirlPreview === "violet" ? qsTr("Orchid and plum")
+                 : page.swirlPreview === "wine" ? qsTr("Dusty rose")
+                 : qsTr("The standard pale ice")
             available: !Theme.lookMagma
-            unavailableReason: qsTr("The MAGMA look brings its own ember dye, so these stay off while it is on. Switch back to ICE in Look to choose a swirl colour.")
+            unavailableReason: qsTr("The MAGMA look has its own colours · switch back to ICE in Look to choose")
 
             // Five dyes → SetChoice's menu form (over its four-segment limit).
             // Values are prefixed so no option is the bare "magma" (13q19).
@@ -557,13 +557,13 @@ SetPage {
     SetCard {
         heading: qsTr("Paint in controls")
         tone: page.tone
-        note: qsTr("Toggles, switches and buttons can carry the same living paint the Line does. It is the same solver and the same colours, just a lot smaller. Big controls hold the picture well; a narrow switch track cannot fit a filament with dark either side of it, so if the small ones read as a smudge, this is the switch that turns them off.")
+        note: qsTr("Toggles, switches and buttons can carry the same living paint as the bar, just a lot smaller. Big controls hold the picture well; a narrow switch is too small for it, so if the small ones look like a smudge, this switch turns them off.")
 
         SetRow {
             title: qsTr("Paint in controls")
             sub: page.controlPaint
                  ? qsTr("Toggles and buttons carry the paint")
-                 : qsTr("Off — controls are chrome only, the Line is unchanged")
+                 : qsTr("Off · controls stay plain, the bar is unchanged")
             SetSwitch {
                 tone: page.tone
                 checked: page.controlPaint
@@ -576,9 +576,9 @@ SetPage {
         // stops are the three feels that are actually different at this size.
         SetRow {
             title: qsTr("Speed")
-            sub: page.controlSpeed < 0.42 ? qsTr("Slowest — barely moves at rest")
-                 : page.controlSpeed < 0.78 ? qsTr("Shipped — the Line's pace at this size")
-                 : qsTr("Fastest — the Line's own numbers, unscaled")
+            sub: page.controlSpeed < 0.42 ? qsTr("Slowest · barely moves at rest")
+                 : page.controlSpeed < 0.78 ? qsTr("Standard · a calm, steady pace")
+                 : qsTr("Fastest · same pace as the bar")
 
             // Writes key: "swirl_control_speed".
             SetChoice {
@@ -588,8 +588,8 @@ SetPage {
                 value: page.controlSpeed < 0.42 ? "drift"
                        : page.controlSpeed < 0.78 ? "calm" : "lively"
                 options: [
-                    { value: "drift",  label: qsTr("DRIFT") },
-                    { value: "calm",   label: qsTr("CALM") },
+                    { value: "drift",  label: qsTr("SLOW") },
+                    { value: "calm",   label: qsTr("STEADY") },
                     { value: "lively", label: qsTr("LIVELY") }
                 ]
                 onChosen: function (v) {
@@ -615,7 +615,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Follow music")
-            sub: qsTr("Beat from the playing sink — window rims and filaments")
+            sub: qsTr("Window edges and filaments move to the beat")
             SetSwitch {
                 tone: page.tone
                 checked: page.musicOn
@@ -634,9 +634,9 @@ SetPage {
         // SetRow's unavailable state honours it. Writes key: "bar_spectrum".
         SetRow {
             title: qsTr("Music visualiser")
-            sub: qsTr("The bar turns over into a full-width spectrum while audio is playing")
+            sub: qsTr("The bar becomes a full-width spectrum while audio plays")
             available: page.musicOn
-            unavailableReason: qsTr("Turn FOLLOW MUSIC on first — the visualizer is unavailable while that is off")
+            unavailableReason: qsTr("Turn on Follow music first")
             SetSwitch {
                 tone: page.tone
                 checked: page.musicOn && page.spectrumOn
@@ -649,7 +649,7 @@ SetPage {
     SetCard {
         heading: qsTr("Lyrics & player card")
         tone: page.tone
-        note: qsTr("When anything is playing (YouTube Music, Nyxus Media, a browser) a player card sits above the bar. The chevron docks it into the right of the bar, the same slot a notice uses. Click that line to raise the card. The clock stays the clock. Opening Media is a separate app.")
+        note: qsTr("When anything is playing (YouTube Music, Nyxus Media, a browser) a player card sits above the bar. The chevron docks it into the right of the bar, the same place a notice uses. Click that line to raise the card. The clock stays the clock. Opening Media is a separate app. Synced lyrics send only the artist, title and length of the playing track to lrclib.net, and each track is asked about once.")
 
         // TRK-3812 · SYNCED LYRICS — the one control in this build that lets
         // anything leave the machine, so the sub IS the consent and it
@@ -665,11 +665,11 @@ SetPage {
         SetRow {
             title: qsTr("Synced lyrics")
             sub: page.lyricsOn
-                 ? qsTr("On. The artist, title and length of what you are playing are sent to lrclib.net to look up timed lyrics. Nothing else is sent — no album, no account, no history — and each track is asked about once. Many tracks have no lyrics there; the bar simply stays as it is.")
-                 : qsTr("Off — nothing leaves this machine. Turning it on sends the artist, title and length of what you are playing to lrclib.net to look up timed lyrics, and nothing else.")
+                 ? qsTr("On · the song and artist are sent to lrclib.net")
+                 : qsTr("Off · nothing leaves this computer")
             available: page.lyricsHelper === 1
             unavailableReason: page.lyricsHelper === 0
-                               ? qsTr("The lyrics helper is not installed on this image")
+                               ? qsTr("Lyrics need a helper that is not installed")
                                : qsTr("…")
             SetSwitch {
                 tone: page.tone
@@ -680,7 +680,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Card on the bar")
-            sub: qsTr("Player card above the Line while something is playing")
+            sub: qsTr("A player card above the bar while something plays")
             SetSwitch {
                 tone: page.tone
                 checked: page.mediaPop
@@ -698,13 +698,13 @@ SetPage {
     SetCard {
         heading: qsTr("Elsewhere")
         tone: page.tone
-        note: qsTr("The desktop sky is picked on Background, beside the stills it shows. How Start opens is picked on Taskbar, where the Line is set.")
+        note: qsTr("The desktop sky is picked on Background, beside the pictures it shows. How Start opens is picked on Taskbar, where the bar is set.")
 
 
         SetRow {
             title: qsTr("Start menu")
-            sub: page.startStyle === "classic" ? qsTr("Classic — keeps the Atrium")
-                                               : qsTr("Daily — the shipped layout")
+            sub: page.startStyle === "classic" ? qsTr("Classic layout")
+                                               : qsTr("Daily layout")
             navigates: true
             onActivated: Bus.openSettings("dock")
         }
@@ -722,13 +722,13 @@ SetPage {
     SetCard {
         heading: qsTr("Help text")
         tone: page.tone
-        note: qsTr("Every settings card can explain itself. Off, a card shows one line and keeps the rest behind the ? beside its heading; on, every card on every page shows its full note at once.")
+        note: qsTr("Every settings card can explain itself. Off, a card shows one line and keeps the rest behind the ? beside its heading; on, every card shows its full note at once.")
 
         SetRow {
             title: qsTr("Full help text")
             sub: Prefs.settingsHelp
-                 ? qsTr("On — every card shows its whole note.")
-                 : qsTr("One line per card. Tap ? beside a heading for the rest.")
+                 ? qsTr("On · every card shows its whole note")
+                 : qsTr("One line per card · tap ? for the rest")
 
             SetSwitch {
                 key: "settings_help"

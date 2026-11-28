@@ -329,18 +329,16 @@ SetPage {
     SetCard {
         heading: qsTr("Motion")
         tone: page.tone
-        note: qsTr("Reduce motion stills ambient shell motion: Start and the ")
-              + "flyout snap in place, toasts fade instead of rising, the "
-              + "nameplate and glass drift hold still, the screensaver sky "
-              + "stops twinkling, and the pointer trail is off. Pressed "
-              + "controls keep their tactile state cue. Apps that read "
-              + "enable-animations follow."
+        note: qsTr("Reduce motion keeps Start and the flyout still, fades toasts instead of "
+                   + "sliding them, stops the screensaver twinkling and turns off the pointer "
+                   + "trail. Pressed controls still show a clear change. Apps that follow the "
+                   + "system animation setting follow too.")
 
         SetRow {
             glyph: ""
             title: qsTr("Reduce motion")
-            sub: page.reduced ? qsTr("On — the shell holds still")
-                              : "Off — springs, swirls, and origin grows are live"
+            sub: page.reduced ? qsTr("On · the desktop holds still")
+                              : qsTr("Off · animations play as usual")
             SetSwitch { key: "reduced_motion"; defaultValue: false; tone: page.tone }
         }
     }
@@ -349,14 +347,13 @@ SetPage {
     SetCard {
         heading: qsTr("Text")
         tone: page.tone
-        note: qsTr("Reaches GTK and libadwaita apps through text-scaling-factor ")
-              + "and the glass shell through Theme's type ramp. Fonts ▸ Scale "
-              + "moves this same key."
+        note: qsTr("Applies to GTK apps and to the desktop itself. "
+                   + "The Scale setting on the Fonts page changes the same value.")
 
         SetRow {
             glyph: ""
             title: qsTr("Text size")
-            sub: qsTr("Default 1.00 · Large 1.15 · Larger 1.30")
+            sub: qsTr("Make text bigger in apps and Settings")
             SetChoice {
                 key: "font_scale"
                 defaultValue: 1.0
@@ -374,16 +371,14 @@ SetPage {
     SetCard {
         heading: qsTr("Contrast")
         tone: page.tone
-        note: qsTr("Writes high_contrast and the a11y high-contrast setting that ")
-              + "libadwaita apps honour. The shell reads the same key through "
-              + "Theme's derived contrast layer; ICE and MAGMA keep their accent "
-              + "rulings while surfaces and text gain contrast."
+        note: qsTr("Apps that support high contrast switch over, and the desktop "
+                   + "gains contrast too. Both looks keep their accent colours.")
 
         SetRow {
             glyph: ""
             title: qsTr("High contrast")
-            sub: page.contrast ? qsTr("On — apps that honour it switch")
-                               : "Off"
+            sub: page.contrast ? qsTr("On · apps that support it switch over")
+                               : qsTr("Off")
             SetSwitch { key: "high_contrast"; defaultValue: false; tone: page.tone }
         }
     }
@@ -392,19 +387,18 @@ SetPage {
     SetCard {
         heading: qsTr("Colour vision")
         tone: page.tone
-        note: qsTr("A compositor shader corrects the whole screen for ")
-              + "protanopia, deuteranopia or tritanopia. Severity blends the "
-              + "published matrix from clean output to full correction, so "
-              + "partial colour blindness is not over-corrected."
+        note: qsTr("A screen filter corrects colours for protanopia, deuteranopia or "
+                   + "tritanopia. Strength blends from no correction to full correction, "
+                   + "so partial colour blindness is not over-corrected.")
 
         SetRow {
             glyph: ""
             title: qsTr("Filter")
             sub: page.colourVision === "off"
-                 ? qsTr("Off — the screen is not colour-corrected")
-                 : qsTr("Applied by Hyprland's screen shader")
+                 ? qsTr("Off · the screen colours are not changed")
+                 : qsTr("Colours are corrected across the whole screen")
             available: page.shaderHere
-            unavailableReason: page.probed ? qsTr("nyxus-shader is unavailable")
+            unavailableReason: page.probed ? qsTr("Colour filters need the nyxus-shader tool, which is missing")
                                            : qsTr("Looking…")
             SetChoice {
                 key: "colour_vision_filter"
@@ -422,11 +416,11 @@ SetPage {
 
         SetRow {
             glyph: ""
-            title: qsTr("Severity")
-            sub: qsTr("Most colour blindness is partial; stop before the screen looks wrong.")
+            title: qsTr("Strength")
+            sub: qsTr("Raise it until colours look right, no further")
             visible: page.colourVision !== "off"
             available: page.shaderHere
-            unavailableReason: page.probed ? qsTr("nyxus-shader is unavailable")
+            unavailableReason: page.probed ? qsTr("Colour filters need the nyxus-shader tool, which is missing")
                                            : qsTr("Looking…")
             SetSlider {
                 key: "colour_vision_severity"
@@ -446,18 +440,17 @@ SetPage {
     SetCard {
         heading: qsTr("Assistive tools")
         tone: page.tone
-        note: qsTr("These are the tools this machine actually has. Orca reads the ")
-              + "screen aloud; squeekboard rises when a text field takes focus. "
-              + "Both ship on the ISO; a dev checkout may lack them."
+        note: qsTr("These are the tools this machine actually has. Orca reads the "
+                   + "screen aloud; squeekboard appears when a text field is selected.")
 
         SetRow {
             glyph: ""
             title: qsTr("Screen reader")
             sub: page.orcaBin !== ""
-                 ? (page.orcaRunning ? "Orca is running" : "Orca is installed and stopped")
+                 ? (page.orcaRunning ? qsTr("Orca is reading the screen aloud") : qsTr("Orca is installed but switched off"))
                  : ""
             available: page.orcaBin !== ""
-            unavailableReason: page.probed ? qsTr("Unavailable")
+            unavailableReason: page.probed ? qsTr("The Orca screen reader is not installed")
                                            : qsTr("Looking…")
             SetSwitch {
                 checked: page.orcaRunning
@@ -471,11 +464,11 @@ SetPage {
             glyph: ""
             title: qsTr("On-screen keyboard")
             sub: page.oskBin !== ""
-                 ? (page.oskRunning ? "squeekboard is running — it shows when you tap into a text field"
-                                    : "squeekboard is installed and stopped")
+                 ? (page.oskRunning ? qsTr("On · appears when you tap a text field")
+                                    : qsTr("Installed but switched off"))
                  : ""
             available: page.oskBin !== ""
-            unavailableReason: page.probed ? qsTr("Unavailable")
+            unavailableReason: page.probed ? qsTr("The squeekboard on-screen keyboard is not installed")
                                            : qsTr("Looking…")
             SetSwitch {
                 checked: page.oskRunning
@@ -509,17 +502,15 @@ SetPage {
     SetCard {
         heading: qsTr("Magnifier")
         tone: page.tone
-        note: qsTr("The compositor's own zoom, following the pointer. Also ")
-              + "Super+Alt+scroll, Super+Alt+= and Super+Alt+-; Super+Alt+middle-click "
-              + "resets. No separate magnifier app is in the repositories this "
-              + "image is built from."
+        note: qsTr("Zoom follows the pointer. You can also use Super+Alt+scroll, "
+                   + "Super+Alt+= and Super+Alt+-; Super+Alt+middle-click resets it.")
 
         SetRow {
             glyph: ""
             title: qsTr("Zoom")
             valueText: page.zoom.toFixed(2) + "×"
             available: page.lensHere
-            unavailableReason: page.probed ? qsTr("Unavailable")
+            unavailableReason: page.probed ? qsTr("The screen magnifier is not available on this desktop")
                                            : qsTr("Looking…")
         }
 
@@ -579,12 +570,12 @@ SetPage {
         SetRow {
             title: qsTr("Sticky keys, slow keys and bounce keys")
             available: false
-            unavailableReason: qsTr("Not available yet: Hyprland has no sticky, slow or bounce keys, so this needs a compositor update.")
+            unavailableReason: qsTr("Not available yet · Hyprland has no sticky, slow or bounce keys")
         }
         SetRow {
             title: qsTr("Mono audio")
             available: false
-            unavailableReason: qsTr("Not available yet: it needs a PipeWire mixdown that has to be tested by ear next to the Deep Bass effects.")
+            unavailableReason: qsTr("Not available yet · it needs a sound mixdown that is still being tested")
         }
     }
 
@@ -594,9 +585,9 @@ SetPage {
         tone: page.tone
         note: qsTr("Every control in Settings is reachable without a pointer.")
 
-        SetRow { title: qsTr("Tab / Shift+Tab — move between controls; Space or Enter flips a switch or presses a button; arrow keys nudge a slider") }
-        SetRow { title: qsTr("Super+Space — Start · Super+Tab — Task view · Super+Return — terminal") }
-        SetRow { title: qsTr("Super+Ctrl+Alt+L — lock · Super+Shift+E — power menu · Super+1…9 — workspaces") }
+        SetRow { title: qsTr("Tab and Shift+Tab move between controls · Space or Enter presses · arrow keys adjust a slider") }
+        SetRow { title: qsTr("Super+Space opens Start · Super+Tab shows Task view · Super+Return opens a terminal") }
+        SetRow { title: qsTr("Super+Ctrl+Alt+L locks · Super+Shift+E opens the power menu · Super+1 to 9 switch workspaces") }
     }
 
     SetResetRow {

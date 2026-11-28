@@ -24,7 +24,7 @@ SetPage {
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
     title: qsTr("Date & time")
-    blurb: qsTr("Time zone, automatic time, and how the clock on the Line writes the time.")
+    blurb: qsTr("Time zone, automatic time, and how the bar clock shows the time.")
 
     readonly property bool h24: SettingsStore.boolValue("clock_24h", false)
     readonly property bool secs: SettingsStore.boolValue("clock_seconds", false)
@@ -113,7 +113,7 @@ SetPage {
         onExited: function (code) {
             page.tzNote = code === 0
                 ? qsTr("Time zone set to %1.").arg(tzWrite.want)
-                : page.exitNote(code, tzWrite.err, qsTr("Could not change the time zone (exit %1).").arg(code));
+                : page.exitNote(code, tzWrite.err, qsTr("Could not change the time zone (error %1).").arg(code));
             tzProbe.running = true;     // show what the system says, not what we asked
         }
     }
@@ -153,7 +153,7 @@ SetPage {
         onExited: function (code) {
             page.autoTzNote = code === 0
                               ? (page.autoTz ? qsTr("Automatic time zone off") : qsTr("Automatic time zone on"))
-                              : qsTr("Needs administrator — nothing changed");
+                              : qsTr("Needs an administrator · nothing changed");
             autoTzProbe.running = true;
             if (code === 0 && !page.autoTz)
                 autoTzApply.running = true;
@@ -181,7 +181,7 @@ SetPage {
         }
         onExited: function (code) {
             if (code !== 0 && page.autoTzNote === "")
-                page.autoTzNote = qsTr("Could not determine location — clock unchanged");
+                page.autoTzNote = qsTr("Could not find your location · clock unchanged");
         }
     }
 
@@ -200,7 +200,7 @@ SetPage {
         // timedatectl missing or timedated not answering: stop saying
         // "Reading" and say what is wrong.
         onExited: function (code) {
-            page.track(code, qsTr("Could not read whether the clock sets itself from the internet (timedatectl did not answer)."));
+            page.track(code, qsTr("Could not read whether the clock sets itself from the internet."));
             if (code !== 0)
                 page.ntpFailed = true;
         }
@@ -217,7 +217,7 @@ SetPage {
             page.ntpNote = code === 0
                            ? (ntpWrite.want ? qsTr("Time is now set automatically from the network.")
                                             : qsTr("Automatic time is off."))
-                           : page.exitNote(code, ntpWrite.err, qsTr("Could not change network time (polkit refused)"));
+                           : page.exitNote(code, ntpWrite.err, qsTr("Could not change network time · permission was refused"));
             ntpProbe.running = true;
         }
     }
@@ -235,7 +235,7 @@ SetPage {
         label: qsTr("Clock")
         status: page.ntpFailed ? qsTr("Not readable") : (!page.ntpProbed ? qsTr("Reading") : (page.ntpOn ? qsTr("Synced") : qsTr("Manual")))
         level: !page.ntpProbed ? -1 : (page.ntpOn ? 0 : 1)
-        live: page.sysTz !== "" ? page.sysTz : qsTr("timedatectl")
+        live: page.sysTz !== "" ? page.sysTz : qsTr("system clock")
         readouts: [
             { label: qsTr("Time"), value: Qt.formatTime(new Date(page.nowMs), page.h24 ? (page.secs ? "HH:mm:ss" : "HH:mm") : (page.secs ? "h:mm:ss AP" : "h:mm AP")) },
             { label: qsTr("Zone"), value: page.sysTz !== "" ? page.sysTz.split("/").pop().replace(/_/g, " ") : "—" },
@@ -257,8 +257,8 @@ SetPage {
                  : qsTr("Type part of a city or region to narrow the list")
             available: page.zones.length > 0 && !page.autoTz
             unavailableReason: page.autoTz
-                ? qsTr("Automatic time zone is on, and it would undo a manual pick. Turn it off below to choose one by hand.")
-                : qsTr("timedatectl did not list any time zones on this machine.")
+                ? qsTr("Automatic time zone is on · turn it off below to choose by hand")
+                : qsTr("No time zones could be listed on this computer")
 
             Row {
                 spacing: Theme.s3
@@ -303,7 +303,7 @@ SetPage {
             sub: page.ntpNote !== "" ? page.ntpNote
                  : qsTr("Keep this computer's clock in step with internet time servers")
             available: page.ntpProbed
-            unavailableReason: qsTr("timedatectl did not answer")
+            unavailableReason: qsTr("The system clock could not be read")
             SetSwitch {
                 tone: page.tone
                 checked: page.ntpOn
@@ -322,7 +322,7 @@ SetPage {
     SetCard {
         heading: qsTr("Clock")
         tone: page.tone
-        note: qsTr("The bar clock reads these keys live. No format switch lives on the clock itself.")
+        note: qsTr("These settings change the bar clock straight away. The clock itself has no format switch.")
 
         // Redesign build phase: these were two half-width cells side by side, each a tappable
         // readout. The approved page is one column of rows; an on / off setting is a switch.
@@ -350,7 +350,7 @@ SetPage {
             reading: page.tz === "" ? "SYS" : ""
             caption: page.tz === ""
                      ? (page.sysTz !== "" ? qsTr("Following the system (%1)").arg(page.sysTz) : qsTr("Following the system"))
-                     : qsTr("Bar clock only: %1 — the system zone is %2").arg(page.tz).arg(page.sysTz || "—")
+                     : qsTr("Bar clock only: %1 · the system zone is %2").arg(page.tz).arg(page.sysTz || "—")
         }
 
         RowLayout {
@@ -372,14 +372,14 @@ SetPage {
         tone: page.tone
         note: page.autoTzHere
               ? qsTr("Opt-in. Reads location through the system location service and picks the nearest zone. Coarse near borders. While it is on, the time zone picker above is locked so the two never disagree.")
-              : qsTr("nyxus-autotz is not on PATH. The clock stays whatever you set by hand.")
+              : qsTr("The automatic time zone tool is not installed. The clock stays as you set it.")
 
         SetIceFace {
             visible: page.autoTzHere
             kicker: qsTr("AUTO ZONE")
-            reading: page.autoTz ? qsTr("ON") : qsTr("OFF")
+            reading: page.autoTz ? qsTr("On") : qsTr("Off")
             caption: page.autoTz
-                     ? qsTr("Location may set the machine clock")
+                     ? qsTr("Your location may set the time zone")
                      : qsTr("Nothing is reading your location")
             selected: page.autoTz
             interactive: true

@@ -35,7 +35,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Updates")
-    blurb: qsTr("What's waiting, installing it, and reloading the desktop.")
+    blurb: qsTr("What is waiting, installing it, and reloading the desktop.")
 
     property var pending: []
     // feat/updates: nyxus-* packages from the signed [nyxus] channel are
@@ -142,8 +142,8 @@ SetPage {
     property bool shellSystemHere: false
     property bool shellProbed: false
     readonly property string shellModeWhy: !page.shellProbed ? qsTr("Checking whether this can be switched…")
-        : (!page.shellHelperHere ? qsTr("Not available on this machine: the switch helper (nyxus-shell-mode) is not installed.")
-           : (!page.shellSystemHere ? qsTr("Not available on this machine: the packaged desktop (nyxus-shell) is not installed, so there is nothing to switch to.")
+        : (!page.shellHelperHere ? qsTr("Not available · the switching tool is not installed")
+           : (!page.shellSystemHere ? qsTr("Not available · the updated desktop is not installed, so there is nothing to switch to")
               : ""))
     Process {
         id: shellModeProbe
@@ -200,9 +200,8 @@ SetPage {
                     if (l === "")
                         continue;
                     if (l === "__NOCHECK__") {
-                        page.checkNote = "Update information is unavailable right now. "
-                                       + "Nothing has been checked, and your package "
-                                       + "database has not been touched.";
+                        page.checkNote = qsTr("Update information is not available right now. "
+                                       + "Nothing has been checked or changed.");
                         page.pending = [];
                         page.checked = true;
                         return;
@@ -256,8 +255,8 @@ SetPage {
             return;
         log.clear();
         page.say(page.snapBefore
-                 ? "Taking a snapshot first, then updating."
-                 : "Updating without a snapshot.");
+                 ? qsTr("Taking a snapshot first, then updating.")
+                 : qsTr("Updating without a snapshot."));
         // ONE updater (TRK-1282): snapshot → pkexec pacman -Syu → self-check
         // all live in nyxus-update; this page streams its output. The inline
         // sequence below is the fallback for a checkout without the CLI.
@@ -336,12 +335,12 @@ SetPage {
         note: page.checkNote !== ""
               ? page.checkNote
               : (page.checked && page.pending.length > 0
-                 ? "A snapshot is taken automatically before anything is installed"
-                 : "Checked against the mirrors without touching your package database")
+                 ? qsTr("A snapshot is taken automatically before anything is installed")
+                 : qsTr("Checked without changing anything on your computer"))
 
         SetRow {
             title: qsTr("System packages")
-            sub: !page.checked ? qsTr("Looking at the mirrors")
+            sub: !page.checked ? qsTr("Checking for updates")
                  : (page.archPending.length === 0 ? qsTr("Everything is up to date")
                     : (page.archPending.length === 1
                        ? qsTr("1 package can be updated")
@@ -370,7 +369,7 @@ SetPage {
                 glyph: ""
                 tone: page.tone
                 danger: true
-                confirmText: qsTr("Install now — snapshot, then packages")
+                confirmText: qsTr("Install now · snapshot first, then update")
                 enabled: (page.pending.length > 0 || page.nyx.adopt.length > 0) && !page.updating
                 busy: page.updating
                 onClicked: page.runUpdate()
@@ -403,13 +402,13 @@ SetPage {
         heading: qsTr("Nyxus updates")
         tone: page.tone
         note: !page.nyx.channel
-              ? qsTr("This system has no Nyxus update channel yet. The desktop, apps and tools are updated by the next Nyxus release.")
-              : qsTr("The desktop, apps and tools, signed by Nyxus. Installed with the button above, in the same snapshot-protected update.")
+              ? qsTr("This system has no Nyxus update source yet. The desktop, apps and tools update with the next Nyxus release.")
+              : qsTr("The desktop, apps and tools, signed by Nyxus. Installed with the button above, in the same protected update.")
 
         SetRow {
             title: qsTr("Nyxus packages")
-            sub: !page.nyx.channel ? qsTr("Channel not configured")
-                 : (!page.nyxChecked ? qsTr("Checking the Nyxus channel")
+            sub: !page.nyx.channel ? qsTr("No update source set up")
+                 : (!page.nyxChecked ? qsTr("Checking for Nyxus updates")
                     : (page.nyx.nyxus.length === 0 && page.nyx.adopt.length === 0
                        ? qsTr("Nyxus is up to date")
                        : qsTr("%1 Nyxus update(s) waiting").arg(page.nyx.nyxus.length + page.nyx.adopt.length)))
@@ -456,13 +455,13 @@ SetPage {
             unavailableReason: page.shellModeWhy
             title: qsTr("Your desktop copy")
             sub: page.shellModeNote !== "" ? page.shellModeNote
-                 : qsTr("This account runs its own copy of the desktop (~/.config/quickshell), which Nyxus updates do not change. Switching keeps your copy, renamed.")
+                 : qsTr("This account runs its own copy of the desktop, which Nyxus updates do not change. Switching keeps your copy under a new name.")
 
             SetButton {
                 text: qsTr("Use the updated desktop")
                 glyph: ""
                 tone: page.tone
-                confirmText: qsTr("Switch at next login — your copy is kept")
+                confirmText: qsTr("Switch at next sign-in · your copy is kept")
                 enabled: page.shellModeWhy === "" && !shellModeProc.running && page.shellModeNote === ""
                 onClicked: shellModeProc.running = true
             }
@@ -594,7 +593,7 @@ SetPage {
 
     function undoExitText(code) {
         if (code === 124 || code === 137)
-            return qsTr("No answer in time — either the password prompt was not answered or the work ran past its limit. Nothing was changed.");
+            return qsTr("No answer in time · either the password prompt was not answered or the work ran past its limit. Nothing was changed.");
         if (code === 126 || code === 127)
             return qsTr("The password prompt was cancelled or refused, so nothing was changed.");
         return "";
@@ -611,7 +610,7 @@ SetPage {
                 page.undoProbed = true;
                 if (!v) {
                     page.undoAvailable = false;
-                    page.undoReason = qsTr("nyxus-undo is not installed, so updates cannot be undone from here.");
+                    page.undoReason = qsTr("The undo tool is not installed, so updates cannot be undone from here.");
                     return;
                 }
                 page.undoAvailable = v.ok === true && !v.refusal;
@@ -622,7 +621,7 @@ SetPage {
             if (code === 127 && !page.undoProbed) {
                 page.undoProbed = true;
                 page.undoAvailable = false;
-                page.undoReason = qsTr("nyxus-undo is not installed, so updates cannot be undone from here.");
+                page.undoReason = qsTr("The undo tool is not installed, so updates cannot be undone from here.");
             }
         }
     }
@@ -652,7 +651,7 @@ SetPage {
             } else {
                 page.undoHeadline = qsTr("Could not check what would be undone");
                 page.undoDetail = page.undoExitText(code) !== "" ? page.undoExitText(code)
-                                  : qsTr("nyxus-undo exited %1 without a readable answer.").arg(code);
+                                  : qsTr("The undo tool stopped (%1) without a readable answer.").arg(code);
             }
         }
     }
@@ -675,7 +674,7 @@ SetPage {
                 page.undoDone = false;
                 page.undoHeadline = qsTr("The undo did not report back");
                 page.undoDetail = page.undoExitText(code) !== "" ? page.undoExitText(code)
-                                  : qsTr("nyxus-undo exited %1 without a readable answer.").arg(code);
+                                  : qsTr("The undo tool stopped (%1) without a readable answer.").arg(code);
             }
             historyProc.running = true;
         }
@@ -706,13 +705,13 @@ SetPage {
     SetCard {
         heading: qsTr("Undo the last update")
         tone: page.tone
-        note: qsTr("Puts back exactly what the last package change altered, and nothing else — work you did since is kept. A restore point is taken first, so the undo can itself be undone. Polkit asks for your password.")
+        note: qsTr("Puts back exactly what the last package change altered, and nothing else. Work you did since is kept. A restore point is taken first, so the undo can itself be undone. It asks for your password.")
 
         SetRow {
             glyph: "\uf2ea"
             title: qsTr("Undo the last package change")
             sub: !page.undoProbed ? qsTr("Checking whether undo works on this system")
-                 : qsTr("Check first: you see what it was and what would change before anything happens")
+                 : qsTr("You see what would change before anything happens")
             available: page.undoAvailable || !page.undoProbed
             unavailableReason: page.undoReason
 
@@ -760,7 +759,7 @@ SetPage {
                 text: qsTr("Undo this change")
                 tone: page.tone
                 danger: true
-                confirmText: qsTr("Undo now — snapshot #%1 → #%2")
+                confirmText: qsTr("Undo now · snapshot #%1 to #%2")
                              .arg(page.undoPlan ? page.undoPlan.pre : 0)
                              .arg(page.undoPlan ? page.undoPlan.post : 0)
                 busy: undoApply.running
@@ -774,7 +773,7 @@ SetPage {
     SetCard {
         heading: qsTr("Update history")
         tone: page.tone
-        note: qsTr("Every install, update and removal pacman recorded in /var/log/pacman.log, newest first. Reading it changes nothing.")
+        note: qsTr("Every install, update and removal recorded, newest first. Reading it changes nothing.")
 
         SetRow {
             visible: page.historyRead && page.history.length === 0
@@ -851,11 +850,11 @@ SetPage {
     SetCard {
         heading: qsTr("After an update")
         tone: page.tone
-        note: qsTr("This page is the settings for updating. Whether the last update left this machine able to boot is a reading, not a setting.")
+        note: qsTr("This page holds the update settings. Whether the last update left this computer able to start is a report, not a setting.")
 
         SetRow {
-            title: qsTr("Self-check verdict")
-            sub: qsTr("Every update takes a snapshot pair and records a verdict afterwards — kernel, initramfs, bootloader, login, shell supervisor.")
+            title: qsTr("Self-check result")
+            sub: qsTr("Every update takes snapshots and checks afterwards that the computer can still start and sign in")
         }
     }
 
@@ -863,8 +862,7 @@ SetPage {
         heading: qsTr("Output")
         tone: page.tone
         visible: log.count > 0
-        note: qsTr("This is pacman's own output, live. Nothing is hidden and no ")
-              + "terminal is opened."
+        note: qsTr("This is the installer's own output as it happens. Nothing is hidden.")
 
         Rectangle {
             Layout.fillWidth: true
@@ -922,16 +920,16 @@ SetPage {
     SetCard {
         heading: qsTr("Firmware")
         tone: page.tone
-        note: qsTr("Firmware updates come from the vendor through fwupd. They install ")
-              + "on the next restart, and some of them cannot be undone."
+        note: qsTr("Firmware updates come from the maker of your hardware. They install ")
+              + qsTr("on the next restart, and some of them cannot be undone.")
 
         SetRow {
             title: qsTr("Firmware")
             sub: page.firmware.length === 0
                  ? qsTr("No firmware updates offered")
                  : (page.firmware.length === 1
-                    ? qsTr("1 firmware update offered — %1").arg(page.firmware.join(" · "))
-                    : qsTr("%1 firmware updates offered — %2").arg(page.firmware.length).arg(page.firmware.join(" · ")))
+                    ? qsTr("1 firmware update offered · %1").arg(page.firmware.join(" · "))
+                    : qsTr("%1 firmware updates offered · %2").arg(page.firmware.length).arg(page.firmware.join(" · ")))
             valueText: page.firmware.length === 0 ? "0" : String(page.firmware.length)
         }
 
@@ -953,10 +951,9 @@ SetPage {
     SetCard {
         heading: qsTr("Checking automatically")
         tone: page.tone
-        note: qsTr("Checking is safe and quiet. Installing is never automatic — an ")
-              + "update that reboots your machine while you are working is not "
-              + "a feature. Off writes ~/.config/nyxus/update-check.disabled, "
-              + "which the user timer already honours."
+        note: qsTr("Checking is safe and quiet. Installing is never automatic, because an ")
+              + qsTr("update that restarts your computer while you are working is not "
+                     + "a feature.")
 
         SetRow {
             title: qsTr("Background check")
@@ -971,20 +968,20 @@ SetPage {
 
         SetRow {
             title: qsTr("How often")
-            sub: qsTr("The user timer is every 6 hours. Hourly / daily / weekly stones are not wired to that timer.")
+            sub: qsTr("Checks every 6 hours · this cannot be changed yet")
             valueText: qsTr("6 hours")
         }
 
         SetRow {
             title: qsTr("Snapshot first")
-            sub: qsTr("So the whole update can be rolled back from Backup (Condition, not Accounts)")
+            sub: qsTr("So the whole update can be rolled back from Backup")
 
             SetSwitch { key: "updates_snapshot"; defaultValue: true; tone: page.tone }
         }
 
         SetRow {
             title: qsTr("Backup & rollback")
-            sub: qsTr("Snapshots on this disk — Condition opens the same page")
+            sub: qsTr("Snapshots on this disk")
             navigates: true
             onActivated: Bus.openSettings("backup")
         }
@@ -993,27 +990,26 @@ SetPage {
     SetCard {
         heading: qsTr("Reload the desktop")
         tone: page.tone
-        note: qsTr("None of these log you out or close your windows. If the desktop ")
-              + "ever looks wrong after an update, these are the two things to "
-              + "try before restarting."
+        note: qsTr("None of these sign you out or close your windows. If the desktop ")
+              + qsTr("looks wrong after an update, try these before restarting.")
 
         SetRow {
             title: qsTr("Reload shell")
-            sub: qsTr("Rebuilds the taskbar, the Start menu, the panels and this window from their current source. Your windows are untouched.")
+            sub: qsTr("Rebuilds the taskbar, Start, the panels and this window · your windows are untouched")
 
             SetButton {
                 text: qsTr("Reload shell")
                 glyph: ""
                 tone: page.tone
                 danger: true
-                confirmText: qsTr("Reload now — this window will blink")
+                confirmText: qsTr("Reload now · this window will blink")
                 onClicked: Quickshell.reload(false);
             }
         }
 
         SetRow {
             title: qsTr("Reload Hyprland")
-            sub: qsTr("Re-reads hyprland.conf — window rules, borders, gestures, keybinds. Windows and workspaces stay exactly as they are.")
+            sub: qsTr("Reads the Hyprland settings again · windows and workspaces stay as they are")
 
             SetButton {
                 text: qsTr("Reload Hyprland")
@@ -1026,7 +1022,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Re-apply input")
-            sub: qsTr("Pushes pointer speed, key repeat, layout and cursor to the compositor again — the same thing that happens at login")
+            sub: qsTr("Applies pointer speed, key repeat, layout and cursor again, as happens at sign-in")
 
             SetButton {
                 text: qsTr("Re-apply")

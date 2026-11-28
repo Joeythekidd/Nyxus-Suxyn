@@ -234,10 +234,10 @@ SetPage {
         heading: qsTr("Typeface")
         tone: page.tone
         note: page.probed && page.families.length === 0
-              ? "fontconfig returned no families. That normally means fc-list is "
-                + "missing, not that the machine has no fonts."
-              : "Applies to applications immediately. Qt applications pick it up "
-                + "the next time they start."
+              ? qsTr("No fonts were listed. That usually means the font list tool is "
+                     + "missing, not that the computer has no fonts.")
+              : qsTr("Applies to apps straight away. Some apps pick it up "
+                     + "the next time they start.")
 
         SetIceFace {
             kicker: qsTr("INTERFACE")
@@ -278,15 +278,14 @@ SetPage {
     SetCard {
         heading: qsTr("Size")
         tone: page.tone
-        note: qsTr("Text size and scale do the same job from two directions: size is ")
-              + "the base point size, scale multiplies the shell type ramp and "
-              + "the app text-scaling-factor. Move size first; Accessibility ▸ "
-              + "Text size moves the same font_scale key."
+        note: qsTr("Text size and scale do the same job from two directions: size is "
+                   + "the basic point size, and scale enlarges text on the desktop and in apps. "
+                   + "Change size first. Text size in Accessibility changes the same scale.")
 
         SetIceFace {
             kicker: qsTr("TEXT SIZE")
             reading: page.size + "pt"
-            caption: qsTr("The base point size applications are asked to use")
+            caption: qsTr("The basic size apps are asked to use")
             fillPct: Math.min(100, (page.size - 8) / (20 - 8) * 100)
         }
 
@@ -303,7 +302,7 @@ SetPage {
         SetIceFace {
             kicker: qsTr("SCALE")
             reading: Math.round(page.textScale * 100) + "%"
-            caption: qsTr("Scales text and the space around it together, for readability rather than for taste")
+            caption: qsTr("Enlarges text and the space around it, to make it easier to read")
             fillPct: Math.min(100, (page.textScale - 0.85) / (1.40 - 0.85) * 100)
         }
 
@@ -340,7 +339,7 @@ SetPage {
         SetIceFace {
             compact: true
             kicker: qsTr("RE-APPLY")
-            caption: qsTr("Writes the settings out again — useful after installing a new font")
+            caption: qsTr("Applies the settings again · useful after installing a new font")
         }
 
         RowLayout {
@@ -362,15 +361,14 @@ SetPage {
     SetCard {
         heading: qsTr("Rendering")
         tone: page.tone
-        note: qsTr("Written to ~/.config/fontconfig/fonts.conf, which applies to every ")
-              + "application on the machine."
+        note: qsTr("These settings apply to every app on this computer.")
 
         SetIceFace {
             property string key: "font_hinting"; property bool defaultValue: true
             compact: true
             kicker: qsTr("HINTING")
-            reading: page.hinting ? qsTr("ON") : qsTr("OFF")
-            caption: qsTr("Snaps letter shapes to the pixel grid. Sharper on low-resolution screens, slightly less faithful to the typeface.")
+            reading: page.hinting ? qsTr("On") : qsTr("Off")
+            caption: qsTr("Snaps letters to the pixel grid · sharper on low-resolution screens")
             selected: page.hinting
             interactive: true
             onActivated: SettingsStore.setValue("font_hinting", !page.hinting)
@@ -387,7 +385,7 @@ SetPage {
                 Layout.rightMargin: 0
                 compact: true
                 kicker: "RGB"
-                caption: qsTr("Almost always right")
+                caption: qsTr("Right for almost every screen")
                 selected: page.rgba === "rgb"
                 interactive: true
                 onActivated: SettingsStore.setValue("font_rgba", "rgb")
@@ -408,7 +406,7 @@ SetPage {
                 Layout.rightMargin: 0
                 compact: true
                 kicker: qsTr("OFF")
-                caption: qsTr("No subpixel")
+                caption: qsTr("No colour fringing")
                 selected: page.rgba === "none"
                 interactive: true
                 onActivated: SettingsStore.setValue("font_rgba", "none")
@@ -459,7 +457,7 @@ SetPage {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 if (!v) {
-                    page.fontNote = qsTr("The install produced no readable answer.");
+                    page.fontNote = qsTr("The install gave no readable answer.");
                 } else if (v.cancelled) {
                     page.fontNote = "";
                 } else {
@@ -510,14 +508,14 @@ SetPage {
     SetCard {
         heading: qsTr("Your fonts")
         tone: page.tone
-        note: qsTr("Fonts you add yourself go in ~/.local/share/fonts and are available to every app straight away. Fonts that came with the system are not listed here.")
+        note: qsTr("Fonts you add yourself are available to every app straight away. Fonts that came with the system are not listed here.")
 
         SetRow {
             glyph: "\uf031"
             title: qsTr("Install fonts")
-            sub: qsTr("Pick .ttf or .otf files — they are copied in, the original stays where it is")
+            sub: qsTr("Pick .ttf or .otf files · the originals are left where they are")
             available: page.canCache
-            unavailableReason: qsTr("fontconfig (fc-cache) is not installed, so new fonts would not be picked up.")
+            unavailableReason: qsTr("Needs the fontconfig package to pick up new fonts, which is missing")
 
             SetButton {
                 text: qsTr("Choose files…")
@@ -549,7 +547,7 @@ SetPage {
                 title: uf.modelData.family + (uf.modelData.style !== "" ? " " + uf.modelData.style : "")
                 sub: uf.modelData.file
                 available: page.canTrash
-                unavailableReason: qsTr("gio is not installed, so fonts cannot be moved to the Trash from here.")
+                unavailableReason: qsTr("Needs the gio tool to move fonts to the Trash, which is missing")
 
                 SetButton {
                     text: qsTr("Remove")

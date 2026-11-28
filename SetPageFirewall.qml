@@ -32,7 +32,7 @@ SetPage {
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
     title: qsTr("Firewall")
-    blurb: qsTr("Unsolicited inbound stays out unless you opt out.")
+    blurb: qsTr("Keeps unwanted connections from outside away from this computer.")
 
     property string fw: "off"
     property string lastNote: ""
@@ -313,8 +313,8 @@ SetPage {
         stderr: StdioCollector { id: ruleReloadErr }
         onExited: function (code) {
             page.ruleNote = code === 0
-                ? qsTr("%1 — saved and reloaded. The lists below are read back from firewalld.").arg(page.pendingWhat)
-                : qsTr("Saved, but the reload did not run: %1").arg(
+                ? qsTr("%1 · saved and applied. The lists below show the new rules.").arg(page.pendingWhat)
+                : qsTr("Saved, but applying it did not run: %1").arg(
                       page.failText(code, String(ruleReloadErr.text || "").trim()));
             page.readLists();
         }
@@ -337,7 +337,7 @@ SetPage {
         heading: qsTr("Incoming")
         tone: page.tone
         note: page.lastNote !== "" ? page.lastNote
-              : qsTr("The system firewall blocks unsolicited inbound connections by default. Changing it may ask for your password; no terminal opens.")
+              : qsTr("The firewall blocks unwanted connections from outside by default. Changing it may ask for your password.")
 
         // TRK-3427: turning the firewall OFF used to be the same plain tap
         // as turning it on — no danger hue, no confirm, on the one control
@@ -346,7 +346,7 @@ SetPage {
         // build's own two-tap danger ladder on the button below.
         SetRow {
             title: qsTr("Firewall")
-            sub: page.fw === "on" ? qsTr("Protecting this PC") : qsTr("Off — inbound is open")
+            sub: page.fw === "on" ? qsTr("Protecting this computer") : qsTr("Off · connections from outside are allowed")
             valueText: page.fw === "on" ? qsTr("On") : qsTr("Off")
         }
 
@@ -354,13 +354,13 @@ SetPage {
             title: page.fw === "on" ? qsTr("Turn the firewall off")
                                     : qsTr("Turn the firewall on")
             sub: page.fw === "on"
-                 ? qsTr("Opens this machine to unsolicited inbound connections")
-                 : qsTr("Unsolicited inbound stays out")
+                 ? qsTr("Lets unwanted connections reach this computer")
+                 : qsTr("Keeps unwanted connections out")
 
             SetButton {
                 text: page.fw === "on" ? qsTr("Turn off") : qsTr("Turn on")
                 danger: page.fw === "on"
-                confirmText: qsTr("Click again — inbound opens")
+                confirmText: qsTr("Click again · connections from outside open")
                 busy: apply.running
                 onClicked: {
                     var spec = "firewall=" + (page.fw === "on" ? "off" : "on");
@@ -374,7 +374,7 @@ SetPage {
 
         SetRow {
             title: qsTr("More protections")
-            sub: qsTr("App confinement, encrypted DNS, and MAC randomisation live on Security")
+            sub: qsTr("App limits, private DNS and address hiding are in Security")
             navigates: true
             onActivated: Bus.openSettings("security")
         }
@@ -383,18 +383,18 @@ SetPage {
     SetCard {
         heading: qsTr("Allowed services and ports")
         tone: page.tone
-        note: qsTr("Everything not listed here is blocked from outside. Changes are saved permanently and the firewall reloads; it asks for your password once.")
+        note: qsTr("Everything not listed here is blocked from outside. Changes are saved for good, and you are asked for your password once.")
 
         SetRow {
             glyph: "\uf3ed"
-            title: qsTr("Firewall backend")
+            title: qsTr("Firewall type")
             sub: !page.probed ? qsTr("Checking…")
-                 : (page.firewalldLive ? qsTr("firewalld is running — rules below are its own")
+                 : (page.firewalldLive ? qsTr("firewalld is running · the rules below are its own")
                     : (page.backend === "ufw"
-                       ? qsTr("ufw is running. This page only edits firewalld rules.")
+                       ? qsTr("ufw is running · this page only edits firewalld rules")
                        : (page.hasFirewallCmd
-                          ? qsTr("firewalld is not running. Turn the firewall on above to edit rules.")
-                          : qsTr("No supported firewall is installed."))))
+                          ? qsTr("firewalld is not running · turn the firewall on above to edit rules")
+                          : qsTr("No supported firewall is installed"))))
             valueText: !page.probed ? "" : (page.firewalldLive ? "firewalld" : (page.backend === "ufw" ? "ufw" : qsTr("none")))
         }
 
@@ -402,8 +402,8 @@ SetPage {
             glyph: "\uf0ac"
             title: qsTr("Zone")
             sub: page.routeDev !== ""
-                 ? qsTr("Rules apply per zone. Your internet connection (%1) is in the highlighted zone.").arg(page.routeDev)
-                 : qsTr("Rules apply per zone.")
+                 ? qsTr("Rules apply per zone · your internet connection (%1) is in the highlighted one").arg(page.routeDev)
+                 : qsTr("Rules apply per zone")
             available: page.firewalldLive && page.zones.length > 0
             unavailableReason: qsTr("Needs firewalld running")
 
@@ -459,7 +459,7 @@ SetPage {
                     text: qsTr("Remove")
                     danger: true
                     confirmText: String(svcRow.modelData) === "ssh"
-                                 ? qsTr("Click again — remote SSH on this zone stops")
+                                 ? qsTr("Click again · remote SSH on this zone stops")
                                  : qsTr("Click again to block it")
                     tone: page.tone
                     busy: (ruleWrite.running || ruleReload.running)

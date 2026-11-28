@@ -296,7 +296,7 @@ SetPage {
         onExited: function (code) {
             page.localeNote = code === 0
                 ? qsTr("Saved. Sign out and back in for apps to use it.")
-                : page.exitNote(code, setLocale.err, qsTr("Could not change the system language (exit %1).").arg(code));
+                : page.exitNote(code, setLocale.err, qsTr("Could not change the system language (error %1).").arg(code));
             localeProbe.running = true;     // show what localed now reports
         }
     }
@@ -306,7 +306,7 @@ SetPage {
             return;
         if (page.generated.indexOf(page.draftLang) === -1
             || (page.draftFormats !== "" && page.generated.indexOf(page.draftFormats) === -1)) {
-            page.localeNote = qsTr("That language is not generated on this computer yet.");
+            page.localeNote = qsTr("That language has not been added to this computer yet.");
             return;
         }
         var args = ["timeout", "-k", "5", "60", "localectl", "set-locale", "LANG=" + page.draftLang];
@@ -344,7 +344,7 @@ SetPage {
         onExited: function (code) {
             genAppend.stdinEnabled = true;
             if (code !== 0) {
-                page.addNote = page.exitNote(code, genAppend.err, qsTr("Could not add it to /etc/locale.gen (exit %1).").arg(code));
+                page.addNote = page.exitNote(code, genAppend.err, qsTr("Could not add that language (error %1).").arg(code));
                 return;
             }
             genRun.running = true;
@@ -362,8 +362,8 @@ SetPage {
         stderr: StdioCollector { onStreamFinished: genRun.err = String(this.text) }
         onExited: function (code) {
             page.addNote = code === 0
-                ? qsTr("Generated %1. Pick it under Language or Formats.").arg(page.addPick)
-                : page.exitNote(code, genRun.err, qsTr("locale-gen did not finish (exit %1).").arg(code));
+                ? qsTr("Added %1. Pick it under Language or Formats.").arg(page.addPick)
+                : page.exitNote(code, genRun.err, qsTr("Adding the language did not finish (error %1).").arg(code));
             localeProbe.running = true;
         }
     }
@@ -374,7 +374,7 @@ SetPage {
         if (n === "" || page.genBusy)
             return;
         if (page.supported.indexOf(n) === -1) {
-            page.addNote = qsTr("%1 is not in the system's list of supported locales.").arg(n);
+            page.addNote = qsTr("%1 is not a language this system supports.").arg(n);
             return;
         }
         var line = n + " UTF-8";
@@ -403,12 +403,12 @@ SetPage {
         label: qsTr("Region")
         status: !page.localeProbed ? qsTr("Reading") : (page.localeDirty ? qsTr("Unsaved") : (page.curLang !== "" ? page.curLang.split(".")[0] : qsTr("Not set")))
         level: !page.localeProbed ? -1 : (page.localeDirty ? 1 : 0)
-        live: page.curLang !== "" ? page.curLang : qsTr("localectl")
+        live: page.curLang !== "" ? page.curLang : qsTr("language")
         readouts: [
             { label: qsTr("Locale"), value: page.curLang !== "" ? page.curLang.split(".")[0] : "—" },
             { label: qsTr("Layouts"), value: String(page.kbList.length) },
             { label: qsTr("Keymap"), value: page.activeKeymap !== "" ? String(page.activeKeymap) : "—" },
-            { label: qsTr("Generated"), value: page.localeProbed ? String(page.generated.length) : "—" }
+            { label: qsTr("Added"), value: page.localeProbed ? String(page.generated.length) : "—" }
         ]
     }
 
@@ -424,8 +424,8 @@ SetPage {
             sub: page.curLang !== "" ? qsTr("Now: %1").arg(page.localeLabel(page.curLang))
                                      : qsTr("The language apps use for their menus")
             available: page.localectlHere && page.localeProbed && page.langOptions.length > 0
-            unavailableReason: !page.localectlHere ? qsTr("localectl is not installed")
-                               : qsTr("No generated locales were found (locale -a)")
+            unavailableReason: !page.localectlHere ? qsTr("Language settings need the localectl tool, which is missing")
+                               : qsTr("No languages have been added yet")
             SetChoice {
                 id: langChoice
                 tone: page.tone
@@ -441,8 +441,8 @@ SetPage {
             title: qsTr("Formats")
             sub: qsTr("Dates, times, numbers, currency and units")
             available: page.localectlHere && page.localeProbed && page.langOptions.length > 0
-            unavailableReason: !page.localectlHere ? qsTr("localectl is not installed")
-                               : qsTr("No generated locales were found (locale -a)")
+            unavailableReason: !page.localectlHere ? qsTr("Language settings need the localectl tool, which is missing")
+                               : qsTr("No languages have been added yet")
             SetChoice {
                 id: fmtChoice
                 tone: page.tone
@@ -511,16 +511,16 @@ SetPage {
     SetCard {
         heading: qsTr("Add a language")
         tone: page.tone
-        note: qsTr("A language has to be generated before the system can use it. This adds its line to /etc/locale.gen and runs locale-gen; the system asks for permission twice.")
+        note: qsTr("A language has to be added before the system can use it. The system asks for your permission twice.")
 
         SetRow {
             glyph: "+"
             title: qsTr("Language to add")
             sub: page.addOptions.length <= 1 && page.addFilter === ""
-                 ? qsTr("Every supported UTF-8 language is already generated")
+                 ? qsTr("Every supported language is already added")
                  : qsTr("Type to narrow the list, then pick one")
             available: page.supported.length > 0
-            unavailableReason: qsTr("/usr/share/i18n/SUPPORTED is missing, so there is nothing to choose from")
+            unavailableReason: qsTr("The list of supported languages is missing, so there is nothing to choose")
             Row {
                 spacing: Theme.s3
                 SetField { Layout.fillWidth: false; implicitWidth: 160; placeholder: qsTr("Search"); text: page.addFilter; onTextChanged: page.addFilter = text }
@@ -542,10 +542,10 @@ SetPage {
             visible: page.supported.length > 0
 
             SetButton {
-                text: page.addPick !== "" ? qsTr("Generate %1").arg(page.addPick) : qsTr("Generate")
+                text: page.addPick !== "" ? qsTr("Add %1").arg(page.addPick) : qsTr("Add language")
                 tone: page.tone
                 busy: page.genBusy
-                busyText: qsTr("Generating…")
+                busyText: qsTr("Adding…")
                 enabled: page.addPick !== "" && !page.genBusy
                          && page.generated.indexOf(page.addPick) === -1
                 onClicked: page.addLanguage()
@@ -563,7 +563,7 @@ SetPage {
     SetCard {
         heading: qsTr("Keyboard layouts")
         tone: page.tone
-        note: qsTr("The first layout is the one you start with. Changes apply immediately — the same setting as Keyboard ▸ Layout.")
+        note: qsTr("The first layout is the one you start with. Changes apply straight away, and are the same setting as Layout in Keyboard.")
 
         Repeater {
             model: page.kbList
@@ -612,10 +612,10 @@ SetPage {
             glyph: "+"
             title: qsTr("Add a layout")
             sub: page.kbList.length >= page.kbMax
-                 ? qsTr("Up to four layouts — remove one to add another")
+                 ? qsTr("Up to four layouts · remove one to add another")
                  : qsTr("Type to narrow the list, then pick one")
             available: page.layoutCodes.length > 0
-            unavailableReason: qsTr("The xkeyboard-config layout list (rules/base.lst) could not be read")
+            unavailableReason: qsTr("The list of keyboard layouts could not be read")
             Row {
                 spacing: Theme.s3
                 SetField { Layout.fillWidth: false; implicitWidth: 160; placeholder: qsTr("Search"); text: page.layoutFilter; onTextChanged: page.layoutFilter = text }
@@ -662,7 +662,7 @@ SetPage {
             visible: page.kbList.length > 1
             title: qsTr("Switch shortcut")
             available: false
-            unavailableReason: qsTr("Not yet — the shell does not apply a layout-switch key. Use Next layout above.")
+            unavailableReason: qsTr("Not available yet · use Next layout above")
         }
     }
 
@@ -675,9 +675,9 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Input method settings")
-            sub: qsTr("Opens the Fcitx 5 configuration tool")
+            sub: qsTr("Opens the Fcitx 5 settings")
             available: page.fcitxHere
-            unavailableReason: qsTr("Fcitx 5 configuration (fcitx5-configtool) is not installed")
+            unavailableReason: qsTr("Needs the Fcitx 5 settings tool, which is not installed")
             SetButton {
                 text: qsTr("Open")
                 tone: page.tone

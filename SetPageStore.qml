@@ -7,13 +7,13 @@ SetPage {
     property var entry: null
 
     title: qsTr("Store")
-    blurb: qsTr("Which sources the glass Store searches, and how actions run.")
+    blurb: qsTr("Which sources the Store searches, and whether it asks first.")
 
     SetInstGeneric {
         label: qsTr("Sources")
         status: SettingsStore.value("app_store_confirm_install", true) ? qsTr("Confirms actions") : qsTr("No confirm")
         level: SettingsStore.value("app_store_confirm_install", true) ? 0 : 1
-        live: qsTr("pacman default")
+        live: qsTr("system packages first")
         readouts: [
             { label: qsTr("AUR"), value: SettingsStore.value("app_store_include_aur", true) ? qsTr("On") : qsTr("Off") },
             { label: qsTr("Flatpak"), value: SettingsStore.value("app_store_include_flatpak", true) ? qsTr("On") : qsTr("Off") },
@@ -28,15 +28,17 @@ SetPage {
         tone: page.tone
         SetRow {
             title: qsTr("Include the AUR")
-            sub: qsTr("pacman stays the default")
+            sub: qsTr("Community packages · system packages stay first")
             SetSwitch { key: "app_store_include_aur"; defaultValue: true }
         }
         SetRow {
             title: qsTr("Include Flatpak")
+            sub: qsTr("Also search Flatpak apps")
             SetSwitch { key: "app_store_include_flatpak"; defaultValue: true }
         }
         SetRow {
             title: qsTr("Open on")
+            sub: qsTr("Which page the Store starts on")
             SetChoice {
                 key: "app_store_landing"
                 defaultValue: "Featured"
@@ -44,7 +46,8 @@ SetPage {
             }
         }
         SetRow {
-            title: qsTr("Confirm before Store actions")
+            title: qsTr("Ask first")
+            sub: qsTr("Confirm before installing or removing anything")
             SetSwitch { key: "app_store_confirm_install"; defaultValue: true }
         }
     }

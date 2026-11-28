@@ -103,7 +103,7 @@ SetPage {
             if (code !== 0) {
                 page.failed = true;
                 if (page.result === "")
-                    page.result = qsTr("nyxus-session-layout exited %1").arg(code);
+                    page.result = qsTr("The layout tool stopped (error %1)").arg(code);
             }
             if (page.activeAction !== "" && page.activeAction !== "refresh")
                 page.refresh();
@@ -124,7 +124,7 @@ SetPage {
             SetIceFace {
                 width: col.width
                 kicker: row.label
-                reading: page.isSaved(row.name) ? qsTr("SAVED") : qsTr("EMPTY")
+                reading: page.isSaved(row.name) ? qsTr("Saved") : qsTr("Empty")
                 caption: row.detail
                 selected: page.isSaved(row.name)
             }
@@ -160,7 +160,7 @@ SetPage {
         label: qsTr("Saved")
         status: layoutProc.running ? qsTr("Working") : (page.failed ? qsTr("Check") : qsTr("Ready"))
         level: page.failed ? 1 : (layoutProc.running ? 0 : (page.savedCount > 0 ? 0 : -1))
-        live: qsTr("Hyprland IPC")
+        live: qsTr("window layouts")
         readouts: [
             { label: qsTr("Saved"), value: String(page.savedCount), unit: qsTr("of 2") },
             { label: qsTr("Work"), value: page.isSaved("work") ? qsTr("Saved") : qsTr("Empty") },
@@ -171,11 +171,11 @@ SetPage {
     SetCard {
         heading: qsTr("What returns")
         tone: page.tone
-        note: qsTr("Work and Gaming store applications, workspaces, floating geometry and monitor names from hyprctl clients/workspaces. App contents are not restorable: a browser opens again, but its tabs are the browser's job.")
+        note: qsTr("Work and Gaming remember which apps were open, their workspaces and window positions. App contents are not restored: a browser opens again, but its tabs are up to the browser.")
 
         SetIceFace {
-            kicker: qsTr("BACKEND")
-            reading: qsTr("HYPRLAND IPC")
+            kicker: qsTr("WORKS WITH")
+            reading: qsTr("Hyprland")
             caption: qsTr("Save reads hyprctl clients -j and workspaces -j; Restore sends dispatch commands")
             selected: true
         }
@@ -205,8 +205,8 @@ SetPage {
 
         SetIceFace {
             kicker: qsTr("STATUS")
-            reading: layoutProc.running ? qsTr("WORKING") : (page.failed ? qsTr("CHECK") : qsTr("READY"))
-            caption: page.failed ? qsTr("The helper returned an error; no shell setting is being faked") : qsTr("Profiles are plain JSON below the user's config directory")
+            reading: layoutProc.running ? qsTr("Working") : (page.failed ? qsTr("Check") : qsTr("Ready"))
+            caption: page.failed ? qsTr("The layout tool reported an error") : qsTr("Layouts are saved in your own settings folder")
             selected: !page.failed
         }
     }

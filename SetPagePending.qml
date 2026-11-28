@@ -17,7 +17,7 @@ SetPage {
         label: qsTr("Pending")
         status: qsTr("Not available")
         level: -1
-        live: qsTr("no page for this entry")
+        live: qsTr("no page yet")
         readouts: [
             { label: qsTr("Page"), value: page.entry ? String(page.entry.title) : "—" },
             { label: qsTr("State"), value: qsTr("Missing") }
@@ -27,7 +27,7 @@ SetPage {
     SetCard {
         heading: qsTr("Not in this Settings")
         tone: page.tone
-        note: qsTr("This window is the glass control center. A missing page is a catalog gap, not a door into the leftover GTK app.")
+        note: qsTr("This page has not been built yet.")
 
         SetRow {
             title: qsTr("Settings home")

@@ -185,7 +185,7 @@ SetPage {
             onStreamFinished: {
                 var text = String(this.text).trim();
                 if (text === "" || text.indexOf("__NOCHECK__") >= 0) {
-                    page.deviceError = qsTr("nyxus-privacy-devices is not installed");
+                    page.deviceError = qsTr("The privacy device tool is not installed");
                     return;
                 }
                 try {
@@ -240,7 +240,7 @@ SetPage {
         onExited: function (code) {
             page.recentNote = code === 0
                 ? qsTr("Recent files cleared. Apps that are open now may add new ones as you use them.")
-                : qsTr("Could not rewrite the recent files list (exit %1).").arg(code);
+                : qsTr("Could not clear the recent files list (error %1).").arg(code);
             recentProc.running = true;
         }
     }
@@ -323,7 +323,7 @@ SetPage {
         label: qsTr("Privacy")
         status: (page.cameraRows().length + page.microphoneRows().length) > 0 ? qsTr("In use") : qsTr("Idle")
         level: (page.cameraRows().length + page.microphoneRows().length) > 0 ? 1 : 0
-        live: qsTr("devices · history")
+        live: qsTr("devices and history")
         readouts: [
             { label: qsTr("Camera"), value: page.deviceStatus.camera && page.deviceStatus.camera.active ? qsTr("In use") : qsTr("Idle"), level: page.deviceStatus.camera && page.deviceStatus.camera.active ? 1 : 0 },
             { label: qsTr("Mic"), value: page.micMuteText(), level: page.deviceStatus.microphone && page.deviceStatus.microphone.active ? 1 : 0 },
@@ -335,14 +335,14 @@ SetPage {
     SetCard {
         heading: qsTr("Clipboard")
         tone: page.tone
-        note: qsTr("The flyout already shows this history. Passwords should not be kept — cliphist is the watcher, not a password manager.")
+        note: qsTr("The flyout shows this history. Passwords should not be kept here, because this is not a password manager.")
 
         SetIceFace {
             kicker: qsTr("CLIPBOARD")
             reading: page.clipCount >= 0 ? String(page.clipCount) : (page.clipCount === -2 ? "—" : "…")
             caption: qsTr("Clear clipboard history")
             detail: page.clipCount === -2
-                    ? qsTr("cliphist is not on PATH")
+                    ? qsTr("Clipboard history needs the cliphist package, which is missing")
                     : (page.clipCount === 1
                        ? qsTr("1 entry on this account")
                        : qsTr("%1 entries on this account").arg(page.clipCount >= 0 ? page.clipCount : 0))
@@ -375,7 +375,7 @@ SetPage {
     SetCard {
         heading: qsTr("Recent files")
         tone: page.tone
-        note: qsTr("The shared list of recently opened files that file pickers and GTK apps show. Apps with their own history keep it separately.")
+        note: qsTr("The shared list of recently opened files that file pickers and many apps show. Apps with their own history keep it separately.")
 
         SetRow {
             glyph: "\uf1da"
@@ -399,9 +399,9 @@ SetPage {
         SetRow {
             glyph: "\uf017"
             title: qsTr("Remember recent files")
-            sub: qsTr("Off, GTK apps stop adding to the list. It does not clear what is already there.")
+            sub: qsTr("Off stops apps adding to the list · it does not clear what is already there")
             available: page.rememberKnown
-            unavailableReason: qsTr("The GNOME privacy setting is not installed on this system")
+            unavailableReason: qsTr("This setting needs the GNOME settings package, which is missing")
 
             SetSwitch {
                 checked: page.rememberOn
@@ -426,7 +426,7 @@ SetPage {
     SetCard {
         heading: qsTr("App permissions")
         tone: page.tone
-        note: qsTr("What you allowed or refused when an app asked through the desktop portal — camera, microphone, location, screen sharing and more. Reset clears every stored answer for that app, so it asks again.")
+        note: qsTr("What you allowed or refused when an app asked for the camera, microphone, location, screen sharing and more. Reset clears every stored answer for that app, so it asks again.")
 
         SetRow {
             visible: !page.permsRead || !page.hasFlatpak
@@ -434,7 +434,7 @@ SetPage {
             title: qsTr("Stored app permissions")
             sub: !page.permsRead ? qsTr("Reading…") : ""
             available: !page.permsRead || page.hasFlatpak
-            unavailableReason: qsTr("The flatpak tool is not installed, so the permission store cannot be read")
+            unavailableReason: qsTr("Needs the Flatpak tool to read app permissions, which is missing")
         }
 
         SetIceFace {
@@ -456,7 +456,7 @@ SetPage {
                 SetButton {
                     text: qsTr("Reset")
                     danger: true
-                    confirmText: qsTr("Click again — resets all of its permissions")
+                    confirmText: qsTr("Click again · resets all of its permissions")
                     tone: page.tone
                     busy: permReset.running && page.resetApp === String(permRow.modelData.app)
                     enabled: !permReset.running
@@ -480,12 +480,12 @@ SetPage {
     SetCard {
         heading: qsTr("Location")
         tone: page.tone
-        note: qsTr("This image does not run a location daemon. Nothing here can look like it turns tracking on.")
+        note: qsTr("This system has no location service, so nothing here can turn tracking on.")
 
         SetRow {
             title: qsTr("Location services")
             available: false
-            unavailableReason: qsTr("Not on this image. Weather uses a one-shot lookup when you ask, not a tracker.")
+            unavailableReason: qsTr("Not available · Weather looks up your place only when you ask")
         }
     }
 
@@ -497,7 +497,7 @@ SetPage {
         // /proc fd owners. The control is intentionally honest: this session
         // can mute a microphone, but a real camera/mic block needs a privileged
         // device-policy backend that is not installed here.
-        note: qsTr("Shows which applications are using camera or microphone right now. The microphone switch below is a mute, not a security block; a real block needs a privileged device-policy backend.")
+        note: qsTr("Shows which apps are using the camera or microphone right now. The microphone switch below is a mute, not a security block.")
 
         SetRow {
             visible: page.deviceError !== ""
@@ -510,14 +510,14 @@ SetPage {
             glyph: ""
             title: qsTr("Camera in use now")
             sub: page.usesText(page.cameraRows(),
-                               qsTr("No camera clients reported by PipeWire or /proc") + "\n" + page.cameraDeviceText())
+                               qsTr("No app is using the camera") + "\n" + page.cameraDeviceText())
             valueText: page.cameraRows().length > 0 ? qsTr("in use") : qsTr("quiet")
         }
 
         SetRow {
             glyph: ""
             title: qsTr("Microphone in use now")
-            sub: page.usesText(page.microphoneRows(), qsTr("No microphone clients reported by PipeWire or PulseAudio"))
+            sub: page.usesText(page.microphoneRows(), qsTr("No app is using the microphone"))
             valueText: page.microphoneRows().length > 0 ? qsTr("in use") : qsTr("quiet")
         }
 
@@ -525,20 +525,20 @@ SetPage {
             glyph: ""
             title: qsTr("Camera privacy block")
             available: false
-            unavailableReason: qsTr("No enforceable block backend is installed. Cutting camera access requires privileged device policy, not a user-session mute.")
+            unavailableReason: qsTr("Not available · blocking the camera needs system-level control that is not installed")
         }
 
         SetRow {
             glyph: ""
             title: qsTr("Microphone privacy block")
             available: false
-            unavailableReason: qsTr("No enforceable block backend is installed. PipeWire mute is reversible by applications, so it is not labelled as a privacy block.")
+            unavailableReason: qsTr("Not available · apps can undo a mute, so it is not a real block")
         }
 
         SetRow {
             glyph: ""
             title: qsTr("Microphone mute (not a block)")
-            sub: qsTr("Convenience mute through PipeWire. Applications may be able to turn it back on.")
+            sub: qsTr("A simple mute · apps may be able to turn it back on")
             valueText: page.micMuteText()
 
             SetSwitch {
@@ -552,7 +552,7 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Refresh camera and microphone status")
-            sub: qsTr("Reads status only. Refresh never mutes or blocks a device.")
+            sub: qsTr("Only reads the status · never mutes or blocks anything")
 
             SetButton {
                 text: qsTr("Refresh")
@@ -567,28 +567,28 @@ SetPage {
     SetCard {
         heading: qsTr("What else remembers")
         tone: page.tone
-        note: qsTr("These are the other stores this desktop keeps. Each one is configured on its own page.")
+        note: qsTr("Other things this desktop keeps. Each one is set on its own page.")
 
         // TRK-3812 · a POINTER, never a second writer. One key, one control,
         // and that control lives with the rest of the bar's media settings —
         // two stones writing `lyrics_online` is how a page and a shell end up
         // disagreeing about what somebody consented to.
         SetRow {
-            title: qsTr("Synced lyrics (network lookup)")
-            sub: qsTr("Ships off. On, it sends the artist, title and length of what you are playing to lrclib.net — Appearance")
+            title: qsTr("Synced lyrics")
+            sub: qsTr("Off by default · on, it sends the song and artist to lrclib.net · in Appearance")
             navigates: true
             onActivated: Bus.openSettings("appearance")
         }
 
         SetRow {
             title: qsTr("Notifications while locked")
-            sub: qsTr("Opens Lock screen — the live switches live there")
+            sub: qsTr("Opens Lock screen, where the switches are")
             navigates: true
             onActivated: Bus.openSettings("screenlock")
         }
 
         SetRow {
-            title: qsTr("USB notifications and automount")
+            title: qsTr("USB notifications")
             sub: qsTr("What happens when you plug a drive in")
             navigates: true
             onActivated: Bus.openSettings("usb")
@@ -596,7 +596,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Notifications")
-            sub: qsTr("Toasts, Do Not Disturb, USB and battery alerts")
+            sub: qsTr("Pop-ups, Do Not Disturb, USB and battery alerts")
             navigates: true
             onActivated: Bus.openSettings("notifications")
         }

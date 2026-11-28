@@ -7,7 +7,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Monitor")
-    blurb: qsTr("How System Monitor samples this machine.")
+    blurb: qsTr("How System Monitor checks this computer.")
 
     SetInstGeneric {
         label: qsTr("Sampling")
@@ -32,7 +32,8 @@ SetPage {
         heading: qsTr("Sampling")
         tone: page.tone
         SetRow {
-            title: qsTr("Refresh every (seconds)")
+            title: qsTr("Refresh every")
+            sub: qsTr("How often the numbers update, in seconds")
             SetSlider {
                 key: "app_mon_refresh_secs"
                 defaultValue: 2
@@ -40,7 +41,8 @@ SetPage {
             }
         }
         SetRow {
-            title: qsTr("Graph history (seconds)")
+            title: qsTr("Graph history")
+            sub: qsTr("How far back the graphs reach, in seconds")
             SetSlider {
                 key: "app_mon_graph_span"
                 defaultValue: 60
@@ -49,10 +51,12 @@ SetPage {
         }
         SetRow {
             title: qsTr("Show every CPU core")
+            sub: qsTr("One bar per core instead of a single total")
             SetSwitch { key: "app_mon_per_core"; defaultValue: true }
         }
         SetRow {
-            title: qsTr("Network rate in")
+            title: qsTr("Network speed in")
+            sub: qsTr("Bytes or bits per second")
             SetChoice {
                 key: "app_mon_net_unit"
                 defaultValue: "byte/s"

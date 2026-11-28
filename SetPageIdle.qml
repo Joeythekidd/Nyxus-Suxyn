@@ -12,7 +12,7 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Keep awake")
-    blurb: qsTr("When the screensaver and the lock take over.")
+    blurb: qsTr("When the screensaver and the lock screen take over.")
 
     readonly property var power: {
         var p = SettingsStore.value("power", null);
@@ -65,7 +65,7 @@ SetPage {
         label: qsTr("Idle")
         status: (page.saverOn || page.lockOn) ? qsTr("Armed") : qsTr("Awake")
         level: (page.saverOn || page.lockOn) ? 0 : -1
-        live: (page.saverOn || page.lockOn) ? qsTr("timers run from the shell") : qsTr("both timers are off")
+        live: (page.saverOn || page.lockOn) ? qsTr("timers are running") : qsTr("both timers are off")
         readouts: [
             { label: qsTr("Screensaver"), value: page.saverOn ? page._dur(page.saverSecs) : qsTr("Off"), unit: page.saverOn ? "min" : "" },
             { label: qsTr("Lock"), value: page.lockOn ? page._dur(page.lockSecs) : qsTr("Off"), unit: page.lockOn ? "min" : "" }
@@ -78,11 +78,11 @@ SetPage {
     SetCard {
         heading: qsTr("Idle")
         tone: page.tone
-        note: qsTr("Five minutes to the screensaver, ten to the lock, unless you change it. The shell reads these timers live; locking still goes through nyxus-lock-guard. The flyout Keep Awake switch inhibits this for one session.")
+        note: qsTr("Five minutes to the screensaver, ten to the lock, unless you change it. The Keep awake switch in the flyout pauses both for one session.")
 
         SetRow {
             title: qsTr("Screensaver")
-            sub: qsTr("Shows after the machine sits idle")
+            sub: qsTr("Appears after the computer sits idle")
             SetSwitch {
                 tone: page.tone
                 checked: page.saverOn
@@ -96,9 +96,9 @@ SetPage {
 
         SetRow {
             title: qsTr("Wait")
-            sub: qsTr("Idle time before the screensaver appears")
+            sub: qsTr("How long it sits idle before the screensaver appears")
             available: page.saverOn
-            unavailableReason: qsTr("Screensaver is off")
+            unavailableReason: qsTr("Turn on the screensaver first")
 
             SetSlider {
                 from: 60
@@ -118,7 +118,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Auto lock")
-            sub: qsTr("Lock the screen after the machine sits idle")
+            sub: qsTr("Locks the screen after the computer sits idle")
             SetSwitch {
                 tone: page.tone
                 checked: page.lockOn
@@ -132,9 +132,9 @@ SetPage {
 
         SetRow {
             title: qsTr("Lock")
-            sub: qsTr("Idle time before the lock screen takes over")
+            sub: qsTr("How long it sits idle before the screen locks")
             available: page.lockOn
-            unavailableReason: qsTr("Auto lock is off")
+            unavailableReason: qsTr("Turn on Auto lock first")
 
             SetSlider {
                 from: 60
@@ -154,7 +154,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Lock screen")
-            sub: qsTr("Earth, moon, and what shows while locked")
+            sub: qsTr("What shows while the screen is locked")
             navigates: true
             onActivated: Bus.openSettings("screenlock")
         }

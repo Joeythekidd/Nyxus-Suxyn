@@ -18,7 +18,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Keyboard")
-    blurb: qsTr("Layout, how keys repeat when held, and what the keyboard does at login.")
+    blurb: qsTr("Layout, how keys repeat when held, and what the keyboard does at sign-in.")
 
     property var layouts: []
 
@@ -97,18 +97,18 @@ SetPage {
     SetCard {
         heading: qsTr("Layout")
         tone: page.tone
-        note: qsTr("Changing this takes effect immediately. If you pick a layout you ")
-              + "cannot type on, the keys to get back here are still where they "
-              + "were on your old layout."
+        note: qsTr("Changing this takes effect straight away. If you pick a layout you "
+                   + "cannot type on, the keys to get back here are still where they "
+                   + "were on your old layout.")
 
         SetRow {
             title: qsTr("Layout")
-            sub: qsTr("The layout every application uses")
+            sub: qsTr("The layout every app uses")
             // TRK-4300: Language & region can hold several layouts in this
             // same key ("us,de"). A single-layout menu here would silently
             // replace that list with one entry, so it steps aside instead.
             available: SettingsStore.stringValue("kb_layout", "us").indexOf(",") === -1
-            unavailableReason: qsTr("Several layouts are set — change them in Time & language › Language & region")
+            unavailableReason: qsTr("Several layouts are set · change them in Language & region")
 
             SetChoice {
                 key: "kb_layout"
@@ -122,7 +122,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Variant")
-            sub: qsTr("Leave Standard unless you want Dvorak, Colemak, or International")
+            sub: qsTr("Leave on Standard unless you want Dvorak, Colemak or International")
 
             SetChoice {
                 key: "kb_variant"
@@ -174,7 +174,7 @@ SetPage {
         // material.
         SetRow {
             title: qsTr("Try it")
-            sub: qsTr("Hold a key down — the settings above are already live")
+            sub: qsTr("Hold a key down to test the settings above")
 
             Pane {
                 implicitWidth: 200
@@ -226,7 +226,7 @@ SetPage {
     SetCard {
         heading: qsTr("At login")
         tone: page.tone
-        note: qsTr("The login screen has its own number lock. This one is for the desktop after you are in.")
+        note: qsTr("The sign-in screen has its own number lock. This one is for the desktop after you are in.")
 
         SetRow {
             title: qsTr("Number Lock")
@@ -236,7 +236,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Keyboard shortcuts")
-            sub: qsTr("Search Start, lock, screenshot, rooms")
+            sub: qsTr("Start, lock, screenshots and Rooms")
             navigates: true
             onActivated: Bus.openSettings("shortcuts")
         }

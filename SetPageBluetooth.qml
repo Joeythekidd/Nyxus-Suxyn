@@ -180,11 +180,11 @@ SetPage {
     function activeCodecText(d) {
         var c = page.audioCardFor(d);
         if (!c || !c.profiles || !c.active_profile)
-            return qsTr("PipeWire profile not reported");
+            return qsTr("Audio quality not reported");
         var p = c.profiles[c.active_profile] || {};
         var codec = page.codecFromProfile(c.active_profile, p);
-        return codec ? qsTr("Codec %1").arg(codec)
-                     : qsTr("Codec not reported by PipeWire");
+        return codec ? qsTr("Audio format %1").arg(codec)
+                     : qsTr("Audio format not reported");
     }
 
     function setProfile(d, profile) {
@@ -261,10 +261,10 @@ SetPage {
         SetRow {
             title: qsTr("Bluetooth")
             sub: page.hasAdapter
-                 ? (page.on ? qsTr("This machine can connect to devices") : qsTr("Radio off"))
+                 ? (page.on ? qsTr("This computer can connect to devices") : qsTr("Off"))
                  : ""
             available: page.hasAdapter
-            unavailableReason: qsTr("Unavailable")
+            unavailableReason: qsTr("No Bluetooth adapter was found")
 
             SetSwitch {
                 tone: page.tone
@@ -281,7 +281,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Visible to other devices")
-            sub: qsTr("Lets phones nearby find this machine. Turn it off once pairing is done.")
+            sub: qsTr("Lets nearby phones find this computer · turn off after pairing")
             available: page.on
             unavailableReason: qsTr("Bluetooth is off")
 
@@ -306,7 +306,7 @@ SetPage {
         SetRow {
             visible: page.paired.length === 0
             title: qsTr("Paired devices")
-            sub: page.on ? qsTr("Nothing is paired yet — scan below to find a device, then pair it.")
+            sub: page.on ? qsTr("Nothing is paired yet · scan below to find a device")
                          : qsTr("Bluetooth is off")
         }
 
@@ -377,7 +377,7 @@ SetPage {
                             text: qsTr("Forget")
                             glyph: ""
                             danger: true
-                            confirmText: "Forget " + Sys.btLabel(pd.modelData)
+                            confirmText: qsTr("Forget %1").arg(Sys.btLabel(pd.modelData))
                             onClicked: {
                                 var d = pd.modelData;
                                 if (d.forget) d.forget();
@@ -422,7 +422,7 @@ SetPage {
                     visible: pd.modelData.connected && pd.audioCard !== null
                              && pd.audioProfiles.length === 0
                     title: qsTr("Audio profile")
-                    sub: qsTr("PipeWire did not expose A2DP/HFP profiles for this device.")
+                    sub: qsTr("This device does not offer other audio modes")
                     valueText: page.activeCodecText(pd.modelData)
                 }
             }
@@ -432,13 +432,12 @@ SetPage {
     SetCard {
         heading: qsTr("Nearby")
         tone: page.tone
-        note: qsTr("Scanning stops on its own after thirty seconds — it costs radio ")
-              + "time and makes the list move while you are reading it."
+        note: qsTr("Scanning stops on its own after thirty seconds, so the list does not keep moving while you read it.")
 
         SetRow {
             title: page.scanning ? qsTr("Scanning") : qsTr("Scan")
             sub: page.scanning ? qsTr("Put the device into pairing mode now")
-                                : qsTr("Finds anything in range that is advertising itself")
+                                : qsTr("Finds devices in range that can be paired")
             available: page.on
             unavailableReason: qsTr("Bluetooth is off")
 
@@ -453,7 +452,7 @@ SetPage {
         SetRow {
             visible: page.nearby.length === 0 && page.on && !page.scanning
             title: qsTr("In range")
-            sub: qsTr("Nothing advertising. Put the device in pairing mode, then Scan.")
+            sub: qsTr("Nothing found · put the device in pairing mode, then Scan")
         }
 
         Repeater {
@@ -478,23 +477,23 @@ SetPage {
     SetCard {
         heading: qsTr("Devices")
         tone: page.tone
-        note: qsTr("Wi-Fi, sound, displays, printers — the same Devices story.")
+        note: qsTr("Other settings for connecting and using devices.")
 
         SetRow {
             title: qsTr("Wi-Fi")
-            sub: qsTr("Scan, join, forget")
+            sub: qsTr("Scan, join and forget networks")
             navigates: true
             onActivated: Bus.openSettings("network")
         }
         SetRow {
             title: qsTr("Sound")
-            sub: qsTr("Default output — tap a stone, no terminal")
+            sub: qsTr("Choose where sound plays")
             navigates: true
             onActivated: Bus.openSettings("sound")
         }
         SetRow {
             title: qsTr("Display")
-            sub: qsTr("Monitors and Night Light")
+            sub: qsTr("Screens and Night light")
             navigates: true
             onActivated: Bus.openSettings("display")
         }

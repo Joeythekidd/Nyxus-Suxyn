@@ -38,7 +38,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Services")
-    blurb: qsTr("Background services — what is running, what failed, and what starts with the computer.")
+    blurb: qsTr("Background services: what is running, what failed and what starts with the computer.")
 
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -207,7 +207,7 @@ SetPage {
             onStreamFinished: {
                 var r = page.parseOutput(this.text);
                 if (r === null) {
-                    page.userError = qsTr("systemctl --user did not answer in a form this page can read.");
+                    page.userError = qsTr("Your services could not be read.");
                 } else {
                     page.userError = "";
                     page.userUnits = r.units;
@@ -227,7 +227,7 @@ SetPage {
             onStreamFinished: {
                 var r = page.parseOutput(this.text);
                 if (r === null) {
-                    page.systemError = qsTr("systemctl did not answer in a form this page can read.");
+                    page.systemError = qsTr("The system services could not be read.");
                 } else {
                     page.systemError = "";
                     page.systemUnits = r.units;
@@ -297,9 +297,9 @@ SetPage {
                : page.pendingVerb === "disable" ? u.enabled === "disabled"
                : true;
         page.actionNote = ok
-            ? qsTr("Done — ") + u.unit + qsTr(" now reads ") + now + "."
-            : qsTr("systemctl finished, but ") + u.unit + qsTr(" reads ") + now
-              + qsTr(". It may have exited or failed — see Logs.");
+            ? qsTr("Done · ") + u.unit + qsTr(" now reads ") + now + "."
+            : qsTr("The change finished, but ") + u.unit + qsTr(" reads ") + now
+              + qsTr(". It may have exited or failed · see Logs.");
     }
 
     Process {
@@ -315,7 +315,7 @@ SetPage {
             } else if (page.pendingScope === "system" && (code === 126 || code === 127)) {
                 page.actionNote = qsTr("Administrator permission was not granted, so nothing was changed.");
             } else if (code !== 0) {
-                page.actionNote = qsTr("systemctl ") + page.pendingVerb + qsTr(" failed (exit ") + code + ")"
+                page.actionNote = qsTr("The change (") + page.pendingVerb + qsTr(") failed (error ") + code + ")"
                                 + (actionProc.err !== "" ? ": " + actionProc.err.split("\n")[0] : ".");
             } else {
                 page.verifying = true;
@@ -338,7 +338,7 @@ SetPage {
         status: !page.probed ? qsTr("Reading…")
                 : page.failedCount > 0 ? qsTr("%1 failed").arg(page.failedCount) : qsTr("0 failed")
         level: !page.probed ? -1 : (page.failedCount > 0 ? 2 : 0)
-        live: page.scope === "user" ? qsTr("systemd --user") : qsTr("systemd system")
+        live: page.scope === "user" ? qsTr("your services") : qsTr("system services")
         readouts: [
             { label: qsTr("Running"), value: page.probed ? String(page.runningCount) : "—" },
             { label: qsTr("Failed"), value: page.probed ? String(page.failedCount) : "—",
@@ -352,15 +352,15 @@ SetPage {
         heading: qsTr("Find a service")
         tone: page.tone
         note: page.hiddenCount > 0
-              ? qsTr("Security agent units (jeTT / Cerberus) are not listed here and are managed on their own.")
+              ? qsTr("The security agent is not listed here and is managed on its own.")
               : ""
 
         SetRow {
             glyph: ""
             title: qsTr("Which services")
             sub: page.scope === "user"
-                 ? qsTr("Your own session's services — no password needed")
-                 : qsTr("The whole computer's services — changes ask for an administrator password")
+                 ? qsTr("Your own services · no password needed")
+                 : qsTr("The whole computer's services · changes ask for an administrator password")
 
             SetChoice {
                 id: scopeChoice
@@ -451,7 +451,7 @@ SetPage {
         SetRow {
             visible: page.selectedUnit !== null && page.isCore(page.selected)
             title: qsTr("Protected")
-            sub: qsTr("A core service — stopping or restarting it would end the session or lock the computer, so Settings offers no action on it.")
+            sub: qsTr("A core service · stopping or restarting it could end your session, so no action is offered")
         }
 
         RowLayout {
@@ -521,9 +521,9 @@ SetPage {
                      && (page.isSession(page.selected) || !page.canToggleEnable(page.selectedUnit))
             title: qsTr("Limits")
             sub: page.isSession(page.selected)
-                 ? qsTr("A session service — it can be restarted here, but not stopped or disabled.")
-                 : qsTr("Its start-up state is \"") + (page.selectedUnit ? page.selectedUnit.enabled || "none" : "")
-                   + qsTr("\", which is set by other units, so Enable and Disable are not offered.")
+                 ? qsTr("A session service · it can be restarted here, but not stopped or turned off")
+                 : qsTr("Its start-up setting is \"") + (page.selectedUnit ? page.selectedUnit.enabled || "none" : "")
+                   + qsTr("\", which other services control, so Enable and Disable are not offered.")
         }
 
         SetRow {

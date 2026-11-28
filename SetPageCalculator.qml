@@ -7,7 +7,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Calculator")
-    blurb: qsTr("Precision, angle, grouping, and the tape.")
+    blurb: qsTr("Angle units, digits and number grouping for the Calculator.")
 
     SetInstGeneric {
         label: qsTr("Calculator")
@@ -18,7 +18,7 @@ SetPage {
             { label: qsTr("Angle"), value: String(SettingsStore.value("app_calc_angle", "Degrees")) },
             { label: qsTr("Digits"), value: String(SettingsStore.value("app_calc_precision", 10)) },
             { label: qsTr("Grouping"), value: SettingsStore.value("app_calc_thousands", true) ? qsTr("On") : qsTr("Off") },
-            { label: qsTr("Copy on ="), value: SettingsStore.value("app_calc_copy_on_equals", false) ? qsTr("On") : qsTr("Off") }
+            { label: qsTr("Copy answer"), value: SettingsStore.value("app_calc_copy_on_equals", false) ? qsTr("On") : qsTr("Off") }
         ]
     }
 
@@ -26,7 +26,8 @@ SetPage {
         heading: qsTr("Numbers")
         tone: page.tone
         SetRow {
-            title: qsTr("Trigonometry in")
+            title: qsTr("Angle units")
+            sub: qsTr("Used for sine, cosine and tangent")
             SetChoice {
                 key: "app_calc_angle"
                 defaultValue: "Degrees"
@@ -35,10 +36,12 @@ SetPage {
         }
         SetRow {
             title: qsTr("Group thousands")
+            sub: qsTr("Show 1,000,000 instead of 1000000")
             SetSwitch { key: "app_calc_thousands"; defaultValue: true }
         }
         SetRow {
-            title: qsTr("Significant digits")
+            title: qsTr("Digits shown")
+            sub: qsTr("How many digits an answer keeps")
             SetSlider {
                 key: "app_calc_precision"
                 defaultValue: 10
@@ -46,7 +49,8 @@ SetPage {
             }
         }
         SetRow {
-            title: qsTr("Copy the answer on =")
+            title: qsTr("Copy the answer")
+            sub: qsTr("Copies the result each time you press equals")
             SetSwitch { key: "app_calc_copy_on_equals"; defaultValue: false }
         }
     }

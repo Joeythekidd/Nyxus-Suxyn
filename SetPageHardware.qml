@@ -39,7 +39,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("This machine's hardware")
-    blurb: qsTr("What this laptop actually exposes — and what it does not.")
+    blurb: qsTr("What this computer reports about its hardware, and what it does not.")
 
     // The probe is cheap and the answer changes (a fan spins up, a battery
     // driver appears after a suspend). Watch while the page is open; the
@@ -99,8 +99,8 @@ SetPage {
         tone: page.tone
         note: HardwareCaps.lastError !== ""
               ? HardwareCaps.lastError
-              : "Everything on this page was read from this machine just now. "
-                + "Nothing here is looked up in a table of models."
+              : qsTr("Everything on this page was read from this computer just now. "
+                     + "Nothing here is looked up in a list of models.")
 
         SetRow {
             title: page.ready
@@ -114,7 +114,7 @@ SetPage {
         SetRow {
             visible: HardwareCaps.helperMissing
             title: qsTr("Hardware detection")
-            sub: qsTr("Unavailable on this system")
+            sub: qsTr("Hardware detection is not available here")
         }
 
         // What is actually driving each capability, derived from the nodes
@@ -133,13 +133,11 @@ SetPage {
         SetRow {
             visible: page.ready
             glyph: ""
-            title: qsTr("Vendor drivers the kernel loaded by itself")
+            title: qsTr("Maker drivers loaded automatically")
             sub: HardwareCaps.vendorModules.length > 0
                  ? HardwareCaps.vendorModules.join(", ")
-                     + " — matched from this machine's DMI strings at boot, "
-                     + "with nothing installed for it"
-                 : "None. On this machine the generic drivers are all there is, "
-                   + "and the list below is what they offer."
+                     + qsTr(" · matched automatically at start-up, nothing extra installed")
+                 : qsTr("None · only the standard drivers are in use, and the list below is what they offer")
         }
     }
 
@@ -148,11 +146,10 @@ SetPage {
         heading: qsTr("Screen brightness")
         tone: page.tone
         note: HardwareCaps.hasBacklight
-              ? "Driven through " + (HardwareCaps.backlights[0].provider || "the panel driver")
-                + ", the same device the brightness keys use."
-              : "A backlight is a laptop panel thing. An external monitor is "
-                + "controlled by its own buttons, or by DDC, which this page "
-                + "does not attempt."
+              ? qsTr("Controlled through ") + (HardwareCaps.backlights[0].provider || qsTr("the panel driver"))
+                + qsTr(", the same one the brightness keys use.")
+              : qsTr("Only laptop screens have a backlight. An external monitor is "
+                     + "adjusted with its own buttons, which this page cannot do.")
 
         SetRow {
             glyph: ""
@@ -164,9 +161,9 @@ SetPage {
                  : ""
             available: HardwareCaps.canSetBacklight
             unavailableReason: !page.ready
-                ? (HardwareCaps.helperMissing ? qsTr("Unavailable") : qsTr("Reading…"))
+                ? (HardwareCaps.helperMissing ? qsTr("The hardware helper tool is missing") : qsTr("Reading…"))
                 : (HardwareCaps.hasBacklight
-                   ? qsTr("This backlight is read-only for you and for root — nothing can move it")
+                   ? qsTr("This backlight is read-only for you and for root · nothing can move it")
                    : qsTr("This machine exposes no backlight device"))
 
             SetSlider {
@@ -205,22 +202,22 @@ SetPage {
     SetCard {
         heading: qsTr("Performance and power")
         tone: page.tone
-        note: qsTr("Three different mechanisms. Which of them exists is up to the ")
-              + "firmware and the CPU driver, so this card shows only the ones "
-              + "this machine actually has."
+        note: qsTr("Three different controls. Which ones exist depends on the ")
+              + qsTr("firmware and the processor, so this card shows only the ones "
+                     + "this computer actually has.")
 
         SetRow {
             glyph: ""
             title: qsTr("Firmware performance mode")
             sub: HardwareCaps.hasProfile
-                 ? qsTr("Set in the firmware itself — quiet, balanced, performance")
+                 ? qsTr("Set in the firmware · quiet, balanced or performance")
                  : ""
             available: HardwareCaps.canSetProfile
             unavailableReason: !page.ready
-                ? (HardwareCaps.helperMissing ? qsTr("Unavailable") : qsTr("Reading…"))
+                ? (HardwareCaps.helperMissing ? qsTr("The hardware helper tool is missing") : qsTr("Reading…"))
                 : (HardwareCaps.hasProfile
-                   ? qsTr("Exposed but read-only on this firmware")
-                   : qsTr("This firmware has no ACPI platform profile — most gaming laptops do not"))
+                   ? qsTr("Shown, but this firmware does not let you change it")
+                   : qsTr("This firmware offers no performance mode"))
 
             SetChoice {
                 id: profileChoice
@@ -275,10 +272,10 @@ SetPage {
             }
             available: HardwareCaps.canSetEpp
             unavailableReason: !page.ready
-                ? (HardwareCaps.helperMissing ? qsTr("Unavailable") : qsTr("Reading…"))
+                ? (HardwareCaps.helperMissing ? qsTr("The hardware helper tool is missing") : qsTr("Reading…"))
                 : (HardwareCaps.hasEpp
-                   ? qsTr("Exposed but nothing may write it")
-                   : qsTr("This CPU driver offers no energy preference"))
+                   ? qsTr("Shown, but it cannot be changed")
+                   : qsTr("This processor offers no energy preference"))
 
             SetChoice {
                 id: eppChoice
@@ -307,16 +304,16 @@ SetPage {
 
         SetRow {
             glyph: ""
-            title: qsTr("CPU governor")
+            title: qsTr("Processor speed policy")
             sub: HardwareCaps.hasGovernor
-                 ? qsTr("The scheduler's clock policy. Performance holds clocks up; powersave lets them fall.")
+                 ? qsTr("Performance keeps the processor fast · powersave lets it slow down")
                  : ""
             available: HardwareCaps.canSetGovernor
             unavailableReason: !page.ready
-                ? (HardwareCaps.helperMissing ? qsTr("Unavailable") : qsTr("Reading…"))
+                ? (HardwareCaps.helperMissing ? qsTr("The hardware helper tool is missing") : qsTr("Reading…"))
                 : (HardwareCaps.hasGovernor
-                   ? qsTr("Exposed but nothing may write it")
-                   : qsTr("This machine has no cpufreq governor"))
+                   ? qsTr("Shown, but it cannot be changed")
+                   : qsTr("This computer offers no speed policy"))
 
             SetChoice {
                 id: govChoice
@@ -346,7 +343,7 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Power profiles")
-            sub: qsTr("Saver / Balanced / Performance, through power-profiles-daemon")
+            sub: qsTr("Power saver, Balanced or Performance")
             navigates: true
             onActivated: Bus.openSettings("power")
         }
@@ -361,14 +358,14 @@ SetPage {
         heading: qsTr("Fans and heat")
         tone: page.tone
         note: HardwareCaps.hasFanReadings
-              ? "Read straight from hwmon, refreshed while this page is open."
-              : "No fan tachometer is exposed. Fanless, or the firmware keeps "
-                + "the fans to itself — from userspace those look the same."
+              ? qsTr("Read straight from the sensors, and refreshed while this page is open.")
+              : qsTr("No fan speed is reported. The computer may have no fans, or the firmware "
+                     + "keeps them to itself. Both look the same from here.")
 
         SetRow {
             visible: HardwareCaps.hottest >= 0
             title: qsTr("Hottest sensor")
-            sub: HardwareCaps.temps.length + qsTr(" temperature sensors across the machine")
+            sub: HardwareCaps.temps.length + qsTr(" temperature sensors in this computer")
             valueText: HardwareCaps.hottest + "°C"
         }
 
@@ -396,7 +393,7 @@ SetPage {
                     return m ? qsTr("Fan ") + m[1] : (leaf === "" ? qsTr("Fan") : leaf);
                 }
                 sub: fanChip + (modelData.rpm === 0
-                     ? qsTr(" · stopped — a fan at rest, not a missing fan")
+                     ? qsTr(" · stopped, resting rather than missing")
                      : "")
                 valueText: modelData.rpm + " rpm"
             }
@@ -452,16 +449,16 @@ SetPage {
                         meas.push(page.fanLabel(m.value) + " " + m.rpm);
                 }
                 if (meas.length > 0)
-                    return qsTr("Automatic hands the fans back to the firmware. Measured on this machine: ")
+                    return qsTr("Automatic leaves the fans to the firmware. Measured here: ")
                            + meas.join(qsTr(" rpm · ")) + qsTr(" rpm.");
-                return qsTr("Automatic hands the fans back to the firmware. The other three are the speed steps this hardware really has — it is not a percentage dial.");
+                return qsTr("Automatic leaves the fans to the firmware · the other three are the real speed steps");
             }
             available: HardwareCaps.canSetFan
             unavailableReason: !page.ready
-                ? (HardwareCaps.helperMissing ? qsTr("Unavailable") : qsTr("Reading…"))
+                ? (HardwareCaps.helperMissing ? qsTr("The hardware helper tool is missing") : qsTr("Reading…"))
                 : (HardwareCaps.pwm.length > 0
-                   ? qsTr("This machine's pwm controls are read-only — the firmware owns the fans")
-                   : qsTr("Your hardware doesn't expose fan control. The readings above are all it offers."))
+                   ? qsTr("The fan controls cannot be changed · the firmware owns the fans")
+                   : qsTr("This hardware offers no fan control · the readings above are all it shares"))
 
             SetChoice {
                 id: fanChoice
@@ -508,11 +505,9 @@ SetPage {
     SetCard {
         heading: qsTr("Keyboard light")
         tone: page.tone
-        note: qsTr("Only lights the kernel exposes as an LED device can be driven ")
-              + "here. Per-key RGB on most gaming laptops is a USB protocol with "
-              + "no kernel presence at all — this build ships no vendor RGB "
-              + "implementation, and says so rather than drawing a colour wheel "
-              + "that changes nothing."
+        note: qsTr("Only keyboard lights the system can see can be controlled here. ")
+              + qsTr("Per-key colours on most gaming laptops use a separate maker "
+                     + "protocol this desktop does not include, so no colour wheel is shown.")
 
         SetRow {
             glyph: ""
@@ -520,10 +515,10 @@ SetPage {
             sub: HardwareCaps.hasKbdLed ? HardwareCaps.kbdLeds[0].name : ""
             available: HardwareCaps.canSetKbdLed
             unavailableReason: !page.ready
-                ? (HardwareCaps.helperMissing ? qsTr("Unavailable") : qsTr("Reading…"))
+                ? (HardwareCaps.helperMissing ? qsTr("The hardware helper tool is missing") : qsTr("Reading…"))
                 : (HardwareCaps.hasKbdLed
-                   ? qsTr("This LED is exposed read-only")
-                   : qsTr("No keyboard LED is exposed on this machine"))
+                   ? qsTr("This light can be read but not changed")
+                   : qsTr("This computer has no controllable keyboard light"))
 
             SetSlider {
                 visible: HardwareCaps.canSetKbdLed
@@ -545,16 +540,15 @@ SetPage {
     SetCard {
         heading: qsTr("Battery charge limit")
         tone: page.tone
-        note: qsTr("Stopping the charge short of full is the single biggest thing ")
-              + "you can do for a battery that lives on mains. It works only if "
-              + "the firmware offers the threshold — this is not something an "
-              + "operating system can impose."
+        note: qsTr("Stopping the charge short of full is the biggest thing ")
+              + qsTr("you can do for a battery that stays plugged in. It works only if "
+                     + "the firmware offers it.")
               + (HardwareCaps.hasChargeLimit && !HardwareCaps.canSetChargeLimit
                  ? ""
                  : (HardwareCaps.hasChargeLimit
-                    ? " Setting it asks for an administrator password, and the "
-                      + "number is read back from the battery afterwards — so a "
-                      + "refused write cannot look like a success."
+                    ? qsTr(" Setting it asks for an administrator password, and the "
+                           + "value is checked on the battery afterwards, so a "
+                           + "refused change cannot look like a success.")
                     : ""))
 
         Repeater {
@@ -574,14 +568,14 @@ SetPage {
             glyph: ""
             title: qsTr("Stop charging at")
             sub: HardwareCaps.canSetChargeLimit
-                 ? qsTr("100% means no limit. 80% is the usual choice for a laptop that lives plugged in.")
+                 ? qsTr("100% means no limit · 80% suits a laptop that stays plugged in")
                  : ""
             available: HardwareCaps.canSetChargeLimit
             unavailableReason: !page.ready
-                ? (HardwareCaps.helperMissing ? qsTr("Unavailable") : qsTr("Reading…"))
+                ? (HardwareCaps.helperMissing ? qsTr("The hardware helper tool is missing") : qsTr("Reading…"))
                 : (HardwareCaps.hasChargeLimit
-                   ? qsTr("The threshold node exists but nothing may write it — the firmware decides here")
-                   : qsTr("This battery exposes no charge threshold"))
+                   ? qsTr("The limit cannot be changed · the firmware decides")
+                   : qsTr("This battery has no charge limit"))
 
             SetSlider {
                 visible: HardwareCaps.canSetChargeLimit
@@ -603,9 +597,8 @@ SetPage {
         SetRow {
             visible: HardwareCaps.chargeLimitIsZero
             glyph: ""
-            title: qsTr("This battery reports a threshold of 0")
-            sub: qsTr("Which its driver means as \"no limit\", not as \"stop at zero\". ")
-                 + "It is shown as 100% above for that reason."
+            title: qsTr("This battery reports a limit of 0")
+            sub: qsTr("That means no limit, so 100% is shown above")
         }
     }
 
@@ -621,13 +614,13 @@ SetPage {
 
         SetRow {
             title: qsTr("Detected, not looked up")
-            sub: qsTr("Everything above is read from this machine directly — there is no list of models behind it.")
+            sub: qsTr("Everything above is read from this computer, not from a list of models")
         }
 
         SetRow {
             title: qsTr("Read this machine again")
             sub: HardwareCaps.busy ? qsTr("Reading…")
-                                   : qsTr("Nothing here is changed by reading it")
+                                   : qsTr("Reading changes nothing")
 
             SetButton {
                 text: qsTr("Re-detect")

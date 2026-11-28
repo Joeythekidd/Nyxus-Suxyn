@@ -7,7 +7,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Media")
-    blurb: qsTr("Library order, auto mixes, resume. No visualizer. The bar crest is not this page.")
+    blurb: qsTr("Auto mixes, resume and repeat for the Media app.")
 
     // progress of the playing MPRIS track; MPRIS does not push position, so poke it each second
     property real _posTick: 0
@@ -45,17 +45,17 @@ SetPage {
         tone: page.tone
         SetRow {
             title: qsTr("Auto mixes")
-            sub: qsTr("Build Recently Added, Kept, A–Z, and genre mixes from this library")
+            sub: qsTr("Makes mixes like Recently Added and by genre")
             SetSwitch { key: "app_media_auto_mixes"; defaultValue: true }
         }
         SetRow {
             title: qsTr("Resume where playback stopped")
-            sub: qsTr("Seeks back to the saved spot when the same track opens at the start")
+            sub: qsTr("Picks a track up from where you left off")
             SetSwitch { key: "app_media_resume"; defaultValue: true }
         }
         SetRow {
             title: qsTr("Repeat")
-            sub: qsTr("Applied to the playing source as MPRIS LoopStatus")
+            sub: qsTr("Off, all tracks or one track on repeat")
             SetChoice {
                 key: "app_media_repeat"
                 defaultValue: "Off"

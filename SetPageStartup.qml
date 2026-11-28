@@ -162,27 +162,27 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Startup")
-        status: !page.probed ? qsTr("Reading") : (page.failed ? qsTr("Unreadable") : (page.dex ? qsTr("%1 autostart").arg(page.enabledCount) : qsTr("dex missing")))
+        status: !page.probed ? qsTr("Reading") : (page.failed ? qsTr("Unreadable") : (page.dex ? qsTr("%1 autostart").arg(page.enabledCount) : qsTr("Start-up tool missing")))
         level: !page.probed ? -1 : ((page.failed || !page.dex) ? 1 : 0)
-        live: qsTr("XDG autostart")
+        live: qsTr("start-up apps")
         readouts: [
-            { label: qsTr("Autostart"), value: page.probed && !page.failed ? String(page.entries.length) : "—" },
+            { label: qsTr("Listed"), value: page.probed && !page.failed ? String(page.entries.length) : "—" },
             { label: qsTr("On"), value: page.probed && !page.failed ? String(page.enabledCount) : "—" },
             { label: qsTr("Desktop"), value: page.probed && !page.failed ? String(page.hypr.length) : "—" },
-            { label: qsTr("dex"), value: page.probed ? (page.dex ? qsTr("Active") : qsTr("Missing")) : "—", level: page.probed && !page.dex ? 1 : 0 }
+            { label: qsTr("Start-up tool"), value: page.probed ? (page.dex ? qsTr("Active") : qsTr("Missing")) : "—", level: page.probed && !page.dex ? 1 : 0 }
         ]
     }
 
     SetCard {
         heading: qsTr("Apps that start when you sign in")
         tone: page.tone
-        note: qsTr("Turning one off writes a small override in ~/.config/autostart. Entries that came with the system in /etc/xdg/autostart are never edited, and nothing is deleted.")
+        note: qsTr("Turning one off saves a small override. Apps that came with the system are never edited, and nothing is deleted.")
 
         SetRow {
             visible: page.probed && !page.dex
             glyph: "\uf071"
             title: qsTr("Nothing on this desktop starts these")
-            sub: qsTr("hyprland.conf has no dex --autostart line, so these switches would have no effect until it does.")
+            sub: qsTr("The start-up tool is not set to run, so these switches would have no effect")
         }
 
         SetRow {
@@ -194,7 +194,7 @@ SetPage {
             visible: page.probed && page.failed
             title: qsTr("Startup apps")
             available: false
-            unavailableReason: qsTr("The startup list could not be read (python3 or the helper is missing).")
+            unavailableReason: qsTr("The start-up list could not be read because a helper tool is missing")
         }
 
         Repeater {
@@ -223,7 +223,7 @@ SetPage {
                     }
                     available: er.modelData.switchable && page.dex
                     unavailableReason: er.modelData.reason !== "" ? er.modelData.reason
-                                       : qsTr("Nothing on this desktop starts these entries")
+                                       : qsTr("Nothing on this desktop starts these apps")
 
                     SetSwitch {
                         tone: page.tone
@@ -260,7 +260,7 @@ SetPage {
     SetCard {
         heading: qsTr("Add an app")
         tone: page.tone
-        note: qsTr("Copies the app's launcher into ~/.config/autostart so it opens when you sign in. Switch it off above to stop it again.")
+        note: qsTr("Adds the app so it opens when you sign in. Switch it off above to stop it again.")
 
         SetRow {
             title: qsTr("App to start at sign-in")
@@ -296,7 +296,7 @@ SetPage {
     SetCard {
         heading: qsTr("Started by the desktop itself")
         tone: page.tone
-        note: qsTr("These come from exec-once lines in ~/.config/hypr/hyprland.conf and the files it includes. They keep the desktop running, so they are shown here but not switched here.")
+        note: qsTr("These keep the desktop running, so they are shown here but cannot be switched off.")
 
         Repeater {
             model: page.hypr
@@ -311,7 +311,7 @@ SetPage {
 
         SetRow {
             visible: page.probed && page.hypr.length === 0
-            title: qsTr("No exec-once lines were found")
+            title: qsTr("Nothing is started by the desktop itself")
         }
     }
 }

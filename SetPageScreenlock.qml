@@ -128,11 +128,11 @@ SetPage {
     SetCard {
         heading: qsTr("Lock now")
         tone: page.tone
-        note: qsTr("Same path as the shelf menu and Security. Super+L too.")
+        note: qsTr("The same as the lock option in the menu and in Security. Super+L works too.")
 
         SetRow {
             title: qsTr("Lock now")
-            sub: page.lockNote !== "" ? page.lockNote : qsTr("Locks this session immediately")
+            sub: page.lockNote !== "" ? page.lockNote : qsTr("Locks the screen straight away")
 
             SetButton {
                 text: qsTr("Lock")
@@ -145,14 +145,14 @@ SetPage {
 
         SetRow {
             title: qsTr("Sign-in & encryption")
-            sub: qsTr("Fingerprint report, LUKS, firmware, firewall")
+            sub: qsTr("Fingerprint, disk encryption, firmware and firewall")
             navigates: true
             onActivated: Bus.openSettings("security")
         }
 
         SetRow {
             title: qsTr("Keep awake")
-            sub: qsTr("Screensaver and idle lock timers.")
+            sub: qsTr("Screensaver and idle lock timers")
             navigates: true
             onActivated: Bus.openSettings("idle")
         }
@@ -216,11 +216,11 @@ SetPage {
 
         SetRow {
             title: qsTr("Moon size")
-            sub: qsTr("How large tonight's moon is drawn. The lock already reads this.")
+            sub: qsTr("How large tonight's moon looks")
             available: page.moonOn && page.scene === "sky"
             unavailableReason: page.scene !== "sky"
                                ? qsTr("Only shown in orbit")
-                               : qsTr("Moon is off")
+                               : qsTr("Turn on the Moon first")
             SetSlider {
                 key: "lock_moon_scale"
                 width: 250
@@ -283,7 +283,7 @@ SetPage {
                 renderType: Theme.textCrisp
                 anchors.centerIn: parent
                 visible: !page.earthOn
-                text: qsTr("Off — the lock keeps its starfield")
+                text: qsTr("Off · the lock keeps its starfield")
                 color: Theme.textDim
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
@@ -376,10 +376,10 @@ SetPage {
     SetCard {
         heading: qsTr("While locked")
         tone: page.tone
-        note: qsTr("The same toasts as the desktop. Hiding contents still shows that ")
-              + "something arrived and which application it came from. Media "
-              + "control is off by default — anyone at a locked laptop can then "
-              + "pause or skip without the password."
+        note: qsTr("The same notifications as the desktop. Hiding contents still shows that "
+                   + "something arrived and which app it came from. Media "
+                   + "controls are off by default, because anyone at a locked computer could then "
+                   + "pause or skip without the password.")
 
         SetRow {
             title: qsTr("Notifications")
@@ -394,9 +394,9 @@ SetPage {
 
         SetRow {
             title: qsTr("Hide contents")
-            sub: qsTr("Shows that something arrived and which application it came from, without the message itself")
+            sub: qsTr("Shows that something arrived and from which app, but not the message")
             available: page.showNotif
-            unavailableReason: qsTr("Notifications are off")
+            unavailableReason: qsTr("Turn on Notifications first")
 
             SetSwitch {
                 key: "lock_notifications_hide_body"

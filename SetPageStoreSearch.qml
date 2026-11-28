@@ -22,7 +22,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Find & install apps")
-    blurb: qsTr("Search every app the Store can install — the picks, the Arch repositories and Flatpak — and install in one place.")
+    blurb: qsTr("Search every app the Store can install and install it in one place.")
 
     readonly property string io: decodeURIComponent(
         String(Qt.resolvedUrl("store-io.py")).replace(/^file:\/\//, ""))
@@ -79,7 +79,7 @@ SetPage {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 page.res = v && v.ok ? v : { ok: false, catalog: [], pacman: [], flatpak: [],
-                                             notes: [qsTr("The search helper gave no readable answer")] };
+                                             notes: [qsTr("The search gave no readable answer")] };
             }
         }
         onRunningChanged: {
@@ -141,7 +141,7 @@ SetPage {
                 else if (ev.event === "done") {
                     page.txBad = !ev.ok;
                     page.txResult = ev.ok ? qsTr("Installed.")
-                                          : qsTr("Not installed: %1").arg(String(ev.error || (qsTr("exit code ") + ev.returncode)));
+                                          : qsTr("Not installed: %1").arg(String(ev.error || (qsTr("error ") + ev.returncode)));
                 }
             }
         }
@@ -197,7 +197,7 @@ SetPage {
         label: qsTr("Search")
         status: page.busyKey !== "" ? qsTr("Installing") : (page.searching ? qsTr("Searching") : (page.ranQuery !== "" && page.res ? qsTr("%1 found").arg(page.totalFound) : qsTr("Ready")))
         level: page.txBad ? 1 : (page.searching || page.busyKey !== "" || page.ranQuery !== "" ? 0 : -1)
-        live: qsTr("pacman · flatpak")
+        live: qsTr("package sources")
         readouts: [
             { label: qsTr("Results"), value: page.ranQuery !== "" && page.res ? String(page.totalFound) : "—" },
             { label: qsTr("Picks"), value: page.ranQuery !== "" && page.res ? String(page.res.catalog.length) : "—" },
@@ -210,8 +210,8 @@ SetPage {
     SetCard {
         heading: qsTr("Search")
         tone: page.tone
-        note: qsTr("Installing asks for your password once, through the system's own prompt, exactly like the Store. ")
-              + qsTr("Sources and the confirm click follow Store settings.")
+        note: qsTr("Installing asks for your password once, exactly like the Store. ")
+              + qsTr("Sources and the confirmation follow the Store settings.")
 
         SetRow {
             glyph: ""
@@ -221,10 +221,10 @@ SetPage {
                        .arg(page.res.catalog.length + (page.res.pacmanTotal || 0) + (page.res.flatpakTotal || 0))
                        .arg(page.ranQuery)
                    : qsTr("Find an app")
-            sub: qsTr("Arch repositories%1").arg(page.includeFlatpak ? qsTr(" and Flatpak") : "")
+            sub: qsTr("System packages%1").arg(page.includeFlatpak ? qsTr(" and Flatpak") : "")
             SetField {
                 implicitWidth: 320
-                placeholder: qsTr("e.g. vlc, photo editor, steam")
+                placeholder: qsTr("For example vlc, photo editor, steam")
                 text: page.query
                 onEdited: function (t) { page.query = t; debounce.restart(); }
                 onAccepted: { debounce.stop(); page.search(); }
@@ -243,12 +243,12 @@ SetPage {
             // missing on a machine where it is installed.
             visible: page.res !== null && page.res.ok === true && !page.res.helper
             glyph: ""
-            title: qsTr("No package helper")
-            sub: qsTr("/usr/local/libexec/nyxus-pkg-helper is missing; installs fall back to pkexec pacman")
+            title: qsTr("Installer missing")
+            sub: qsTr("The Nyxus installer tool is missing, so a slower method is used")
         }
         SetRow {
             title: qsTr("Store settings")
-            sub: qsTr("Sources, AUR, Flatpak, confirm before installing")
+            sub: qsTr("Sources, AUR, Flatpak and asking before installing")
             navigates: true
             onActivated: Bus.openSettings("app-store")
         }
@@ -267,7 +267,7 @@ SetPage {
 
     SetCard {
         visible: page.res !== null && page.res.pacman.length > 0
-        heading: qsTr("Arch packages") + (page.res && page.res.pacmanTotal ? "  ·  " + page.res.pacmanTotal : "")
+        heading: qsTr("System packages") + (page.res && page.res.pacmanTotal ? "  ·  " + page.res.pacmanTotal : "")
         tone: page.tone
         Repeater {
             model: page.res ? (page.showAllPacman ? page.res.pacman : page.res.pacman.slice(0, 12)) : []
@@ -277,7 +277,7 @@ SetPage {
             visible: page.res !== null && !page.showAllPacman && page.res.pacman.length > 12
             title: qsTr("Show more")
             sub: page.res && page.res.pacmanTotal > page.res.pacman.length
-                 ? qsTr("The best %1 of %2 — type more to narrow it").arg(page.res.pacman.length).arg(page.res.pacmanTotal)
+                 ? qsTr("The best %1 of %2 · type more to narrow it").arg(page.res.pacman.length).arg(page.res.pacmanTotal)
                  : ""
             navigates: true
             onActivated: page.showAllPacman = true
@@ -295,7 +295,7 @@ SetPage {
         SetRow {
             visible: page.res !== null && page.res.flatpak.length === 0
             title: qsTr("No Flatpak matches")
-            sub: qsTr("Or Flathub's app list has not been downloaded on this machine yet")
+            sub: qsTr("Or the Flathub app list has not been downloaded yet")
         }
     }
 
@@ -307,7 +307,7 @@ SetPage {
         SetRow {
             glyph: ""
             title: qsTr("Nothing found")
-            sub: qsTr("Try a shorter word, or what the app does (e.g. “video editor”)")
+            sub: qsTr("Try a shorter word, or what the app does, like “video editor”")
         }
     }
 }
