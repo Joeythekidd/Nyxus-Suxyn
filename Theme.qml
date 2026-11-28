@@ -3232,7 +3232,7 @@ Singleton {
     // multipliers of the ladder, not new colours.
     readonly property real hoverWashA:  aWash        // 0.10 lit wash
     readonly property real hoverSheenA: 0.14         // 1 px top sheen, peak
-    readonly property real pressDimA:   0.16         // slight dim under a press
+    readonly property real pressDimA:   0.32         // slight dim under a press (round 2: 0.16 read the same as hover)
     // Search focus ring: thin and lit, never a second outline colour.
     readonly property real focusRingW:     1        // logical px, snapped to device px
     readonly property int  focusRingGap:   2        // gap outside the field
