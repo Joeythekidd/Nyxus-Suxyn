@@ -77,8 +77,10 @@ Singleton {
                 || (o.root_writable === true && caps.hasPkexec);
     }
 
+    // pkexec AND the root-owned admin helper (nyxus-hwcaps-root). Older scripts do not
+    // report adminHelper at all (undefined) and keep the old behaviour.
     readonly property bool hasPkexec: caps.doc && caps.doc.tools
-                                      ? caps.doc.tools.pkexec === true : false
+                                      ? (caps.doc.tools.pkexec === true && caps.doc.tools.adminHelper !== false) : false
 
     readonly property var backlights: caps.doc.backlight || []
     readonly property var fans: caps.doc.thermal ? (caps.doc.thermal.fans || []) : []
