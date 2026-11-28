@@ -25,6 +25,9 @@ SetPage {
     title: qsTr("Appearance")
     blurb: qsTr("Bar swirls, hover, the music visualizer, lyrics, and the player card.")
 
+    // Moved here 2026-11-28 with the Desktop sky card, when the separate
+    // wallpaper page was removed. The key is unchanged.
+    readonly property string skyMode: SettingsStore.stringValue("sky_mode", "headliner")
     readonly property bool paintOn: SettingsStore.boolValue("swirl_enabled", true)
     readonly property string motion: SettingsStore.stringValue("swirl_motion", "ambient")
     readonly property bool musicOn: SettingsStore.boolValue("swirl_music", true)
@@ -415,6 +418,56 @@ SetPage {
             }
         }
     }
+
+        // ══ DESKTOP SKY ════════════════════════════════════════════════════
+        // Moved here 2026-11-28 from the separate wallpaper page, which was
+        // removed. These two controls existed ONLY there, so removing that
+        // page without moving them would have deleted working features.
+        // Picking the actual picture is Wallpaper Studio's job.
+        SetCard {
+            heading: qsTr("Desktop sky")
+            tone: page.tone
+
+            SetRow {
+                title: qsTr("Sky")
+                sub: page.skyMode === "headliner"
+                     ? qsTr("Starlight — fibre stars, the one you use")
+                     : page.skyMode === "layered"
+                       ? qsTr("Layers — this still, cut so the chips sit in it")
+                       : qsTr("Picture — the still, chosen in Wallpaper Studio")
+
+                SetChoice {
+                    key: "sky_mode"
+                    defaultValue: "headliner"
+                    tone: page.tone
+                    options: [
+                        { value: "headliner", label: qsTr("Starlight") },
+                        { value: "wallpaper", label: qsTr("Picture") },
+                        { value: "layered", label: qsTr("Layers") }
+                    ]
+                }
+            }
+
+            // TRK-4165 — THE NEAR PLATE SWITCH. Only shown under MAGMA,
+            // because that is the only look that mounts a near plate over
+            // Starlight; on ICE the key reads true and does nothing, and a
+            // switch that does nothing is what this page is audited to not
+            // have.
+            SetRow {
+                visible: Prefs.lookSet === "magma"
+                title: qsTr("Lava planet")
+                sub: Prefs.nearPlate
+                     ? qsTr("The world sits over the stars. Turn it off for bare Starlight.")
+                     : qsTr("Off — Starlight alone, nothing in front of it.")
+
+                SetSwitch {
+                    key: "magma_planet"
+                    defaultValue: true
+                    tone: page.tone
+                }
+            }
+        }
+
 
     SetCard {
         heading: qsTr("Swirl preview")
