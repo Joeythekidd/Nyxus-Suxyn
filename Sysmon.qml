@@ -497,6 +497,46 @@ AppWindow {
         });
         return out;
     }
+    ListModel { id: procModel }
+    function _procRow(p) {
+        var c = Number(p.cpu), rb = Number(p.rBps), wb = Number(p.wBps);
+        return {
+            pid: Number(p.pid) || 0, name: String(p.name || ""), cmd: String(p.cmd || ""),
+            user: String(p.user || ""), state: String(p.state || ""), stateName: String(p.stateName || ""),
+            cpu: (p.cpu === null || p.cpu === undefined || isNaN(c)) ? -1 : c,
+            rssKb: Number(p.rssKb) || 0,
+            rBps: (p.rBps === null || p.rBps === undefined || isNaN(rb)) ? -1 : rb,
+            wBps: (p.wBps === null || p.wBps === undefined || isNaN(wb)) ? -1 : wb,
+            ioReason: String(p.ioReason || "")
+        };
+    }
+    // Reconcile procModel with shownProcs by PID: drop rows that are gone, move/insert the
+    // rest into order, and `set` only the fields that changed (ListModel skips equal values).
+    function syncProcs() {
+        if (win.tab !== "Processes" || !win.open) {
+            if (procModel.count) procModel.clear();
+            return;
+        }
+        var src = win.shownProcs, want = {}, i, j;
+        for (i = 0; i < src.length; i++) want[src[i].pid] = true;
+        for (i = procModel.count - 1; i >= 0; i--)
+            if (!want[procModel.get(i).pid]) procModel.remove(i);
+        for (i = 0; i < src.length; i++) {
+            var row = win._procRow(src[i]);
+            if (i < procModel.count && procModel.get(i).pid === row.pid) {
+                procModel.set(i, row);
+                continue;
+            }
+            var found = -1;
+            for (j = i + 1; j < procModel.count; j++)
+                if (procModel.get(j).pid === row.pid) { found = j; break; }
+            if (found >= 0) { procModel.move(found, i, 1); procModel.set(i, row); }
+            else procModel.insert(i, row);
+        }
+        while (procModel.count > src.length) procModel.remove(procModel.count - 1);
+    }
+    onShownProcsChanged: win.syncProcs()
+    onTabChanged: win.syncProcs()
     readonly property var selProc: {
         if (!win.selPid)
             return null;
@@ -548,6 +588,8 @@ AppWindow {
         // test hooks (drive the Processes tab without a pointer)
         function selectPid(pid: string): string { win.tab = "Processes"; win.selPid = Number(pid); return String(win.selPid); }
         function askAction(kind: string): string { win.askAction(kind); return ask.shown ? ask.title : "no-sheet"; }
+        function sortBy(k: string): string { win.procSort = k; return k; }
+        function procState(): string { var a = []; for (var i = 0; i < Math.min(4, procModel.count); i++) a.push(procModel.get(i).pid + ":" + procModel.get(i).cpu.toFixed(1)); return "n=" + procModel.count + " sel=" + win.selPid + " first=" + a.join(",") + " selProc=" + (win.selProc ? win.selProc.pid : "none"); }
         function answer(id: string): string { ask.pick(id); return ask.shown ? ask.title : "closed"; }
     }
 
@@ -1573,27 +1615,40 @@ AppWindow {
                     Text { renderType: Theme.textCrisp; Layout.preferredWidth: 78; text: qsTr("RSS"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro; horizontalAlignment: Text.AlignRight }
                     Text { renderType: Theme.textCrisp; Layout.preferredWidth: 170; text: qsTr("I/O RATE"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro; horizontalAlignment: Text.AlignRight }
                 }
-                Flickable {
+                ListView {
+                    id: procFlick
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    id: procFlick
                     clip: true
-                    contentWidth: width
-                    contentHeight: procCol.implicitHeight
+                    spacing: 2
                     boundsBehavior: Flickable.StopAtBounds
+                    reuseItems: true
+                    cacheBuffer: 200
+                    // Only the rows on screen exist; the model is updated IN PLACE by PID
+                    // (see syncProcs), never replaced, so a refresh touches the few rows that
+                    // changed instead of destroying and rebuilding all 160 (fix-apps 2026-11-27:
+                    // that rebuild grew the shell by ~100 MB a second).
+                    model: procModel
                     Keys.onDeletePressed: function (ev) { if (win.selPid > 1) { win.askAction("term"); ev.accepted = true; } }
-                    Column {
-                        id: procCol
-                        width: parent.width
-                        spacing: 2
-                        Repeater {
-                            model: win.shownProcs
+                    delegate:
                             Item {
                                 id: pr
-                                required property var modelData
-                                width: procCol.width
+                                required property int pid
+                                required property string name
+                                required property string cmd
+                                required property string user
+                                required property string state
+                                required property string stateName
+                                required property real cpu
+                                required property real rssKb
+                                required property real rBps
+                                required property real wBps
+                                required property string ioReason
+                                required property int index
+                                width: procFlick.width
                                 height: 34
-                                readonly property bool on: win.selPid === Number(modelData.pid)
+                                readonly property var ioObj: ({ rBps: pr.rBps >= 0 ? pr.rBps : undefined, wBps: pr.wBps >= 0 ? pr.wBps : undefined, ioReason: pr.ioReason })
+                                readonly property bool on: win.selPid === pr.pid
                                 scale: prTap.pressed ? 0.986 : (prHov.hovered ? 1.006 : 1.0)
                                 Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint } }
                                 CutRect {
@@ -1608,7 +1663,7 @@ AppWindow {
                                     height: parent.height - Theme.s3
                                     anchors.verticalCenter: parent.verticalCenter
                                     radius: 1
-                                    color: win.stateColor(pr.modelData.state)
+                                    color: win.stateColor(pr.state)
                                     opacity: 0.85
                                 }
                                 RowLayout {
@@ -1616,22 +1671,22 @@ AppWindow {
                                     anchors.leftMargin: Theme.s4
                                     anchors.rightMargin: Theme.s3
                                     spacing: Theme.s3
-                                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 50; text: String(pr.modelData.pid); color: FaceKit.instDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); elide: Text.ElideRight; clip: true }
-                                    Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: String(pr.modelData.cmd || pr.modelData.name || ""); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; clip: true }
-                                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 78; text: String(pr.modelData.user || "?"); color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; clip: true }
-                                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 54; text: String(pr.modelData.stateName || pr.modelData.state || "?"); color: win.stateColor(pr.modelData.state); font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; clip: true }
-                                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 54; text: win.hasNum(pr.modelData.cpu) ? Number(pr.modelData.cpu).toFixed(1) : qsTr("unavailable"); color: FaceKit.instMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; clip: true }
-                                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 78; text: win.mib(pr.modelData.rssKb); color: FaceKit.instMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; clip: true }
-                                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 170; text: win.procIoText(pr.modelData); color: win.hasNum(pr.modelData.rBps) ? FaceKit.instMuted : win.busyTone; font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.features: ({ "tnum": 1 }); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; clip: true }
+                                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 50; text: String(pr.pid); color: FaceKit.instDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); elide: Text.ElideRight; clip: true }
+                                    Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: String(pr.cmd || pr.name || ""); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; clip: true }
+                                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 78; text: String(pr.user || "?"); color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; clip: true }
+                                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 54; text: String(pr.stateName || pr.state || "?"); color: win.stateColor(pr.state); font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; clip: true }
+                                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 54; text: pr.cpu >= 0 ? pr.cpu.toFixed(1) : qsTr("unavailable"); color: FaceKit.instMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; clip: true }
+                                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 78; text: win.mib(pr.rssKb); color: FaceKit.instMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; clip: true }
+                                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 170; text: win.procIoText(pr.ioObj); color: pr.rBps >= 0 ? FaceKit.instMuted : win.busyTone; font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.features: ({ "tnum": 1 }); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; clip: true }
                                 }
                                 HoverHandler { id: prHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { id: prTap; onTapped: { win.selPid = Number(pr.modelData.pid); procFlick.forceActiveFocus(); } }
+                                TapHandler { id: prTap; onTapped: { win.selPid = pr.pid; procFlick.forceActiveFocus(); } }
                                 TapHandler {
                                     acceptedButtons: Qt.RightButton
                                     onTapped: {
-                                        win.selPid = Number(pr.modelData.pid);
+                                        win.selPid = pr.pid;
                                         procFlick.forceActiveFocus();
-                                        var pid = pr.modelData.pid;
+                                        var pid = pr.pid;
                                         Menu.openAtPointer([
                                             { label: qsTr("End task"), enabled: pid > 1, action: function () { win.askAction("term"); } },
                                             { label: qsTr("Force quit"), enabled: pid > 1, action: function () { win.askAction("kill"); } },
@@ -1640,13 +1695,11 @@ AppWindow {
                                             { label: qsTr("Normal priority"), enabled: pid > 1, action: function () { win.askAction("nice0"); } },
                                             { separator: true },
                                             { label: qsTr("Copy PID"), action: function () { Quickshell.execDetached(["wl-copy", "-n", "--", String(pid)]); } },
-                                            { label: qsTr("Copy command"), action: function () { Quickshell.execDetached(["wl-copy", "-n", "--", String(pr.modelData.cmd || pr.modelData.name || "")]); } }
-                                        ], null, String(pr.modelData.name || pid), 0, 0);
+                                            { label: qsTr("Copy command"), action: function () { Quickshell.execDetached(["wl-copy", "-n", "--", String(pr.cmd || pr.name || "")]); } }
+                                        ], null, String(pr.name || pid), 0, 0);
                                     }
                                 }
                             }
-                        }
-                    }
                 }
                 RowLayout {
                     Layout.fillWidth: true

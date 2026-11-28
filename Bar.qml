@@ -60,6 +60,30 @@ import QtQuick.Effects
 PanelWindow {
     id: bar
 
+    // ── Tray icons an app sends badly ───────────────────────────────────
+    // A tray item with no icon name AND no picture (EasyEffects 8 does this)
+    // is drawn by the icon loader as purple-and-black "missing" squares.
+    // Such items get the app's own theme icon instead, found by the item's id
+    // (the -symbolic one first, so it matches the other mono tray glyphs);
+    // the alias list is for apps whose id is not their icon name.
+    readonly property var trayIconAlias: ({ "easyeffects": "com.github.wwmm.easyeffects-symbolic" })
+    function trayIconFor(item) {
+        var raw = String(item && item.icon ? item.icon : "");
+        var id = String(item && item.id ? item.id : "").toLowerCase();
+        var alias = bar.trayIconAlias[id];
+        if (alias && Quickshell.hasThemeIcon(alias))
+            return "image://icon/" + alias;
+        var named = raw.indexOf("image://icon/") === 0 ? raw.substring(13).split("?")[0] : "";
+        var usable = raw !== "" && (named === "" || named.charAt(0) === "/" || Quickshell.hasThemeIcon(named));
+        if (usable && raw.indexOf("image://qspixmap") !== 0)
+            return raw;
+        if (id !== "" && Quickshell.hasThemeIcon(id + "-symbolic"))
+            return "image://icon/" + id + "-symbolic";
+        if (id !== "" && Quickshell.hasThemeIcon(id))
+            return "image://icon/" + id;
+        return usable ? raw : "image://icon/application-x-executable";
+    }
+
     // HDMI TV is the arcade glass. Nyxus chrome stays on the laptop.
     readonly property bool onTv: bar.screen && String(bar.screen.name || "").indexOf("HDMI") === 0
     visible: !bar.onTv && !Prefs.arcadeMode
@@ -2032,6 +2056,7 @@ PanelWindow {
                     required property int index
                     width: bar.barTrayCell
                     height: 26
+                    readonly property string iconSrc: bar.trayIconFor(trayItem.modelData)
 
                     Image {
                         id: trayIcon
@@ -2044,14 +2069,14 @@ PanelWindow {
                         sourceSize.height: bar.barTrayPx
                         smooth: true
                         fillMode: Image.PreserveAspectFit
-                        source: trayItem.modelData.icon
+                        source: trayItem.iconSrc
                         // QA 2026-11-24: a "-symbolic" tray icon (nm-applet's
                         // ethernet, KDE Connect's phone, Fcitx) is dark line art
                         // that the host is meant to recolour. Drawn as-is it is
                         // near-invisible on the bar, so it read as missing. Those
                         // are drawn through trayTint below (bar text colour);
                         // full-colour icons are untouched.
-                        readonly property bool mono: String(trayItem.modelData.icon).indexOf("symbolic") >= 0
+                        readonly property bool mono: String(trayItem.iconSrc).indexOf("symbolic") >= 0
                         visible: !trayIcon.mono
                         opacity: trayHov.hovered ? 1.0 : 0.78
                         Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
