@@ -201,6 +201,7 @@ Item {
             anchors.margins: 1
             cornerRadius: card.rad
             floorOn: true
+            floorAlpha: Theme.floorAlpha   // floating: 0.95 (owner 2026-11-28)
             seam: true
             lifted: card.hovered
         }

@@ -339,6 +339,7 @@ Item {
         anchors.fill: parent
         cornerRadius: Theme.r3
         floorOn: true
+        floorAlpha: Theme.floorAlpha   // floating: 0.95 (owner 2026-11-28)
     }
     // Swallow presses on the card so the host's dismiss area behind it never fires first.
     MouseArea {
