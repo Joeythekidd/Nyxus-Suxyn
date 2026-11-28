@@ -1281,6 +1281,7 @@ SetPage {
 
         SetIceFace {
             compact: true
+            icon: "globe"      // reaching the internet, by any connection (it wore the Wi-Fi arcs on Ethernet)
             kicker: qsTr("CONNECTION CHECK")
             reading: page.connectivityState !== "" ? page.connectivityState : qsTr("Unknown")
             caption: page.connectivityCheck
@@ -1526,6 +1527,8 @@ SetPage {
         SetRow {
             visible: !!page.det.dev
             glyph: "\uf1eb"
+            // the glyph of the connection that carries the traffic (it was the Wi-Fi arcs on Ethernet too)
+            disc: page.det.type === "ethernet" ? "network-wired" : "network-wireless"
             title: qsTr("Connection")
             sub: String(page.det.name || "") + " · " + String(page.det.dev || "")
             valueText: page.det.type === "wifi" ? qsTr("Wi-Fi")
@@ -1542,12 +1545,14 @@ SetPage {
             visible: !!page.det.dev
             glyph: "\uf6ff"
             title: qsTr("Gateway")
+            sub: qsTr("Where traffic leaves this network")
             valueText: String(page.det.gw || qsTr("none"))
         }
         SetRow {
             visible: !!page.det.dev
             glyph: "\uf0ac"
             title: qsTr("DNS servers")
+            sub: qsTr("They turn names into addresses")
             valueText: page.det.dns && page.det.dns.length ? page.det.dns.join(", ") : qsTr("none")
         }
         SetRow {
