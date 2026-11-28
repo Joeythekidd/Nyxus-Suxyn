@@ -251,7 +251,7 @@ SetPage {
         note: qsTr("The whole computer's time zone and clock. The system asks for permission before it changes either.")
 
         SetRow {
-            glyph: "\uf0ac"
+            icon: "globe"
             title: qsTr("Time zone")
             sub: page.autoTz
                  ? qsTr("Chosen automatically from your location")
@@ -299,7 +299,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf017"
+            icon: "clock"
             title: qsTr("Set time automatically")
             sub: page.ntpNote !== "" ? page.ntpNote
                  : qsTr("Keep this computer's clock in step with internet time servers")
