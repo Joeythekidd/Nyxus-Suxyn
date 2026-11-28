@@ -867,7 +867,10 @@ FloatingWindow {
                                            ? String(UpdateWatch.count)
                                            : (navEntry.pageCount > 0 ? String(navEntry.pageCount) : "")
                                     current: win.currentCategory === navEntry.modelData.id
-                                    focusRing: sidebar.activeFocus && current
+                                    // ONE element shows focus (round 2): the sidebar FocusScope is also
+                                    // activeFocus while the search field inside it has the focus, which
+                                    // lit this outline next to the search FocusRing. Only the index itself.
+                                    focusRing: sidebar.activeFocus && !search.activeFocus && current
                                     onTapped: {
                                         win.openCategory(navEntry.modelData.id);
                                         sidebar.forceActiveFocus();
