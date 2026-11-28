@@ -1537,6 +1537,7 @@ SetPage {
         SetRow {
             visible: !!page.det.dev
             glyph: "\uf0e8"
+            icon: "globe"      // an address on the network (the traffic arrows are the section's own mark, and drawn larger)
             title: qsTr("IP address")
             sub: page.det.ip6 && page.det.ip6.length ? qsTr("IPv6 %1").arg(page.det.ip6[0]) : qsTr("No global IPv6 address")
             valueText: String(page.det.ip4 || qsTr("none"))
@@ -1544,6 +1545,7 @@ SetPage {
         SetRow {
             visible: !!page.det.dev
             glyph: "\uf6ff"
+            icon: "share"      // the node the traffic goes out through
             title: qsTr("Gateway")
             sub: qsTr("Where traffic leaves this network")
             valueText: String(page.det.gw || qsTr("none"))
