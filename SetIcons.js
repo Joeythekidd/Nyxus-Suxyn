@@ -41,7 +41,7 @@ var GLYPH_DISC = {
     "moon": "weather-clear-night", "refresh": "view-refresh", "zoom": "st-scale",
     "gear": "preferences-system", "brush": "preferences-desktop-theme", "display": "preferences-desktop-display",
     "shield": "security-high", "shieldok": "security-high", "user": "user-info", "help": "help-about",
-    "info": "dialog-information", "warn": "dialog-warning", "disk": "drive-harddisk",
+    "info": "dialog-information", "disk": "drive-harddisk",
     "usb": "drive-removable-media", "term": "utilities-terminal", "search": "system-search",
     "power": "system-shutdown", "code": "applications-development", "img": "preferences-desktop-wallpaper",
     "lock": "system-lock-screen"
