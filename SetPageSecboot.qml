@@ -18,6 +18,12 @@ SetPage {
     property string tpm: "0"
     property string lastNote: ""
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        proc.running = true;
+    }
+
     Component.onCompleted: proc.running = true
 
     Process {

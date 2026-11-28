@@ -5,6 +5,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "./appkit"
 import QtQuick.Layouts
 
 AppWindow {
@@ -434,6 +435,7 @@ AppWindow {
             Layout.fillWidth: true
             spacing: Theme.s3
             SetField {
+                FieldMenu { target: parent.inputItem }
                 id: qField
                 Layout.fillWidth: true
                 placeholder: qsTr("City — e.g. Boston, or Kyoto")

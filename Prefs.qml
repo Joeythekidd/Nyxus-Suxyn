@@ -1122,7 +1122,7 @@ Singleton {
             property bool widget_nowplaying_placed: false
             // Widget style (2026-11-20). "orrery" is the fresh-install face;
             // "" on an override means follow widget_style.
-            property string widget_style: "instrument"
+            property string widget_style: "classic"
             property string widget_style_clock: ""
             property string widget_style_vitals: ""
             property string widget_style_calendar: ""

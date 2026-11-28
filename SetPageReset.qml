@@ -37,8 +37,15 @@ SetPage {
 
     // restore points on this disk, read-only (settings-io.py snapshots-list, the Backup page's reader)
     property int snapCount: -1
+    property string snapNote: ""
     readonly property string io: decodeURIComponent(
         String(Qt.resolvedUrl("settings-io.py")).replace(/^file:\/\//, ""))
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        snapProc.running = true;
+    }
+
     Component.onCompleted: snapProc.running = true
     Process {
         id: snapProc
@@ -49,9 +56,12 @@ SetPage {
                 try {
                     var v = JSON.parse(String(this.text));
                     page.snapCount = v && v.ok && v.readable ? (v.snapshots || []).length : -1;
-                } catch (e) { page.snapCount = -1; }
+                    if (!(v && v.ok && v.readable))
+                        page.snapNote = qsTr("Snapshots could not be counted here (the list needs permission or snapper is not set up).");
+                } catch (e) { page.snapCount = -1; page.snapNote = qsTr("Could not read the snapshot count."); }
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read the snapshot count.")); }
     }
 
     SetInstGeneric {
@@ -64,7 +74,7 @@ SetPage {
             { label: qsTr("Schema"), value: SettingsStore.loaded ? "v" + SettingsStore.schemaVersion : "—",
               level: SettingsStore.schemaVersion > SettingsStore.schemaCurrent ? 1 : 0 },
             { label: qsTr("Backup"), value: SettingsStore.lastBackup === "" ? qsTr("None yet") : qsTr("Written") },
-            { label: qsTr("Snapshots"), value: page.snapCount >= 0 ? String(page.snapCount) : "—" }
+            { label: qsTr("Snapshots"), value: page.snapCount >= 0 ? String(page.snapCount) : (page.snapNote !== "" ? qsTr("Not readable") : "—") }
         ]
     }
 

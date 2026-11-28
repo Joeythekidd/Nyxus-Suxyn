@@ -23,30 +23,41 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import nyxus_safe as _safe
+
 STORE = Path(os.path.expanduser("~/.config/nyxus/agenda.json"))
 
 
+#: Plain-words note about the last load/save (a damaged file that was set aside,
+#: a failed save). Callers that talk to the person (calendar-io) pass it on.
+LAST_NOTE = ""
+LAST_SAVE_ERROR = ""
+
+
 def load_agenda() -> list[dict]:
-    try:
-        data = json.loads(STORE.read_text(encoding="utf-8"))
-        return data.get("items", []) if isinstance(data, dict) else []
-    except FileNotFoundError:
-        return []
-    except (json.JSONDecodeError, OSError) as e:
-        print(f"nyxus-agenda: {STORE} unreadable ({e}); starting empty",
-              file=sys.stderr)
-        return []
+    """The items. A damaged agenda.json is never treated as empty-and-overwritable:
+    it is set aside as agenda.json.corrupt-<date> and the newest good backup
+    (agenda.json.bak) is restored (see nyxus_safe)."""
+    global LAST_NOTE
+    data, note = _safe.read_json(
+        STORE, validate=lambda d: isinstance(d, dict) and isinstance(d.get("items", []), list))
+    if note:
+        LAST_NOTE = note
+        print(f"nyxus-agenda: {note}", file=sys.stderr)
+    if isinstance(data, dict):
+        return data.get("items", [])
+    return []
 
 
-def save_agenda(items: list[dict]) -> None:
-    try:
-        STORE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = STORE.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps({"items": items}, indent=2) + "\n",
-                       encoding="utf-8")
-        os.replace(tmp, STORE)          # atomic: never a half-written agenda
-    except OSError as e:
-        print(f"nyxus-agenda: could not save: {e}", file=sys.stderr)
+def save_agenda(items: list[dict]) -> str:
+    """Atomic save that keeps the previous copy as agenda.json.bak. Returns ""
+    on success or a plain-words error (also remembered in LAST_SAVE_ERROR)."""
+    global LAST_SAVE_ERROR
+    err = _safe.write_json(STORE, {"items": items}, indent=2)
+    LAST_SAVE_ERROR = err
+    if err:
+        print(f"nyxus-agenda: {err}", file=sys.stderr)
+    return err
 
 
 def add_item(*, kind: str, title: str, due: str | None = None,
@@ -103,8 +114,36 @@ def update_item(item_id: str, **fields) -> None:
     save_agenda(items)
 
 
-def delete_item(item_id: str) -> None:
-    save_agenda([i for i in load_agenda() if i.get("id") != item_id])
+def delete_item(item_id: str) -> str:
+    return save_agenda([i for i in load_agenda() if i.get("id") != item_id])
+
+
+def delete_occurrence(item_id: str, day: str) -> str:
+    """Remove ONE occurrence of a repeating item (it is skipped on `day`)."""
+    items = load_agenda()
+    for i in items:
+        if i.get("id") == item_id:
+            ex = list(i.get("exdates") or [])
+            if day not in ex:
+                ex.append(day)
+            i["exdates"] = ex
+            break
+    return save_agenda(items)
+
+
+def delete_from(item_id: str, day: str) -> str:
+    """Remove `day` and every later occurrence: the series ends the day before.
+    From its first day on, that is the same as deleting the whole series."""
+    items = load_agenda()
+    out = []
+    for i in items:
+        if i.get("id") == item_id:
+            base = _parse(i.get("due"))
+            if base is None or base.date().isoformat() >= day:
+                continue                      # whole series goes
+            i["until"] = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+        out.append(i)
+    return save_agenda(out)
 
 
 def set_done(item_id: str, done: bool) -> None:
@@ -205,6 +244,11 @@ def occurrences(item: dict, start: date, end: date) -> list[datetime]:
             cur = _shift_months(base, 12 * k)
         else:
             break
+    ex = set(item.get("exdates") or [])
+    until = item.get("until")
+    if ex or until:
+        out = [c for c in out if c.date().isoformat() not in ex
+               and (not until or c.date().isoformat() <= until)]
     return out
 
 

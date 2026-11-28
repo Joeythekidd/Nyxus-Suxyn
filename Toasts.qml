@@ -1074,7 +1074,47 @@ PanelWindow {
                         root.closeKey(toast.key);
                     }
                 }
+
+                // Right-click: the menu every notification area has.
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: function (pt) {
+                        var gp = toast.mapToItem(null, pt.position.x, pt.position.y);
+                        Menu.openAtPointer(root.menuFor(toast.key, toast.appName),
+                                           root.screen, toast.appName || qsTr("Notification"),
+                                           gp.x, gp.y);
+                    }
+                }
             }
         }
+    }
+
+    // Dismiss only closes THE CARD (the flyout still keeps the record), like
+    // the x. Mute uses the per-app switch Settings > Notifications already
+    // has (Sys.setAppNotifyRule "allow"): the app stops interrupting but its
+    // notifications are still recorded in the flyout.
+    function closeAllCards() {
+        var keys = [];
+        for (var i = 0; i < toastModel.count; i++)
+            if (!toastModel.get(i).gone)
+                keys.push(toastModel.get(i).key);
+        for (var k = 0; k < keys.length; k++)
+            root.closeKey(keys[k]);
+    }
+    function menuFor(key, appName) {
+        var rows = [
+            { label: qsTr("Dismiss"), action: function () { root.closeKey(key); } },
+            { label: qsTr("Dismiss all"), action: function () { root.closeAllCards(); } }
+        ];
+        if (appName && appName.length > 0)
+            rows.push({ label: qsTr("Mute %1").arg(appName),
+                        action: function () {
+                            Sys.setAppNotifyRule(appName, "allow", false);
+                            root.closeKey(key);
+                        } });
+        rows.push({ separator: true });
+        rows.push({ label: qsTr("Notification settings…"),
+                    action: function () { Bus.openSettings("notifications"); } });
+        return rows;
     }
 }

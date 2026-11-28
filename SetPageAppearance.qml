@@ -92,7 +92,7 @@ SetPage {
         ghosttyTheme.running = false;
         ghosttyTheme.running = true;
     }
-    Process { id: ghosttyTheme }
+    Process { id: ghosttyTheme; onExited: function (code) { page.track(code, qsTr("Could not update the terminal colours to match the look.")); } }
 
     function resolveMagmaWall() {
         magmaWallProbe.running = false;
@@ -123,6 +123,7 @@ SetPage {
     Process {
         id: soundTheme
         running: false
+        onExited: function (code) { page.track(code, qsTr("Could not switch the sound theme.")); }
     }
 
     // TRK-3812 · the lyrics helper probe. One shot, when the page opens, and

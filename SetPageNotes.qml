@@ -23,6 +23,12 @@ SetPage {
         }
         return b;
     }
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        noteList.running = true;
+    }
+
     Component.onCompleted: noteList.running = true
     Process {
         id: noteList
@@ -30,10 +36,11 @@ SetPage {
         command: ["python3", Quickshell.shellPath("notes-io.py"), "list"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { var r = JSON.parse(String(this.text)); page.noteRows = Array.isArray(r) ? r : []; }
-                catch (e) { page.noteRows = []; }
+                try { var r = JSON.parse(String(this.text)); page.noteRows = Array.isArray(r) ? r : []; page.clearFail(qsTr("Could not read your notes (the notes helper gave no readable list).")); }
+                catch (e) { page.noteRows = []; page.fail(qsTr("Could not read your notes (the notes helper gave no readable list).")); }
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read your notes.")); }
     }
 
     SetInstGeneric {

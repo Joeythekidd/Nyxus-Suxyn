@@ -39,6 +39,14 @@ SetPage {
     property string formatFs: "exfat"
     property string formatConfirm: ""
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        collector.running = true;
+        diskList.running = true;
+        trashWeeklyProbe.running = true;
+    }
+
     Component.onCompleted: {
         collector.running = true;
         diskList.running = true;
@@ -345,6 +353,7 @@ SetPage {
         id: trashOpen
         running: false
         command: ["env", page.execPath, "nyxus-files", "trash:///"]   // TRK-3435
+        onExited: function (code) { page.track(code, qsTr("Could not open the Trash.")); }
     }
 
     Process {

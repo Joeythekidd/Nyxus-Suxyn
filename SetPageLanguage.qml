@@ -159,6 +159,13 @@ SetPage {
         page.writeLayouts(l);
     }
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        localeProbe.running = true;
+        activeProbe.running = true;
+    }
+
     Component.onCompleted: {
         localeProbe.running = true;
         layoutProbe.running = true;
@@ -263,6 +270,7 @@ SetPage {
                 }
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read the active keyboard layout from Hyprland.")); }
     }
 
     Process {

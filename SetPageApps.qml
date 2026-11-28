@@ -27,6 +27,12 @@ SetPage {
     readonly property var mediaIds: ["photos", "video", "music"]
     readonly property var documentIds: ["pdf", "text"]
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        probe.running = true;
+    }
+
     Component.onCompleted: probe.running = true
 
     // ── TRK-4300 · a role is a FAMILY of types, not one ─────────────────

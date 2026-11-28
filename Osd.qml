@@ -133,6 +133,47 @@ PanelWindow {
             root.msgText = text || "";
             root.flash("message");
         }
+
+        // Caps Lock. Compositors do not announce the lock state, so a key
+        // bind calls this after Caps_Lock is pressed (see
+        // handover/hypr-binds-proposed.conf). The keyboard's own LED is the
+        // truth, and it settles a few ms after the key, hence the short wait.
+        function capslock(): void {
+            root.capsCheck();
+        }
+        // For tests and scripts: say a state without reading the LED.
+        function capsshow(on: bool): void {
+            root.showCaps(on);
+        }
+    }
+
+    function capsCheck() {
+        capsWait.restart();
+    }
+    function showCaps(on) {
+        root.msgGlyph = "\uf062";
+        root.msgText = on ? qsTr("Caps Lock on") : qsTr("Caps Lock off");
+        root.flash("message");
+    }
+    Timer {
+        id: capsWait
+        interval: 70
+        onTriggered: {
+            capsRead.running = false;
+            capsRead.running = true;
+        }
+    }
+    Process {
+        id: capsRead
+        command: ["sh", "-c", "cat /sys/class/leds/*::capslock/brightness 2>/dev/null | head -n1"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const t = String(this.text).trim();
+                if (t === "")
+                    return;                  // no LED to read: say nothing
+                root.showCaps(parseInt(t) > 0);
+            }
+        }
     }
 
     property bool armed: false

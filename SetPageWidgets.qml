@@ -25,12 +25,12 @@ SetPage {
     // and Widgets.qml swaps the face live. Thumbnails are static PNGs in
     // thumbs/, rendered once from the real widgets, so this page costs
     // nothing at runtime.
-    readonly property var styleKeys: ["instrument", "classic", "reactor", "deck", "cryo", "orrery", "monolith"]
+    readonly property var styleKeys: ["classic", "instrument", "reactor", "deck", "cryo", "orrery", "monolith"]
     readonly property var styleNames: ({
         "instrument": qsTr("Instrument"), "classic": qsTr("Classic"), "reactor": qsTr("Reactor Core"), "deck": qsTr("Engineering Deck"),
         "cryo": qsTr("Cryo Bank"), "orrery": qsTr("Orrery"), "monolith": qsTr("Monolith")
     })
-    readonly property string styleNow: SettingsStore.stringValue("widget_style", "instrument")
+    readonly property string styleNow: SettingsStore.stringValue("widget_style", "classic")
     readonly property var overrideOptions: {
         var o = [{ value: "", label: qsTr("Follow style") }];
         for (var i = 0; i < page.styleKeys.length; i++)
@@ -70,6 +70,7 @@ SetPage {
             color: Theme.void_
             clip: true
             Image {
+                id: thumbImg
                 anchors.fill: parent
                 fillMode: Image.PreserveAspectCrop
                 verticalAlignment: Image.AlignTop
@@ -77,6 +78,17 @@ SetPage {
                 asynchronous: true
                 source: Qt.resolvedUrl("thumbs/widget-style-" + tile.styleKey + "-"
                                        + (Theme.lookMagma ? "magma" : "ice") + ".png")
+            }
+            // A style with no picture on disk says so instead of showing an
+            // empty box (the Instrument face has none; see fix-settings report).
+            Text {
+                renderType: Theme.textCrisp
+                anchors.centerIn: parent
+                visible: thumbImg.status === Image.Error
+                text: qsTr("No preview")
+                color: Theme.textDim
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
             }
         }
         RowLayout {

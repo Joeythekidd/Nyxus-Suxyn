@@ -45,6 +45,16 @@ SetPage {
     property string permNote: ""
     property string resetApp: ""
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        clipCountProc.running = true;
+        deviceProc.running = true;
+        recentProc.running = true;
+        rememberProc.running = true;
+        permProc.running = true;
+    }
+
     Component.onCompleted: {
         clipCountProc.running = true;
         deviceProc.running = true;
@@ -196,6 +206,7 @@ SetPage {
             if (!running)
                 deviceProc.running = true;
         }
+        onExited: function (code) { page.track(code, qsTr("Could not change the microphone setting.")); }
     }
 
     Process {

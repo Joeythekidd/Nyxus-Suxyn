@@ -24,6 +24,12 @@ SetPage {
     // Ask for a fresh read when the page opens. The watcher is event-driven, so
     // its list is already current — this is for the case where it was started
     // with both features off and has never had an event to react to.
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        UsbWatch.refresh();
+    }
+
     Component.onCompleted: UsbWatch.refresh()
 
     SetInstGeneric {

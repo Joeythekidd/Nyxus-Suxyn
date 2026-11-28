@@ -62,6 +62,13 @@ SetPage {
     readonly property bool firewalldLive: page.backend === "firewalld" && page.hasFirewallCmd
 
     function reload() { st.running = true; }
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.reload();
+        backendProbe.running = true;
+    }
+
     Component.onCompleted: {
         page.reload();
         backendProbe.running = true;
@@ -271,6 +278,7 @@ SetPage {
                 page.listsRead = true;
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read the firewall rules.")); }
     }
 
     Process {
@@ -280,6 +288,7 @@ SetPage {
         stdout: StdioCollector {
             onStreamFinished: page.allServices = page.splitWords(this.text).sort()
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read the firewall's list of services.")); }
     }
 
     Process {

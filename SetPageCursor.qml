@@ -84,6 +84,12 @@ SetPage {
         }
     }
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        themeList.running = true;
+    }
+
     Component.onCompleted: themeList.running = true
 
     readonly property string theme: SettingsStore.stringValue("cursor_theme", "")
@@ -99,6 +105,7 @@ SetPage {
                     console.warn("Cursor: " + m);
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not set the cursor for other apps (gsettings did not accept it).")); }
     }
 
     function applyGtk() {
@@ -106,8 +113,10 @@ SetPage {
             return;
         gtkApply.command = ["sh", "-c",
             'command -v gsettings >/dev/null 2>&1 || exit 0; '
-          + 'gsettings set org.gnome.desktop.interface cursor-theme "$1" 2>/dev/null || true; '
-          + 'gsettings set org.gnome.desktop.interface cursor-size "$2" 2>/dev/null || true',
+          + 'rc=0; '
+          + 'gsettings set org.gnome.desktop.interface cursor-theme "$1" || rc=1; '
+          + 'gsettings set org.gnome.desktop.interface cursor-size "$2" || rc=1; '
+          + 'exit $rc',
             "sh", page.theme, String(page.cursorSize)];
         gtkApply.running = true;
     }

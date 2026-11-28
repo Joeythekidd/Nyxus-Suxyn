@@ -194,6 +194,12 @@ SetPage {
     // Gather when the page is constructed — which, because the window's Loader
     // builds a page on selection and destroys it on the next, means "every
     // time you open About" and never while you are somewhere else.
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        collector.running = true;
+    }
+
     Component.onCompleted: collector.running = true
 
     // ── the report, as text ─────────────────────────────────────────────

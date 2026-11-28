@@ -133,6 +133,15 @@ SetPage {
         return "";
     }
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        idProc.running = true;
+        backupProbe.running = true;
+        usersProbe.running = true;
+        pictureProbe.running = true;
+    }
+
     Component.onCompleted: {
         idProc.running = true;
         backupProbe.running = true;
@@ -651,13 +660,21 @@ SetPage {
                     required property string modelData
                     width: 52
                     height: 52
+                    // Keyboard: Tab reaches each picture, Enter or Space picks it.
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Use this picture")
+                    Keys.onReturnPressed: page.setFace(thumb.modelData)
+                    Keys.onEnterPressed: page.setFace(thumb.modelData)
+                    Keys.onSpacePressed: page.setFace(thumb.modelData)
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.r1
                         color: "transparent"
-                        border.width: Theme.hair
-                        border.color: thumbHov.hovered ? Theme.paintLayers.glacier[0]
-                                                       : Theme.soften(Theme.text, 0.14)
+                        border.width: thumb.activeFocus ? 2 : Theme.hair
+                        border.color: thumb.activeFocus ? Theme.tokenAccentInteractive
+                                      : (thumbHov.hovered ? Theme.paintLayers.glacier[0]
+                                                          : Theme.soften(Theme.text, 0.14))
                     }
                     Image {
                         anchors.fill: parent

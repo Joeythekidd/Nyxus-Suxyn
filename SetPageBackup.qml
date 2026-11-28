@@ -21,6 +21,14 @@ SetPage {
     function reload() { listProc.running = true; }
     // TRK-4300: the readable /.snapshots list first; snapper is the fallback
     // (diskProc calls reload() itself when /.snapshots cannot be read).
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        diskProc.running = true;
+        undoCheckProc.running = true;
+        bkProbe.running = true;
+    }
+
     Component.onCompleted: { diskProc.running = true; undoCheckProc.running = true; bkProbe.running = true; }
 
     // ── TRK-3745 · one parser, two callers ──────────────────────────────
@@ -316,6 +324,7 @@ SetPage {
                     page.chosen = page.shownSnaps[0].num;
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read the snapshot list.")); }
     }
 
     Process {
@@ -445,6 +454,7 @@ SetPage {
         id: rebootProc
         running: false
         command: ["systemctl", "reboot"]
+        onExited: function (code) { page.track(code, qsTr("Could not restart the computer.")); }
     }
 
     readonly property int _snapCount: page.diskRead ? page.shownSnaps.length : page.snaps.length
@@ -751,6 +761,7 @@ SetPage {
     property bool bkScheduled: false
     property bool bkActive: false
     property var bkDrives: []
+    property bool bkDrivesFailed: false
     property string bkNext: ""
     // read-only, from `nyxus-backup status --json` (its own state file): the newest run and the history
     property var bkLastRun: null
@@ -868,7 +879,12 @@ SetPage {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 page.bkDrives = (v && v.drives) ? v.drives : [];
+                page.bkDrivesFailed = !v || (v.ok === false);
             }
+        }
+        onExited: function (code) {
+            if (code !== 0)
+                page.bkDrivesFailed = true;
         }
     }
 
@@ -880,8 +896,10 @@ SetPage {
         stdout: StdioCollector {
             onStreamFinished: {
                 var raw = String(this.text).trim();
-                if (raw === "")
+                if (raw === "") {
+                    page.bkNote = qsTr("Backup status could not be read (the backup helper gave no answer).");
                     return;
+                }
                 var v = null;
                 try {
                     v = JSON.parse(raw);
@@ -1254,7 +1272,8 @@ SetPage {
             title: qsTr("Drive")
             sub: page.bkDrives.length > 0
                  ? qsTr("Drives plugged in now, other than the system disk")
-                 : qsTr("No other drive with a label is plugged in")
+                 : (page.bkDrivesFailed ? qsTr("Could not look for drives (the drive helper failed). Press Look again.")
+                                        : qsTr("No other drive with a label is plugged in"))
 
             RowLayout {
                 spacing: Theme.s3

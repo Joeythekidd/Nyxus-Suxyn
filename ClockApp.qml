@@ -11,6 +11,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "./appkit"
 import QtQuick.Layouts
 
 AppWindow {
@@ -410,6 +411,7 @@ AppWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s3
                 SetField {
+                    FieldMenu { target: parent.inputItem }
                     id: zoneField
                     Layout.fillWidth: true
                     placeholder: qsTr("Add a city, e.g. Europe/Berlin")
@@ -446,6 +448,7 @@ AppWindow {
                 SetNum { text: win.pad(win.alM); size: Theme.instTRead; weight: Font.Bold; lineHeight: 24 }
                 Ghost { icon: "plus"; onTapped: win.alM = (win.alM + 1) % 60 }
                 SetField {
+                    FieldMenu { target: parent.inputItem }
                     id: alField
                     Layout.fillWidth: true
                     placeholder: qsTr("Label (optional)")
@@ -665,9 +668,9 @@ AppWindow {
                         Reminders.startTimer(sec, qsTr("Timer"));
                     }
                 }
-                Ghost { mark: "+1"; onTapped: win.tmMin += 1 }
-                Ghost { mark: "+5"; onTapped: win.tmMin += 5 }
-                Ghost { mark: "+10"; onTapped: win.tmMin += 10 }
+                Ghost { mark: "+1"; onTapped: win.tmMin = Math.min(180, win.tmMin + 1) }
+                Ghost { mark: "+5"; onTapped: win.tmMin = Math.min(180, win.tmMin + 5) }
+                Ghost { mark: "+10"; onTapped: win.tmMin = Math.min(180, win.tmMin + 10) }
             }
             AppPlate {
                 visible: win.timers.length > 0

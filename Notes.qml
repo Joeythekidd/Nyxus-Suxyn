@@ -11,6 +11,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "./appkit"
 import QtQuick.Layouts
 
 AppWindow {
@@ -40,6 +41,8 @@ AppWindow {
     property string query: ""
     property string savedAt: ""
     property bool dirty: false
+    property string saveError: ""
+    property string bakDone: ""
     property string pendingOpen: ""
     property bool loading: false
     property string findNeedle: ""
@@ -296,7 +299,8 @@ AppWindow {
             ax = win.x + p.x;
             ay = win.y + p.y;
         }
-        Menu.openAt(ax, ay, entries, null, m ? m.word : qsTr("Note"));
+        // A FloatingWindow has no global origin (win.x is 0), so ask where the pointer is.
+        Menu.openAtPointer(entries, null, m ? m.word : qsTr("Note"), ax, ay);
     }
 
     function trashCurrent() {
@@ -564,6 +568,7 @@ AppWindow {
         }
     }
 
+    Process { id: bakProc; running: false; command: ["python3", win.io(), "list"] }
     Process {
         id: trashProc
         running: false
@@ -571,6 +576,16 @@ AppWindow {
         onExited: function (code) { if (code !== 0) console.warn("[Notes] note trash exited code " + code); }
         stdout: StdioCollector {
             onStreamFinished: {
+                var j = null;
+                try { j = JSON.parse(String(this.text)); } catch (e) { j = null; }
+                if (!j || !j.ok) {
+                    // The Trash step failed: nothing was deleted. Say so and keep the note open.
+                    ask.show({ title: qsTr("Could not move the note to the Trash"),
+                               body: (j && j.error) ? j.error : qsTr("The Trash did not answer. The note was NOT deleted; it is still in your notes."),
+                               choices: [], cancelLabel: qsTr("OK") }, null);
+                    win.refresh();
+                    return;
+                }
                 win.selectedPath = "";
                 win.fileLocked = false;
                 win.loading = true;
@@ -589,6 +604,11 @@ AppWindow {
         onExited: function (code) { if (code !== 0) console.warn("[Notes] note lock exited code " + code); }
         stdout: StdioCollector {
             onStreamFinished: {
+                try {
+                    var lj = JSON.parse(String(this.text));
+                    if (lj && lj.ok === false)
+                        ask.show({ title: qsTr("Could not lock or unlock the note"), body: String(lj.error || "") + " " + qsTr("The note was left as it was."), choices: [], cancelLabel: qsTr("OK") }, null);
+                } catch (e) { }
                 win.dirty = false;
                 win.refresh();
                 noteFile.reload();
@@ -602,6 +622,14 @@ AppWindow {
         watchChanges: true
         printErrors: false
         onFileChanged: noteFile.reload()
+        onSaved: win.saveError = ""
+        onSaveFailed: function (error) {
+            // The note is NOT on disk: keep it marked unsaved, keep retrying on the
+            // autosave timer, and say so in plain words.
+            win.dirty = true;
+            win.saveError = qsTr("This note could not be saved (%1). Your text is still in the window; nothing was lost. Check the disk space and try again.").arg(String(error));
+            ask.show({ title: qsTr("Note not saved"), body: win.saveError, choices: [], cancelLabel: qsTr("OK") }, null);
+        }
         onLoaded: {
             win.loading = true;
             if (editor.activeFocus && win.dirty) {
@@ -626,6 +654,13 @@ AppWindow {
             win.loading = false;
             win.recomputeFind();
             spellDebounce.restart();
+            // keep one previous copy of the note as it was when opened (outside the notes folder)
+            if (win.bakDone !== win.selectedPath && win.selectedPath.length) {
+                win.bakDone = win.selectedPath;
+                bakProc.command = ["python3", win.io(), "backup", win.selectedPath];
+                bakProc.running = false;
+                bakProc.running = true;
+            }
         }
     }
 
@@ -742,6 +777,7 @@ AppWindow {
                 }
 
                 SetField {
+                    FieldMenu { target: parent.inputItem }
                     id: bookName
                     visible: win.namingBook
                     placeholder: qsTr("Book name")
@@ -824,6 +860,7 @@ AppWindow {
                 }
 
                 SetField {
+                    FieldMenu { target: parent.inputItem }
                     id: queryField
                     placeholder: qsTr("Search notes")
                     onEdited: function (t) { win.query = t; }
@@ -996,8 +1033,8 @@ AppWindow {
                 Layout.fillWidth: true
                 visible: win.selectedPath.length > 0
                 label: qsTr("Note")
-                status: win.noteLocked ? qsTr("Locked") : (win.dirty ? qsTr("Unsaved") : qsTr("Saved"))
-                level: win.noteLocked ? -1 : (win.dirty ? 1 : 0)
+                status: win.noteLocked ? qsTr("Locked") : (win.saveError.length ? qsTr("NOT SAVED") : (win.dirty ? qsTr("Unsaved") : qsTr("Saved")))
+                level: win.noteLocked ? -1 : (win.saveError.length ? 2 : (win.dirty ? 1 : 0))
                 live: win.currentNote ? String(win.currentNote.book || "") : ""
                 readouts: [{ label: qsTr("Words"), value: win.noteLocked ? "—" : String(win.wordCount) },
                            { label: qsTr("Chars"), value: win.noteLocked ? "—" : String(win.charCount) },
@@ -1033,6 +1070,7 @@ AppWindow {
                             spacing: Theme.s3
 
                             SetField {
+                                FieldMenu { target: parent.inputItem }
                                 id: findField
                                 placeholder: qsTr("Find in note")
                                 enabled: win.selectedPath.length > 0 && !win.noteLocked
@@ -1074,6 +1112,7 @@ AppWindow {
                                 onTapped: win.findStep(1)
                             }
                             SetField {
+                                FieldMenu { target: parent.inputItem }
                                 id: replaceField
                                 Layout.preferredWidth: 140
                                 placeholder: qsTr("Replace")
@@ -1346,4 +1385,6 @@ AppWindow {
             }
         }
     }
+
+    AskSheet { id: ask; anchors.fill: parent; z: 90 }
 }

@@ -101,13 +101,19 @@ def _run(cmd, timeout=4, text=True):
 
 
 def _write_priv(path: Path, value: str) -> tuple[bool, str]:
+    # Root write: only inside /sys, and the helper programs are named by absolute
+    # path (a bare "tee"/"pkexec" would be looked up in the caller's PATH, whose
+    # first entry is a folder the user can write).
+    real = os.path.realpath(str(path))
+    if not real.startswith("/sys/"):
+        return False, "refusing a privileged write outside /sys: " + real
     try:
         path.write_text(value + "\n")
         return True, ""
     except PermissionError:
         try:
             r = subprocess.run(
-                ["pkexec", "tee", str(path)],
+                ["/usr/bin/pkexec", "/usr/bin/tee", real],
                 input=(value + "\n").encode(),
                 capture_output=True,
                 timeout=20,
@@ -886,7 +892,7 @@ def _kill(pid: int) -> dict:
         os.kill(pid, signal.SIGTERM)
         return {"ok": True, "pid": pid, "signal": "SIGTERM"}
     except PermissionError:
-        r = _run(["pkexec", "kill", "-TERM", str(pid)], timeout=12)
+        r = _run(["/usr/bin/pkexec", "/usr/bin/kill", "-TERM", str(pid)], timeout=12)
         if r and r.returncode == 0:
             return {"ok": True, "pid": pid, "signal": "SIGTERM", "elevated": True}
         err = (r.stderr or "").strip() if r else "permission denied"

@@ -22,6 +22,7 @@ SetPage {
     property var mice: []
     property var touchpads: []
     property bool probed: false
+    property bool listFailed: false
     property string pollText: ""
 
     readonly property bool follow: SettingsStore.numberValue("mouse_follow", 1) !== 0
@@ -37,6 +38,8 @@ SetPage {
                     d = JSON.parse(String(this.text));
                 } catch (e) {
                     console.warn("Mouse: hyprctl devices did not return JSON — " + e);
+                    page.listFailed = true;
+                    page.fail(qsTr("Hyprland gave no readable list of mice and touchpads."));
                     page.probed = true;
                     return;
                 }
@@ -51,18 +54,34 @@ SetPage {
                     else
                         m.push(all[i]);
                 }
+                page.clearFail(qsTr("Hyprland gave no readable list of mice and touchpads."));
+                page.listFailed = false;
                 page.mice = m;
                 page.touchpads = t;
                 page.probed = true;
             }
         }
+        onExited: function (code) {
+            if (code !== 0) {
+                page.listFailed = true;
+                page.probed = true;
+            }
+            page.track(code, qsTr("Could not read the list of mice and touchpads from Hyprland."));
+        }
+    }
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        devices.running = true;
+        polling.running = true;
     }
 
     Component.onCompleted: { devices.running = true; polling.running = true; }
 
     SetInstGeneric {
         label: qsTr("Pointer")
-        status: !page.probed ? qsTr("Reading") : (page.mice.length + page.touchpads.length > 0 ? qsTr("Live") : qsTr("No device"))
+        status: !page.probed ? qsTr("Reading") : (page.listFailed ? qsTr("Not readable") : (page.mice.length + page.touchpads.length > 0 ? qsTr("Live") : qsTr("No device")))
         level: !page.probed || page.mice.length + page.touchpads.length === 0 ? -1 : 0
         live: page.mice.length > 0 ? String(page.mice[0].name || "") : ""
         readouts: [
@@ -192,7 +211,7 @@ SetPage {
         SetRow {
             visible: page.probed && page.mice.length === 0 && page.touchpads.length === 0
             title: qsTr("Pointer")
-            sub: qsTr("No pointing device reported")
+            sub: page.listFailed ? qsTr("The device list could not be read, so this may not be empty") : qsTr("No pointing device reported")
         }
 
         Repeater {

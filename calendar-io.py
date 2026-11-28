@@ -89,10 +89,14 @@ def _pack(when: datetime, it: dict) -> dict:
 def cmd_range(a: str, b: str) -> None:
     start = date.fromisoformat(a)
     end = date.fromisoformat(b)
+    import nyxus_agenda as _ag
+    import nyxus_safe as _safe
     rows = [_pack(when, it) for when, it in items_between(start, end)]
     rows.sort(key=lambda r: (r["iso"], 0 if r["allDay"] else 1, r["start"]))
+    notices = _safe.pending_notices([_ag.STORE, Path(rs.store_path())])
     json.dump({
         "ok": True,
+        "notices": notices,
         "events": rows,
         "categories": [{"id": c, "colour": CAT_COLOUR[c]} for c in CATEGORIES],
     }, sys.stdout)
@@ -199,15 +203,30 @@ def cmd_save(payload: str) -> None:
             "done": False, "created": datetime.now().isoformat(timespec="seconds"),
             **fields,
         })
-    save_agenda(items)
+    err = save_agenda(items)
+    if err:
+        json.dump({"ok": False, "error": err}, sys.stdout)
+        return
     json.dump({"ok": True, "id": eid, "due": fields["due"],
                "allDay": all_day, "remind": remind, "repeat": rep,
                "title": title}, sys.stdout)
 
 
-def cmd_delete(eid: str) -> None:
-    delete_item(eid)
-    json.dump({"ok": True}, sys.stdout)
+def cmd_delete(eid: str, mode: str = "all", day: str = "") -> None:
+    """delete ID            -> the whole event / series
+    delete ID one DAY       -> only that day's occurrence of a repeating event
+    delete ID following DAY -> that day and every later one"""
+    from nyxus_agenda import delete_from, delete_occurrence
+    if mode == "one" and day:
+        err = delete_occurrence(eid, day)
+    elif mode == "following" and day:
+        err = delete_from(eid, day)
+    else:
+        err = delete_item(eid)
+    if err:
+        json.dump({"ok": False, "error": err}, sys.stdout)
+    else:
+        json.dump({"ok": True}, sys.stdout)
 
 
 def cmd_done(eid: str) -> None:
@@ -389,7 +408,11 @@ if __name__ == "__main__":
     elif op == "save" and args:
         cmd_save(args[0])
     elif op == "delete" and args:
-        cmd_delete(args[0])
+        cmd_delete(args[0], args[1] if len(args) > 1 else "all", args[2] if len(args) > 2 else "")
+    elif op == "ack-notices":
+        import nyxus_safe as _safe
+        _safe.ack_notices(args)
+        json.dump({"ok": True}, sys.stdout)
     elif op == "done" and args:
         cmd_done(args[0])
     elif op == "migrate":

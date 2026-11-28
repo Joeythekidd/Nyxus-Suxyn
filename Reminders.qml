@@ -565,8 +565,16 @@ Singleton {
     // ── persistence ──────────────────────────────────────────────────
     property bool _writeQueued: false
 
+    // Set while a damaged reminders.json is being set aside / restored, so
+    // nothing is ever written over a file we could not read.
+    property bool _recovering: false
+    property int _recTries: 0
     function persist() {
         store.changed();
+        if (store._recovering) {
+            store._writeQueued = true;
+            return;
+        }
         if (writer.running) {
             store._writeQueued = true;      // never drop a write that lands mid-flight
             return;
@@ -583,6 +591,8 @@ Singleton {
         id: writer
         command: ["sh", "-c",
             'mkdir -p "$NYX_DIR" && cat > "$NYX_DIR/.reminders.tmp" '
+            + '&& { if python3 -c "import json,sys;json.load(open(sys.argv[1]))" "$NYX_DIR/reminders.json" 2>/dev/null; '
+            + 'then cp -p "$NYX_DIR/reminders.json" "$NYX_DIR/reminders.json.bak"; fi; true; } '
             + '&& mv -f "$NYX_DIR/.reminders.tmp" "$NYX_DIR/reminders.json"']
         environment: ({ "NYX_DIR": store.dir })
         stdinEnabled: true
@@ -590,8 +600,12 @@ Singleton {
             writer.write(JSON.stringify(store.items));
             writer.stdinEnabled = false;
         }
-        onExited: {
+        onExited: function (code) {
             writer.stdinEnabled = true;
+            if (code !== 0)
+                Sys.announce(qsTr("Reminders could not be saved"),
+                             qsTr("Your latest change to the reminders list was not written to disk (error %1). The previous copy is untouched.").arg(code),
+                             "Nyxus", "alert", true, false);
             if (store._writeQueued) {
                 store._writeQueued = false;
                 writer.running = true;
@@ -617,21 +631,54 @@ Singleton {
                 console.warn("Reminders: could not read " + store.path + " (error " + error + ")");
         }
         onLoaded: {
+            var parsed = null, good = false;
             try {
-                var parsed = JSON.parse(reader.text());
-                var raw = Array.isArray(parsed) ? parsed : [];
-                var normed = [];
-                for (var i = 0; i < raw.length; i++) {
-                    var n = store._norm(raw[i]);
-                    if (n) normed.push(n);
-                }
-                store.items = normed;
-                store.changed();
-            } catch (e) {
-                console.warn("Reminders: " + store.path + " is not valid JSON ("
-                             + e + ") — starting empty rather than discarding it. "
-                             + "The file has NOT been overwritten.");
+                parsed = JSON.parse(reader.text());
+                good = Array.isArray(parsed);
+            } catch (e) { good = false; }
+            if (!good) {
+                // Never treat an unreadable file as empty: set it aside, restore
+                // the newest good backup, tell the person (see nyxus_remstore.py).
+                console.warn("Reminders: " + store.path + " is damaged; setting it aside");
+                store._recovering = true;
                 store.items = [];
+                store._recTries += 1;
+                if (store._recTries > 2) {
+                    // Could not set it aside: keep saves blocked for this session
+                    // rather than ever overwriting the unreadable file.
+                    Sys.announce(qsTr("Reminders file is unreadable"),
+                                 qsTr("Reminders could not be loaded and the file could not be set aside, so nothing will be saved until it is fixed: %1").arg(store.path),
+                                 "Nyxus", "alert", true, false);
+                    return;
+                }
+                recoverer.running = false;
+                recoverer.running = true;
+                return;
+            }
+            var normed = [];
+            for (var i = 0; i < parsed.length; i++) {
+                var n = store._norm(parsed[i]);
+                if (n) normed.push(n);
+            }
+            store.items = normed;
+            store.changed();
+        }
+    }
+    Process {
+        id: recoverer
+        command: ["python3", store.migrateScript.replace(/clock-io\.py$/, "nyxus_remstore.py"), "recover"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var note = "";
+                try { note = String(JSON.parse(String(this.text)).note || ""); } catch (e) { }
+                store._recovering = false;
+                if (note.length)
+                    Sys.announce(qsTr("Reminders file was damaged"), note, "Nyxus", "alert", true, false);
+                reader.reload();                       // picks up the restored file (or none)
+                if (store._writeQueued) {
+                    store._writeQueued = false;
+                    store.persist();
+                }
             }
         }
     }

@@ -36,6 +36,12 @@ SetPage {
     readonly property string sharePhrase: page.shareName !== "" && page.shareFolder !== ""
         ? "SHARE " + page.shareName + " " + page.shareFolder : ""
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        shareStatus.running = true;
+    }
+
     Component.onCompleted: shareStatus.running = true
 
     function refresh() {

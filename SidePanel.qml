@@ -485,9 +485,12 @@ PanelWindow {
         }
     }
 
-    property string wifiJoinSsid: ""
+    // The join request, the busy flag and the error text live in Sys (one
+    // copy for this panel and Settings). Only the password box text is local.
+    readonly property string wifiJoinSsid: Sys.wifiJoinReq
     property string wifiJoinPass: ""
-    property string wifiJoinErr: ""
+    property bool wifiShowPass: false
+    onWifiJoinSsidChanged: if (!root.wifiJoinSsid.length) { root.wifiJoinPass = ""; root.wifiShowPass = false; }
 
     property var vpnRows: []
     property string vpnName: ""
@@ -544,38 +547,7 @@ PanelWindow {
     function wifiJoin() {
         if (!root.wifiJoinSsid.length)
             return;
-        root.wifiJoinErr = "";
-        if (root.wifiJoinPass.length)
-            wifiJoinProc.command = ["nmcli", "-w", "20", "device", "wifi",
-                                    "connect", root.wifiJoinSsid,
-                                    "password", root.wifiJoinPass];
-        else
-            wifiJoinProc.command = ["nmcli", "-w", "20", "device", "wifi",
-                                    "connect", root.wifiJoinSsid];
-        wifiJoinProc.running = false;
-        wifiJoinProc.running = true;
-    }
-    Process {
-        id: wifiJoinProc
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var t = String(this.text).trim();
-                if (t.length && t.toLowerCase().indexOf("error") >= 0)
-                    root.wifiJoinErr = t;
-            }
-        }
-        stderr: StdioCollector {
-            onStreamFinished: {
-                var t = String(this.text).trim();
-                if (t.length)
-                    root.wifiJoinErr = t;
-            }
-        }
-        onRunningChanged: {
-            if (!running && root.wifiJoinErr.length === 0)
-                root.wifiJoinSsid = "";
-        }
+        Sys.wifiJoin(root.wifiJoinSsid, root.wifiJoinPass);
     }
 
     // Click on anything that is not this surface collapses the panel — the
@@ -2413,9 +2385,14 @@ PanelWindow {
                 spacing: Theme.s2
                 Repeater {
                     model: Sys.wifiNetworks
-                    delegate: Pane {
+                    delegate: ColumnLayout {
+                      id: wifiRowCol
+                      required property var modelData
+                      Layout.fillWidth: true
+                      spacing: Theme.s2
+                    Pane {
                         id: netRow
-                        required property var modelData
+                        property var modelData: wifiRowCol.modelData
                         Layout.fillWidth: true
                         Layout.preferredHeight: 34
                     elevation: 1
@@ -2445,7 +2422,7 @@ PanelWindow {
                                     height: 4 + bar.index * 4
                                     y: 12 - height
                                     radius: 1
-                                    color: (netRow.modelData.signalStrength || 0) >= (bar.index + 1) * 28
+                                    color: Sys.wifiPct(netRow.modelData) >= (bar.index + 1) * 28
                                            ? (netRow.modelData.connected ? root.iceInteractive : Theme.textMuted)
                                            : Theme.soften(Theme.text, 0.14)
                                 }
@@ -2462,9 +2439,13 @@ PanelWindow {
                         }
                         Text {
                             renderType: Theme.textCrisp
-                            text: netRow.modelData.connected ? qsTr("Connected")
-                                : (netRow.modelData.known ? "Saved" : "")
-                            color: netRow.modelData.connected ? root.iceInteractive : Theme.textDim
+                            readonly property bool busyHere: Sys.wifiBusyName === String(netRow.modelData.name)
+                            text: busyHere ? (Sys.wifiBusyKind === "disconnect" ? qsTr("Disconnecting…")
+                                              : (Sys.wifiBusyKind === "forget" ? qsTr("Forgetting…") : qsTr("Connecting…")))
+                                : (netRow.modelData.connected ? qsTr("Connected")
+                                : (netRow.modelData.known ? qsTr("Saved")
+                                : (Sys.wifiIsOpen(netRow.modelData) ? qsTr("Open") : qsTr("Locked"))))
+                            color: netRow.modelData.connected || busyHere ? root.iceInteractive : Theme.textDim
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                         }
@@ -2473,19 +2454,142 @@ PanelWindow {
                     TapHandler {
                         id: netTap
                         onTapped: {
-                            if (netRow.modelData.connected)
-                                netRow.modelData.disconnect();
-                            else if (netRow.modelData.known) {
-                                root.wifiJoinSsid = "";
-                                netRow.modelData.connect();
-                            } else {
-                                root.wifiJoinErr = "";
-                                root.wifiJoinPass = "";
-                                root.wifiJoinSsid = String(netRow.modelData.name || "");
+                            Sys.wifiForgetAsk = "";
+                            root.wifiJoinPass = "";
+                            root.wifiShowPass = false;
+                            // saved -> switch now (even while connected to another);
+                            // the active row opens Disconnect / Forget; a new secured
+                            // network asks for its password; an open one just joins.
+                            Sys.wifiTap(netRow.modelData);
+                        }
+                    }
+                    }
+                    // Active network: details + Disconnect / Forget. Forget asks first.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.s5
+                        Layout.rightMargin: Theme.s5
+                        spacing: Theme.s5
+                        visible: wifiRowCol.modelData.connected && Sys.wifiExpanded === String(wifiRowCol.modelData.name)
+                        Text {
+                            renderType: Theme.textCrisp
+                            visible: Sys.wifiForgetAsk === String(wifiRowCol.modelData.name)
+                            text: qsTr("Forget %1?").arg(String(wifiRowCol.modelData.name))
+                            color: Theme.text
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tMicro
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            visible: Sys.wifiForgetAsk !== String(wifiRowCol.modelData.name)
+                            text: qsTr("Disconnect")
+                            color: root.iceInteractive
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            TapHandler { onTapped: Sys.wifiDisconnect(String(wifiRowCol.modelData.name)) }
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            visible: Sys.wifiForgetAsk !== String(wifiRowCol.modelData.name)
+                            text: qsTr("Forget")
+                            color: root.magmaPrimary
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            TapHandler { onTapped: Sys.wifiForgetAsk = String(wifiRowCol.modelData.name) }
+                        }
+                        Item { Layout.fillWidth: true; visible: Sys.wifiForgetAsk !== String(wifiRowCol.modelData.name) }
+                        Text {
+                            renderType: Theme.textCrisp
+                            visible: Sys.wifiForgetAsk === String(wifiRowCol.modelData.name)
+                            text: qsTr("Yes, forget")
+                            color: root.magmaPrimary
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            TapHandler {
+                                onTapped: {
+                                    var n = String(wifiRowCol.modelData.name);
+                                    Sys.wifiForgetAsk = "";
+                                    Sys.wifiForget(n);
+                                }
                             }
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            visible: Sys.wifiForgetAsk === String(wifiRowCol.modelData.name)
+                            text: qsTr("No")
+                            color: root.iceInteractive
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            TapHandler { onTapped: Sys.wifiForgetAsk = "" }
                         }
                     }
                 }
+                }
+            }
+
+            // Connecting… with a way out, a plain result line, and the
+            // "auto-connect is paused" repair.
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s4
+                visible: Sys.wifiBusy || Sys.wifiNote.length > 0
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    text: Sys.wifiBusy
+                          ? (Sys.wifiBusyKind === "disconnect" ? qsTr("Disconnecting from %1…").arg(Sys.wifiBusyName)
+                             : (Sys.wifiBusyKind === "forget" ? qsTr("Forgetting %1…").arg(Sys.wifiBusyName)
+                                : qsTr("Connecting to %1…").arg(Sys.wifiBusyName)))
+                          : Sys.wifiNote
+                    color: Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tMicro
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideRight
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    visible: Sys.wifiBusy && (Sys.wifiBusyKind === "switch" || Sys.wifiBusyKind === "join")
+                    text: qsTr("Cancel")
+                    color: root.iceInteractive
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tCaption
+                    TapHandler { onTapped: Sys.wifiCancel() }
+                }
+            }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                visible: Sys.wifiErr.length > 0 && root.wifiJoinSsid.length === 0
+                text: Sys.wifiErr
+                color: root.magmaPrimary
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tMicro
+                wrapMode: Text.Wrap
+                TapHandler { onTapped: Sys.wifiClearError() }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s4
+                visible: Sys.wifiAutoPaused
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    text: qsTr("Auto-connect is paused on this adapter.")
+                    color: Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tMicro
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    text: qsTr("Turn on")
+                    color: root.iceInteractive
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tCaption
+                    TapHandler { onTapped: Sys.wifiResumeAuto() }
                 }
             }
 
@@ -2523,12 +2627,22 @@ PanelWindow {
                             color: Theme.text
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
-                            echoMode: TextInput.Password
+                            echoMode: root.wifiShowPass ? TextInput.Normal : TextInput.Password
                             clip: true
+                            text: root.wifiJoinPass
+                            Keys.onEscapePressed: { Sys.wifiJoinReq = ""; root.wifiJoinPass = ""; Sys.wifiClearError(); }
                             onTextChanged: root.wifiJoinPass = text
                             onAccepted: root.wifiJoin()
                             onVisibleChanged: if (visible) wifiPass.forceActiveFocus()
                         }
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        text: root.wifiShowPass ? qsTr("Hide") : qsTr("Show")
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption
+                        color: root.iceInteractive
+                        TapHandler { onTapped: root.wifiShowPass = !root.wifiShowPass }
                     }
                     Text {
                         renderType: Theme.textCrisp
@@ -2538,12 +2652,26 @@ PanelWindow {
                         color: root.iceInteractive
                         TapHandler { onTapped: root.wifiJoin() }
                     }
+                    Text {
+                        renderType: Theme.textCrisp
+                        text: qsTr("Cancel")
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption
+                        color: root.iceInteractive
+                        TapHandler {
+                            onTapped: {
+                                Sys.wifiJoinReq = "";
+                                root.wifiJoinPass = "";
+                                Sys.wifiClearError();
+                            }
+                        }
+                    }
                 }
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
-                    visible: root.wifiJoinErr.length > 0
-                    text: root.wifiJoinErr
+                    visible: Sys.wifiErr.length > 0
+                    text: Sys.wifiErr
                     color: root.magmaPrimary
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
@@ -3049,6 +3177,47 @@ PanelWindow {
                                 wrapMode: Text.WordWrap
                                 visible: !!notif.modelData.body
                             }
+                            // The sender's own action buttons (Reply, Open,
+                            // Snooze...), up to three, same as the toast.
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: Theme.s3
+                                visible: notifActs.count > 0
+                                Repeater {
+                                    id: notifActs
+                                    model: {
+                                        var out = [];
+                                        var acts = notif.modelData.actions || [];
+                                        for (var i = 0; i < acts.length && out.length < 3; i++)
+                                            if (String(acts[i].identifier) !== "default" && String(acts[i].text || "") !== "")
+                                                out.push(acts[i]);
+                                        return out;
+                                    }
+                                    delegate: Rectangle {
+                                        id: actBtn
+                                        required property var modelData
+                                        height: 26
+                                        width: actLbl.implicitWidth + Theme.s5 * 2
+                                        radius: 13
+                                        color: Theme.soften(root.unreadInteractive, actHov.hovered ? 0.28 : 0.16)
+                                        border.width: 1
+                                        border.color: root.unreadInteractive
+                                        Text {
+                                            id: actLbl
+                                            renderType: Theme.textCrisp
+                                            anchors.centerIn: parent
+                                            text: String(actBtn.modelData.text)
+                                            color: Theme.text
+                                            font.family: Theme.fUi
+                                            font.pixelSize: Theme.tCaption
+                                        }
+                                        HoverHandler { id: actHov; cursorShape: Qt.PointingHandCursor }
+                                        TapHandler {
+                                            onTapped: { try { actBtn.modelData.invoke(); } catch (e) { } }
+                                        }
+                                    }
+                                }
+                            }
                         }
                         Text {
                             renderType: Theme.textCrisp
@@ -3060,8 +3229,41 @@ PanelWindow {
                             TapHandler { onTapped: notif.modelData.dismiss() }
                         }
                     }
+                    // A Quickshell Notification has no `activate()`: the old tap
+                    // did nothing. What a sender asks for on click is its
+                    // "default" action; run that, as the toast does.
                     TapHandler {
-                        onTapped: notif.modelData.activate ? notif.modelData.activate() : null
+                        onTapped: {
+                            var acts = notif.modelData.actions || [];
+                            for (var i = 0; i < acts.length; i++) {
+                                if (String(acts[i].identifier) === "default") {
+                                    try { acts[i].invoke(); } catch (e) { }
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    // Right-click: Dismiss / Mute this app / Notification settings.
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: function (pt) {
+                            var gp = notif.mapToItem(null, pt.position.x, pt.position.y);
+                            var app = String(notif.modelData.appName || "");
+                            var rows = [
+                                { label: qsTr("Dismiss"),
+                                  action: function () { notif.modelData.dismiss(); } }
+                            ];
+                            if (app.length)
+                                rows.push({ label: qsTr("Mute %1").arg(app),
+                                            action: function () {
+                                                Sys.setAppNotifyRule(app, "allow", false);
+                                                notif.modelData.dismiss();
+                                            } });
+                            rows.push({ separator: true });
+                            rows.push({ label: qsTr("Notification settings…"),
+                                        action: function () { Bus.openSettings("notifications"); } });
+                            Menu.openAtPointer(rows, root.screen, app || qsTr("Notification"), gp.x, gp.y);
+                        }
                     }
                 }
             }

@@ -690,6 +690,7 @@ SetPage {
         // graffiti lane; when it grows a real flag for the kept collection
         // this is the one line that changes.
         command: ["env", page.execPath, "nyxus-media"]   // TRK-3435
+        onExited: function (code) { page.track(code, qsTr("Could not open the media keeps.")); }
     }
 
     Process {
@@ -702,6 +703,7 @@ SetPage {
                     console.warn("Sound: test tone — " + String(this.text).trim());
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not play the sound theme demo.")); }
     }
 
     // Walks the user-override stereo dir (the live pack). nyxus-sound

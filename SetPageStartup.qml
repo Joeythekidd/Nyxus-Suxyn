@@ -58,6 +58,13 @@ SetPage {
         if (!listProc.running)
             listProc.running = true;
     }
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.reload();
+        appsProc.running = true;
+    }
+
     Component.onCompleted: { page.reload(); appsProc.running = true; }
 
     Process {
@@ -90,6 +97,7 @@ SetPage {
                 page.addable = (v && v.apps) ? v.apps : [];
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read the startup apps.")); }
     }
 
     Process {

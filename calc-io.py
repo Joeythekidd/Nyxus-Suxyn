@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 import json
 import math
 import operator as op
@@ -51,7 +52,14 @@ def evaluate(expr: str, degrees: bool = True) -> float:
                 .replace("−", "-").replace("^", "**").replace(",", "")
                 .replace("_", ""))
     if "%" in expr:
-        expr = expr.replace("%", "/100")
+        # "200+10%" means 200 + 10% OF 200 = 220 (and "200-10%" = 180), as on a phone or a
+        # desk calculator. "50*10%" and a lone "10%" are plain hundredths (5, 0.1).
+        m = re.match(r"^(.+?)([+\-])\s*(\d+(?:\.\d+)?)%\s*$", expr)
+        if m and m.group(1).count("(") == m.group(1).count(")") and "%" not in m.group(1):
+            base, op, pct = m.group(1), m.group(2), m.group(3)
+            expr = f"({base}){op}(({base})*{pct}/100)"
+        else:
+            expr = expr.replace("%", "/100")
     funcs = _make_funcs(degrees)
 
     def walk(n):
@@ -127,11 +135,13 @@ def bases(v) -> list[dict]:
 
 
 def main() -> int:
-    raw = sys.stdin.read() if not sys.stdin.isatty() else ""
-    if raw.strip():
-        req = json.loads(raw)
+    # The request is the first argument. Only fall back to stdin when there is none:
+    # reading stdin first blocks forever when the caller leaves the pipe open.
+    if len(sys.argv) > 1:
+        req = json.loads(sys.argv[1])
     else:
-        req = json.loads(sys.argv[1]) if len(sys.argv) > 1 else {}
+        raw = sys.stdin.read() if not sys.stdin.isatty() else ""
+        req = json.loads(raw) if raw.strip() else {}
     expr = str(req.get("expr", "") or "")
     degrees = bool(req.get("degrees", True))
     group = bool(req.get("group", True))

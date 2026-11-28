@@ -15,6 +15,7 @@ AppWindow {
     open: Bus.viewerOpen
     onDismissed: {
         win.persist();
+        win.goFullscreen(false);
         Bus.viewerOpen = false;
     }
     implicitWidth: 1150
@@ -29,8 +30,8 @@ AppWindow {
     property string zoom: "fit"   // "fit" | "actual" | "custom" (custom is session-only)
     property real zoomLevel: 1.0  // used when zoom === "custom"
     readonly property var zoomSteps: [0.25, 0.33, 0.5, 0.67, 1, 1.5, 2, 3, 4, 6, 8]
-    readonly property real fitScale: win.imgW > 0 && win.imgH > 0
-        ? Math.min(1, stage.width / win.imgW, stage.height / win.imgH) : 1
+    readonly property real fitScale: win.effW > 0 && win.effH > 0
+        ? Math.min(1, stage.width / win.effW, stage.height / win.effH) : 1
     readonly property real curScale: win.zoom === "actual" ? 1
         : (win.zoom === "custom" ? win.zoomLevel : win.fitScale)
     property int interval: 4
@@ -41,6 +42,22 @@ AppWindow {
     property int imgW: 0
     property int imgH: 0
     property var exif: ({})
+    // what the picture area shows: the original when Qt can read it, a cached
+    // converted copy for HEIC / WebP / AVIF / TIFF (viewer-io.py prep)
+    property string shown: ""
+    property bool converting: false
+    property string loadError: ""
+    property var thumbs: ({})
+    property bool askTrash: false
+    property string notice: ""
+    readonly property var nativeExts: [".png", ".jpg", ".jpeg", ".gif", ".bmp", ".svg", ".ico"]
+    // size of the picture as it is drawn (a quarter turn swaps width and height)
+    readonly property bool keysActive: keyHost.activeFocus
+    readonly property bool sheetFocus: trashSheet.activeFocus
+    readonly property int winVis: keyHost.Window.window ? keyHost.Window.window.visibility : 0
+    readonly property bool turned: win.rot === 90 || win.rot === 270
+    readonly property real effW: win.turned ? win.imgH : win.imgW
+    readonly property real effH: win.turned ? win.imgW : win.imgH
 
     readonly property color ice: Theme.tokenAccentPrimary
     readonly property color iceHair: Theme.tokenAccentHairline
@@ -98,22 +115,153 @@ AppWindow {
         Menu.openAtPointer(win.fileContextEntries(path), null, title || path,
                            win.x + gp.x, win.y + gp.y);
     }
+    function isNative(path) {
+        var s = String(path || "").toLowerCase();
+        for (var i = 0; i < win.nativeExts.length; i++)
+            if (s.length >= win.nativeExts[i].length
+                    && s.substring(s.length - win.nativeExts[i].length) === win.nativeExts[i])
+                return true;
+        return false;
+    }
+    function say(text) {
+        win.notice = text;
+        win.status = text;
+        noticeTimer.restart();
+    }
+    function takeKeys() { keyHost.forceActiveFocus(); }
+    // `fullscreen` is the window's own property (Quickshell FloatingWindow): it asks the compositor
+    function goFullscreen(on) { win.fullscreen = on; }
+    // Show the current picture: straight away when Qt can read the type,
+    // otherwise ask viewer-io.py for a cached converted copy first.
+    function showCurrent() {
+        win.loadError = "";
+        win.shown = "";
+        win.imgW = 0;
+        win.imgH = 0;
+        if (!win.current.length) { win.converting = false; return; }
+        if (win.isNative(win.current)) {
+            win.converting = false;
+            win.shown = win.fileUrl(win.current);
+        } else {
+            win.converting = true;
+            prepProc.command = ["python3", win.io(), "prep", win.current];
+            prepProc.running = false;
+            prepProc.running = true;
+        }
+    }
+    function loadThumbs() {
+        var want = [];
+        for (var i = 0; i < win.files.length && want.length < 120; i++)
+            if (!win.isNative(win.files[i])) want.push(String(win.files[i]));
+        if (!want.length) return;
+        thumbProc.command = ["python3", win.io(), "thumbs"].concat(want);
+        thumbProc.running = false;
+        thumbProc.running = true;
+    }
+    function go(i) {
+        if (!win.files.length) return;
+        var n = Math.max(0, Math.min(i, win.files.length - 1));
+        win.index = n;
+        win.rot = 0;
+        win.refreshInfo();
+    }
+    function rotate(d) {
+        win.rot = (win.rot + d + 360) % 360;
+        win.persist();
+    }
+    function toggleFit() {
+        if (win.zoom === "fit" || win.zoom === "custom" && Math.abs(win.curScale - win.fitScale) < 0.001) {
+            win.zoomTo(1, picFlick.width / 2, picFlick.height / 2);
+        } else {
+            win.zoom = "fit";
+            picFlick.contentX = 0;
+            picFlick.contentY = 0;
+        }
+    }
+    function pan(dx, dy) {
+        picFlick.contentX = Math.max(0, Math.min(picFlick.contentWidth - picFlick.width, picFlick.contentX + dx));
+        picFlick.contentY = Math.max(0, Math.min(picFlick.contentHeight - picFlick.height, picFlick.contentY + dy));
+    }
+    function askDelete() {
+        if (!win.current.length) return;
+        win.askTrash = true;
+    }
+    function copyCurrent() {
+        if (!win.current.length) return;
+        copyProc.command = ["python3", win.io(), "copy", win.current];
+        copyProc.running = false;
+        copyProc.running = true;
+    }
+    // One place for every key. Returns true when the key was used.
+    function onKey(key, mods) {
+        var ctrl = (mods & Qt.ControlModifier) !== 0;
+        var shift = (mods & Qt.ShiftModifier) !== 0;
+        if (mods & Qt.AltModifier) return false;
+        switch (key) {
+        case Qt.Key_Left:
+        case Qt.Key_PageUp:
+            win.step(-1); return true;
+        case Qt.Key_Right:
+        case Qt.Key_PageDown:
+            win.step(1); return true;
+        case Qt.Key_Up:
+            win.pan(0, -80); return true;
+        case Qt.Key_Down:
+            win.pan(0, 80); return true;
+        case Qt.Key_Home:
+            win.go(0); return true;
+        case Qt.Key_End:
+            win.go(win.files.length - 1); return true;
+        case Qt.Key_Plus:
+        case Qt.Key_Equal:
+            win.zoomStep(1); return true;
+        case Qt.Key_Minus:
+        case Qt.Key_Underscore:
+            win.zoomStep(-1); return true;
+        case Qt.Key_0:
+            win.toggleFit(); return true;
+        case Qt.Key_F:
+        case Qt.Key_F11:
+            win.goFullscreen(!win.fullscreen); return true;
+        case Qt.Key_Escape:
+            if (win.fullscreen) { win.goFullscreen(false); return true; }
+            return false;                       // the window closes
+        case Qt.Key_R:
+            win.rotate(shift ? 270 : 90); return true;
+        case Qt.Key_L:
+            win.rotate(270); return true;
+        case Qt.Key_Space:
+            win.playing = !win.playing; return true;
+        case Qt.Key_Delete:
+            win.askDelete(); return true;
+        case Qt.Key_I:
+            win.infoOn = !win.infoOn; win.persist(); return true;
+        case Qt.Key_C:
+            if (ctrl) { win.copyCurrent(); return true; }
+            return false;
+        case Qt.Key_O:
+            if (ctrl) { win.pick(); return true; }
+            return false;
+        }
+        return false;
+    }
+
     // Zoom to `s` (1.0 = one image pixel per screen pixel), keeping the image
     // point under (cx, cy) in the Flickable fixed. Clamped to 0.25x..8x.
     function zoomTo(s, cx, cy) {
-        if (!win.imgW || !win.imgH) return;
+        if (!win.effW || !win.effH) return;
         var ns = Math.max(0.25, Math.min(8, s));
         var os = win.curScale;
         if (Math.abs(ns - os) < 0.0001) return;
         var fl = picFlick;
-        var ox = Math.max(0, (fl.width - win.imgW * os) / 2);
-        var oy = Math.max(0, (fl.height - win.imgH * os) / 2);
+        var ox = Math.max(0, (fl.width - win.effW * os) / 2);
+        var oy = Math.max(0, (fl.height - win.effH * os) / 2);
         var ix = (fl.contentX + cx - ox) / os;   // image-space point under cursor
         var iy = (fl.contentY + cy - oy) / os;
         win.zoomLevel = ns;
         win.zoom = "custom";
-        var nx = Math.max(0, (fl.width - win.imgW * ns) / 2);
-        var ny = Math.max(0, (fl.height - win.imgH * ns) / 2);
+        var nx = Math.max(0, (fl.width - win.effW * ns) / 2);
+        var ny = Math.max(0, (fl.height - win.effH * ns) / 2);
         fl.contentX = Math.max(0, Math.min(fl.contentWidth - fl.width, ix * ns + nx - cx));
         fl.contentY = Math.max(0, Math.min(fl.contentHeight - fl.height, iy * ns + ny - cy));
     }
@@ -139,13 +287,18 @@ AppWindow {
         if (j.zoom) win.zoom = j.zoom;
         if (j.interval) win.interval = j.interval;
         if (j.rot !== undefined) win.rot = j.rot;
-        if (win.current.length) {
-            win.status = (win.index + 1) + " / " + win.files.length + "  ·  " + win.folder;
-            statProc.command = ["python3", win.io(), "stat", win.current];
-            statProc.running = false;
-            statProc.running = true;
-        } else
-            win.status = qsTr("Open a picture to begin.");
+        if (j.ok === false && j.error) win.say(j.error);
+        else if (win.current.length) win.refreshInfo();
+        else win.status = qsTr("Open a picture to begin.");
+        win.loadThumbs();
+        win.persist();
+    }
+    function refreshInfo() {
+        if (!win.current.length) return;
+        win.status = (win.index + 1) + " / " + win.files.length + "  ·  " + win.folder;
+        statProc.command = ["python3", win.io(), "stat", win.current];
+        statProc.running = false;
+        statProc.running = true;
         win.persist();
     }
     function openPath(p) {
@@ -169,17 +322,14 @@ AppWindow {
         if (!win.files.length) return;
         win.index = (win.index + d + win.files.length) % win.files.length;
         win.rot = 0;
-        win.status = (win.index + 1) + " / " + win.files.length + "  ·  " + win.folder;
-        statProc.command = ["python3", win.io(), "stat", win.current];
-        statProc.running = false;
-        statProc.running = true;
-        win.persist();
+        win.refreshInfo();
     }
     function pick() {
         pickProc.running = false;
         pickProc.running = true;
     }
     function trashCurrent() {
+        win.askTrash = false;
         if (!win.current.length) return;
         trashProc.command = ["python3", win.io(), "trash", win.current];
         trashProc.running = false;
@@ -199,9 +349,17 @@ AppWindow {
         win.persist();
     }
 
-    onOpenChanged: if (open && win.files.length === 0) {
-        lastProc.running = false;
-        lastProc.running = true;
+    onOpenChanged: {
+        if (open) Qt.callLater(win.takeKeys);
+        if (open && win.files.length === 0) {
+            lastProc.running = false;
+            lastProc.running = true;
+        }
+    }
+    onVisibleChanged: if (visible) Qt.callLater(win.takeKeys)
+    onCurrentChanged: win.showCurrent()
+    onFilesChanged: {
+        win.thumbs = ({});
     }
 
     IpcHandler {
@@ -218,6 +376,7 @@ AppWindow {
         function at(path: string): string {
             Bus.viewerOpen = true;
             win.openPath(path);
+            Qt.callLater(win.takeKeys);
             return path;
         }
         function dismiss(): string { Bus.viewerOpen = false; return "hidden"; }
@@ -276,9 +435,13 @@ AppWindow {
             onStreamFinished: {
                 try {
                     var j = JSON.parse(String(this.text));
+                    if (j.name && j.name !== win.currentName) return;      // an older picture answered late
                     win.bytes = j.bytes || 0;
-                    if (j.width) win.imgW = j.width;
-                    if (j.height) win.imgH = j.height;
+                    if (pic.status !== Image.Ready) {
+                        if (j.width) win.imgW = j.width;
+                        if (j.height) win.imgH = j.height;
+                    }
+                    if (j.rot !== undefined && j.rot > 0 && win.rot === 0) win.rot = j.rot;
                     win.exif = j.exif || {};
                 } catch (e) { }
             }
@@ -295,14 +458,23 @@ AppWindow {
                 try {
                     var j = JSON.parse(String(this.text));
                     if (j.ok) {
+                        var wasIdx = win.index;
                         win.files = j.files || [];
-                        if (win.index >= win.files.length)
-                            win.index = Math.max(0, win.files.length - 1);
-                        win.status = win.files.length
-                                     ? ((win.index + 1) + " / " + win.files.length)
-                                     : qsTr("No pictures in that folder.");
-                    }
-                } catch (e) { }
+                        win.index = Math.max(0, Math.min(wasIdx, win.files.length - 1));
+                        win.rot = 0;
+                        win.shown = win.current.length ? win.shown : "";
+                        if (win.files.length) {
+                            win.refreshInfo();
+                            win.say(qsTr("Moved to the Trash"));
+                        } else {
+                            win.imgW = 0; win.imgH = 0;
+                            win.status = qsTr("No more pictures in that folder.");
+                        }
+                        win.showCurrent();
+                        win.loadThumbs();
+                    } else
+                        win.say(j.error || qsTr("That picture could not be moved to the Trash."));
+                } catch (e) { win.say(qsTr("That picture could not be moved to the Trash.")); }
             }
         }
     }
@@ -315,11 +487,62 @@ AppWindow {
             onStreamFinished: {
                 try {
                     var j = JSON.parse(String(this.text));
-                    win.status = j.ok ? qsTr("Wallpaper set.") : qsTr("Wallpaper did not apply.");
+                    win.say(j.ok ? qsTr("Wallpaper set.") : qsTr("The wallpaper could not be changed."));
                 } catch (e) { }
             }
         }
     }
+
+    Process {
+        id: prepProc
+        running: false
+        command: ["python3", win.io(), "last"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (String(j.path || "") !== win.current) return;   // an older picture finished late
+                    win.converting = false;
+                    if (j.ok) win.shown = win.fileUrl(j.src);
+                    else win.loadError = j.error || qsTr("This picture could not be opened.");
+                } catch (e) {
+                    win.converting = false;
+                    win.loadError = qsTr("This picture could not be opened.");
+                }
+            }
+        }
+    }
+    Process {
+        id: thumbProc
+        running: false
+        command: ["python3", win.io(), "last"]
+        stdout: SplitParser {
+            onRead: function (line) {
+                try {
+                    var j = JSON.parse(line);
+                    if (j.path && j.thumb) {
+                        var m = Object.assign({}, win.thumbs);
+                        m[j.path] = j.thumb;
+                        win.thumbs = m;
+                    }
+                } catch (e) { }
+            }
+        }
+    }
+    Process {
+        id: copyProc
+        running: false
+        command: ["python3", win.io(), "last"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    win.say(j.ok ? qsTr("Picture copied") : (j.error || qsTr("The picture could not be copied.")));
+                } catch (e) { win.say(qsTr("The picture could not be copied.")); }
+            }
+        }
+    }
+    Timer { id: noticeTimer; interval: 2800; onTriggered: win.notice = "" }
 
     component Ghost: SetButton {
         id: g
@@ -333,10 +556,14 @@ AppWindow {
     }
 
     ColumnLayout {
+        id: keyHost
         anchors.fill: parent
-        spacing: Theme.s3
+        spacing: win.fullscreen ? 0 : Theme.s3
+        focus: true
+        Keys.onPressed: function (ev) { ev.accepted = win.onKey(ev.key, ev.modifiers); }
 
         AppInst {
+            visible: !win.fullscreen
             Layout.fillWidth: true
             label: qsTr("Image")
             status: win.playing ? qsTr("Slideshow") : (win.current.length ? qsTr("Open") : qsTr("Empty"))
@@ -350,6 +577,7 @@ AppWindow {
         }
 
         Flow {
+            visible: !win.fullscreen
             Layout.fillWidth: true
             spacing: Theme.s2
             Ghost { icon: "prev"; onTapped: win.step(-1) }
@@ -358,14 +586,16 @@ AppWindow {
             Ghost { mark: qsTr("Fit"); on: win.zoom === "fit"; onTapped: { win.zoom = "fit"; picFlick.contentX = 0; picFlick.contentY = 0; } }
             Ghost { mark: qsTr("1:1"); on: win.zoom === "actual"; onTapped: win.zoomTo(1, picFlick.width / 2, picFlick.height / 2) }
             Ghost { icon: "plus"; onTapped: win.zoomStep(1) }
-            Ghost { icon: "refresh"; mark: qsTr("Rotate"); onTapped: { win.rot = (win.rot + 90) % 360; win.persist(); } }
+            Ghost { icon: "refresh"; mark: qsTr("Rotate"); onTapped: win.rotate(90) }
             Ghost { icon: "play"; mark: qsTr("Slideshow"); on: win.playing; onTapped: win.playing = !win.playing }
             Ghost { mark: win.interval + "s"; onTapped: win.cycleRate() }
             Ghost { mark: qsTr("Info"); on: win.infoOn; onTapped: { win.infoOn = !win.infoOn; win.persist(); } }
             Ghost { mark: qsTr("Strip"); on: win.stripOn; onTapped: { win.stripOn = !win.stripOn; win.persist(); } }
             Ghost { icon: "folder"; mark: qsTr("Open"); onTapped: win.pick() }
+            Ghost { mark: qsTr("Full screen"); on: win.fullscreen; onTapped: win.goFullscreen(!win.fullscreen) }
+            Ghost { mark: qsTr("Copy"); onTapped: win.copyCurrent() }
             Ghost { icon: "img"; mark: qsTr("Wallpaper"); onTapped: win.wallCurrent() }
-            Ghost { icon: "trash"; mark: qsTr("Trash"); danger: true; onTapped: win.trashCurrent() }
+            Ghost { icon: "trash"; mark: qsTr("Trash"); onTapped: win.askDelete() }
         }
 
         RowLayout {
@@ -384,40 +614,106 @@ AppWindow {
                 }
                 Flickable {
                     id: picFlick
-                    visible: win.current.length > 0
+                    visible: win.current.length > 0 && win.loadError.length === 0
                     anchors.fill: parent
                     clip: true
-                    contentWidth: Math.max(width, pic.width)
-                    contentHeight: Math.max(height, pic.height)
+                    contentWidth: Math.max(width, holder.width)
+                    contentHeight: Math.max(height, holder.height)
                     boundsBehavior: Flickable.StopAtBounds
                     interactive: contentWidth > width || contentHeight > height  // drag to pan when zoomed
-                    Image {
-                        id: pic
-                        source: win.fileUrl(win.current)
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                        cache: false
-                        smooth: true
-                        rotation: win.rot
-                        width: pic.implicitWidth > 0 ? pic.implicitWidth * win.curScale : stage.width
-                        height: pic.implicitHeight > 0 ? pic.implicitHeight * win.curScale : stage.height
+                    Item {
+                        id: holder
+                        width: win.turned ? pic.height : pic.width
+                        height: win.turned ? pic.width : pic.height
                         x: Math.max(0, (picFlick.width - width) / 2)
                         y: Math.max(0, (picFlick.height - height) / 2)
-                        onStatusChanged: if (status === Image.Ready) {
-                            if (win.zoom === "custom") win.zoom = "fit";
-                            win.imgW = implicitWidth;
-                            win.imgH = implicitHeight;
+                        Image {
+                            id: pic
+                            anchors.centerIn: parent
+                            source: win.shown
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            cache: false
+                            smooth: true
+                            autoTransform: true
+                            rotation: win.rot
+                            width: pic.implicitWidth > 0 ? pic.implicitWidth * win.curScale : stage.width
+                            height: pic.implicitHeight > 0 ? pic.implicitHeight * win.curScale : stage.height
+                            onStatusChanged: {
+                                if (status === Image.Ready) {
+                                    if (win.zoom === "custom") win.zoom = "fit";
+                                    win.imgW = implicitWidth;
+                                    win.imgH = implicitHeight;
+                                } else if (status === Image.Error && win.shown.length > 0)
+                                    win.loadError = qsTr("This picture could not be opened. The file may be damaged, or it is not a picture.");
+                            }
                         }
                     }
                 }
-                // wheel = zoom at the cursor (above the Flickable so it never scrolls)
+                // wheel = zoom at the cursor (above the Flickable so it never scrolls);
+                // the mouse's back / forward buttons step through the folder
                 MouseArea {
                     anchors.fill: parent
                     visible: win.current.length > 0
-                    acceptedButtons: Qt.NoButton
+                    acceptedButtons: Qt.BackButton | Qt.ForwardButton
                     cursorShape: picFlick.interactive ? Qt.OpenHandCursor : Qt.ArrowCursor
+                    onClicked: function (e) { win.step(e.button === Qt.BackButton ? -1 : 1); }
                     onWheel: function (e) {
                         win.zoomTo(win.curScale * Math.pow(1.0012, e.angleDelta.y), e.x, e.y);
+                    }
+                }
+                // click puts the keys here; a double click toggles fit / 100 %
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton
+                    onTapped: win.takeKeys()
+                    onDoubleTapped: win.toggleFit()
+                }
+                // converting / cannot-open states
+                Column {
+                    visible: win.current.length > 0 && (win.converting || win.loadError.length > 0)
+                    anchors.centerIn: parent
+                    width: Math.min(420, parent.width - 48)
+                    spacing: Theme.s3
+                    Text {
+                        renderType: Theme.textCrisp
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: win.loadError.length ? qsTr("Cannot show this picture") : qsTr("Converting…")
+                        color: Theme.text
+                        font.family: Theme.fUiTitle
+                        font.pixelSize: Theme.tHead
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        text: win.loadError.length ? win.loadError
+                              : qsTr("%1 needs a quick conversion before it can be shown.").arg(win.currentName)
+                        color: FaceKit.instMuted
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tBody
+                    }
+                }
+                // short message (copied, moved to the Trash …) — also in full screen
+                Rectangle {
+                    visible: win.notice.length > 0
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.s5
+                    width: noticeText.implicitWidth + 2 * Theme.s5
+                    height: noticeText.implicitHeight + 2 * Theme.s3
+                    radius: Theme.r1
+                    color: Theme.soften(Theme.void_, 0.8)
+                    Text {
+                        id: noticeText
+                        renderType: Theme.textCrisp
+                        anchors.centerIn: parent
+                        text: win.notice
+                        color: Theme.text
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tBody
                     }
                 }
                 TapHandler {
@@ -432,8 +728,8 @@ AppWindow {
                     anchors.centerIn: parent
                     width: Math.min(420, parent.width - 48)
                     icon: "img"
-                    title: qsTr("Open a picture")
-                    text: qsTr("The photograph fills the well. The folder rides the filmstrip. Arrows, slideshow, EXIF. Trash never unlinks.")
+                    title: win.files.length === 0 && win.status.indexOf("No more") === 0 ? qsTr("No more pictures") : qsTr("Open a picture")
+                    text: qsTr("The photograph fills the well and the rest of the folder rides the filmstrip. Left and Right arrows step through, + and − zoom, F is full screen.")
                     SetButton { text: qsTr("Open"); primary: true; icon: "folder"; onClicked: win.pick() }
                 }
             }
@@ -522,60 +818,76 @@ AppWindow {
             }
         }
 
-        Flickable {
-            visible: win.stripOn
+        ListView {
+            id: strip
+            visible: win.stripOn && !win.fullscreen
             Layout.fillWidth: true
             Layout.preferredHeight: 78
             clip: true
-            contentWidth: stripRow.width
-            contentHeight: height
+            orientation: ListView.Horizontal
+            spacing: 6
+            model: win.files
+            cacheBuffer: 600
             boundsBehavior: Flickable.StopAtBounds
-            Row {
-                id: stripRow
-                height: 70
-                spacing: 6
-                Repeater {
-                    model: win.files
-                    delegate: Item {
-                        id: stripItem
-                        required property var modelData
-                        required property int index
-                        width: 64; height: 70
-                        readonly property bool current: index === win.index
-                        SetEtch {
-                            anchors.fill: parent
-                            cut: Theme.instChamferSm
-                            fill: FaceKit.a(Theme.void_, 0.4)
-                            edge: stripItem.current ? FaceKit.instLit : FaceKit.instLineSoft
-                        }
-                        Image {
-                            anchors.fill: parent
-                            anchors.margins: 4
-                            source: win.fileUrl(modelData)
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            cache: true
-                            smooth: true
-                        }
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        TapHandler {
-                            acceptedButtons: Qt.LeftButton
-                            onTapped: { win.index = index; win.persist(); }
-                        }
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            onTapped: function (eventPoint) {
-                                win.openFileContext(stripItem, modelData,
-                                                    eventPoint.position,
-                                                    win.baseName(modelData));
-                            }
-                        }
+            Connections {
+                target: win
+                function onIndexChanged() { strip.positionViewAtIndex(win.index, ListView.Contain); }
+            }
+            onCountChanged: strip.positionViewAtIndex(win.index, ListView.Contain)
+            delegate: Item {
+                id: stripItem
+                required property var modelData
+                required property int index
+                width: 64; height: 70
+                readonly property bool current: index === win.index
+                readonly property bool plain: win.isNative(modelData)
+                readonly property string thumb: win.thumbs[String(modelData)] || ""
+                SetEtch {
+                    anchors.fill: parent
+                    cut: Theme.instChamferSm
+                    fill: FaceKit.a(Theme.void_, 0.4)
+                    edge: stripItem.current ? FaceKit.instLit : FaceKit.instLineSoft
+                }
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    source: stripItem.plain ? win.fileUrl(stripItem.modelData)
+                            : (stripItem.thumb.length ? win.fileUrl(stripItem.thumb) : "")
+                    sourceSize.width: 128
+                    sourceSize.height: 128
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: true
+                    smooth: true
+                    autoTransform: true
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    visible: !stripItem.plain && stripItem.thumb.length === 0
+                    anchors.centerIn: parent
+                    text: String(stripItem.modelData).split(".").pop().toUpperCase().substring(0, 5)
+                    color: FaceKit.instDim
+                    font.family: Theme.fNum
+                    font.pixelSize: Theme.tCaption
+                }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton
+                    onTapped: { win.go(stripItem.index); win.takeKeys(); }
+                }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: function (eventPoint) {
+                        win.openFileContext(stripItem, stripItem.modelData,
+                                            eventPoint.position,
+                                            win.baseName(stripItem.modelData));
                     }
                 }
             }
         }
 
         Text {
+            visible: !win.fullscreen
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: win.status
@@ -584,5 +896,16 @@ AppWindow {
             font.pixelSize: Theme.instTCap
             elide: Text.ElideMiddle
         }
+    }
+
+    AppSheet {
+        id: trashSheet
+        shown: win.askTrash
+        title: qsTr("Move this picture to the Trash?")
+        body: qsTr("“%1” will be moved to the Trash. You can put it back from there.").arg(win.currentName)
+        primaryText: qsTr("Move to Trash")
+        onPrimary: win.trashCurrent()
+        onCancelled: win.askTrash = false
+        onClosed: win.takeKeys()
     }
 }

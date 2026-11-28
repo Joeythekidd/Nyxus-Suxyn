@@ -18,6 +18,7 @@ AppWindow {
     open: Bus.readerOpen
     onDismissed: {
         win.persist();
+        win.goFullscreen(false);
         Bus.readerOpen = false;
     }
     implicitWidth: 1160
@@ -43,6 +44,16 @@ AppWindow {
     property string findQuery: ""
     property var findHits: []
     property int findAt: 0
+    property real zoomMul: 1.0        // used when zoom === "custom": times the fit-width size
+    property bool resetScroll: false  // a new page starts at its top
+    property bool landAtBottom: false // going back a page lands at its bottom
+    property string lastQuery: ""
+    readonly property var zoomSteps: [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3]
+    readonly property bool keysActive: keyHost.activeFocus
+    property alias pageBox: pageField
+    property alias findBox: findField
+    property alias flick: paperFlick
+    readonly property int winVis: keyHost.Window.window ? keyHost.Window.window.visibility : 0
 
     readonly property color ice: Theme.tokenAccentPrimary
     readonly property color iceHair: Theme.tokenAccentHairline
@@ -58,9 +69,17 @@ AppWindow {
         var d;
         if (win.zoom === "page")
             d = Math.min(72 * avail / w, 72 * hAvail / h);
+        else if (win.zoom === "custom")
+            d = 72 * avail / w * win.zoomMul;
         else
             d = 72 * avail / w;
-        return Math.max(48, Math.min(Math.round(d), 180));
+        return Math.max(36, Math.min(Math.round(d), 300));
+    }
+    // the fit-width size, the 100 % of the zoom steps
+    readonly property real fitWidthDpi: {
+        var avail = Math.max(200, stage.width - 48);
+        var w = win.rot === 90 || win.rot === 270 ? win.pageH : win.pageW;
+        return 72 * avail / (w > 0 ? w : 612);
     }
 
     function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/reader-io.py"; }
@@ -102,6 +121,137 @@ AppWindow {
         Menu.openAtPointer(win.fileContextEntries(path), null, title || path,
                            win.x + gp.x, win.y + gp.y);
     }
+    function takeKeys() { keyHost.forceActiveFocus(); }
+    // `fullscreen` is the window's own property (Quickshell FloatingWindow): it asks the compositor
+    function goFullscreen(on) { win.fullscreen = on; }
+    function setZoomMul(m) {
+        win.zoomMul = Math.max(0.3, Math.min(m, 300 / Math.max(1, win.fitWidthDpi)));
+        win.zoom = "custom";
+        win.renderNow();
+    }
+    function zoomStep(dir) {
+        var cur = win.dpi / Math.max(1, win.fitWidthDpi), t = -1, i;
+        if (dir > 0) {
+            for (i = 0; i < win.zoomSteps.length; i++)
+                if (win.zoomSteps[i] > cur + 0.01) { t = win.zoomSteps[i]; break; }
+            if (t < 0) t = win.zoomSteps[win.zoomSteps.length - 1];
+        } else {
+            for (i = win.zoomSteps.length - 1; i >= 0; i--)
+                if (win.zoomSteps[i] < cur - 0.01) { t = win.zoomSteps[i]; break; }
+            if (t < 0) t = win.zoomSteps[0];
+        }
+        win.setZoomMul(t);
+        win.persist();
+    }
+    // Scroll the page; past its edge, turn to the next / previous page.
+    function scrollBy(dy) {
+        var maxY = Math.max(0, paperFlick.contentHeight - paperFlick.height);
+        if (dy > 0) {
+            if (paperFlick.contentY >= maxY - 1) {
+                if (win.page < win.pages) win.goPage(win.page + 1);
+            } else paperFlick.contentY = Math.min(maxY, paperFlick.contentY + dy);
+        } else {
+            if (paperFlick.contentY <= 1) {
+                if (win.page > 1) { win.landAtBottom = true; win.goPage(win.page - 1); }
+            } else paperFlick.contentY = Math.max(0, paperFlick.contentY + dy);
+        }
+    }
+    function openFind() {
+        win.findOn = true;
+        Qt.callLater(function () { findField.focusField(); findField.inputItem.selectAll(); });
+    }
+    function closeFind() {
+        win.findOn = false;
+        win.findHits = [];
+        win.takeKeys();
+    }
+    function findNext(dir) {
+        if (win.findHits.length) win.jumpHit(dir);
+        else if (win.findQuery.trim().length) win.runFind();
+    }
+    function submitFind() {
+        if (win.findHits.length && win.lastQuery === win.findQuery.trim()) win.jumpHit(1);
+        else win.runFind();
+    }
+    function gotoText(t) {
+        var n = parseInt(t);
+        if (!isNaN(n)) win.goPage(n);
+        pageField.text = String(win.page);
+        win.takeKeys();
+    }
+    // One place for every key. Returns true when the key was used.
+    function onKey(key, mods) {
+        var ctrl = (mods & Qt.ControlModifier) !== 0;
+        var shift = (mods & Qt.ShiftModifier) !== 0;
+        if (mods & Qt.AltModifier) return false;
+        if (findField.editing || pageField.editing) {
+            // typing in a box: only Esc (and F3 for find) are ours
+            if (key === Qt.Key_Escape) {
+                if (findField.editing) win.closeFind();
+                else { pageField.text = String(win.page); win.takeKeys(); }
+                return true;
+            }
+            if (key === Qt.Key_F3) { win.findNext(shift ? -1 : 1); return true; }
+            return false;
+        }
+        switch (key) {
+        case Qt.Key_Left:
+        case Qt.Key_PageUp:
+            win.goPage(win.page - 1); return true;
+        case Qt.Key_Right:
+        case Qt.Key_PageDown:
+            win.goPage(win.page + 1); return true;
+        case Qt.Key_Up:
+            win.scrollBy(-80); return true;
+        case Qt.Key_Down:
+            win.scrollBy(80); return true;
+        case Qt.Key_Space:
+            if (shift) win.scrollBy(-Math.max(80, paperFlick.height - 40));
+            else win.scrollBy(Math.max(80, paperFlick.height - 40));
+            return true;
+        case Qt.Key_Home:
+            win.goPage(1); return true;
+        case Qt.Key_End:
+            win.goPage(win.pages); return true;
+        case Qt.Key_Plus:
+        case Qt.Key_Equal:
+            if (ctrl) { win.zoomStep(1); return true; }
+            return false;
+        case Qt.Key_Minus:
+            if (ctrl) { win.zoomStep(-1); return true; }
+            return false;
+        case Qt.Key_0:
+            if (ctrl) { win.zoom = "width"; win.renderNow(); win.persist(); return true; }
+            return false;
+        case Qt.Key_F:
+            if (ctrl) { win.openFind(); return true; }
+            win.goFullscreen(!win.fullscreen); return true;
+        case Qt.Key_F3:
+            win.findNext(shift ? -1 : 1); return true;
+        case Qt.Key_G:
+            if (ctrl) { pageField.focusField(); pageField.inputItem.selectAll(); return true; }
+            return false;
+        case Qt.Key_F11:
+            win.goFullscreen(!win.fullscreen); return true;
+        case Qt.Key_P:
+            if (ctrl) { win.printDoc(); return true; }
+            return false;
+        case Qt.Key_O:
+            if (ctrl) { win.pick(); return true; }
+            return false;
+        case Qt.Key_R:
+            if (win.docPath.length) { win.rot = (win.rot + (shift ? 270 : 90)) % 360; win.renderNow(); win.persist(); return true; }
+            return false;
+        case Qt.Key_B:
+            if (ctrl) { win.toggleMark(); return true; }
+            return false;
+        case Qt.Key_Escape:
+            if (win.fullscreen) { win.goFullscreen(false); return true; }
+            if (win.findOn) { win.closeFind(); return true; }
+            return false;                       // the window closes
+        }
+        return false;
+    }
     function openPath(p) {
         if (!p || !p.length) return;
         win.listing = true;
@@ -121,6 +271,7 @@ AppWindow {
         if (win.pages <= 0) return;
         var p = Math.max(1, Math.min(n, win.pages));
         if (p === win.page) { win.renderNow(); return; }
+        win.resetScroll = true;
         win.page = p;
         win.renderNow();
         win.persist();
@@ -128,7 +279,7 @@ AppWindow {
     function persist() {
         if (!win.docPath.length) return;
         saveProc.command = ["python3", win.io(), "save", win.docPath,
-                            String(win.page), String(win.zoom), String(win.rot),
+                            String(win.page), win.zoom === "page" ? "page" : "width", String(win.rot),
                             win.sidebar ? "1" : "0", win.marks.join(",")];
         saveProc.running = false;
         saveProc.running = true;
@@ -175,7 +326,12 @@ AppWindow {
         lastProc.running = true;
     }
 
-    onOpenChanged: if (open && win.docPath.length === 0) win.loadLast()
+    onOpenChanged: {
+        if (open) Qt.callLater(win.takeKeys);
+        if (open && win.docPath.length === 0) win.loadLast();
+    }
+    onVisibleChanged: if (visible) Qt.callLater(win.takeKeys)
+    onPageChanged: if (!pageField.editing) pageField.text = String(win.page)
     onDpiChanged: if (win.docPath.length) win.renderNow()
 
     IpcHandler {
@@ -189,6 +345,7 @@ AppWindow {
         function at(path: string): string {
             Bus.readerOpen = true;
             win.openPath(path);
+            Qt.callLater(win.takeKeys);
             return path;
         }
         function dismiss(): string { Bus.readerOpen = false; return "hidden"; }
@@ -220,14 +377,14 @@ AppWindow {
                 try {
                     var j = JSON.parse(String(this.text));
                     if (!j.ok) {
-                        win.status = j.error || qsTr("Could not open.");
+                        win.status = j.error || qsTr("This document could not be opened.");
                         return;
                     }
                     win.docPath = j.path;
                     win.docTitle = j.title || j.name;
                     win.pages = j.pages || 0;
                     win.page = j.page || 1;
-                    win.zoom = j.zoom || "width";
+                    win.zoom = (j.zoom === "page") ? "page" : "width";
                     win.rot = j.rot || 0;
                     win.sidebar = !!j.sidebar;
                     win.sidePage = j.sidePage || "pages";
@@ -239,7 +396,7 @@ AppWindow {
                     tocProc.command = ["python3", win.io(), "toc", win.docPath];
                     tocProc.running = false;
                     tocProc.running = true;
-                } catch (e) { win.status = qsTr("Could not open."); }
+                } catch (e) { win.status = qsTr("This document could not be opened."); }
             }
         }
     }
@@ -253,7 +410,7 @@ AppWindow {
                 try {
                     var j = JSON.parse(String(this.text));
                     if (j.ok && j.png) win.png = j.png;
-                    else win.status = j.error || win.status;
+                    else win.status = j.error || qsTr("This page could not be shown.");
                 } catch (e) { }
             }
         }
@@ -289,13 +446,14 @@ AppWindow {
                     var j = JSON.parse(String(this.text));
                     win.findHits = j.hits || [];
                     win.findAt = 0;
-                    if (!j.ok) win.status = j.error || qsTr("Find failed.");
+                    win.lastQuery = String(j.query || win.findQuery.trim());
+                    if (!j.ok) win.status = j.error || qsTr("The search did not work.");
                     else if (!win.findHits.length) win.status = qsTr("No matches.");
                     else {
                         win.goPage(win.findHits[0].page);
                         win.status = qsTr("%1 matches · p.%2").arg(win.findHits.length).arg(win.findHits[0].page);
                     }
-                } catch (e) { win.status = qsTr("Find failed."); }
+                } catch (e) { win.status = qsTr("The search did not work."); }
             }
         }
     }
@@ -308,8 +466,8 @@ AppWindow {
             onStreamFinished: {
                 try {
                     var j = JSON.parse(String(this.text));
-                    win.status = j.ok ? qsTr("Sent to printer.") : (j.error || qsTr("Print failed."));
-                } catch (e) { win.status = qsTr("Print failed."); }
+                    win.status = j.ok ? qsTr("Sent to the printer.") : (j.error || qsTr("The document could not be printed."));
+                } catch (e) { win.status = qsTr("The document could not be printed."); }
             }
         }
     }
@@ -340,10 +498,14 @@ AppWindow {
     }
 
     ColumnLayout {
+        id: keyHost
         anchors.fill: parent
-        spacing: Theme.s4
+        spacing: win.fullscreen ? 0 : Theme.s4
+        focus: true
+        Keys.onPressed: function (ev) { ev.accepted = win.onKey(ev.key, ev.modifiers); }
 
         AppInst {
+            visible: !win.fullscreen
             Layout.fillWidth: true
             label: qsTr("Document")
             status: win.listing ? qsTr("Loading") : (win.docPath.length ? qsTr("Open") : qsTr("Empty"))
@@ -358,14 +520,32 @@ AppWindow {
         }
 
         Flow {
+            visible: !win.fullscreen
             Layout.fillWidth: true
             spacing: Theme.s2
             Ghost { icon: "folder"; mark: qsTr("Open"); onTapped: win.pick() }
             Ghost { icon: "list"; on: win.sidebar; onTapped: { win.sidebar = !win.sidebar; win.persist(); } }
             Ghost { icon: "prev"; onTapped: win.goPage(win.page - 1) }
             Ghost { icon: "next"; onTapped: win.goPage(win.page + 1) }
-            Ghost { icon: "minus"; onTapped: { win.zoom = "width"; win.renderNow(); } }
-            Ghost { icon: "plus"; onTapped: { win.zoom = "page"; win.renderNow(); } }
+            SetField {
+                id: pageField
+                numeric: true
+                width: 56
+                height: Theme.instBtnHSm
+                placeholder: "—"
+                onAccepted: win.gotoText(pageField.text)
+            }
+            Text {
+                renderType: Theme.textCrisp
+                height: Theme.instBtnHSm
+                verticalAlignment: Text.AlignVCenter
+                text: win.pages > 0 ? ("/ " + win.pages) : ""
+                color: FaceKit.instDim
+                font.family: Theme.fNum
+                font.pixelSize: Theme.instTCap
+            }
+            Ghost { icon: "minus"; onTapped: win.zoomStep(-1) }
+            Ghost { icon: "plus"; onTapped: win.zoomStep(1) }
             Ghost { mark: qsTr("Fit width"); on: win.zoom === "width"
                 onTapped: { win.zoom = "width"; win.renderNow(); win.persist(); } }
             Ghost { mark: qsTr("Fit page"); on: win.zoom === "page"
@@ -373,20 +553,21 @@ AppWindow {
             Ghost { icon: "refresh"; mark: qsTr("Rotate")
                 onTapped: { win.rot = (win.rot + 90) % 360; win.renderNow(); win.persist(); } }
             Ghost { icon: "star"; mark: qsTr("Bookmark"); on: win.marked; onTapped: win.toggleMark() }
-            Ghost { icon: "search"; mark: qsTr("Find"); on: win.findOn; onTapped: win.findOn = !win.findOn }
+            Ghost { icon: "search"; mark: qsTr("Find"); on: win.findOn; onTapped: { if (win.findOn) win.closeFind(); else win.openFind(); } }
+            Ghost { mark: qsTr("Full screen"); on: win.fullscreen; onTapped: win.goFullscreen(!win.fullscreen) }
             Ghost { mark: qsTr("Print"); onTapped: win.printDoc() }
         }
 
         RowLayout {
             Layout.fillWidth: true
-            visible: win.findOn
+            visible: win.findOn && !win.fullscreen
             spacing: Theme.s3
             SetField {
                 id: findField
                 Layout.fillWidth: true
                 placeholder: qsTr("Find in document")
-                onEdited: function (t) { win.findQuery = t; }
-                onAccepted: win.runFind()
+                onEdited: function (t) { win.findQuery = t; win.findHits = []; }
+                onAccepted: win.submitFind()
             }
             Ghost { mark: qsTr("Go"); onTapped: win.runFind() }
             Ghost { icon: "prev"; onTapped: win.jumpHit(-1) }
@@ -399,7 +580,7 @@ AppWindow {
             spacing: 0
 
             Item {
-                visible: win.sidebar
+                visible: win.sidebar && !win.fullscreen
                 Layout.preferredWidth: 196
                 Layout.maximumWidth: 196
                 Layout.fillHeight: true
@@ -472,7 +653,7 @@ AppWindow {
                 }
             }
             Rectangle {
-                visible: win.sidebar
+                visible: win.sidebar && !win.fullscreen
                 Layout.preferredWidth: 1
                 Layout.fillHeight: true
                 color: FaceKit.instLineSoft
@@ -504,7 +685,42 @@ AppWindow {
                         asynchronous: true
                         cache: false
                         smooth: true
+                        onStatusChanged: if (status === Image.Ready && win.resetScroll) {
+                            win.resetScroll = false;
+                            paperFlick.contentY = win.landAtBottom
+                                ? Math.max(0, paperFlick.contentHeight - paperFlick.height) : 0;
+                            win.landAtBottom = false;
+                        }
                     }
+                }
+                // Ctrl + wheel zooms; the plain wheel scrolls the page and, past
+                // the page's edge, turns to the next / previous page
+                MouseArea {
+                    anchors.fill: parent
+                    visible: win.docPath.length > 0
+                    acceptedButtons: Qt.BackButton | Qt.ForwardButton
+                    onClicked: function (e) { win.goPage(win.page + (e.button === Qt.BackButton ? -1 : 1)); }
+                    onWheel: function (e) {
+                        if (e.modifiers & Qt.ControlModifier) {
+                            win.setZoomMul(win.dpi / Math.max(1, win.fitWidthDpi) * Math.pow(1.0012, e.angleDelta.y));
+                            e.accepted = true;
+                            return;
+                        }
+                        var maxY = Math.max(0, paperFlick.contentHeight - paperFlick.height);
+                        var down = e.angleDelta.y < 0;
+                        if (!flipTimer.running && ((down && paperFlick.contentY >= maxY - 1 && win.page < win.pages)
+                                                   || (!down && paperFlick.contentY <= 1 && win.page > 1))) {
+                            win.scrollBy(down ? 80 : -80);
+                            flipTimer.restart();
+                            e.accepted = true;
+                        } else
+                            e.accepted = false;
+                    }
+                }
+                Timer { id: flipTimer; interval: 350 }
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton
+                    onTapped: win.takeKeys()
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
@@ -520,13 +736,14 @@ AppWindow {
                     width: Math.min(420, parent.width - 48)
                     icon: "book"
                     title: qsTr("Open a PDF")
-                    text: qsTr("It remembers where you stopped. Drop a file here, or Open.")
+                    text: qsTr("It remembers where you stopped. Arrow keys and Space turn the pages, Ctrl+F finds, Ctrl + and − zoom, F is full screen.")
                     SetButton { text: qsTr("Open"); primary: true; icon: "folder"; onClicked: win.pick() }
                 }
             }
         }
 
         Text {
+            visible: !win.fullscreen
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: win.status

@@ -34,6 +34,7 @@ SetPage {
     property string autoTzNote: ""
     property bool ntpOn: false
     property bool ntpProbed: false
+    property bool ntpFailed: false
     property string ntpNote: ""
 
     // TRK-4300 · system time zone.
@@ -58,6 +59,14 @@ SetPage {
         return e !== "" ? e : fallback;
     }
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        autoTzProbe.running = true;
+        ntpProbe.running = true;
+        tzProbe.running = true;
+    }
+
     Component.onCompleted: {
         autoTzProbe.running = true;
         ntpProbe.running = true;
@@ -75,6 +84,7 @@ SetPage {
                 tzChoice.value = Qt.binding(function () { return page.sysTz; });
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read the current time zone.")); }
     }
 
     Process {
@@ -88,6 +98,7 @@ SetPage {
                     .filter(function (x) { return x !== ""; });
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not list the time zones.")); }
     }
 
     Process {
@@ -183,7 +194,15 @@ SetPage {
                 var v = String(this.text || "").trim().toLowerCase();
                 page.ntpOn = (v === "yes" || v === "true" || v === "1");
                 page.ntpProbed = true;
+                page.ntpFailed = false;
             }
+        }
+        // timedatectl missing or timedated not answering: stop saying
+        // "Reading" and say what is wrong.
+        onExited: function (code) {
+            page.track(code, qsTr("Could not read whether the clock sets itself from the internet (timedatectl did not answer)."));
+            if (code !== 0)
+                page.ntpFailed = true;
         }
     }
 
@@ -214,7 +233,7 @@ SetPage {
     // ══ SYSTEM TIME ════════════════════════════════════════════════════
     SetInstGeneric {
         label: qsTr("Clock")
-        status: !page.ntpProbed ? qsTr("Reading") : (page.ntpOn ? qsTr("Synced") : qsTr("Manual"))
+        status: page.ntpFailed ? qsTr("Not readable") : (!page.ntpProbed ? qsTr("Reading") : (page.ntpOn ? qsTr("Synced") : qsTr("Manual")))
         level: !page.ntpProbed ? -1 : (page.ntpOn ? 0 : 1)
         live: page.sysTz !== "" ? page.sysTz : qsTr("timedatectl")
         readouts: [

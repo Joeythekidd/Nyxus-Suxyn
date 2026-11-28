@@ -113,6 +113,10 @@ def _art_for(pkg: str) -> tuple[str, str, str]:
                     shot = str(cached)
             except Exception:
                 pass
+    # The AppStream catalog on this machine ships ONLY .jxl icons, which Qt cannot decode, so
+    # every card drew blank. Skip those and fall back to the theme's PNG/SVG icon.
+    if icon.lower().endswith((".jxl", ".jp2", ".avif", ".heic")):
+        icon = ""
     if not icon:
         icon = _theme_icon(pkg)
     kind = "shot" if shot else ("icon" if icon else "")

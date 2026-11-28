@@ -27,6 +27,20 @@ pragma ComponentBehavior: Bound
 // for trash, rename and move (journal of the last 20 in files-io.py), and no
 // more 6-second places poll: the sidebar re-reads on a udisks D-Bus event.
 // No new timers that poll; the two Timers added are single-shot debounces.
+//
+// ══ 2026-11-27 · fix-files · RIGHT-CLICK COMPLETE, KEYS, MOUSE, SAFE COPIES ══
+// Joseph: "right clicks working where they should like in files", "act as a
+// normal working system like windows or apple". Same look, same parts (Menu,
+// the sheet, PillBtn). Added: every row menu acts on the WHOLE selection, Set
+// as wallpaper, Delete permanently (always asks, names the count), Open With
+// "Other application…" + "Always use this app" (says what it changed), Open
+// terminal here / Add to sidebar on folders, a sidebar right-click menu, a Paste
+// that greys out, Shift+Delete, type-ahead, a rubber band, Cancel + Replace /
+// Skip / Keep both on copies, plain-English errors, unmounted drives / phones /
+// network entries with Mount, and pictures that open in the Viewer with their
+// folder so the arrow keys step through them. Not done (and why): Open in
+// new window / Ctrl+N (Files is one shared window, Bus.filesOpen), Group by,
+// Send to.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -85,6 +99,13 @@ AppWindow {
     property int cursorIdx: -1
     property var clipPaths: []
     property string clipOp: ""               // "copy" | "cut" (ours)
+    property var network: []
+    property bool clipHas: false             // is there anything to paste (set when a menu opens)
+    property string typeBuf: ""              // type-ahead letters
+    property var xferPolicy: ({})            // name -> replace | skip | both
+    property var xferPending: null           // { op, dest, paths, clashes, i, applyAll }
+    property bool bandOn: false
+    property bool xferCancelling: false
     property var thumbs: ({})                // path -> cached png
     property var thumbTried: ({})
     property string notice: ""
@@ -182,44 +203,102 @@ AppWindow {
         win.notice = String(msg || "");
         noticeTimer.restart();
     }
+    function entOf(path) {
+        for (var i = 0; i < win.entries.length; i++)
+            if (win.entries[i].path === path) return win.entries[i];
+        return null;
+    }
+    // What a menu entry acts on: the whole selection when the clicked row is in
+    // it, otherwise just that row (a right-click selects an unselected row first).
+    function targets(path) {
+        return (win.isSel(path) && win.selPaths.length) ? win.selPaths : [path];
+    }
+    function allKind(paths, kind) {
+        if (!paths.length) return false;
+        for (var i = 0; i < paths.length; i++) {
+            var e = win.entOf(paths[i]);
+            if (!e || e.kind !== kind || e.dir) return false;
+        }
+        return true;
+    }
+    function allArchives(paths) {
+        if (!paths.length) return false;
+        for (var i = 0; i < paths.length; i++) {
+            var e = win.entOf(paths[i]);
+            if ((e && e.dir) || !win.isArchivePath(paths[i])) return false;
+        }
+        return true;
+    }
+    // Run a files-io verb on the selection, say what it answered, re-list.
+    function selOp(args, refresh) {
+        win.runOp(args, function (r) {
+            win.say(r.ok ? (r.message || qsTr("Done")) : (r.error || qsTr("That did not work")));
+            if (refresh !== false) win.refresh();
+        });
+    }
 
     // ── context menus ────────────────────────────────────────────────
+    // Every entry that acts on files acts on the WHOLE selection (targets()).
     function fileContextEntries(path, isDir) {
-        var many = win.selPaths.length > 1;
+        var sel = win.targets(path);
+        var n = sel.length;
+        var many = n > 1;
         if (win.inTrash) {
             return [
-                { label: many ? qsTr("Restore %1 items").arg(win.selPaths.length) : qsTr("Restore"),
+                { label: many ? qsTr("Restore %1 items").arg(n) : qsTr("Restore"),
                   action: function () { win.restoreSelected(); } },
+                { label: many ? qsTr("Delete %1 items permanently…").arg(n) : qsTr("Delete permanently…"),
+                  danger: true, action: function () { win.askDelPerm(sel); } },
                 { separator: true },
                 { label: qsTr("Empty Trash…"), danger: true, action: function () { win.askEmptyTrash(); } }
             ];
         }
+        var ent = win.entOf(path);
         var rows = [
-            { label: qsTr("Open"), action: function () { win.openEntry({ "path": path, "dir": isDir }); } }
+            { label: many ? qsTr("Open %1 items").arg(n) : qsTr("Open"),
+              action: function () { many ? win.openSelected() : win.openEntry({ "path": path, "dir": isDir }); } }
         ];
-        if (!isDir)
+        if (!isDir && !many) {
             rows.push({ label: qsTr("Open With…"), action: function () { win.openWith(path); } });
+            if (ent && ent.kind === "image")
+                rows.push({ label: qsTr("Set as wallpaper"), action: function () {
+                    win.say(qsTr("Setting wallpaper…"));
+                    Quickshell.execDetached(win.actCmd("wallpaper", path));
+                } });
+        }
+        if (isDir && !many) {
+            rows.push({ label: qsTr("Open terminal here"),
+                        action: function () { Quickshell.execDetached(win.actCmd("open-terminal", path)); } });
+            rows.push({ label: qsTr("Add to sidebar"), action: function () { win.addBookmark(path); } });
+        }
         rows.push({ separator: true });
         rows.push({ label: qsTr("Cut"), action: function () { win.clipSet("cut"); } });
         rows.push({ label: qsTr("Copy"), action: function () { win.clipSet("copy"); } });
         if (isDir && !many)
             rows.push({ label: qsTr("Paste into folder"), action: function () { win.paste(path); } });
         rows.push({ label: qsTr("Rename…"), enabled: !many, action: function () { win.askRename(path); } });
-        rows.push({ label: many ? qsTr("Move %1 items to Trash").arg(win.selPaths.length) : qsTr("Move to Trash"),
+        rows.push({ label: many ? qsTr("Move %1 items to Trash").arg(n) : qsTr("Move to Trash"),
                     danger: true, action: function () { win.trashSelected(); } });
+        rows.push({ label: many ? qsTr("Delete %1 items permanently…").arg(n) : qsTr("Delete permanently…"),
+                    danger: true, action: function () { win.askDelPerm(sel); } });
         rows.push({ separator: true });
-        rows.push({ label: qsTr("Open containing folder"), cmd: win.actCmd("open-folder", path) });
-        rows.push({ label: qsTr("Copy path"), cmd: win.actCmd("copy-path", path) });
-        if (!isDir && win.isArchivePath(path)) {
-            rows.push({ label: qsTr("Extract here"), cmd: win.actCmd("extract-here", path) });
-            rows.push({ label: qsTr("Extract to folder"), cmd: win.actCmd("extract-to", path) });
+        rows.push({ label: qsTr("Open containing folder"), enabled: !many,
+                    action: function () { Quickshell.execDetached(win.actCmd("open-folder", path)); } });
+        rows.push({ label: many ? qsTr("Copy paths") : qsTr("Copy path"),
+                    action: function () { win.selOp(["copypath"].concat(sel), false); } });
+        if (win.allArchives(sel)) {
+            rows.push({ label: qsTr("Extract here"),
+                        action: function () { win.selOp(["extract", "here"].concat(sel)); } });
+            rows.push({ label: qsTr("Extract to folder"),
+                        action: function () { win.selOp(["extract", "folder"].concat(sel)); } });
         }
-        rows.push({ label: qsTr("Create archive"), cmd: win.actCmd("create-archive", path) });
+        rows.push({ label: many ? qsTr("Create archive of %1 items").arg(n) : qsTr("Create archive"),
+                    action: function () { win.selOp(["archive"].concat(sel)); } });
         rows.push({ separator: true });
         if (win.searchMode)
             rows.push({ label: qsTr("Show in folder"), enabled: !many,
                         action: function () { win.showInFolder(path); } });
-        rows.push({ label: qsTr("Properties"), action: function () { win.showProps(path); } });
+        rows.push({ label: qsTr("Properties"), enabled: !many, action: function () { win.showProps(path); } });
         return rows;
     }
     function viewEntries() {
@@ -231,7 +310,8 @@ AppWindow {
         } else {
             rows.push({ label: qsTr("New Folder…"), action: function () { win.askNew("mkdir"); } });
             rows.push({ label: qsTr("New File…"), action: function () { win.askNew("touch"); } });
-            rows.push({ label: qsTr("Paste"), action: function () { win.paste(win.currentPath); } });
+            rows.push({ label: qsTr("Paste"), enabled: win.clipHas,
+                        action: function () { win.paste(win.currentPath); } });
             rows.push({ label: qsTr("Select All"), action: function () { win.selectAll(); } });
             rows.push({ separator: true });
         }
@@ -260,6 +340,104 @@ AppWindow {
         }
         rows.push({ label: qsTr("Refresh"), action: function () { win.refresh(); } });
         return rows;
+    }
+    // The empty-space menu knows whether there is anything to paste, so it asks
+    // the clipboard first (one quick helper call) and then opens.
+    function openViewMenu(item, pos) {
+        win.runOp(["clipget"], function (r) {
+            win.clipHas = ((r.paths || []).length > 0) || win.clipPaths.length > 0;
+            win.openMenuAt(item, pos, win.viewEntries(), win.crumb);
+        });
+    }
+    // ── the sidebar's own menus ──────────────────────────────────────
+    function sideEntries(info, section) {
+        var rows = [];
+        var unmounted = info.state === "unmounted";
+        if (unmounted) {
+            rows.push({ label: qsTr("Mount"), action: function () { win.sideOpen(info); } });
+            return rows;
+        }
+        rows.push({ label: qsTr("Open"), action: function () { win.sideOpen(info); } });
+        if (section === "bookmark") {
+            rows.push({ label: qsTr("Rename label…"), action: function () { win.askRelabel(info); } });
+            rows.push({ separator: true });
+            rows.push({ label: qsTr("Remove from sidebar"), danger: true,
+                        action: function () { win.removeBookmark(info.path); } });
+        } else if (section === "device" || section === "network") {
+            rows.push({ separator: true });
+            rows.push({ label: section === "network" ? qsTr("Disconnect")
+                               : (info.removable ? qsTr("Eject") : qsTr("Unmount")),
+                        action: function () { win.unmountDev(info); } });
+        } else if (info.path === "trash:///") {
+            rows.push({ separator: true });
+            rows.push({ label: qsTr("Empty Trash…"), danger: true, action: function () { win.askEmptyTrash(); } });
+        }
+        return rows;
+    }
+    function openSideMenu(item, info, section, pos) {
+        win.openMenuAt(item, pos, win.sideEntries(info, section), info.label || "");
+    }
+    function sideOpen(info) {
+        if (info.path && info.path.length) { win.go(info.path); return; }
+        var target = info.mountTarget || info.uri || "";
+        if (!target.length) { win.say(qsTr("That place cannot be opened from here")); return; }
+        win.say(qsTr("Mounting “%1”…").arg(info.label));
+        win.runOp(["mount", target], function (r) {
+            win.loadPlaces();
+            if (!r.ok) { win.say(r.error || qsTr("It could not be mounted.")); return; }
+            win.say(r.message || qsTr("Mounted."));
+            if (r.path && r.path.length) win.go(r.path);
+        });
+    }
+    function unmountDev(info) {
+        var key = (info.uri && info.uri.length) ? info.uri : info.path;
+        if (!key || !key.length) return;
+        if (info.path && info.path.length && win.currentPath.indexOf(info.path) === 0) win.go(win.homePath);
+        win.runOp(["unmount", key, info.removable ? "1" : "0"], function (r) {
+            win.say(r.ok ? (r.message || qsTr("Unmounted.")) : (r.error || qsTr("It could not be unmounted.")));
+            win.loadPlaces();
+        });
+    }
+    function addBookmark(path) {
+        win.runOp(["bookmark", "add", path], function (r) {
+            win.say(r.ok ? r.message : (r.error || qsTr("Could not add it to the sidebar")));
+            win.loadPlaces();
+        });
+    }
+    function removeBookmark(path) {
+        win.runOp(["bookmark", "remove", path], function (r) {
+            win.say(r.ok ? r.message : (r.error || qsTr("Could not remove it")));
+            win.loadPlaces();
+        });
+    }
+    function askRelabel(info) {
+        win.sheetAction = "relabel";
+        win.sheetTitle = qsTr("Rename label");
+        win.sheetTarget = info.path;
+        win.sheetSeed = info.label || "";
+        win.sheet = "prompt";
+    }
+    function askConnect() {
+        win.sheetAction = "connect";
+        win.sheetTitle = qsTr("Connect to server");
+        win.sheetTarget = "";
+        win.sheetSeed = "smb://";
+        win.sheet = "prompt";
+    }
+    // ── delete for good (always asks, names what goes) ───────────────
+    function askDelPerm(paths) {
+        if (!paths || !paths.length || win.pickMode) return;
+        win.sheetAction = "delperm";
+        win.sheetTitle = qsTr("Delete permanently?");
+        win.sheetData = ({ "paths": paths, "count": paths.length, "name": win.baseName(paths[0]) });
+        win.sheet = "confirm";
+    }
+    function delPerm(paths) {
+        win.runOp(["delperm"].concat(paths), function (r) {
+            if (r.ok) win.say(r.count === 1 ? qsTr("Deleted permanently") : qsTr("Deleted %1 items permanently").arg(r.count));
+            else win.say((r.count > 0 ? qsTr("Deleted %1. ").arg(r.count) : "") + (r.error || qsTr("Could not delete")));
+            win.refresh();
+        });
     }
     function openMenuAt(item, pos, rows, title) {
         if (!item) return;
@@ -347,6 +525,8 @@ AppWindow {
             for (var i = 0; i < win.shown.length; i++)
                 if (win.shown[i].path === p[0]) { win.openEntry(win.shown[i]); return; }
         }
+        // Several pictures: one Viewer window with the whole folder, not N windows.
+        if (win.allKind(p, "image")) { win.runOp(["open", p[0]], null); return; }
         for (var j = 0; j < p.length; j++)
             win.runOp(["open", p[j]], null);
     }
@@ -430,11 +610,60 @@ AppWindow {
         } else {
             win.selectOnly(win.shown[i].path, i);
         }
+        win.reveal(i);
+    }
+    function bandSelectList(y1, y2, base) {
+        var stride = win.rowH + win.rowGap;
+        var first = Math.max(0, Math.floor(y1 / stride));
+        var last = Math.min(win.shown.length - 1, Math.floor(y2 / stride));
+        var sel = Object.assign({}, base);
+        var firstHit = -1, lastHit = -1;
+        for (var i = first; i <= last; i++) {
+            var top = i * stride;
+            if (y2 < top || y1 > top + win.rowH) continue;       // only the gap between rows
+            sel[win.shown[i].path] = true;
+            if (firstHit < 0) firstHit = i;
+            lastHit = i;
+        }
+        win.sel = sel;
+        if (firstHit >= 0) { win.anchorIdx = firstHit; win.cursorIdx = lastHit; }
+    }
+    function bandSelectGrid(x1, y1, x2, y2, base) {
+        var cw = grid.cellWidth, ch = grid.cellHeight, cols = Math.max(1, grid.cols);
+        var sel = Object.assign({}, base);
+        var firstHit = -1, lastHit = -1;
+        for (var i = 0; i < win.shown.length; i++) {
+            var l = (i % cols) * cw + 3, t = Math.floor(i / cols) * ch + 3;
+            if (x2 < l || x1 > l + cw - 6 || y2 < t || y1 > t + ch - 6) continue;
+            sel[win.shown[i].path] = true;
+            if (firstHit < 0) firstHit = i;
+            lastHit = i;
+        }
+        win.sel = sel;
+        if (firstHit >= 0) { win.anchorIdx = firstHit; win.cursorIdx = lastHit; }
+    }
+    function reveal(i) {
         if (win.gridMode) { grid.positionViewAtIndex(i, GridView.Contain); return; }
         var y = i * (win.rowH + win.rowGap);
         if (y < listFlick.contentY) listFlick.contentY = y;
         else if (y + win.rowH > listFlick.contentY + listFlick.height)
             listFlick.contentY = y + win.rowH - listFlick.height;
+    }
+    // Type-ahead: letters typed in the list jump to the first name starting with
+    // them. The buffer clears after a short pause (Windows / macOS behaviour).
+    function typeAhead(ch) {
+        win.typeBuf += ch;
+        typeTimer.restart();
+        var q = win.typeBuf.toLowerCase();
+        for (var i = 0; i < win.shown.length; i++) {
+            if (String(win.shown[i].name).toLowerCase().indexOf(q) === 0) {
+                win.selectOnly(win.shown[i].path, i);
+                win.reveal(i);
+                win.notice = qsTr("Jump to: %1").arg(win.typeBuf);
+                return;
+            }
+        }
+        win.notice = qsTr("Nothing starts with “%1”").arg(win.typeBuf);
     }
 
     // ── recursive search ─────────────────────────────────────────────
@@ -537,9 +766,18 @@ AppWindow {
         });
     }
     function closePreview() { win.previewPath = ""; win.previewData = ({}); }
+    // Arrow keys in quick look step from the item being shown (not from a stale
+    // cursor), keep the preview open, and move the selection with it.
     function previewStep(delta) {
-        win.moveCursor(delta, false);
-        if (win.selPaths.length === 1) win.openPreview(win.selPaths[0]);
+        var n = win.shown.length;
+        if (!n) return;
+        var cur = -1;
+        for (var i = 0; i < n; i++)
+            if (win.shown[i].path === win.previewPath) { cur = i; break; }
+        var to = Math.max(0, Math.min(n - 1, (cur < 0 ? (delta > 0 ? -1 : n) : cur) + delta));
+        win.selectOnly(win.shown[to].path, to);
+        win.reveal(to);
+        win.openPreview(win.shown[to].path);
     }
 
     // ── undo (Ctrl+Z) ────────────────────────────────────────────────
@@ -570,7 +808,7 @@ AppWindow {
     function opDone(text) {
         var t = String(text || "").trim();
         var lines = t.split("\n");
-        var r = { "ok": false, "error": qsTr("The helper did not answer") };
+        var r = { "ok": false, "error": qsTr("That did not work. Please try again.") };
         try { r = JSON.parse(lines[lines.length - 1]); } catch (e) { }
         var cb = win.opCb;
         win.opCb = null;
@@ -630,6 +868,25 @@ AppWindow {
     function submitPrompt(name) {
         name = String(name || "").trim();
         if (!name.length) return;
+        if (win.sheetAction === "connect") {
+            win.closeSheet();
+            win.say(qsTr("Connecting to %1…").arg(name));
+            win.runOp(["mount", name], function (r) {
+                win.loadPlaces();
+                win.say(r.ok ? (r.message || qsTr("Connected.")) : (r.error || qsTr("Could not connect.")));
+                if (r.ok && r.path && r.path.length) win.go(r.path);
+            });
+            return;
+        }
+        if (win.sheetAction === "relabel") {
+            var tgt = win.sheetTarget;
+            win.closeSheet();
+            win.runOp(["bookmark", "rename", tgt, name], function (r) {
+                win.say(r.ok ? r.message : (r.error || qsTr("Could not rename it")));
+                win.loadPlaces();
+            });
+            return;
+        }
         if (name.indexOf("/") >= 0 || name === "." || name === "..") {
             win.say(qsTr("A name cannot contain “/”"));
             return;
@@ -653,6 +910,11 @@ AppWindow {
         }
     }
     function closeSheet() {
+        if (win.sheet === "clash" && win.xferPending) {
+            win.xferPending = null;
+            win.xferPolicy = ({});
+            win.say(qsTr("Nothing was copied"));
+        }
         win.sheet = "";
         win.sheetData = ({});
         body.forceActiveFocus();
@@ -668,16 +930,34 @@ AppWindow {
     function openWith(path) {
         win.sheetTitle = qsTr("Open With");
         win.sheetTarget = path;
-        win.sheetData = ({ "loading": true, "apps": [] });
+        win.sheetData = ({ "loading": true, "apps": [], "always": false, "all": false });
         win.sheet = "apps";
         win.runOp(["apps", path], function (r) {
-            if (win.sheet === "apps") win.sheetData = r;
+            if (win.sheet === "apps") { r.always = false; r.all = false; win.sheetData = r; }
         });
+    }
+    // "Other application…": every installed app, not just the ones for this type.
+    function openWithAll() {
+        var d = Object.assign({}, win.sheetData);
+        d.loading = true;
+        win.sheetData = d;
+        win.runOp(["apps", win.sheetTarget, "all"], function (r) {
+            if (win.sheet === "apps") { r.always = !!d.always; r.all = true; win.sheetData = r; }
+        });
+    }
+    function toggleAlways() {
+        var d = Object.assign({}, win.sheetData);
+        d.always = !d.always;
+        win.sheetData = d;
     }
     function launchWith(appId) {
         var p = win.sheetTarget;
+        var always = !!win.sheetData.always;
         win.closeSheet();
-        win.runOp(["openwith", appId, p], function (r) { if (!r.ok) win.say(r.error || qsTr("Could not open")); });
+        win.runOp(["openwith", appId, p, always ? "1" : "0"], function (r) {
+            if (!r.ok) win.say(r.error || qsTr("Could not open"));
+            else if (r.message) win.say(r.message);
+        });
     }
     function toggleHidden() {
         win.showHidden = !win.showHidden;
@@ -723,23 +1003,85 @@ AppWindow {
         return win.clipPaths.indexOf(path) >= 0;
     }
 
-    // ── copy / move with progress ────────────────────────────────────
+    // ── copy / move with progress, Cancel, and Replace / Skip / Keep both ──
     function transfer(op, dest, paths) {
         if (!paths || !paths.length) return;
-        if (win.xferActive) { win.say(qsTr("Wait for the current copy to finish")); return; }
+        if (win.xferActive || win.xferPending) { win.say(qsTr("Wait for the current copy to finish")); return; }
         var clean = [];
         for (var i = 0; i < paths.length; i++)
             if (paths[i] && paths[i] !== dest) clean.push(paths[i]);
         if (!clean.length) return;
-        win.xferOp = op;
+        win.xferPolicy = ({});
+        win.xferPending = { "op": op, "dest": dest, "paths": clean, "clashes": [], "i": 0 };
+        // First ask which names already exist there; nothing is touched yet.
+        win.runOp(["conflicts", dest].concat(clean), function (r) {
+            var pend = win.xferPending;
+            if (!pend) return;
+            pend.clashes = (r && r.clashes) ? r.clashes : [];
+            if (pend.clashes.length === 0) win.startTransfer();
+            else win.askClash();
+        });
+    }
+    function askClash() {
+        var pend = win.xferPending;
+        if (!pend || pend.i >= pend.clashes.length) { win.startTransfer(); return; }
+        var c = pend.clashes[pend.i];
+        win.sheetAction = "clash";
+        win.sheetTitle = qsTr("“%1” already exists").arg(c.name);
+        win.sheetData = ({ "name": c.name, "dir": c.dir, "n": pend.clashes.length - pend.i, "all": false });
+        win.sheet = "clash";
+    }
+    function toggleClashAll() {
+        var d = Object.assign({}, win.sheetData);
+        d.all = !d.all;
+        win.sheetData = d;
+    }
+    function answerClash(choice) {
+        var pend = win.xferPending;
+        if (!pend) { win.closeSheet(); return; }
+        var applyAll = !!win.sheetData.all;
+        var pol = Object.assign({}, win.xferPolicy);
+        if (applyAll) {
+            for (var k = pend.i; k < pend.clashes.length; k++) pol[pend.clashes[k].name] = choice;
+            pend.i = pend.clashes.length;
+        } else {
+            pol[pend.clashes[pend.i].name] = choice;
+            pend.i += 1;
+        }
+        win.xferPolicy = pol;
+        win.sheet = "";
+        win.sheetData = ({});
+        win.askClash();
+    }
+    function cancelClash() {
+        win.xferPending = null;
+        win.xferPolicy = ({});
+        win.closeSheet();
+        win.say(qsTr("Nothing was copied"));
+    }
+    function startTransfer() {
+        var pend = win.xferPending;
+        win.xferPending = null;
+        if (win.sheet === "clash") win.closeSheet();
+        if (!pend) return;
+        win.xferOp = pend.op;
         win.xferProgress = 0;
         win.xferIndex = 0;
-        win.xferCount = clean.length;
+        win.xferCount = pend.paths.length;
         win.xferActive = true;
+        win.xferCancelling = false;
         xferShowTimer.restart();
-        transferProc.command = ["python3", win.io(), "transfer", op, dest].concat(clean);
+        transferProc.command = ["python3", win.io(), "xfer", pend.op, pend.dest,
+                                JSON.stringify(win.xferPolicy)].concat(pend.paths);
         transferProc.running = false;
         transferProc.running = true;
+    }
+    // Cancel button: ask the helper to stop. It removes the half-written item
+    // it created, keeps what finished, and the last line says which is which.
+    function cancelTransfer() {
+        if (!win.xferActive || win.xferCancelling) return;
+        win.xferCancelling = true;
+        transferProc.signal(15);
     }
     function xferLine(line) {
         var j;
@@ -752,8 +1094,11 @@ AppWindow {
         if (j.done) {
             win.xferActive = false;
             win.xferShow = false;
+            win.xferCancelling = false;
             var n = (j.made || []).length;
-            if (j.ok)
+            if (j.summary && j.summary.length)
+                win.say(j.summary);
+            else if (j.ok)
                 win.say(j.op === "move" ? qsTr("Moved %1 item(s)").arg(n) : qsTr("Copied %1 item(s)").arg(n));
             else
                 win.say(j.error || qsTr("Something could not be copied"));
@@ -808,8 +1153,10 @@ AppWindow {
         }
         if (win.previewPath.length) {              // quick look owns the keys
             switch (ev.key) {
-            case Qt.Key_Space: case Qt.Key_Escape: case Qt.Key_Return: case Qt.Key_Enter:
+            case Qt.Key_Space: case Qt.Key_Escape:
                 win.closePreview(); return true;
+            case Qt.Key_Return: case Qt.Key_Enter:
+                win.closePreview(); win.openSelected(); return true;
             case Qt.Key_Left: case Qt.Key_Up: win.previewStep(-1); return true;
             case Qt.Key_Right: case Qt.Key_Down: win.previewStep(1); return true;
             }
@@ -821,6 +1168,7 @@ AppWindow {
             if (win.selPaths.length) { win.sel = ({}); return true; }
             return false;
         case Qt.Key_Space:
+            if (win.typeBuf.length) { win.typeAhead(" "); return true; }
             if (win.selPaths.length === 1) { win.openPreview(win.selPaths[0]); return true; }
             if (win.cursorIdx >= 0 && win.cursorIdx < win.shown.length) {
                 win.openPreview(win.shown[win.cursorIdx].path); return true;
@@ -834,7 +1182,13 @@ AppWindow {
         case Qt.Key_X: if (ctrl) { win.clipSet("cut"); return true; } break;
         case Qt.Key_V: if (ctrl) { win.paste(win.currentPath); return true; } break;
         case Qt.Key_H: if (ctrl) { win.toggleHidden(); return true; } break;
-        case Qt.Key_N: if (ctrl && shift) { win.askNew("mkdir"); return true; } break;
+        case Qt.Key_N:
+            if (ctrl && shift) { win.askNew("mkdir"); return true; }
+            if (ctrl) {
+                win.say(qsTr("Files is one window: open folders in it, or press Ctrl+Shift+N for a new folder"));
+                return true;
+            }
+            break;
         case Qt.Key_F:
             if (ctrl && shift) { win.startSearch(); return true; }
             if (ctrl) { filterField.inputItem.forceActiveFocus(); return true; }
@@ -843,10 +1197,15 @@ AppWindow {
         case Qt.Key_I: if (ctrl && win.selPaths.length === 1) { win.showProps(win.selPaths[0]); return true; } break;
         case Qt.Key_F5: win.refresh(); return true;
         case Qt.Key_F2:
-            if (win.selPaths.length === 1) win.askRename(win.selPaths[0]);
+            if (win.selPaths.length >= 1) {
+                if (win.selPaths.length > 1)
+                    win.say(qsTr("%1 items selected: renaming the first one").arg(win.selPaths.length));
+                win.askRename(win.selPaths[0]);
+            }
             return true;
         case Qt.Key_Delete:
-            if (win.inTrash) return false;
+            // Shift+Delete, or Delete inside the Trash, deletes for good: it asks first.
+            if (shift || win.inTrash) { win.askDelPerm(win.selPaths); return true; }
             win.trashSelected();
             return true;
         case Qt.Key_Return:
@@ -869,6 +1228,11 @@ AppWindow {
         case Qt.Key_Down: win.moveCursor(win.gridMode ? win.gridCols : 1, shift); return true;
         case Qt.Key_Home: win.moveCursor(-100000, shift); return true;
         case Qt.Key_End: win.moveCursor(100000, shift); return true;
+        }
+        // Printable letters jump to the first matching name (no Ctrl+F needed).
+        if (!ctrl && !alt && !win.pickMode && ev.text && ev.text.length === 1 && ev.text.charCodeAt(0) >= 32) {
+            win.typeAhead(ev.text);
+            return true;
         }
         return false;
     }
@@ -919,7 +1283,12 @@ AppWindow {
                                     "selected": win.selPaths.length, "hidden": win.showHidden,
                                     "sort": win.sortKey, "sheet": win.sheet,
                                     "devices": win.devices.length, "bookmarks": win.bookmarks.length,
-                                    "thumbs": Object.keys(win.thumbs).length });
+                                    "thumbs": Object.keys(win.thumbs).length,
+                                    "notice": win.notice, "xfer": win.xferActive, "typeBuf": win.typeBuf,
+                                    "cursor": (win.cursorIdx >= 0 && win.cursorIdx < win.shown.length) ? win.shown[win.cursorIdx].name : "",
+                                    "preview": win.previewPath, "network": win.network.length,
+                                    "sel": win.selPaths.map(function (x) { return win.baseName(x); }),
+                                    "clipHas": win.clipHas, "inTrash": win.inTrash });
         }
         // UI hooks (scripts / checks). They only open what a click would.
         function select(path: string): string {
@@ -935,9 +1304,83 @@ AppWindow {
             else if (kind === "apps") win.openWith(path);
             else if (kind === "mkdir" || kind === "touch") win.askNew(kind);
             else if (kind === "empty") win.askEmptyTrash();
+            else if (kind === "connect") win.askConnect();
+            else if (kind === "delperm") win.askDelPerm(path.split("\n"));
             else win.closeSheet();
             return win.sheet;
         }
+        function menurows(kind: string, path: string): string {
+            var rows;
+            if (kind === "view") rows = win.viewEntries();
+            else if (kind.indexOf("side-") === 0) {
+                var inf = null, sec = kind.substring(5), arr = sec === "device" ? win.devices
+                          : (sec === "network" ? win.network : (sec === "bookmark" ? win.bookmarks : win.places));
+                for (var i = 0; i < arr.length; i++) if (arr[i].path === path || arr[i].label === path) inf = arr[i];
+                if (!inf) return "no such sidebar row";
+                rows = win.sideEntries(inf, sec);
+            } else rows = win.fileContextEntries(path, kind === "dir");
+            return JSON.stringify(rows.map(function (r) {
+                return r.separator ? "---" : r.label + (r.enabled === false ? " [disabled]" : "")
+                       + (r.danger ? " [danger]" : "") + (r.check ? " [on]" : "");
+            }));
+        }
+        // Really open the menu (screenshots): fixed spot inside the window.
+        function menu(kind: string, path: string): string {
+            var rows;
+            if (kind === "view") { win.clipHas = path === "paste"; rows = win.viewEntries(); }
+            else if (kind.indexOf("side-") === 0) {
+                var inf = null, sec = kind.substring(5), arr = sec === "device" ? win.devices
+                          : (sec === "network" ? win.network : (sec === "bookmark" ? win.bookmarks : win.places));
+                for (var i = 0; i < arr.length; i++) if (arr[i].path === path || arr[i].label === path) inf = arr[i];
+                if (!inf) return "no such sidebar row";
+                rows = win.sideEntries(inf, sec);
+            } else rows = win.fileContextEntries(path, kind === "dir");
+            Menu.openAt(kind.indexOf("side-") === 0 ? 120 : 520, 190, rows, null, path.split("/").pop() || kind);
+            return String(rows.length);
+        }
+        function key(name: string, mods: string, text: string): string {
+            var m = 0;
+            if (mods.indexOf("ctrl") >= 0) m |= Qt.ControlModifier;
+            if (mods.indexOf("shift") >= 0) m |= Qt.ShiftModifier;
+            if (mods.indexOf("alt") >= 0) m |= Qt.AltModifier;
+            var ev = { "key": Qt["Key_" + name] || 0, "modifiers": m, "text": text || "", "accepted": false };
+            var r = win.handleKey(ev);
+            return String(r);
+        }
+        function band(x1: real, y1: real, x2: real, y2: real, mode: string): string {
+            if (win.gridMode) win.bandSelectGrid(x1, y1, x2, y2, mode === "add" ? win.sel : ({}));
+            else win.bandSelectList(y1, y2, mode === "add" ? win.sel : ({}));
+            return String(win.selPaths.length);
+        }
+        function grid(on: string): string { win.gridMode = on === "1"; return String(win.gridMode); }
+        function clip(op: string): string { win.clipSet(op); return op; }
+        function pastein(dest: string): string { win.paste(dest.length ? dest : win.currentPath); return "paste"; }
+        function answer(what: string): string {
+            if (what === "clash-replace") win.answerClash("replace");
+            else if (what === "clash-skip") win.answerClash("skip");
+            else if (what === "clash-both") win.answerClash("both");
+            else if (what === "clash-all") win.toggleClashAll();
+            else if (what === "delperm") { var dd = win.sheetData; win.closeSheet(); win.delPerm(dd.paths || []); }
+            else if (what === "empty") { win.closeSheet(); win.emptyTrash(); }
+            else if (what === "cancelxfer") win.cancelTransfer();
+            else if (what === "always") win.toggleAlways();
+            else if (what === "otherapps") win.openWithAll();
+            else if (what === "close") win.closeSheet();
+            return win.sheet;
+        }
+        function side(kind: string, path: string, act: string): string {
+            var sec = kind, arr = sec === "device" ? win.devices : (sec === "network" ? win.network
+                      : (sec === "bookmark" ? win.bookmarks : win.places));
+            var inf = null;
+            for (var i = 0; i < arr.length; i++) if (arr[i].path === path || arr[i].label === path) inf = arr[i];
+            if (!inf) return "no such sidebar row";
+            if (act === "open") win.sideOpen(inf);
+            else if (act === "unmount") win.unmountDev(inf);
+            else if (act === "remove") win.removeBookmark(inf.path);
+            else if (act === "relabel") win.askRelabel(inf);
+            return "ok";
+        }
+        function dropbm(path: string): string { win.addBookmark(path); return "ok"; }
         function view(hidden: string, sort: string): string {
             if ((hidden === "1") !== win.showHidden) win.toggleHidden();
             if (sort.length) win.sortKey = sort;
@@ -945,6 +1388,11 @@ AppWindow {
         }
     }
 
+    Timer {
+        id: typeTimer
+        interval: 900
+        onTriggered: win.typeBuf = ""
+    }
     Timer {
         id: noticeTimer
         interval: 4000
@@ -1036,6 +1484,7 @@ AppWindow {
                     var j = JSON.parse(String(this.text));
                     win.places = j.places || [];
                     win.devices = j.devices || [];
+                    win.network = j.network || [];
                     win.bookmarks = j.bookmarks || [];
                 } catch (e) { }
             }
@@ -1094,6 +1543,8 @@ AppWindow {
             if (win.xferActive) {      // died without a final line
                 win.xferActive = false;
                 win.xferShow = false;
+                win.xferCancelling = false;
+                win.say(qsTr("The copy stopped unexpectedly. Check the folder for unfinished files."));
                 win.refresh();
             }
         }
@@ -1160,7 +1611,11 @@ AppWindow {
         property string path: ""
         property string glyph: ""
         property bool ejectable: false
-        readonly property bool current: sr.path === win.currentPath
+        property var info: ({})
+        property string section: "place"
+        property bool dimmed: false             // an unmounted drive: greyed until you mount it
+        opacity: sr.dimmed ? 0.55 : 1
+        readonly property bool current: sr.path.length > 0 && sr.path === win.currentPath
         height: 40
         SetEtch {
             visible: sr.current || sideDrop.containsDrag || srHov.hovered
@@ -1196,11 +1651,23 @@ AppWindow {
             elide: Text.ElideRight
         }
         HoverHandler { id: srHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: win.go(sr.path) }
+        TapHandler {
+            acceptedButtons: Qt.LeftButton
+            onTapped: sr.info && sr.info.label !== undefined ? win.sideOpen(sr.info) : win.go(sr.path)
+        }
+        // Right-click: Open / Rename label / Remove (favourites), Mount / Unmount /
+        // Eject (devices), Empty Trash… (Trash).
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.RightButton
+            onClicked: function (mouse) {
+                win.openSideMenu(sr, sr.info, sr.section, Qt.point(mouse.x, mouse.y));
+            }
+        }
         DropArea {
             id: sideDrop
             anchors.fill: parent
-            enabled: sr.path !== "/"
+            enabled: sr.path.length > 0 && sr.path !== "/"
             onEntered: function (drag) { if (!drag.hasUrls) drag.accepted = false; }
             onDropped: function (drop) {
                 if (sr.path === "trash:///") {
@@ -1238,14 +1705,7 @@ AppWindow {
             }
             HoverHandler { id: ejHov; cursorShape: Qt.PointingHandCursor }
             TapHandler {
-                onTapped: {
-                    var p = sr.path;
-                    if (win.currentPath.indexOf(p) === 0) win.go(win.homePath);
-                    win.runOp(["unmount", p], function (r) {
-                        win.say(r.ok ? qsTr("Safe to remove") : (r.error || qsTr("Could not unmount")));
-                        win.loadPlaces();
-                    });
-                }
+                onTapped: win.unmountDev(sr.info)
             }
         }
     }
@@ -1288,6 +1748,29 @@ AppWindow {
                     clip: true
                     contentWidth: width
                     contentHeight: placeCol.height
+                    DropArea {
+                        id: addDrop
+                        z: -1
+                        x: 0; y: 0
+                        width: parent.width
+                        height: Math.max(parent.height, placeCol.height)
+                        onEntered: function (drag) { if (!drag.hasUrls) drag.accepted = false; }
+                        onDropped: function (drop) {
+                            var n = 0;
+                            for (var i = 0; i < drop.urls.length; i++) {
+                                var pth = win.uriPath(drop.urls[i]);
+                                if (pth.length) { win.addBookmark(pth); n++; }
+                            }
+                            if (n) drop.accept(Qt.CopyAction);
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            visible: addDrop.containsDrag
+                            color: Theme.soften(win.ice, 0.10)
+                            border.width: 1
+                            border.color: Theme.soften(win.iceHair, 0.9)
+                        }
+                    }
                     Column {
                         id: placeCol
                         width: parent.width
@@ -1299,6 +1782,8 @@ AppWindow {
                                 width: placeCol.width
                                 label: modelData.label
                                 path: modelData.path
+                                info: modelData
+                                section: "place"
                             }
                         }
                         SideHead {
@@ -1313,9 +1798,12 @@ AppWindow {
                                 required property var modelData
                                 width: placeCol.width
                                 label: modelData.label
-                                path: modelData.path
-                                glyph: ""
-                                ejectable: true
+                                dimmed: modelData.state === "unmounted"
+                                path: modelData.path || ""
+                                glyph: modelData.kind === "phone" ? "\uf10b" : "\uf287"
+                                ejectable: modelData.state !== "unmounted"
+                                info: modelData
+                                section: "device"
                             }
                         }
                         SideHead {
@@ -1331,26 +1819,51 @@ AppWindow {
                                 width: placeCol.width
                                 label: modelData.label
                                 path: modelData.path
+                                info: modelData
+                                section: "bookmark"
                             }
                         }
-                        Text {
-                            renderType: Theme.textCrisp
+                        SideHead {
                             topPadding: Theme.s5
+                            bottomPadding: Theme.s2
                             text: qsTr("NETWORK")
-                            color: FaceKit.instDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            font.weight: Theme.wStrong
-                            font.letterSpacing: Theme.trackMicro
                         }
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("Network")
-                            color: FaceKit.instMuted
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tHead
-                            leftPadding: Theme.s4
-                            topPadding: Theme.s2
+                        Repeater {
+                            model: win.network
+                            delegate: SideRow {
+                                required property var modelData
+                                width: placeCol.width
+                                label: modelData.label
+                                path: modelData.path || ""
+                                glyph: "\uf0ac"
+                                ejectable: true
+                                info: modelData
+                                section: "network"
+                            }
+                        }
+                        // Connect to server: a typed address (smb://, sftp://, ftp://, dav://…)
+                        Item {
+                            width: placeCol.width
+                            height: 40
+                            SetEtch {
+                                visible: connHov.hovered
+                                anchors.fill: parent
+                                cut: Theme.instChamferSm
+                                edge: FaceKit.instLineSoft
+                                fill: FaceKit.instWash
+                            }
+                            Text {
+                                renderType: Theme.textCrisp
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
+                                anchors.leftMargin: Theme.s4
+                                text: qsTr("Connect to server…")
+                                color: FaceKit.instMuted
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.instTBody
+                            }
+                            HoverHandler { id: connHov; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: win.askConnect() }
                         }
                     }
                 }
@@ -1468,8 +1981,7 @@ AppWindow {
                 ToolBtn {
                     id: viewBtn
                     mark: "⋯"
-                    onTapped: win.openMenuAt(viewBtn, Qt.point(0, viewBtn.height + 4),
-                                             win.viewEntries(), win.crumb)
+                    onTapped: win.openViewMenu(viewBtn, Qt.point(0, viewBtn.height + 4))
                 }
             }
 
@@ -1477,17 +1989,21 @@ AppWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                Flickable {
+                // A ListView, not a Column of Repeater rows: only the rows on screen exist.
+                // (A Repeater built every row of a big folder: ~0.4 MB each, so a 6000-file
+                // folder took several GB of RAM and froze the machine. fix-files 2026-11-27.)
+                ListView {
                     id: listFlick
                     anchors.fill: parent
                     visible: !win.gridMode
                     clip: true
+                    cacheBuffer: 400
+                    spacing: win.rowGap
+                    model: win.gridMode ? [] : win.shown
                     // Not flicked by mouse-drag: a press-and-drag on a row is a
                     // FILE drag. The wheel / touchpad scrolls through the
                     // WheelHandler below.
                     interactive: false
-                    contentWidth: width
-                    contentHeight: Math.max(height, listCol.height)
                     boundsBehavior: Flickable.StopAtBounds
 
                     WheelHandler {
@@ -1499,32 +2015,64 @@ AppWindow {
                         }
                     }
 
-                    // Empty space: click clears the selection, right-click is the
-                    // folder menu. Rows sit on top and take their own clicks.
+                    // Empty space: click clears the selection, a drag draws a band that
+                    // selects what it touches (Ctrl/Shift add to the selection), right-click
+                    // is the folder menu. Rows sit on top and take their own clicks.
+                    // A double-click here does nothing.
                     MouseArea {
+                        id: listBg
                         width: listFlick.width
-                        height: listFlick.contentHeight
+                        height: Math.max(listFlick.height, listFlick.contentHeight)
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        property real ax: 0
+                        property real ay: 0
+                        property real bx: 0
+                        property real by: 0
+                        property bool banding: false
+                        property var base: ({})
                         onPressed: function (mouse) {
                             body.forceActiveFocus();
-                            if (!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))
-                                win.sel = ({});
-                            if (mouse.button === Qt.RightButton)
-                                win.openMenuAt(this, Qt.point(mouse.x, mouse.y), win.viewEntries(), win.crumb);
+                            var held = (mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) !== 0;
+                            if (!held) win.sel = ({});
+                            if (mouse.button === Qt.RightButton) {
+                                win.openViewMenu(listBg, Qt.point(mouse.x, mouse.y));
+                                return;
+                            }
+                            listBg.base = held ? Object.assign({}, win.sel) : ({});
+                            listBg.ax = listBg.bx = mouse.x;
+                            listBg.ay = listBg.by = mouse.y;
+                            listBg.banding = false;
                         }
+                        onPositionChanged: function (mouse) {
+                            if (!(mouse.buttons & Qt.LeftButton) || win.pickMode) return;
+                            listBg.bx = Math.max(0, Math.min(listFlick.width, mouse.x));
+                            listBg.by = Math.max(0, Math.min(listBg.height, mouse.y));
+                            if (!listBg.banding && (Math.abs(listBg.bx - listBg.ax) > 4 || Math.abs(listBg.by - listBg.ay) > 4))
+                                listBg.banding = true;
+                            if (listBg.banding)
+                                win.bandSelectList(Math.min(listBg.ay, listBg.by), Math.max(listBg.ay, listBg.by), listBg.base);
+                        }
+                        onReleased: listBg.banding = false
+                        onCanceled: listBg.banding = false
                     }
 
-                    Column {
-                        id: listCol
-                        width: listFlick.width
-                        spacing: win.rowGap
-                        Repeater {
-                            model: win.gridMode ? [] : win.shown
-                            delegate: Item {
+                    Rectangle {
+                        z: 20
+                        visible: listBg.banding
+                        x: Math.min(listBg.ax, listBg.bx)
+                        y: Math.min(listBg.ay, listBg.by)
+                        width: Math.abs(listBg.bx - listBg.ax)
+                        height: Math.abs(listBg.by - listBg.ay)
+                        color: Theme.soften(win.ice, 0.18)
+                        border.width: 1
+                        border.color: Theme.soften(win.iceHair, 0.9)
+                    }
+
+                    delegate: Item {
                                 id: rowItem
                                 required property var modelData
                                 required property int index
-                                width: listCol.width
+                                width: listFlick.width
                                 height: win.rowH
                                 readonly property bool chosen: win.pickMode ? win.isPicked(modelData.path)
                                                                             : win.isSel(modelData.path)
@@ -1689,8 +2237,6 @@ AppWindow {
                                     }
                                     onDropped: function (drop) { win.dropUrls(drop, rowItem.modelData.path); }
                                 }
-                            }
-                        }
                     }
                 }
                 // Drop on the list background = into the folder being shown.
@@ -1725,19 +2271,56 @@ AppWindow {
                             grid.contentY = Math.max(0, Math.min(maxY, grid.contentY - dy));
                         }
                     }
-                    // Empty space: click clears the selection, right-click is the folder menu.
+                    // Empty space: click clears the selection, a drag draws a band,
+                    // right-click is the folder menu.
                     MouseArea {
+                        id: gridBg
                         z: -1
                         width: grid.width
                         height: Math.max(grid.height, grid.contentHeight)
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        property real ax: 0
+                        property real ay: 0
+                        property real bx: 0
+                        property real by: 0
+                        property bool banding: false
+                        property var base: ({})
                         onPressed: function (mouse) {
                             body.forceActiveFocus();
-                            if (!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))
-                                win.sel = ({});
-                            if (mouse.button === Qt.RightButton)
-                                win.openMenuAt(this, Qt.point(mouse.x, mouse.y), win.viewEntries(), win.crumb);
+                            var held = (mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) !== 0;
+                            if (!held) win.sel = ({});
+                            if (mouse.button === Qt.RightButton) {
+                                win.openViewMenu(gridBg, Qt.point(mouse.x, mouse.y));
+                                return;
+                            }
+                            gridBg.base = held ? Object.assign({}, win.sel) : ({});
+                            gridBg.ax = gridBg.bx = mouse.x;
+                            gridBg.ay = gridBg.by = mouse.y;
+                            gridBg.banding = false;
                         }
+                        onPositionChanged: function (mouse) {
+                            if (!(mouse.buttons & Qt.LeftButton) || win.pickMode) return;
+                            gridBg.bx = Math.max(0, Math.min(grid.width, mouse.x));
+                            gridBg.by = Math.max(0, Math.min(gridBg.height, mouse.y));
+                            if (!gridBg.banding && (Math.abs(gridBg.bx - gridBg.ax) > 4 || Math.abs(gridBg.by - gridBg.ay) > 4))
+                                gridBg.banding = true;
+                            if (gridBg.banding)
+                                win.bandSelectGrid(Math.min(gridBg.ax, gridBg.bx), Math.min(gridBg.ay, gridBg.by),
+                                                   Math.max(gridBg.ax, gridBg.bx), Math.max(gridBg.ay, gridBg.by), gridBg.base);
+                        }
+                        onReleased: gridBg.banding = false
+                        onCanceled: gridBg.banding = false
+                    }
+                    Rectangle {
+                        z: 20
+                        visible: gridBg.banding
+                        x: Math.min(gridBg.ax, gridBg.bx)
+                        y: Math.min(gridBg.ay, gridBg.by)
+                        width: Math.abs(gridBg.bx - gridBg.ax)
+                        height: Math.abs(gridBg.by - gridBg.ay)
+                        color: Theme.soften(win.ice, 0.18)
+                        border.width: 1
+                        border.color: Theme.soften(win.iceHair, 0.9)
                     }
 
                     delegate: Item {
@@ -1943,10 +2526,23 @@ AppWindow {
                     elide: Text.ElideRight
                 }
                 PillBtn {
+                    visible: win.xferShow
+                    implicitHeight: 28
+                    active: !win.xferCancelling
+                    label: win.xferCancelling ? qsTr("Stopping…") : qsTr("Cancel")
+                    onTapped: win.cancelTransfer()
+                }
+                PillBtn {
                     visible: win.inTrash && win.selPaths.length > 0
                     implicitHeight: 28
                     label: qsTr("Restore")
                     onTapped: win.restoreSelected()
+                }
+                PillBtn {
+                    visible: win.inTrash && win.selPaths.length > 0
+                    implicitHeight: 28
+                    label: qsTr("Delete…")
+                    onTapped: win.askDelPerm(win.selPaths)
                 }
                 PillBtn {
                     visible: win.inTrash
@@ -2224,6 +2820,12 @@ AppWindow {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: {
+                        if (win.sheetAction === "delperm") {
+                            var dn = win.sheetData.count || 0;
+                            var dwhat = dn === 1 ? qsTr("“%1”").arg(win.sheetData.name)
+                                                 : qsTr("These %1 items").arg(dn);
+                            return dwhat + qsTr(" will be deleted for good, not moved to the Trash. This cannot be undone.");
+                        }
                         var n = win.sheetData.count;
                         var what = n === 1 ? qsTr("The 1 item in the Trash")
                                  : (n > 1 ? qsTr("All %1 items in the Trash").arg(n) : qsTr("Everything in the Trash"));
@@ -2247,7 +2849,7 @@ AppWindow {
                             var rows = [[qsTr("Name"), d.name || ""], [qsTr("Type"), d.mime || ""],
                                         [qsTr("Size"), (d.sizeText || "") + (d.dir ? "  ·  " + qsTr("%1 items").arg(d.items || 0) : "")],
                                         [qsTr("Location"), String(d.path || "").replace(/\/[^\/]*$/, "") || "/"]];
-                            if (d.link) rows.push([qsTr("Link to"), d.link]);
+                            if (d.link) rows.push([qsTr("Link to"), d.link + (d.broken ? "  ·  " + qsTr("the target is missing") : "")]);
                             rows.push([qsTr("Modified"), d.modified || ""]);
                             rows.push([qsTr("Accessed"), d.accessed || ""]);
                             rows.push([qsTr("Changed"), d.changed || ""]);
@@ -2285,9 +2887,17 @@ AppWindow {
                 }
 
                 // open with
-                Column {
+                Flickable {
                     visible: win.sheet === "apps"
                     Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(appsCol.height, 300)
+                    contentWidth: width
+                    contentHeight: appsCol.height
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: appsCol
+                    width: parent.width
                     spacing: win.rowGap
                     Text {
                         renderType: Theme.textCrisp
@@ -2339,27 +2949,153 @@ AppWindow {
                         }
                     }
                 }
+                }
+
+                // "Always use this app" (open with)
+                Item {
+                    visible: win.sheet === "apps" && !win.sheetData.loading && (win.sheetData.apps || []).length > 0
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 30
+                    Rectangle {
+                        id: alwaysBox
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18; height: 18
+                        radius: 3
+                        color: win.sheetData.always ? win.ice : "transparent"
+                        border.width: 1
+                        border.color: Theme.soften(win.iceHair, 0.9)
+                        Text {
+                            renderType: Theme.textCrisp
+                            anchors.centerIn: parent
+                            visible: !!win.sheetData.always
+                            text: "\u2713"
+                            color: Theme.void_
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            font.weight: Theme.wStrong
+                        }
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        anchors.left: alwaysBox.right
+                        anchors.leftMargin: Theme.s4
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("Always use this app for %1").arg(win.sheetData.mime || qsTr("this type of file"))
+                        color: FaceKit.instMuted
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tBody
+                        elide: Text.ElideRight
+                    }
+                    TapHandler { onTapped: win.toggleAlways() }
+                }
+
+                // name clash (copy / move)
+                Column {
+                    visible: win.sheet === "clash"
+                    Layout.fillWidth: true
+                    spacing: Theme.s4
+                    Text {
+                        renderType: Theme.textCrisp
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: (win.sheetData.dir ? qsTr("A folder with this name is already in the destination. ")
+                                                 : qsTr("A file with this name is already in the destination. "))
+                              + qsTr("Replace puts the old one in the Trash first, so nothing is lost.")
+                        color: FaceKit.instMuted
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tBody
+                    }
+                    Item {
+                        visible: (win.sheetData.n || 0) > 1
+                        width: parent.width
+                        height: 30
+                        Rectangle {
+                            id: allBox
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 18; height: 18
+                            radius: 3
+                            color: win.sheetData.all ? win.ice : "transparent"
+                            border.width: 1
+                            border.color: Theme.soften(win.iceHair, 0.9)
+                            Text {
+                                renderType: Theme.textCrisp
+                                anchors.centerIn: parent
+                                visible: !!win.sheetData.all
+                                text: "\u2713"
+                                color: Theme.void_
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tCaption
+                                font.weight: Theme.wStrong
+                            }
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            anchors.left: allBox.right
+                            anchors.leftMargin: Theme.s4
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Do this for all %1 that already exist").arg(win.sheetData.n || 0)
+                            color: FaceKit.instMuted
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tBody
+                        }
+                        TapHandler { onTapped: win.toggleClashAll() }
+                    }
+                }
 
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s3
                     Item { Layout.fillWidth: true }
                     PillBtn {
+                        visible: win.sheet === "apps" && !win.sheetData.all
+                        enabled: !win.sheetData.loading
+                        label: qsTr("Other application…")
+                        onTapped: win.openWithAll()
+                    }
+                    PillBtn {
                         label: win.sheet === "props" || win.sheet === "apps" ? qsTr("Close") : qsTr("Cancel")
                         onTapped: win.closeSheet()
+                    }
+                    PillBtn {
+                        visible: win.sheet === "clash"
+                        label: qsTr("Skip")
+                        onTapped: win.answerClash("skip")
+                    }
+                    PillBtn {
+                        visible: win.sheet === "clash"
+                        label: qsTr("Keep both")
+                        primary: true
+                        onTapped: win.answerClash("both")
+                    }
+                    PillBtn {
+                        visible: win.sheet === "clash"
+                        label: qsTr("Replace")
+                        onTapped: win.answerClash("replace")
                     }
                     PillBtn {
                         visible: win.sheet === "prompt"
                         primary: true
                         Layout.preferredWidth: 120
-                        label: win.sheetAction === "rename" ? qsTr("Rename") : qsTr("Create")
+                        label: win.sheetAction === "rename" || win.sheetAction === "relabel" ? qsTr("Rename")
+                               : (win.sheetAction === "connect" ? qsTr("Connect") : qsTr("Create"))
                         onTapped: win.submitPrompt(promptInput.text)
                     }
                     PillBtn {
                         visible: win.sheet === "confirm"
                         danger: true
-                        label: qsTr("Empty Trash")
-                        onTapped: { win.closeSheet(); win.emptyTrash(); }
+                        label: win.sheetAction === "delperm" ? qsTr("Delete permanently") : qsTr("Empty Trash")
+                        confirmText: win.sheetAction === "delperm"
+                                     ? qsTr("Click again to delete %1").arg((win.sheetData.count || 0) === 1 ? qsTr("it") : qsTr("all"))
+                                     : qsTr("Click again to empty")
+                        onTapped: {
+                            var act = win.sheetAction, dd = win.sheetData;
+                            win.closeSheet();
+                            if (act === "delperm") win.delPerm(dd.paths || []);
+                            else win.emptyTrash();
+                        }
                     }
                 }
             }

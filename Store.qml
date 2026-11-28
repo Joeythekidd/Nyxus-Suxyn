@@ -10,6 +10,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "./appkit"
 import QtQuick.Layouts
 
 AppWindow {
@@ -108,17 +109,22 @@ AppWindow {
         try {
             var j = JSON.parse(String(line));
             if (j.event === "start") {
-                win.txNote = String(j.note || "");
+                win.txNote = qsTr("Working. The package manager's own messages appear below.");
                 win.noteTransaction(String(j.action || "transaction") + " via " + String(j.command || "backend"));
             } else if (j.event === "line") {
                 win.noteTransaction(j.text || "");
             } else if (j.event === "done") {
-                win.status = j.ok ? qsTr("Transaction complete.") : qsTr("Transaction did not finish.");
+                var rc = j.returncode;
+                win.status = j.ok ? qsTr("Finished. Everything went through.")
+                    : ((rc === 126 || rc === 127) ? qsTr("Stopped: the password was cancelled or not accepted. Nothing was changed.")
+                       : (j.error ? qsTr("Could not start: %1").arg(String(j.error))
+                                  : qsTr("It did not finish (the package manager reported error %1). The last lines below say why.").arg(rc === undefined ? "?" : rc)));
                 if (j.ok && win.txAction === "install" && win.txPkgs.length) {
                     deskProc.command = ["python3", win.io(), "desktop", win.txSource].concat(win.txPkgs);
                     deskProc.running = false;
                     deskProc.running = true;
                 }
+                win.txTitle = win.status; win.txNote = "";
                 if (j.error) win.noteTransaction(j.error);
                 if (j.returncode !== undefined && !j.ok) win.noteTransaction(qsTr("Exit code %1").arg(j.returncode));
             }
@@ -238,16 +244,21 @@ AppWindow {
     function requestAction(app, action) {
         if (!app || !app.pkgs || !app.pkgs.length) return;
         if (win.busyId.length) return;
-        if (win.confirmInstall && (win.pendingId !== app.id || win.pendingAction !== action)) {
-            win.pendingId = app.id;
-            win.pendingAction = action;
-            disarm.restart();
-            return;
-        }
         win.pendingId = "";
         win.pendingAction = "";
         disarm.stop();
-        win.transactApp(app, action);
+        // Removing always asks; installing asks unless switched off in Settings.
+        if (action !== "remove" && !win.confirmInstall) { win.transactApp(app, action); return; }
+        var rm = action === "remove";
+        var pk = app.pkgs.join(", ");
+        ask.show({
+            title: rm ? qsTr("Remove %1?").arg(app.name) : qsTr("Install %1?").arg(app.name),
+            body: rm ? qsTr("The program is taken off this computer. Your own files are not touched. You will be asked for the administrator password.")
+                     : qsTr("It is downloaded and installed on this computer. You will be asked for the administrator password."),
+            detail: qsTr("Packages: %1").arg(pk) + (app.source ? "  ·  " + app.source : ""),
+            choices: [{ id: "go", label: rm ? qsTr("Remove") : qsTr("Install") }],
+            defaultId: "go", cancelLabel: qsTr("Cancel")
+        }, function (id) { if (id === "go") win.transactApp(app, action); });
     }
     function transactApp(app, action) {
         if (!app || !app.pkgs || !app.pkgs.length) return;
@@ -270,6 +281,26 @@ AppWindow {
         instProc.command = cmd;
         instProc.running = false;
         instProc.running = true;
+    }
+    // Update all: show what will change, then ask. (fix-apps)
+    function askUpgradeAll() {
+        if (win.busyId.length) return;
+        var ups = win.shownUpdates, lines = [], sys = false;
+        for (var i = 0; i < ups.length; i++) {
+            var u = ups[i];
+            if (i < 12) lines.push(u.name + (u.from && u.to ? "  " + u.from + " → " + u.to : ""));
+            var n = String(u.name || "").toLowerCase();
+            if (n.indexOf("linux") === 0 || n.indexOf("nvidia") >= 0 || n === "systemd" || n === "glibc") sys = true;
+        }
+        if (ups.length > 12) lines.push(qsTr("…and %1 more").arg(ups.length - 12));
+        if (ups.length === 0) { win.status = qsTr("Everything is already up to date."); return; }
+        ask.show({
+            title: ups.length === 1 ? qsTr("Update 1 program?") : qsTr("Update %1 programs?").arg(ups.length),
+            body: qsTr("Everything listed below is updated now. You will be asked for the administrator password. Keep the computer on until it finishes."),
+            detail: lines.join("\n"),
+            warn: sys ? qsTr("This includes the system, kernel or graphics driver. Save your work, and restart afterwards.") : "",
+            choices: [{ id: "go", label: qsTr("Update all") }], defaultId: "go", cancelLabel: qsTr("Not now")
+        }, function (id) { if (id === "go") win.upgradeAll(); });
     }
     function upgradeAll() {
         win.busyId = "__upgrade";
@@ -321,6 +352,14 @@ AppWindow {
             return section || "store";
         }
         function dismiss(): string { Bus.storeOpen = false; return "hidden"; }
+        function askUpdateAll(): string { win.askUpgradeAll(); return ask.shown ? ask.title : "no-sheet"; }
+        function askInstall(id: string, action: string): string {
+            var all = win.featured.concat(win.recommended, win.shownApps);
+            for (var i = 0; i < all.length; i++)
+                if (all[i].id === id || id === "*") { win.requestAction(all[i], action); return all[i].id + ": " + (ask.shown ? ask.title : "no-sheet"); }
+            return "unknown app (" + all.length + " known)";
+        }
+        function answer(id: string): string { ask.pick(id); return ask.shown ? ask.title : "closed"; }
     }
 
     Process {
@@ -579,6 +618,7 @@ AppWindow {
                     readouts: [{ label: qsTr("Updates"), value: String(win.shownUpdates.length), level: win.shownUpdates.length > 0 ? 1 : 0 }]
                 }
                 SetField {
+                    FieldMenu { target: parent.inputItem }
                     id: qField
                     placeholder: qsTr("Search")
                     onEdited: function (t) { win.query = t; }
@@ -747,7 +787,7 @@ AppWindow {
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                         TapHandler {
                             enabled: win.busyId === ""
-                            onTapped: win.upgradeAll()
+                            onTapped: win.askUpgradeAll()
                         }
                     }
                     Column {
@@ -869,4 +909,6 @@ AppWindow {
             }
         }
     }
+
+    AskSheet { id: ask; anchors.fill: parent; z: 90 }
 }

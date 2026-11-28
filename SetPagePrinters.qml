@@ -78,6 +78,12 @@ SetPage {
     readonly property bool duplex: page.duplexState === 1
     property bool optionsRead: false
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.gather();
+    }
+
     Component.onCompleted: page.gather()
 
     // Re-read whenever the card's subject changes — that is exactly the case
@@ -134,6 +140,7 @@ SetPage {
                     console.warn("Printers: lpoptions — " + m);
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read that printer's options.")); }
     }
 
     function gather() { if (!collector.running) collector.running = true; }
@@ -299,6 +306,7 @@ SetPage {
             // this page believes it wrote it.
             page.readOptions();
         }
+        onExited: function (code) { page.track(code, qsTr("The printer command did not work.")); }
     }
 
     function act(tag, argv) {

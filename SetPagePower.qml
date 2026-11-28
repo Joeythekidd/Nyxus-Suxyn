@@ -56,12 +56,23 @@ SetPage {
           sub: qsTr("Full clocks, more heat") }
     ]
 
-    Component.onCompleted: {
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
         getter.running = true;
         logindProbe.running = true;
         hibProbe.running = true;
         batteryProbe.running = true;
     }
+
+    Component.onCompleted: {
+        getter.running = true;
+        logindProbe.running = true;
+        hibProbe.running = true;
+        batteryProbe.running = true;
+        HardwareCaps.watch();
+    }
+    Component.onDestruction: HardwareCaps.unwatch()
 
     Process {
         id: getter
@@ -548,6 +559,25 @@ SetPage {
                  ? qsTr("Full charge-and-drain cycles so far")
                  : qsTr("This battery does not report a cycle count")
             valueText: page.batCycles > 0 ? String(page.batCycles) : "—"
+        }
+
+        // Battery longevity: stopping the charge short of full. The control
+        // itself is on This machine's hardware (the helper there does the
+        // privileged write); this row shows the answer and opens it.
+        SetRow {
+            visible: Sys.hasBattery
+            glyph: ""
+            title: qsTr("Charge limit")
+            sub: !HardwareCaps.probed
+                 ? (HardwareCaps.lastError !== "" ? qsTr("Could not check this battery: %1").arg(HardwareCaps.lastError)
+                                                : qsTr("Checking what this battery supports…"))
+                 : (HardwareCaps.hasChargeLimit
+                    ? (HardwareCaps.chargeLimitIsZero || HardwareCaps.chargeLimit >= 100
+                       ? qsTr("Charges to full. Open to stop it earlier and keep the battery healthier.")
+                       : qsTr("Stops charging at %1%. Open to change it.").arg(HardwareCaps.chargeLimit))
+                    : qsTr("This battery has no charge limit setting, so it always charges to full."))
+            navigates: HardwareCaps.hasChargeLimit
+            onActivated: if (HardwareCaps.hasChargeLimit) Bus.openSettings("hardware")
         }
 
         SetRow {

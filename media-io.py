@@ -1710,9 +1710,13 @@ def cmd_play() -> None:
     ]
     if af:
         argv.insert(-1, f"--af={af}")
-    mpris = Path("/usr/lib/mpv/scripts/mpris.so")
-    if mpris.is_file():
-        argv[1:1] = [f"--script={mpris}"]
+    for mpris in (Path("/usr/lib/mpv/scripts/mpris.so"),
+                  Path.home() / ".config/mpv/scripts/mpris.so"):
+        if mpris.is_file():
+            argv[1:1] = [f"--script={mpris}"]
+            break
+    if os.environ.get("NYXUS_MEDIA_AO"):          # tests: "null" so nothing is ever played out loud
+        argv.insert(1, "--ao=" + os.environ["NYXUS_MEDIA_AO"])
     subprocess.Popen(
         argv,
         stdout=subprocess.DEVNULL,
@@ -1930,6 +1934,167 @@ def cmd_genre_stat() -> None:
                "pending": len(arts) - asked}, sys.stdout)
 
 
+# ── direct player control over mpv's own socket (fix-apps) ────────────────
+# The window used to drive playback only through MPRIS, which needs
+# /usr/lib/mpv/scripts/mpris.so (not installed here), so the buttons, the
+# progress bar and the media keys could not see the player. mpv's IPC socket is
+# always there for the player this app starts, so transport, seek and volume go
+# straight to it. The EasyEffects / EQ chain is not touched by any of this.
+AUDIO_EXT = {".mp3", ".flac", ".wav", ".ogg", ".oga", ".opus", ".m4a", ".aac", ".wma", ".aiff", ".aif", ".ape", ".alac", ".mka", ".wv"}
+VOL_MAX = 100          # never above 100: the Deep Bass chain keeps its headroom
+
+
+def _mpv_ask(cmds: list[list]) -> dict | None:
+    """Send several commands on one connection, return {index: data} or None if no player."""
+    try:
+        s = socket.socket(socket.AF_UNIX)
+        s.settimeout(0.8)
+        s.connect(str(SOCK))
+    except OSError:
+        return None
+    out: dict = {}
+    try:
+        for i, c in enumerate(cmds):
+            s.sendall((json.dumps({"command": c, "request_id": i + 1}) + "\n").encode())
+        buf = b""
+        t0 = time.time()
+        while len(out) < len(cmds) and time.time() - t0 < 1.0:
+            try:
+                chunk = s.recv(65536)
+            except OSError:
+                break
+            if not chunk:
+                break
+            buf += chunk
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                try:
+                    m = json.loads(line)
+                except ValueError:
+                    continue
+                rid = m.get("request_id")
+                if isinstance(rid, int) and 1 <= rid <= len(cmds):
+                    out[rid - 1] = m.get("data") if m.get("error") == "success" else None
+    finally:
+        s.close()
+    return out
+
+
+def cmd_status() -> None:
+    props = ["pause", "time-pos", "duration", "volume", "mute", "playlist-pos", "playlist-count",
+             "loop-playlist", "loop-file", "media-title", "metadata", "path", "idle-active", "playlist"]
+    r = _mpv_ask([["get_property", p] for p in props])
+    if r is None:
+        json.dump({"alive": False}, sys.stdout)
+        return
+    g = lambda i: r.get(i)
+    md = g(10) if isinstance(g(10), dict) else {}
+    lp, lf = g(7), g(8)
+    loop = "one" if lf in (True, "inf", "yes") else ("all" if lp in ("inf", "yes", True) else "off")
+    json.dump({
+        "alive": True, "paused": g(0) is True, "pos": g(1) or 0, "dur": g(2) or 0,
+        "volume": g(3) if g(3) is not None else 100, "mute": g(4) is True,
+        "index": g(5) if g(5) is not None else -1, "count": g(6) or 0, "loop": loop,
+        "title": g(9) or "", "artist": md.get("artist") or md.get("ARTIST") or "",
+        "path": g(11) or "", "idle": g(12) is True,
+        "playlist": [str(e.get("filename") or "") for e in (g(13) or [])[:800] if isinstance(e, dict)],
+    }, sys.stdout)
+
+
+def cmd_ctl() -> None:
+    """ctl <op> [arg...]: toggle play pause next prev seek-abs S seek-rel S volume N mute
+    shuffle on|off loop off|one|all play-index N remove-index N append PATH..."""
+    a = sys.argv[2:]
+    if not a:
+        json.dump({"ok": False, "error": "no command"}, sys.stdout)
+        return
+    op, rest = a[0], a[1:]
+    cmds: list[list] = []
+    try:
+        if op == "toggle":
+            cmds = [["cycle", "pause"]]
+        elif op == "play":
+            cmds = [["set_property", "pause", False]]
+        elif op == "pause":
+            cmds = [["set_property", "pause", True]]
+        elif op == "next":
+            cmds = [["playlist-next", "weak"]]
+        elif op == "prev":
+            cmds = [["playlist-prev", "weak"]]
+        elif op == "seek-abs":
+            cmds = [["seek", max(0.0, float(rest[0])), "absolute"]]
+        elif op == "seek-rel":
+            cmds = [["seek", float(rest[0]), "relative"]]
+        elif op == "volume":
+            cmds = [["set_property", "volume", max(0, min(VOL_MAX, int(round(float(rest[0])))))]]
+        elif op == "mute":
+            cmds = [["cycle", "mute"]]
+        elif op == "shuffle":
+            cmds = [["playlist-shuffle"]] if (rest[:1] == ["on"]) else [["playlist-unshuffle"]]
+        elif op == "loop":
+            m = rest[0] if rest else "off"
+            cmds = [["set_property", "loop-file", "inf" if m == "one" else "no"],
+                    ["set_property", "loop-playlist", "inf" if m == "all" else "no"]]
+        elif op == "play-index":
+            cmds = [["playlist-play-index", int(rest[0])]]
+        elif op == "remove-index":
+            cmds = [["playlist-remove", int(rest[0])]]       # takes it off the QUEUE only; the file is never touched
+        elif op == "append":
+            files = [x for x in rest if Path(x).is_file()]
+            if not files:
+                json.dump({"ok": False, "error": "no playable files"}, sys.stdout)
+                return
+            cmds = [["loadfile", f, "append-play"] for f in files]
+    except (IndexError, ValueError):
+        json.dump({"ok": False, "error": "bad argument"}, sys.stdout)
+        return
+    if not cmds:
+        json.dump({"ok": False, "error": "unknown command"}, sys.stdout)
+        return
+    r = _mpv_ask(cmds)
+    if r is None:
+        json.dump({"ok": False, "error": "Nothing is playing yet. Start a song first."}, sys.stdout)
+    else:
+        json.dump({"ok": True}, sys.stdout)
+
+
+def cmd_scan() -> None:
+    """scan PATH...: audio files under the given files/folders, sorted, de-duplicated."""
+    out: list[str] = []
+    seen = set()
+    for raw in sys.argv[2:]:
+        p = Path(os.path.expanduser(raw))
+        if p.is_file():
+            cand = [p]
+        elif p.is_dir():
+            cand = sorted(q for q in p.rglob("*") if q.is_file())
+        else:
+            cand = []
+        for q in cand:
+            if q.suffix.lower() in AUDIO_EXT and str(q) not in seen:
+                seen.add(str(q))
+                out.append(str(q))
+    json.dump({"ok": True, "files": out[:5000], "truncated": len(out) > 5000}, sys.stdout)
+
+
+def cmd_pick() -> None:
+    """pick files|folder: a file chooser (zenity). Returns the chosen paths."""
+    kind = sys.argv[2] if len(sys.argv) > 2 else "files"
+    start = str(Path.home() / "Music") + "/"
+    if kind == "folder":
+        cmd = ["zenity", "--file-selection", "--directory", "--title=Add a music folder", "--filename=" + start]
+    else:
+        cmd = ["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=Add music files",
+               "--filename=" + start, "--file-filter=Music | *.mp3 *.flac *.wav *.ogg *.opus *.m4a *.aac *.wma *.aiff *.ape *.mka"]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        json.dump({"ok": False, "error": "The file chooser could not open: %s" % e}, sys.stdout)
+        return
+    paths = [x for x in r.stdout.split("\n") if x.strip()]
+    json.dump({"ok": True, "paths": paths, "cancelled": not paths}, sys.stdout)
+
+
 if __name__ == "__main__":
     op = sys.argv[1] if len(sys.argv) > 1 else "list"
     if op == "eq-get":
@@ -1940,6 +2105,14 @@ if __name__ == "__main__":
         cmd_play()
     elif op == "stop":
         cmd_stop()
+    elif op == "status":
+        cmd_status()
+    elif op == "ctl":
+        cmd_ctl()
+    elif op == "scan":
+        cmd_scan()
+    elif op == "pick":
+        cmd_pick()
     elif op == "care":
         cmd_care()
     elif op == "auto":

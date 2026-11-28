@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
+import "./appkit"
 
 AppWindow {
     id: win
@@ -103,6 +104,8 @@ AppWindow {
     readonly property var missing: {
         var m = [];
         if (HardwareCaps.probed || win.host.length) {
+            if (HardwareCaps.doc && HardwareCaps.doc.tools && HardwareCaps.doc.tools.adminHelper === false)
+                m.push(qsTr("The administrator helper for hardware settings is not installed yet, so fan, power-profile and charge-limit changes that need the password will say so and change nothing. It is a one-time install step."));
             if (!win.hasFans)
                 m.push(qsTr("No fan tachometers — Fans is hidden."));
             else if (!HardwareCaps.canSetFan)
@@ -3281,13 +3284,18 @@ AppWindow {
                     }
                     Item { Layout.fillWidth: true }
                     SetButton {
-                        text: qsTr("Kill process")
-                        danger: true
-                        confirmText: qsTr("SIGTERM PID %1").arg(win.selPid)
+                        text: qsTr("End task")
                         enabled: win.selPid > 1
                         onClicked: {
-                            killer.pid = win.selPid;
-                            win.kick(killer);
+                            var pid = win.selPid, nm = "";
+                            for (var i = 0; i < win.procs.length; i++)
+                                if (win.procs[i].pid === pid) nm = String(win.procs[i].name || "");
+                            ask.show({ title: qsTr("End this task?"),
+                                       body: qsTr("It is asked to close. Unsaved work in it may be lost. If it belongs to another user you will be asked for the administrator password."),
+                                       detail: (nm.length ? nm + "  " : "") + "(PID " + pid + ")",
+                                       choices: [{ id: "go", label: qsTr("End task") }], defaultId: "go",
+                                       cancelLabel: qsTr("Keep running") },
+                                     function (id) { if (id === "go") { killer.pid = pid; win.kick(killer); } });
                         }
                     }
                 }
@@ -3497,4 +3505,6 @@ AppWindow {
             }
         }
     }
+
+    AskSheet { id: ask; anchors.fill: parent; z: 90 }
 }

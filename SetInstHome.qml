@@ -107,10 +107,19 @@ RowLayout {
                         required property var modelData
                         Layout.fillWidth: true
                         implicitHeight: 40
+                        // Keyboard: Tab reaches each line, Enter or Space opens it.
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: li.modelData.t
+                        Keys.onReturnPressed: board.openKey(li.modelData.k)
+                        Keys.onEnterPressed: board.openKey(li.modelData.k)
+                        Keys.onSpacePressed: board.openKey(li.modelData.k)
                         Rectangle {
                             anchors.fill: parent
                             radius: 8
-                            color: FaceKit.a(FaceKit.l5, lh.hovered ? 0.09 : 0)
+                            color: FaceKit.a(FaceKit.l5, (lh.hovered || li.activeFocus) ? 0.09 : 0)
+                            border.width: li.activeFocus ? 2 : 0
+                            border.color: Theme.tokenAccentInteractive
                         }
                         Rectangle {
                             id: dot

@@ -114,6 +114,12 @@ SetPage {
         vaultDo.running = true;
     }
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.refresh();
+    }
+
     Component.onCompleted: page.refresh()
 
     Process {
@@ -308,6 +314,7 @@ SetPage {
                 }
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read the security history.")); }
     }
 
     Process {

@@ -758,6 +758,9 @@ ShellRoot {
         function archive(): string { Bus.openArchive(); return "archive"; }
         function weather(): string { Bus.openWeather(); return "weather"; }
         function clockapp(): string { Bus.openClockApp(); return "clock"; }
+        // close counterparts (the dedicated `calculator dismiss` / `clockapp dismiss` targets exist already)
+        function calculatorClose(): string { Bus.calculatorOpen = false; return "hidden"; }
+        function clockappClose(): string { Bus.clockAppOpen = false; return "hidden"; }
         function screenshot(): string { Bus.openScreenshot(); return "screenshot"; }
         function help(): string { Bus.openHelp(); return "help"; }
         function brain(): string { Bus.openBrain(); return "brain"; }

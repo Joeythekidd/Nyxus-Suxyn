@@ -314,13 +314,19 @@ SetPage {
             }
         }
     }
-    Process { id: copyProc; running: false }
+    Process { id: copyProc; running: false; onExited: function (code) { page.track(code, qsTr("Could not copy to the clipboard.")); } }
 
     function refresh() {
         doctorProc.running = true;
         statusProc.running = true;
         hardwareProc.running = true;
     }
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.refresh();
+    }
+
     Component.onCompleted: {
         page.refresh();
         diagnosticPreviewProc.running = true;

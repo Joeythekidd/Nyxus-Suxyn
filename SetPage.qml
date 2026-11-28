@@ -49,6 +49,40 @@ Item {
 
     default property alias body: column.data
 
+    // Emitted each time the Settings window is shown again while this page is
+    // still loaded (the window keeps its page across close and reopen). A page
+    // that reads the system handles it with `onReshown: { probe.running = true; }`
+    // so it never shows an answer from before the setting changed elsewhere.
+    signal reshown()
+    Connections {
+        target: page.Window.window
+        ignoreUnknownSignals: true
+        function onVisibleChanged() {
+            if (page.Window.window && page.Window.window.visible)
+                page.reshown();
+        }
+    }
+
+    // ── PLAIN-WORDS FAILURE NOTES (fix-settings, 2026-11-27) ─────────────
+    // A command a page runs that fails must say so in the page, in plain
+    // words, instead of leaving a blank list or a spinner. A Process adds
+    //     onExited: function (code) { page.track(code, qsTr("Could not ...")); }
+    // and the note shows at the top of the page until a later run of the same
+    // command succeeds (then it clears itself). Same wording rules as the
+    // Power and Services pages: say what could not be done, not an exit code.
+    property var failNotes: []
+    function fail(msg) {
+        if (page.failNotes.indexOf(msg) < 0)
+            page.failNotes = page.failNotes.concat([msg]);
+    }
+    function clearFail(msg) {
+        if (page.failNotes.indexOf(msg) >= 0)
+            page.failNotes = page.failNotes.filter(function (x) { return x !== msg; });
+    }
+    function track(code, msg) {
+        if (code !== 0) page.fail(msg); else page.clearFail(msg);
+    }
+
     // Reported upward so the window can show a scroll position; a page that
     // does not overflow reports 0.
     readonly property real scrollFraction:
@@ -81,6 +115,19 @@ Item {
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
                 wrapMode: Text.WordWrap
+            }
+
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                visible: page.failNotes.length > 0
+                text: page.failNotes.join("\n")
+                color: Theme.warn
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tLabel
+                wrapMode: Text.WordWrap
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
             }
 
             ColumnLayout {

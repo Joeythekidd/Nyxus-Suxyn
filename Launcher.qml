@@ -890,6 +890,162 @@ PanelWindow {
     // Enter still hands an unmatched query to nyxus-launcher / rofi / wofi.
     property string query: ""
     readonly property bool searching: root.query.trim() !== ""
+
+    // ══ KEYBOARD CURSOR (Start menu) ═════════════════════════════════════
+    // Typing always goes to the search box (it keeps focus). The arrows move
+    // a visible highlight through the pinned tiles, the app tiles and the
+    // search results; Enter launches the highlighted one (and with no
+    // highlight, the first match as before); Tab hops between sections;
+    // Escape clears the search first and closes second.
+    property string kbSec: ""        // "pins" | "apps" | "list" | ""
+    property int kbIdx: -1
+    function kbIs(sec, i) {
+        return Bus.launcherOpen && root.kbSec === sec && root.kbIdx === i;
+    }
+    function kbReset() {
+        root.kbSec = "";
+        root.kbIdx = -1;
+    }
+    function kbCols(sec) { return sec === "pins" ? 6 : (sec === "apps" ? 4 : 1); }
+    function kbCount(sec) {
+        return sec === "pins" ? root.pinnedApps.length
+             : (sec === "apps" || sec === "list") ? root.rosterApps.length : 0;
+    }
+    // Sections that exist right now and are not empty, in screen order.
+    function kbSections() {
+        var all = root.searching ? ["list"]
+                : (root.activeCat === "all" ? ["pins", "apps"] : ["apps"]);
+        var out = [];
+        for (var i = 0; i < all.length; i++)
+            if (root.kbCount(all[i]) > 0)
+                out.push(all[i]);
+        return out;
+    }
+    function kbApp() {
+        if (root.kbIdx < 0)
+            return null;
+        var arr = root.kbSec === "pins" ? root.pinnedApps : root.rosterApps;
+        return (root.kbIdx < arr.length) ? arr[root.kbIdx] : null;
+    }
+    function kbItem() {
+        var rep = root.kbSec === "pins" ? pinRep : (root.kbSec === "apps" ? appRep : listRep);
+        return rep.itemAt(root.kbIdx);
+    }
+    function kbReveal() {
+        if (root.kbSec === "pins" || root.kbIdx < 0)
+            return;
+        var it = root.kbItem();
+        var fl = root.kbSec === "apps" ? dGridScroll : dListScroll;
+        if (!it || !fl)
+            return;
+        if (it.y < fl.contentY)
+            fl.contentY = Math.max(0, it.y - Theme.s3);
+        else if (it.y + it.height > fl.contentY + fl.height)
+            fl.contentY = Math.max(0, it.y + it.height - fl.height + Theme.s3);
+    }
+    function kbGo(sec, idx) {
+        root.kbSec = sec;
+        root.kbIdx = idx;
+        root.kbReveal();
+    }
+    function kbMove(dx, dy) {
+        var secs = root.kbSections();
+        if (secs.length === 0)
+            return;
+        if (root.kbSec === "" || root.kbIdx < 0) {
+            if (dy > 0)
+                root.kbGo(secs[0], 0);
+            return;
+        }
+        var cols = root.kbCols(root.kbSec);
+        var n = root.kbCount(root.kbSec);
+        var i = root.kbIdx;
+        if (dx !== 0) {
+            root.kbGo(root.kbSec, Math.max(0, Math.min(n - 1, i + dx)));
+            return;
+        }
+        var si = secs.indexOf(root.kbSec);
+        var col = i % cols;
+        if (dy > 0) {
+            if (i + cols < n) {
+                root.kbGo(root.kbSec, i + cols);
+            } else if (Math.floor(i / cols) < Math.floor((n - 1) / cols)) {
+                root.kbGo(root.kbSec, n - 1);              // short last row
+            } else if (si >= 0 && si < secs.length - 1) {
+                var nx = secs[si + 1];
+                root.kbGo(nx, Math.min(col, root.kbCount(nx) - 1));
+            }
+        } else if (dy < 0) {
+            if (i - cols >= 0) {
+                root.kbGo(root.kbSec, i - cols);
+            } else if (si > 0) {
+                var pv = secs[si - 1];
+                var pc = root.kbCols(pv);
+                var pn = root.kbCount(pv);
+                var lastRow = Math.floor((pn - 1) / pc) * pc;
+                root.kbGo(pv, Math.min(lastRow + col, pn - 1));
+            } else {
+                root.kbReset();                            // back to the box
+            }
+        }
+    }
+    function kbTab(dir) {
+        var secs = root.kbSections();
+        if (secs.length === 0)
+            return;
+        var si = secs.indexOf(root.kbSec);
+        var ni = si < 0 ? (dir > 0 ? 0 : secs.length - 1)
+                        : (si + dir + secs.length) % secs.length;
+        root.kbGo(secs[ni], 0);
+    }
+    function kbActivate() {
+        var a = root.kbApp();
+        if (a)
+            root.launch(a.exec);
+    }
+    function kbContext() {
+        var a = root.kbApp();
+        var it = root.kbItem();
+        if (!a || !it)
+            return;
+        root.openContextFor(it, a, Qt.point(it.width / 2, it.height / 2));
+    }
+    // Escape: clear the search first, close second.
+    function escapeStep() {
+        if (root.query !== "" || dSearch.text !== "" || search.text !== "") {
+            root.query = "";
+            dSearch.text = "";
+            search.text = "";
+            root.kbReset();
+            return;
+        }
+        if (root.kbIdx >= 0) {
+            root.kbReset();
+            return;
+        }
+        Bus.launcherOpen = false;
+    }
+    // Returns true when the key was ours.
+    function kbKey(e) {
+        var k = e.key;
+        var has = root.kbSec !== "" && root.kbIdx >= 0;
+        if (k === Qt.Key_Escape) { root.escapeStep(); return true; }
+        if (k === Qt.Key_Down)   { root.kbMove(0, 1);  return true; }
+        if (k === Qt.Key_Up)     { root.kbMove(0, -1); return true; }
+        if (k === Qt.Key_Left && has)  { root.kbMove(-1, 0); return true; }
+        if (k === Qt.Key_Right && has) { root.kbMove(1, 0);  return true; }
+        if (k === Qt.Key_Tab)    { root.kbTab(1);  return true; }
+        if (k === Qt.Key_Backtab) { root.kbTab(-1); return true; }
+        if (has && (k === Qt.Key_Return || k === Qt.Key_Enter)) {
+            root.kbActivate();
+            return true;
+        }
+        if (has && k === Qt.Key_Menu) { root.kbContext(); return true; }
+        return false;
+    }
+    // Whatever changes the lists puts the cursor back in the box.
+    onQueryChanged: root.kbReset()
+    onActiveCatChanged: root.kbReset()
     function appMatchesQuery(a, q) {
         if (!q)
             return true;
@@ -1188,27 +1344,65 @@ PanelWindow {
         rows.push({ label: qsTr("Create archive"), cmd: root.actCmd("create-archive", path) });
         return rows;
     }
+    // Folder holding an app's .desktop file (or the apps folder when the app
+    // is one of the shell's own). Used by "Show in Files".
+    readonly property string showInFilesScript:
+        'id="$1"; for d in "$HOME/.local/share/applications" /usr/local/share/applications '
+        + '/usr/share/applications /var/lib/flatpak/exports/share/applications; do '
+        + '[ -f "$d/$id.desktop" ] && exec qs ipc call files at "$d"; done; '
+        + 'exec qs ipc call files at /usr/share/applications'
+    function appDeskId(app) {
+        var x = String((app && app.exec) || "");
+        if (x.indexOf("@desk:") === 0)
+            return x.substring(6).replace(/\.desktop$/, "");
+        return x.replace(/^@/, "").split(" ")[0];
+    }
     function openAppContext(item, app, pos) {
         if (!app || !item)
             return;
         var gp = item.mapToItem(null, pos.x, pos.y);
         var pexec = app.pinExec || app.exec;
         var pinned = Tasks.isPinnedExec(pexec);
-        // At the pointer: this layer surface has no global x/y to add.
-        Menu.openAtPointer([
-            { label: qsTr("Open"), action: function () { root.launch(app.exec); } },
-            { separator: true },
-            { label: pinned ? qsTr("Unpin from bar") : qsTr("Pin to bar"),
+        var plain = String(app.exec || "").indexOf("@") !== 0;   // a real command line
+        var rows = [
+            { label: qsTr("Open"), action: function () { root.launch(app.exec); } }
+        ];
+        if (plain)
+            rows.push({ label: qsTr("Open new window"), action: function () {
+                Bus.launcherOpen = false;
+                Quickshell.execDetached(["sh", "-c", app.exec]);
+                Bus.appLaunched();
+            } });
+        rows.push({ separator: true });
+        rows.push({ label: pinned ? qsTr("Unpin from bar") : qsTr("Pin to bar"),
               action: function () {
                   if (pinned)
                       Tasks.unpinApp(pexec);
                   else
                       Tasks.pinApp(pexec, app.name, app.icon);
-              } },
-            { label: qsTr("Add to desktop"), action: function () {
-                Bus.addToDesktop(app.name, pexec, app.icon);
-            } }
-        ], root.screen, app.name || qsTr("App"), gp.x, gp.y);
+              } });
+        rows.push({ label: qsTr("Add to desktop"), action: function () {
+            Bus.addToDesktop(app.name, pexec, app.icon);
+        } });
+        rows.push({ separator: true });
+        rows.push({ label: qsTr("Show in Files"), action: function () {
+            Bus.launcherOpen = false;
+            Quickshell.execDetached(["sh", "-c", root.showInFilesScript, "sh", root.appDeskId(app)]);
+        } });
+        // Only OPENS the Store (Installed list). Nothing is removed from here;
+        // the Store asks before it removes anything.
+        rows.push({ label: qsTr("Uninstall…"), action: function () {
+            Bus.launcherOpen = false;
+            Quickshell.execDetached(["qs", "ipc", "call", "store", "at", "installed"]);
+        } });
+        // At the pointer: this layer surface has no global x/y to add.
+        Menu.openAtPointer(rows, root.screen, app.name || qsTr("App"), gp.x, gp.y);
+    }
+    function openContextFor(item, app, pos) {
+        if (app && app.kind === "file")
+            root.openFileContext(item, root.filePathFromExec(app.exec), pos, app.name);
+        else
+            root.openAppContext(item, app, pos);
     }
     function openFileContext(item, path, pos, title) {
         if (!path || !item)
@@ -1380,6 +1574,7 @@ PanelWindow {
                 root.query = "";
                 search.text = "";
                 dSearch.text = "";
+                root.kbReset();
                 root.activeCat = "all";
                 recentsProc.running = true;
                 placesProc.running = true;
@@ -1536,7 +1731,7 @@ PanelWindow {
     Shortcut {
         sequence: "Escape"
         enabled: Bus.launcherOpen
-        onActivated: Bus.launcherOpen = false
+        onActivated: root.escapeStep()
     }
 
     // ── the Swell ────────────────────────────────────────────────────────
@@ -2180,6 +2375,10 @@ PanelWindow {
                             clip: true
                             onTextChanged: root.query = text
                             onAccepted: root.acceptSearch()
+                            Keys.onPressed: function (event) {
+                                if (root.kbKey(event))
+                                    event.accepted = true;
+                            }
                             focus: root.daily
                             cursorDelegate: Rectangle {
                                 width: 2
@@ -2287,10 +2486,12 @@ PanelWindow {
                             columnSpacing: Theme.s3
 
                             Repeater {
+                                id: pinRep
                                 model: root.pinnedApps
                                 delegate: GlassTile {
                                     id: pinGlassTile
                                     required property var modelData
+                                    required property int index
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 100
                                     prize: true
@@ -2301,6 +2502,16 @@ PanelWindow {
                                     pipKind: "amber"
                                     onActivated: root.launch(modelData.exec)
                                     onContextRequested: function (pos) { root.openAppContext(pinGlassTile, modelData, pos); }
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        anchors.margins: -2
+                                        z: 50
+                                        radius: Theme.r2
+                                        color: Theme.soften(root.iceInteractive, 0.10)
+                                        border.width: 2
+                                        border.color: root.iceInteractive
+                                        visible: root.kbIs("pins", pinGlassTile.index)
+                                    }
                                 }
                             }
                         }
@@ -2534,10 +2745,12 @@ PanelWindow {
                                 columnSpacing: Theme.s5
 
                                 Repeater {
+                                    id: appRep
                                     model: root.rosterApps
                                     delegate: GlassTile {
                                         id: appGlassTile
                                         required property var modelData
+                                        required property int index
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 108
                                         prize: false
@@ -2548,6 +2761,16 @@ PanelWindow {
                                         pipKind: "amber"
                                         onActivated: root.launch(modelData.exec)
                                         onContextRequested: function (pos) { root.openAppContext(appGlassTile, modelData, pos); }
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        anchors.margins: -2
+                                        z: 50
+                                        radius: Theme.r2
+                                        color: Theme.soften(root.iceInteractive, 0.10)
+                                        border.width: 2
+                                        border.color: root.iceInteractive
+                                        visible: root.kbIs("apps", appGlassTile.index)
+                                    }
                                     }
                                 }
                             }
@@ -2592,10 +2815,21 @@ PanelWindow {
                                 spacing: 1
 
                                 Repeater {
+                                    id: listRep
                                     model: root.rosterApps
                                     delegate: Rectangle {
                                         id: dRow
                                         required property var modelData
+                                        required property int index
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            z: 50
+                                            radius: Theme.r1
+                                            color: Theme.soften(root.iceInteractive, 0.10)
+                                            border.width: 2
+                                            border.color: root.iceInteractive
+                                            visible: root.kbIs("list", dRow.index)
+                                        }
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 40
                                         radius: Theme.r1
@@ -2661,13 +2895,7 @@ PanelWindow {
                                         TapHandler {
                                             acceptedButtons: Qt.RightButton
                                             onTapped: function (eventPoint) {
-                                                if (dRow.modelData.kind === "file")
-                                                    root.openFileContext(dRow,
-                                                                         root.filePathFromExec(dRow.modelData.exec),
-                                                                         eventPoint.position,
-                                                                         dRow.modelData.name);
-                                                else
-                                                    root.openAppContext(dRow, dRow.modelData, eventPoint.position);
+                                                root.openContextFor(dRow, dRow.modelData, eventPoint.position);
                                             }
                                         }
                                     }

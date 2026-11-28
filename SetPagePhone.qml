@@ -28,6 +28,12 @@ SetPage {
     property string phoneNote: ""
     property string sendPath: ""
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        phoneStatus.running = true;
+    }
+
     Component.onCompleted: phoneStatus.running = true
 
     function lookupDevice(id) {

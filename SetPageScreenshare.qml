@@ -24,6 +24,12 @@ SetPage {
     property string interfaces: ""
     property string message: ""
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        check.running = true;
+    }
+
     Component.onCompleted: check.running = true
 
     // TRK-4300: the absolute /usr/local/bin path failed outright on a machine

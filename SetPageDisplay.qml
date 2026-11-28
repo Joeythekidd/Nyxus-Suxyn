@@ -85,6 +85,15 @@ SetPage {
     // `wlsunset` is really on this machine. The second decides whether the
     // night-light switch can be offered at all, so it has to answer before
     // that card can tell the truth about itself.
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.probe();
+        probeSunset.running = true;
+        probeBacklight.running = true;
+        probeIcc.running = true;
+    }
+
     Component.onCompleted: {
         page.probe();
         probeSunset.running = true;
@@ -122,6 +131,7 @@ SetPage {
                     console.warn("Display: " + m);
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read the list of screens from Hyprland.")); }
     }
 
     Process {
@@ -137,6 +147,7 @@ SetPage {
             }
         }
         onRunningChanged: if (!actor.running) page.probe()
+        onExited: function (code) { page.track(code, qsTr("The screen change was not accepted by Hyprland.")); }
     }
 
     // Hyprland's monitor keyword takes one string:
@@ -514,6 +525,7 @@ SetPage {
                 }
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not save the screen layout for the next sign-in.")); }
     }
 
     function persistLayout() {
@@ -1227,10 +1239,32 @@ SetPage {
                     radius: Theme.r1
                     color: picked ? Theme.soften(Theme.tokenAccentGround, 0.62)
                                   : Theme.soften(Theme.void_, 0.58)
-                    border.width: picked ? 2 * Theme.hair : Theme.hair
-                    border.color: picked ? Theme.tokenAccentInteractive
+                    border.width: (picked || tile.activeFocus) ? 2 * Theme.hair : Theme.hair
+                    border.color: (picked || tile.activeFocus) ? Theme.tokenAccentInteractive
                                          : Theme.lookSeam
                     antialiasing: true
+
+                    // Keyboard: Tab reaches each screen, the arrow keys move it
+                    // one grid step (20), Shift moves it five. Same staged
+                    // layout as dragging, confirmed with "Apply layout".
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Screen %1. Arrow keys move it.").arg(String(tile.modelData.name || ""))
+                    Keys.onPressed: function (ev) {
+                        var step = (ev.modifiers & Qt.ShiftModifier) ? 100 : 20;
+                        var dx = 0, dy = 0;
+                        if (ev.key === Qt.Key_Left) dx = -step;
+                        else if (ev.key === Qt.Key_Right) dx = step;
+                        else if (ev.key === Qt.Key_Up) dy = -step;
+                        else if (ev.key === Qt.Key_Down) dy = step;
+                        else return;
+                        var q = page.draftPos(tile.modelData);
+                        page.arrangePicked = String(tile.modelData.name || "");
+                        page.arrangeFrame = page.draftBounds();
+                        page.setDraft(tile.modelData.name, q.x + dx, q.y + dy);
+                        page.arrangeFrame = page.draftBounds();
+                        ev.accepted = true;
+                    }
 
                     Text {
                         renderType: Theme.textCrisp
@@ -1439,6 +1473,7 @@ SetPage {
                 }
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not list colour profiles.")); }
     }
 
     // ── backlight (TRK-980) ─────────────────────────────────────────────
@@ -1507,6 +1542,7 @@ SetPage {
                     console.warn("Display: brightness — " + m);
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not change the brightness (brightnessctl failed).")); }
     }
 
     // The night-light Process that stood here moved to HyprApply with the

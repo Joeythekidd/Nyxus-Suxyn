@@ -17,6 +17,12 @@ SetPage {
 
     function io() { return Quickshell.shellPath("weather-io.py"); }
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        show.running = true;
+    }
+
     Component.onCompleted: show.running = true
 
     Process {
@@ -33,6 +39,7 @@ SetPage {
                 } catch (e) { page.failedUnits = true; }
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read the weather settings.")); }
     }
 
     Process {

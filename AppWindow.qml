@@ -20,9 +20,19 @@ pragma ComponentBehavior: Bound
 // no pane.qsb). Bloom is 0: a floating pane must not spill a 20 px ramp
 // onto the desktop (TRK-3651, Pane.qml).
 //
-// ══ DRAG ════════════════════════════════════════════════════════════════
-// Header MouseArea calls startSystemMove(). The close control is outside
-// that area so a click on × cannot pick the window up.
+// ══ DRAG, AND THE TITLE BAR LIKE A NORMAL WINDOW ════════════════════════
+// Dragging the header calls startSystemMove() once the pointer has actually
+// MOVED (a DragHandler), not on press: a press that starts the compositor's
+// move grab swallows the second click, and a double-click could never be seen.
+// The controls sit outside the drag area so a click on one cannot pick the
+// window up.
+//   minimise      Super+M's own command (nyxus-minimize: special:minimized)
+//   maximise      the Super+Shift+F dispatcher (`fullscreen 1`, a toggle)
+//   double-click  the header = maximise / restore
+//   right-click   the header = window menu: Minimise, Maximise/Restore,
+//                 Move to desktop 1-4, Always on top, Close
+// Every compositor action first focuses THIS window by its title, then runs,
+// so it never lands on whatever happened to be active.
 //
 // ══ 2026-11-21 · APPS STEP 5 — three habits for every app ═══════════════
 // 1. A "?" in the header (next to the close button) opens Help at that app's
@@ -85,6 +95,53 @@ FloatingWindow {
     }
     function openHelp() { if (win.helpVisible) Bus.openHelpAt(win.helpSlug); }
 
+    // ── title-bar actions (minimise / maximise / window menu) ────────────
+    property bool maxFlag: false
+    readonly property bool maximised: win.maxFlag
+        || (win.screen && win.screen.width > 0 && win.width >= win.screen.width - 4)
+    function _titleRegex() {
+        return String(win.titleText).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+    Process { id: winAct }
+    // kind: min | max | top | ws ; arg: workspace for ws
+    function winDo(kind, arg) {
+        if (kind === "max") win.maxFlag = !win.maximised;
+        winAct.running = false;
+        winAct.command = ["sh", "-c",
+            "t=\"$1\"; shift; "
+            + "hyprctl dispatch focuswindow \"title:^${t}\\$\" >/dev/null 2>&1; "
+            + "case \"$1\" in "
+            + "min) exec nyxus-minimize ;; "
+            + "max) exec hyprctl dispatch fullscreen 1 ;; "
+            + "top) exec hyprctl dispatch pin ;; "
+            + "ws)  exec hyprctl dispatch movetoworkspacesilent \"$2\" ;; "
+            + "esac",
+            "winact", win._titleRegex(), kind, arg || ""];
+        winAct.running = true;
+    }
+    function windowMenuEntries() {
+        var rows = [
+            { label: qsTr("Minimise"), action: function () { win.winDo("min"); } },
+            { label: win.maximised ? qsTr("Restore") : qsTr("Maximise"),
+              action: function () { win.winDo("max"); } },
+            { separator: true }
+        ];
+        for (var i = 1; i <= 4; i++) {
+            (function (n) {
+                rows.push({ label: qsTr("Move to desktop %1").arg(n),
+                            action: function () { win.winDo("ws", String(n)); } });
+            })(i);
+        }
+        rows.push({ separator: true },
+                  { label: qsTr("Always on top"), action: function () { win.winDo("top"); } },
+                  { separator: true },
+                  { label: qsTr("Close"), danger: true, action: function () { win.dismiss(); } });
+        return rows;
+    }
+    function openWindowMenu() {
+        Menu.openAtPointer(win.windowMenuEntries(), null, win.titleText, 0, 0);
+    }
+
     property bool sizeReady: false
     readonly property string sizePath: (Quickshell.env("HOME") || "")
         + "/.config/nyxus/winsize-" + win.sizeKey.replace(/[^A-Za-z0-9_-]/g, "_") + ".json"
@@ -98,7 +155,10 @@ FloatingWindow {
     Timer {
         id: sizeSettle
         interval: 800
-        onTriggered: if (win.sizeReady && win.visible && win.width > 0 && win.height > 0)
+        // Not while maximised: that size is the screen's, not the window's own,
+        // and would be what the app opens at next time.
+        onTriggered: if (win.sizeReady && win.visible && win.width > 0 && win.height > 0
+                         && !win.maximised)
             sizeFile.setText(JSON.stringify({ w: win.width, h: win.height }))
     }
     Timer {
@@ -111,8 +171,12 @@ FloatingWindow {
     Component.onCompleted: {
         try {
             const j = JSON.parse(sizeFile.text());
-            const w = Math.round(j.w);
-            const h = Math.round(j.h);
+            // Opens no bigger than 1200 x 800 (what the compositor's max_size
+            // rule used to enforce for every Nyxus window, which also stopped
+            // snap and maximise at that size). The window can still be dragged,
+            // snapped or maximised to the full screen once it is open.
+            const w = Math.min(Math.round(j.w), 1200);
+            const h = Math.min(Math.round(j.h), 800);
             if (w >= win.minimumSize.width && h >= win.minimumSize.height
                     && w <= 7680 && h <= 4320) {
                 win.implicitWidth = w;
@@ -245,13 +309,35 @@ FloatingWindow {
 
             HoverHandler { id: headerHov }
 
-            MouseArea {
+            Item {
                 id: drag
                 anchors.fill: parent
-                anchors.rightMargin: win.helpVisible ? 84 : 44
-                acceptedButtons: Qt.LeftButton
-                cursorShape: Qt.SizeAllCursor
-                onPressed: win.startSystemMove()
+                anchors.rightMargin: (win.helpVisible ? 84 : 44) + 2 * (32 + Theme.s3)
+                HoverHandler { cursorShape: Qt.SizeAllCursor }
+                DragHandler {
+                    target: null
+                    acceptedButtons: Qt.LeftButton
+                    onActiveChanged: if (active) win.startSystemMove()
+                }
+                // Two taps within 400 ms. Timed here rather than read from
+                // tapCount, which restarts on a compositor-synthesised pointer.
+                property double lastTap: 0
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton
+                    onTapped: {
+                        var now = Date.now();
+                        if (now - drag.lastTap < 400) {
+                            drag.lastTap = 0;
+                            win.winDo("max");
+                        } else {
+                            drag.lastTap = now;
+                        }
+                    }
+                }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: win.openWindowMenu()
+                }
             }
 
             RowLayout {
@@ -273,7 +359,7 @@ FloatingWindow {
                 // v2: title (fTech 700 16/24 +0.02em) and the subtitle (mono 12, dim) on ONE baseline row
                 Row {
                     Layout.fillWidth: true
-                    Layout.maximumWidth: header.width - 2 * 32 - 2 * Theme.s3 - win.edge - Theme.s3
+                    Layout.maximumWidth: header.width - 4 * 32 - 4 * Theme.s3 - win.edge - Theme.s3
                                        - (win.iconName.length > 0 ? 28 + Theme.s3 : 0)
                     Layout.alignment: Qt.AlignVCenter
                     spacing: Theme.s3
@@ -333,6 +419,66 @@ FloatingWindow {
                     TapHandler { id: helpTap; onTapped: win.openHelp() }
                 }
 
+                // minimise / maximise: same 32 x 32 etched button as help and close
+                Item {
+                    id: minBtn
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    Layout.alignment: Qt.AlignVCenter
+                    SetEtch {
+                        anchors.fill: parent
+                        cut: Theme.instChamferSm
+                        edge: minHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+                        fill: minTap.pressed ? FaceKit.instWashHot : minHov.hovered ? FaceKit.instWash : "transparent"
+                    }
+                    NyxIcon {
+                        anchors.centerIn: parent
+                        name: "minus"; size: 16
+                        color: minHov.hovered ? FaceKit.text : FaceKit.instMuted
+                    }
+                    HoverHandler { id: minHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { id: minTap; onTapped: win.winDo("min") }
+                }
+
+                Item {
+                    id: maxBtn
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    Layout.alignment: Qt.AlignVCenter
+                    SetEtch {
+                        anchors.fill: parent
+                        cut: Theme.instChamferSm
+                        edge: maxHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+                        fill: maxTap.pressed ? FaceKit.instWashHot : maxHov.hovered ? FaceKit.instWash : "transparent"
+                    }
+                    // square = maximise; two offset squares = restore
+                    Item {
+                        anchors.centerIn: parent
+                        width: 12; height: 12
+                        readonly property color ink: maxHov.hovered ? FaceKit.text : FaceKit.instMuted
+                        Rectangle {
+                            visible: !win.maximised
+                            anchors.fill: parent
+                            color: "transparent"
+                            border.width: 1; border.color: parent.ink
+                        }
+                        Rectangle {
+                            visible: win.maximised
+                            x: 3; y: 0; width: 9; height: 9
+                            color: "transparent"
+                            border.width: 1; border.color: parent.ink
+                        }
+                        Rectangle {
+                            visible: win.maximised
+                            x: 0; y: 3; width: 9; height: 9
+                            color: Theme.surface
+                            border.width: 1; border.color: parent.ink
+                        }
+                    }
+                    HoverHandler { id: maxHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { id: maxTap; onTapped: win.winDo("max") }
+                }
+
                 Item {
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
@@ -376,6 +522,13 @@ FloatingWindow {
                 else ev.accepted = false;
             }
             Keys.onPressed: function (ev) {
+                // Ctrl+W / Ctrl+Q close the window in every app built on AppWindow (fix-apps).
+                // Apps that handle these keys themselves accept the event first.
+                if ((ev.modifiers & Qt.ControlModifier) && (ev.key === Qt.Key_W || ev.key === Qt.Key_Q)) {
+                    win.dismiss();
+                    ev.accepted = true;
+                    return;
+                }
                 if (ev.key === Qt.Key_F1 && win.helpVisible) {
                     win.openHelp();
                     ev.accepted = true;

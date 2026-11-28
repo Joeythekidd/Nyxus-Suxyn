@@ -18,10 +18,31 @@ CACHE = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache")) / "ny
 
 def _run(cmd: list[str], timeout: int = 30) -> tuple[int, str, str]:
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        # no keyboard: a helper must never sit waiting for a password or an answer
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                           stdin=subprocess.DEVNULL)
         return r.returncode, r.stdout or "", r.stderr or ""
+    except subprocess.TimeoutExpired:
+        return 124, "", "timed out"
     except Exception as e:
         return 1, "", str(e)
+
+
+def _plain(err: str, what: str = "open") -> str:
+    """Poppler's own words are for developers. Say it in a sentence."""
+    low = (err or "").lower()
+    if "password" in low or "encrypted" in low:
+        return "This PDF is protected with a password. Reader cannot open protected PDFs yet."
+    if "timed out" in low:
+        return "This document took too long to %s." % what
+    if "permission denied" in low:
+        return "You do not have permission to read this file."
+    if "no such file" in low or "couldn't open file" in low and "no such" in low:
+        return "That file is not there any more."
+    if "not a pdf" in low or "syntax error" in low or "xref" in low or "may be damaged" in low \
+            or "couldn't read" in low or "end of file" in low or "incorrect" in low:
+        return "This file is damaged, or it is not a PDF Reader can open."
+    return "This document could not be %s." % ("shown" if what == "show" else "opened")
 
 
 def _load_store() -> dict:
@@ -58,14 +79,14 @@ def _key(path: Path) -> str:
 def cmd_info(path: str) -> None:
     p = Path(path).expanduser()
     if not p.is_file():
-        json.dump({"ok": False, "error": "not a file"}, sys.stdout)
+        json.dump({"ok": False, "error": "That file is not there any more."}, sys.stdout)
         return
     rc, out, err = _run(["pdfinfo", "-f", "1", "-l", "999999", str(p)])
     if rc != 0:
         low = (err or "").lower()
         json.dump({
             "ok": False,
-            "error": "password" if ("password" in low or "encrypted" in low) else (err.strip() or "pdfinfo failed"),
+            "error": _plain(err),
             "password": "password" in low or "encrypted" in low,
         }, sys.stdout)
         return
@@ -119,9 +140,12 @@ def cmd_render(path: str, page: str, dpi: str, rot: str) -> None:
         r = int(dpi)
         rotation = int(rot) if int(rot) in (0, 90, 180, 270) else 0
     except ValueError:
-        json.dump({"ok": False, "error": "bad render"}, sys.stdout)
+        json.dump({"ok": False, "error": "This page could not be shown."}, sys.stdout)
         return
-    r = max(36, min(r, 220))
+    if not p.is_file():
+        json.dump({"ok": False, "error": "That file is not there any more."}, sys.stdout)
+        return
+    r = max(36, min(r, 300))
     CACHE.mkdir(parents=True, exist_ok=True)
     h = hashlib.sha1(f"{p.resolve()}::{p.stat().st_mtime_ns}::{n}::{r}::{rotation}".encode()).hexdigest()[:20]
     out_base = str(CACHE / h)
@@ -133,7 +157,7 @@ def cmd_render(path: str, page: str, dpi: str, rot: str) -> None:
         cmd += [str(p), out_base]
         rc, _o, err = _run(cmd, timeout=45)
         if rc != 0 or not Path(png).is_file():
-            json.dump({"ok": False, "error": err.strip() or "render failed"}, sys.stdout)
+            json.dump({"ok": False, "error": _plain(err, "show")}, sys.stdout)
             return
     json.dump({"ok": True, "png": png, "page": n}, sys.stdout)
 
@@ -209,14 +233,14 @@ def cmd_find(path: str, query: str) -> None:
     p = Path(path).expanduser()
     q = (query or "").strip()
     if not p.is_file() or not q:
-        json.dump({"ok": False, "hits": [], "error": "nothing to search"}, sys.stdout)
+        json.dump({"ok": False, "hits": [], "error": "Type something to look for."}, sys.stdout)
         return
     if not shutil.which("pdftotext"):
-        json.dump({"ok": False, "hits": [], "error": "pdftotext is not installed"}, sys.stdout)
+        json.dump({"ok": False, "hits": [], "error": "Searching needs pdftotext, which is not installed."}, sys.stdout)
         return
     rc, out, err = _run(["pdftotext", "-q", str(p), "-"], timeout=60)
     if rc != 0:
-        json.dump({"ok": False, "hits": [], "error": err or "pdftotext failed"}, sys.stdout)
+        json.dump({"ok": False, "hits": [], "error": _plain(err, "searched")}, sys.stdout)
         return
     needle = q.lower()
     hits = []
@@ -235,14 +259,29 @@ def cmd_find(path: str, query: str) -> None:
 def cmd_print(path: str) -> None:
     p = Path(path).expanduser()
     if not p.is_file():
-        json.dump({"ok": False, "error": "no document"}, sys.stdout)
+        json.dump({"ok": False, "error": "There is no document to print."}, sys.stdout)
         return
     printer = shutil.which("lp") or shutil.which("lpr")
     if not printer:
-        json.dump({"ok": False, "error": "no lp/lpr on this machine"}, sys.stdout)
+        json.dump({"ok": False, "error": "Printing is not set up on this computer."}, sys.stdout)
         return
+    if shutil.which("lpstat"):
+        # CUPS answers "no destinations added" / nothing when there is no printer
+        rc, out, _err = _run(["lpstat", "-a"], timeout=10)
+        if rc != 0 or not out.strip():
+            json.dump({"ok": False, "error": "No printer is set up. Add one in Settings, then try again."}, sys.stdout)
+            return
     rc, out, err = _run([printer, str(p)], timeout=60)
-    json.dump({"ok": rc == 0, "error": (err or out).strip()}, sys.stdout)
+    msg = ""
+    if rc != 0:
+        low = (err or out or "").lower()
+        if "no default" in low or "no destination" in low or "unknown destination" in low:
+            msg = "No printer is set up. Add one in Settings, then try again."
+        elif "scheduler is not running" in low or "unable to connect" in low or "cannot connect" in low:
+            msg = "The print service is not running."
+        else:
+            msg = "The document could not be sent to the printer."
+    json.dump({"ok": rc == 0, "error": msg}, sys.stdout)
 
 
 def cmd_pick() -> None:

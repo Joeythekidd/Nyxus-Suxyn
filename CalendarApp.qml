@@ -15,6 +15,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "./appkit"
 import QtQuick.Layouts
 
 AppWindow {
@@ -59,6 +60,8 @@ AppWindow {
     property string edRepeat: "none"
     property int edRemind: -1
     property string edError: ""
+    property string edOccIso: ""
+    property string edOccRepeat: "none"
     property string importPath: ""
     property string importMsg: ""
     readonly property var repeats: [
@@ -192,17 +195,86 @@ AppWindow {
         win.draft = "";
         draftField.text = "";
     }
-    function removeEvent(ev) {
+    // Ask first (fix-apps). A repeating event asks which part to remove.
+    function askRemove(ev, fromDialog) {
         if (!ev || !ev.id) return;
+        var title = String(ev.title || qsTr("this item"));
+        var spec = { detail: title + (ev.iso ? "  ·  " + ev.iso : ""), cancelLabel: qsTr("Keep it") };
+        var rep = ev.repeat && ev.repeat !== "none";
+        if (ev.source === "reminders") {
+            spec.title = qsTr("Delete this reminder?");
+            spec.body = rep ? qsTr("It repeats. Deleting removes every repeat of it.") : qsTr("It is removed from your list.");
+            spec.choices = [{ id: "all", label: qsTr("Delete") }];
+        } else if (rep) {
+            spec.title = qsTr("Delete a repeating event");
+            spec.body = qsTr("This event repeats. Which ones do you want to delete?");
+            spec.choices = [{ id: "one", label: qsTr("This event") },
+                            { id: "following", label: qsTr("This and following") },
+                            { id: "all", label: qsTr("All events") }];
+        } else {
+            spec.title = qsTr("Delete this event?");
+            spec.body = qsTr("It is removed from your calendar.");
+            spec.choices = [{ id: "all", label: qsTr("Delete") }];
+        }
+        ask.show(spec, function (id) {
+            if (id === "") return;
+            win.removeEvent(ev, id);
+            if (fromDialog) win.dlg = false;
+        });
+    }
+    function removeEvent(ev, mode) {
+        if (!ev || !ev.id) return;
+        mode = mode || "all";
         if (ev.source === "reminders")
             Reminders.remove(ev.id);
         else {
-            Reminders.removeByRef(ev.id);        // its lead-time alert goes with it
-            delProc.command = ["python3", win.io(), "delete", ev.id];
+            if (mode === "all")
+                Reminders.removeByRef(ev.id);        // its lead-time alert goes with it
+            delProc.command = ["python3", win.io(), "delete", ev.id, mode, String(ev.iso || "")];
             delProc.running = false;
             delProc.running = true;
         }
         win.refresh();
+    }
+    // A plain message the person must see (a failed save, a damaged file).
+    function tell(title, body, onOk) {
+        ask.show({ title: title, body: body, choices: onOk ? [{ id: "ok", label: qsTr("Got it") }] : [],
+                   defaultId: onOk ? "ok" : "", cancelLabel: onOk ? qsTr("Remind me later") : qsTr("OK") },
+                 function (id) { if (id === "ok" && onOk) onOk(); });
+    }
+    function showNotices(list) {
+        if (!list || !list.length || ask.shown) return;
+        var paths = [], txt = [];
+        for (var i = 0; i < list.length; i++) { paths.push(list[i].file); txt.push(list[i].text); }
+        win.tell(qsTr("A saved file was damaged"), txt.join("\n\n"), function () {
+            ackProc.command = ["python3", win.io(), "ack-notices"].concat(paths);
+            ackProc.running = false;
+            ackProc.running = true;
+        });
+    }
+
+    // ── dialog close rules: Esc/scrim/Cancel close the DIALOG, and ask first
+    // when there are unsaved edits (never the whole window).
+    property string edSnap: ""
+    function snapEd() {
+        return JSON.stringify([win.edTitle, win.edLocation, win.edNotes, win.edY, win.edM, win.edD,
+                               win.edAllDay, win.edSH, win.edSM, win.edHasEnd, win.edEH, win.edEM,
+                               win.edCat, win.edRepeat, win.edRemind]);
+    }
+    function closeDialog() {
+        if (!win.dlg) return;
+        if (win.snapEd() === win.edSnap) { win.dlg = false; return; }
+        ask.show({ title: qsTr("Discard your changes?"),
+                   body: qsTr("You changed this event but have not saved it."),
+                   choices: [{ id: "discard", label: qsTr("Discard changes") }],
+                   defaultId: "", cancelLabel: qsTr("Keep editing") },
+                 function (id) { if (id === "discard") win.dlg = false; });
+    }
+    onDlgChanged: {
+        if (win.dlg) {
+            win.edSnap = win.snapEd();
+            dialogLayer.forceActiveFocus();
+        }
     }
 
     // ── dialog ───────────────────────────────────────────────────────
@@ -218,11 +290,14 @@ AppWindow {
         win.edHasEnd = false; win.edEH = Math.min(23, win.edSH + 1); win.edEM = 0;
         win.edCat = "General"; win.edRepeat = "none"; win.edRemind = -1;
         win.edError = "";
+        win.edOccIso = ""; win.edOccRepeat = "none";
         win.dlg = true;
     }
     function openEdit(ev) {
         if (!ev) return;
         win.edError = "";
+        win.edOccIso = String(ev.iso || "");
+        win.edOccRepeat = ev.repeat || "none";
         win.edId = ev.id;
         win.edTitle = ev.title;
         if (ev.source === "reminders") {
@@ -302,6 +377,17 @@ AppWindow {
         function engage(): string { Bus.calendarOpen = true; win.refresh(); return "calendar"; }
         function dismiss(): string { Bus.calendarOpen = false; return "hidden"; }
         function importIcs(path: string): string { win.importIcs(path); return "importing"; }
+        // test hooks
+        function newEvent(title: string): string { win.draft = title; win.openNew(); return String(win.dlg); }
+        function setTitle(t: string): string { win.edTitle = t; return win.edTitle; }
+        function esc(): string { win.closeDialog(); return "dlg=" + win.dlg + " sheet=" + (ask.shown ? ask.title : "none"); }
+        function askDelete(title: string): string {
+            for (var i = 0; i < win.events.length; i++)
+                if (win.events[i].title === title) { win.askRemove(win.events[i], false); return ask.shown ? ask.title : "none"; }
+            return "no such event";
+        }
+        function answer(id: string): string { ask.pick(id); return ask.shown ? ask.title : "closed"; }
+        function state(): string { return "dlg=" + win.dlg + " sheet=" + (ask.shown ? ask.title : "none") + " events=" + win.events.length; }
     }
 
     Process {
@@ -313,6 +399,7 @@ AppWindow {
                 try {
                     var j = JSON.parse(String(this.text));
                     win.events = j.events || [];
+                    win.showNotices(j.notices);
                 } catch (e) { }
             }
         }
@@ -353,12 +440,21 @@ AppWindow {
     }
     Process { id: addProc; running: false; command: ["python3", win.io(), "range", "2026-01-01", "2026-01-31"]
         stdout: StdioCollector { onStreamFinished: win.refresh() } }
+    Process { id: ackProc; running: false; command: ["python3", win.io(), "range", "2026-01-01", "2026-01-31"] }
     Process { id: delProc; running: false; command: ["python3", win.io(), "range", "2026-01-01", "2026-01-31"]
-        stdout: StdioCollector { onStreamFinished: win.refresh() } }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (!j.ok) win.tell(qsTr("Could not delete"), (j.error || qsTr("The change was not saved.")) + " " + qsTr("The event is still on your calendar."), null);
+                } catch (e) { win.tell(qsTr("Could not delete"), qsTr("No answer from the calendar helper. The event may still be on your calendar."), null); }
+                win.refresh();
+            }
+        } }
 
     component Ghost: AppGhost {}
 
-    component Field: AppField {}
+    component Field: AppField { FieldMenu { target: parent.inputItem } }
 
     // Time stepper: − HH + : − MM +
     component TimeStep: Row {
@@ -425,6 +521,7 @@ AppWindow {
             Ghost { mark: qsTr("Day"); on: win.view === "day"; onTapped: win.view = "day" }
             Ghost { mark: qsTr("Agenda"); on: win.view === "agenda"; onTapped: win.view = "agenda" }
             SetField {
+                FieldMenu { target: parent.inputItem }
                 id: searchField
                 Layout.fillWidth: false
                 Layout.preferredWidth: 160
@@ -655,6 +752,7 @@ AppWindow {
                         Layout.fillWidth: true
                         spacing: Theme.s2
                         SetField {
+                            FieldMenu { target: parent.inputItem }
                             id: draftField
                             placeholder: qsTr("Quick add an event…")
                             onEdited: function (t) { win.draft = t; }
@@ -744,7 +842,7 @@ AppWindow {
                                         font.pixelSize: Theme.tCaption
                                         font.weight: Theme.wStrong
                                         HoverHandler { id: delHov; cursorShape: Qt.PointingHandCursor }
-                                        TapHandler { onTapped: win.removeEvent(modelData) }
+                                        TapHandler { onTapped: win.askRemove(modelData, false) }
                                     }
                                 }
                             }
@@ -793,6 +891,7 @@ AppWindow {
                         Layout.fillWidth: true
                         spacing: Theme.s2
                         SetField {
+                            FieldMenu { target: parent.inputItem }
                             id: icsField
                             placeholder: qsTr("Import .ics file path")
                             onEdited: function (t) { win.importPath = t; }
@@ -814,15 +913,16 @@ AppWindow {
     }
 
     // ── EDIT DIALOG ────────────────────────────────────────────────────
-    Item {
+    FocusScope {
         id: dialogLayer
         anchors.fill: parent
         visible: win.dlg
         z: 50
+        Keys.onEscapePressed: function (ev) { win.closeDialog(); ev.accepted = true; }
         Rectangle {
             anchors.fill: parent
             color: Theme.soften(Theme.void_, 0.72)
-            MouseArea { anchors.fill: parent; onClicked: win.dlg = false }
+            MouseArea { anchors.fill: parent; onClicked: win.closeDialog() }
         }
         Rectangle {
             id: card
@@ -983,14 +1083,17 @@ AppWindow {
                         Ghost {
                             visible: win.edId.length > 0
                             mark: qsTr("Delete"); danger: true
-                            onTapped: { win.removeEvent({ id: win.edId, source: win.edSource === "reminder" ? "reminders" : "event" }); win.dlg = false; }
+                            onTapped: win.askRemove({ id: win.edId, title: win.edTitle, iso: win.edOccIso, repeat: win.edOccRepeat, source: win.edSource === "reminder" ? "reminders" : "event" }, true)
                         }
                         Item { Layout.fillWidth: true }
-                        Ghost { mark: qsTr("Cancel"); onTapped: win.dlg = false }
+                        Ghost { mark: qsTr("Cancel"); onTapped: win.closeDialog() }
                         Ghost { mark: qsTr("Save"); on: true; onTapped: win.saveDialog() }
                     }
                 }
             }
         }
     }
+
+    AskSheet { id: ask; anchors.fill: parent; z: 90
+        onShownChanged: if (!ask.shown && win.dlg) dialogLayer.forceActiveFocus() }
 }

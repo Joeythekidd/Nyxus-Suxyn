@@ -77,6 +77,12 @@ SetPage {
         if (!listProc.running)
             listProc.running = true;
     }
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.reload();
+    }
+
     Component.onCompleted: page.reload()
 
     // Plugging something in or pulling it out re-reads the list. UsbWatch

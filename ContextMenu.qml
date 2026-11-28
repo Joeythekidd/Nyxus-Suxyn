@@ -303,7 +303,15 @@ PanelWindow {
         // not resolve attached-property signal names, so a green qmllint is
         // not proof the shell starts. Only running it is.
         Keys.onPressed: function (event) {
-            if (event.key === Qt.Key_Home) {
+            if (event.key === Qt.Key_Delete) {
+                const its = Menu.items || [];
+                const ci = list.currentIndex;
+                if (ci >= 0 && ci < its.length && its[ci].trail) {
+                    Menu.close();
+                    its[ci].trail.action();
+                    event.accepted = true;
+                }
+            } else if (event.key === Qt.Key_Home) {
                 root.jump(1);
                 event.accepted = true;
             } else if (event.key === Qt.Key_End) {
@@ -642,6 +650,9 @@ PanelWindow {
         return [
             { label: qsTr("New folder"),        cmd: root.actCmd("new-folder") },
             { label: qsTr("New text file"),     cmd: root.actCmd("new-text-file") },
+            // Paste whatever files are on the clipboard (Files' Copy/Cut, or the icon
+            // menu's "Copy file") onto the desktop. Never overwrites: "name (2)".
+            { label: qsTr("Paste"),             cmd: ["nyxus-desktop", "--paste"] },
             { label: qsTr("Add app to desktop…"), action: function () {
                 Bus.launcherOpen = true;
             } },
@@ -887,6 +898,27 @@ PanelWindow {
 
                 // Submenu affordance is WIP-126 phase 2. A chevron that does
                 // nothing is a lie; hide it until the row can actually open.
+                // A per-row second action (the x that closes one window in
+                // the bar's window list). Hover lights it; a click on it
+                // runs entry.trail.action and not the row's own action.
+                Rectangle {
+                    visible: !!rowRoot.entry.trail && rowRoot.on
+                    Layout.preferredWidth: 24
+                    Layout.preferredHeight: 24
+                    radius: Theme.r1
+                    color: trailHover.hovered ? Theme.soften(root.magmaInteractive, 0.22)
+                                              : "transparent"
+                    Text {
+                        renderType: Theme.textCrisp
+                        anchors.centerIn: parent
+                        text: rowRoot.entry.trail ? rowRoot.entry.trail.glyph : ""
+                        color: trailHover.hovered ? root.magmaInteractive : Theme.textDim
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tLabel
+                    }
+                    HoverHandler { id: trailHover }
+                }
+
                 Text {
                     renderType: Theme.textCrisp
                     visible: false
@@ -910,7 +942,14 @@ PanelWindow {
             TapHandler {
                 id: tap
                 enabled: rowRoot.on && !rowRoot.entry.items
-                onTapped: root.invoke(rowRoot.entry)
+                onTapped: (pt) => {
+                    if (rowRoot.entry.trail && pt.position.x > rowRoot.width - 44) {
+                        Menu.close();
+                        rowRoot.entry.trail.action();
+                    } else {
+                        root.invoke(rowRoot.entry);
+                    }
+                }
             }
         }
     }

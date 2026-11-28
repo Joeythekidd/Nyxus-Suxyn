@@ -92,6 +92,7 @@ SetPage {
                     console.warn("Fonts: " + m);
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not apply the font change.")); }
     }
 
     readonly property string family: SettingsStore.stringValue("ui_font_family", "Inter")
@@ -112,14 +113,14 @@ SetPage {
         if (applier.running)
             return;
         applier.command = ["sh", "-c",
-            "            fam=\"$1\"; sz=\"$2\"; mono=\"$3\"; scale=\"$4\"; hint=\"$5\"; rgba=\"$6\"\n"
+            "            fam=\"$1\"; sz=\"$2\"; mono=\"$3\"; scale=\"$4\"; hint=\"$5\"; rgba=\"$6\"; rc=0\n"
           + "\n"
           + "            if command -v gsettings >/dev/null 2>&1; then\n"
           + "              iface=org.gnome.desktop.interface\n"
-          + "              gsettings set $iface font-name \"$fam $sz\"            2>/dev/null || true\n"
-          + "              gsettings set $iface document-font-name \"$fam $sz\"   2>/dev/null || true\n"
-          + "              gsettings set $iface monospace-font-name \"$mono $sz\" 2>/dev/null || true\n"
-          + "              gsettings set $iface text-scaling-factor \"$scale\"    2>/dev/null || true\n"
+          + "              gsettings set $iface font-name \"$fam $sz\"            2>/dev/null || rc=1\n"
+          + "              gsettings set $iface document-font-name \"$fam $sz\"   2>/dev/null || rc=1\n"
+          + "              gsettings set $iface monospace-font-name \"$mono $sz\" 2>/dev/null || rc=1\n"
+          + "              gsettings set $iface text-scaling-factor \"$scale\"    2>/dev/null || rc=1\n"
           + "              if [ \"$hint\" = \"true\" ]; then\n"
           + "                gsettings set $iface font-hinting slight 2>/dev/null || true\n"
           + "              else\n"
@@ -196,7 +197,9 @@ SetPage {
           + "  <alias><family>sans-serif</family><prefer><family>$fam</family></prefer></alias>\n"
           + "  <alias><family>monospace</family><prefer><family>$mono</family></prefer></alias>\n"
           + "</fontconfig>\n"
-          + "EOF\n",
+          + "EOF\n"
+          + "[ $? -eq 0 ] || rc=1\n"
+          + "exit $rc\n",
            "sh", page.family, String(page.size), page.mono,
            page.textScale.toFixed(2), page.hinting ? "true" : "false", page.rgba];
         applier.running = true;
@@ -444,6 +447,7 @@ SetPage {
                 page.canCache = !!(v && v.fcCache && v.fcScan);
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not list your installed fonts.")); }
     }
 
     Process {
@@ -479,6 +483,7 @@ SetPage {
                 fontList.running = true;
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not install that font.")); }
     }
 
     Process {
@@ -499,6 +504,7 @@ SetPage {
                 fontList.running = true;
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not move that font to the Trash.")); }
     }
 
     SetCard {

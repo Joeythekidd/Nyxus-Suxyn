@@ -324,6 +324,7 @@ Store         1.0 Store.qml
 Reader        1.0 Reader.qml
 CalendarApp   1.0 CalendarApp.qml
 Viewer        1.0 Viewer.qml
+AppSheet       1.0 AppSheet.qml
 Archive       1.0 Archive.qml
 Weather       1.0 Weather.qml
 ClockApp      1.0 ClockApp.qml

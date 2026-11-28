@@ -122,6 +122,12 @@ SetPage {
                                                  && page.skyMode !== "wallpaper"
                                                  && !page.voyageOn
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.readCurrent();
+    }
+
     Component.onCompleted: {
         page.readCurrent();
         listWalls.running = true;
@@ -449,6 +455,24 @@ SetPage {
                     required property int index
                     Layout.fillWidth: true
                     Layout.preferredHeight: 108
+
+                    // Keyboard: Tab reaches each picture, Enter or Space picks it.
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: card.modelData.label
+                    Accessible.checked: card.on
+                    Keys.onReturnPressed: page.applyPath(card.modelData.path, card.modelData.slug)
+                    Keys.onEnterPressed: page.applyPath(card.modelData.path, card.modelData.slug)
+                    Keys.onSpacePressed: page.applyPath(card.modelData.path, card.modelData.slug)
+                    Rectangle {
+                        anchors.fill: parent
+                        z: 5
+                        radius: Theme.r2
+                        color: "transparent"
+                        border.width: 2
+                        border.color: Theme.tokenAccentInteractive
+                        visible: card.activeFocus
+                    }
 
                     readonly property bool on: page.currentSlug === card.modelData.slug
                                                || page.currentPath === card.modelData.path

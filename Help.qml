@@ -10,6 +10,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "./appkit"
 import QtQuick.Layouts
 
 AppWindow {
@@ -182,6 +183,7 @@ AppWindow {
             Layout.fillHeight: true
             spacing: Theme.s3
             SetField {
+                FieldMenu { target: parent.inputItem }
                 id: qField
                 placeholder: qsTr("Search the whole book")
                 onEdited: function (t) { win.query = t; }

@@ -205,6 +205,7 @@ PanelWindow {
             pending = -1;
             return;
         }
+        root.kb = 0;
         if (!hibProbe.running)
             hibProbe.running = true;
     }
@@ -230,10 +231,53 @@ PanelWindow {
         anchors.fill: parent
         onClicked: Bus.powerOpen = false
     }
+    // Keyboard: arrows / Tab move a visible highlight across the tiles,
+    // Enter or Space does the highlighted one (the same confirm step the
+    // mouse gets), Escape cancels a pending confirmation first and closes
+    // second, as the "ESC TO CANCEL" line promises.
+    property int kb: 0
+    function kbStep(dir) {
+        var n = root.actions.length;
+        var i = root.kb;
+        for (var t = 0; t < n; t++) {
+            i = (i + dir + n) % n;
+            if (!(root.actions[i].id === "hibernate" && !root.hibAvailable)) {
+                root.kb = i;
+                // moving off a tile that was waiting to be confirmed cancels it
+                if (root.pending >= 0 && root.pending !== i)
+                    root.pending = -1;
+                return;
+            }
+        }
+    }
+    function escapeStep() {
+        if (root.pending >= 0)
+            root.pending = -1;
+        else
+            Bus.powerOpen = false;
+    }
     Item {
         anchors.fill: parent
         focus: true
-        Keys.onEscapePressed: Bus.powerOpen = false
+        Keys.onEscapePressed: root.escapeStep()
+        Keys.onLeftPressed: root.kbStep(-1)
+        Keys.onRightPressed: root.kbStep(1)
+        Keys.onTabPressed: root.kbStep(1)
+        Keys.onBacktabPressed: root.kbStep(-1)
+        Keys.onReturnPressed: root.run(root.kb)
+        Keys.onEnterPressed: root.run(root.kb)
+        Keys.onSpacePressed: root.run(root.kb)
+        Keys.onPressed: function (event) {
+            if (event.key === Qt.Key_Home) {
+                root.kb = root.actions.length - 1;
+                root.kbStep(1);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_End) {
+                root.kb = 0;
+                root.kbStep(-1);
+                event.accepted = true;
+            }
+        }
     }
 
     // The horizon, raised. Everything below is positioned against `sea`, so
@@ -428,6 +472,7 @@ PanelWindow {
                     NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
                 }
 
+                readonly property bool kbOn: root.kb === act.index && Bus.powerOpen
                 readonly property bool armed: root.pending === act.index
                 // TRK-1301: an unavailable hibernate is DISABLED, never hidden.
                 readonly property bool disabled:
@@ -446,6 +491,18 @@ PanelWindow {
                 readonly property string pipKind: act.disabled ? "off"
                     : ((act.hot && act.armed) ? "magma"
                        : (act.restIce && hov.hovered ? "ice" : "off"))
+
+                // The keyboard highlight: a ring round the tile.
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.bottomMargin: Theme.s5
+                    z: 40
+                    radius: Theme.r2
+                    color: "transparent"
+                    border.width: 2
+                    border.color: (act.hot && act.armed) ? root.magmaInteractive : root.iceInteractive
+                    visible: act.kbOn && !act.disabled
+                }
 
                 Pane {
                     anchors.fill: parent
@@ -620,6 +677,7 @@ PanelWindow {
                     // Tap stays inert — `enabled: !act.disabled` is what 13z10
                     // asserts, and what keeps a grey click from firing `now`.
                     cursorShape: act.disabled ? Qt.ArrowCursor : Qt.PointingHandCursor
+                    onHoveredChanged: if (hovered && !act.disabled) root.kb = act.index
                 }
                 TapHandler {
                     id: tap

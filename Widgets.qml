@@ -205,6 +205,28 @@ Scope {
     component WidgetChip: PanelWindow {
         id: chip
         required property string slug
+
+        // Hide this widget / Reset position / Widget settings. Hide writes the
+        // same `widget_<slug>` switch Settings > Desktop widgets owns, so the
+        // two always agree; Reset clears the saved spot so the chip goes back to
+        // its place in the column.
+        function openChipMenu() {
+            var slug = chip.slug;
+            Menu.openAtPointer([
+                { label: qsTr("Hide this widget"), action: function () {
+                    SettingsStore.setValue("widget_" + slug, false);
+                } },
+                { label: qsTr("Reset position"), action: function () {
+                    SettingsStore.clearValues(["widget_" + slug + "_x",
+                                               "widget_" + slug + "_y",
+                                               "widget_" + slug + "_placed"]);
+                } },
+                { separator: true },
+                { label: qsTr("Widget settings"), action: function () {
+                    Bus.openSettings("widgets");
+                } }
+            ], chip.screen, slug.charAt(0).toUpperCase() + slug.slice(1), 0, 0);
+        }
         // The classic chip's size, exactly as every card set it before the
         // theme pass. A themed face replaces both: 336 wide (the 348 layer
         // less 6 px each side) and as tall as the face says it is.
@@ -915,6 +937,13 @@ Scope {
                     chip.dragDX = grab.translation.x;
                     chip.dragDY = grab.translation.y;
                 }
+            }
+
+            // Right-click on any widget: the small menu a regular desktop gives
+            // a gadget. Handlers only; no change to how a widget looks.
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                onTapped: chip.openChipMenu()
             }
         }
     }

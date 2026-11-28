@@ -17,7 +17,10 @@ import fcntl
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
+
+import nyxus_safe as _safe
 
 BACKUP_TAG = "bak-apps23"
 
@@ -59,11 +62,19 @@ def load() -> list:
 
 
 def save(items: list) -> None:
-    p = store_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(".reminders.tmp")
-    tmp.write_text(json.dumps(items), encoding="utf-8")
-    os.replace(tmp, p)
+    """Atomic save that keeps the previous copy as reminders.json.bak. Raises
+    OSError (never swallowed) if the write fails."""
+    err = _safe.write_json(store_path(), items)
+    if err:
+        raise OSError(err)
+
+
+def recover() -> dict:
+    """Used by Reminders.qml when the file will not parse. A damaged file is set
+    aside as reminders.json.corrupt-<date>; the newest good backup is restored
+    if there is one. Returns {ok, note, restored}; `note` is plain words."""
+    data, note = _safe.read_json(store_path(), validate=lambda d: isinstance(d, list))
+    return {"ok": True, "note": note, "restored": bool(note) and data is not None}
 
 
 def backup_once(path: Path, tag: str = BACKUP_TAG):
@@ -78,3 +89,9 @@ def backup_once(path: Path, tag: str = BACKUP_TAG):
         return None
     shutil.copy2(path, dst)
     return dst
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "recover":
+        with locked():
+            json.dump(recover(), sys.stdout)

@@ -120,6 +120,12 @@ SetPage {
         }
     }
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        probe.running = true;
+    }
+
     Component.onCompleted: probe.running = true
 
     // Re-probe a beat after an action (a daemon needs a moment to appear
@@ -154,6 +160,7 @@ SetPage {
             }
         }
         onRunningChanged: if (!act.running) reprobe.restart()
+        onExited: function (code) { page.track(code, qsTr("Could not apply that accessibility change.")); }
     }
 
     function run(cmd) {
@@ -224,6 +231,7 @@ SetPage {
                 page.applyApps();
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not change the text size or accessibility settings (gsettings did not answer).")); }
     }
     Timer {
         id: applyAgain
@@ -240,9 +248,11 @@ SetPage {
         }
         gsApply.command = ["sh", "-c",
             'command -v gsettings >/dev/null 2>&1 || exit 0; '
-          + 'gsettings set org.gnome.desktop.interface enable-animations "$1" 2>/dev/null || true; '
-          + 'gsettings set org.gnome.desktop.interface text-scaling-factor "$2" 2>/dev/null || true; '
-          + 'gsettings set org.gnome.desktop.a11y.interface high-contrast "$3" 2>/dev/null || true',
+          + 'rc=0; '
+          + 'gsettings set org.gnome.desktop.interface enable-animations "$1" 2>/dev/null || rc=1; '
+          + 'gsettings set org.gnome.desktop.interface text-scaling-factor "$2" 2>/dev/null || rc=1; '
+          + 'gsettings set org.gnome.desktop.a11y.interface high-contrast "$3" 2>/dev/null || rc=1; '
+          + 'exit $rc',
             "sh",
             page.reduced ? "false" : "true",
             String(page.textScale),
@@ -270,6 +280,7 @@ SetPage {
                 page.applyColourVision();
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not apply the colour filter.")); }
     }
 
     function applyColourVision() {
@@ -539,6 +550,41 @@ SetPage {
                 busy: act.running
                 onClicked: page.lens("reset")
             }
+        }
+    }
+
+    // ── POINTER SIZE + THE AIDS THIS DESKTOP CANNOT DO YET ───────────────
+    // Pointer size lives on the Mouse pointer page (one key, cursor_size);
+    // this row is the door to it so nobody has to know that. The other two
+    // rows are what a person searches for here ("sticky keys", "mono
+    // audio"). They are real gaps, so they say so in plain words rather than
+    // being missing from the page (fix-settings, 2026-11-27):
+    //   · Sticky / slow / bounce keys need the compositor: Hyprland 0.56.2
+    //     (and 0.57) has no AccessX layer (hyprctl descriptions lists none).
+    //   · Mono audio needs a PipeWire down-mix sink in front of the speakers
+    //     and would sit beside the EasyEffects Deep Bass chain, which must
+    //     not change; it has to be built and heard by the owner first.
+    SetCard {
+        heading: qsTr("Pointer and keys")
+        tone: page.tone
+        note: qsTr("Bigger pointer, and the keyboard and audio aids this desktop does not have yet.")
+
+        SetRow {
+            glyph: ""
+            title: qsTr("Pointer size")
+            sub: qsTr("Make the arrow bigger and easier to find")
+            navigates: true
+            onActivated: Bus.openSettings("cursor")
+        }
+        SetRow {
+            title: qsTr("Sticky keys, slow keys and bounce keys")
+            available: false
+            unavailableReason: qsTr("Not available yet: Hyprland has no sticky, slow or bounce keys, so this needs a compositor update.")
+        }
+        SetRow {
+            title: qsTr("Mono audio")
+            available: false
+            unavailableReason: qsTr("Not available yet: it needs a PipeWire mixdown that has to be tested by ear next to the Deep Bass effects.")
         }
     }
 

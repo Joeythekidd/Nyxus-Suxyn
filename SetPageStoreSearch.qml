@@ -237,7 +237,11 @@ SetPage {
             sub: page.res && page.res.notes ? page.res.notes.join(" · ") : ""
         }
         SetRow {
-            visible: page.res !== null && !page.res.helper
+            // Only a real answer from the search helper can say the package
+            // helper is missing. When the search itself failed there is no
+            // `helper` field at all, and this row used to claim the helper was
+            // missing on a machine where it is installed.
+            visible: page.res !== null && page.res.ok === true && !page.res.helper
             glyph: ""
             title: qsTr("No package helper")
             sub: qsTr("/usr/local/libexec/nyxus-pkg-helper is missing; installs fall back to pkexec pacman")

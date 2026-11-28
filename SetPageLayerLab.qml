@@ -37,7 +37,7 @@ SetPage {
         ghosttyTheme.running = false;
         ghosttyTheme.running = true;
     }
-    Process { id: ghosttyTheme }
+    Process { id: ghosttyTheme; onExited: function (code) { page.track(code, qsTr("Could not update the terminal colours to match the look.")); } }
 
     // rampOf paints the PREVIEW cards — each one captioned with the dye it
     // claims to show. So glacier resolves to paintPaleIce, which is built

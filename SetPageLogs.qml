@@ -113,6 +113,12 @@ SetPage {
         counter.running = true;
     }
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.reload();
+    }
+
     Component.onCompleted: {
         probe.running = true;
         unitsProc.running = true;

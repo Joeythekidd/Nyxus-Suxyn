@@ -1281,7 +1281,8 @@ PanelWindow {
                 }
             }
 
-            HoverHandler { id: sigilHover; cursorShape: Qt.PointingHandCursor }
+            HoverHandler { id: sigilHover; cursorShape: Qt.PointingHandCursor
+                onHoveredChanged: if (hovered) bar.tip(qsTr("Start"), sigil) }
             TapHandler { onTapped: Bus.toggleLauncher() }
         }
 
@@ -1611,6 +1612,15 @@ PanelWindow {
                     TapHandler {
                         onTapped: {
                             bar.tell(row.x + slot.x + slot.width / 2);
+                            if (Tasks.wantsWindowList(slot.modelData)) {
+                                // several windows: a list to pick from, not
+                                // a blind cycle (title + a close button each)
+                                Menu.openAt(row.x + slot.x + slot.width / 2,
+                                            bar.screen.height - bar.height,
+                                            Tasks.windowListFor(slot.modelData),
+                                            bar.screen, slot.modelData.name);
+                                return;
+                            }
                             Tasks.activate(slot.modelData);
                         }
                     }
@@ -1827,12 +1837,18 @@ PanelWindow {
                                 opacity: pip.opacity
                             }
                         }
-                        HoverHandler { id: deskHov; cursorShape: Qt.PointingHandCursor }
+                        HoverHandler { id: deskHov; cursorShape: Qt.PointingHandCursor
+                            onHoveredChanged: if (hovered) bar.tip(qsTr("Desktop %1").arg(desk.modelData.id), desk) }
                         TapHandler {
                             onTapped: {
                                 bar.tell(desks.x + desk.x + desk.width / 2);
                                 HyprCompat.dispatch("workspace " + desk.modelData.id);
                             }
+                        }
+                        // Scroll over the dots = previous / next desktop.
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            onWheel: (event) => bar.scrollDesktop(event.angleDelta.y)
                         }
                     }
                 }
@@ -1914,7 +1930,8 @@ PanelWindow {
                             }
                         }
                     }
-                    HoverHandler { id: tvHov; cursorShape: Qt.PointingHandCursor }
+                    HoverHandler { id: tvHov; cursorShape: Qt.PointingHandCursor
+                        onHoveredChanged: if (hovered) bar.tip(qsTr("Task view"), taskBtn) }
                     TapHandler { onTapped: Bus.toggleTaskView() }
                 }
             }
@@ -2271,6 +2288,7 @@ PanelWindow {
                         id: vitalsRow
                         anchors.verticalCenter: parent.verticalCenter
                         tone: gauge.lit ? Theme.text : Theme.textMuted
+                        onHint: (text, item) => bar.tip(text, item)
                     }
 
                     Reflection {
@@ -2613,7 +2631,8 @@ PanelWindow {
                             ? (prevHover.hovered ? Theme.text : Theme.textMuted)
                             : Theme.textDim
                         opacity: Sys.playerCanGoPrevious ? 1.0 : 0.4
-                        HoverHandler { id: prevHover; cursorShape: Qt.PointingHandCursor }
+                        HoverHandler { id: prevHover; cursorShape: Qt.PointingHandCursor
+                            onHoveredChanged: if (hovered) bar.tip(qsTr("Previous track"), parent) }
                         TapHandler { onTapped: Sys.playerPrevious() }
                     }
 
@@ -2689,7 +2708,8 @@ PanelWindow {
                         font.family: Theme.fIcon
                         font.pixelSize: Theme.tHead
                         color: Theme.lookHot
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        HoverHandler { cursorShape: Qt.PointingHandCursor
+                            onHoveredChanged: if (hovered) bar.tip(Sys.playerPlaying ? qsTr("Pause") : qsTr("Play"), parent) }
                         TapHandler { onTapped: Sys.playerTogglePlaying() }
                     }
 
@@ -2704,7 +2724,8 @@ PanelWindow {
                             ? (nextHover.hovered ? Theme.text : Theme.textMuted)
                             : Theme.textDim
                         opacity: Sys.playerCanGoNext ? 1.0 : 0.4
-                        HoverHandler { id: nextHover; cursorShape: Qt.PointingHandCursor }
+                        HoverHandler { id: nextHover; cursorShape: Qt.PointingHandCursor
+                            onHoveredChanged: if (hovered) bar.tip(qsTr("Next track"), parent) }
                         TapHandler { onTapped: Sys.playerNext() }
                     }
                 }
@@ -3040,6 +3061,29 @@ PanelWindow {
         }
     }
 
+    // Wheel over the desktop dots. Notched wheels send +/-120 per click; a
+    // touchpad sends many small deltas, so they are summed and one desktop
+    // changes per 120.
+    // A short tooltip for any icon-only control: the same caption the dock
+    // uses for app names (pops in above the bar, drifts up, fades).
+    function tip(text, item) {
+        if (!text || !item || !caption.parent)
+            return;
+        const p = item.mapToItem(caption.parent, item.width / 2, 0);
+        caption.hold(text, p.x, "tip:" + text);
+    }
+
+    property real _deskWheel: 0
+    function scrollDesktop(dy) {
+        bar._deskWheel += dy;
+        while (Math.abs(bar._deskWheel) >= 120) {
+            const up = bar._deskWheel > 0;
+            bar._deskWheel += up ? -120 : 120;
+            // wheel up = previous desktop, like every desktop that has this
+            HyprCompat.dispatch(up ? "workspace e-1" : "workspace e+1");
+        }
+    }
+
     function openZoneMenu(x, y) {
         let title = "Shelf";
         let entries = [];
@@ -3085,10 +3129,11 @@ PanelWindow {
         } else if (bar.inZone(midClock, x, y)) {
             title = "Clock";
             entries = [
+                // Real toggles, same settings keys the Date & time page writes.
                 { label: qsTr("24-hour time"), check: Prefs.clock24h,
-                  cmd: ["nyxus-settings", "datetime"] },
+                  action: function () { SettingsStore.setValue("clock_24h", !Prefs.clock24h); } },
                 { label: qsTr("Show seconds"), check: Prefs.clockShowSeconds,
-                  cmd: ["nyxus-settings", "datetime"] },
+                  action: function () { SettingsStore.setValue("clock_seconds", !Prefs.clockShowSeconds); } },
                 { separator: true },
                 { label: qsTr("Calendar…"), action: function () { Bus.toggleClock(); } },
                 { label: qsTr("Date & time settings…"), cmd: ["nyxus-settings", "datetime"] }
@@ -3146,24 +3191,21 @@ PanelWindow {
                 { label: qsTr("Power…"), action: function () { Bus.togglePower(); } }
             ];
         } else if (bar.inZone(row, x, y)) {
-            title = "Open windows";
+            // The icon UNDER THE POINTER decides what the menu is about:
+            // that app's windows, New window, Close, Minimise, Move to
+            // desktop, Pin / Unpin. Only the gaps between icons fall back to
+            // the generic entries below.
+            const rp = bar.contentItem.mapToItem(row, x, y);
+            const slotHit = row.childAt(rp.x, rp.y);
+            if (slotHit && slotHit.modelData && slotHit.modelData.key !== undefined) {
+                const sy = bar.screen.height - bar.height + y;
+                Menu.openAt(x, sy, Tasks.menuFor(slotHit.modelData,
+                            { x: x, y: sy, screen: bar.screen }),
+                            bar.screen, slotHit.modelData.name);
+                return;
+            }
+            title = "Taskbar";
             entries = [
-                { label: qsTr("Pin this app to the bar"), action: function () {
-                    var e = Tasks.activeEntry();
-                    if (e)
-                        Tasks.pinApp(e.exec || e.key, e.name, e.icon);
-                } },
-                { label: qsTr("Unpin from the bar"), action: function () {
-                    var e = Tasks.activeEntry();
-                    if (e && e.exec)
-                        Tasks.unpinApp(e.exec);
-                } },
-                { label: qsTr("Add this app to the desktop"), action: function () {
-                    var e = Tasks.activeEntry();
-                    if (e)
-                        Bus.addToDesktop(e.name, e.exec || e.key, e.icon);
-                } },
-                { separator: true },
                 { label: qsTr("Task view"), action: function () { Bus.toggleTaskView(); } },
                 { label: qsTr("Taskbar settings…"), action: function () { Bus.openSettings("dock"); } }
             ];
@@ -3180,7 +3222,7 @@ PanelWindow {
                 // Destructive: it takes down every shell surface for a moment.
                 // Gold label, per the PowerMenu precedent.
                 { label: qsTr("Restart shell"), danger: true,
-                  cmd: ["sh", "-c", "pkill -x qs; sleep 1; exec qs"] }
+                  cmd: ["sh", "-c", "nyxus-shell-restart"] }      // (the one safe way: it refuses while the screen is locked)
             ];
         }
 

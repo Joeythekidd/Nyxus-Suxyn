@@ -85,10 +85,32 @@ SetPage {
     readonly property string scene: SettingsStore.stringValue("lock_scene",
                                                              page.sceneFallback)
 
+    // The guard can say no on purpose (an account with no password would be
+    // locked out) and then exits 0 with the reason on stderr, so the reason is
+    // read from stderr as well as from the exit code. Nothing here is silent:
+    // whatever the guard said shows in the "Lock now" row.
+    property string lockNote: ""
     Process {
         id: lockNow
         running: false
         command: ["env", page.execPath, "nyxus-lock-guard"]   // TRK-3435
+        stderr: StdioCollector {
+            onStreamFinished: {
+                var lines = String(this.text).split("\n");
+                var why = "";
+                for (var i = 0; i < lines.length; ++i)
+                    if (/refusing|cannot determine|no locker/i.test(lines[i])) {
+                        why = lines[i].replace(/^nyxus-lock-guard:\s*/, "").trim();
+                        break;
+                    }
+                if (why !== "")
+                    page.lockNote = qsTr("Did not lock: %1").arg(why);
+            }
+        }
+        onExited: function (code) {
+            if (code !== 0 && page.lockNote === "")
+                page.lockNote = qsTr("Could not lock the screen: the lock helper failed (exit %1).").arg(code);
+        }
     }
 
     SetInstGeneric {
@@ -110,14 +132,14 @@ SetPage {
 
         SetRow {
             title: qsTr("Lock now")
-            sub: qsTr("Locks this session immediately")
+            sub: page.lockNote !== "" ? page.lockNote : qsTr("Locks this session immediately")
 
             SetButton {
                 text: qsTr("Lock")
                 tone: page.tone
                 busy: lockNow.running
                 enabled: !lockNow.running
-                onClicked: lockNow.running = true
+                onClicked: { page.lockNote = ""; lockNow.running = true; }
             }
         }
 

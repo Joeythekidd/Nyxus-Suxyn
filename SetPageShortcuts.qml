@@ -108,6 +108,12 @@ SetPage {
         if (!listProc.running)
             listProc.running = true;
     }
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.reload();
+    }
+
     Component.onCompleted: page.reload()
 
     Process {
@@ -127,6 +133,7 @@ SetPage {
                 page.info = v;
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read your shortcuts.")); }
     }
 
     // ── search + grouping ──────────────────────────────────────────────
@@ -303,6 +310,7 @@ SetPage {
     Process {
         id: copyProc
         running: false
+        onExited: function (code) { page.track(code, qsTr("Could not copy to the clipboard.")); }
     }
 
     // Qt key -> Hyprland key name, for the "press the keys" capture

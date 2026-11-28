@@ -344,6 +344,26 @@ SetPage {
         return qsTr("Unplugged");
     }
 
+    // Result of a shared Wi-Fi action (switch / disconnect / forget / join).
+    Connections {
+        target: Sys
+        function onWifiErrChanged() {
+            if (Sys.wifiErr.length) {
+                page.lastNote = Sys.wifiErr;
+                netActMark.fail();
+            }
+        }
+        function onWifiNoteChanged() {
+            if (Sys.wifiNote.length) {
+                page.lastNote = Sys.wifiNote;
+                if (Sys.wifiNote.indexOf("Connected to") === 0) {
+                    page.joinName = "";
+                    page.joinPass = "";
+                }
+            }
+        }
+    }
+
     Process {
         id: joiner
         running: false
@@ -1229,12 +1249,15 @@ SetPage {
                     attention: (netActMark.pending || netActMark.failed)
                                && page.actSsid === String(kn.modelData.name)
                     onActivated: {
+                        // Same rule as the flyout: a saved network switches at once,
+                        // even while another is connected; the active one disconnects.
+                        // Both go through Sys so a refusal or a bad answer is shown.
                         page.actSsid = String(kn.modelData.name);
                         netActMark.request(!kn.modelData.connected);
                         if (kn.modelData.connected)
-                            kn.modelData.disconnect();
+                            Sys.wifiDisconnect(String(kn.modelData.name));
                         else
-                            kn.modelData.connect();
+                            Sys.wifiSwitch(String(kn.modelData.name));
                         ipProc.running = true;
                     }
                 }
@@ -1250,11 +1273,12 @@ SetPage {
                         danger: true
                         confirmText: qsTr("Forget %1").arg(String(kn.modelData.name))
                         tone: page.tone
-                        busy: forgetter.running && page.forgetName === String(kn.modelData.name)
+                        busy: Sys.wifiBusy && Sys.wifiBusyKind === "forget" && Sys.wifiBusyName === String(kn.modelData.name)
                         onClicked: {
+                            // confirmText above already asked; the shared action resolves
+                            // the profile by SSID (not by a guessed profile name).
                             page.forgetName = String(kn.modelData.name);
-                            forgetter.command = ["nmcli", "connection", "delete", "id", page.forgetName];
-                            forgetter.running = true;
+                            Sys.wifiForget(page.forgetName);
                         }
                     }
                 }
@@ -1276,10 +1300,18 @@ SetPage {
                 kicker: qsTr("AVAILABLE")
                 reading: page.sigText(modelData)
                 caption: String(modelData.name)
-                detail: qsTr("Needs password")
+                detail: Sys.wifiIsOpen(modelData) ? qsTr("Open network") : qsTr("Needs password")
                 fillPct: page.sigPct(modelData)
                 interactive: true
-                onActivated: page.joinName = String(modelData.name)
+                onActivated: {
+                    page.actSsid = String(modelData.name);
+                    if (Sys.wifiIsOpen(modelData)) {
+                        netActMark.request(true);
+                        Sys.wifiJoin(String(modelData.name), "");
+                    } else {
+                        page.joinName = String(modelData.name);
+                    }
+                }
             }
         }
 
@@ -1337,12 +1369,12 @@ SetPage {
             SetButton {
                 text: qsTr("Connect")
                 tone: page.tone
-                busy: joiner.running
-                enabled: page.joinPass.length > 0 && !joiner.running
+                busy: Sys.wifiBusy && Sys.wifiBusyKind === "join"
+                enabled: page.joinPass.length > 0 && !Sys.wifiBusy
                 onClicked: {
                     page.actSsid = page.joinName;
                     netActMark.request(true);
-                    joiner.running = true;
+                    Sys.wifiJoin(page.joinName, page.joinPass);
                 }
             }
             SetButton {

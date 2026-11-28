@@ -25,6 +25,12 @@ SetPage {
     property string activeAction: ""
     property var profiles: []
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.refresh();
+    }
+
     Component.onCompleted: page.refresh()
 
     // TRK-4300: the absolute /usr/local/bin path failed outright on a machine

@@ -31,6 +31,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "./appkit"
 import QtQuick.Layouts
 
 AppWindow {
@@ -544,6 +545,10 @@ AppWindow {
             return "sysmon";
         }
         function dismiss(): string { Bus.sysmonOpen = false; return "hidden"; }
+        // test hooks (drive the Processes tab without a pointer)
+        function selectPid(pid: string): string { win.tab = "Processes"; win.selPid = Number(pid); return String(win.selPid); }
+        function askAction(kind: string): string { win.askAction(kind); return ask.shown ? ask.title : "no-sheet"; }
+        function answer(id: string): string { ask.pick(id); return ask.shown ? ask.title : "closed"; }
     }
 
     // The full reading with the process table. QML always calls `snapshot`
@@ -602,6 +607,78 @@ AppWindow {
         win.actVerb = verb;
         act.command = ["python3", win.io()].concat(args);
         win.kick(act);
+    }
+    // ── ask before acting (fix-apps) ──────────────────────────────────
+    // Every signal / renice is confirmed first, with the process name and PID
+    // on the sheet. "End task" = TERM (polite); "Force quit" = KILL (cannot be
+    // refused, loses unsaved work). Parts of the running desktop get a second,
+    // louder warning.
+    readonly property var criticalNames: ["hyprland", "start-hyprland", "qs", "quickshell", "systemd",
+        "nyxus-shell-supervisor", "greetd", "sddm", "dbus-daemon", "dbus-broker", "systemd-logind",
+        "pipewire", "wireplumber", "xdg-desktop-portal-hyprland", "nyxus-supervisor"]
+    function isCritical(p) {
+        if (!p) return false;
+        var n = String(p.name || "").toLowerCase();
+        var c = String(p.cmd || "").toLowerCase();
+        for (var i = 0; i < win.criticalNames.length; i++)
+            if (n === win.criticalNames[i]) return true;
+        return c.indexOf("nyxus-shell-supervisor") >= 0 || c.indexOf("quickshell") >= 0
+               || c.indexOf("hyprland") >= 0 && c.indexOf("hyprctl") < 0 && n.indexOf("hypr") === 0;
+    }
+    function procLabel(p) {
+        return p ? (String(p.name || "?") + "  (PID " + p.pid + ")") : "";
+    }
+    // kind: term | kill | hup | nice5 | nice0
+    function askAction(kind) {
+        var p = win.selProc;
+        if (!p || win.selPid <= 1) return;
+        var pid = String(p.pid), lbl = win.procLabel(p);
+        var spec = { detail: lbl, cancelLabel: qsTr("Keep running") };
+        var args, verb;
+        if (kind === "term") {
+            spec.title = qsTr("End this task?");
+            spec.body = qsTr("It will be asked to close. Unsaved work in it may be lost. If it does not respond you can Force quit it afterwards.");
+            spec.choices = [{ id: "go", label: qsTr("End task") }, { id: "force", label: qsTr("Force quit") }];
+            spec.defaultId = "go";
+        } else if (kind === "kill") {
+            spec.title = qsTr("Force quit this task?");
+            spec.body = qsTr("It is stopped immediately and cannot save anything. Use End task first if you can.");
+            spec.choices = [{ id: "force", label: qsTr("Force quit") }];
+            spec.defaultId = "";
+            spec.cancelLabel = qsTr("Keep running");
+        } else if (kind === "hup") {
+            spec.title = qsTr("Send a reload signal?");
+            spec.body = qsTr("HUP asks the program to re-read its settings. Some programs quit instead.");
+            spec.choices = [{ id: "go", label: qsTr("Send reload") }];
+            spec.defaultId = "go";
+        } else {
+            var nv = kind === "nice5" ? 5 : 0;
+            spec.title = nv === 0 ? qsTr("Give it normal priority?") : qsTr("Give it lower priority?");
+            spec.body = nv === 0 ? qsTr("It will compete for the processor like any normal program.")
+                                 : qsTr("It will yield to other programs, so it may run slower.");
+            spec.choices = [{ id: "go", label: qsTr("Change priority") }];
+            spec.defaultId = "go";
+        }
+        if (kind !== "nice5" && kind !== "nice0" && win.isCritical(p))
+            spec.warn = qsTr("This is part of your running desktop. Ending it can close every window or log you out.");
+        ask.show(spec, function (id) {
+            if (id === "") return;
+            var sig = (kind === "kill" || id === "force") ? "KILL" : (kind === "hup" ? "HUP" : "TERM");
+            var finish = function () {
+                if (kind === "nice5") win.doAction(["renice", pid, "5"], qsTr("Priority of %1 lowered").arg(lbl));
+                else if (kind === "nice0") win.doAction(["renice", pid, "0"], qsTr("Priority of %1 set to normal").arg(lbl));
+                else win.doAction([sig === "KILL" ? "kill" : "signal", pid, sig],
+                                  (sig === "KILL" ? qsTr("Force quit %1") : (sig === "HUP" ? qsTr("Reload sent to %1") : qsTr("End task sent to %1"))).arg(lbl));
+            };
+            if (spec.warn && spec.warn.length && kind !== "nice5" && kind !== "nice0") {
+                ask.show({ title: qsTr("Really end %1?").arg(String(p.name || pid)), detail: lbl,
+                           body: qsTr("This runs your desktop. If it stops, windows close and you may have to sign in again."),
+                           warn: qsTr("This cannot be undone."),
+                           choices: [{ id: "yes", label: qsTr("Yes, end it") }], defaultId: "",
+                           cancelLabel: qsTr("No, keep it running") },
+                         function (id2) { if (id2 === "yes") finish(); });
+            } else finish();
+        });
     }
     function procIoText(p) {
         if (!p)
@@ -1499,10 +1576,12 @@ AppWindow {
                 Flickable {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    id: procFlick
                     clip: true
                     contentWidth: width
                     contentHeight: procCol.implicitHeight
                     boundsBehavior: Flickable.StopAtBounds
+                    Keys.onDeletePressed: function (ev) { if (win.selPid > 1) { win.askAction("term"); ev.accepted = true; } }
                     Column {
                         id: procCol
                         width: parent.width
@@ -1546,7 +1625,25 @@ AppWindow {
                                     Text { renderType: Theme.textCrisp; Layout.preferredWidth: 170; text: win.procIoText(pr.modelData); color: win.hasNum(pr.modelData.rBps) ? FaceKit.instMuted : win.busyTone; font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.features: ({ "tnum": 1 }); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; clip: true }
                                 }
                                 HoverHandler { id: prHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { id: prTap; onTapped: win.selPid = Number(pr.modelData.pid) }
+                                TapHandler { id: prTap; onTapped: { win.selPid = Number(pr.modelData.pid); procFlick.forceActiveFocus(); } }
+                                TapHandler {
+                                    acceptedButtons: Qt.RightButton
+                                    onTapped: {
+                                        win.selPid = Number(pr.modelData.pid);
+                                        procFlick.forceActiveFocus();
+                                        var pid = pr.modelData.pid;
+                                        Menu.openAtPointer([
+                                            { label: qsTr("End task"), enabled: pid > 1, action: function () { win.askAction("term"); } },
+                                            { label: qsTr("Force quit"), enabled: pid > 1, action: function () { win.askAction("kill"); } },
+                                            { separator: true },
+                                            { label: qsTr("Lower priority"), enabled: pid > 1, action: function () { win.askAction("nice5"); } },
+                                            { label: qsTr("Normal priority"), enabled: pid > 1, action: function () { win.askAction("nice0"); } },
+                                            { separator: true },
+                                            { label: qsTr("Copy PID"), action: function () { Quickshell.execDetached(["wl-copy", "-n", "--", String(pid)]); } },
+                                            { label: qsTr("Copy command"), action: function () { Quickshell.execDetached(["wl-copy", "-n", "--", String(pr.modelData.cmd || pr.modelData.name || "")]); } }
+                                        ], null, String(pr.modelData.name || pid), 0, 0);
+                                    }
+                                }
                             }
                         }
                     }
@@ -1560,18 +1657,18 @@ AppWindow {
                         text: win.selProc
                               ? qsTr("selected PID %1 · %2 · nice %3 · started %4")
                                 .arg(win.selProc.pid).arg(win.selProc.name).arg(win.selProc.nice).arg(win.startText(win.selProc.startEpoch))
-                              : qsTr("Select a row to signal or renice. PID 1 is refused by the backend.")
+                              : qsTr("Select a program, then End task. You are always asked first.")
                         color: FaceKit.instDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         elide: Text.ElideRight
                         clip: true
                     }
-                    Btn { text: qsTr("TERM"); primary: true; enabled: win.selPid > 1; onTapped: win.doAction(["signal", String(win.selPid), "TERM"], qsTr("SIGTERM PID %1").arg(win.selPid)) }
-                    Btn { text: qsTr("KILL"); enabled: win.selPid > 1; onTapped: win.doAction(["kill", String(win.selPid), "KILL"], qsTr("SIGKILL PID %1").arg(win.selPid)) }
-                    Btn { text: qsTr("HUP"); enabled: win.selPid > 1; onTapped: win.doAction(["signal", String(win.selPid), "HUP"], qsTr("SIGHUP PID %1").arg(win.selPid)) }
-                    Btn { text: qsTr("nice +5"); enabled: win.selPid > 1; onTapped: win.doAction(["renice", String(win.selPid), "5"], qsTr("renice PID %1 to 5").arg(win.selPid)) }
-                    Btn { text: qsTr("nice 0"); enabled: win.selPid > 1; onTapped: win.doAction(["renice", String(win.selPid), "0"], qsTr("renice PID %1 to 0").arg(win.selPid)) }
+                    Btn { text: qsTr("End task"); primary: true; enabled: win.selPid > 1; onTapped: win.askAction("term") }
+                    Btn { text: qsTr("Force quit"); enabled: win.selPid > 1; onTapped: win.askAction("kill") }
+                    Btn { text: qsTr("Reload"); enabled: win.selPid > 1; onTapped: win.askAction("hup") }
+                    Btn { text: qsTr("Lower priority"); enabled: win.selPid > 1; onTapped: win.askAction("nice5") }
+                    Btn { text: qsTr("Normal priority"); enabled: win.selPid > 1; onTapped: win.askAction("nice0") }
                 }
             }
 
@@ -1969,4 +2066,6 @@ AppWindow {
             }
         }
     }
+
+    AskSheet { id: ask; anchors.fill: parent; z: 90 }
 }

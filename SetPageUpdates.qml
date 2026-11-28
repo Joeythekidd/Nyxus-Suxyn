@@ -65,6 +65,14 @@ SetPage {
             log.remove(0);
     }
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.check();
+        historyProc.running = true;
+        undoCheck.running = true;
+    }
+
     Component.onCompleted: {
         page.syncAutoCheckFile(page.autoCheck);
         page.check();
@@ -85,12 +93,16 @@ SetPage {
     Process {
         id: autoGate
         running: false
-        onExited: function (code) { if (code !== 0) console.warn("[Updates] auto-check toggle exited code " + code); }
+        onExited: function (code) {
+            if (code !== 0) console.warn("[Updates] auto-check toggle exited code " + code);
+            page.track(code, qsTr("Could not save the automatic-check choice."));
+        }
     }
 
     function check() {
         if (!checker.running) { page.checked = false; checker.running = true; }
         if (!nyxChecker.running) { page.nyxChecked = false; nyxChecker.running = true; }
+        if (!shellModeProbe.running) shellModeProbe.running = true;
     }
 
     // `nyxus-update --json` adds what --check cannot: whether the [nyxus]
@@ -118,6 +130,36 @@ SetPage {
                 page.nyxChecked = true;
             }
         }
+    }
+
+    // "Use the updated desktop" runs `nyxus-shell-mode use-system`, which moves
+    // ~/.config/quickshell aside so the packaged desktop (nyxus-shell, under
+    // /usr/share/nyxus/quickshell) runs at the next login. That only means
+    // something when BOTH the helper and that package exist, so the row asks
+    // first and says plainly which one is missing instead of offering a button
+    // that answers "command not found".
+    property bool shellHelperHere: false
+    property bool shellSystemHere: false
+    property bool shellProbed: false
+    readonly property string shellModeWhy: !page.shellProbed ? qsTr("Checking whether this can be switched…")
+        : (!page.shellHelperHere ? qsTr("Not available on this machine: the switch helper (nyxus-shell-mode) is not installed.")
+           : (!page.shellSystemHere ? qsTr("Not available on this machine: the packaged desktop (nyxus-shell) is not installed, so there is nothing to switch to.")
+              : ""))
+    Process {
+        id: shellModeProbe
+        running: false
+        command: ["sh", "-c", 'PATH="${NYXUS_BIN_DIR:-/usr/local/bin}:$PATH"; '
+            + 'command -v nyxus-shell-mode >/dev/null 2>&1 || { echo helper=0; exit 0; }; echo helper=1; '
+            + 'nyxus-shell-mode status --json 2>/dev/null']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(this.text);
+                page.shellHelperHere = t.indexOf("helper=1") >= 0;
+                page.shellSystemHere = t.indexOf('"system_installed":true') >= 0;
+                page.shellProbed = true;
+            }
+        }
+        onExited: function (code) { if (code !== 0) page.shellProbed = true; }
     }
 
     Process {
@@ -410,6 +452,8 @@ SetPage {
 
         SetRow {
             visible: page.nyx.shell_mode === "own"
+            available: page.shellModeWhy === ""
+            unavailableReason: page.shellModeWhy
             title: qsTr("Your desktop copy")
             sub: page.shellModeNote !== "" ? page.shellModeNote
                  : qsTr("This account runs its own copy of the desktop (~/.config/quickshell), which Nyxus updates do not change. Switching keeps your copy, renamed.")
@@ -419,7 +463,7 @@ SetPage {
                 glyph: ""
                 tone: page.tone
                 confirmText: qsTr("Switch at next login — your copy is kept")
-                enabled: !shellModeProc.running && page.shellModeNote === ""
+                enabled: page.shellModeWhy === "" && !shellModeProc.running && page.shellModeNote === ""
                 onClicked: shellModeProc.running = true
             }
         }
@@ -524,6 +568,7 @@ SetPage {
                 page.history = v.transactions || [];
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read the update history.")); }
     }
 
     // ── undo ────────────────────────────────────────────────────────────

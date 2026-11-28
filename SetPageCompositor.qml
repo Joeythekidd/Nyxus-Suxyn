@@ -25,6 +25,12 @@ SetPage {
     readonly property bool frostOn: SettingsStore.boolValue("frost_enabled", false)
     readonly property real frostStrength: SettingsStore.numberValue("frost_strength", 0.5)
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        ver.running = true;
+    }
+
     Component.onCompleted: ver.running = true
 
     Process {
@@ -37,6 +43,7 @@ SetPage {
                 page.version = line.trim();
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read the Hyprland version.")); }
     }
 
     Process {

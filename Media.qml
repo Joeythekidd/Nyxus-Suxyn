@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
+import "./appkit"
 
 AppWindow {
     id: win
@@ -55,6 +56,21 @@ AppWindow {
     property int genreCount: 0
     property string query: ""
     property real progress: 0
+    // The player this window started (mpv), read and driven over its own socket so the
+    // buttons, seek bar and volume work even without the MPRIS script. {alive, paused,
+    // pos, dur, volume, mute, index, count, loop, title, artist, path, idle, playlist[]}
+    property var ipc: ({ alive: false })
+    readonly property bool viaIpc: win.ipc.alive === true && win.ipc.idle !== true && (win.ipc.count || 0) > 0
+    readonly property bool isPlaying: win.viaIpc ? !win.ipc.paused : MediaSource.playing
+    readonly property real posSec: win.viaIpc ? Number(win.ipc.pos || 0) : MediaSource.positionSec()
+    readonly property real lenSec: win.viaIpc ? Number(win.ipc.dur || 0) : MediaSource.lengthSec
+    readonly property string shownTitle: (!MediaSource.hasPlayer && win.viaIpc) ? String(win.ipc.title || "") : MediaSource.displayTitle
+    readonly property string shownSub: (!MediaSource.hasPlayer && win.viaIpc) ? String(win.ipc.artist || "") : MediaSource.displaySubtitle
+    readonly property real volume: win.viaIpc ? Number(win.ipc.volume || 0) : 100
+    readonly property string loopMode: win.viaIpc ? String(win.ipc.loop || "off") : MediaSource.repeatMode.toLowerCase()
+    property int qSel: -1
+    property int songSel: -1
+    property string note: ""
     property bool lyricsOpen: false
     property bool eqEnabled: true
     property string eqPreset: "Deep Bass"
@@ -164,6 +180,17 @@ AppWindow {
         win.playList(win.shownTracks, i);
     }
     function setAutoMixes(on) {
+        if (!on && win.autoMixes) {
+            ask.show({ title: qsTr("Turn off automatic mixes?"),
+                       body: qsTr("The mixes Media made for you (named \"Auto · …\") will be removed from your mixes list. Your music files are not touched. Turning this back on makes them again."),
+                       choices: [{ id: "go", label: qsTr("Turn off and remove them") }], defaultId: "",
+                       cancelLabel: qsTr("Keep them") },
+                     function (id) { if (id === "go") win.doSetAutoMixes(false); });
+            return;
+        }
+        win.doSetAutoMixes(on);
+    }
+    function doSetAutoMixes(on) {
         win.autoMixes = on;
         SettingsStore.setValue("app_media_auto_mixes", on);
         autoProc.command = ["python3", win.io(), "auto", on ? "on" : "off"];
@@ -185,15 +212,99 @@ AppWindow {
         win.eqPreset = "Custom";
         eqDebounce.restart();
     }
+    function ctl(args) {
+        ctlProc.command = ["python3", win.io(), "ctl"].concat(args);
+        ctlProc.running = false;
+        ctlProc.running = true;
+    }
+    function pollNow() { statProc.running = false; statProc.running = true; }
     function toggle() {
+        if (win.viaIpc) { win.ctl(["toggle"]); return; }
         if (MediaSource.canTogglePlaying && MediaSource.player)
             MediaSource.player.togglePlaying();
     }
     function next() {
+        if (win.viaIpc) { win.ctl(["next"]); return; }
         if (MediaSource.canGoNext && MediaSource.player) MediaSource.player.next();
     }
     function prev() {
+        if (win.viaIpc) { win.ctl(["prev"]); return; }
         if (MediaSource.canGoPrevious && MediaSource.player) MediaSource.player.previous();
+    }
+    function seekFrac(f) {
+        var L = win.lenSec;
+        if (L <= 0) return;
+        f = Math.max(0, Math.min(1, f));
+        if (win.viaIpc) { win.ctl(["seek-abs", String(f * L)]); win.ipc = Object.assign({}, win.ipc, { pos: f * L }); }
+        else MediaSource.seekFraction(f);
+    }
+    function seekBy(sec) {
+        if (win.viaIpc) win.ctl(["seek-rel", String(sec)]);
+        else if (win.lenSec > 0) MediaSource.seekFraction((win.posSec + sec) / win.lenSec);
+    }
+    function setVolume(v) {
+        v = Math.max(0, Math.min(100, Math.round(v)));
+        if (win.viaIpc) { win.ctl(["volume", String(v)]); win.ipc = Object.assign({}, win.ipc, { volume: v }); }
+    }
+    function cycleLoop() {
+        var m = win.loopMode;
+        var nx = m === "off" ? "all" : (m === "all" ? "one" : "off");
+        if (win.viaIpc) { win.ctl(["loop", nx]); win.ipc = Object.assign({}, win.ipc, { loop: nx }); }
+        else MediaSource.cycleRepeat();
+    }
+    function setShuffle(on) {
+        win.shuffle = on;
+        SettingsStore.setValue("app_media_shuffle", on);
+        if (win.viaIpc) win.ctl(["shuffle", on ? "on" : "off"]);
+    }
+    // Queue rows as the player really has them (shuffle changes the order), with titles filled in.
+    readonly property var qrows: {
+        var pl = win.viaIpc ? (win.ipc.playlist || []) : [];
+        if (!pl.length) return win.queue;
+        var known = {};
+        for (var i = 0; i < win.queue.length; i++) known[win.queue[i].path] = win.queue[i];
+        for (var j = 0; j < win.tracks.length; j++) if (!known[win.tracks[j].path]) known[win.tracks[j].path] = win.tracks[j];
+        var out = [];
+        for (var k = 0; k < pl.length; k++) {
+            var r = known[pl[k]];
+            var nm = pl[k].split("/").pop();
+            out.push({ path: pl[k], title: (r && r.title) ? r.title : nm.replace(/\.[^.]+$/, ""), artist: (r && r.artist) ? r.artist : "" });
+        }
+        return out;
+    }
+    // Remove from the QUEUE only. The file on disk is never touched.
+    function removeFromQueue(i) {
+        if (i < 0 || i >= win.qrows.length) return;
+        if (win.viaIpc) win.ctl(["remove-index", String(i)]);
+        var q = win.queue.slice();
+        var path = win.qrows[i].path;
+        for (var n = 0; n < q.length; n++) if (q[n].path === path) { q.splice(n, 1); break; }
+        win.queue = q;
+        win.qSel = Math.min(win.qSel, win.qrows.length - 2);
+        statTimer.restart();
+    }
+    function playQueueIndex(i) {
+        if (i < 0 || i >= win.qrows.length) return;
+        if (win.viaIpc) { win.ctl(["play-index", String(i)]); return; }
+        win.playList(win.queue, i);
+    }
+    // Add songs: to the running queue (keeps playing) or, if nothing is playing, start them.
+    function addPaths(paths) {
+        if (!paths || !paths.length) return;
+        scanProc.paths = paths;
+        scanProc.command = ["python3", win.io(), "scan"].concat(paths);
+        scanProc.running = false;
+        scanProc.running = true;
+    }
+    function pick(kind) {
+        pickProc.command = ["python3", win.io(), "pick", kind];
+        pickProc.running = false;
+        pickProc.running = true;
+    }
+    function uriPath(u) {
+        var t = String(u);
+        if (t.indexOf("file://") === 0) t = decodeURIComponent(t.substring(7));
+        return t;
     }
     function fmtTime(sec) {
         var s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -211,11 +322,75 @@ AppWindow {
     onVisibleChanged: if (visible) { refresh(); loadEq(); }
 
     Timer {
-        running: win.visible && MediaSource.lengthSec > 0
-        interval: 500; repeat: true
+        id: statTimer
+        running: win.visible
+        interval: 600; repeat: true; triggeredOnStart: true
         onTriggered: {
-            var L = MediaSource.lengthSec;
-            win.progress = L > 0 ? Math.max(0, Math.min(1, MediaSource.positionSec() / L)) : 0;
+            win.pollNow();
+            var L = win.lenSec;
+            win.progress = L > 0 ? Math.max(0, Math.min(1, win.posSec / L)) : 0;
+        }
+    }
+    Process {
+        id: statProc
+        running: false
+        command: ["python3", win.io(), "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { win.ipc = JSON.parse(String(this.text)); } catch (e) { win.ipc = ({ alive: false }); }
+                var L = win.lenSec;
+                win.progress = L > 0 ? Math.max(0, Math.min(1, win.posSec / L)) : 0;
+            }
+        }
+    }
+    Process {
+        id: ctlProc
+        running: false
+        command: ["python3", win.io(), "ctl", "toggle"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j && j.ok === false) win.note = String(j.error || "");
+                } catch (e) { }
+                win.pollNow();
+            }
+        }
+    }
+    Process {
+        id: scanProc
+        running: false
+        property var paths: []
+        command: ["python3", win.io(), "scan"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var files = [];
+                try { files = JSON.parse(String(this.text)).files || []; } catch (e) { files = []; }
+                if (!files.length) { win.note = qsTr("No music files found there."); return; }
+                var rows = files.map(function (f) { return { path: f, title: f.split("/").pop().replace(/\.[^.]+$/, ""), artist: "" }; });
+                if (win.viaIpc) {
+                    win.queue = win.queue.concat(rows);
+                    win.ctl(["append"].concat(files));
+                    win.note = qsTr("Added %1 to the queue.").arg(files.length);
+                } else {
+                    win.playList(rows, 0);
+                    win.note = qsTr("Playing %1 songs.").arg(files.length);
+                }
+            }
+        }
+    }
+    Process {
+        id: pickProc
+        running: false
+        command: ["python3", win.io(), "pick", "files"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j.ok === false) { win.note = String(j.error || ""); return; }
+                    if (j.paths && j.paths.length) win.addPaths(j.paths);
+                } catch (e) { }
+            }
         }
     }
 
@@ -232,6 +407,18 @@ AppWindow {
             return key || "media";
         }
         function dismiss(): string { Bus.mediaOpen = false; return "hidden"; }
+        // test hooks
+        function state(): string { return JSON.stringify({ via: win.viaIpc, playing: win.isPlaying, pos: Math.round(win.posSec), len: Math.round(win.lenSec), vol: win.volume, loop: win.loopMode, title: win.shownTitle, q: win.qrows.length, qSel: win.qSel, note: win.note, ask: ask.shown ? ask.title : "" }); }
+        function seek(f: string): string { win.seekFrac(Number(f)); return "ok"; }
+        function volume(v: string): string { win.setVolume(Number(v)); return "ok"; }
+        function key(k: string): string { return keyHub.handle(k) ? "handled" : "ignored"; }
+        function add(paths: string): string { win.addPaths(paths.split("|")); return "adding"; }
+        function drop(paths: string): string { win.addPaths(paths.split("|").map(win.uriPath)); return "dropped"; }
+        function play(paths: string): string { win.playList(paths.split("|").map(function (x) { return { path: x, title: x.split("/").pop(), artist: "" }; }), 0); return "playing"; }
+        function qselect(i: string): string { win.page = "queue"; win.qSel = Number(i); return "sel " + win.qSel; }
+        function answer(id: string): string { ask.pick(id); return ask.shown ? ask.title : "closed"; }
+        function loop(): string { win.cycleLoop(); return "ok"; }
+        function shuffle(on: string): string { win.setShuffle(on === "1"); return "ok"; }
     }
 
     Process {
@@ -529,6 +716,56 @@ AppWindow {
         }
     }
 
+    // Keyboard: Space play/pause, Left/Right seek 5 s, Up/Down volume, Delete removes the
+    // selected queue row (never the file), Ctrl+W / Ctrl+Q close. A text field keeps its own keys.
+    Item {
+        id: keyHub
+        anchors.fill: parent
+        focus: true
+        function handle(k) {
+            if (k === "space") { win.toggle(); return true; }
+            if (k === "left") { win.seekBy(-5); return true; }
+            if (k === "right") { win.seekBy(5); return true; }
+            if (k === "up") { win.setVolume(win.volume + 5); return true; }
+            if (k === "down") { win.setVolume(win.volume - 5); return true; }
+            if (k === "delete") {
+                if (win.page === "queue" && win.qSel >= 0) { win.removeFromQueue(win.qSel); return true; }
+                return false;
+            }
+            if (k === "enter") {
+                if (win.page === "queue" && win.qSel >= 0) { win.playQueueIndex(win.qSel); return true; }
+                if (win.page === "songs" && win.songSel >= 0) { win.playTracksFrom(win.songSel); return true; }
+                return false;
+            }
+            if (k === "close") { win.dismiss(); return true; }
+            return false;
+        }
+        Keys.onPressed: function (ev) {
+            var k = "";
+            if ((ev.modifiers & Qt.ControlModifier) && (ev.key === Qt.Key_W || ev.key === Qt.Key_Q)) k = "close";
+            else if (ev.modifiers & (Qt.ControlModifier | Qt.AltModifier)) k = "";
+            else if (ev.key === Qt.Key_Space) k = "space";
+            else if (ev.key === Qt.Key_Left) k = "left";
+            else if (ev.key === Qt.Key_Right) k = "right";
+            else if (ev.key === Qt.Key_Up) k = "up";
+            else if (ev.key === Qt.Key_Down) k = "down";
+            else if (ev.key === Qt.Key_Delete) k = "delete";
+            else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) k = "enter";
+            if (k.length && keyHub.handle(k)) ev.accepted = true;
+        }
+    }
+    TapHandler { onTapped: keyHub.forceActiveFocus() }
+    DropArea {
+        anchors.fill: parent
+        z: 5
+        onEntered: function (drag) { if (!drag.hasUrls) drag.accepted = false; }
+        onDropped: function (drop) {
+            var ps = [];
+            for (var i = 0; i < drop.urls.length; i++) ps.push(win.uriPath(drop.urls[i]));
+            if (ps.length) { drop.accept(Qt.CopyAction); win.addPaths(ps); }
+        }
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: 0
@@ -554,7 +791,7 @@ AppWindow {
                         font.letterSpacing: 0.16 * Theme.instTLabel
                     }
                     Item { Layout.fillWidth: true }
-                    SetPill { text: MediaSource.playing ? qsTr("Playing") : qsTr("Idle"); level: MediaSource.playing ? 0 : -1 }
+                    SetPill { text: win.isPlaying ? qsTr("Playing") : qsTr("Idle"); level: win.isPlaying ? 0 : -1 }
                 }
                 Row {
                     spacing: Theme.s2
@@ -569,6 +806,7 @@ AppWindow {
                     }
                 }
                 SetField {
+                    FieldMenu { target: parent.inputItem }
                     id: qField
                     placeholder: qsTr("Search")
                     onEdited: function (t) { win.query = t; }
@@ -672,7 +910,7 @@ AppWindow {
                                     art: MediaSource.artUrl
                                     seed: MediaSource.album.length
                                           ? MediaSource.album
-                                          : MediaSource.displayTitle
+                                          : win.shownTitle
                                     hairline: Theme.soften(win.iceHair, 0.45)
                                     glow: true
                                 }
@@ -693,7 +931,7 @@ AppWindow {
                                 Text {
                                     renderType: Theme.textCrisp
                                     width: parent.width
-                                    text: MediaSource.displayTitle.length ? MediaSource.displayTitle : qsTr("Nothing playing")
+                                    text: win.shownTitle.length ? win.shownTitle : qsTr("Nothing playing")
                                     color: Theme.text
                                     font.family: Theme.fUiTitle
                                     font.pixelSize: Math.round(28 * win.ui)
@@ -703,7 +941,7 @@ AppWindow {
                                 Text {
                                     renderType: Theme.textCrisp
                                     width: parent.width
-                                    text: MediaSource.displaySubtitle
+                                    text: win.shownSub
                                     color: FaceKit.instMuted
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tHead
@@ -722,7 +960,7 @@ AppWindow {
                                 Row {
                                     spacing: Theme.s3
                                     topPadding: Theme.s3
-                                    GhostBtn { label: MediaSource.playing ? qsTr("Pause") : qsTr("Play"); onTapped: win.toggle() }
+                                    GhostBtn { label: win.isPlaying ? qsTr("Pause") : qsTr("Play"); onTapped: win.toggle() }
                                     GhostBtn { label: qsTr("Next"); onTapped: win.next() }
                                     GhostBtn { label: qsTr("Open album"); onTapped: win.page = "albums" }
                                 }
@@ -904,8 +1142,25 @@ AppWindow {
                                             font.pixelSize: Theme.tCaption
                                         }
                                     }
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        z: -1
+                                        color: win.songSel === index ? Theme.elevated : "transparent"
+                                    }
                                     HoverHandler { cursorShape: Qt.PointingHandCursor }
-                                    TapHandler { onTapped: win.playTracksFrom(index) }
+                                    TapHandler { onSingleTapped: { win.songSel = index; keyHub.forceActiveFocus(); } onDoubleTapped: win.playTracksFrom(index) }
+                                    TapHandler {
+                                        acceptedButtons: Qt.RightButton
+                                        onTapped: {
+                                            win.songSel = index;
+                                            Menu.openAtPointer([
+                                                { label: qsTr("Play"), action: function () { win.playTracksFrom(index); } },
+                                                { label: qsTr("Add to queue"), action: function () { win.addPaths([String(modelData.path)]); } },
+                                                { separator: true },
+                                                { label: qsTr("Copy file path"), action: function () { Quickshell.execDetached(["wl-copy", "-n", "--", String(modelData.path)]); } }
+                                            ], null, String(modelData.title || ""), 0, 0);
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1154,38 +1409,77 @@ AppWindow {
                             visible: win.page === "queue"
                             width: parent.width
                             spacing: Theme.s3
+                            Row {
+                                spacing: Theme.s3
+                                GhostBtn { label: qsTr("Add files…"); onTapped: win.pick("files") }
+                                GhostBtn { label: qsTr("Add folder…"); onTapped: win.pick("folder") }
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: qsTr("or drop music files here")
+                                    color: FaceKit.instDim
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tCaption
+                                }
+                            }
                             Text {
                                 renderType: Theme.textCrisp
                                 width: parent.width
-                                text: win.queue.length
-                                      ? qsTr("%1 in the queue").arg(win.queue.length)
-                                      : qsTr("Play a song, album, genre, or mix and it lands here.")
+                                text: win.qrows.length
+                                      ? qsTr("%1 in the queue. Double-click plays, Delete removes from the queue (never from your disk).").arg(win.qrows.length)
+                                      : qsTr("Play a song, album, genre, or mix, or add files, and it lands here.")
                                 color: FaceKit.instMuted
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
+                                wrapMode: Text.Wrap
                             }
                             Repeater {
-                                model: win.page === "queue" ? win.queue : []
+                                model: win.page === "queue" ? win.qrows : []
                                 delegate: Item {
+                                    id: qrow
                                     required property var modelData
                                     required property int index
                                     width: parent.width
                                     height: 36
+                                    readonly property bool current: win.viaIpc && win.ipc.index === qrow.index
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        color: win.qSel === qrow.index ? Theme.elevated : (qHov.hovered ? Theme.soften(Theme.void_, 0.2) : "transparent")
+                                        border.width: win.qSel === qrow.index ? 1 : 0
+                                        border.color: FaceKit.instLine
+                                    }
                                     Text {
                                         renderType: Theme.textCrisp
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: parent.width - 80
-                                        text: (modelData.title || modelData.path) + (modelData.artist ? " — " + modelData.artist : "")
-                                        color: Theme.text
+                                        x: Theme.s2
+                                        width: parent.width - 150
+                                        text: (qrow.current ? "▶  " : "") + (modelData.title || modelData.path) + (modelData.artist ? " — " + modelData.artist : "")
+                                        color: qrow.current ? win.ice : Theme.text
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tBody
+                                        font.weight: qrow.current ? Theme.wStrong : Font.Normal
                                         elide: Text.ElideRight
                                     }
-                                    GhostBtn {
+                                    Row {
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
-                                        label: qsTr("Play")
-                                        onTapped: win.playList(win.queue, index)
+                                        spacing: Theme.s2
+                                        GhostBtn { label: qsTr("Play"); onTapped: win.playQueueIndex(qrow.index) }
+                                        GhostBtn { label: qsTr("Remove"); onTapped: win.removeFromQueue(qrow.index) }
+                                    }
+                                    HoverHandler { id: qHov }
+                                    TapHandler { onSingleTapped: { win.qSel = qrow.index; keyHub.forceActiveFocus(); } onDoubleTapped: win.playQueueIndex(qrow.index) }
+                                    TapHandler {
+                                        acceptedButtons: Qt.RightButton
+                                        onTapped: {
+                                            win.qSel = qrow.index;
+                                            Menu.openAtPointer([
+                                                { label: qsTr("Play"), action: function () { win.playQueueIndex(qrow.index); } },
+                                                { label: qsTr("Remove from queue"), action: function () { win.removeFromQueue(qrow.index); } },
+                                                { separator: true },
+                                                { label: qsTr("Copy file path"), action: function () { Quickshell.execDetached(["wl-copy", "-n", "--", String(qrow.modelData.path)]); } }
+                                            ], null, String(qrow.modelData.title || ""), 0, 0);
+                                        }
                                     }
                                 }
                             }
@@ -1272,7 +1566,7 @@ AppWindow {
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
-                                text: MediaSource.displayTitle.length ? MediaSource.displayTitle : qsTr("Nothing playing")
+                                text: win.shownTitle.length ? win.shownTitle : qsTr("Nothing playing")
                                 color: Theme.text
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
@@ -1282,14 +1576,13 @@ AppWindow {
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
-                                text: MediaSource.displaySubtitle + (MediaSource.album.length ? " — " + MediaSource.album : "")
+                                text: win.shownSub + (MediaSource.album.length ? " — " + MediaSource.album : "")
                                 color: FaceKit.instMuted
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
                             }
                         }
-                        Item { Layout.fillWidth: true }
                         Item {
                             implicitWidth: 22; implicitHeight: 22
                             MediaGlyph { anchors.centerIn: parent; name: "prev"; size: 16; color: Theme.text }
@@ -1300,13 +1593,13 @@ AppWindow {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: width / 2
-                                color: Theme.soften(win.ice, MediaSource.playing ? 0.82 : 0.22)
+                                color: Theme.soften(win.ice, win.isPlaying ? 0.82 : 0.22)
                             }
                             MediaGlyph {
                                 anchors.centerIn: parent
-                                name: MediaSource.playing ? "pause" : "play"
+                                name: win.isPlaying ? "pause" : "play"
                                 size: 16
-                                color: MediaSource.playing ? Theme.void_ : Theme.text
+                                color: win.isPlaying ? Theme.void_ : Theme.text
                             }
                             TapHandler { onTapped: win.toggle() }
                         }
@@ -1317,22 +1610,28 @@ AppWindow {
                         }
                         GhostBtn {
                             label: win.shuffle ? qsTr("Shuffle on") : qsTr("Shuffle")
-                            onTapped: {
-                                win.shuffle = !win.shuffle;
-                                SettingsStore.setValue("app_media_shuffle", win.shuffle);
-                            }
+                            onTapped: win.setShuffle(!win.shuffle)
+                        }
+                        GhostBtn {
+                            label: win.loopMode === "one" ? qsTr("Repeat: song") : (win.loopMode === "all" ? qsTr("Repeat: all") : qsTr("Repeat"))
+                            onTapped: win.cycleLoop()
                         }
                         GhostBtn { label: qsTr("Lyrics"); onTapped: win.page = "now" }
                         Text {
                             renderType: Theme.textCrisp
-                            text: win.fmtTime(MediaSource.positionSec())
+                            text: win.fmtTime(win.posSec)
                             color: FaceKit.instDim
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tMicro
                         }
                         Item {
+                            id: seekBar
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 12
+                            Layout.minimumWidth: 160
+                            Layout.preferredHeight: 22
+                            property bool dragging: false
+                            property real dragFrac: 0
+                            readonly property real frac: seekBar.dragging ? seekBar.dragFrac : win.progress
                             Rectangle {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width
@@ -1340,23 +1639,59 @@ AppWindow {
                                 radius: 4
                                 color: Theme.shelfDeep
                                 Rectangle {
-                                    width: parent.width * win.progress
+                                    width: parent.width * seekBar.frac
                                     height: parent.height
                                     radius: 4
                                     color: win.ice
                                 }
                             }
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: Math.max(0, Math.min(parent.width - width, parent.width * seekBar.frac - width / 2))
+                                width: 14; height: 14; radius: 7
+                                visible: win.lenSec > 0
+                                color: Theme.text
+                                border.width: 2
+                                border.color: win.ice
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: win.lenSec > 0
+                                cursorShape: Qt.PointingHandCursor
+                                function fr(mx) { return Math.max(0, Math.min(1, mx / Math.max(1, width))); }
+                                onPressed: function (m) { seekBar.dragging = true; seekBar.dragFrac = fr(m.x); }
+                                onPositionChanged: function (m) { if (pressed) seekBar.dragFrac = fr(m.x); }
+                                onReleased: function (m) { seekBar.dragging = false; win.seekFrac(fr(m.x)); }
+                                onCanceled: seekBar.dragging = false
+                            }
                         }
                         Text {
                             renderType: Theme.textCrisp
-                            text: win.fmtTime(MediaSource.lengthSec)
+                            text: win.fmtTime(win.lenSec)
                             color: FaceKit.instDim
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tMicro
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            text: qsTr("Vol")
+                            color: FaceKit.instDim
+                            font.family: Theme.fNum
+                            font.pixelSize: Theme.tMicro
+                        }
+                        BassSlider {
+                            id: volSlider
+                            Layout.preferredWidth: 80
+                            width: 80
+                            value: win.volume
+                            opacity: win.viaIpc ? 1 : 0.4
+                            onMoved: function (v) { win.setVolume(v); }
                         }
                     }
                 }
             }
         }
     }
+
+    AskSheet { id: ask; anchors.fill: parent; z: 90 }
 }

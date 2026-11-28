@@ -9,6 +9,8 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+import nyxus_safe as _safe
+
 CONF = Path.home() / ".config/nyxus/weather.json"
 CACHE = Path.home() / ".cache/nyxus/weather-cache.json"
 UA = "nyxus-weather/1.0"
@@ -33,10 +35,9 @@ def _get(url: str, timeout: int = 12) -> dict:
 
 
 def _conf() -> dict:
-    try:
-        c = json.loads(CONF.read_text())
-    except (OSError, json.JSONDecodeError):
-        return {"units": "imperial", "places": []}
+    # A damaged weather.json is set aside (weather.json.corrupt-<date>) and the
+    # newest good backup restored; it is never silently replaced by defaults.
+    c, _note = _safe.read_json(CONF, validate=lambda d: isinstance(d, dict))
     if not isinstance(c, dict):
         return {"units": "imperial", "places": []}
     # A file with saved places but no active one (no top-level lat/name, as
@@ -48,12 +49,13 @@ def _conf() -> dict:
     return c
 
 
-def _save_conf(c: dict) -> None:
-    try:
-        CONF.parent.mkdir(parents=True, exist_ok=True)
-        CONF.write_text(json.dumps(c, indent=2) + "\n")
-    except OSError:
-        pass
+def _save_conf(c: dict) -> bool:
+    """Atomic, keeps weather.json.bak. On failure tells the caller's reader why."""
+    err = _safe.write_json(CONF, c, indent=2)
+    if err:
+        json.dump({"ok": False, "error": "Your place could not be saved: " + err}, sys.stdout)
+        return False
+    return True
 
 
 def _pack(data: dict, air: dict | None, conf: dict, at: str) -> dict:
@@ -170,7 +172,7 @@ def cmd_fetch() -> None:
     at = datetime.now().isoformat(timespec="minutes")
     try:
         CACHE.parent.mkdir(parents=True, exist_ok=True)
-        CACHE.write_text(json.dumps({"at": at, "conf": conf, "data": data, "air": air}))
+        _safe.write_json(CACHE, {"at": at, "conf": conf, "data": data, "air": air}, keep_bak=False)
     except OSError:
         pass
     packed = _pack(data, air, conf, at)
@@ -194,14 +196,16 @@ def cmd_search(q: str) -> None:
               if not (p.get("lat") == place["lat"] and p.get("lon") == place["lon"])]
     places.insert(0, place)
     conf["places"] = places[:8]
-    _save_conf(conf)
+    if not _save_conf(conf):
+        return
     cmd_fetch()
 
 
 def cmd_units() -> None:
     conf = _conf()
     conf["units"] = "imperial" if conf.get("units") != "imperial" else "metric"
-    _save_conf(conf)
+    if not _save_conf(conf):
+        return
     cmd_fetch()
 
 
@@ -211,7 +215,8 @@ def cmd_place(name: str) -> None:
         if p.get("name") == name:
             conf.update({"lat": p["lat"], "lon": p["lon"],
                          "name": p.get("name", ""), "admin": p.get("admin", "")})
-            _save_conf(conf)
+            if not _save_conf(conf):
+                return
             cmd_fetch()
             return
     json.dump({"ok": False, "error": "unknown place"}, sys.stdout)
