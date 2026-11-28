@@ -37,6 +37,8 @@ pragma ComponentBehavior: Bound
 // press, so a press on a control never reaches the card. Middle and right presses are not accepted by
 // the controls and fall through to the card, which is what you want for "middle-click anywhere".
 // Hover is a HoverHandler on the card root, so it stays true while the pointer is over a control.
+// CutRectFine: the approved render's own anti-aliased shape (see CutRectFine.qml). The shared
+// CutRect has hard, stepped edges, which showed as a dotted outline round the app plates.
 import QtQuick
 
 Item {
@@ -276,7 +278,7 @@ Item {
             y: card.padT
             width: card.plateSize
             height: card.plateSize
-            CutRect {
+            CutRectFine {
                 anchors.fill: parent
                 radius: Theme.rPlate
                 gradTop: Theme.plateTop

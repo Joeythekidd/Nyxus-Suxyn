@@ -25,6 +25,8 @@
 //
 // `launcher` is the Launcher window. It owns the data, search, the keyboard
 // cursor and every action; this file only shows them and calls back.
+// CutRectFine: the approved render's own anti-aliased shape (see CutRectFine.qml). The shared
+// CutRect has hard, stepped edges, which showed as a dotted outline round the app plates.
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -319,7 +321,7 @@ Item {
                 Item {
                     visible: ai.plated || ai.letterPlate
                     anchors.centerIn: parent; width: ai.plateSize; height: ai.plateSize
-                    CutRect {
+                    CutRectFine {
                         anchors.fill: parent; radius: Theme.rPlate
                         gradTop: Theme.plateTop; gradMid: Theme.plateMid; gradFoot: Theme.plateFoot
                         borderWidth: 1; borderColor: Theme.plateEdge
@@ -345,7 +347,7 @@ Item {
                     sourceSize: Qt.size(Math.round(ai.logo * start.dpr), Math.round(ai.logo * start.dpr))
                     fillMode: Image.PreserveAspectFit; smooth: true
                 }
-                CutRect {
+                CutRectFine {
                     visible: ai.src === "" && !ai.letterPlate
                     anchors.fill: parent; radius: ai.size >= Theme.s10 ? Theme.r2 : Theme.r1
                     gradTop: Theme.violetBody
@@ -573,7 +575,7 @@ Item {
                     readonly property color wellEdge: Theme.soften(search.typing ? start.hot0 : Theme.lookSeam, search.typing ? Theme.aFocus : Theme.aBorder)
                     SmoothRect { anchors.fill: parent; visible: Prefs.panelChamfer <= 0; radius: Theme.r2
                         color: search.wellColor; border.width: Theme.lookOutlineW; border.color: search.wellEdge }
-                    CutRect { anchors.fill: parent; visible: Prefs.panelChamfer > 0; radius: Theme.r2
+                    CutRectFine { anchors.fill: parent; visible: Prefs.panelChamfer > 0; radius: Theme.r2
                         color: search.wellColor; borderWidth: Theme.lookOutlineW; borderColor: search.wellEdge }
                     Text {
                         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
@@ -955,7 +957,7 @@ Item {
                     width: Theme.s10 + Theme.s4 + Math.max(nameText.implicitWidth, hostText.implicitWidth) + Theme.s4
                     height: parent.height
                     Wash { anchors.fill: parent; anchors.margins: -Theme.s2; visible: launcher.kbIs("foot", 0) || acctHov.hovered }
-                    CutRect { id: av; width: Theme.s10; height: Theme.s10; radius: Theme.s10 / 2; anchors.verticalCenter: parent.verticalCenter
+                    CutRectFine { id: av; width: Theme.s10; height: Theme.s10; radius: Theme.s10 / 2; anchors.verticalCenter: parent.verticalCenter
                         gradTop: Theme.violetBody; gradMid: Qt.tint(Theme.violetBody, Theme.soften(Theme.violetDeep, Theme.aBorder)); gradFoot: Theme.violetDeep
                         borderWidth: 1; borderColor: Theme.soften(Theme.lookSeam, Theme.aStrong)
                         Text { anchors.centerIn: parent; visible: face.status !== Image.Ready
@@ -1037,7 +1039,7 @@ Item {
             }
 
             // fade where the column continues to scroll
-            CutRect {
+            CutRectFine {
                 x: body.gut; y: viewport.y + viewport.height - Theme.s10; width: body.colW; height: Theme.s10
                 readonly property var fl: start.view === "search" ? dListScroll : (launcher.alphaMode ? dAlphaScroll : dGridScroll)
                 visible: start.view !== "start" && fl.contentHeight > fl.height + 4
