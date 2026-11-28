@@ -1216,7 +1216,7 @@ SetPage {
         note: qsTr("Turns off Wi-Fi and Bluetooth together, like the flyout switch. Turning it off brings both back.")
 
         SetRow {
-            glyph: "\uf072"
+            icon: "share"
             disc: "airplane-mode"    // the approved airplane disc (the old font code resolved to a share glyph)
             title: qsTr("Airplane mode")
             sub: page.airNote !== "" ? page.airNote
@@ -1528,7 +1528,7 @@ SetPage {
 
         SetRow {
             visible: !!page.det.dev
-            glyph: "\uf1eb"
+            icon: "wifi"
             // the glyph of the connection that carries the traffic (it was the Wi-Fi arcs on Ethernet too)
             disc: page.det.type === "ethernet" ? "network-wired" : "network-wireless"
             title: qsTr("Connection")
@@ -1538,7 +1538,6 @@ SetPage {
         }
         SetRow {
             visible: !!page.det.dev
-            glyph: "\uf0e8"
             icon: "globe"      // an address on the network (the traffic arrows are the section's own mark, and drawn larger)
             title: qsTr("IP address")
             sub: page.det.ip6 && page.det.ip6.length ? qsTr("IPv6 %1").arg(page.det.ip6[0]) : qsTr("No global IPv6 address")
@@ -1546,7 +1545,6 @@ SetPage {
         }
         SetRow {
             visible: !!page.det.dev
-            glyph: "\uf6ff"
             icon: "share"      // the node the traffic goes out through
             title: qsTr("Gateway")
             sub: qsTr("Where traffic leaves this network")
@@ -1554,21 +1552,21 @@ SetPage {
         }
         SetRow {
             visible: !!page.det.dev
-            glyph: "\uf0ac"
+            icon: "globe"
             title: qsTr("DNS servers")
             sub: qsTr("They turn names into addresses")
             valueText: page.det.dns && page.det.dns.length ? page.det.dns.join(", ") : qsTr("none")
         }
         SetRow {
             visible: !!page.det.dev
-            glyph: "\uf2db"
+            icon: "chip"
             title: qsTr("Hardware address (MAC)")
             sub: qsTr("Can differ for each network when address hiding is on")
             valueText: String(page.det.mac || qsTr("unknown"))
         }
         SetRow {
             visible: !!page.det.dev
-            glyph: "\uf3fd"
+            icon: "bolt"
             title: qsTr("Link speed")
             sub: page.det.type === "wifi"
                  ? (page.det.signal ? qsTr("Current transmit rate · signal %1").arg(page.det.signal)
@@ -1580,14 +1578,13 @@ SetPage {
         }
         SetRow {
             visible: !!page.det.dev && page.det.type === "wifi"
-            glyph: "\uf084"
+            icon: "key"
             title: qsTr("Wi-Fi password")
             sub: page.pskNote !== "" ? page.pskNote
                  : (page.pskText !== "" && page.pskUuid === page.det.uuid
                     ? page.pskText : qsTr("Hidden · Show may ask for your password first"))
             SetButton {
                 text: page.pskText !== "" && page.pskUuid === page.det.uuid ? qsTr("Hide") : qsTr("Show")
-                glyph: "\uf06e"
                 tone: page.tone
                 busy: pskProc.running
                 onClicked: {
@@ -1611,7 +1608,7 @@ SetPage {
         note: qsTr("IP address, DNS and metered use for one saved network. Nothing changes until you press Apply.")
 
         SetRow {
-            glyph: "\uf013"
+            icon: "gear"
             title: qsTr("Network to edit")
             sub: page.editConn ? (page.editActive ? qsTr("Connected now") : qsTr("Saved, not connected")) : ""
             available: page.connOptions.length > 0
@@ -1633,7 +1630,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf0e8"
+            icon: "net"
             title: qsTr("IP settings")
             sub: page.ipMethod === "manual" ? qsTr("You type the address, gateway and DNS")
                                             : qsTr("The router gives out the address")
@@ -1655,7 +1652,7 @@ SetPage {
 
         SetRow {
             visible: page.ipMethod === "manual"
-            glyph: "\uf3c5"
+            icon: "globe"
             title: qsTr("Address and prefix")
             sub: qsTr("Prefix 24 means 255.255.255.0")
             RowLayout {
@@ -1670,7 +1667,7 @@ SetPage {
 
         SetRow {
             visible: page.ipMethod === "manual"
-            glyph: "\uf6ff"
+            icon: "net"
             title: qsTr("Gateway")
             sub: qsTr("Usually your router, for example 192.168.1.1")
             NyxField { implicitWidth: 150; text: page.ipGw; placeholder: "192.168.1.1"; numeric: true
@@ -1678,7 +1675,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf0ac"
+            icon: "globe"
             title: qsTr("DNS servers")
             sub: page.ipMethod === "manual" ? qsTr("Comma-separated, for example 1.1.1.1, 9.9.9.9")
                                             : qsTr("Leave empty to use the router's DNS")
@@ -1689,7 +1686,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf624"
+            icon: "drop"
             title: qsTr("Metered connection")
             sub: qsTr("Yes asks apps to hold back big downloads")
             available: page.editConn !== null
@@ -1711,7 +1708,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf00c"
+            icon: "check"
             title: qsTr("Apply connection settings")
             sub: page.editProblem !== "" ? page.editProblem
                  : (page.editActive ? qsTr("This network is in use · it drops for a few seconds, then reconnects")
@@ -1754,7 +1751,7 @@ SetPage {
         note: qsTr("Shares this computer's connection over Wi-Fi. Most Wi-Fi cards have one radio, so starting the hotspot disconnects you from your current Wi-Fi. Other devices only get internet if this computer is on Ethernet.")
 
         SetRow {
-            glyph: "\uf519"
+            icon: "wifi"
             title: qsTr("Hotspot")
             sub: page.hotspotOn ? qsTr("On · other devices can join %1").arg(page.hsSsid !== "" ? page.hsSsid : page.hotspotName)
                                 : qsTr("Off")
@@ -1787,7 +1784,7 @@ SetPage {
 
         SetRow {
             visible: !page.hotspotOn
-            glyph: "\uf1eb"
+            icon: "wifi"
             title: qsTr("Hotspot name")
             sub: qsTr("What other devices see in their Wi-Fi list")
             NyxField { implicitWidth: 200; text: page.hsSsid; placeholder: qsTr("network name")
@@ -1796,7 +1793,7 @@ SetPage {
 
         SetRow {
             visible: !page.hotspotOn
-            glyph: "\uf084"
+            icon: "key"
             title: qsTr("Hotspot password")
             sub: page.hsPass !== "" && page.hsPass.length < 8 ? qsTr("At least 8 characters")
                  : qsTr("Leave empty and a strong one is made for you")
@@ -1806,13 +1803,12 @@ SetPage {
 
         SetRow {
             visible: page.hotspotOn
-            glyph: "\uf084"
+            icon: "key"
             title: qsTr("Hotspot password")
             sub: page.pskNote !== "" && page.pskUuid === page.hotspotName ? page.pskNote
                  : (page.pskText !== "" && page.pskUuid === page.hotspotName ? page.pskText : qsTr("Hidden"))
             SetButton {
                 text: page.pskText !== "" && page.pskUuid === page.hotspotName ? qsTr("Hide") : qsTr("Show")
-                glyph: "\uf06e"
                 tone: page.tone
                 busy: pskProc.running
                 onClicked: {
