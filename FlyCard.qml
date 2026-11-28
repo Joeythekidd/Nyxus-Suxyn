@@ -25,6 +25,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Pipewire
 
 Item {
     id: fly
@@ -75,6 +77,41 @@ Item {
     }
     // bring a section to the top of the column (what tapping a rail icon used to do), and open
     // the ones that have a list
+    // ── join a hidden Wi-Fi network (the scan never lists it, so Sys' join-by-list cannot reach it) ──
+    property bool hiddenOpen: false
+    property string hiddenSsid: ""
+    property string hiddenPass: ""
+    property string hiddenNote: ""
+    property bool hiddenFailed: false
+    function hiddenClose() { hiddenOpen = false; hiddenSsid = ""; hiddenPass = ""; hiddenNote = ""; hiddenFailed = false; }
+    function hiddenJoin() {
+        if (hiddenSsid.trim().length === 0) { hiddenNote = qsTr("Type the network name first."); hiddenFailed = true; return; }
+        if (hiddenProc.running) return;
+        hiddenNote = qsTr("Connecting to %1…").arg(hiddenSsid); hiddenFailed = false;
+        var c = ["nmcli", "-w", "20", "device", "wifi", "connect", hiddenSsid.trim(), "hidden", "yes"];
+        if (hiddenPass.length > 0) { c.push("password"); c.push(hiddenPass); }
+        hiddenProc.command = c; hiddenProc.running = true;
+    }
+    Process { id: hiddenProc
+        stdout: StdioCollector { id: hidOut }
+        stderr: StdioCollector { id: hidErr }
+        onExited: function (code) {
+            if (code === 0) { fly.hiddenClose(); Sys.wifiScan(); }
+            else { fly.hiddenFailed = true; fly.hiddenNote = (hidErr.text.trim() || hidOut.text.trim() || qsTr("Could not join the network.")).split("\n")[0]; }
+        } }
+
+    // ── microphones, for the Sound list (Sys lists only outputs) ──
+    readonly property var audioSources: {
+        var o = [], vs = Pipewire.nodes ? Pipewire.nodes.values : [];
+        for (var i = 0; i < vs.length; i++) {
+            var n = vs[i];
+            if (n && n.audio && !n.isSink && !n.isStream && String(n.name).indexOf(".monitor") < 0) o.push(n);
+        }
+        return o;
+    }
+    PwObjectTracker { objects: fly.audioSources }
+    function sourceLabel(n) { return n ? (n.nickname || n.description || n.name) : ""; }
+
     function showSection(key, expand) {
         var it = fly.sectionItem(key);
         if (expand !== false && (key === "network" || key === "bluetooth" || key === "clipboard" || key === "sound"))
@@ -443,7 +480,16 @@ Item {
             color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash)
             Glyph { x: Theme.s4 + 2; y: 6; name: "battery"
                 color: (Sys.batteryPercent <= 15 && !Sys.batteryCharging) ? Theme.danger : Theme.ok }
-            T { x: 30; y: 6; width: 36; text: Sys.batteryPercent + "%"; font.pixelSize: Theme.tLabel; lineHeight: 16 } }
+            T { x: 30; y: 6; width: 36; text: Sys.batteryPercent + "%"; font.pixelSize: Theme.tLabel; lineHeight: 16 }
+            // the chip leads to the power mode and battery rows (it was a dead picture)
+            HoverHandler { id: battHov; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: fly.showSection("system", false) }
+            activeFocusOnTab: true
+            Keys.onReturnPressed: fly.showSection("system", false)
+            Keys.onSpacePressed: fly.showSection("system", false)
+            SmoothRect { anchors.fill: parent; radius: 14; visible: batt.activeFocus || battHov.hovered; color: "transparent"
+                border.width: batt.activeFocus ? 2 : 1
+                border.color: batt.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) : Theme.soften(Theme.text, 0.22) } }
         Rectangle { x: Theme.s8; y: 71; width: parent.width - 2 * Theme.s8; height: 1; color: Theme.soften(Theme.lookSeam, Theme.aHover) }
     }
 
@@ -532,6 +578,16 @@ Item {
                                 icon: "headphones"; current: !!hp.modelData.connected
                                 title: Sys.btLabel(hp.modelData); sub: Sys.btState(hp.modelData)
                                 onTapped: Sys.btActivate(hp.modelData) } }
+                        SubLabel { visible: fly.audioSources.length > 0; text: qsTr("Record from") }
+                        Repeater { model: fly.opened === "sound" ? fly.audioSources : []
+                            delegate: Row_ { id: mk
+                                required property var modelData
+                                readonly property bool cur: Pipewire.defaultAudioSource === mk.modelData
+                                icon: "mic"; current: mk.cur; rowH: 44
+                                title: fly.sourceLabel(mk.modelData)
+                                onTapped: Pipewire.preferredDefaultAudioSource = mk.modelData
+                                menuRows: function () { return [{ label: qsTr("Copy name"), action: function () { Quickshell.execDetached(["wl-copy", "--", fly.sourceLabel(mk.modelData)]); } }]; }
+                                Glyph { visible: mk.cur; name: "check"; color: Theme.ok } } }
                         SubLabel { visible: Sys.appStreams.length > 0; text: qsTr("Playing now") }
                         Repeater { model: fly.opened === "sound" ? Sys.appStreams : []
                             delegate: Column { id: ap
@@ -657,9 +713,48 @@ Item {
                                                 Link { visible: wn.asking; text: qsTr("No"); onTapped: Sys.wifiForgetAsk = "" } } }
                                     } }
                             } }
+                        // a network that does not announce itself: name + password, joined with `hidden yes`
+                        Column { visible: fly.hiddenOpen; width: parent.width; spacing: Theme.s2
+                            T { leftPadding: Theme.s4; text: qsTr("Hidden network"); color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 20 }
+                            SmoothRect { width: parent.width; height: 36; radius: Theme.r2
+                                color: Theme.soften(Theme.void_, 0.9); border.width: 1
+                                border.color: hidName.activeFocus ? Theme.soften(Theme.accent, 0.9) : Theme.soften(Theme.text, 0.12)
+                                TextInput { id: hidName
+                                    anchors { fill: parent; leftMargin: Theme.s5; rightMargin: Theme.s5 }
+                                    verticalAlignment: TextInput.AlignVCenter; clip: true
+                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                                    selectionColor: Theme.soften(Theme.accent, 0.6); selectedTextColor: Theme.text
+                                    text: fly.hiddenSsid; onTextEdited: fly.hiddenSsid = text
+                                    onVisibleChanged: if (visible) forceActiveFocus()
+                                    KeyNavigation.tab: hidPass
+                                    Keys.onEscapePressed: fly.hiddenClose()
+                                    onAccepted: hidPass.forceActiveFocus()
+                                    T { visible: hidName.text.length === 0; anchors.verticalCenter: parent.verticalCenter
+                                        text: qsTr("Network name"); color: Theme.textDim; font.pixelSize: Theme.tBody } } }
+                            SmoothRect { width: parent.width; height: 36; radius: Theme.r2
+                                color: Theme.soften(Theme.void_, 0.9); border.width: 1
+                                border.color: hidPass.activeFocus ? Theme.soften(Theme.accent, 0.9) : Theme.soften(Theme.text, 0.12)
+                                TextInput { id: hidPass
+                                    anchors { fill: parent; leftMargin: Theme.s5; rightMargin: Theme.s5 }
+                                    verticalAlignment: TextInput.AlignVCenter; clip: true
+                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                                    selectionColor: Theme.soften(Theme.accent, 0.6); selectedTextColor: Theme.text
+                                    echoMode: TextInput.Password
+                                    text: fly.hiddenPass; onTextEdited: fly.hiddenPass = text
+                                    Keys.onEscapePressed: fly.hiddenClose()
+                                    onAccepted: fly.hiddenJoin()
+                                    T { visible: hidPass.text.length === 0; anchors.verticalCenter: parent.verticalCenter
+                                        text: qsTr("Password (leave empty if open)"); color: Theme.textDim; font.pixelSize: Theme.tBody } } }
+                            T { visible: fly.hiddenNote.length > 0; leftPadding: Theme.s4; width: parent.width; wrapMode: Text.WordWrap
+                                text: fly.hiddenNote; color: fly.hiddenFailed ? Theme.danger : Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 16 }
+                            Item { width: parent.width; height: 28
+                                Row { x: Theme.s4; spacing: Theme.s6
+                                    Link { text: qsTr("Join"); color: Theme.text; onTapped: fly.hiddenJoin() }
+                                    Link { text: qsTr("Cancel"); onTapped: fly.hiddenClose() } } } }
                         Item { width: parent.width; height: 28
                             Row { x: Theme.s4; spacing: Theme.s6
                                 Link { text: qsTr("Rescan"); onTapped: Sys.wifiScan() }
+                                Link { visible: !fly.hiddenOpen; text: qsTr("Join a hidden network"); onTapped: fly.hiddenOpen = true }
                                 Link { text: qsTr("Network settings") + "  ›"; onTapped: if (fly.host) fly.host.openQmlSettings("network") } } }
                     }
                 }

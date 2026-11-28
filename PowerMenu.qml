@@ -1,4 +1,7 @@
-// Nyxus Suxyn — power. THE SUBMERSION.
+// Nyxus Suxyn — power. REBUILT 2026-11-28 (suxyn lane 4) as a floating card in the family
+// (PowerCard.qml: StartSlab glass, rows with glyph plates, inline confirm). The old horizon
+// ceremony (rising seam, swirl, 116 px tiles) is gone; the safety notes below still hold.
+// THE SUBMERSION (old name).
 //
 // WHY THIS EXISTS. The Start menu already had a power button, and it ran:
 //
@@ -105,9 +108,9 @@ PanelWindow {
         //
         // NOT sh -c. A plain argv needs no shell, and `||` was the only reason
         // one was ever spawned here.
-        { id: "lock",     label: qsTr("Lock"),      glyph: "\uf023", confirm: false,
+        { id: "lock",     label: qsTr("Lock"),      icon: "lock", sub: qsTr("Lock the screen"), confirm: false,
           cmd: ["loginctl", "lock-session"] },
-        { id: "sleep",    label: qsTr("Sleep"),     glyph: "\uf186", confirm: false,
+        { id: "sleep",    label: qsTr("Sleep"),     icon: "sleep", sub: qsTr("Suspend to memory"), confirm: false,
           cmd: ["systemctl", "suspend"] },
         // TRK-1301 / TRK-1600. The tile is ALWAYS here. When hibernate is not
         // possible on this box it is shown disabled with the reason under the
@@ -116,13 +119,13 @@ PanelWindow {
         // as a tile that quietly is not there. `now` re-checks and refuses on
         // stderr, so a race between the probe and the click cannot black-screen.
         // Glyph was `\uf0f3` (fa-bell); `\uf2dc` is the snowflake / freeze mark.
-        { id: "hibernate", label: qsTr("Hibernate"), glyph: "\uf2dc", confirm: false,
+        { id: "hibernate", label: qsTr("Hibernate"), icon: "hibernate", sub: qsTr("Save to disk and power off"), confirm: false,
           cmd: ["nyxus-hibernate", "now"] },
-        { id: "logout",   label: qsTr("Log out"),   glyph: "\uf2f5", confirm: true,
+        { id: "logout",   label: qsTr("Log out"),   icon: "logout", sub: qsTr("End this session"), confirm: true,
           cmd: ["hyprctl", "dispatch", "exit"] },
-        { id: "restart",  label: qsTr("Restart"),   glyph: "\uf2f1", confirm: true,
+        { id: "restart",  label: qsTr("Restart"),   icon: "restart", sub: qsTr("Close everything and restart"), confirm: true,
           cmd: ["systemctl", "reboot"] },
-        { id: "shutdown", label: qsTr("Shut down"), glyph: "\uf011", confirm: true,
+        { id: "shutdown", label: qsTr("Shut down"), icon: "shutdown", sub: qsTr("Close everything and power off"), confirm: true,
           cmd: ["systemctl", "poweroff"] }
     ]
 
@@ -175,599 +178,39 @@ PanelWindow {
         }
     }
 
-    // Ice for rest chrome (Lock / Sleep / Hibernate). Magma only once a
-    // confirm action is armed (Logout / Restart / Shut down). glacier[0]
-    // is the hover rim, never a fill. Bar swirls stay the user's pick.
-    readonly property color iceInteractive: Theme.stateLayer[0]
-    readonly property color icePrimary:     Theme.stateLayer[5]
-    readonly property color iceHairline:    Theme.lookSeam
-    readonly property color magmaInteractive: Theme.paintLayers.magma[0]
-    readonly property color magmaPrimary:     Theme.paintLayers.magma[5]
-
-    function run(i) {
-        var a = actions[i];
-        // A disabled tile is inert. The CLI would refuse anyway (`now`
-        // re-checks), but a click that silently does nothing is worse than a
-        // tile that cannot be clicked.
-        if (a.id === "hibernate" && !root.hibAvailable)
-            return;
-        if (a.confirm && pending !== i) {
-            pending = i;
-            return;
-        }
-        pending = -1;
-        Bus.powerOpen = false;
-        Quickshell.execDetached(a.cmd);
+    // Hibernate is shown only when it can work (LAYOUT_GRAMMAR 9c: no disabled rows). The reason
+    // it cannot ("no swapfile", "no resume=") is on Settings > Power, which reads the same probe.
+    readonly property var shownActions: {
+        var o = [];
+        for (var i = 0; i < root.actions.length; i++)
+            if (!(root.actions[i].id === "hibernate" && !root.hibAvailable)) o.push(root.actions[i]);
+        return o;
     }
 
     onVisibleChanged: {
-        if (!visible) {
-            pending = -1;
-            return;
-        }
-        root.kb = 0;
+        if (!visible) return;
         if (!hibProbe.running)
             hibProbe.running = true;
     }
 
-    // ── the submersion ───────────────────────────────────────────────
+    // dim the desktop; a click outside the card closes (a power menu you cannot back out of is a trap)
     Rectangle {
         anchors.fill: parent
-        color: Theme.soften(Theme.void_, 0.90)
+        color: Theme.soften(Theme.void_, 0.62)
         opacity: Bus.powerOpen ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation {
-                id: dim
-                duration: Bus.powerOpen ? Theme.durRise : Theme.durSink
-                easing.type: Easing.Bezier
-                easing.bezierCurve: Bus.powerOpen ? Theme.curveRise : Theme.curveSink
-            }
-        }
+        Behavior on opacity { NumberAnimation { duration: Bus.powerOpen ? Theme.durRise : Theme.durSink; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
     }
+    MouseArea { anchors.fill: parent; onClicked: Bus.powerOpen = false }
 
-    // Click-off and Escape both cancel. A power menu you cannot back out of is
-    // the same trap in a different shape.
-    MouseArea {
-        anchors.fill: parent
-        onClicked: Bus.powerOpen = false
-    }
-    // Keyboard: arrows / Tab move a visible highlight across the tiles,
-    // Enter or Space does the highlighted one (the same confirm step the
-    // mouse gets), Escape cancels a pending confirmation first and closes
-    // second, as the "ESC TO CANCEL" line promises.
-    property int kb: 0
-    function kbStep(dir) {
-        var n = root.actions.length;
-        var i = root.kb;
-        for (var t = 0; t < n; t++) {
-            i = (i + dir + n) % n;
-            if (!(root.actions[i].id === "hibernate" && !root.hibAvailable)) {
-                root.kb = i;
-                // moving off a tile that was waiting to be confirmed cancels it
-                if (root.pending >= 0 && root.pending !== i)
-                    root.pending = -1;
-                return;
-            }
-        }
-    }
-    function escapeStep() {
-        if (root.pending >= 0)
-            root.pending = -1;
-        else
+    PowerCard {
+        id: pcard
+        anchors.centerIn: parent
+        actions: root.shownActions
+        shown: Bus.powerOpen
+        onRun: function (a) {
             Bus.powerOpen = false;
-    }
-    Item {
-        anchors.fill: parent
-        focus: true
-        Keys.onEscapePressed: root.escapeStep()
-        Keys.onLeftPressed: root.kbStep(-1)
-        Keys.onRightPressed: root.kbStep(1)
-        Keys.onTabPressed: root.kbStep(1)
-        Keys.onBacktabPressed: root.kbStep(-1)
-        Keys.onReturnPressed: root.run(root.kb)
-        Keys.onEnterPressed: root.run(root.kb)
-        Keys.onSpacePressed: root.run(root.kb)
-        Keys.onPressed: function (event) {
-            if (event.key === Qt.Key_Home) {
-                root.kb = root.actions.length - 1;
-                root.kbStep(1);
-                event.accepted = true;
-            } else if (event.key === Qt.Key_End) {
-                root.kb = 0;
-                root.kbStep(-1);
-                event.accepted = true;
-            }
+            Quickshell.execDetached(a.cmd);
         }
-    }
-
-    // The horizon, raised. Everything below is positioned against `sea`, so
-    // the whole ceremony is literally the taskbar's seam brought up to eye
-    // level and the actions resting on it.
-    Item {
-        id: sea
-        anchors { left: parent.left; right: parent.right }
-        y: parent.height * (Bus.powerOpen ? 0.52 : 1.0)
-        height: 1
-        opacity: Bus.powerOpen ? 1 : 0
-
-        Behavior on y {
-            NumberAnimation {
-                duration: Bus.powerOpen ? Theme.durCeremony : Theme.durSink
-                easing.type: Easing.Bezier
-                easing.bezierCurve: Bus.powerOpen ? Theme.curveRise : Theme.curveSink
-            }
-        }
-        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-
-        // The living paint, in the risen seam. Same component, same rules:
-        // brightest at the line, dying out above and below it. Loaded on
-        // demand — see Flyout.qml: a ShaderEffectSource in a never-exposed
-        // window segfaults the scene graph.
-        Loader {
-            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-            height: 150
-            active: Prefs.swirlEnabled && Bus.powerOpen
-            sourceComponent: Swirl {
-                // ── TRK-3720 · MATCH THE BOTTOM BAR ──────────────────────
-                // Owner: "swirl color needs to match the bottom bar swirls".
-                //
-                // The ramp was NEVER the difference — this Swirl inherits the
-                // same `PaintMood.ramp` array BarSeam passes explicitly. What
-                // differed is the branch of `swirl_view.frag` the display pass
-                // returns from, chosen by `paintMode`:
-                //
-                //   "shadow-bar" -> OCCLUDER branch. Pure black paint read by
-                //                   what it HIDES of a faint neutral glow, two
-                //                   thin lit contours, alpha 0 (added light).
-                //   "paint"      -> COLOUR branch. Bloom, wet sheen, filmic
-                //                   shoulder, saturation lift, alpha to 0.88
-                //                   (it covers).
-                //
-                // The display constants below fork on the same switch because
-                // BarSeam forks its own on `occluder` — putting both surfaces
-                // on one branch with different calibration would look no more
-                // matched than before. Values are BarSeam's occluder column.
-                //
-                // ONE WORD TO REVERSE. This surface has been reversed three
-                // times; the fourth should cost `matchBar: false`, which
-                // restores exactly the colour treatment he praised.
-                //
-                // TRK-4177 · false now, owner request. The reference moved
-                // again: he wants every surface to wear the START MENU's
-                // swirls, and Start runs the colour branch. `matchBar: false`
-                // is that branch, and it is the very treatment this comment
-                // has been holding armed — "match the bar" and "match Start"
-                // now coincide, because the bar itself has left the occluder
-                // branch to follow the same ruling (see BarSeam TRK-4177).
-                property bool matchBar: false
-
-                // The off-branch mirrors Start's own paintMode expression so
-                // MAGMA forces the colour branch there too, rather than
-                // depending on `Prefs.swirlMode` staying "paint".
-                paintMode: matchBar ? "shadow-bar" : (Theme.lookMagma ? "paint" : Prefs.swirlMode)
-                contourColor: Theme.tokenAccentPrimary
-                contourTintAmount: 0.85
-                intensity: Prefs.swirlIntensity
-                cornerRadius: Theme.r0
-                interactive: false
-                playIntroOnLoad: true
-                introStrength: 0.75
-                // swirl-live.html's `pill` preset, same reasoning as Flyout.qml.
-                // The sweep stays full here — the power menu is centred, so
-                // there is no "this end of the screen" to slice it to.
-                curlAmp: 0.64
-                force: 4400
-                decayRate: 0.30
-                simShort: 80
-                // TRK-3669 · 1.75 -> 1.15. The owner's note on the first ice
-                // render was that it read NEON rather than matte, and the ramp
-                // was not the cause: swapping the bright stop for its
-                // half-saturation twin moved rendered saturation 0.62 -> 0.63,
-                // i.e. not at all. The DISPLAY stage was amplifying it. This
-                // surface sat at 1.75 while Launcher runs 0.92 with the note
-                // "headroom, so cores hold structure", Spill 1.06 and BarSeam
-                // 1.30 — the power menu was the loudest paint-mode surface in
-                // the build by a wide margin. 1.15 puts it between Spill and
-                // BarSeam and leaves the solver's structure intact.
-                exposure: matchBar ? 1.30 : 1.15
-                // TRK-3669 · 0.9 -> 0.62. Exposure fixed the STRUCTURE (the
-                // solver's turbulence is visible again instead of a blown white
-                // band) but the sweep's ends still read hot. Opacity is the
-                // right lever for that and exposure is not: dropping exposure
-                // again would flatten the detail that was just recovered,
-                // whereas opacity sits the whole sweep BACK behind the tiles
-                // without touching what it is made of.
-                opacity: 0.62
-                audioBass: Beat.bass
-                audioMid: Beat.mid
-                audioHigh: Beat.high
-                audioPulse: Beat.pulse
-                musicActive: Beat.hot
-            }
-        }
-
-        // The resting hairline, so the ceremony reads even with paint off.
-        Repeater {
-            model: [
-                { h: 2,  a: 0.80 },
-                { h: 7,  a: 0.14 }
-            ]
-            delegate: Rectangle {
-                id: hair
-                required property var modelData
-                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                height: hair.modelData.h
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.00; color: "transparent" }
-                    GradientStop { position: 0.18; color: Theme.soften(root.iceHairline, hair.modelData.a) }
-                    GradientStop { position: 0.50; color: Theme.soften(root.icePrimary, hair.modelData.a) }
-                    GradientStop { position: 0.82; color: Theme.soften(root.iceHairline, hair.modelData.a) }
-                    GradientStop { position: 1.00; color: "transparent" }
-                }
-            }
-        }
-    }
-
-    // ── the question, above the line ─────────────────────────────────
-    Column {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: deck.top
-        anchors.bottomMargin: Theme.s10
-        spacing: Theme.s5
-        opacity: Bus.powerOpen ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-
-        Text {
-            renderType: Theme.textCrisp
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: root.pending >= 0 ? root.actions[root.pending].label.toUpperCase() : qsTr("POWER")
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tMicro
-            font.weight: Font.Medium
-            font.letterSpacing: Theme.trackMicro * 2
-            color: root.pending >= 0 ? root.magmaInteractive : Theme.textDim
-        }
-        Text {
-            renderType: Theme.textCrisp
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: 520
-            text: root.pending >= 0
-                  ? "Unsaved work will be lost.\nChoose it again to confirm."
-                  : "What would you like to do?"
-            font.family: Theme.fUiTitle
-            font.pixelSize: Theme.tTitle
-            font.weight: Font.Light
-            font.letterSpacing: Theme.trackTitle
-            color: Theme.text
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-        }
-    }
-
-    // ── the actions, resting on the line ─────────────────────────────
-    Row {
-        id: deck
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: sea.y - height + Theme.s2
-        spacing: Theme.s6
-        opacity: Bus.powerOpen ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-
-        Repeater {
-            model: root.actions
-            delegate: Item {
-                id: act
-                required property var modelData
-                required property int index
-                width: 116
-                height: 116
-                clip: true
-                transformOrigin: Item.Center
-                scale: act.disabled ? 1.0
-                     : (tap.pressed ? 0.97
-                        : (act.armed ? 1.06
-                           : (hov.hovered ? 1.04 : 1.0)))
-                Behavior on scale {
-                    NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-                }
-
-                readonly property bool kbOn: root.kb === act.index && Bus.powerOpen
-                readonly property bool armed: root.pending === act.index
-                // TRK-1301: an unavailable hibernate is DISABLED, never hidden.
-                readonly property bool disabled:
-                    act.modelData.id === "hibernate" && !root.hibAvailable
-                readonly property bool dimmed:
-                    act.disabled || (root.pending >= 0 && !act.armed)
-                // confirm:true = loses work. Magma only once that confirm is armed.
-                readonly property bool hot: act.modelData.confirm === true
-                readonly property bool restIce:
-                    act.modelData.id === "lock" || act.modelData.id === "sleep"
-                readonly property color tone: (act.hot && act.armed) ? root.magmaPrimary
-                    : root.icePrimary
-                // Dim the glass, not the tooltip — a 0.34 Item would hide
-                // the reason the tile exists to show (TRK-2995).
-                readonly property real fade: act.disabled ? 0.55 : (act.dimmed ? 0.30 : 1.0)
-                readonly property string pipKind: act.disabled ? "off"
-                    : ((act.hot && act.armed) ? "magma"
-                       : (act.restIce && hov.hovered ? "ice" : "off"))
-
-                // The keyboard highlight: a ring round the tile.
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.bottomMargin: Theme.s5
-                    z: 40
-                    radius: Theme.r2
-                    color: "transparent"
-                    border.width: 2
-                    border.color: (act.hot && act.armed) ? root.magmaInteractive : root.iceInteractive
-                    visible: act.kbOn && !act.disabled
-                }
-
-                Pane {
-                    // Direction A floor mode "token" (owner-approved option a): every
-                    // FLOATING surface sits on the one floor token. This surface had none,
-                    // so app windows read straight through it.
-                    SurfaceFloor { cornerRadius: Theme.r3 }
-
-                    anchors.fill: parent
-                    anchors.bottomMargin: Theme.s5
-                    elevation: 3
-                    radius: Theme.r2
-                    opacity: act.fade
-                    Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-                    // TRK-3370 — the widgets' stack (opaque elevated floor as
-                    // the Pane fill, panelMid + swellGround below), replacing
-                    // the glassFill wash: the tiles now stand on the same
-                    // slab as every widget. Hover is a wash OVER the stack.
-                    fill: Theme.elevated
-                    focusLevel: tap.pressed ? 1.0 : (hov.hovered || act.armed ? 1.0 : 0.35)
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.r2
-                        color: Theme.panelMid
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.r2
-                        gradient: Gradient {
-                            GradientStop { position: 0.00; color: Theme.swellGroundTop }
-                            GradientStop { position: 0.50; color: Theme.swellGroundMid }
-                            GradientStop { position: 1.00; color: Theme.swellGroundFoot }
-                        }
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.r2
-                        color: Theme.soften(Theme.paintLayers.glacier[5], 0.10)
-                        visible: hov.hovered || tap.pressed
-                    }
-
-                    GlassEdge {
-                        anchors.fill: parent
-                        radiusTL: Theme.r2
-                        radiusTR: Theme.r2
-                        radiusBR: Theme.r2
-                        radiusBL: Theme.r2
-                        // TRK-3629 · quieted with the Start menu and the side panel.
-                        // `edging` scales the Lip and the Sheen — the layers the owner
-                        // saw stacked on the Start menu's edge on 2026-09-01. This
-                        // surface had never set it either, so it took the 1.0 default
-                        // while SidePanel ran 0.85, the widget chips 0.70/0.85, SetSlab
-                        // 0.46/0.66 and Toasts 0.35. 0.85 is SidePanel's value: the same
-                        // rung every other floating pane that was actually tuned uses.
-                        // Nothing else moves — body stays 0, the swell, ReactiveEdge and
-                        // the seam are untouched.
-                        edging: 0.85
-                        // Deliberately NO body (WIP-259). These five tiles are
-                        // the one floating surface whose backdrop this shell
-                        // controls: the power menu dims the entire screen
-                        // behind itself first, so there is no window left to
-                        // read through — the condition every other Swell has
-                        // to solve does not exist here. They already carry
-                        // glassFill / glassFillStrong, which on a 90%-dimmed
-                        // screen is a slab. Adding a body would make them the
-                        // black rectangles the comment above says they must
-                        // not be.
-                        body: 0
-                        wash: 0
-                    }
-                    // The mirror rim — Launcher.qml § the mirror rim carries
-                    // the ruling (2026-08-14, "complete … system wide").
-                    // Card weight, SetCard's own numbers.
-                    MirrorEdge {
-                        radiusTL: Theme.r2; radiusTR: Theme.r2
-                        radiusBR: Theme.r2; radiusBL: Theme.r2
-                        depth: 12
-                        strength: 0.62
-                    }
-                    // 1 px glacier[4] seam (widget chips). glacier[0] is the
-                    // hover rim, never a fill. Magma only while confirm-armed.
-                    CutRect {
-                        anchors.fill: parent
-                        radius: Theme.r2
-                        color: "transparent"
-                        borderWidth: 1
-                        borderColor: (act.hot && act.armed)
-                            ? Theme.soften(root.magmaPrimary, 0.95)
-                            : Theme.soften(hov.hovered || tap.pressed
-                                           ? root.iceInteractive
-                                           : root.iceHairline,
-                                           hov.hovered || tap.pressed ? 0.85 : 0.45)
-                        Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
-                    }
-
-                    StatusPip {
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.rightMargin: Theme.s3
-                        anchors.topMargin: Theme.s3
-                        kind: act.pipKind
-                        pulse: act.hot && act.armed
-                        z: 8
-                    }
-
-                    Column {
-                        anchors.centerIn: parent
-                        width: parent.width - Theme.s5 * 2
-                        spacing: act.disabled ? Theme.s2 : Theme.s4
-
-                        Text {
-                            renderType: Theme.textCrisp
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: act.modelData.glyph
-                            font.family: Theme.fIcon
-                            font.pixelSize: Theme.tTitle
-                            color: (act.hot && act.armed) ? root.magmaInteractive
-                                 : (hov.hovered || tap.pressed
-                                    ? root.icePrimary
-                                    : Theme.textMuted)
-                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: parent.width
-                            text: act.modelData.label
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tLabel
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            clip: true
-                            color: hov.hovered || tap.pressed || act.armed ? Theme.text : Theme.textMuted
-                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                        }
-                        // On the tile itself, not only under the deck. A grey
-                        // tile with no word on it is the same as a hidden one.
-                        Text {
-                            renderType: Theme.textCrisp
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: parent.width
-                            visible: act.disabled
-                            text: qsTr("Unavailable")
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
-                            font.letterSpacing: Theme.trackMicro
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            clip: true
-                            color: Theme.text
-                        }
-                    }
-                }
-
-                // Its root in the risen seam — the same language as an app's
-                // root in the Row. Gold when the action is armed.
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: act.height - 3
-                    height: 3
-                    radius: 1.5
-                    width: act.armed ? 74 : (hov.hovered || tap.pressed ? 46 : 0)
-                    color: act.tone
-                    opacity: act.fade
-                    Behavior on width {
-                        NumberAnimation {
-                            duration: Theme.durBase
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: Theme.curveMove
-                        }
-                    }
-                }
-
-                HoverHandler {
-                    id: hov
-                    // Hover stays on so the disabled tile can show its reason.
-                    // Tap stays inert — `enabled: !act.disabled` is what 13z10
-                    // asserts, and what keeps a grey click from firing `now`.
-                    cursorShape: act.disabled ? Qt.ArrowCursor : Qt.PointingHandCursor
-                    onHoveredChanged: if (hovered && !act.disabled) root.kb = act.index
-                }
-                TapHandler {
-                    id: tap
-                    enabled: !act.disabled
-                    onTapped: root.run(act.index)
-                }
-
-                // Tooltip: the full sentence, at full opacity, only while
-                // the pointer is on the grey tile. Not QtQuick.Controls —
-                // this shell does not import that module.
-                Rectangle {
-                    id: hibTip
-                    visible: act.disabled && hov.hovered
-                    parent: deck
-                    z: 40
-                    width: 320
-                    implicitHeight: tipCol.implicitHeight + Theme.s6
-                    x: act.x + Math.round((act.width - width) / 2)
-                    y: act.y - height - Theme.s3
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.92)
-                    border.color: root.iceHairline
-                    border.width: 1
-
-                    Column {
-                        id: tipCol
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            top: parent.top
-                            margins: Theme.s4
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            width: parent.width
-                            wrapMode: Text.WordWrap
-                            text: root.hibReason !== ""
-                                  ? qsTr("Hibernate is unavailable — %1").arg(root.hibReason)
-                                  : qsTr("Hibernate is unavailable on this machine.")
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            color: Theme.text
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // The sentence behind a disabled Hibernate (TRK-1301 / TRK-1308 / TRK-2995).
-    // Always on screen while the tile is disabled. The tile also carries
-    // "Unavailable" and a hover tooltip; a grey tile with no words is the
-    // same as a hidden one.
-    Text {
-        renderType: Theme.textCrisp
-        id: hibWhy
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: sea.bottom
-        anchors.topMargin: Theme.s8
-        width: 640
-        visible: Bus.powerOpen && root.hibProbed && !root.hibAvailable
-        text: root.hibReason !== ""
-              ? qsTr("Hibernate is unavailable — %1").arg(root.hibReason)
-              : qsTr("Hibernate is unavailable on this machine, and nothing recorded why.")
-        font.family: Theme.fUi
-        font.pixelSize: Theme.tLabel
-        color: Theme.text
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.WordWrap
-        opacity: Bus.powerOpen ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-    }
-
-    Text {
-        renderType: Theme.textCrisp
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: sea.bottom
-        anchors.topMargin: 118
-        text: root.pending >= 0 ? qsTr("ESC TO CANCEL") : qsTr("ESC OR CLICK ANYWHERE TO CLOSE")
-        font.family: Theme.fUi
-        font.pixelSize: Theme.tMicro
-        font.weight: Font.Medium
-        font.letterSpacing: Theme.trackMicro
-        color: Theme.textDim
-        opacity: Bus.powerOpen ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
+        onCloseRequested: Bus.powerOpen = false
     }
 }

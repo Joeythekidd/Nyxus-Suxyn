@@ -70,8 +70,7 @@ Item {
         floorOn: true
         seam: true
     }
-    // Direction A floor mode "token": the one shared floor at
-    GlassEdge {
+    GlassEdgeFine {
         anchors.fill: parent
         radiusTL: card.rad
         radiusTR: card.rad
