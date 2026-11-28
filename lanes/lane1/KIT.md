@@ -96,4 +96,52 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
   - a bare alpha number;
   - `Theme.paintLayers.magma[...]` outside the destructive family.
 
-(Sections 3 to 5, the controls, the glass and the layout check, follow in the end-of-run hand-back.)
+
+## 3. The controls (every one proven with pointer AND keyboard: `harness/KitTest.qml`, 56/56 both looks)
+| Component | Use it for | Properties / signals | Keyboard | Right button |
+|---|---|---|---|---|
+| `SetRow` | THE Settings row (its own card) | `title`, `sub` (one caption line), `icon` (house name) / `disc` (drawn name), `valueText`, `chip` + `chipTone` (ok/warn/hot/dim), `meter` 0..1, `navigates`, `chevron`, `lead` (custom leading item), `menuRows` (extra menu rows), `minH`, the default slot = its trailing control; `activated()` | Tab (when it navigates), Enter / Space open, Menu key = its menu | Open / your `menuRows` / Copy; on a trailing control without its own menu the ROW's menu |
+| `SetCard` | a SECTION: small-caps label, optional summary chip, its rows (no box) | `heading`, `summary` + `summaryTone`, `bare`, `note` (shown only with Prefs.settingsHelp); default slot = rows | n/a | n/a |
+| `SetChip` | a status pill | `text`, `tone` ok / warn / hot / dim | n/a | n/a |
+| `SetSwitch` | on / off | `checked` (or `key` for settings.json), `toggled(bool)`, `pending`, `failed` | Tab, Space / Enter / keypad Enter | the row's menu |
+| `SetChoice` | segmented pill (<= `segmentLimit` options, default 4) or value pill (a drop-down list) | `options` (strings or `{value,label,sub}`), `value` (or `key`), `chosen(value)`, `small` | segmented: Left / Right; value pill: Space / Enter open, Up / Down move, Enter pick, Esc close; closed: Up / Down step | the row's menu |
+| `SetSlider` | a value on a track | `from`, `to`, `snap`, `value` (or `key`), `suffix`, `format`, `moved(v)` (while dragging), `released(v)` | Tab, Left / Right step, Home / End | the row's menu |
+| `SetField` | a text field | `text`, `placeholder`, `invalid`, `numeric`, `maximumLength`, `edited(text)`, `accepted()`, `focusField()` | Tab reaches it; Enter = accepted | its own Cut / Copy / Paste / Select all |
+| `SetButton` | a command | `text`, `icon` (house name), `primary` (one per card), `ghost`, `small`, `danger` (arms on the first press, acts on the second within 4 s; `confirmText` says what will happen), `busy` (+`busyText`), `doneText`; `clicked()` | Tab, Space / Enter / keypad Enter (twice for danger) | the row's menu |
+| `SetIndexRow` | one entry of the Settings index | `disc`, `glyph`, `label`, `count`, `current`, `focusRing` (the index list drives it); `tapped()` | the index LIST owns the keys (arrows) and sets `focusRing` | n/a |
+| `SetBanner` / `SetEmpty` | a warning / error line; an empty state | `kind` warn / error, `icon`, `text`, default slot = its one action; `SetEmpty`: `title`, `text`, `error` | its action | n/a |
+| `SetAvatar` | the account picture or initials | `size`, `source`, `initials` | n/a | n/a |
+| `SetResetRow` | "reset this page" | `what`, `keys`, `cleared()` | as SetRow + SetButton | as SetRow |
+
+NO DISABLED ROWS (grammar 9c): a row that is not available is not shown (`available: false` hides it). A
+control that cannot act is not drawn greyed: leave it out. Every control above answers the keyboard.
+
+## 4. The glass: `StartSlab` (the five layers, the approved material)
+```qml
+StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 1; floorOn: true; ground: Theme.elevated }
+```
+- Floating surfaces (Start, flyout, Settings, menus, toasts, dialogs): `floorOn: true`. Desktop-level
+  (widgets): `floorOn: false`. The floor's alpha is `Theme.floorAlpha` (one value, one place).
+- `level` 1 (cards, rows) / 2 (a tip, a card on a card); `lifted: true` raises its light (hover);
+  `cornerRadius` r2 (rows, controls) / r3 (panels); put content IN it (default property).
+- It draws floor, paint (PaneFine), swell, edge + mirror (GlassEdgeFine, MirrorEdgeFine) and seam with
+  the approved renders' own shaders (`shaders/fine/`); every colour from Theme (pools: glassPoolA/B/C).
+- Shapes that are not glass: `SmoothRect` (one-device-pixel analytic edge), `CutRectFine` (anti-aliased
+  gradient / cut shape). Never `CutRect` (hard, stepped edge) or a hand-built stack of Pane + GlassEdge.
+
+## 5. The layout check: `SetRow.layoutFaults()` / `LayoutAudit.js`
+- Measures what is DRAWN: every visible leaf's painted box (text by its painted extent), owned by its row.
+- Faults: a part outside its own row's card; a part over another row's card (said by both rows); a
+  trailing item not centred on its own row; something no row owns (heading, chip, popup) over a row; a
+  row of 0 px (a height that did not resolve).
+- `SetRow.layoutPending()` / `LayoutAudit.pending(root)`: placeholder text ("Checking…", "Measuring…"),
+  pictures and loaders still loading. An audit taken while anything is pending has not seen the page.
+- `LayoutAudit.page(root)` checks a whole page (change request to Lane 2 for Settings' `audit()`).
+- A clean audit is NOT a pass on its own (owner, 2026-11-28): a pass is a picture a verifier judged.
+
+## 6. Forbidden shortcuts (all lanes)
+- Copying a kit file into your surface, or patching one in your worktree. Send a change request.
+- Drawing your own row, pill, switch, slider, field, button, chip or glass stack.
+- A disabled (greyed) row or control; a control that cannot be reached by Tab or answered by Enter.
+- Any colour that is not a Theme token (see §2); any icon not drawn by SetGlyph / SetAppIcon (see §1).
+- Timers or animations with their own durations: use `Theme.durQuick / durBase / durRise / durSink`.

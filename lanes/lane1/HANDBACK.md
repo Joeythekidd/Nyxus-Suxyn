@@ -142,5 +142,94 @@ Sources:
 1. Grammar 9b rule 3: the before/after sheet (`proof/IconGallery*.png`) needs his approval before Lanes 3 and 4 replace live icons.
 2. Weather 48 px icon: a disc (9d) or a bare outline glyph (an exception to 9d). SetGlyph has no bare-large mode, by the rule.
 3. Magma pane crown: the cool 2 px top light on every redesigned panel (above). Do we keep it, or make it warm on Magma?
-4. Destructive colour, two families in the kit. SetButton danger is ember `paintLayers.magma[5]` in both looks (owner ruling 2026-08-24, in the file). Menu danger rows are `Theme.danger` red (rollout §6 decision 7). One of them should change.
+4. (Withdrawn in part 2: I was wrong here.) There is ONE destructive family in the kit. SetButton's danger draws `Theme.danger` red, the same as the menus. Its `markDanger` / `markDangerCap` properties (`paintLayers.magma`) are leftovers that nothing reads.
 5. SetRow's hover tip NEVER shows. Its Timer sets `shown` in onTriggered, and onRunningChanged clears it at once. Lead: do not change yet.
+
+
+---
+
+# PART 2 (end of run): the layout check, the kit proven, OVERLAP, tokens
+
+## Commits after part 1 (branch `lane/1-foundation`)
+| sha | what |
+|---|---|
+| `9fb4404` | theme: 24 `inst*` tokens for Lane 5 (FaceKit's per-look literals). Values unchanged; TokenDump checks all 24 in both looks |
+| `5646aa1` | layout-audit: a row of 0 px is a fault; a row reports another row's parts over its card |
+| `d58723c` | OVERLAP.md: this kit vs the parallel pieces on redesign/rollout 4f0b95b, measured |
+| `52b399f` | kit: StartSlab's floor alpha reads `Theme.floorAlpha` (it was a literal 0.90; 0 px change) |
+| `f125a11` | kit: every control works from the keyboard and the pointer (KitTest 56/56, both looks); 4 dead ends fixed |
+| `b4f8c03` | glass: GlassEdgeFine's three colour pools are tokens (`glassPoolA/B/C`); at most 1 count in a few hundred pixels |
+| `8ec1f26` | harness: KitGallery |
+| (this) | KIT.md sections 3-6, this hand-back |
+
+## Job 3: the shared components, proven
+- **KitTest** (`harness/KitTest.qml`): 56 checks, PASS in Magma and Glacier.
+  - Logs: `pv-lane1/proof/KitTest*.qs.log`.
+  - It drives every control with the pointer and the keyboard: toggle, choose, drag, track click, wheel, type, Enter, right-click menu, Tab reachability, focus ring and hover.
+  - Focus ring and hover are proven by PIXELS: the control's box plus 8 px, grabbed before and after, must differ.
+- First run: 53/56, and three test flaws hid more. **Real dead ends found and fixed (all in my files):**
+  1. **Value pill list**: Space opened the list, and then no key could move in it, pick from it or close it. Now Up / Down / Enter / Esc work; closed, Up / Down step the value.
+  2. **No Settings text field was reachable by Tab** (a TextInput is outside the Tab chain by default).
+  3. **Right-click on a switch / button / slider / choice in a row did nothing.** The row now opens its menu; a text field keeps its own menu.
+  4. **An ON switch had no hover feedback.** Now one rung up under the pointer in both states. Rest values unchanged.
+  5. Keypad Enter did not activate a button.
+- **KitGallery** (`proof/KitGallery*.png`): every control in every state a property can set, both looks.
+  - States shown: the glass levels, rows, chips, banners, segmented and value pills (one open), switches, sliders, fields (placeholder, numeric, invalid), buttons (plain, main, ghost, small, glyph, busy, done), destructive at rest and ARMED, index rows.
+- Regression after every kit change: SetKitTest 18/18 both looks; LayoutAuditTest 10/10; SetHomeLive ×3, FlyLive, MenuLive, ToastLive, WidgetLive both looks 0 px different. The exceptions:
+  - the glass-pool binding (≤1 count, QColor's 16-bit channels feeding the dither);
+  - a caret blink in SheetLive.
+- NOT measured against StSettingsHome / StartCanon (the lead: those frames are being replaced).
+
+## The three known open points
+1. **Three-button dialog buttons smaller:** not SetButton.
+   - Lane 4 found the cause: AskSheet set `small: true`.
+   - SetButton's sizes are `Theme.instBtnH` 32 and `instBtnHSm` 24, so small IS shorter, as designed.
+2. **The Settings window's cool inner edge.** Facts I could check without touching the live session:
+   - Everything the Settings window draws itself (StartSlab: PaneFine, GlassEdgeFine, MirrorEdgeFine) takes its colours from look-bound tokens, with ONE exception: the PaneFine crown, a literal cool white (0.82, 0.88, 1.0) × 0.42 on the top 2 px. That is the top edge only.
+   - The Files window (AppWindow: the bar's GlassEdge + a `lookSeam` hairline) has no cool literal.
+   - The compositor (MSI live config: `~/.config/hypr/lua/init.lua` → nyxus-cometfire), read-only:
+     - `col.active_border` is ice cyan / pale glacier `rgba(7fe8ff)` / `rgba(b7e6f2)` at 45° in BOTH looks;
+     - the focused window's shadow is ice cyan `rgba(7fe8ff3d)`, range 18, offset 0 6;
+     - `rounding 18` (power 2.0), while the shell windows' own corner is r3 = 22.
+     - Every window gets these, which matches "Files measures the same".
+   - The approved renders had no compositor. So the cool edge is most likely the compositor's glacier border and bloom, plus the 4 px corner mismatch, plus (top only) the crown.
+   - NOT proven: proving it needs a live capture with those options read (`hyprctl getoption decoration:shadow:color`, `general:col.active_border`), which is the lead's to do. Nothing changed.
+3. **Plate ground lightness on Magma against the approved plate:** not measured, because StartCanon is being replaced.
+   - Measured instead: SetAppIcon's plate tokens on Magma are `plateTop #563b16`, `plateMid #2b1f13`, `plateFoot #0d0b0a`, `plateEdge` tealGlow @ 0.10 (`proof/IconTiers-magma.png`).
+
+## Found on the way (for the lead)
+- **redesign/rollout 4f0b95b's Theme.qml breaks Settings Home** (`proof/SetHomeLive-theme4f0b95b-magma.png`).
+  - 15 dropped tokens are still read 63 times.
+  - The Account and Protection rows resolve to 0 px and draw over the next card; 34 × "Unable to assign [undefined] to int" in SetRow.
+  - The new check reports it: `proof/AuditPage-home-theme4f0b95b-magma.qs.log`.
+- **LookIcons.path()** returned `image://icon/<name>` for an unknown app (qs 0.3.2 ignores `check`). Fixed in bec1628. Their AppPlate has the same bug.
+- **SetRow's hover tip never shows** (Timer onRunningChanged clears what onTriggered set). Not changed, by order.
+
+## CHANGE REQUESTS (in addition to part 1)
+- **Lane 2:** `Settings.qml` audit() → `LayoutAudit.page()` (part 1, item 8). Lane 2 should re-run its 54 pages with the new check after the data lands (`pending` empty).
+- **Lane 4:**
+  - nothing new;
+  - their DlgTest stand-in DiagnosticBus needs `logButton`, as mine now has (harness only).
+
+## DECIDED FOR YOU (part 2)
+1. The value pill's list takes the keyboard (Up / Down / Enter / Esc), and Up / Down step the value when the list is closed, as a native drop-down does.
+2. A right-click on a row's switch / button / slider / choice opens the row's menu (it did nothing). A text field keeps its own menu.
+3. An on switch brightens under the pointer (fill 0.85 → 1.0); an off switch's ground goes aRim → aHover.
+4. The glass pool colours and StartSlab's floor alpha are Theme tokens with unchanged values.
+
+## NOT TESTED (said plainly)
+- Anything on the live MSI or the Alienware (never touched).
+- A real pointer or keyboard: QtTest events in the fenced harness only.
+- Screen readers and touch.
+- The value pill's list near the bottom of a window (the flip-up path).
+- Danger disarm after 4 s.
+- The new SetGlyph in any surface (no surface uses it yet).
+- Settings pages other than Home / Display / Network under the new layout check.
+
+## OWNER / BLOCKED (part 2)
+1. Approve the icon before/after sheet (part 1).
+2. The weather card's 48 px icon: a disc or an exception to 9d.
+3. The pane crown on Magma (cool white).
+4. Who owns the live tree (OVERLAP.md): one kit, with HoverWash / FocusRing / Presence taken in (their colour: plumGlow or the accent?).
+5. The floor value: 0.90 (grammar 1c, measured) or 0.95 (their commit says "owner"). It is now one token.
+6. BorderPulse rim tokens: not added (lead, by the owner's word).
