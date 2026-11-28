@@ -363,7 +363,7 @@ Item {
             x: Theme.s6
             y: Math.round((head.height - card.headIconPx) / 2)
             width: card.headIconPx; height: card.headIconPx
-            source: card.titleIcon.length > 0 ? Quickshell.iconPath(card.titleIcon, true) : ""
+            source: card.titleIcon.length > 0 ? LookIcons.path(card.titleIcon) : ""
             sourceSize: Qt.size(Math.round(card.headIconPx * Theme.dpr), Math.round(card.headIconPx * Theme.dpr))
             fillMode: Image.PreserveAspectFit
             smooth: true
@@ -467,13 +467,14 @@ Item {
                         Image {
                             visible: lead.drawn
                             anchors.fill: parent
-                            source: lead.drawn ? Qt.resolvedUrl("st-icons/" + lead.name + "-sm.svg") : ""
+                            // the hand-drawn small glyph, its ink and accents taken from Theme (owner
+                            // 2026-11-28: no literal icon colour); a danger row draws it all in its ink
+                            source: !lead.drawn ? ""
+                                  : row.danger ? SetIcons.smArtUrl(lead.name, row.ink, row.ink, row.ink, row.ink, row.ink)
+                                  : SetIcons.smArtUrl(lead.name, Theme.textBase, Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn)
                             sourceSize: Qt.size(card.glyphPx, card.glyphPx)
                             fillMode: Image.PreserveAspectFit
                             smooth: true; mipmap: true
-                            // the drawings are in text ink; a danger row recolours its glyph
-                            layer.enabled: row.danger
-                            layer.effect: MultiEffect { brightness: 1.0; colorization: 1.0; colorizationColor: row.ink }
                         }
                         // A glyph the drawn set does not have comes from the 88-glyph set, as an SVG at
                         // the drawn set's stroke weight (SetIcons.glyphSmUrl), so every row of a menu is
@@ -482,7 +483,7 @@ Item {
                         Image {
                             visible: !lead.drawn && lead.name.length > 0
                             anchors.fill: parent
-                            source: (!lead.drawn && lead.name.length > 0) ? SetIcons.glyphSmUrl(lead.name, row.danger ? String(row.ink) : "#edf1ff") : ""
+                            source: (!lead.drawn && lead.name.length > 0) ? SetIcons.glyphSmUrl(lead.name, row.danger ? String(row.ink) : String(Theme.textBase)) : ""
                             sourceSize: Qt.size(card.glyphPx, card.glyphPx)
                             fillMode: Image.PreserveAspectFit
                             smooth: true; mipmap: true

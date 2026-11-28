@@ -279,7 +279,7 @@ Item {
                 gradMid: Theme.plateMid
                 gradFoot: Theme.plateFoot
                 borderWidth: 1
-                borderColor: Theme.soften(Qt.color(Theme.iceLayer[4]), Theme.aWash)
+                borderColor: Theme.soften(Qt.color(Theme.lookLayer[4]), Theme.aWash)
             }
             Image {
                 id: plateImg

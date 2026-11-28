@@ -2839,12 +2839,16 @@ Singleton {
     readonly property int  lhHead:    24
     readonly property int  lhLabel:   16
 
-    // The app plate (grammar s6c / 9c2). Derived from the ICE ramp in BOTH
-    // looks: the NYXUS-Dark app icons are fixed teal, and a plate derived
-    // per-look turned brown beside them in magma.
-    readonly property color plateTop:  Qt.darker(Qt.color(iceLayer[4]), 2.2)
-    readonly property color plateMid:  Qt.darker(Qt.color(iceLayer[1]), 3.4)
-    readonly property color plateFoot: Qt.darker(Qt.color(iceLayer[1]), 14)
+    // The app plate (grammar s6c / 9c2). FOLLOWS THE LOOK (owner 2026-11-28: "Icons must follow
+    // the active theme... On Magma they must use the Magma accent tokens; on Glacier, glacier").
+    // It was derived from the ICE ramp in both looks, on the belief that the house app icons were
+    // fixed teal; they are not: Magma has its own app icons (the NYXUS-Magma overlay, ground
+    // #261c1a -> #0d0b0a), which the Start menu now shows on Magma (LookIcons.qml). A plate drawn
+    // here for a bare logo sits beside those, so on Magma it is their ground, from the Magma
+    // surface tokens; on Glacier it is unchanged.
+    readonly property color plateTop:  lookMagma ? Qt.lighter(surfaceBase, 1.4) : Qt.darker(Qt.color(iceLayer[4]), 2.2)
+    readonly property color plateMid:  lookMagma ? surfaceBase                  : Qt.darker(Qt.color(iceLayer[1]), 3.4)
+    readonly property color plateFoot: lookMagma ? voidBase                     : Qt.darker(Qt.color(iceLayer[1]), 14)
 
     // The floor (grammar s1c). ONE rule, two cases - not two materials.
     // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating

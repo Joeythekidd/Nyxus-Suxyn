@@ -90,9 +90,8 @@ Item {
     function iconSrc(icon) {
         var s = String(icon || "");
         if (s === "") return "";
-        if (s.charAt(0) === "/") return "file://" + s;
-        if (s.indexOf("file://") === 0) return s;
-        return Quickshell.iconPath(s, true);
+        // by look: on Magma the house app icons come from the Magma overlay theme (LookIcons.qml)
+        return LookIcons.path(s);
     }
     // App tier: every app renders on a squircle plate. The NYXUS app icons carry their own plate;
     // a logo that arrives as bare artwork (a disc, a bird, a game mark, anything from outside the
@@ -323,12 +322,12 @@ Item {
                     CutRect {
                         anchors.fill: parent; radius: Theme.rPlate
                         gradTop: Theme.plateTop; gradMid: Theme.plateMid; gradFoot: Theme.plateFoot
-                        borderWidth: 1; borderColor: Theme.soften(Qt.color(Theme.iceLayer[4]), Theme.aWash)
+                        borderWidth: 1; borderColor: Theme.soften(Qt.color(Theme.lookLayer[4]), Theme.aWash)
                     }
                     Rectangle {   // the top rule: a horizontal fade, as on the NYXUS plates
                         id: rule
                         readonly property color acc: ai.icon === "chromium" ? Qt.color(Theme.plumGlow)
-                                                   : ai.icon === "steam" ? Qt.color(Theme.iceLayer[4]) : Qt.color(Theme.iceLayer[0])
+                                                   : ai.icon === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0])
                         x: Theme.s4; y: 0; width: parent.width - 2 * Theme.s4; height: Theme.lookOutlineW
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
@@ -357,7 +356,7 @@ Item {
                 Text {
                     visible: ai.src === ""; anchors.centerIn: parent
                     text: ai.mono !== "" ? ai.mono : ai.name.charAt(0).toUpperCase()
-                    color: ai.letterPlate ? Qt.color(Theme.iceLayer[5]) : start.ink5
+                    color: ai.letterPlate ? Qt.color(Theme.lookLayer[5]) : start.ink5
                     opacity: ai.letterPlate ? Theme.aLogo : 1
                     font.family: Theme.fUi; font.weight: Font.DemiBold
                     font.pixelSize: ai.letterPlate ? (ai.size >= Theme.s10 ? Theme.tHead : Theme.tBody)

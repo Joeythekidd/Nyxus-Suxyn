@@ -16,6 +16,7 @@
 // left as a bare letter, and nothing comes from a second icon family.
 .pragma library
 .import "NyxIcons.js" as Icons
+.import "SetDiscArt.js" as Art
 
 // the redrawn discs that exist as files in st-icons/
 var DRAWN = ["accessibility", "airplane-mode", "applications-all", "computer-laptop", "go-home",
@@ -185,10 +186,11 @@ function houseFile(name) {
 }
 
 // ---- the generated disc --------------------------------------------------------------------------
-// The circle, the ring and the ink are the redrawn set's own numbers (st-icons/go-home.svg): r 29 on
-// a 64 box, a 2.2 ring on the 5-stop rose-to-cyan gradient, #edf1ff strokes at 4.2 with round ends.
+// The circle, the ring and the stroke are the redrawn set's own numbers (st-icons/go-home.svg): r 29
+// on a 64 box, a 2.2 ring on a 5-stop gradient, strokes at 4.2 with round ends. The COLOURS are not
+// numbers of this file: see THE PALETTE below.
 function n(v) { return Math.round(v * 100) / 100; }
-function glyphSvg(name) {
+function glyphSvg(name, ink) {
     var cmds = Icons.ICONS[name] || Icons.ICONS["gear"], out = "";
     for (var i = 0; i < cmds.length; i++) {
         var t = cmds[i].split(" "), op = t[0], a = t.slice(1), j, d;
@@ -216,7 +218,7 @@ function glyphSvg(name) {
             out += '<path d="M' + n(cx + r * Math.cos(a0)) + " " + n(cy + r * Math.sin(a0)) + "A" + n(r) + " " + n(r) + " 0 " + large
                  + " 1 " + n(cx + r * Math.cos(a1)) + " " + n(cy + r * Math.sin(a1)) + '"/>';
         } else if (op === "D") {
-            out += '<circle cx="' + n(+a[0]) + '" cy="' + n(+a[1]) + '" r="1.1" fill="#edf1ff" stroke="none"/>';
+            out += '<circle cx="' + n(+a[0]) + '" cy="' + n(+a[1]) + '" r="1.1" fill="' + (ink || "currentColor") + '" stroke="none"/>';
         }
     }
     return out;
@@ -234,19 +236,71 @@ var SM_DENSE = ["chip", "card", "layers", "grid", "apps", "widget", "cal", "list
 // are) do not change with it: glyphs with a small closed shape, drawn finer so it stays open.
 var DISC_FINE = SM_DENSE.concat(["disk", "eye", "cam", "img", "book", "note", "music", "pen", "globe", "gear", "clip", "box", "bag", "brain", "phone", "key"]);
 function glyphSmUrl(name, color) {
-    // the ink of the hand-drawn small glyphs is #edf1ff in both looks (grammar 9b); only a danger
-    // row passes its own colour
-    var k = String(name || "gear"), c = String(color || "#edf1ff"), key = k + "|" + c;
+    // `color` is REQUIRED and comes from Theme on the QML side (owner 2026-11-28: every icon colour
+    // is bound to Theme, none is a literal here). A caller that forgets it gets the SVG default
+    // (black), which shows at once instead of quietly looking right in one look.
+    var k = String(name || "gear"), c = String(color || "#000000"), key = k + "|" + c;
     if (_smCache[key]) return _smCache[key];
     var w = SM_DENSE.indexOf(k) >= 0 ? 1.82 : 2.19;
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">'
         + '<g transform="translate(32 32) scale(2.56) translate(-12 -12)" fill="none" stroke="' + c
-        + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round">' + glyphSvg(k) + '</g></svg>';
+        + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round">' + glyphSvg(k, c) + '</g></svg>';
     _smCache[key] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
     return _smCache[key];
 }
+// ---- THE PALETTE: every colour of a disc comes from Theme -----------------------------------------
+// Owner, 2026-11-28: "Icons must follow the active theme... On Magma they must use the Magma accent
+// tokens; on Glacier, glacier. Bind every icon color to Theme, not a literal value." So nothing in
+// this file names a colour. SetDisc.qml builds ONE palette from Theme tokens and hands it in:
+//   g0, g1   the disc's dark ground      Theme.surfaceBase, Theme.voidBase
+//   r[0..4]  the ring, five stops        Theme.tealGlow, indigoGlow, violetGlow, plumGlow, plum
+//   ink      the glyph                   Theme.textBase
+//   ok, bad, warn  the status accents    Theme.ok, Theme.danger, Theme.warn
+// (On Glacier those tokens are the rose-to-cyan ring and the pale ink the discs always had; on
+// Magma they are the ember ring and the warm ink.) `key` makes the cache per palette, so a look
+// change redraws every disc.
+function pal(g0, g1, r0, r1, r2, r3, r4, ink, ok, bad, warn) {
+    return { g0: String(g0), g1: String(g1), r: [String(r0), String(r1), String(r2), String(r3), String(r4)],
+             ink: String(ink), ok: String(ok), bad: String(bad), warn: String(warn),
+             key: [g0, g1, r0, r1, r2, r3, r4, ink, ok, bad, warn].join("|") };
+}
+function _shell(p) {
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs>'
+        + '<radialGradient id="bg" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="' + p.g0 + '"/><stop offset="100%" stop-color="' + p.g1 + '"/></radialGradient>'
+        + '<linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="' + p.r[0] + '"/><stop offset="28%" stop-color="' + p.r[1] + '"/>'
+        + '<stop offset="58%" stop-color="' + p.r[2] + '"/><stop offset="85%" stop-color="' + p.r[3] + '"/><stop offset="100%" stop-color="' + p.r[4] + '"/></linearGradient></defs>'
+        + '<circle cx="32" cy="32" r="29" fill="url(#bg)" stroke="url(#ring)" stroke-width="2.2"/>';
+}
+// a hand-drawn SMALL glyph (SetDiscArt.SM), its colours filled from the caller's Theme colours:
+// ink, the accent stroke, and the three status colours
+function hasSm(name) { return Art.SM[String(name)] !== undefined; }
+function smArtUrl(name, ink, acc, ok, bad, warn) {
+    var k = "sm|" + name + "|" + [ink, acc, ok, bad, warn].join("|");
+    if (_smCache[k]) return _smCache[k];
+    var g = String(Art.SM[String(name)]).replace(/@INK@/g, String(ink)).replace(/@ACC@/g, String(acc))
+        .replace(/@R[1-4]@/g, String(acc)).replace(/@G[01]@/g, "none")
+        .replace(/@OK@/g, String(ok)).replace(/@BAD@/g, String(bad)).replace(/@WARN@/g, String(warn));
+    _smCache[k] = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">' + g + '</svg>');
+    return _smCache[k];
+}
 var _cache = {};
-function discUrl(name) {
+// a DRAWN disc (the redrawn st-icons and the NYXUS-Dark house discs): its glyph markup is in
+// SetDiscArt.js with every colour a slot; the ground and ring are drawn here like every other disc
+function hasArt(name) { return Art.ART[String(name)] !== undefined; }
+function artUrl(name, p) {
+    var k = "art|" + name + "|" + p.key;
+    if (_cache[k]) return _cache[k];
+    var g = String(Art.ART[String(name)])
+        .replace(/@INK@/g, p.ink).replace(/@ACC@/g, p.r[0]).replace(/@R1@/g, p.r[1]).replace(/@R2@/g, p.r[2])
+        .replace(/@R3@/g, p.r[3]).replace(/@R4@/g, p.r[4]).replace(/@G0@/g, p.g0).replace(/@G1@/g, p.g1)
+        .replace(/@OK@/g, p.ok).replace(/@BAD@/g, p.bad).replace(/@WARN@/g, p.warn);
+    _cache[k] = "data:image/svg+xml;utf8," + encodeURIComponent(_shell(p) + g + '</svg>');
+    return _cache[k];
+}
+// drawn discs that are NOT standard discs in the icon theme (a different, glazed drawing): the
+// house glyph for the same subject stands in, so they are the same family and follow the look
+var ART_FALLBACK = { "computer": "display", "dialog-question": "help", "dialog-warning": "warn", "edit-find": "search" };
+function discUrl(name, p) {
     // WEIGHT. The hand-drawn discs carry a 2.1 px line on a 32 px disc (3.68 units x 1.14 on the 64
     // box). The house glyphs are generated at that same weight (2.96 units x 1.42), so a page that
     // mixes drawn and generated discs is one weight. At that weight a glyph with a SMALL CLOSED
@@ -254,15 +308,11 @@ function discUrl(name) {
     // as a filled glyph (the page verifier's FAIL on four pages), so those, the DISC_FINE list,
     // are drawn at 2.3. Checked side by side at 3x (scratch view/discs-weights.png): 2.1 / 1.75
     // for everything kept the shapes open but was visibly thinner than the drawn discs.
-    var k = String(name || "gear");
-    if (_cache[k]) return _cache[k];
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs>'
-        + '<radialGradient id="bg" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="#040b0e"/><stop offset="100%" stop-color="#020506"/></radialGradient>'
-        + '<linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5cc6ea"/><stop offset="28%" stop-color="#7a63f0"/>'
-        + '<stop offset="58%" stop-color="#aa6ece"/><stop offset="85%" stop-color="#d765a2"/><stop offset="100%" stop-color="#ae206c"/></linearGradient></defs>'
-        + '<circle cx="32" cy="32" r="29" fill="url(#bg)" stroke="url(#ring)" stroke-width="2.2"/>'
-        + '<g transform="translate(32 32) scale(1.42) translate(-12 -12)" fill="none" stroke="#edf1ff" stroke-width="' + (DISC_FINE.indexOf(k) >= 0 ? 2.3 : 2.96) + '" stroke-linecap="round" stroke-linejoin="round">'
-        + glyphSvg(k) + '</g></svg>';
-    _cache[k] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
-    return _cache[k];
+    var k = String(name || "gear"), ck = "gen|" + k + "|" + p.key;
+    if (_cache[ck]) return _cache[ck];
+    var svg = _shell(p)
+        + '<g transform="translate(32 32) scale(1.42) translate(-12 -12)" fill="none" stroke="' + p.ink + '" stroke-width="' + (DISC_FINE.indexOf(k) >= 0 ? 2.3 : 2.96) + '" stroke-linecap="round" stroke-linejoin="round">'
+        + glyphSvg(k, p.ink) + '</g></svg>';
+    _cache[ck] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    return _cache[ck];
 }

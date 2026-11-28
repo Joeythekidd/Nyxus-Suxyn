@@ -248,7 +248,7 @@ PanelWindow {
         if (name.charAt(0) === "/" || name.indexOf("file:") === 0)
             return name;
         try {
-            return Quickshell.iconPath(name, true);
+            return LookIcons.path(name);
         } catch (e3) {
             return "";
         }
