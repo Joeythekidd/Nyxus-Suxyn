@@ -134,7 +134,10 @@ Item {
             ColumnLayout {
                 id: column
                 Layout.fillWidth: true
-                spacing: Theme.s7
+                // GRAMMAR s2: s9 between major sections of a column. s7 (20) is
+                // allowed INSIDE a control, never as section rhythm - and this
+                // is the section rhythm for every Settings page.
+                spacing: Theme.s9
             }
         }
     }
