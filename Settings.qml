@@ -601,9 +601,11 @@ FloatingWindow {
         if (!win.visible && Bus.settingsOpen)
             Bus.settingsOpen = false;
         if (win.visible) {
+            surface.openBegin();
             surface.forceActiveFocus();
             DiagnosticBus.append("rack: window mapped");
         } else {
+            surface.openEnd();
             // A drawer is transient. Leaving one out across an unmap means
             // the next "open Settings" comes up showing a drawer nobody
             // asked for, over the page they deep-linked to.
@@ -616,6 +618,66 @@ FloatingWindow {
     Item {
         id: surface
         anchors.fill: parent
+
+        // ── OPEN (polish 2026-11-28) ── each time the window goes from hidden to shown, its content
+        // fades in and rises Theme.openRisePx over Theme.durOpen (160 ms) on Theme.curveRise: the
+        // Presence primitive's tokens and curve, no bounce. Reduced motion (durOpen is motionMs, so 0)
+        // skips it: the content is simply there. The rise is a Translate, so layout never moves.
+        //   - Driven here, not by wrapping the surface in Presence: Presence keeps its content
+        //     invisible until the fade starts, and an invisible surface cannot take the keyboard
+        //     focus onVisibleChanged gives it on the same frame. Opacity 0 keeps focus working.
+        //   - It STARTS ON THE FIRST FRAME THE WINDOW ACTUALLY PRESENTS, not when `visible` flips.
+        //     Measured in the fenced harness on the real window (4 runs): the first frame lands
+        //     54-198 ms after visible turns true, and visibleChanged(true) arrives a SECOND time
+        //     199-384 ms in with no false between. Started from onVisibleChanged, the fade was mostly spent before it was
+        //     seen, then restarted: the content showed at 0.88 and jumped back to 0. So only a real
+        //     hidden -> shown edge arms it, and the first frameSwapped after that runs it. If no frame
+        //     is presented within Theme.durSettle the fade runs anyway, so the content can never be
+        //     left at 0.
+        //   - CLOSE IS INSTANT. `visible` follows Bus.settingsOpen through a Binding, and the WM's
+        //     close (Super+Q) reaches Qt as a close request that hides the window at once, under the
+        //     compositor's own close animation; a sink would have to keep the window mapped after
+        //     `visible` went false, fighting both.
+        property real openP: 1
+        property bool openShown: false     // the last edge acted on: true between a show and a hide
+        property bool openArmed: false     // shown, at 0, waiting for its first presented frame
+        opacity: surface.openP
+        transform: Translate { y: (1 - surface.openP) * Theme.openRisePx }
+        function openBegin() {
+            if (surface.openShown) return;          // the repeated visibleChanged(true): already handled
+            surface.openShown = true;
+            openRise.stop();
+            if (Theme.durOpen <= 0) { surface.openP = 1; return; }
+            surface.openP = 0;
+            surface.openArmed = true;
+            openFallback.restart();
+        }
+        function openGo() {
+            if (!surface.openArmed) return;
+            surface.openArmed = false;
+            openFallback.stop();
+            openRise.restart();
+        }
+        function openEnd() {
+            surface.openShown = false;
+            surface.openArmed = false;
+            openFallback.stop();
+            openRise.stop();
+            surface.openP = 1;
+        }
+        NumberAnimation {
+            id: openRise
+            target: surface; property: "openP"
+            from: 0; to: 1
+            duration: Theme.durOpen
+            easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveRise
+        }
+        Connections {
+            target: surface.Window.window
+            enabled: surface.openArmed
+            function onFrameSwapped() { surface.openGo(); }
+        }
+        Timer { id: openFallback; interval: Theme.durSettle; onTriggered: surface.openGo() }
 
         // ── the window ground — unchanged recipe (TRK-3050 / 3310 / 3745) ──
         // CutRect floor under the Pane so a terminal never shows through
