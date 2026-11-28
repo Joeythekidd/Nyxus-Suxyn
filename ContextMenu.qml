@@ -229,7 +229,8 @@ PanelWindow {
         anchors.fill: parent
         focus: Menu.open
         Keys.onPressed: function (event) {
-            event.accepted = card.handleKey(event.key, event.text, event.modifiers);
+            // isAutoRepeat: a held Enter / Space / Delete must not confirm what its first press armed
+            event.accepted = card.handleKey(event.key, event.text, event.modifiers, event.isAutoRepeat);
         }
     }
 
@@ -523,6 +524,8 @@ PanelWindow {
             var map = { "Down": Qt.Key_Down, "Up": Qt.Key_Up, "Left": Qt.Key_Left, "Right": Qt.Key_Right, "Home": Qt.Key_Home,
                         "End": Qt.Key_End, "Escape": Qt.Key_Escape, "Enter": Qt.Key_Return, "Space": Qt.Key_Space };
             if (!Menu.open) return "no menu";
+            // this door goes through the same confirm as a key press: two calls in a row inside the
+            // double-click interval do not confirm a danger row (MenuModel.confirmStep)
             if (map[name] !== undefined) return card.handleKey(map[name], "", 0) ? "handled" : "ignored";
             if (name.length === 1) return card.handleKey(0, name, 0) ? "handled" : "ignored";
             return "unknown key";

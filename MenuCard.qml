@@ -172,17 +172,42 @@ Item {
             card.openSubmenu(i, byKey);
             return;
         }
-        if (M.needsConfirm(e) && card.armedIndex !== i) {   // first press arms, second acts
-            card.armedIndex = i;
-            armT.restart();
+        // a row that destroys asks first: the first press arms it, a second, SEPARATE press acts
+        // (MenuModel.confirmStep: one double-click or a burst never acts)
+        if (M.needsConfirm(e) && !card.confirmPress(i, false))
             return;
-        }
-        card.armedIndex = -1;
+        card.disarm();
         card.picked(e);
     }
+    // ── the armed row (popups-safety): which row waits for its second press, and since when ──
     property int armedIndex: -1
-    onCurrentIndexChanged: if (card.armedIndex !== card.currentIndex) card.armedIndex = -1
-    Timer { id: armT; interval: 4000; onTriggered: card.armedIndex = -1 }
+    property bool armedTrail: false          // the row's second action (the x) is what is armed
+    property real armedAt: 0                 // time of the last press on the armed row (ms)
+    onCurrentIndexChanged: if (card.armedIndex !== card.currentIndex) card.disarm()
+    Timer { id: armT; interval: M.confirmMs(); onTriggered: card.disarm() }
+    function disarm() {
+        armT.stop();
+        card.armedIndex = -1;
+        card.armedTrail = false;
+        card.armedAt = 0;
+    }
+    function armedKey() {
+        return card.armedIndex < 0 ? "" : (card.armedTrail ? "t" : "r") + card.armedIndex;
+    }
+    // One press on row i (or its trail) that needs confirming. True = act now; false = it is armed
+    // (first press) or the press came too soon after the previous one (refused, still armed).
+    function confirmPress(i, trail) {
+        const r = M.confirmStep(card.armedKey(), card.armedAt, (trail ? "t" : "r") + i, Date.now(), M.dblMs(Qt.styleHints));
+        if (r.verdict === "act") {
+            card.disarm();
+            return true;
+        }
+        card.armedIndex = i;
+        card.armedTrail = !!trail;
+        card.armedAt = r.at;
+        armT.restart();
+        return false;
+    }
     function activateCurrent() { card.activateRow(card.currentIndex, true); }
     function openSubmenu(i, focusFirst) {
         hoverT.stop();
@@ -229,9 +254,11 @@ Item {
     }
     // Returns true when the key was used. A submenu returns false for Left / Esc so its parent
     // closes it.
-    function handleKey(key, text, modifiers) {
+    // `autoRepeat`: the host passes event.isAutoRepeat. A held key's repeats never activate, arm,
+    // confirm or run a trail (a held Enter must not answer its own question); they are swallowed.
+    function handleKey(key, text, modifiers, autoRepeat) {
         if (card.sub && card.subFocus) {
-            if (card.sub.handleKey(key, text, modifiers))
+            if (card.sub.handleKey(key, text, modifiers, autoRepeat))
                 return true;
             if (key === Qt.Key_Left || key === Qt.Key_Escape) {
                 card.closeSubmenu();
@@ -239,6 +266,9 @@ Item {
             }
             return true;
         }
+        if (autoRepeat === true && (key === Qt.Key_Return || key === Qt.Key_Enter
+                                    || key === Qt.Key_Space || key === Qt.Key_Delete))
+            return true;
         switch (key) {
         case Qt.Key_Down: card.move(1); return true;
         case Qt.Key_Up: card.move(-1); return true;

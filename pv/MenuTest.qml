@@ -1,4 +1,6 @@
 // MenuTest - HARNESS ONLY. Lane 4: every row acts, submenu by pointer and keyboard, danger arms.
+// popups-safety: a confirming press must come after the double-click interval (MenuModel.confirmStep),
+// so the second presses below wait kit.gap first; confirm:false rows carry their `why`.
 import QtQuick
 import QtTest
 PreviewKit {
@@ -6,6 +8,7 @@ PreviewKit {
     name: "menu"
     sceneW: 700; sceneH: 520
     property string got: ""
+    readonly property int gap: Math.max(400, Qt.styleHints.mouseDoubleClickInterval) + 120
     MenuCard { id: card; x: 220; y: 60; hostX: 220; hostY: 60; boundsW: 700; boundsFloor: 520
         title: "Test"
         entries: [
@@ -13,8 +16,8 @@ PreviewKit {
             { label: "Open with…", items: [ { label: "Firefox", action: function () { kit.got = "ff" } }, { label: "Editor", action: function () { kit.got = "ed" } } ] },
             { separator: true },
             { label: "Delete permanently", danger: true, confirm: true, action: function () { kit.got = "del" } },
-            { label: "Move to Trash", danger: true, confirm: false, action: function () { kit.got = "trash" } },
-            { label: "Empty Trash…", danger: true, confirm: false, action: function () { kit.got = "empty" } },
+            { label: "Move to Trash", danger: true, confirm: false, why: "recoverable", action: function () { kit.got = "trash" } },
+            { label: "Empty Trash…", danger: true, confirm: false, why: "asks-itself", action: function () { kit.got = "empty" } },
             { label: "Uninstall", danger: true, confirm: true, action: function () { kit.got = "uninst" } },
             { label: "Format", danger: true, action: function () { kit.got = "format" } },
             { label: "Supprimer", danger: true, action: function () { kit.got = "supp" } },
@@ -39,7 +42,7 @@ PreviewKit {
             card.handleKey(Qt.Key_Left, "", 0); tc.wait(100);
             kit.say(card.subFocus === false, "Left leaves the submenu");
             kit.got = ""; card.activateRow(3, true); kit.say(kit.got === "" && card.armedIndex === 3, "Delete permanently: first press only arms");
-            card.activateRow(3, true); kit.say(kit.got === "del" && card.armedIndex === -1, "second press acts -> " + kit.got);
+            tc.wait(kit.gap); card.activateRow(3, true); kit.say(kit.got === "del" && card.armedIndex === -1, "second press acts -> " + kit.got);
             kit.got = ""; card.activateRow(3, true); card.currentIndex = 0; kit.say(card.armedIndex === -1, "moving away disarms");
             card.activateRow(4, true); kit.say(kit.got === "trash", "confirm:false row acts at once -> " + kit.got);
             card.activateRow(5, true); kit.say(kit.got === "empty", "an ellipsis row (own dialog) acts at once -> " + kit.got);
@@ -48,7 +51,7 @@ PreviewKit {
             for (var q = 0; q < 4; q++) {
                 kit.got = ""; card.currentIndex = -1; card.activateRow(idx[q], true);
                 kit.say(kit.got === "" && card.armedIndex === idx[q], names[q] + ": first press only arms");
-                card.activateRow(idx[q], true); kit.say(kit.got === keys[q], names[q] + ": second press acts -> " + kit.got);
+                tc.wait(kit.gap); card.activateRow(idx[q], true); kit.say(kit.got === keys[q], names[q] + ": second press acts -> " + kit.got);
             }
             kit.got = ""; card.activateRow(10, true); kit.say(kit.got === "close", "unflagged non-danger row acts at once -> " + kit.got);
         } catch (e) { console.log("PV-TEST FAIL exception " + e + " @" + e.lineNumber); }

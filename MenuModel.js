@@ -124,3 +124,34 @@ function needsConfirm(e) {
         return true;
     return e.danger === true;
 }
+
+// ── THE TWO-PRESS CONFIRM, one rule for every surface that asks before it destroys ──────────
+// (popups-safety 2026-11-28; MenuCard rows, PowerMenu tiles and the app keys that reach the same
+// actions all call this, so no surface can drift from it.)
+//   * the first press ARMS the thing. `key` names it by IDENTITY (a row of one open menu, a power
+//     action's id, an entry id), never by a position that can shift under the pointer;
+//   * a press on the SAME key acts only when at least `dbl` ms (the platform double-click interval,
+//     floor 400) have passed since the PREVIOUS press on it. A quicker press is refused and restarts
+//     that wait, so one double-click, a triple-click or any burst of presses never acts;
+//   * a press on a different key arms that one instead;
+//   * auto-repeated key events never get here: every caller drops event.isAutoRepeat first;
+//   * the caller disarms after confirmMs() and whenever the selection or the pointer moves away.
+// Returns { verdict: "arm" | "wait" | "act", key: <armed key after the press>, at: <its time> }.
+function confirmStep(armedKey, lastAt, key, now, dbl) {
+    var k = String(key);
+    if (armedKey !== k)
+        return { verdict: "arm", key: k, at: now };
+    if (!(now - lastAt >= dbl))             // also refuses when a time is missing (NaN)
+        return { verdict: "wait", key: k, at: now };
+    return { verdict: "act", key: "", at: 0 };
+}
+// How long an armed thing waits for its second press.
+function confirmMs() {
+    return 4000;
+}
+// The double-click interval to refuse confirming presses inside: the platform's (Qt.styleHints),
+// never below 400 ms, so a system set to a very short interval cannot let a fast double-click act.
+function dblMs(hints) {
+    var v = hints ? Number(hints.mouseDoubleClickInterval) : 0;
+    return (v > 400) ? v : 400;
+}
