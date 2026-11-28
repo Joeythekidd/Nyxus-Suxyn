@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 // MediaCrest.qml (bar popup) is not this file and is not edited here.
 import Quickshell
 import Quickshell.Io
+import "NyxOpen.js" as NyxOpen
 import QtQuick
 import QtQuick.Layouts
 import "./appkit"
@@ -847,7 +848,7 @@ AppWindow {
                 GhostBtn {
                     Layout.fillWidth: true
                     label: qsTr("Folders…")
-                    onTapped: Quickshell.execDetached(["xdg-open", (Quickshell.env("HOME") || "") + "/Music"])
+                    onTapped: Quickshell.execDetached(NyxOpen.open((Quickshell.env("HOME") || "") + "/Music"))
                 }
             }
         }

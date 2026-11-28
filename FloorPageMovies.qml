@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
+import "NyxOpen.js" as NyxOpen
 import QtQuick
 import QtQuick.Layouts
 
@@ -78,9 +79,9 @@ Item {
         var it = page.current()
         var h = it && it.href ? String(it.href) : ""
         if (h.indexOf("https://") === 0)
-            Quickshell.execDetached(["xdg-open", h])
+            Quickshell.execDetached(NyxOpen.open(h))
         else
-            Quickshell.execDetached(["xdg-open", page.kioskPath])
+            Quickshell.execDetached(NyxOpen.open(page.kioskPath))
     }
 
     function itemCount(i) {

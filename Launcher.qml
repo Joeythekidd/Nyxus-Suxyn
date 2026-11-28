@@ -52,6 +52,7 @@ import QtQuick.Layouts
 import QtQuick.Effects
 import QtQuick.Shapes
 import "StartCalc.js" as StartCalc
+import "NyxOpen.js" as NyxOpen
 
 PanelWindow {
     id: root
@@ -1610,8 +1611,10 @@ PanelWindow {
     }
     // argv directly, never `sh -c` — filenames contain spaces and quotes and
     // this must not be a shell injection point.
+    // Through nyxus-open, so what Start opens is registered for RECENT (NyxOpen.js;
+    // a folder is simply opened, and without the helper this is plain xdg-open).
     function openPath(p) {
-        Quickshell.execDetached(["xdg-open", p]);
+        Quickshell.execDetached(NyxOpen.open(p));
         Bus.launcherOpen = false;
         Bus.appLaunched();
     }

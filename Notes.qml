@@ -10,6 +10,7 @@ pragma ComponentBehavior: Bound
 // Trash. Find lives over the editor. Lock is a header, not encryption.
 import Quickshell
 import Quickshell.Io
+import "NyxOpen.js" as NyxOpen
 import QtQuick
 import "./appkit"
 import QtQuick.Layouts
@@ -479,6 +480,7 @@ AppWindow {
         }
         function at(path: string): string {
             Bus.notesOpen = true;
+            Quickshell.execDetached(NyxOpen.note(path));   // Start ▸ RECENT: this app opened it
             win.pendingOpen = path;
             win.refresh();
             return path;

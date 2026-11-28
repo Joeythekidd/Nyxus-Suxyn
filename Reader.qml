@@ -6,6 +6,7 @@ pragma ComponentBehavior: Bound
 // matters). Gold stays Notes/Calculator. Install-style outline on Open.
 import Quickshell
 import Quickshell.Io
+import "NyxOpen.js" as NyxOpen
 import QtQuick
 import QtQuick.Layouts
 
@@ -344,6 +345,7 @@ AppWindow {
         }
         function at(path: string): string {
             Bus.readerOpen = true;
+            Quickshell.execDetached(NyxOpen.note(path));   // Start ▸ RECENT: this app opened it
             win.openPath(path);
             Qt.callLater(win.takeKeys);
             return path;

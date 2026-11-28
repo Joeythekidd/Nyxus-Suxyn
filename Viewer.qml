@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 // glass. Magma is Trash only. Picture fills the well. Tape/Media untouched.
 import Quickshell
 import Quickshell.Io
+import "NyxOpen.js" as NyxOpen
 import QtQuick
 import QtQuick.Layouts
 
@@ -375,6 +376,7 @@ AppWindow {
         }
         function at(path: string): string {
             Bus.viewerOpen = true;
+            Quickshell.execDetached(NyxOpen.note(path));   // Start ▸ RECENT: this app opened it
             win.openPath(path);
             Qt.callLater(win.takeKeys);
             return path;

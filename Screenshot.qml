@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 // and wf-recorder stay behind the glass; PrintScreen raises this menu.
 import Quickshell
 import Quickshell.Io
+import "NyxOpen.js" as NyxOpen
 import QtQuick
 import QtQuick.Layouts
 
@@ -228,7 +229,7 @@ AppWindow {
                             title: rec.modelData.name
                             elideMiddle: true
                             last: rec.index === win.shots.length - 1
-                            onTapped: Quickshell.execDetached(["xdg-open", rec.modelData.path])
+                            onTapped: Quickshell.execDetached(NyxOpen.open(rec.modelData.path))
                             Image {
                                 Layout.preferredWidth: 64; Layout.preferredHeight: 40
                                 source: "file://" + rec.modelData.path

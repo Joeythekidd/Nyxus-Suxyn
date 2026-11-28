@@ -9,6 +9,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import "NyxOpen.js" as NyxOpen
 import QtQuick
 import QtQuick.Layouts
 
@@ -189,7 +190,7 @@ PanelWindow {
                             TapHandler {
                                 onTapped: {
                                     if (row.modelData.mount !== "")
-                                        Quickshell.execDetached(["xdg-open", row.modelData.mount]);
+                                        Quickshell.execDetached(NyxOpen.open(row.modelData.mount));
                                     else
                                         UsbWatch.mount(row.modelData.path);
                                 }

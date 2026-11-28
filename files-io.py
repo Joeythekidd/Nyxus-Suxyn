@@ -1483,7 +1483,11 @@ def cmd_open(raw: str) -> None:
                          start_new_session=True)
         out({"ok": True, "viewer": True})
         return
-    subprocess.Popen(["xdg-open", raw], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    # Through nyxus-open when it is there, so Start's RECENT lists what Files opened
+    # (it registers the path, then runs xdg-open itself). Without it: xdg-open, as before.
+    helper = os.path.expanduser("~/.local/bin/nyxus-open")
+    opener = [helper, raw] if os.access(helper, os.X_OK) else ["xdg-open", raw]
+    subprocess.Popen(opener, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True)
     out({"ok": True})
 

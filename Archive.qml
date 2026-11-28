@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 // ARCHIVE only — Extract is not halt. Tape/Media untouched.
 import Quickshell
 import Quickshell.Io
+import "NyxOpen.js" as NyxOpen
 import QtQuick
 import QtQuick.Layouts
 
@@ -211,6 +212,7 @@ AppWindow {
         function engage(): string { Bus.archiveOpen = true; return "archive"; }
         function at(path: string): string {
             Bus.archiveOpen = true;
+            Quickshell.execDetached(NyxOpen.note(path));   // Start ▸ RECENT: this app opened it
             win.cwd = "";
             win.pw = "";
             win.pendingOpen = path;
