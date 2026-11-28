@@ -98,6 +98,11 @@ Item {
         maximumLength: field.maximumLength
         onTextEdited: field.edited(input.text)
         onAccepted: field.accepted()
+        // a field that is not being edited shows the START of its text, as a desktop field does (it showed
+        // the end, its first letters cut: the caret sits at the end after the text is set; KitGallery, round 2)
+        onActiveFocusChanged: if (!input.activeFocus) input.cursorPosition = 0
+        onTextChanged: if (!input.activeFocus) input.cursorPosition = 0
+        Component.onCompleted: input.cursorPosition = 0
 
         Text {
             renderType: Theme.textCrisp

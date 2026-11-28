@@ -293,6 +293,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: -2
             text: "⌄"
+            visible: choice._opts.length > 0          // nothing to open: no chevron that promises a list
             font.family: Theme.fUi
             font.pixelSize: Theme.tHead
             color: btnHov.hovered || menu.open || choice.activeFocus ? Theme.text : Theme.textMuted
