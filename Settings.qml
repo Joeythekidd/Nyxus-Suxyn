@@ -525,6 +525,39 @@ FloatingWindow {
     IpcHandler {
         target: "qmlsettings"
         function ready(): string { return "ready"; }
+        // ALIGNMENT AND OVERFLOW of the open page, measured, not judged by eye: every row reports its
+        // own layout faults (SetRow.layoutFaults), and rows are checked against each other (no two
+        // rows of the page may overlap). Read-only. {"rows": n, "faults": [...]} ; an empty list
+        // means every row's parts are inside its own card and no card overlaps another.
+        function audit(): string {
+            var rows = [], faults = [];
+            function walk(it, depth) {
+                if (!it || depth > 40) return;
+                if (it.isSetRow === true && it.visible && it.height > 0) {
+                    if (rows.indexOf(it) >= 0) return;      // reached twice (a Flickable's children ARE its contentItem's)
+                    rows.push(it);
+                }
+                var k = it.children;
+                if (k) for (var i = 0; i < k.length; i++) walk(k[i], depth + 1);
+                if (it.contentItem && it.contentItem !== it) walk(it.contentItem, depth + 1);
+            }
+            walk(win.contentItem, 0);
+            var boxes = [];
+            for (var i = 0; i < rows.length; i++) {
+                var r = rows[i], p = r.mapToItem(win.contentItem, 0, 0);
+                var name = String(r.title || "(untitled)");
+                var own = typeof r.layoutFaults === "function" ? r.layoutFaults() : "";
+                if (own !== "") faults.push(name + ": " + own);
+                boxes.push({ n: name, x: p.x, y: p.y, w: r.width, h: r.height });
+            }
+            for (var a = 0; a < boxes.length; a++)
+                for (var b = a + 1; b < boxes.length; b++) {
+                    var A = boxes[a], B = boxes[b];
+                    if (A.x < B.x + B.w - 0.5 && B.x < A.x + A.w - 0.5 && A.y < B.y + B.h - 0.5 && B.y < A.y + A.h - 0.5)
+                        faults.push(A.n + " overlaps " + B.n);
+                }
+            return JSON.stringify({ rows: rows.length, width: Math.round(win.width), height: Math.round(win.height), faults: faults });
+        }
         function engage(): string {
             win.goHome();
             win.raiseWindow();
