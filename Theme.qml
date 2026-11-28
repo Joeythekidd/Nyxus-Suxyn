@@ -2822,12 +2822,13 @@ Singleton {
     // keeps SkyBehind is on floor mode "b" (the sky IS the floor) and will
     // show the wallpaper brushing through - that is what this replaces.
 
-    // ── RESTORED 2026-11-28 ──────────────────────────────────────────
-    // These 17 tokens existed at ff0dbbf and were lost when a stale copy of
-    // Theme.qml was pushed over the live tree in be8bddb. Launcher, StartCard,
-    // SetRow, Settings, SetBanner, SetPageDisplay, MenuCard, OsdCard and
-    // WidgetColumn all read them, so they were resolving to undefined.
-    // Restored from git, additively - nothing else in this file is touched.
+
+    // ── RESTORED 2026-11-28, verbatim from ff0dbbf ──────────────────────
+    // Lost when a stale Theme.qml was pushed over live in be8bddb. My first
+    // restore took only the FIRST line of each declaration, which truncated
+    // three two-line ternaries (plateTop/plateMid/plateEdge) and stopped the
+    // file parsing - three reloads failed silently while the old generation
+    // stayed on screen. Taken verbatim this time.
     // ── THE START CARD'S OWN MEASURES ────────────────────────────────────
     // The approved Start render (.preview-home/shots/StartCanon*.png) was
     // drawn with the grammar's ORIGINAL numbers: a 560 column and the s4
@@ -2842,6 +2843,7 @@ Singleton {
     readonly property int gramRowBase:    44  // grammar s4: the default list row
     readonly property int gramRowRoomy:   56  // grammar s4: a row with a subtitle; the hero search field
     readonly property int gramRowHero:    72  // grammar s4: the one row a surface leads with
+
     // The script hero and the line-height ladder (grammar s6b). Every line
     // height sits on the 4 px grid.
     readonly property real heroScriptMul: 1.6
@@ -2852,6 +2854,7 @@ Singleton {
     readonly property int  lhTitle:   28
     readonly property int  lhHead:    24
     readonly property int  lhLabel:   16
+
     // The app plate (grammar s6c / 9c2). FOLLOWS THE LOOK (owner 2026-11-28: "Icons must follow
     // the active theme... On Magma they must use the Magma accent tokens; on Glacier, glacier").
     // It was derived from the ICE ramp in both looks, on the belief that the house app icons were
@@ -2865,13 +2868,22 @@ Singleton {
     // 0.30 bloom of #ffa500 over the ground, and a 0.22 edge of the same). The drawn plate does the
     // same from the same token (tealGlow is that amber on Magma).
     readonly property color plateTop:  lookMagma ? Qt.tint(Qt.lighter(surfaceBase, 1.4), Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.22))
+                                                 : Qt.darker(Qt.color(iceLayer[4]), 2.2)
     readonly property color plateMid:  lookMagma ? Qt.tint(surfaceBase, Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.07))
+                                                 : Qt.darker(Qt.color(iceLayer[1]), 3.4)
     readonly property color plateFoot: lookMagma ? voidBase                     : Qt.darker(Qt.color(iceLayer[1]), 14)
     // The plate's hairline edge: the look's glow at the same faint strength in both looks. (It was
     // 0.22 on Magma for one commit, copied from the Magma icons, whose edge is 2 units on a 512 box:
     // a twentieth of a pixel at this size. As a 1 px border on a 28 px plate that was a bright ring
     // all the way round; the approved plate has only a soft top light.)
     readonly property color plateEdge: lookMagma ? soften(tealGlow, aWash)
+                                                 : soften(Qt.color(iceLayer[4]), aWash)
+
+    // The floor (grammar s1c). ONE rule, two cases - not two materials.
+    // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating
+    // surfaces sit over app windows and need a floor or the window reads
+    // through. 0.90 chosen by measurement over a busy window, 2026-11-28.
+
 
     readonly property real floorAlpha: 0.95
 
