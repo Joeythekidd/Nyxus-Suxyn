@@ -96,16 +96,32 @@ AppWindow {
                 return true;
         return false;
     }
+    // Redesign build phase, INTERACTION_GAPS §2 (the owner's list for the viewer's right-click:
+    // "copy · set as wallpaper · open containing folder · delete"). Copy and Delete act on the
+    // picture being shown, so they are offered only for it (a thumbnail in the strip that is not
+    // the current picture gets the rows that work from a path). Nothing here is ever greyed.
     function fileContextEntries(path) {
-        var rows = [
-            { label: qsTr("Open containing folder"), cmd: win.actCmd("open-folder", path) },
-            { label: qsTr("Copy path"), cmd: win.actCmd("copy-path", path) }
-        ];
-        if (win.isArchivePath(path)) {
-            rows.push({ label: qsTr("Extract here"), cmd: win.actCmd("extract-here", path) });
-            rows.push({ label: qsTr("Extract to folder"), cmd: win.actCmd("extract-to", path) });
+        var rows = [];
+        var isCurrent = path === win.current;
+        if (isCurrent)
+            rows.push({ label: qsTr("Copy"), icon: "clip", hint: "Ctrl+C", action: function () { win.copyCurrent(); } });
+        if (!win.isArchivePath(path))
+            rows.push({ label: qsTr("Set as wallpaper"), icon: "img", action: function () {
+                win.say(qsTr("Setting wallpaper…"));
+                Quickshell.execDetached(win.actCmd("wallpaper", path));
+            } });
+        rows.push({ label: qsTr("Open containing folder"), icon: "folder", cmd: win.actCmd("open-folder", path) });
+        rows.push({ label: qsTr("Copy path"), icon: "code", cmd: win.actCmd("copy-path", path) });
+        if (isCurrent) {
+            rows.push({ separator: true });
+            rows.push({ label: qsTr("Move to Trash"), icon: "trash", hint: "Del", danger: true, action: function () { win.askDelete(); } });
+            rows.push({ separator: true });
         }
-        rows.push({ label: qsTr("Create archive"), cmd: win.actCmd("create-archive", path) });
+        if (win.isArchivePath(path)) {
+            rows.push({ label: qsTr("Extract here"), icon: "dl", cmd: win.actCmd("extract-here", path) });
+            rows.push({ label: qsTr("Extract to folder"), icon: "box", cmd: win.actCmd("extract-to", path) });
+        }
+        rows.push({ label: qsTr("Create archive"), icon: "layers", cmd: win.actCmd("create-archive", path) });
         return rows;
     }
     function openFileContext(item, path, pos, title) {
@@ -179,6 +195,17 @@ AppWindow {
             picFlick.contentY = 0;
         }
     }
+    // a click: from the whole picture to actual size about the point clicked; from anything else
+    // back to the whole picture
+    function clickZoomAt(cx, cy) {
+        if (win.zoom === "fit" || win.zoom === "custom" && Math.abs(win.curScale - win.fitScale) < 0.001) {
+            win.zoomTo(1, cx, cy);
+        } else {
+            win.zoom = "fit";
+            picFlick.contentX = 0;
+            picFlick.contentY = 0;
+        }
+    }
     function pan(dx, dy) {
         picFlick.contentX = Math.max(0, Math.min(picFlick.contentWidth - picFlick.width, picFlick.contentX + dx));
         picFlick.contentY = Math.max(0, Math.min(picFlick.contentHeight - picFlick.height, picFlick.contentY + dy));
@@ -220,6 +247,10 @@ AppWindow {
         case Qt.Key_Underscore:
             win.zoomStep(-1); return true;
         case Qt.Key_0:
+            win.toggleFit(); return true;
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+            // "Enter, click, or scroll to zoom": whole picture <-> actual size
             win.toggleFit(); return true;
         case Qt.Key_F:
         case Qt.Key_F11:
@@ -382,6 +413,29 @@ AppWindow {
             return path;
         }
         function dismiss(): string { Bus.viewerOpen = false; return "hidden"; }
+
+        // ── scripting doors (redesign build phase): read the viewer and press its keys by name, so
+        // it can be checked without injecting input. `click` and `menu` call the same functions the
+        // pointer handlers call; they are not the handlers themselves.
+        function state(): string {
+            return JSON.stringify({ open: Bus.viewerOpen, current: win.current, index: win.index, count: win.files.length,
+                                    zoom: win.zoom, scale: Math.round(win.curScale * 1000) / 1000,
+                                    fit: Math.round(win.fitScale * 1000) / 1000, fullscreen: win.fullscreen,
+                                    askTrash: win.askTrash, notice: win.notice });
+        }
+        function key(name: string): string {
+            var map = { "Enter": Qt.Key_Return, "Left": Qt.Key_Left, "Right": Qt.Key_Right, "Escape": Qt.Key_Escape,
+                        "0": Qt.Key_0, "F": Qt.Key_F, "Plus": Qt.Key_Plus, "Minus": Qt.Key_Minus, "Home": Qt.Key_Home, "End": Qt.Key_End };
+            if (map[name] === undefined) return "unknown key";
+            return win.onKey(map[name], 0) ? "handled" : "not handled";
+        }
+        function click(): string { win.clickZoomAt(picFlick.width / 2, picFlick.height / 2); return "clicked"; }
+        function menu(): string {
+            var r = win.fileContextEntries(win.current), out = [];
+            for (var i = 0; i < r.length; i++) out.push(r[i].separator ? "|" : String(r[i].label));
+            return out.join(" / ");
+        }
+        function unask(): string { win.askTrash = false; return "cancelled"; }
     }
 
     Timer {
@@ -664,11 +718,61 @@ AppWindow {
                         win.zoomTo(win.curScale * Math.pow(1.0012, e.angleDelta.y), e.x, e.y);
                     }
                 }
-                // click puts the keys here; a double click toggles fit / 100 %
+                // A click enlarges (whole picture <-> actual size, about the point clicked); a
+                // double click is fullscreen (INTERACTION_GAPS §2: the click did nothing visible and
+                // the double click did the zoom). The single click waits out the double-click
+                // interval, so a double click does not zoom on its way to fullscreen.
                 TapHandler {
                     acceptedButtons: Qt.LeftButton
-                    onTapped: win.takeKeys()
-                    onDoubleTapped: win.toggleFit()
+                    onTapped: function (eventPoint) {
+                        win.takeKeys();
+                        if (!win.current.length || win.converting || win.loadError.length > 0) return;
+                        clickZoom.px = eventPoint.position.x; clickZoom.py = eventPoint.position.y;
+                        clickZoom.restart();
+                    }
+                    onDoubleTapped: {
+                        clickZoom.stop();
+                        if (win.current.length) win.goFullscreen(!win.fullscreen);
+                    }
+                }
+                Timer {
+                    id: clickZoom
+                    property real px: 0
+                    property real py: 0
+                    interval: 280      // a little over the usual double-click interval
+                    onTriggered: win.clickZoomAt(px, py)
+                }
+                // drag the picture out into another window (a browser, a chat, Files): only while
+                // the whole picture is in view; zoomed in, a drag pans it instead
+                Item {
+                    id: outProxy
+                    width: 1; height: 1
+                    Drag.active: outDrag.active
+                    Drag.dragType: Drag.Automatic
+                    Drag.supportedActions: Qt.CopyAction
+                    Drag.mimeData: ({ "text/uri-list": "file://" + encodeURI(win.current) + "\r\n" })
+                }
+                DragHandler {
+                    id: outDrag
+                    target: null
+                    enabled: win.current.length > 0 && !picFlick.interactive
+                    dragThreshold: 12
+                    onActiveChanged: if (active) clickZoom.stop()
+                }
+                // a picture dropped on the viewer opens here
+                DropArea {
+                    anchors.fill: parent
+                    keys: ["text/uri-list"]
+                    onDropped: function (drop) {
+                        var u = drop.urls && drop.urls.length ? String(drop.urls[0]) : "";
+                        if (u.indexOf("file://") !== 0) return;
+                        var pth = decodeURIComponent(u.substring(7));
+                        if (pth === win.current) return;      // its own picture, let go over itself
+                        Quickshell.execDetached(NyxOpen.note(pth));
+                        win.openPath(pth);
+                        Qt.callLater(win.takeKeys);
+                        drop.accept(Qt.CopyAction);
+                    }
                 }
                 // converting / cannot-open states
                 Column {
