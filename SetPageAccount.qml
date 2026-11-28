@@ -882,6 +882,7 @@ SetPage {
                     }
                     SetButton {
                         text: qsTr("Remove")
+                        icon: "user-minus"
                         danger: true
                         visible: !urow.isMe
                         confirmText: qsTr("Remove %1 · home folder kept").arg(urow.modelData.name)
@@ -907,6 +908,7 @@ SetPage {
 
             SetButton {
                 text: qsTr("Add user…")
+                icon: "user-plus"
                 tone: page.tone
                 enabled: !page.usersBusy
                 onClicked: { page.usersNote = ""; page.resetFor = ""; page.addOpen = true; }

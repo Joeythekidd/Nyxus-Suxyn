@@ -587,6 +587,7 @@ SetPage {
                     }
                     SetButton {
                         text: qsTr("Down")
+                        icon: "down"
                         tone: page.tone
                         visible: page.kbList.length > 1
                         enabled: krow.index < page.kbList.length - 1
@@ -594,6 +595,7 @@ SetPage {
                     }
                     SetButton {
                         text: qsTr("Remove")
+                        icon: "x"
                         tone: page.tone
                         visible: page.kbList.length > 1
                         onClicked: {

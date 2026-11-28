@@ -590,6 +590,7 @@ SetPage {
         SetButton {
             Layout.leftMargin: Theme.s4
             text: qsTr("Play a test tone")
+            icon: "play"
             tone: page.tone
             busy: testSound.running
             enabled: !previewAll.running
@@ -599,6 +600,7 @@ SetPage {
         SetButton {
             Layout.leftMargin: Theme.s4
             text: qsTr("Preview all")
+            icon: "play"
             tone: page.tone
             busy: previewAll.running
             busyText: qsTr("Playing the sounds…")
