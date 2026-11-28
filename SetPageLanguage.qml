@@ -419,7 +419,7 @@ SetPage {
         note: qsTr("System-wide: menus in apps that are translated, and how dates, numbers, money and units are written. Takes effect the next time you sign in.")
 
         SetRow {
-            glyph: ""
+            icon: "globe"
             title: qsTr("Language")
             sub: page.curLang !== "" ? qsTr("Now: %1").arg(page.localeLabel(page.curLang))
                                      : qsTr("The language apps use for their menus")
@@ -437,7 +437,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "cal"
             title: qsTr("Formats")
             sub: qsTr("Dates, times, numbers, currency and units")
             available: page.localectlHere && page.localeProbed && page.langOptions.length > 0
@@ -514,7 +514,7 @@ SetPage {
         note: qsTr("A language has to be added before the system can use it. The system asks for your permission twice.")
 
         SetRow {
-            glyph: "+"
+            icon: "plus"
             title: qsTr("Language to add")
             sub: page.addOptions.length <= 1 && page.addFilter === ""
                  ? qsTr("Every supported language is already added")
@@ -571,14 +571,14 @@ SetPage {
                 id: krow
                 required property string modelData
                 required property int index
-                glyph: krow.index === 0 ? "" : ""
+                icon: krow.index === 0 ? "kb" : ""
                 title: page.layoutName(krow.modelData)
                 sub: (krow.index === 0 ? qsTr("Default") : qsTr("Layout %1").arg(krow.index + 1)) + " · " + krow.modelData
 
                 RowLayout {
                     spacing: Theme.s3
                     SetButton {
-                        glyph: ""
+                        icon: "up"
                         text: qsTr("Up")
                         tone: page.tone
                         visible: page.kbList.length > 1
@@ -586,7 +586,6 @@ SetPage {
                         onClicked: page.moveLayout(krow.index, -1)
                     }
                     SetButton {
-                        glyph: ""
                         text: qsTr("Down")
                         tone: page.tone
                         visible: page.kbList.length > 1
@@ -594,7 +593,6 @@ SetPage {
                         onClicked: page.moveLayout(krow.index, 1)
                     }
                     SetButton {
-                        glyph: ""
                         text: qsTr("Remove")
                         tone: page.tone
                         visible: page.kbList.length > 1
@@ -609,7 +607,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "+"
+            icon: "plus"
             title: qsTr("Add a layout")
             sub: page.kbList.length >= page.kbMax
                  ? qsTr("Up to four layouts · remove one to add another")
@@ -643,7 +641,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "refresh"
             title: qsTr("Switch layout")
             sub: page.activeKeymap !== "" ? qsTr("Typing with: %1").arg(page.activeKeymap)
                                           : qsTr("Moves to the next layout in the list")
@@ -673,7 +671,7 @@ SetPage {
         note: qsTr("For typing languages a keyboard layout cannot cover, such as Chinese, Japanese or Korean.")
 
         SetRow {
-            glyph: ""
+            icon: "kb"
             title: qsTr("Input method settings")
             sub: qsTr("Opens the Fcitx 5 settings")
             available: page.fcitxHere
