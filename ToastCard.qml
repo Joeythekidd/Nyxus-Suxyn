@@ -220,7 +220,7 @@ Item {
         }
 
         // The lip only (`body` 0 — the slab under it has one), quiet at rest, a step up on hover.
-        GlassEdge {
+        GlassEdgeFine {
             anchors.fill: parent
             radiusTL: card.rad
             radiusTR: card.rad

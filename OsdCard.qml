@@ -70,7 +70,7 @@ Item {
         floorOn: true
         seam: true
     }
-    GlassEdge {
+    GlassEdgeFine {
         anchors.fill: parent
         radiusTL: card.rad
         radiusTR: card.rad

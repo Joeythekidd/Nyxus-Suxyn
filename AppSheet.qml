@@ -97,7 +97,7 @@ FocusScope {
             floorOn: true
             seam: true
         }
-        GlassEdge {
+        GlassEdgeFine {
             anchors.fill: parent
             radiusTL: Theme.r3
             radiusTR: Theme.r3
@@ -152,22 +152,17 @@ FocusScope {
                 onAccepted: sh.accept()
                 Component.onCompleted: pw.inputItem.echoMode = TextInput.Password
             }
-            RowLayout {
+            // a Flow, right to left, so four buttons wrap instead of running out of the card;
+            // the primary action is declared first and so sits at the right edge
+            Flow {
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.s2
                 spacing: Theme.s4
-                Item { Layout.fillWidth: true }
+                layoutDirection: Qt.RightToLeft
                 SetButton {
-                    visible: sh.showCancel
-                    text: sh.cancelText
-                    ghost: true
-                    onClicked: sh.cancelled()
-                }
-                SetButton {
-                    visible: sh.tertiaryText.length > 0
-                    text: sh.tertiaryText
-                    ghost: true
-                    onClicked: sh.tertiary()
+                    text: sh.primaryText
+                    primary: true
+                    onClicked: sh.accept()
                 }
                 SetButton {
                     visible: sh.secondaryText.length > 0
@@ -176,9 +171,16 @@ FocusScope {
                     onClicked: sh.secondary()
                 }
                 SetButton {
-                    text: sh.primaryText
-                    primary: true
-                    onClicked: sh.accept()
+                    visible: sh.tertiaryText.length > 0
+                    text: sh.tertiaryText
+                    ghost: true
+                    onClicked: sh.tertiary()
+                }
+                SetButton {
+                    visible: sh.showCancel
+                    text: sh.cancelText
+                    ghost: true
+                    onClicked: sh.cancelled()
                 }
             }
         }

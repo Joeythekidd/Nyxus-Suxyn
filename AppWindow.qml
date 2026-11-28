@@ -274,7 +274,7 @@ FloatingWindow {
         gradFoot: Theme.swellGroundFoot
     }
 
-    GlassEdge {
+    GlassEdgeFine {
         anchors.fill: parent
         radiusTL: Theme.r3; radiusTR: Theme.r3
         radiusBR: Theme.r3; radiusBL: Theme.r3

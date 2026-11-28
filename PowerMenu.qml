@@ -539,7 +539,7 @@ PanelWindow {
                         visible: hov.hovered || tap.pressed
                     }
 
-                    GlassEdge {
+                    GlassEdgeFine {
                         anchors.fill: parent
                         radiusTL: Theme.r2
                         radiusTR: Theme.r2
