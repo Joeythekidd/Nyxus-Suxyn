@@ -391,7 +391,10 @@ ShellRoot {
             required property var modelData
             screen: modelData
             wallEnabled: true
-            interactive: shellRoot.livingWallpaper
+            // 2026-11-28 (Joseph: "my background keeps moving / shakes then stops" on the rose):
+            // the cursor stir was made for galaxy skies; on any other picture it ripples the subject
+            // itself. Stir only galaxy/nebula/starlight walls; every other wallpaper stays still.
+            interactive: shellRoot.livingWallpaper && /galaxy|nebula|starlight/i.test(String(wallpaper))
             // THE SAME STARLIGHT AS THE MSI, ON THE GALAXY (owner, 2026-11-12:
             // "keep the same but use the same ones we built"). One
             // HeadlinerSky — the one star shader, commissioned look — drawn
