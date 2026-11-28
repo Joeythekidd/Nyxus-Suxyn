@@ -41,8 +41,11 @@ SetRow {
     // (caption). When the caption is a sentence, or a path, the label is the name and the sentence
     // is what the approved row carries as its one caption line ("Walking" / "The arrows walk the
     // grid…"). When the caption is itself a short name ("Battery health"), it stays the title.
+    // Four words or more is a sentence too ("Nothing is reading your location" was standing as
+    // the title over the caption "Auto zone": the page verifier, rightly, called it reversed).
     readonly property bool captionIsSentence: face.kicker !== "" && face.caption !== ""
-                                              && (face.caption.length > 44 || face.caption.charAt(0) === "/")
+                                              && (face.caption.length > 44 || face.caption.charAt(0) === "/"
+                                                  || face.caption.trim().split(/\s+/).length >= 4)
     title: face.caption === "" ? face._plain(face.kicker)
          : face.captionIsSentence ? face._plain(face.kicker) : face.caption
     sub: {

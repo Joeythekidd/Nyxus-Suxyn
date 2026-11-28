@@ -134,6 +134,7 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Cursor")
+        headline: qsTr("Mouse pointer")
         status: page.theme !== "" ? page.theme : qsTr("System default")
         level: page.theme !== "" ? 0 : -1
         live: qsTr("%1 px").arg(page.cursorSize)
@@ -154,7 +155,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Theme")
-            sub: page.theme === "" ? qsTr("System default") : ""
+            sub: qsTr("The pointer's shape and colours")
 
             SetChoice {
                 tone: page.tone
@@ -186,20 +187,23 @@ SetPage {
             title: qsTr("Preview")
             sub: qsTr("How big the pointer will look")
 
-            Item {
-                implicitWidth: Math.max(page.cursorSize, 16)
-                implicitHeight: Math.max(page.cursorSize, 16)
-
-                Rectangle {
-                    width: page.cursorSize
-                    height: page.cursorSize
-                    anchors.centerIn: parent
-                    // the pointer's size, as a soft rounded box (it was a square-cornered box with a
-                    // bright outline, which read as an empty checkbox)
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.text, 0.10)
-                    border.width: 1
-                    border.color: Theme.soften(Theme.text, 0.22)
+            // A pointer drawn at the chosen size. It was a plain box of that size, which the page
+            // verifier read (twice) as an empty checkbox.
+            Canvas {
+                id: ptr
+                readonly property int s: Math.max(page.cursorSize, 16)
+                implicitWidth: s
+                implicitHeight: s
+                onSChanged: requestPaint()
+                onAvailableChanged: if (available) requestPaint()
+                onPaint: {
+                    var g = getContext("2d"); g.reset();
+                    var k = ptr.s, p = [[0.14, 0.04], [0.14, 0.84], [0.34, 0.65], [0.48, 0.96], [0.61, 0.90], [0.47, 0.60], [0.75, 0.60]];
+                    g.beginPath();
+                    for (var i = 0; i < p.length; i++) { if (i === 0) g.moveTo(p[i][0] * k, p[i][1] * k); else g.lineTo(p[i][0] * k, p[i][1] * k); }
+                    g.closePath();
+                    g.fillStyle = Theme.text; g.fill();
+                    g.lineJoin = "round"; g.lineWidth = Math.max(1, k / 20); g.strokeStyle = Qt.rgba(0, 0, 0, 0.85); g.stroke();
                 }
             }
         }
@@ -207,7 +211,7 @@ SetPage {
 
     // ══ FINDING IT ═════════════════════════════════════════════════════
     SetCard {
-        heading: qsTr("Finding the pointer")
+        heading: qsTr("If the pointer did not change")
         tone: page.tone
         note: qsTr("Saved for later. Nothing here can act on these two yet, so nothing changes on screen.")
 
@@ -224,8 +228,8 @@ SetPage {
         }
 
         SetRow {
-            title: qsTr("Re-apply")
-            sub: qsTr("Sends the theme and size to the desktop again")
+            title: qsTr("Apply again")
+            sub: qsTr("For a program that still shows the old pointer")
 
             SetButton {
                 text: qsTr("Apply")

@@ -118,10 +118,13 @@ Item {
     // ... and 56 too when a neighbour in the same section has a caption (SetCard.anyCaption), so a
     // section is one even stack
     readonly property bool roomyGroup: row.parent !== null && row.parent.anyCaption === true
+    // a page's first, summary row stands taller, as the approved first rows do (the account row and
+    // the display row are 70 px)
+    property int minH: 0
     readonly property int baseH: row.meter >= 0 ? 64 : ((row.caption !== "" || row.roomyGroup) ? Theme.gramRowRoomy : Theme.gramRowBase)
 
     implicitWidth: 480
-    implicitHeight: Theme.up4(Math.max(row.baseH,
+    implicitHeight: Theme.up4(Math.max(row.baseH, row.minH,
                                        txt.implicitHeight + 2 * Theme.s4,
                                        controlSlot.implicitHeight + 2 * Theme.s4))
     // a row is laid out by a ColumnLayout (SetCard) on most pages and by a plain Column on a few

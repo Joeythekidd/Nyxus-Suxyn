@@ -233,6 +233,7 @@ SetPage {
     // ══ SYSTEM TIME ════════════════════════════════════════════════════
     SetInstGeneric {
         label: qsTr("Clock")
+        headline: qsTr("Date & time")
         status: page.ntpFailed ? qsTr("Not readable") : (!page.ntpProbed ? qsTr("Reading") : (page.ntpOn ? qsTr("Synced") : qsTr("Manual")))
         level: !page.ntpProbed ? -1 : (page.ntpOn ? 0 : 1)
         live: page.sysTz !== "" ? page.sysTz : qsTr("system clock")
@@ -254,7 +255,7 @@ SetPage {
             title: qsTr("Time zone")
             sub: page.autoTz
                  ? qsTr("Chosen automatically from your location")
-                 : qsTr("Type part of a city or region to narrow the list")
+                 : qsTr("Search by city or region")
             available: page.zones.length > 0 && !page.autoTz
             unavailableReason: page.autoTz
                 ? qsTr("Automatic time zone is on · turn it off below to choose by hand")
@@ -346,7 +347,7 @@ SetPage {
         }
 
         SetIceFace {
-            kicker: qsTr("TIME ZONE")
+            kicker: qsTr("BAR CLOCK ZONE")
             reading: ""
             caption: page.tz === ""
                      ? (page.sysTz !== "" ? qsTr("Following the system (%1)").arg(page.sysTz) : qsTr("Following the system"))
@@ -361,7 +362,7 @@ SetPage {
             SetButton {
                 text: qsTr("Use system")
                 tone: page.tone
-                enabled: page.tz !== ""
+                visible: page.tz !== ""      // nothing to put back while it already follows the system
                 onClicked: SettingsStore.setValue("clock_timezone", "")
             }
         }

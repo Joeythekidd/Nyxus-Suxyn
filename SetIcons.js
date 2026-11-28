@@ -230,6 +230,9 @@ var _smCache = {};
 // drawings with many strokes close together read heavier at 16 px than the open ones; they are
 // drawn a little finer so a row of them looks like one weight (optical compensation)
 var SM_DENSE = ["chip", "card", "layers", "grid", "apps", "widget", "cal", "list", "trash", "log", "kb", "calc", "printer"];
+// The same idea for the 32 px DISCS, kept as its own list so the menus' glyphs (verified as they
+// are) do not change with it: glyphs with a small closed shape, drawn finer so it stays open.
+var DISC_FINE = SM_DENSE.concat(["disk", "eye", "cam", "img", "book", "note", "music", "pen", "globe", "gear", "clip", "box", "bag", "brain", "phone", "key"]);
 function glyphSmUrl(name, color) {
     // the ink of the hand-drawn small glyphs is #edf1ff in both looks (grammar 9b); only a danger
     // row passes its own colour
@@ -244,6 +247,13 @@ function glyphSmUrl(name, color) {
 }
 var _cache = {};
 function discUrl(name) {
+    // WEIGHT. The hand-drawn discs carry a 2.1 px line on a 32 px disc (3.68 units x 1.14 on the 64
+    // box). The house glyphs are generated at that same weight (2.96 units x 1.42), so a page that
+    // mixes drawn and generated discs is one weight. At that weight a glyph with a SMALL CLOSED
+    // SHAPE closes up (an eye's pupil, a camera's lens, a picture's sun, a note's head) and reads
+    // as a filled glyph (the page verifier's FAIL on four pages), so those, the DISC_FINE list,
+    // are drawn at 2.3. Checked side by side at 3x (scratch view/discs-weights.png): 2.1 / 1.75
+    // for everything kept the shapes open but was visibly thinner than the drawn discs.
     var k = String(name || "gear");
     if (_cache[k]) return _cache[k];
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs>'
@@ -251,7 +261,7 @@ function discUrl(name) {
         + '<linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5cc6ea"/><stop offset="28%" stop-color="#7a63f0"/>'
         + '<stop offset="58%" stop-color="#aa6ece"/><stop offset="85%" stop-color="#d765a2"/><stop offset="100%" stop-color="#ae206c"/></linearGradient></defs>'
         + '<circle cx="32" cy="32" r="29" fill="url(#bg)" stroke="url(#ring)" stroke-width="2.2"/>'
-        + '<g transform="translate(32 32) scale(1.42) translate(-12 -12)" fill="none" stroke="#edf1ff" stroke-width="' + (SM_DENSE.indexOf(k) >= 0 ? 2.3 : 2.96) + '" stroke-linecap="round" stroke-linejoin="round">'
+        + '<g transform="translate(32 32) scale(1.42) translate(-12 -12)" fill="none" stroke="#edf1ff" stroke-width="' + (DISC_FINE.indexOf(k) >= 0 ? 2.3 : 2.96) + '" stroke-linecap="round" stroke-linejoin="round">'
         + glyphSvg(k) + '</g></svg>';
     _cache[k] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
     return _cache[k];

@@ -63,6 +63,7 @@ SetCard {
     // named after its page and the value leads the caption. A proper name ("Hyprland",
     // "America/New_York", "Nyxus Suxyn") stays the title.
     property string pageTitle: ""
+    property string pageBlurb: ""
     readonly property bool liveIsToken: gi.live !== "" && gi.live.charAt(0) === gi.live.charAt(0).toLowerCase()
                                         && gi.live.charAt(0) !== gi.live.charAt(0).toUpperCase()
     readonly property bool liveIsFiller: gi.live === "settings" || gi.live === "polling"
@@ -70,7 +71,7 @@ SetCard {
     Component.onCompleted: {
         var a = gi.parent;
         while (a) {
-            if (a.setPageGlyph !== undefined) { gi.pageTitle = String(a.title || ""); break; }
+            if (a.setPageGlyph !== undefined) { gi.pageTitle = String(a.title || ""); gi.pageBlurb = String(a.blurb || ""); break; }
             a = a.parent;
         }
         var sibs = gi.parent ? gi.parent.children : [];
@@ -96,13 +97,33 @@ SetCard {
         // Connected 0 · Visible Off · Nearby 4"), which the page verifier failed on seven pages as
         // a row of stamps. The page's own words win (`subtitle`); otherwise the live phrase, said
         // as a sentence; the single figures are on the rows below, where each has its own name.
+        // The caption, in this order: the page's own words for it (`subtitle`); on a row with a
+        // meter, WHAT the meter measures (its first reading, as the approved Storage row says
+        // "687 / 953 GiB used"); otherwise the page's one-line description of itself (`blurb`, the
+        // same kind of line the approved ROOMS rows carry: "Display, sound, notifications, power and
+        // storage"); last, the live phrase.
+        readonly property bool hasMeter: gi.pipFrac >= 0 || gi.ringFrac >= 0
         sub: {
             if (gi.subtitle !== "") return gi.subtitle;
+            if (hasMeter) {
+                if (gi.pipLeft !== "") return gi.pipLeft;
+                var r = gi.readouts || [];
+                for (var i = 0; i < r.length; i++) {
+                    if (!r[i]) continue;
+                    var v = String(r[i].value === undefined ? "" : r[i].value);
+                    if (v === "" || v === "—") continue;
+                    return String(r[i].label) + " " + v + (r[i].unit === undefined ? "" : " " + String(r[i].unit).trim());
+                }
+            }
+            if (gi.pageBlurb !== "") return gi.pageBlurb;
             if (gi.headline === "" && gi.liveIsToken && gi.pageTitle !== "" && !gi.liveIsFiller
                     && gi.live.toLowerCase() !== gi.pageTitle.toLowerCase())
                 return gi.live.charAt(0).toUpperCase() + gi.live.substring(1);
             return "";
         }
+        // the meter's value, at the right, as the approved Storage row shows "72%"
+        valueText: hasMeter ? Math.round(100 * Math.max(0, Math.min(1, gi.pipFrac >= 0 ? gi.pipFrac : gi.ringFrac))) + "%" : ""
+        minH: 70
         chip: gi.status
         chipTone: gi.level === 0 ? "ok" : gi.level === 1 ? "warn" : gi.level === 2 ? "hot" : "dim"
         meter: gi.pipFrac >= 0 ? gi.pipFrac : (gi.ringFrac >= 0 ? gi.ringFrac : -1)
