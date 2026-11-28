@@ -43,7 +43,51 @@ Item {
     property real screenW: 1920
     property real screenH: 1080
 
-    width: Theme.wStart + 2 * Theme.s8
+
+    // ── THE GRAMMAR TOKENS THEME LOST (2026-11-28) ──────────────────────────────────────────
+    // These fifteen were Theme.qml's own, committed at 8edfaaa, and were deleted when be8bddb
+    // pushed a stale staging copy over the tree. An undefined token in QML is a silent
+    // `undefined`, not an error: the card still mapped at the right size and drew NOTHING - no
+    // greeting, no pinned tiles, no recent rows, no quick folders - while `start state` cheerfully
+    // reported it open. They live here, with Theme's own values and reasons, until Theme carries
+    // them again; then this block is deleted and `start.` goes back to `Theme.`.
+    //
+    // ⚠ wStart is 560 and gramRow* are 36/44/56/72. They are NOT Theme.wColumn (680) and NOT
+    // Theme.rowCompact..rowHero (40/64/76/96): wColumn was raised for the Settings window and the
+    // row names are aliased to the live Settings rows, so building this card from those makes it
+    // 120 px wider and every row 20 px taller than the one the owner approved. The approved render
+    // (.preview-home/shots/StartCanon.png) is 608 x 672. Theme.qml said this in its own comment.
+    readonly property int wStart:         560  // Start content column (card = wStart + 2*s8 = 608)
+    readonly property int gramRowCompact:  36  // grammar s4: dense lists, search results
+    readonly property int gramRowBase:     44  // grammar s4: the default list row
+    readonly property int gramRowRoomy:    56  // grammar s4: a row with a subtitle; the hero search field
+    readonly property int gramRowHero:     72  // grammar s4: the one row a surface leads with
+
+    // The script hero and the line-height ladder (grammar s6b), every one on the 4 px grid.
+    readonly property real heroScriptMul: 1.6
+    readonly property int  tHero: Math.round(Theme.tDisplay * Theme.scriptScale * start.heroScriptMul)
+    readonly property int  opticalScript: Theme.s2   // Caveat's capital overshoot: optical, never layout
+    readonly property int  lhHero:    56
+    readonly property int  lhDisplay: 40
+    readonly property int  lhTitle:   28
+    readonly property int  lhHead:    24
+    readonly property int  lhLabel:   16
+
+    // The app plate (grammar s6c / 9c2). FOLLOWS THE LOOK: on Magma it is the ground of the Magma
+    // app icons, lit from the top by the look's glow (0.22 bloom, 0.07 body); on Glacier it is the
+    // ICE ramp. The edge is the look's glow at the faint strength in BOTH looks - a brighter ring
+    // all the way round a 28 px plate was wrong; the approved plate has only a soft top light.
+    readonly property color plateTop:  Theme.lookMagma
+        ? Qt.tint(Qt.lighter(Theme.surfaceBase, 1.4), Qt.rgba(Theme.tealGlow.r, Theme.tealGlow.g, Theme.tealGlow.b, 0.22))
+        : Qt.darker(Qt.color(Theme.iceLayer[4]), 2.2)
+    readonly property color plateMid:  Theme.lookMagma
+        ? Qt.tint(Theme.surfaceBase, Qt.rgba(Theme.tealGlow.r, Theme.tealGlow.g, Theme.tealGlow.b, 0.07))
+        : Qt.darker(Qt.color(Theme.iceLayer[1]), 3.4)
+    readonly property color plateFoot: Theme.lookMagma ? Theme.voidBase : Qt.darker(Qt.color(Theme.iceLayer[1]), 14)
+    readonly property color plateEdge: Theme.lookMagma ? Theme.soften(Theme.tealGlow, Theme.aWash)
+                                                       : Theme.soften(Qt.color(Theme.iceLayer[4]), Theme.aWash)
+
+    width: start.wStart + 2 * Theme.s8
     height: Theme.hStart
 
     // ---- ids the Launcher's search / keyboard code reaches into ---------------------------
@@ -180,7 +224,7 @@ Item {
              : zone === "desktop" ? qsTr("Release to add to the desktop") : "";
     }
     function pinSlotAt(gx, gy) {
-        var cw = Theme.s10 * 2 + Theme.s6, ch = Theme.s4 + Theme.s10 + Theme.s4 + Theme.lhLabel + Theme.s4;
+        var cw = Theme.s10 * 2 + Theme.s6, ch = Theme.s4 + Theme.s10 + Theme.s4 + start.lhLabel + Theme.s4;
         var col = Math.max(0, Math.min(5, Math.floor(gx / cw)));
         var row = Math.max(0, Math.floor(gy / ch));
         return Math.max(0, Math.min(start.pinned.length - 1, row * 6 + col));
@@ -257,7 +301,7 @@ Item {
     function kbPage(sec) {
         var fl = kbFlickFor(sec), it = kbItemFor(sec, 0);
         if (!fl || !it || it.height <= 0) return kbCols(sec);
-        return Math.max(1, Math.floor(fl.height / Math.max(1, Theme.gramRowCompact + Theme.s2))) * kbCols(sec);
+        return Math.max(1, Math.floor(fl.height / Math.max(1, start.gramRowCompact + Theme.s2))) * kbCols(sec);
     }
 
     // ==== the slab: five layers from ONE component ==================================================
@@ -268,6 +312,11 @@ Item {
         level: 1
         floorOn: true
         ground: Theme.elevated
+        // The floor is ONE token for every floating surface (grammar s1c,
+        // owner 2026-11-28: 0.90 still ghosted over a bright window).
+        // StartSlab's own default is still 0.90 for the widget lane, so this
+        // surface names the token rather than inheriting a second number.
+        floorAlpha: Theme.floorAlpha
 
         Item {
             id: body
@@ -283,10 +332,10 @@ Item {
                 property string count: ""
                 width: body.colW; height: lt.implicitHeight
                 Text { id: lt; text: sl.label.toUpperCase(); color: Theme.textDim
-                    font.family: Theme.fUi; font.pixelSize: Theme.tLabel; lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhLabel
+                    font.family: Theme.fUi; font.pixelSize: Theme.tLabel; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
                     font.letterSpacing: Theme.trackLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                 Text { anchors.right: parent.right; text: sl.count; color: Theme.textDim
-                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhLabel
+                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
                     renderType: Theme.textCrisp }
             }
 
@@ -306,9 +355,19 @@ Item {
                 property string mono: ""      // a typographic mark instead of an icon (file rows)
                 property int size: Theme.s10
                 readonly property string found: ai.mono !== "" ? "" : start.iconSrc(ai.icon)
-                // An icon theme can name a file that is not there (a dead link). That is "no icon",
-                // not an empty plate: fall through to the letter tile.
-                readonly property string src: appImg.status === Image.Error ? "" : ai.found
+                // An icon theme can name a file that is not there (a dead link, e.g. Humanity's
+                // devices/48/printer.svg). That is "no icon", not an empty plate: fall through to
+                // the letter tile.
+                //
+                // `dead` is SET by the Image, not read from it. Binding src to appImg.status was a
+                // real loop - src decides `plated`, `plated` decides `logo`, `logo` is the Image's
+                // width and sourceSize, and resizing the Image re-runs its load and moves `status`
+                // (qs: "Binding loop detected for property src", StartCard.qml:355). One imperative
+                // assignment on the way out breaks the cycle; `found` changing clears it, so an
+                // icon that later resolves is not written off forever.
+                property bool dead: false
+                onFoundChanged: ai.dead = false
+                readonly property string src: ai.dead ? "" : ai.found
                 readonly property bool plated: ai.src !== "" && start.isPlated(ai.icon, ai.src)
                 // An APP with no icon at all still sits on the standard plate, its initial where the
                 // logo would be (9c2: an app is always on a plate). The filled letter tile below is
@@ -323,8 +382,8 @@ Item {
                     anchors.centerIn: parent; width: ai.plateSize; height: ai.plateSize
                     CutRectFine {
                         anchors.fill: parent; radius: Theme.rPlate
-                        gradTop: Theme.plateTop; gradMid: Theme.plateMid; gradFoot: Theme.plateFoot
-                        borderWidth: 1; borderColor: Theme.plateEdge
+                        gradTop: start.plateTop; gradMid: start.plateMid; gradFoot: start.plateFoot
+                        borderWidth: 1; borderColor: start.plateEdge
                     }
                     Rectangle {   // the top rule: a horizontal fade, as on the NYXUS plates
                         id: rule
@@ -346,6 +405,7 @@ Item {
                     opacity: ai.plated ? Theme.aLogo : 1
                     sourceSize: Qt.size(Math.round(ai.logo * start.dpr), Math.round(ai.logo * start.dpr))
                     fillMode: Image.PreserveAspectFit; smooth: true
+                    onStatusChanged: if (appImg.status === Image.Error) ai.dead = true
                 }
                 CutRectFine {
                     visible: ai.src === "" && !ai.letterPlate
@@ -398,7 +458,7 @@ Item {
                 readonly property bool dragging: tlDrag.active
                 property real dragX: 0
                 property real dragY: 0
-                width: Theme.s10 * 2; height: Theme.s4 + Theme.s10 + Theme.s4 + Theme.lhLabel
+                width: Theme.s10 * 2; height: Theme.s4 + Theme.s10 + Theme.s4 + start.lhLabel
                 z: tl.dragging ? 20 : 0
                 opacity: tl.dragging ? Theme.aFocus : 1
                 transform: Translate { x: tl.dragX; y: tl.dragY }
@@ -408,7 +468,7 @@ Item {
                 Text { x: Theme.s2; y: Theme.s4 + Theme.s10 + Theme.s4; width: parent.width - 2 * Theme.s2
                     text: tl.app ? tl.app.name : ""; color: Theme.textMuted; horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
-                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhLabel
+                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
                     renderType: Theme.textCrisp }
                 HoverHandler { id: tlHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { acceptedButtons: Qt.LeftButton; onTapped: tl.activated() }
@@ -440,7 +500,7 @@ Item {
                 property string hint: ""
                 property string hi: ""
                 property bool hot: false
-                property int rh: Theme.gramRowBase
+                property int rh: start.gramRowBase
                 property bool draggable: false
                 signal activated()
                 signal contextRequested(point pos)
@@ -458,7 +518,7 @@ Item {
                 readonly property string sysGlyph: ar.app === null ? ""
                     : ar.app.kind === "settings" ? "categories/preferences-system-symbolic.svg"
                     : (ar.app.kind === "file" && !ar.isFile) ? "places/folder-symbolic.svg" : ""
-                readonly property int iconSize: ar.rh >= Theme.gramRowRoomy ? Theme.s10 : Theme.s9
+                readonly property int iconSize: ar.rh >= start.gramRowRoomy ? Theme.s10 : Theme.s9
                 width: body.colW; height: rh
                 Wash { anchors.fill: parent; visible: ar.hot || arHov.hovered }
                 AppIcon {
@@ -480,13 +540,13 @@ Item {
                         color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                         lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp }
                     Text { visible: ar.hint !== ""; text: ar.hint; color: Theme.textDim; width: parent.width; elide: Text.ElideRight
-                        font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhLabel
+                        font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
                         renderType: Theme.textCrisp }
                 }
                 Text { id: kindText
                     anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
                     text: ar.kind; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
-                    lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhLabel; renderType: Theme.textCrisp }
+                    lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp }
                 HoverHandler { id: arHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { acceptedButtons: Qt.LeftButton; onTapped: ar.activated() }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { ar.contextRequested(ep.position); } }
@@ -528,7 +588,7 @@ Item {
                             id: backRow
                             spacing: Theme.s4
                             Text { text: "‹"; color: backLink.hot ? Theme.text : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tTitle
-                                lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhTitle; renderType: Theme.textCrisp }
+                                lineHeightMode: Text.FixedHeight; lineHeight: start.lhTitle; renderType: Theme.textCrisp }
                             Text { text: qsTr("Start"); color: backLink.hot ? Theme.text : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                 lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody
                                 anchors.verticalCenter: parent.verticalCenter; renderType: Theme.textCrisp }
@@ -541,13 +601,13 @@ Item {
                         text: start.view === "all" ? (launcher.alphaMode ? qsTr("All apps") : launcher.catLabel(launcher.activeCat))
                                                    : launcher.helloLine
                         color: Theme.text
-                        x: start.view === "all" ? 0 : -Theme.opticalScript
-                        width: body.colW + (start.view === "all" ? 0 : Theme.opticalScript); elide: Text.ElideRight
+                        x: start.view === "all" ? 0 : -start.opticalScript
+                        width: body.colW + (start.view === "all" ? 0 : start.opticalScript); elide: Text.ElideRight
                         font.family: start.view === "all" ? Theme.fUiTitle : Theme.fScript
-                        font.pixelSize: start.view === "all" ? Theme.tTitle : Theme.tHero
+                        font.pixelSize: start.view === "all" ? Theme.tTitle : start.tHero
                         font.letterSpacing: start.view === "all" ? 0 : Theme.trackScript
                         font.weight: start.view === "all" ? Font.DemiBold : Font.Bold
-                        lineHeightMode: Text.FixedHeight; lineHeight: start.view === "all" ? Theme.lhTitle : Theme.lhHero
+                        lineHeightMode: Text.FixedHeight; lineHeight: start.view === "all" ? start.lhTitle : start.lhHero
                         renderType: Theme.textCrisp
                     }
                     Text {
@@ -556,7 +616,7 @@ Item {
                               : Qt.formatDate(start.now, "dddd · d MMMM")
                         color: Theme.textMuted; font.family: Theme.fUi
                         font.pixelSize: start.hero ? Theme.tHead : Theme.tBody
-                        lineHeightMode: Text.FixedHeight; lineHeight: start.hero ? Theme.lhHead : Theme.lhBody
+                        lineHeightMode: Text.FixedHeight; lineHeight: start.hero ? start.lhHead : Theme.lhBody
                         renderType: Theme.textCrisp
                     }
                 }
@@ -565,7 +625,7 @@ Item {
                 Item {
                     id: search
                     y: titleCol.height + Theme.s6
-                    width: parent.width; height: start.hero ? Theme.gramRowRoomy : Theme.gramRowBase
+                    width: parent.width; height: start.hero ? start.gramRowRoomy : start.gramRowBase
                     readonly property bool typing: dSearch.text !== ""
                     readonly property int textX: Theme.s6 + Theme.s6 + Theme.s4
                     // The field's well. Round corners take the analytic edge (SmoothRect): at 1x the
@@ -580,7 +640,7 @@ Item {
                     Text {
                         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
                         text: "⌕"; color: search.typing ? start.hot0 : Theme.textDim
-                        font.family: Theme.fUi; font.pixelSize: Theme.tHead; lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhHead
+                        font.family: Theme.fUi; font.pixelSize: Theme.tHead; lineHeightMode: Text.FixedHeight; lineHeight: start.lhHead
                         renderType: Theme.textCrisp
                     }
                     Text {
@@ -589,7 +649,7 @@ Item {
                         text: qsTr("Search applications, files and settings…")
                         color: Theme.textDim; font.family: Theme.fUi
                         font.pixelSize: start.hero ? Theme.tHead : Theme.tBody
-                        lineHeightMode: Text.FixedHeight; lineHeight: start.hero ? Theme.lhHead : Theme.lhBody
+                        lineHeightMode: Text.FixedHeight; lineHeight: start.hero ? start.lhHead : Theme.lhBody
                         renderType: Theme.textCrisp
                     }
                     TextInput {
@@ -653,7 +713,7 @@ Item {
                                 Text { anchors.right: parent.right
                                     text: moreLink.hot ? qsTr("All apps") + "  ›" : start.pinned.length
                                     color: moreLink.hot ? Theme.text : Theme.textDim
-                                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhLabel
+                                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
                                     renderType: Theme.textCrisp }
                                 HoverHandler { id: moreHov; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: start.showAll() }
@@ -710,7 +770,7 @@ Item {
                                         required property var modelData
                                         required property int index
                                         readonly property string mono: start.fileMono(modelData.name)
-                                        width: (body.colW - Theme.s6) / 2; height: Theme.gramRowCompact
+                                        width: (body.colW - Theme.s6) / 2; height: start.gramRowCompact
                                         Wash { anchors.fill: parent; visible: launcher.kbIs("recent", rc.index) || rcHov.hovered }
                                         // GRAMMAR 9c2: a recent FILE is a system item, so it is a glyph in a row - no tile
                                         Item { width: Theme.s9; height: Theme.s9; anchors.verticalCenter: parent.verticalCenter
@@ -754,7 +814,7 @@ Item {
                                         id: pl
                                         required property var modelData
                                         required property int index
-                                        width: ((body.colW - Theme.s6) / 2 - Theme.s2) / 2; height: Theme.gramRowCompact
+                                        width: ((body.colW - Theme.s6) / 2 - Theme.s2) / 2; height: start.gramRowCompact
                                         Wash { anchors.fill: parent; visible: launcher.kbIs("places", pl.index) || plHov.hovered }
                                         // GRAMMAR 9c2: tiles/plates are for APPS. A folder is a glyph in a row and follows the look
                                         LookGlyph { file: start.placeSymbolic(pl.modelData.name); anchors.verticalCenter: parent.verticalCenter }
@@ -798,7 +858,7 @@ Item {
                                     height: azItem.first ? (azItem.index === 0 ? Theme.s8 : Theme.s9 - Theme.s2) : 0
                                     Text { x: Theme.s4 + Theme.s9 + Theme.s4; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s2
                                         text: launcher.alphaLetter(azItem.modelData); color: start.hot0
-                                        font.family: Theme.fUi; font.pixelSize: Theme.tLabel; lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhLabel
+                                        font.family: Theme.fUi; font.pixelSize: Theme.tLabel; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
                                         font.weight: Font.DemiBold; font.letterSpacing: Theme.trackLabel; renderType: Theme.textCrisp }
                                     Rectangle { anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s2 + 6
                                         x: Theme.s4 + Theme.s9 + Theme.s4 + Theme.s8; width: parent.width - x; height: 1
@@ -806,7 +866,7 @@ Item {
                                 }
                                 AppRow {
                                     id: azRow
-                                    app: azItem.modelData; rh: Theme.gramRowCompact
+                                    app: azItem.modelData; rh: start.gramRowCompact
                                     hot: launcher.kbIs("apps", azItem.index)
                                     draggable: true
                                     onActivated: launcher.launch(azItem.modelData.exec)
@@ -876,24 +936,24 @@ Item {
                             bottomPadding: Theme.s9
                             SecLabel { label: qsTr("Answer") }
                             Item {
-                                width: body.colW; height: Theme.gramRowHero
+                                width: body.colW; height: start.gramRowHero
                                 Wash { anchors.fill: parent }
                                 Column {
                                     x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
                                     width: parent.width - x - ansKind.width - Theme.s6 - Theme.s4
                                     Text { text: launcher.answer ? launcher.answer.text : ""; width: parent.width; elide: Text.ElideRight
                                         color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
-                                        lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhTitle; renderType: Theme.textCrisp }
+                                        lineHeightMode: Text.FixedHeight; lineHeight: start.lhTitle; renderType: Theme.textCrisp }
                                     Text { text: launcher.answer ? launcher.answer.line : ""; width: parent.width; elide: Text.ElideRight
                                         color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
-                                        lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhLabel; renderType: Theme.textCrisp }
+                                        lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp }
                                 }
                                 Text { id: ansKind
                                     anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
                                     text: launcher.answerCopied ? qsTr("Copied") : qsTr("Copy  ·  Enter")
                                     color: launcher.answerCopied ? Theme.ok : Theme.textDim
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
-                                    lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhLabel; renderType: Theme.textCrisp }
+                                    lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp }
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: launcher.copyAnswer() }
                             }
@@ -924,7 +984,7 @@ Item {
                                     kind: start.kindWord(rw.modelData)
                                     hint: rw.index === 0 ? ((rw.modelData.kind === "file" || rw.modelData.kind === "settings")
                                                             ? qsTr("Open  ·  Enter") : qsTr("Launch  ·  Enter")) : ""
-                                    rh: rw.index === 0 ? Theme.gramRowHero : Theme.gramRowCompact
+                                    rh: rw.index === 0 ? start.gramRowHero : start.gramRowCompact
                                     hot: launcher.kbIs("list", rw.index) || (rw.index === 0 && launcher.kbIdx < 0 && launcher.answer === null)
                                     onActivated: launcher.launch(rw.modelData.exec)
                                     onContextRequested: function (pos) { launcher.openContextFor(rwRow, rw.modelData, pos); }
@@ -980,7 +1040,7 @@ Item {
                         Text { id: nameText; text: launcher.userName; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                         Text { id: hostText; text: launcher.hostName; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
-                            lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhLabel; renderType: Theme.textCrisp } }
+                            lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp } }
                     HoverHandler { id: acctHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: launcher.openQmlSettings("account") }
                 }
@@ -1010,7 +1070,7 @@ Item {
                                 visible: fb.hot
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.top; anchors.bottomMargin: Theme.s4
-                                width: tipText.implicitWidth + 2 * Theme.s4; height: Theme.lhLabel + Theme.s2
+                                width: tipText.implicitWidth + 2 * Theme.s4; height: start.lhLabel + Theme.s2
                                 radius: Theme.r1; antialiasing: true
                                 color: Theme.elevated
                                 border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aBorder)

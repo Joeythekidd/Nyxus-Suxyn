@@ -124,7 +124,6 @@ SetPage {
             model: page.ready ? Object.keys(HardwareCaps.providers) : []
             delegate: SetRow {
                 required property var modelData
-                glyph: ""
                 title: modelData
                 sub: qsTr("Provides ") + HardwareCaps.providers[modelData].join(", ")
             }
@@ -132,7 +131,6 @@ SetPage {
 
         SetRow {
             visible: page.ready
-            glyph: ""
             title: qsTr("Maker drivers loaded automatically")
             sub: HardwareCaps.vendorModules.length > 0
                  ? HardwareCaps.vendorModules.join(", ")
@@ -152,7 +150,6 @@ SetPage {
                      + "adjusted with its own buttons, which this page cannot do.")
 
         SetRow {
-            glyph: ""
             title: qsTr("Brightness")
             sub: HardwareCaps.hasBacklight
                  ? HardwareCaps.backlights[0].name + " · "
@@ -207,7 +204,6 @@ SetPage {
                      + "this computer actually has.")
 
         SetRow {
-            glyph: ""
             title: qsTr("Firmware performance mode")
             sub: HardwareCaps.hasProfile
                  ? qsTr("Set in the firmware · quiet, balanced or performance")
@@ -253,7 +249,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Energy preference")
             // TRK-3745: both halves of this line were reading fields that did
             // not exist. `policies` and `driver` are now probed and emitted;
@@ -303,7 +298,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Processor speed policy")
             sub: HardwareCaps.hasGovernor
                  ? qsTr("Performance keeps the processor fast · powersave lets it slow down")
@@ -341,7 +335,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Power profiles")
             sub: qsTr("Power saver, Balanced or Performance")
             navigates: true
@@ -384,7 +377,6 @@ SetPage {
                 readonly property string fanName: String(modelData.name || "")
                 readonly property int fanCut: fanName.indexOf(":")
                 readonly property string fanChip: fanCut > 0 ? fanName.substring(0, fanCut) : ""
-                glyph: ""
                 // "dell_smm:fan1_input" → "Fan 1", falling back to whatever
                 // the node is actually called if it is not numbered.
                 title: {
@@ -435,7 +427,6 @@ SetPage {
         // while the page was open. A mode nobody has run here carries no
         // number rather than borrowing the owner's laptop's.
         SetRow {
-            glyph: ""
             title: qsTr("Fan speed control")
             sub: {
                 if (!HardwareCaps.canSetFan)
@@ -510,7 +501,6 @@ SetPage {
                      + "protocol this desktop does not include, so no colour wheel is shown.")
 
         SetRow {
-            glyph: ""
             title: qsTr("Backlight level")
             sub: HardwareCaps.hasKbdLed ? HardwareCaps.kbdLeds[0].name : ""
             available: HardwareCaps.canSetKbdLed
@@ -565,7 +555,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Stop charging at")
             sub: HardwareCaps.canSetChargeLimit
                  ? qsTr("100% means no limit · 80% suits a laptop that stays plugged in")
@@ -596,7 +585,6 @@ SetPage {
 
         SetRow {
             visible: HardwareCaps.chargeLimitIsZero
-            glyph: ""
             title: qsTr("This battery reports a limit of 0")
             sub: qsTr("That means no limit, so 100% is shown above")
         }

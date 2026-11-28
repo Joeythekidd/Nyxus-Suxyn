@@ -2115,8 +2115,20 @@ PanelWindow {
     // two full rows of apps, the recent row and all four quick tiles. Still far inside the
     // screen (the MSI's 1080 leaves 968).
     readonly property int swellHeight: Math.min(root.daily ? Theme.hStart : 760, availH)
+    // 2026-11-28 — this read `Theme.wStart`, which commit be8bddb deleted from
+    // Theme.qml when it pushed a stale staging copy over the tree. An undefined
+    // token makes Math.min() NaN and the int clamps to 0, so the launcher mapped
+    // a 24 px sliver (`nyxus-launcher xywh 20 312 24 696`) and the Start card was
+    // invisible while `start state` reported it open: a missing token is a silent
+    // zero, not an error.
+    //
+    // The value is 560, and deliberately NOT Theme.wColumn (680): wColumn was
+    // raised for the Settings window, and the approved Start render
+    // (.preview-home/shots/StartCanon.png) is 608 x 672 = 560 + two s8 gutters.
+    // StartCard.qml carries the same token, with the same note, until Theme does.
+    readonly property int startColumn: 560
     readonly property int swellWidth: Math.min(
-        root.daily ? Theme.wStart + 2 * Theme.s8 : 760, availW)
+        root.daily ? root.startColumn + 2 * Theme.s8 : 760, availW)
     readonly property int layerW: swellWidth + Theme.bloomPad
     readonly property int layerH: swellHeight + Theme.bloomPad
 
@@ -2240,7 +2252,10 @@ PanelWindow {
         SkyBehind {
             z: -1
             anchors.fill: parent
-            live: root.contentShown
+            live: false                // Direction A floor mode "token": no sky crop.
+            visible: false             // The COMPONENT is untouched - the bar and
+                                       // widget lanes still use it. This one surface
+                                       // just no longer uses it as its floor.
             paneScreenX: Theme.s7 + card.x
             paneScreenY: (root.screen ? root.screen.height : 800)
                          - (Theme.chromeH - Theme.bloomPad + root.barGap)
@@ -2249,6 +2264,13 @@ PanelWindow {
             screenH: root.screen ? root.screen.height : 800
             radius: Theme.r3
         }
+
+        // Direction A, floor mode "token" (owner-approved option a): an opaque
+        // ground of Theme.elevated at Theme.floorAlpha, NO sky crop. This is what
+        // stops the wallpaper brushing through the panel. z:-1 puts it under every
+        // painted layer. Widgets keep the no-floor canon; floating surfaces do not.
+        // Daily's own card (`dcard`, below) takes the same floor from StartSlab.
+        SurfaceFloor { cornerRadius: Theme.r3 }
 
         // The rise is a TRANSFORM, not a `y` binding. `y` participates in
         // the window's implicit size, so animating it makes the surface

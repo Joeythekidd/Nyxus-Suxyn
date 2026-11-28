@@ -120,7 +120,7 @@ SetPage {
         Column {
             id: col
             width: parent.width
-            spacing: Theme.s3
+            spacing: Theme.s4
             SetIceFace {
                 width: col.width
                 kicker: row.label
@@ -129,7 +129,7 @@ SetPage {
                 selected: page.isSaved(row.name)
             }
             Row {
-                spacing: Theme.s3
+                spacing: Theme.s4
                 SetButton {
                     text: qsTr("Save current layout")
                     busy: page.busy(row.name, "save")

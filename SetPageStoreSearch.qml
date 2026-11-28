@@ -168,7 +168,7 @@ SetPage {
         required property var modelData
         readonly property var app: modelData
         readonly property string k: page.keyOf(modelData)
-        glyph: app.installed ? "" : (app.source === "flatpak" ? "" : "")
+        icon: app.installed ? "check" : (app.source === "" ? "box" : "")
         title: app.name + (app.version ? "  " + app.version : "")
         sub: {
             var bits = [];
@@ -183,7 +183,7 @@ SetPage {
             text: rr.app.installed ? qsTr("Installed")
                   : page.armedKey === rr.k ? qsTr("Install %1?").arg(rr.app.name)
                   : qsTr("Install")
-            glyph: rr.app.installed ? "" : ""
+            icon: rr.app.installed ? "check" : ""
             primary: page.armedKey === rr.k
             tone: page.tone
             enabled: !rr.app.installed && (page.busyKey === "" || page.busyKey === rr.k)
@@ -214,7 +214,7 @@ SetPage {
               + qsTr("Sources and the confirmation follow the Store settings.")
 
         SetRow {
-            glyph: ""
+            icon: "search"
             title: page.searching ? qsTr("Searching…")
                    : page.res && page.ranQuery !== ""
                      ? qsTr("%1 results for “%2”")
@@ -232,7 +232,7 @@ SetPage {
         }
         SetRow {
             visible: page.res !== null && page.res.notes && page.res.notes.length > 0
-            glyph: ""
+            icon: "info"
             title: qsTr("Some sources did not answer")
             sub: page.res && page.res.notes ? page.res.notes.join(" · ") : ""
         }
@@ -242,7 +242,7 @@ SetPage {
             // `helper` field at all, and this row used to claim the helper was
             // missing on a machine where it is installed.
             visible: page.res !== null && page.res.ok === true && !page.res.helper
-            glyph: ""
+            icon: "warn"
             title: qsTr("Installer missing")
             sub: qsTr("The Nyxus installer tool is missing, so a slower method is used")
         }
@@ -305,7 +305,7 @@ SetPage {
                  && page.res.flatpak.length === 0
         tone: page.tone
         SetRow {
-            glyph: ""
+            icon: "info"
             title: qsTr("Nothing found")
             sub: qsTr("Try a shorter word, or what the app does, like “video editor”")
         }

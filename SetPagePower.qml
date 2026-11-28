@@ -495,7 +495,7 @@ SetPage {
             valueText: page.profile !== "" ? page.profile : ""
 
             RowLayout {
-                spacing: Theme.s3
+                spacing: Theme.s4
 
                 LiveMark {
                     id: profileMark
@@ -542,7 +542,7 @@ SetPage {
 
         SetRow {
             visible: page.batRead && page.batPresent
-            glyph: ""
+            icon: "bolt"
             title: qsTr("Battery health")
             sub: page.batHealth >= 0
                  ? qsTr("Holds %1 %3 of %2 %3 when new").arg(page.batFull.toFixed(1))
@@ -553,7 +553,7 @@ SetPage {
 
         SetRow {
             visible: page.batRead && page.batPresent
-            glyph: ""
+            icon: "refresh"
             title: qsTr("Charge cycles")
             sub: page.batCycles > 0
                  ? qsTr("Full charge and drain cycles so far")
@@ -566,7 +566,6 @@ SetPage {
         // privileged write); this row shows the answer and opens it.
         SetRow {
             visible: Sys.hasBattery
-            glyph: ""
             title: qsTr("Charge limit")
             sub: !HardwareCaps.probed
                  ? (HardwareCaps.lastError !== "" ? qsTr("Could not check this battery: %1").arg(HardwareCaps.lastError)
@@ -593,7 +592,7 @@ SetPage {
         note: qsTr("A change asks for your password once and applies straight away. The lock screen still comes up before any sleep.")
 
         SetRow {
-            glyph: ""
+            icon: "display"
             title: qsTr("Lid closed on battery")
             sub: qsTr("What happens when you shut the lid unplugged")
             available: page.lidCanWrite
@@ -608,7 +607,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "bolt"
             title: qsTr("Lid closed while plugged in")
             sub: qsTr("What happens when you shut the lid on the charger")
             available: page.lidCanWrite
@@ -623,7 +622,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "display"
             title: qsTr("Lid closed while docked")
             sub: qsTr("With an external screen connected")
             available: page.lidCanWrite
@@ -638,7 +637,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "power"
             title: qsTr("Power button")
             sub: qsTr("What a short press of the power button does")
             available: page.lidCanWrite
@@ -665,7 +664,7 @@ SetPage {
         note: qsTr("There is no automatic sleep timer. This computer stays awake until you close the lid or choose Sleep.")
 
         SetRow {
-            glyph: ""
+            icon: "moon"
             title: qsTr("Sleep now")
             sub: qsTr("Locks the screen, then sleeps · any key or the lid wakes it")
             available: page.sleepAllowed
@@ -675,7 +674,7 @@ SetPage {
 
             SetButton {
                 text: qsTr("Sleep")
-                glyph: ""
+                icon: "moon"
                 tone: page.tone
                 enabled: page.sleepAllowed && !sleeper.running
                 onClicked: { page.sleepNote = ""; sleeper.running = true; }
@@ -683,7 +682,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "snow"
             title: qsTr("Hibernate")
             sub: qsTr("Saves everything to disk and powers off · slower to wake, uses no battery")
             available: page.hibAvailable
@@ -694,7 +693,7 @@ SetPage {
 
             SetButton {
                 text: qsTr("Hibernate")
-                glyph: ""
+                icon: "snow"
                 tone: page.tone
                 enabled: page.hibAvailable && !hibernator.running
                 onClicked: { page.sleepNote = ""; hibernator.running = true; }
@@ -715,7 +714,7 @@ SetPage {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.s5
+            spacing: Theme.s6
             SetButton {
                 text: qsTr("Sleep now")
                 icon: "moon"

@@ -276,7 +276,7 @@ SetPage {
         visible: page.lastNote !== "" || page.lastFailed
 
         SetRow {
-            glyph: page.lastFailed ? "\uf071" : "\uf00c"
+            icon: page.lastFailed ? "warn" : "check"
             title: page.lastNote !== "" ? page.lastNote
                                         : qsTr("Something went wrong updating a default.")
         }
@@ -287,7 +287,7 @@ SetPage {
         tone: page.tone
 
         SetRow {
-            glyph: "\uf135"
+            icon: "bolt"
             title: qsTr("Startup apps")
             sub: qsTr("What opens by itself when you sign in")
             navigates: true

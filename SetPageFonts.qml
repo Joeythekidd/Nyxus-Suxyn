@@ -327,8 +327,8 @@ SetPage {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.s5
-            Layout.rightMargin: Theme.s5
+            Layout.leftMargin: Theme.s6
+            Layout.rightMargin: Theme.s6
             text: qsTr("The quick brown fox jumps")
             color: Theme.text
             elide: Text.ElideRight
@@ -349,7 +349,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Apply")
-                glyph: ""
                 tone: page.tone
                 busy: applier.running
                 onClicked: { fontList.running = true; page.apply(); }
@@ -376,7 +375,7 @@ SetPage {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.s3
+            spacing: Theme.s4
 
             SetIceFace {
                 property string key: "font_rgba"; property string defaultValue: "rgb"
@@ -511,7 +510,7 @@ SetPage {
         note: qsTr("Fonts you add yourself are available to every app straight away. Fonts that came with the system are not listed here.")
 
         SetRow {
-            glyph: "\uf031"
+            icon: "type"
             title: qsTr("Install fonts")
             sub: qsTr("Pick .ttf or .otf files · the originals are left where they are")
             available: page.canCache
@@ -530,7 +529,7 @@ SetPage {
 
         SetRow {
             visible: page.fontNote !== ""
-            glyph: "\uf05a"
+            icon: "info"
             title: page.fontNote
         }
 

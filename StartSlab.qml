@@ -157,7 +157,12 @@ Item {
     // 0.90 chosen by MEASUREMENT (owner 2026-11-28; shots/FxFloorAlpha-*.png): contrast stays >= 8.8:1 at every alpha, so GHOSTING decides:
     // +0.7 counts over solid at 0.90 (not visible), +2.3 at 0.80 (visible). Escalation if ghosting is reported in daily use: 0.95.
     // Never fix ghosting by darkening one surface. Widgets set floorOn:false, which makes it irrelevant to them. LAYOUT_GRAMMAR.md 1c.
-    property real floorAlpha: Theme.floorAlpha      // the ONE value (Theme, grammar 1c); was a literal 0.90 here (same value)
+    property real floorAlpha: 0.90      // THIS slab's own ground. Floating surfaces
+                                       // (Start, flyout, menus, toasts, OSDs, dialogs,
+                                       // power menu) override with Theme.floorAlpha
+                                       // 0.95 - owner 2026-11-28: the 0.95 floor is for
+                                       // floating surfaces ONLY. Widgets stay floorless
+                                       // and Settings keeps its own ground.
     property real edgeGlaze: 1.0
     property real edgeEdging: 0.85
     property real edgeBleed: 1.0

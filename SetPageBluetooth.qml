@@ -361,7 +361,6 @@ SetPage {
                         // "Disconnect" and not a moment otherwise.
                         SetButton {
                             text: pd.modelData.connected ? qsTr("Disconnect") : qsTr("Connect")
-                            glyph: ""
                             tone: page.tone
                             danger: !!pd.modelData.connected
                             confirmText: qsTr("Disconnect %1").arg(Sys.btLabel(pd.modelData))
@@ -375,7 +374,6 @@ SetPage {
 
                         SetButton {
                             text: qsTr("Forget")
-                            glyph: ""
                             danger: true
                             confirmText: qsTr("Forget %1").arg(Sys.btLabel(pd.modelData))
                             onClicked: {
@@ -409,7 +407,6 @@ SetPage {
                             delegate: SetButton {
                                 required property var modelData
                                 text: modelData.label
-                                glyph: ""
                                 primary: pd.audioCard
                                          && modelData.value === pd.audioCard.active_profile
                                 onClicked: page.setProfile(pd.modelData, modelData.value)
@@ -443,7 +440,6 @@ SetPage {
 
             SetButton {
                 text: page.scanning ? qsTr("Stop") : qsTr("Scan")
-                glyph: ""
                 tone: page.tone
                 onClicked: page.setScanning(!page.scanning)
             }
@@ -466,7 +462,6 @@ SetPage {
 
                 SetButton {
                     text: qsTr("Pair")
-                    glyph: ""
                     tone: page.tone
                     onClicked: Sys.btActivate(nd.modelData)
                 }

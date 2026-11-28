@@ -2813,6 +2813,15 @@ Singleton {
     readonly property int  hStart:     672  // Start card height
     readonly property int  lhBody:     20   // body line height (the caret uses this)
 
+    // The floor (grammar s1c). ONE rule, two cases - not two materials.
+    // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating
+    // surfaces sit over app windows and need a floor or the window reads
+    // through. 0.90 chosen by measurement over a busy window, 2026-11-28.
+    // 0.95 since 2026-11-28 (owner): 0.90 still ghosted. Direction A floor
+    // mode "token" = Theme.elevated, NO sky crop. A floating surface that
+    // keeps SkyBehind is on floor mode "b" (the sky IS the floor) and will
+    // show the wallpaper brushing through - that is what this replaces.
+
     // ── ICON TIERS (grammar 9d), lane 1 2026-11-28. Read only by the redesign's icon
     // components (SetGlyph, SetAppIcon); nothing the bar or the lock screen loads reads them.
     readonly property int  iconSmallMax: 20    // <= this: the glyph alone; above it: the disc (ground, ring, glyph)
@@ -2827,15 +2836,15 @@ Singleton {
     readonly property real aSolid:       1.0   // fully opaque: a fill at full strength (the hovered ON switch)
 
     // ── THE GLASS EDGE'S THREE COLOUR POOLS (GlassEdgeFine, the approved glass). They were literal
-    // per-look vectors in GlassEdgeFine.qml; now tokens with the same values: Glacier plum / teal / plum,
-    // Magma gold / the look seam / near-black. Read only by GlassEdgeFine. Lane 1.
-    // They are VECTORS, not colours, on purpose: a `color` keeps 16-bit channels (0.969 became 0.968994),
-    // which moved the shader's dither by one level on every glass surface (verifier round 2, R4). A
-    // vector4d carries the exact floats the shader was given before. x, y, z = the colour; w unused.
-    readonly property vector4d glassPoolA: lookMagma ? Qt.vector4d(0.969, 0.659, 0.231, 0) : Qt.vector4d(0.682, 0.125, 0.424, 0)
-    readonly property vector4d glassPoolB: lookMagma ? Qt.vector4d(lookSeam.r, lookSeam.g, lookSeam.b, 0)
-                                                     : Qt.vector4d(0.039, 0.635, 0.839, 0)
-    readonly property vector4d glassPoolC: lookMagma ? Qt.vector4d(0.020, 0.008, 0.012, 0) : Qt.vector4d(0.537, 0.098, 0.333, 0)
+    // per-look vectors in GlassEdgeFine.qml; now tokens with the same values (to 1/255): Glacier plum /
+    // teal / plum, Magma gold / the look seam / near-black. Read only by GlassEdgeFine. Lane 1.
+    // Written as the exact floats the shader was given (a hex rounds to 1/255 and moved the dither).
+    // vector3d, NOT color: a QColor keeps 16-bit channels (0.969 -> 0.968994), which moved the shader input and
+    // flipped the glass dither by one level on every glass panel (verifier lane1 round 2, R2). Floats keep
+    // the shader input exactly what the literal vectors gave it.
+    readonly property vector3d glassPoolA: lookMagma ? Qt.vector3d(0.969, 0.659, 0.231) : Qt.vector3d(0.682, 0.125, 0.424)
+    readonly property vector3d glassPoolB: lookMagma ? Qt.vector3d(lookSeam.r, lookSeam.g, lookSeam.b) : Qt.vector3d(0.039, 0.635, 0.839)
+    readonly property vector3d glassPoolC: lookMagma ? Qt.vector3d(0.020, 0.008, 0.012) : Qt.vector3d(0.537, 0.098, 0.333)
 
     // ── INSTRUMENT ROLES (Lane 5 request, 2026-11-28: lanes/lane5/TOKEN_REQUESTS_FACEKIT.md). ──────────
     // The per-look literals FaceKit.qml carried, as named tokens with EXACTLY the same two values, so the
@@ -2871,6 +2880,12 @@ Singleton {
     readonly property color instDim:       lookMagma ? "#b49f95" : textDim     // tinted dim text
     readonly property color instFaint:     lookMagma ? "#8c776d" : "#7d88aa"   // the faintest label, below dim
 
+    // ── RESTORED 2026-11-28, verbatim from ff0dbbf ──────────────────────
+    // Lost when a stale Theme.qml was pushed over live in be8bddb. My first
+    // restore took only the FIRST line of each declaration, which truncated
+    // three two-line ternaries (plateTop/plateMid/plateEdge) and stopped the
+    // file parsing - three reloads failed silently while the old generation
+    // stayed on screen. Taken verbatim this time.
     // ── THE START CARD'S OWN MEASURES ────────────────────────────────────
     // The approved Start render (.preview-home/shots/StartCanon*.png) was
     // drawn with the grammar's ORIGINAL numbers: a 560 column and the s4
@@ -2925,7 +2940,9 @@ Singleton {
     // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating
     // surfaces sit over app windows and need a floor or the window reads
     // through. 0.90 chosen by measurement over a busy window, 2026-11-28.
-    readonly property real floorAlpha: 0.90
+
+
+    readonly property real floorAlpha: 0.95
 
     // The z ladder (grammar s8). Within a surface, then between surfaces.
     readonly property int zFloor:   0
@@ -3205,6 +3222,47 @@ Singleton {
     readonly property var curveSnap: [0.30, 1.42, 0.55, 1.00, 1, 1]
 
     readonly property int riseDist: 14   // how far small things travel up
+
+    // ══ POLISH PRIMITIVES (owner's polish spec, 2026-11-28) ══════════════
+    // Surfaces READ these; nobody invents their own. Components that use
+    // them: SmoothRect (crisp edge), CanonEdge (the ONE canonical edge),
+    // HoverWash (hover/press), Presence (open/close), FocusRing, GreetingGlow.
+    // Named durations the owner asked for (motionMs zeroes them under
+    // Prefs.reducedMotion):
+    readonly property int durHover:  motionMs(120)   // hover wash / sheen in+out
+    readonly property int durOpen:   motionMs(160)   // open/close fade and rise, no bounce
+    readonly property int openRisePx: 6              // how far an opening surface rises
+    // Hover = soft lit wash + faint sheen; press = slight dim. Alphas are
+    // multipliers of the ladder, not new colours.
+    readonly property real hoverWashA:  aWash        // 0.10 lit wash
+    readonly property real hoverSheenA: 0.14         // 1 px top sheen, peak
+    readonly property real pressDimA:   0.16         // slight dim under a press
+    // Search focus ring: thin and lit, never a second outline colour.
+    readonly property real focusRingW:     1        // logical px, snapped to device px
+    readonly property int  focusRingGap:   2        // gap outside the field
+    readonly property real focusRingA:     aFocus
+    readonly property real focusRingHaloA: aRim
+    // Greeting: very soft glow in the theme colour, barely there.
+    readonly property real greetGlowA: 0.13
+    // THE canonical edge = the live widgets' `classic` face (Widgets.qml
+    // 733-888). Read by CanonEdge.qml; surfaces that look dull used
+    // glaze 0.42 / bleed 0.55 instead.
+    readonly property real edgePaintMid:      0.34
+    readonly property real edgeGlaze:         1.0
+    readonly property real edgeBleed:         1.0
+    readonly property real edgeEdging:        0.85
+    readonly property int  edgeMirrorDepth:   10
+    readonly property real edgeMirrorStrength: 0.46
+    readonly property real edgeSeamA:         0.45   // seam = soften(lookSeam, edgeSeamA)
+    readonly property real edgeSeamHoverA:    0.85
+    readonly property color edgeSeam:         soften(lookSeam, edgeSeamA)
+    readonly property color pressDim:         soften(swellGroundFoot, pressDimA)
+    readonly property color hoverWash:        soften(plumGlow, hoverWashA)
+    readonly property color hoverSheen:       soften(text, hoverSheenA)
+    readonly property color focusRing:        soften(plumGlow, focusRingA)
+    readonly property color focusRingHalo:    soften(plumGlow, focusRingHaloA)
+    readonly property color greetGlow:        soften(plumGlow, greetGlowA)
+
 
     // ── elevation · light, never shadow ──────────────────────────────
     // On a near-black desktop a drop shadow is invisible, and faking one

@@ -217,14 +217,12 @@ SetPage {
               + qsTr("This does not change the volume of music or videos.")
 
         SetRow {
-            glyph: ""
             title: qsTr("System UI sounds")
             sub: qsTr("On plays desktop sounds · off keeps the desktop silent")
             SetSwitch { key: "ui_sounds"; defaultValue: true; tone: page.tone }
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("UI volume")
             sub: qsTr("Separate from music and videos · 40% to start")
             available: SettingsStore.boolValue("ui_sounds", true)
@@ -240,7 +238,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Press")
             sub: qsTr("Soft click when a control takes the press")
             available: SettingsStore.boolValue("ui_sounds", true)
@@ -249,7 +246,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Notify")
             sub: qsTr("Chime for notifications and messages")
             available: SettingsStore.boolValue("ui_sounds", true)
@@ -258,7 +254,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Knock")
             sub: qsTr("Bump when something hits a screen edge")
             available: SettingsStore.boolValue("ui_sounds", true)
@@ -267,7 +262,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Lock")
             sub: qsTr("Plays when the screen locks and unlocks")
             available: SettingsStore.boolValue("ui_sounds", true)
@@ -314,7 +308,7 @@ SetPage {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s4
                     Layout.rightMargin: Theme.s4
-                    spacing: Theme.s3
+                    spacing: Theme.s4
 
                     SetSlider {
                         Layout.fillWidth: true
@@ -399,7 +393,7 @@ SetPage {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s4
                     Layout.rightMargin: Theme.s4
-                    spacing: Theme.s3
+                    spacing: Theme.s4
 
                     SetSlider {
                         Layout.fillWidth: true
@@ -596,7 +590,6 @@ SetPage {
         SetButton {
             Layout.leftMargin: Theme.s4
             text: qsTr("Play a test tone")
-            glyph: ""
             tone: page.tone
             busy: testSound.running
             enabled: !previewAll.running
@@ -606,7 +599,6 @@ SetPage {
         SetButton {
             Layout.leftMargin: Theme.s4
             text: qsTr("Preview all")
-            glyph: ""
             tone: page.tone
             busy: previewAll.running
             busyText: qsTr("Playing the sounds…")

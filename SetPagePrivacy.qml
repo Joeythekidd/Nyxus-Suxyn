@@ -378,7 +378,7 @@ SetPage {
         note: qsTr("The shared list of recently opened files that file pickers and many apps show. Apps with their own history keep it separately.")
 
         SetRow {
-            glyph: "\uf1da"
+            icon: "clock"
             title: qsTr("Recent files list")
             sub: page.recentCount === -2 ? qsTr("No list on this account yet")
                  : (page.recentCount < 0 ? qsTr("Reading…")
@@ -397,7 +397,7 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf017"
+            icon: "clock"
             title: qsTr("Remember recent files")
             sub: qsTr("Off stops apps adding to the list · it does not clear what is already there")
             available: page.rememberKnown
@@ -430,7 +430,7 @@ SetPage {
 
         SetRow {
             visible: !page.permsRead || !page.hasFlatpak
-            glyph: "\uf505"
+            icon: "shield"
             title: qsTr("Stored app permissions")
             sub: !page.permsRead ? qsTr("Reading…") : ""
             available: !page.permsRead || page.hasFlatpak
@@ -449,7 +449,7 @@ SetPage {
             delegate: SetRow {
                 id: permRow
                 required property var modelData
-                glyph: "\uf505"
+                icon: "shield"
                 title: String(permRow.modelData.app)
                 sub: page.permSummary(permRow.modelData.rows)
 
@@ -501,13 +501,13 @@ SetPage {
 
         SetRow {
             visible: page.deviceError !== ""
-            glyph: ""
+            icon: "warn"
             title: qsTr("Device privacy status unavailable")
             sub: page.deviceError
         }
 
         SetRow {
-            glyph: ""
+            icon: "cam"
             title: qsTr("Camera in use now")
             sub: page.usesText(page.cameraRows(),
                                qsTr("No app is using the camera") + "\n" + page.cameraDeviceText())
@@ -515,28 +515,28 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "sound"
             title: qsTr("Microphone in use now")
             sub: page.usesText(page.microphoneRows(), qsTr("No app is using the microphone"))
             valueText: page.microphoneRows().length > 0 ? qsTr("in use") : qsTr("quiet")
         }
 
         SetRow {
-            glyph: ""
+            icon: "cam"
             title: qsTr("Camera privacy block")
             available: false
             unavailableReason: qsTr("Not available · blocking the camera needs system-level control that is not installed")
         }
 
         SetRow {
-            glyph: ""
+            icon: "sound"
             title: qsTr("Microphone privacy block")
             available: false
             unavailableReason: qsTr("Not available · apps can undo a mute, so it is not a real block")
         }
 
         SetRow {
-            glyph: ""
+            icon: "sound"
             title: qsTr("Microphone mute (not a block)")
             sub: qsTr("A simple mute · apps may be able to turn it back on")
             valueText: page.micMuteText()
@@ -550,13 +550,13 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "refresh"
             title: qsTr("Refresh camera and microphone status")
             sub: qsTr("Only reads the status · never mutes or blocks anything")
 
             SetButton {
                 text: qsTr("Refresh")
-                glyph: ""
+                icon: "refresh"
                 tone: page.tone
                 busy: deviceProc.running
                 onClicked: deviceProc.running = true

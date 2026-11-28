@@ -574,6 +574,14 @@ PanelWindow {
         Keys.onEscapePressed: root.collapse()
         Keys.onPressed: function (e) { if (card.key(e)) e.accepted = true; }
 
+        // Direction A floor mode "token": the one shared floor under the card (Theme.floorAlpha), the
+        // same instance every floating surface stands on. It rides with the card (slide and fade).
+        Item {
+            x: card.x; y: card.y; width: card.width; height: card.height
+            opacity: card.opacity; visible: card.visible
+            SurfaceFloor { cornerRadius: Theme.r3 }
+        }
+
         FlyCard {
             id: card
             host: root

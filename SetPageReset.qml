@@ -84,7 +84,6 @@ SetPage {
         note: qsTr("All your settings are kept in one file. Resetting a setting puts it back to what a fresh install has.")
 
         SetRow {
-            glyph: ""
             title: qsTr("Where it is kept")
             sub: SettingsStore.path
             valueText: SettingsStore.loaded
@@ -95,7 +94,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("File version")
             sub: SettingsStore.schemaVersion === SettingsStore.schemaCurrent
                  ? qsTr("Version ") + SettingsStore.schemaVersion + qsTr(" · up to date")
@@ -106,7 +104,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Last backup")
             sub: SettingsStore.lastBackup === ""
                  ? qsTr("None yet · a backup is made before any update or full reset")
@@ -114,7 +111,6 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
             title: qsTr("Preview the update")
             sub: page.dryRunText === ""
                  ? qsTr("Lists what an update would change · nothing is changed")
@@ -122,7 +118,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Dry run")
-                glyph: ""
                 tone: page.tone
                 onClicked: page.dryRunText = SettingsStore.migrationDryRun()
             }
@@ -164,7 +159,6 @@ SetPage {
             model: SettingsIndex.resetPages
             delegate: SetRow {
                 required property var modelData
-                glyph: ""
                 title: modelData.label
                 sub: modelData.sub
                 navigates: true
@@ -179,7 +173,6 @@ SetPage {
         note: qsTr("Saves a backup, then starts again with the standard settings. Takes two taps.")
 
         SetRow {
-            glyph: ""
             title: qsTr("Reset all settings")
             sub: page.keyCount === 0
                  ? qsTr("Nothing has been changed from the standard settings")
@@ -188,7 +181,6 @@ SetPage {
 
             SetButton {
                 text: qsTr("Reset all")
-                glyph: ""
                 danger: true
                 enabled: page.keyCount > 0 && SettingsStore.loaded
                 confirmText: qsTr("Reset everything")
