@@ -1700,6 +1700,19 @@ PanelWindow {
     // full-colour themed folder image, which follows the icon theme instead.
     // (And a full-colour icon must never be tinted: the tint shader discards
     // the source colour.)
+    // GRAMMAR 9c2: a recent FILE is a system item too - ring-less glyph from
+    // the one family, never a themed full-colour icon.
+    function fileGlyph(n) {
+        var e = (n || "").toLowerCase();
+        if (/\.(png|jpe?g|gif|webp|svg|bmp|avif)$/.test(e)) return "img";
+        if (/\.(mp3|flac|wav|ogg|m4a|opus)$/.test(e))       return "music";
+        if (/\.(mp4|mkv|webm|mov|avi)$/.test(e))            return "cam";
+        if (/\.(pdf|epub|djvu)$/.test(e))                   return "book";
+        if (/\.(zip|tar|gz|xz|7z|rar|zst)$/.test(e))        return "box";
+        if (/\.(sh|py|js|qml|c|h|cpp|rs|go|json|ya?ml|toml)$/.test(e)) return "code";
+        return "note";
+    }
+
     function placeGlyph(n) {
         if (n === "Home") return "home";
         if (n === "Documents") return "note";
@@ -3529,9 +3542,16 @@ PanelWindow {
                     anchors.margins: Theme.s5
                     spacing: Theme.s4
 
+                    // GRAMMAR 9 rule 5 (2026-11-28): the machine meters moved OUT to the widget
+                    // column, where the SYSTEM widget already shows the same figures - this panel
+                    // duplicated it exactly. Nothing was removed; the function lives on in the
+                    // widget column, which is the point of rule 5. Recents and Quick Folders take
+                    // the space, so the DAILY style finally has them (they were Classic-only, and
+                    // Daily is the style actually in use).
                     Text {
                         renderType: Theme.textCrisp
-                        text: qsTr("THIS MACHINE")
+                        visible: root.recentFiles.length > 0
+                        text: qsTr("RECENT")
                         color: Theme.textDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
@@ -3539,7 +3559,106 @@ PanelWindow {
                         font.letterSpacing: Theme.trackMicro
                     }
 
-                    SystemMeters { compact: true }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: root.recentFiles.length > 0
+                        spacing: Theme.s2
+                        Repeater {
+                            model: Math.min(5, root.recentFiles.length)
+                            delegate: Rectangle {
+                                id: row
+                                required property int index
+                                readonly property var item: root.recentFiles[row.index]
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 30
+                                radius: Theme.r1
+                                color: hov.hovered ? Theme.elevated : "transparent"
+                                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Theme.s4
+                                    anchors.rightMargin: Theme.s3
+                                    spacing: Theme.s4
+                                    NyxIcon {
+                                        Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                                        name: root.fileGlyph(row.item ? row.item.name : "")
+                                        size: 16
+                                        color: hov.hovered ? Theme.text : Theme.textMuted
+                                        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                                    }
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.fillWidth: true
+                                        text: row.item ? row.item.name : ""
+                                        color: hov.hovered ? Theme.text : Theme.textMuted
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tCaption
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                                HoverHandler { id: hov }
+                                TapHandler { onTapped: { if (row.item) root.openPath(row.item.path); Bus.launcherOpen = false; } }
+                            }
+                        }
+                    }
+
+                    Rail {
+                        Layout.fillWidth: true; tone: 0.85; strength: 0.20; waist: 0.9
+                        visible: root.recentFiles.length > 0 && root.places.length > 0
+                    }
+
+                    Text {
+                        renderType: Theme.textCrisp
+                        visible: root.places.length > 0
+                        text: qsTr("FOLDERS")
+                        color: Theme.textDim
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tMicro
+                        font.weight: Font.Medium
+                        font.letterSpacing: Theme.trackMicro
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: root.places.length > 0
+                        spacing: Theme.s2
+                        Repeater {
+                            model: root.places
+                            delegate: Rectangle {
+                                id: row
+                                required property var modelData
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 30
+                                radius: Theme.r1
+                                color: hov.hovered ? Theme.elevated : "transparent"
+                                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Theme.s4
+                                    anchors.rightMargin: Theme.s3
+                                    spacing: Theme.s4
+                                    NyxIcon {
+                                        Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                                        name: root.placeGlyph(row.modelData.name)
+                                        size: 16
+                                        color: hov.hovered ? Theme.text : Theme.textMuted
+                                        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                                    }
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.fillWidth: true
+                                        text: row.modelData.name
+                                        color: hov.hovered ? Theme.text : Theme.textMuted
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tCaption
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                                HoverHandler { id: hov }
+                                TapHandler { onTapped: { root.openPath(row.modelData.path); Bus.launcherOpen = false; } }
+                            }
+                        }
+                    }
 
                     Rail { Layout.fillWidth: true; tone: 0.85; strength: 0.20; waist: 0.9 }
 
