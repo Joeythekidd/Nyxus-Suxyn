@@ -57,8 +57,22 @@ SetCard {
     // A page whose first section carries the same name as its summary ("Journal" over "Journal",
     // "This machine" over "This machine") would show one label twice; the summary then reads
     // "Overview". Judged once, when the page is built.
+    // The summary row's NAME. The old hero showed a "live" value in large type; as a row title a
+    // raw token reads badly ("settings", "polling", "udisks2", "weather.json", "xdg-mime"). When
+    // the live value starts in lower case it is such a token or a status phrase: the row is then
+    // named after its page and the value leads the caption. A proper name ("Hyprland",
+    // "America/New_York", "Nyxus Suxyn") stays the title.
+    property string pageTitle: ""
+    readonly property bool liveIsToken: gi.live !== "" && gi.live.charAt(0) === gi.live.charAt(0).toLowerCase()
+                                        && gi.live.charAt(0) !== gi.live.charAt(0).toUpperCase()
+    readonly property bool liveIsFiller: gi.live === "settings" || gi.live === "polling"
     property bool labelClashes: false
     Component.onCompleted: {
+        var a = gi.parent;
+        while (a) {
+            if (a.setPageGlyph !== undefined) { gi.pageTitle = String(a.title || ""); break; }
+            a = a.parent;
+        }
         var sibs = gi.parent ? gi.parent.children : [];
         for (var i = 0; i < sibs.length; i++) {
             var k = sibs[i];
@@ -74,8 +88,11 @@ SetCard {
     SetRow {
         disc: gi.disc
         icon: gi.icon
-        title: gi.headline !== "" ? gi.headline : (gi.live !== "" ? gi.live : gi.label)
-        sub: gi.figures
+        title: gi.headline !== "" ? gi.headline
+             : (gi.liveIsToken && gi.pageTitle !== "") ? gi.pageTitle
+             : (gi.live !== "" ? gi.live : gi.label)
+        sub: (gi.headline === "" && gi.liveIsToken && gi.pageTitle !== "" && !gi.liveIsFiller)
+             ? (gi.figures !== "" ? gi.live + " · " + gi.figures : gi.live) : gi.figures
         chip: gi.status
         chipTone: gi.level === 0 ? "ok" : gi.level === 1 ? "warn" : gi.level === 2 ? "hot" : "dim"
         meter: gi.pipFrac >= 0 ? gi.pipFrac : (gi.ringFrac >= 0 ? gi.ringFrac : -1)

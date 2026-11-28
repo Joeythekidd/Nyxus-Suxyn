@@ -99,8 +99,11 @@ Item {
     readonly property bool hot: row.navigates && row.available && (hov.hovered || tap.pressed || row.activeFocus)
     // The approved captions are one plain line with no closing full stop. A caption that is a
     // single sentence drops its own; one that is several sentences keeps its punctuation.
+    // " — " inside a title or caption is written with the approved separator (the em dash also
+    // drew as two strokes in this face at this size).
+    function _sep(t) { return String(t).replace(/\s+[—–]\s+/g, " · "); }
     readonly property string caption: {
-        var s = String(row.sub);
+        var s = row._sep(row.sub);
         if (s.length > 1 && s.charAt(s.length - 1) === "." && s.charAt(s.length - 2) !== "."
                 && s.slice(0, -1).indexOf(". ") < 0)
             return s.slice(0, -1);
@@ -146,12 +149,15 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - x - tail.width - Theme.s6 - Theme.s4
         spacing: Theme.s2
-        Text { width: parent.width; text: row.title; elide: Text.ElideRight; color: Theme.text
+        Text { width: parent.width; text: row._sep(row.title); elide: Text.ElideRight; color: Theme.text
             font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium
             renderType: Theme.textCrisp }
-        Text { visible: row.caption !== ""; width: parent.width; text: row.caption
+        // ONE caption line, as approved: every row with a caption is the same height. A caption
+        // too long for the line is cut with an ellipsis and shown in full when the pointer rests
+        // on the row (and it is what Copy takes).
+        Text { id: capText; visible: row.caption !== ""; width: parent.width; text: row.caption
             color: Theme.textMuted
-            wrapMode: Text.WordWrap
+            elide: Text.ElideRight; maximumLineCount: 1
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
         Rectangle { visible: row.meter >= 0; width: parent.width; height: 4; radius: 2
             color: Theme.soften(Theme.textDim, Theme.aRim)
@@ -175,6 +181,22 @@ Item {
         Text { visible: row.navigates && row.chevron; anchors.verticalCenter: parent.verticalCenter
             text: "›"; color: row.hot ? Theme.text : Theme.textDim
             font.family: Theme.fUi; font.pixelSize: Theme.tTitle }
+    }
+
+    // the cut caption, in full
+    z: tip.visible ? 20 : 0
+    Timer { id: tipTimer; interval: 650; running: hov.hovered && capText.truncated; onRunningChanged: if (!running) tip.shown = false
+        onTriggered: tip.shown = true }
+    Item {
+        id: tip
+        property bool shown: false
+        visible: tip.shown && hov.hovered
+        x: txt.x - Theme.s4; y: row.height - 2
+        width: Math.min(row.width - x - Theme.s4, 460); height: tipText.implicitHeight + 2 * Theme.s4
+        StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true }
+        Text { id: tipText; x: Theme.s4; y: Theme.s4; width: parent.width - 2 * Theme.s4
+            text: row.caption; wrapMode: Text.WordWrap; color: Theme.text
+            font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
     }
 
     HoverHandler {

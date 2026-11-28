@@ -37,14 +37,37 @@ SetRow {
         return t.charAt(0) + t.substring(1).toLowerCase();
     }
 
-    title: face.caption !== "" ? face.caption : face._plain(face.kicker)
+    // Which of the two is the NAME. A face was written as a small label (kicker) over a line
+    // (caption). When the caption is a sentence, or a path, the label is the name and the sentence
+    // is what the approved row carries as its one caption line ("Walking" / "The arrows walk the
+    // grid…"). When the caption is itself a short name ("Battery health"), it stays the title.
+    readonly property bool captionIsSentence: face.kicker !== "" && face.caption !== ""
+                                              && (face.caption.length > 44 || face.caption.charAt(0) === "/")
+    title: face.caption === "" ? face._plain(face.kicker)
+         : face.captionIsSentence ? face._plain(face.kicker) : face.caption
     sub: {
         var bits = [];
-        if (face.caption !== "" && face.kicker !== "") bits.push(face._plain(face.kicker));
+        if (face.captionIsSentence) bits.push(face.caption);
+        else if (face.caption !== "" && face.kicker !== "") bits.push(face._plain(face.kicker));
         if (face.detail !== "") bits.push(face.detail);
         return bits.join(" · ");
     }
-    valueText: face.reading
+    // A reading that is a shouted status word ("READY", "FOUND", "ON") is written in normal case,
+    // like every other value on these pages; initialisms stay as they are.
+    readonly property var _keep: ["UEFI", "TPM", "USB", "SSD", "HDMI", "UTC", "GMT", "VPN", "DNS", "IP", "MAC", "AUR", "CPU",
+                                  "GPU", "RAM", "LUKS", "BIOS", "NVME", "AM", "PM", "OK", "ID", "D-BUS", "ICC", "PDF", "KDE", "IPC"]
+    function _value(s) {
+        var t = String(s || "");
+        if (t === "" || t !== t.toUpperCase() || !/[A-Z]{2,}/.test(t)) return t;
+        var words = t.split(" "), out = [];
+        for (var i = 0; i < words.length; i++) {
+            var w = words[i];
+            if (face._keep.indexOf(w) >= 0 || !/^[A-Z][A-Z'-]*$/.test(w)) out.push(w);
+            else out.push(i === 0 ? w.charAt(0) + w.substring(1).toLowerCase() : w.toLowerCase());
+        }
+        return out.join(" ");
+    }
+    valueText: face._value(face.reading)
     meter: face.fillPct >= 0 ? Math.max(0, Math.min(1, face.fillPct / 100)) : -1
     // the icon is chosen from what the face is about: its kicker, then its caption
     icon: ""
@@ -59,22 +82,24 @@ SetRow {
                      .filter(function (s) { return s && s !== ""; }).join(" · ")
 
     // the chosen one of a set (the network you are on, the device that is the output)
+    // The chosen one of several (an output, a style) is marked the way the approved index marks
+    // its current entry: a warm wash and an accent bar on the left. Pages also set `selected` on
+    // plain status rows to mean "this is on"; those are not choices and get no mark (it drew a
+    // glowing outline round half the rows of some pages). `attention` drew a pulsing dot in the
+    // corner; the approved rows have none.
     SmoothRect {
         parent: face
         anchors.fill: parent
         z: 5
-        visible: face.selected
+        visible: face.selected && face.interactive
         radius: Theme.r2
-        color: Theme.soften(Theme.accent, Theme.aFaint)
-        border.width: 1
-        border.color: Theme.soften(Theme.accent, Theme.aStrong)
+        color: Theme.soften(Theme.accent, 0.10)
     }
-    // something is in flight or failed for this one
-    StatusPip {
+    Rectangle {
         parent: face
-        anchors { right: parent.right; top: parent.top; rightMargin: Theme.s4; topMargin: Theme.s4 }
         z: 6
-        kind: face.attention ? "ice" : "off"
-        pulse: face.attention
+        visible: face.selected && face.interactive
+        x: 0; y: Theme.s5; width: 3; height: parent.height - 2 * Theme.s5; radius: 1.5
+        color: Theme.accent
     }
 }

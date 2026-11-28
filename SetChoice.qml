@@ -71,8 +71,33 @@ Item {
         return out;
     }
 
+    // ... and only when the labels are short enough to sit side by side in a row: a zone list
+    // like "docker · docker0 | libvirt · virbr-detonate … | public · default · wlan0" ran out of
+    // the left side of its card. Long sets become the value pill.
+    // A set of options written all in capitals ("ICE / MAGMA", "SOFT / SHIPPED / BOLD") is shown in
+    // normal case, as the approved pills are ("60 Hz", "100%"). A set of short initialisms stays.
+    readonly property bool _shouts: {
+        var o = choice._opts, long_ = false;
+        if (o.length === 0) return false;
+        for (var i = 0; i < o.length; i++) {
+            var l = String(o[i].label === undefined ? o[i].value : o[i].label);
+            if (l !== l.toUpperCase() || !/[A-Z]/.test(l)) return false;
+            if (l.replace(/[^A-Z]/g, "").length > 3) long_ = true;
+        }
+        return long_;
+    }
+    function shown(l) {
+        var t = String(l);
+        return choice._shouts ? t.charAt(0) + t.substring(1).toLowerCase() : t;
+    }
+    readonly property int _labelChars: {
+        var n = 0, o = choice._opts;
+        for (var i = 0; i < o.length; i++) n += String(o[i].label === undefined ? o[i].value : o[i].label).length;
+        return n;
+    }
     readonly property bool segmented: choice._opts.length > 0
                                       && choice._opts.length <= choice.segmentLimit
+                                      && choice._labelChars <= 44
 
     readonly property string currentLabel: {
         for (var i = 0; i < choice._opts.length; ++i)
@@ -184,7 +209,7 @@ Item {
                     renderType: Theme.textCrisp
                     id: segText
                     anchors.centerIn: parent
-                    text: seg.modelData.label
+                    text: choice.shown(seg.modelData.label)
                     color: Theme.text
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tLabel
@@ -238,7 +263,7 @@ Item {
             anchors.right: chev.left
             anchors.rightMargin: Theme.s2
             anchors.verticalCenter: parent.verticalCenter
-            text: choice.currentLabel
+            text: choice.shown(choice.currentLabel)
             color: choice._opts.length === 0 ? Theme.textDim : Theme.text
             font.family: Theme.fNum
             font.pixelSize: Theme.tBody
@@ -389,7 +414,7 @@ Item {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
-                            text: opt.modelData.label
+                            text: choice.shown(opt.modelData.label)
                             color: Theme.text
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel

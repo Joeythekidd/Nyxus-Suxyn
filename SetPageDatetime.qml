@@ -324,37 +324,24 @@ SetPage {
         tone: page.tone
         note: qsTr("The bar clock reads these keys live. No format switch lives on the clock itself.")
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s5
-            Layout.rightMargin: Theme.s5
-            Layout.topMargin: Theme.s4
-            Layout.bottomMargin: Theme.s4
-            spacing: Theme.s5
-
-            SetIceFace {
-                Layout.fillWidth: true
-                Layout.leftMargin: 0
-                Layout.rightMargin: 0
-                compact: true
-                kicker: qsTr("24-HOUR")
-                reading: page.h24 ? qsTr("ON") : qsTr("OFF")
-                caption: qsTr("How the Line writes the hour")
-                selected: page.h24
-                interactive: true
-                onActivated: SettingsStore.setValue("clock_24h", !page.h24)
+        // Redesign build phase: these were two half-width cells side by side, each a tappable
+        // readout. The approved page is one column of rows; an on / off setting is a switch.
+        SetRow {
+            icon: "clock"
+            title: qsTr("24-hour clock")
+            sub: qsTr("How the bar clock writes the hour")
+            SetSwitch {
+                checked: page.h24
+                onToggled: SettingsStore.setValue("clock_24h", !page.h24)
             }
-            SetIceFace {
-                Layout.fillWidth: true
-                Layout.leftMargin: 0
-                Layout.rightMargin: 0
-                compact: true
-                kicker: qsTr("SECONDS")
-                reading: page.secs ? qsTr("ON") : qsTr("OFF")
-                caption: qsTr("Show the ticking second")
-                selected: page.secs
-                interactive: true
-                onActivated: SettingsStore.setValue("clock_seconds", !page.secs)
+        }
+        SetRow {
+            icon: "clock"
+            title: qsTr("Show seconds")
+            sub: qsTr("The bar clock ticks every second")
+            SetSwitch {
+                checked: page.secs
+                onToggled: SettingsStore.setValue("clock_seconds", !page.secs)
             }
         }
 

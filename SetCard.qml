@@ -63,7 +63,8 @@ Item {
         spacing: Theme.s4
 
         Item {
-            visible: card.heading !== "" || card.summary !== ""
+            // a section with nothing under it right now shows no label either
+            visible: (card.heading !== "" || card.summary !== "") && rowColumn.implicitHeight > 0
             Layout.fillWidth: true
             implicitHeight: 20
             Text {
@@ -88,8 +89,10 @@ Item {
                 delegate: StartSlab {
                     required property int index
                     readonly property var kid: rowColumn.children[index]
+                    // a strip of buttons, a lone chooser or slider under its row is not a card:
+                    // it sits on the page like the approved text actions do
                     visible: kid !== undefined && kid !== null && kid.isSetRow !== true
-                             && kid.visible && kid.height > 0
+                             && kid.visible && kid.height > 48
                     x: 0
                     y: kid ? kid.y : 0
                     width: rowColumn.width
