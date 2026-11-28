@@ -505,6 +505,11 @@ PanelWindow {
                 }
 
                 Pane {
+                    // Direction A floor mode "token" (owner-approved option a): every
+                    // FLOATING surface sits on the one floor token. This surface had none,
+                    // so app windows read straight through it.
+                    SurfaceFloor { cornerRadius: Theme.r3 }
+
                     anchors.fill: parent
                     anchors.bottomMargin: Theme.s5
                     elevation: 3

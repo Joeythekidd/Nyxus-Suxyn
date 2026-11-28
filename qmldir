@@ -212,11 +212,6 @@ GlassMaterial 1.0 GlassMaterial.qml
 StateEdge     1.0 StateEdge.qml
 ScrollRail    1.0 ScrollRail.qml
 Widgets       1.0 Widgets.qml
-WidgetColumn  1.0 WidgetColumn.qml
-PaneFine      1.0 PaneFine.qml
-CutRectFine   1.0 CutRectFine.qml
-GlassEdgeFine 1.0 GlassEdgeFine.qml
-MirrorEdgeFine 1.0 MirrorEdgeFine.qml
 EmojiPicker   1.0 EmojiPicker.qml
 
 # ── MASTER SETTINGS ─────────────────────────────────────────────────────
@@ -286,25 +281,6 @@ SetPageStation       1.0 SetPageStation.qml
 # TRK-3310 — the one Settings material: an OPAQUE Theme.elevated floor under
 # Start's panelMid paint + swellGround ramp. Not a window; a plain Item.
 SetSlab              1.0 SetSlab.qml
-# Redesign build phase 2026-11-28 — the canonical floating slab (SetSlab + the
-# widget material + a 0.90 floor switch) and the approved Start card built on it.
-# SmoothRect: a rounded rectangle whose edge is analytic (one device pixel of AA).
-SmoothRect           1.0 SmoothRect.qml
-SmoothBorder         1.0 SmoothBorder.qml
-# Redesign build phase 2026-11-28 — the Settings kit's new pieces: the disc icon every row and
-# index entry carries, the status chip, and one entry of the section index.
-SetDisc              1.0 SetDisc.qml
-SetChip              1.0 SetChip.qml
-SetIndexRow          1.0 SetIndexRow.qml
-SetInstClassic       1.0 SetInstClassic.qml
-StartSlab            1.0 StartSlab.qml
-StartCard            1.0 StartCard.qml
-FlyCard                   1.0 FlyCard.qml
-MenuCard                  1.0 MenuCard.qml
-ToastCard     1.0 ToastCard.qml
-ToastStack    1.0 ToastStack.qml
-OsdCard       1.0 OsdCard.qml
-OsdGlyph      1.0 OsdGlyph.qml
 # TRK-3313 — the Settings utility hub: a DRAWER inside the Settings window
 # (profile, look stones, pinned/active apps, security posture, drives).
 # NOT a layer surface — see TRK-3260.
@@ -386,7 +362,6 @@ SetPageStoreSearch 1.0 SetPageStoreSearch.qml
 # shared drawing pieces. Faces themselves live in faces/<style>/<slug>.qml
 # and are loaded by URL from Widgets.qml (they `import "../.."` for these).
 singleton FaceKit 1.0 FaceKit.qml
-singleton LookIcons 1.0 LookIcons.qml
 FaceLabel   1.0 FaceLabel.qml
 FaceSlab    1.0 FaceSlab.qml
 FaceArc     1.0 FaceArc.qml
@@ -431,3 +406,4 @@ AppGhost        1.0 AppGhost.qml
 AppField        1.0 AppField.qml
 SetChromeBtn    1.0 SetChromeBtn.qml
 SetTab          1.0 SetTab.qml
+SurfaceFloor 1.0 SurfaceFloor.qml

@@ -2813,61 +2813,15 @@ Singleton {
     readonly property int  hStart:     672  // Start card height
     readonly property int  lhBody:     20   // body line height (the caret uses this)
 
-    // ── THE START CARD'S OWN MEASURES ────────────────────────────────────
-    // The approved Start render (.preview-home/shots/StartCanon*.png) was
-    // drawn with the grammar's ORIGINAL numbers: a 560 column and the s4
-    // row ladder 36/44/56/72. Measured off the render: the card is exactly
-    // 608 x 672 (560 + 2 x s8). `wColumn` was later raised to 680 for the
-    // Settings window and `rowCompact..rowHero` are aliased to the live
-    // settings rows (40/64/76/96), so using THOSE here would build a card
-    // 120 px wider than the one that was approved. These carry the render's
-    // values without moving anything Settings reads.
-    readonly property int wStart:        560  // Start content column (card = wStart + 2*s8 = 608)
-    readonly property int gramRowCompact: 36  // grammar s4: dense lists, search results
-    readonly property int gramRowBase:    44  // grammar s4: the default list row
-    readonly property int gramRowRoomy:   56  // grammar s4: a row with a subtitle; the hero search field
-    readonly property int gramRowHero:    72  // grammar s4: the one row a surface leads with
-
-    // The script hero and the line-height ladder (grammar s6b). Every line
-    // height sits on the 4 px grid.
-    readonly property real heroScriptMul: 1.6
-    readonly property int  tHero: Math.round(tDisplay * scriptScale * heroScriptMul)   // 64: the Start greeting only
-    readonly property int  opticalScript: s2   // Caveat's capital overshoot: an optical nudge, never layout
-    readonly property int  lhHero:    56
-    readonly property int  lhDisplay: 40
-    readonly property int  lhTitle:   28
-    readonly property int  lhHead:    24
-    readonly property int  lhLabel:   16
-
-    // The app plate (grammar s6c / 9c2). FOLLOWS THE LOOK (owner 2026-11-28: "Icons must follow
-    // the active theme... On Magma they must use the Magma accent tokens; on Glacier, glacier").
-    // It was derived from the ICE ramp in both looks, on the belief that the house app icons were
-    // fixed teal; they are not: Magma has its own app icons (the NYXUS-Magma overlay, ground
-    // #261c1a -> #0d0b0a), which the Start menu now shows on Magma (LookIcons.qml). A plate drawn
-    // here for a bare logo sits beside those, so on Magma it is their ground, from the Magma
-    // surface tokens; on Glacier it is unchanged.
-    // MAGMA, second pass (2026-11-28, both-looks verifier on All apps and search): a plate that was
-    // only the dark surface could not be told from the card, so an outside app's icon read as a bare
-    // disc. The Magma app icons light their plate from the top with the look's glow (their SVG: a
-    // 0.30 bloom of #ffa500 over the ground, and a 0.22 edge of the same). The drawn plate does the
-    // same from the same token (tealGlow is that amber on Magma).
-    readonly property color plateTop:  lookMagma ? Qt.tint(Qt.lighter(surfaceBase, 1.4), Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.22))
-                                                 : Qt.darker(Qt.color(iceLayer[4]), 2.2)
-    readonly property color plateMid:  lookMagma ? Qt.tint(surfaceBase, Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.07))
-                                                 : Qt.darker(Qt.color(iceLayer[1]), 3.4)
-    readonly property color plateFoot: lookMagma ? voidBase                     : Qt.darker(Qt.color(iceLayer[1]), 14)
-    // The plate's hairline edge: the look's glow at the same faint strength in both looks. (It was
-    // 0.22 on Magma for one commit, copied from the Magma icons, whose edge is 2 units on a 512 box:
-    // a twentieth of a pixel at this size. As a 1 px border on a 28 px plate that was a bright ring
-    // all the way round; the approved plate has only a soft top light.)
-    readonly property color plateEdge: lookMagma ? soften(tealGlow, aWash)
-                                                 : soften(Qt.color(iceLayer[4]), aWash)
-
     // The floor (grammar s1c). ONE rule, two cases - not two materials.
     // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating
     // surfaces sit over app windows and need a floor or the window reads
     // through. 0.90 chosen by measurement over a busy window, 2026-11-28.
-    readonly property real floorAlpha: 0.90
+    // 0.95 since 2026-11-28 (owner): 0.90 still ghosted. Direction A floor
+    // mode "token" = Theme.elevated, NO sky crop. A floating surface that
+    // keeps SkyBehind is on floor mode "b" (the sky IS the floor) and will
+    // show the wallpaper brushing through - that is what this replaces.
+    readonly property real floorAlpha: 0.95
 
     // The z ladder (grammar s8). Within a surface, then between surfaces.
     readonly property int zFloor:   0
