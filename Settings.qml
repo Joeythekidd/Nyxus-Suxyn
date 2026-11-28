@@ -679,7 +679,6 @@ FloatingWindow {
                         anchors.fill: parent
                         cornerRadius: Theme.r2; level: 1
                         floorOn: true; ground: Theme.elevated
-                        lifted: search.activeFocus
                     }
                     SetDisc {
                         x: Theme.s4 + 2; anchors.verticalCenter: parent.verticalCenter
@@ -751,6 +750,15 @@ FloatingWindow {
                         color: clearHov.hovered ? Theme.text : Theme.textMuted
                         HoverHandler { id: clearHov; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: { search.text = ""; search.forceActiveFocus(); } }
+                    }
+                    // FOCUS (polish 2026-11-28): a lit FocusRing (Theme.focusRing, 1 px, plus its halo
+                    // Theme.focusRingGap outside) while the field has focus; nothing when idle. It replaces
+                    // the rim lift the field used to take on focus, so focus is one treatment, not two
+                    // lit edges on top of each other.
+                    FocusRing {
+                        anchors.fill: parent
+                        radius: Theme.r2
+                        active: search.activeFocus
                     }
                 }
 
