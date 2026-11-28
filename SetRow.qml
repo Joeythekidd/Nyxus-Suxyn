@@ -32,6 +32,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import "SetIcons.js" as SetIcons
+import "LayoutAudit.js" as LayoutAudit
 
 Item {
     id: row
@@ -194,27 +195,22 @@ Item {
             font.family: Theme.fUi; font.pixelSize: Theme.tTitle }
     }
 
-    // ALIGNMENT AND OVERFLOW, MEASURED (owner 2026-11-28: the gate must check "alignment, overflow
-    // and theme colors"). Says what is wrong with this row's layout RIGHT NOW, or "" when nothing
-    // is: the icon, the text block and the trailing items must all lie inside the row's own card,
-    // the trailing items must be centred on the row (not on a neighbour), the caption must be one
-    // line, the text must stop before the trailing items, and a meter must stay inside the row.
-    // Read-only; Settings' `audit` door collects it for every row on the open page.
-    function layoutFaults() {
-        var f = [], h = row.height, w = row.width;
-        function inside(name, it) {
-            if (!it.visible || it.height <= 0) return;
-            if (it.y < -0.5 || it.y + it.height > h + 0.5) f.push(name + " leaves the row vertically (" + Math.round(it.y) + ".." + Math.round(it.y + it.height) + " of " + Math.round(h) + ")");
-            if (it.x < -0.5 || it.x + it.width > w + 0.5) f.push(name + " leaves the row horizontally (" + Math.round(it.x) + ".." + Math.round(it.x + it.width) + " of " + Math.round(w) + ")");
-        }
-        inside("icon", ico); inside("text", txt); inside("trailing items", tail);
-        if (tail.visible && tail.height > 0 && Math.abs((tail.y + tail.height / 2) - h / 2) > 1)
-            f.push("trailing items are not centred on this row (centre " + Math.round(tail.y + tail.height / 2) + ", row centre " + Math.round(h / 2) + ")");
-        if (capText.visible && capText.lineCount > 1) f.push("caption runs to " + capText.lineCount + " lines");
-        if (tail.visible && tail.width > 0 && txt.x + txt.width > tail.x + 0.5) f.push("text runs under the trailing items");
-        if (txt.width < 60) f.push("text block is only " + Math.round(txt.width) + " px wide");
-        return f.join("; ");
-    }
+    // ALIGNMENT AND OVERFLOW, MEASURED ON WHAT IS DRAWN (owner 2026-11-28: the gate must check
+    // "alignment, overflow and theme colors"; rewritten the same day because the first version was true
+    // by construction: it tested this file's own anchoring formulas, so it passed all 54 pages while the
+    // owner's photo showed trailing items a row low and a caption over its card). LayoutAudit.js maps
+    // every visible drawn leaf of the page (painted text extents, pictures, slabs, controls) and says
+    // what is wrong with THIS row RIGHT NOW, or "" when nothing is:
+    //   (a) a leaf of this row drawn outside its own card; (b) a leaf of this row over another row's
+    //   card (the hover tip included); (c) a trailing item (value, chip, control, chevron) not centred
+    //   on this row, by what it draws; (d) something that is no row's (a heading, a summary chip, a
+    //   card drawn behind a non-row child, an instrument face, a popup) over this row's card.
+    // Same name and return shape as before, so Settings' `audit` door keeps working. An audit taken
+    // while layoutPending() is not "" has not seen the real row (a probe still says "Checking…"):
+    // take it again once it is.
+    readonly property Item layoutTail: tail
+    function layoutFaults() { return LayoutAudit.rowFaults(row, tail, null); }
+    function layoutPending() { return LayoutAudit.pending(LayoutAudit.pageRoot(row), row).join("; "); }
 
     // the cut caption, in full
     z: tip.visible ? 20 : 0
@@ -248,12 +244,24 @@ Item {
             row.activated();
         }
     }
+    // A right-click on a control that has its own menu (a text field: Cut / Copy / Paste) is left to
+    // it; on any other control (a switch, a button, a slider, a choice) the ROW's menu opens, so the
+    // right button is never a dead end on a Settings row (it was: the row stepped aside for every control).
+    function _ownsMenuAt(x, y) {
+        var it = row.childAt(x, y), px = x, py = y, owner = row;
+        while (it) {
+            if (it.ownsContextMenu === true && it.visible) return true;
+            var q = owner.mapToItem(it, px, py);
+            owner = it; px = q.x; py = q.y;
+            it = it.childAt(px, py);
+        }
+        return false;
+    }
     TapHandler {
         acceptedButtons: Qt.RightButton
         enabled: row.available
         onTapped: function (point) {
-            var p = controlSlot.mapFromItem(row, point.position.x, point.position.y);
-            if (controlSlot.width > 0 && p.x >= 0 && p.x <= controlSlot.width && p.y >= 0 && p.y <= controlSlot.height)
+            if (row._ownsMenuAt(point.position.x, point.position.y))
                 return;
             var rows = row.contextRows();
             if (rows.length > 0)

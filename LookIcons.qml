@@ -11,6 +11,9 @@ pragma Singleton
 // started with, so the Start menu showed the glacier plates in both looks. This answers by look:
 // on Magma, a name the Magma overlay draws comes from the overlay; everything else, and
 // everything on Glacier, comes from the icon provider as before.
+// WHY IT LISTS A DIRECTORY (lane 1, 2026-11-28, for the icon-by-path ledger): this IS the shared app-tier
+// lookup. The two paths below are the house Magma overlay theme's own folders, read once to know which
+// names it draws; nothing here draws an icon from another family, and no caller names a file itself.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -46,6 +49,10 @@ Singleton {
         if (s.charAt(0) === "/") return "file://" + s;
         if (s.indexOf("file://") === 0) return s;
         if (Theme.lookMagma && li.magma[s] !== undefined) return li.magma[s];
-        return Quickshell.iconPath(s, true);
+        // A name no icon theme draws is "no icon" (""), so the caller falls back to the app's letter
+        // plate. Quickshell 0.3.2 ignores iconPath's `check` argument and answers image://icon/<name>
+        // for anything, which the icon provider paints as its "missing" picture: the Start showed an
+        // app with no icon as a crossed disc on a plate (measured in the lane 1 harness, IconTiers).
+        return Quickshell.hasThemeIcon(s) ? Quickshell.iconPath(s) : "";
     }
 }
