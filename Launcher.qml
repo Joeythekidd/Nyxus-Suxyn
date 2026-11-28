@@ -1695,6 +1695,21 @@ PanelWindow {
             }
         }
     }
+    // GRAMMAR 9c2: a Quick Folder is a SYSTEM item, so its icon is a ring-less
+    // glyph from the one 88-glyph family that recolours with the look - not a
+    // full-colour themed folder image, which follows the icon theme instead.
+    // (And a full-colour icon must never be tinted: the tint shader discards
+    // the source colour.)
+    function placeGlyph(n) {
+        if (n === "Home") return "home";
+        if (n === "Documents") return "note";
+        if (n === "Downloads") return "dl";
+        if (n === "Pictures") return "img";
+        if (n === "Music") return "music";
+        if (n === "Videos") return "cam";
+        return "folder";
+    }
+
     function placeIcon(n) {
         if (n === "Home") return "user-home";
         if (n === "Documents") return "folder-documents";
@@ -4332,13 +4347,13 @@ PanelWindow {
                                         anchors.leftMargin: Theme.s4
                                         anchors.rightMargin: Theme.s3
                                         spacing: Theme.s4
-                                        Image {
-                                            Layout.preferredWidth: 17; Layout.preferredHeight: 17
-                                            sourceSize.width: 17; sourceSize.height: 17
-                                            smooth: true
-                                            fillMode: Image.PreserveAspectFit
-                                            source: Quickshell.iconPath(root.placeIcon(place.modelData.name), "folder")
-                                            opacity: placeHover.hovered ? 1.0 : 0.72
+                                        NyxIcon {
+                                            // 9d SMALL tier: glyph only, no ring, no disc
+                                            Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                                            name: root.placeGlyph(place.modelData.name)
+                                            size: 16
+                                            color: placeHover.hovered ? Theme.text : Theme.textMuted
+                                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                                         }
                                         Text {
                                             renderType: Theme.textCrisp
