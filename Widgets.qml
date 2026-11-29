@@ -182,8 +182,12 @@ Scope {
         weekdays: [qsTr("Sun"), qsTr("Mon"), qsTr("Tue"), qsTr("Wed"), qsTr("Thu"), qsTr("Fri"), qsTr("Sat")] })
     readonly property var clockZoneRows: ClockWorld.zoneRows(root.clockZoneBase, root.now.getTime(), -root.now.getTimezoneOffset(),
                                                             Prefs.timeFmt, root.clockWords)
-    readonly property var clockZones: root.clockZoneRows.slice(0, 5)
-    readonly property int clockZonesMore: Math.max(0, root.clockZoneRows.length - 5)
+    // Density pass (owner 2026-11-29, D6): the card shows THREE zones, not five, and says "+N more in
+    // Clock" for the rest on the section header. Nothing is dropped — ClockApp still lists every zone,
+    // and the count is the link to it.
+    readonly property int clockZoneCap: 3
+    readonly property var clockZones: root.clockZoneRows.slice(0, root.clockZoneCap)
+    readonly property int clockZonesMore: Math.max(0, root.clockZoneRows.length - root.clockZoneCap)
     // The numeral, its seconds and AM/PM come from ONE one-second tick that runs only while the card is shown, so
     // the digits and the seconds always agree; timers count off the same tick.
     property double clockTickMs: Date.now()
@@ -195,10 +199,16 @@ Scope {
     readonly property string clockBare: Prefs.timeBare(new Date(root.clockTickMs))
     readonly property string clockAp: Prefs.clock24h ? "" : Qt.formatTime(new Date(root.clockTickMs), "AP")
     readonly property string clockSeconds: Qt.formatTime(new Date(root.clockTickMs), "ss")
-    readonly property var clockAgenda: {
+    // Density pass (D6): TWO agenda rows on the card (it was three); `clockAgendaMore` is what is waiting
+    // beyond them and rides on the "Next" header as "+N more in Clock". The timers and alarms themselves
+    // are untouched — this is only how many the card draws before it points at the app.
+    readonly property int clockAgendaCap: 2
+    readonly property var clockAgendaAll: {
         Reminders.items;
-        return ClockWorld.agenda(Reminders.timerList(), Reminders.upcoming(3), root.clockTickMs, Prefs.timeFmt, root.clockWords, 3);
+        return ClockWorld.agenda(Reminders.timerList(), Reminders.upcoming(4), root.clockTickMs, Prefs.timeFmt, root.clockWords, 6);
     }
+    readonly property var clockAgenda: root.clockAgendaAll.slice(0, root.clockAgendaCap)
+    readonly property int clockAgendaMore: Math.max(0, root.clockAgendaAll.length - root.clockAgendaCap)
     readonly property var clockRinging: Reminders.ringing
     function clockSnooze() { Reminders.snoozeRinging(5); }
     function clockDismiss() { Reminders.dismissRinging(); }
@@ -720,7 +730,9 @@ Scope {
         return CalendarAgenda.build({
             events: root.calEvents, rems: root.calRemRows(root.focusDay), notes: root.calNoteRows(root.focusDay), dues: root.calDueRows(),
             nowMs: root.now.getTime(), focusIso: root.calSelDay > 0 ? root.iso(root.focusDay) : "",
-            fmt: Prefs.timeFmt, w: root.calWords, dayMax: 5, upLimit: 3 });
+            // density pass (D6): three rows of the day's schedule, three of what is coming up; the model's
+            // own dayMore / dayEarlier / upMore counts carry the rest onto the section headers.
+            fmt: Prefs.timeFmt, w: root.calWords, dayMax: 3, upLimit: 6 });
     }
 
     // ══ WEATHER — a view of forecast-io.py's cache, never a fetcher of its own ═══════════════════════

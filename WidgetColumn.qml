@@ -320,13 +320,18 @@ Flickable {
         // a Canvas asked to paint before it is `available` paints nothing, and the rings stayed
         // empty until a reading changed (seen live: no rings for the first seconds after a start)
         onAvailableChanged: if (available) requestPaint()
+        // the stroke and the radius follow the size, so the same ring draws at the old fixed 120 and at
+        // the density pass's 84 without the arc walking off its own edge
+        property real stroke: Math.max(4, Math.round(width / 15))
         onPaint: {
             var g = getContext("2d"); g.reset();   // the context is already in item units (Canvas applies the dpr)
-            g.lineWidth = 8; g.lineCap = "round";
-            g.strokeStyle = rg.track; g.beginPath(); g.arc(60, 60, 52, 0.75 * Math.PI, 2.25 * Math.PI); g.stroke();
+            var c = rg.width / 2, r = c - rg.stroke / 2 - 2;
+            g.lineWidth = rg.stroke; g.lineCap = "round";
+            g.strokeStyle = rg.track; g.beginPath(); g.arc(c, c, r, 0.75 * Math.PI, 2.25 * Math.PI); g.stroke();
             var p = Math.max(0, Math.min(1, rg.p));
-            g.strokeStyle = rg.arc; g.beginPath(); g.arc(60, 60, 52, 0.75 * Math.PI, (0.75 + 1.5 * p) * Math.PI); g.stroke();
+            g.strokeStyle = rg.arc; g.beginPath(); g.arc(c, c, r, 0.75 * Math.PI, (0.75 + 1.5 * p) * Math.PI); g.stroke();
         }
+        onWidthChanged: requestPaint()
         Component.onCompleted: requestPaint()
     }
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
@@ -339,6 +344,38 @@ Flickable {
     // a Canvas line of one DEVICE pixel: a vertex on a pixel centre (+0.5 device px), so the stroke is one solid
     // row or column and never a pair of half-strength ones
     function crisp(v) { return (Math.round(v * col.dpr) + 0.5) / col.dpr; }
+
+    // ══ DENSITY (owner 2026-11-29) ═══════════════════════════════════════════════════════════════════
+    // "cant we fit them to fit make it smaller in size i dont want everything huge or taking up all the
+    // room" / "dont take away from them make them all fit to a size". His screen is 1200 px tall and the
+    // enrichment lanes had grown the stream to 3868 px, so ONE card filled it. These rules are the same on
+    // every face, so the cards read as one size family. NOTHING was deleted to meet them: what does not
+    // fit by default is behind a "+N more" / "Fewer" that is always on the section's own header.
+    //   D1  the card inset is `padCard` (s5, 12) on every side, not s6 (16).
+    //   D2  the face Column's spacing is s4 (8) between sections — s3 (6) on the two longest cards; a
+    //       section's own rows use s2 or 0 and carry their pitch in the row height.
+    //   D3  a section header is exactly Theme.lhLabel high, with no padding slot, and whatever used to be
+    //       a line of its own under it (a count, a "+N more", a stamp) rides on the header, right-aligned.
+    //   D4  list pitch: a primary row is `rowList` (30), a one-line secondary row `rowTight` (24).
+    //       Nothing in a card is 38-40 px tall any more.
+    //   D5  the display numeral steps down one rung (clock 56 -> 44, weather 64 -> 48) and its line box
+    //       with it. Every other size on the ladder is unchanged, so the ladder keeps its shape.
+    //   D6  default caps: world clock 3, clock agenda 2, calendar day 3, coming up 3, weather detail
+    //       tiles 3, Vitals system facts 6. Each says how many more there are and opens them in place.
+    //   D7  label and value share a row wherever the value is short; a stacked pair becomes a 2-up group.
+    //       CENTRING (owner, same day: "nothing uneven or not centred … nothing pushed to one side") wins
+    //       over this: a head that is centred stays centred and is compressed by type size, not by being
+    //       pushed left. Anything centred goes through col.mid() so it stays on the pixel grid.
+    //   D8  a chart is 24 px (the cores strip 14, the weather sparkline 34); its scale text is drawn
+    //       inside the chart, as it already was.
+    // The pitches live here so one change moves every list at once.
+    readonly property int rowList: 30
+    readonly property int rowTight: 24
+    readonly property int padCard: Theme.s5
+    // a two-line row inside `rowList`: T's default leading is pixelSize x 1.4 (18 + 14 = 32), which does
+    // not fit 30. These are the same type on a tighter leading.
+    readonly property int lhRow: 17
+    readonly property int lhSub: 13
     // the house glyph (SetGlyph: ring-less at <= 20 px, a disc with the look's ring above); ink Theme.textBase
     component Glyph: SetGlyph {
         color: Theme.textBase
@@ -350,10 +387,10 @@ Flickable {
         property string val: ""
         property real v: 0
         width: parent ? parent.width : 0
-        height: 40
-        T { text: mt.label; color: Theme.textMuted; font.pixelSize: Theme.tLabel; anchors { left: parent.left; top: parent.top } }
-        T { text: mt.val; mono: true; font.pixelSize: Theme.tLabel; anchors { right: parent.right; top: parent.top } }
-        Groove { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.s2 } value: mt.v }
+        height: 28   // D4: was 40; the label row and the groove both lost their slack
+        T { text: mt.label; color: Theme.textMuted; font.pixelSize: Theme.tLabel; lineHeight: 16; anchors { left: parent.left; top: parent.top } }
+        T { text: mt.val; mono: true; font.pixelSize: Theme.tLabel; lineHeight: 16; anchors { right: parent.right; top: parent.top } }
+        Groove { height: 6; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.s1 } value: mt.v }
     }
     // a small text action inside a face: answers hover and press, takes the click so the card under
     // it does not also act
@@ -508,14 +545,14 @@ Flickable {
             readonly property var zones: col.h("clockZones", [])
             readonly property var agenda: col.h("clockAgenda", [])
             readonly property var ringing: col.h("clockRinging", [])
-            readonly property int agendaPitch: 40
+            readonly property int agendaPitch: col.rowList
             readonly property bool hasNew: col.h("clockDateLong", "") !== ""   // a host that predates the fuller card draws the old four lines
-            implicitHeight: clockCol.implicitHeight + 2 * Theme.s6
+            implicitHeight: clockCol.implicitHeight + 2 * col.padCard
             Column {
                 id: clockCol
-                x: Theme.s6
-                y: cf.hasNew ? Theme.s6 : col.mid(cf.height, height)
-                width: parent.width - 2 * Theme.s6
+                x: col.padCard
+                y: cf.hasNew ? col.padCard : col.mid(cf.height, height)
+                width: parent.width - 2 * col.padCard
                 spacing: Theme.s4
                 Item {
                     width: parent.width; height: Theme.lhLabel
@@ -524,41 +561,48 @@ Flickable {
                         font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: Theme.lhLabel }
                 }
                 T { visible: !cf.hasNew || col.h("clockBare", "") === ""; anchors.horizontalCenter: parent.horizontalCenter
-                    text: col.h("clockTime", ""); font.pixelSize: 56; font.weight: Font.Light; lineHeight: 64 }
+                    text: col.h("clockTime", ""); font.pixelSize: 44; font.weight: Font.Light; lineHeight: 50 }
                 // the numeral with the seconds and AM/PM beside it, as the owner-approved desktop clock had them
                 Item {
                     id: bigWrap
                     visible: cf.hasNew && col.h("clockBare", "") !== ""
-                    width: parent.width; height: 64
-                    // the numeral and its seconds/AM column centre together as one group
+                    width: parent.width; height: 50
+                    // the numeral and its seconds/AM column centre together as one group (D5: 56 -> 44)
                     readonly property real grpW: bigT.width + Theme.s4 + Math.ceil(apCol.implicitWidth)
                     T { id: bigT; x: Math.max(0, col.mid(bigWrap.width, bigWrap.grpW))
-                        text: col.h("clockBare", ""); mono: false; font.pixelSize: 56; font.weight: Font.Light; lineHeight: 64 }
+                        text: col.h("clockBare", ""); mono: false; font.pixelSize: 44; font.weight: Font.Light; lineHeight: 50 }
                     Column {
                         id: apCol
-                        anchors { left: bigT.right; leftMargin: Theme.s4; bottom: parent.bottom; bottomMargin: Theme.s3 }
+                        anchors { left: bigT.right; leftMargin: Theme.s4; bottom: parent.bottom; bottomMargin: Theme.s2 }
                         T { text: col.h("clockSeconds", ""); mono: true; font.pixelSize: Theme.tLabel; color: Theme.textDim; lineHeight: Theme.lhLabel }
                         T { visible: text !== ""; text: col.h("clockAp", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim; font.letterSpacing: Theme.trackMicro; lineHeight: Theme.lhLabel }
                     }
                 }
                 T { anchors.horizontalCenter: parent.horizontalCenter
                     text: cf.hasNew ? col.h("clockDateLong", "") : col.h("clockDate", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted; font.letterSpacing: 1.5 }
-                T { visible: text !== ""; anchors.horizontalCenter: parent.horizontalCenter
+                T { visible: text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
                     text: cf.hasNew ? col.h("clockPlaceLine", "") : col.h("clockPlace", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
-                T { visible: cf.hasNew && text !== ""; anchors.horizontalCenter: parent.horizontalCenter
+                T { visible: cf.hasNew && text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
                     text: col.h("clockYearLine", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
                 // how much of today has gone
                 Item {
                     visible: cf.hasNew
-                    width: parent.width; height: 16
-                    Groove { anchors { left: parent.left; right: dayWord.left; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter } value: col.h("clockDayFrac", 0) }
+                    width: parent.width; height: 14
+                    Groove { height: 6; anchors { left: parent.left; right: dayWord.left; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter } value: col.h("clockDayFrac", 0) }
                     T { id: dayWord; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; mono: true
-                        text: qsTr("%1% of today").arg(Math.round(col.h("clockDayFrac", 0) * 100)); font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: 16 }
+                        text: qsTr("%1% of today").arg(Math.round(col.h("clockDayFrac", 0) * 100)); font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: 14 }
                 }
 
                 // the world clock: ClockApp's own zone list, so a zone added there shows up here
                 Rectangle { visible: cf.hasNew && cf.zones.length > 0; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
-                Label { visible: cf.hasNew && cf.zones.length > 0; text: qsTr("World clock") }
+                Item {
+                    visible: cf.hasNew && cf.zones.length > 0
+                    width: parent.width; height: Theme.lhLabel
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("World clock") }
+                    T { visible: col.h("clockZonesMore", 0) > 0; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: qsTr("+%1 more in Clock").arg(col.h("clockZonesMore", 0)); font.pixelSize: Theme.tCaption
+                        color: Theme.textDim; lineHeight: Theme.lhLabel }
+                }
                 Column {
                     visible: cf.hasNew && cf.zones.length > 0
                     width: parent.width
@@ -568,15 +612,15 @@ Flickable {
                             id: zr
                             required property var modelData
                             width: parent ? parent.width : 0
-                            height: 40
+                            height: col.rowList
                             NyxIcon { id: zIcon; x: 0; anchors.verticalCenter: parent.verticalCenter; size: 16
                                 name: zr.modelData.band === "night" ? "moon" : "sun"
                                 color: zr.modelData.band === "day" ? Theme.goldGlow : (zr.modelData.band === "night" ? Theme.textDim : Theme.lookHot) }
                             Column {
                                 anchors { left: zIcon.right; leftMargin: Theme.s4; verticalCenter: parent.verticalCenter }
                                 width: parent.width - 16 - Theme.s4 - zTime.width - Theme.s4
-                                T { width: parent.width; text: zr.modelData.city; elide: Text.ElideRight }
-                                T { width: parent.width; text: (zr.modelData.dayShift === 0 ? "" : zr.modelData.day + "  ·  ") + (zr.modelData.abbr !== "" && zr.modelData.abbr !== zr.modelData.city ? zr.modelData.abbr + "  ·  " : "") + zr.modelData.off
+                                T { width: parent.width; text: zr.modelData.city; elide: Text.ElideRight; lineHeight: col.lhRow }
+                                T { width: parent.width; lineHeight: col.lhSub; text: (zr.modelData.dayShift === 0 ? "" : zr.modelData.day + "  ·  ") + (zr.modelData.abbr !== "" && zr.modelData.abbr !== zr.modelData.city ? zr.modelData.abbr + "  ·  " : "") + zr.modelData.off
                                     font.pixelSize: Theme.tCaption; color: zr.modelData.dayShift === 0 ? Theme.textDim : Theme.textMuted; elide: Text.ElideRight }
                             }
                             T { id: zTime; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -584,11 +628,16 @@ Flickable {
                         }
                     }
                 }
-                T { visible: cf.hasNew && col.h("clockZonesMore", 0) > 0; text: qsTr("+%1 more in Clock").arg(col.h("clockZonesMore", 0)); font.pixelSize: Theme.tCaption; color: Theme.textDim }
-
                 // alarms, timers and what is ringing
                 Rectangle { visible: cf.hasNew; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
-                Label { visible: cf.hasNew; text: qsTr("Next") }
+                Item {
+                    visible: cf.hasNew
+                    width: parent.width; height: Theme.lhLabel
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Next") }
+                    T { visible: col.h("clockAgendaMore", 0) > 0; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: qsTr("+%1 more in Clock").arg(col.h("clockAgendaMore", 0)); font.pixelSize: Theme.tCaption
+                        color: Theme.textDim; lineHeight: Theme.lhLabel }
+                }
                 Repeater {
                     model: cf.hasNew ? cf.ringing : []
                     delegate: Item {
@@ -615,8 +664,8 @@ Flickable {
                         Column {
                             anchors { left: agIcon.right; leftMargin: Theme.s4; verticalCenter: parent.verticalCenter }
                             width: parent.width - 16 - Theme.s4 - agRight.width - Theme.s4
-                            T { width: parent.width; text: ag.modelData.title; elide: Text.ElideRight }
-                            T { width: parent.width; text: ag.modelData.kind === "timer" ? ag.modelData.rel : ag.modelData.when
+                            T { width: parent.width; text: ag.modelData.title; elide: Text.ElideRight; lineHeight: col.lhRow }
+                            T { width: parent.width; lineHeight: col.lhSub; text: ag.modelData.kind === "timer" ? ag.modelData.rel : ag.modelData.when
                                 font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight }
                         }
                         T { id: agRight; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -641,7 +690,10 @@ Flickable {
         id: vitalsFace
         Item {
             id: vf
-            readonly property int minH: 756
+            // the mockup's 756 was this card's FLOOR; after the density pass the content is shorter than
+            // that, and a floor above the content would put the saving straight back. 320 is the family's
+            // smallest card, so Vitals still never collapses while a reading is missing.
+            readonly property int minH: 320
             readonly property var view: col.h("vitView", null)
             readonly property bool hasView: vf.view !== null
             readonly property var graphs: vf.hasView ? vf.view.graphs : []
@@ -649,8 +701,12 @@ Flickable {
             readonly property var rowsList: vf.hasView ? vf.view.rows : []
             readonly property var topCpu: vf.hasView ? vf.view.topCpu : []
             readonly property var topMem: vf.hasView ? vf.view.topMem : []
-            readonly property real colW: Math.floor((vCol.width - Theme.s6) / 2)
-            implicitHeight: vCol.implicitHeight + 2 * Theme.s6
+            readonly property real colW: Math.floor((vCol.width - Theme.s5) / 2)
+            implicitHeight: vCol.implicitHeight + 2 * col.padCard
+            // D6: the SYSTEM facts are a long tail of small readings. Six are always on show and the rest
+            // are one tap away on the section's own link. Nothing is dropped.
+            property bool statsAll: false
+            readonly property int statsShown: vf.statsAll ? vf.statsList.length : Math.min(6, vf.statsList.length)
 
             // a series' colour: the line token, the look's pale rung, a quiet text tone for the third
             function tone(t) { return t === 0 ? col.vitalsLine : (t === 1 ? Theme.lookPale : Theme.textDim); }
@@ -709,9 +765,9 @@ Flickable {
 
             Column {
                 id: vCol
-                x: Theme.s6; y: Theme.s6
-                width: parent.width - 2 * Theme.s6
-                spacing: Theme.s6
+                x: col.padCard; y: col.padCard
+                width: parent.width - 2 * col.padCard
+                spacing: Theme.s3   // D2: Vitals has fourteen sections, so it takes the tighter rung
                 Item {
                     width: parent.width; height: Theme.lhLabel
                     Label { text: qsTr("Vitals") }
@@ -729,26 +785,39 @@ Flickable {
                             color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
                     }
                 }
+                // D7: the two gauges were a 168 px stack - ring, then the name, then the temperature. They are
+                // 84 px now: the ring with its name and temperature beside it, and the pair of them centred
+                // in its half of the card, so neither is pushed to a side.
                 Row {
                     id: rings
-                    spacing: Theme.s4
+                    spacing: Theme.s5
                     width: parent.width
                     Repeater {
                         model: col.h("vitRings", [])
                         delegate: Item {
+                            id: rgw
                             required property var modelData
-                            width: Math.floor((rings.width - Theme.s4) / 2)
-                            height: 168
+                            readonly property int dia: 84
+                            readonly property real grpW: rgw.dia + Theme.s3 + Math.ceil(rgTxt.implicitWidth)
+                            width: Math.floor((rings.width - Theme.s5) / 2)
+                            height: rgw.dia
                             Ring {
-                                x: col.mid(parent.width, 120)
-                                p: modelData.p
-                                T { anchors.centerIn: parent; text: Math.round(modelData.p * 100) + "%"; font.pixelSize: Theme.tTitle
-                                    font.family: Theme.fUiTitle; font.weight: Font.Medium; lineHeight: 26 }
+                                id: rgRing
+                                x: Math.max(0, col.mid(rgw.width, rgw.grpW)); y: 0
+                                width: rgw.dia; height: rgw.dia
+                                p: rgw.modelData.p
+                                T { x: col.mid(parent.width, width); y: col.mid(parent.height, height)
+                                    text: Math.round(rgw.modelData.p * 100) + "%"; font.pixelSize: Theme.tHead
+                                    font.family: Theme.fUiTitle; font.weight: Font.Medium; lineHeight: 22 }
                             }
-                            T { anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 124 }
-                                text: modelData.n; color: Theme.textMuted; font.pixelSize: Theme.tLabel; font.letterSpacing: 1.5 }
-                            T { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
-                                text: modelData.t; mono: true; font.pixelSize: Theme.tHead }
+                            Column {
+                                id: rgTxt
+                                x: rgRing.x + rgw.dia + Theme.s3; y: col.mid(rgw.height, height)
+                                spacing: Theme.s1
+                                T { text: rgw.modelData.n; color: Theme.textMuted
+                                    font.pixelSize: Theme.tLabel; font.letterSpacing: 1.5; lineHeight: Theme.lhLabel }
+                                T { text: rgw.modelData.t; mono: true; font.pixelSize: Theme.tHead; lineHeight: 20 }
+                            }
                         }
                     }
                 }
@@ -761,26 +830,30 @@ Flickable {
                     Label { text: qsTr("Live") }
                     T { anchors.right: parent.right; text: qsTr("last 72 s"); color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
                 }
+                // D8: the chart is 24 px and the cores strip 14 (they were 36 and 20); the title/legend strip
+                // keeps its own line, at the label's own height rather than in a 20 px slot.
                 Column {
                     visible: vf.hasView
                     width: parent.width
-                    spacing: Theme.s4
+                    spacing: Theme.s2
                     Repeater {
                         model: vf.graphs.length
                         delegate: Item {
                             id: gd
                             required property int index
                             readonly property var g: vf.graphs[gd.index]
+                            readonly property int headH: 14
+                            readonly property int chartH: 24
                             width: parent.width
-                            height: 20 + 36 + (gd.g && gd.g.cores ? 4 + 20 : 0)
+                            height: gd.headH + gd.chartH + (gd.g && gd.g.cores ? 2 + 14 : 0)
                             Row {
-                                x: 0; y: 0; height: 16; spacing: Theme.s4
+                                x: 0; y: 0; height: gd.headH; spacing: Theme.s4
                                 Label { text: gd.g ? gd.g.title : ""; anchors.verticalCenter: parent.verticalCenter }
                                 T { visible: !!(gd.g && gd.g.note); text: gd.g && gd.g.note ? gd.g.note : ""; color: Theme.textDim
                                     font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel; anchors.verticalCenter: parent.verticalCenter }
                             }
                             Row {
-                                anchors.right: parent.right; y: 0; height: 16; spacing: Theme.s5
+                                anchors.right: parent.right; y: 0; height: gd.headH; spacing: Theme.s5
                                 Repeater {
                                     model: gd.g ? gd.g.legend.length : 0
                                     delegate: Row {
@@ -798,7 +871,7 @@ Flickable {
                             }
                             Canvas {
                                 id: ch
-                                y: 20; width: parent.width; height: 36
+                                y: gd.headH; width: parent.width; height: gd.chartH
                                 readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
                                 canvasSize: Qt.size(width * dpr, height * dpr)
                                 renderTarget: Canvas.Image
@@ -813,7 +886,7 @@ Flickable {
                             Canvas {
                                 id: cr
                                 visible: !!(gd.g && gd.g.cores)
-                                y: 20 + 36 + 4; width: parent.width; height: 20
+                                y: gd.headH + gd.chartH + 2; width: parent.width; height: 14
                                 readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
                                 canvasSize: Qt.size(width * dpr, height * dpr)
                                 renderTarget: Canvas.Image
@@ -834,7 +907,7 @@ Flickable {
                 Row {
                     visible: vf.hasView
                     width: parent.width
-                    spacing: Theme.s6
+                    spacing: Theme.s5
                     Repeater {
                         model: 2
                         delegate: Column {
@@ -842,7 +915,7 @@ Flickable {
                             required property int index
                             readonly property var list: tc.index === 0 ? vf.topCpu : vf.topMem
                             width: vf.colW
-                            spacing: Theme.s2
+                            spacing: 0
                             T { text: tc.index === 0 ? qsTr("Processor") : qsTr("Memory"); color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
                             T { visible: tc.list.length === 0; text: qsTr("Reading processes…"); color: Theme.textDim; font.pixelSize: Theme.tCaption }
                             Repeater {
@@ -851,13 +924,13 @@ Flickable {
                                     id: tr
                                     required property int index
                                     readonly property var it: tc.list[tr.index]
-                                    width: tc.width; height: 24
+                                    width: tc.width; height: 20
                                     T { x: 0; y: 0; width: parent.width - valT.width - Theme.s4; elide: Text.ElideRight
-                                        text: tr.it ? tr.it.name : ""; font.pixelSize: Theme.tLabel; lineHeight: 18 }
+                                        text: tr.it ? tr.it.name : ""; font.pixelSize: Theme.tLabel; lineHeight: 15 }
                                     T { id: valT; anchors.right: parent.right; y: 0; text: tr.it ? tr.it.val : ""; mono: true
-                                        font.pixelSize: Theme.tLabel; lineHeight: 18; color: Theme.textMuted }
-                                    Rectangle { y: 20; width: parent.width; height: 2; radius: 1; color: Theme.soften(Theme.text, 0.08) }
-                                    Rectangle { y: 20; width: Math.max(2, Math.round(parent.width * (tr.it ? tr.it.frac : 0))); height: 2; radius: 1
+                                        font.pixelSize: Theme.tLabel; lineHeight: 15; color: Theme.textMuted }
+                                    Rectangle { y: 16; width: parent.width; height: 2; radius: 1; color: Theme.soften(Theme.text, 0.08) }
+                                    Rectangle { y: 16; width: Math.max(2, Theme.px(parent.width * (tr.it ? tr.it.frac : 0))); height: 2; radius: 1
                                         color: col.vitalsLine }
                                 }
                             }
@@ -872,17 +945,17 @@ Flickable {
                     visible: vf.hasView && vf.rowsList.length > 0
                     width: parent.width
                     columns: 2
-                    columnSpacing: Theme.s6
-                    rowSpacing: Theme.s4
+                    columnSpacing: Theme.s5
+                    rowSpacing: Theme.s2
                     Repeater {
                         model: vf.rowsList.length
                         delegate: Item {
                             id: mr
                             required property int index
                             readonly property var it: vf.rowsList[mr.index]
-                            width: vf.colW; height: 28
-                            T { text: mr.it ? mr.it.label : ""; color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 18; anchors { left: parent.left; top: parent.top } }
-                            T { text: mr.it ? mr.it.val : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: 18; anchors { right: parent.right; top: parent.top }
+                            width: vf.colW; height: 22
+                            T { text: mr.it ? mr.it.label : ""; color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 14; anchors { left: parent.left; top: parent.top } }
+                            T { text: mr.it ? mr.it.val : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: 14; anchors { right: parent.right; top: parent.top }
                                 color: vf.bandColor(mr.it ? mr.it.band : 0, Theme.text) }
                             SmoothRect { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 6
                                 radius: 3; antialiasing: true; color: Theme.soften(Theme.void_, 0.9); border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07)
@@ -900,23 +973,32 @@ Flickable {
 
                 // ── the small facts: load, tasks, swap, VRAM, named temperatures, sound, Bluetooth ──
                 Rectangle { visible: vf.hasView && vf.statsList.length > 0; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
-                Label { visible: vf.hasView && vf.statsList.length > 0; text: qsTr("System") }
+                // D3/D6: six facts on show, the rest one tap away on the header's own link. Every reading the
+                // card ever had is still here - the card just does not open at its tallest.
+                Item {
+                    visible: vf.hasView && vf.statsList.length > 0
+                    width: parent.width; height: Theme.lhLabel
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("System") }
+                    Link { visible: vf.statsList.length > 6; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: vf.statsAll ? qsTr("Fewer") : qsTr("+%1 more").arg(vf.statsList.length - 6)
+                        onTapped: vf.statsAll = !vf.statsAll }
+                }
                 Grid {
                     visible: vf.hasView && vf.statsList.length > 0
                     width: parent.width
                     columns: 2
-                    columnSpacing: Theme.s6
-                    rowSpacing: Theme.s2
+                    columnSpacing: Theme.s5
+                    rowSpacing: 0
                     Repeater {
-                        model: vf.statsList.length
+                        model: vf.statsShown
                         delegate: Item {
                             id: st
                             required property int index
                             readonly property var it: vf.statsList[st.index]
-                            width: vf.colW; height: 18
-                            T { id: stK; text: st.it ? st.it.k : ""; color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 18 }
+                            width: vf.colW; height: 15
+                            T { id: stK; text: st.it ? st.it.k : ""; color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 15 }
                             T { anchors.right: parent.right; width: parent.width - stK.width - Theme.s4; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
-                                text: st.it ? st.it.v : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: 18
+                                text: st.it ? st.it.v : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: 15
                                 color: vf.bandColor(st.it && st.it.band ? st.it.band : 0, Theme.textMuted) }
                         }
                     }
@@ -927,7 +1009,7 @@ Flickable {
                 Column {
                     visible: !vf.hasView
                     width: parent.width
-                    spacing: Theme.s4
+                    spacing: Theme.s2
                     Repeater {
                         model: col.h("vitMeters", [])
                         delegate: Meter {
@@ -940,7 +1022,7 @@ Flickable {
                 Canvas {
                     id: trace
                     visible: !vf.hasView
-                    width: parent.width; height: 120
+                    width: parent.width; height: 90
                     property var samples: col.h("vitTrace", [])
                     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
                     canvasSize: Qt.size(width * dpr, height * dpr)
@@ -951,7 +1033,7 @@ Flickable {
                     onPaint: {
                         var c = getContext("2d"); c.reset();
                         c.strokeStyle = Qt.rgba(1, 1, 1, 0.07); c.lineWidth = Theme.hair;
-                        for (var g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, col.crisp(g * 30)); c.lineTo(width, col.crisp(g * 30)); c.stroke(); }
+                        for (var g = 1; g < 4; g++) { var gy = col.crisp(g * height / 4); c.beginPath(); c.moveTo(0, gy); c.lineTo(width, gy); c.stroke(); }
                         var s = trace.samples || [];
                         if (s.length < 2) return;
                         c.strokeStyle = col.vitalsLine; c.lineWidth = 2; c.lineJoin = "round"; c.beginPath();
@@ -1399,7 +1481,7 @@ Flickable {
         id: calendarFace
         Item {
             id: cf
-            readonly property int minH: 399
+            readonly property int minH: 320   // the mockup's 399 floor is taller than the compressed month
             readonly property int year: col.h("calYear", 2026)
             readonly property int month: col.h("calMonth", 0)
             readonly property int offset: new Date(cf.year, cf.month, 1).getDay()   // Sunday-first, as approved
@@ -1408,6 +1490,11 @@ Flickable {
             readonly property var marks: col.h("calMarks", ({}))
             readonly property var ag: col.h("calAgenda", null)
             readonly property var dots: cf.ag ? cf.ag.dots : ({})
+            // D6: two of what is coming up, the rest on the section's own link. `upHidden` counts both the
+            // rows held back here and the ones beyond what the host loaded, so the count is never a lie.
+            property bool upAll: false
+            readonly property var upList: !cf.ag ? [] : (cf.upAll ? cf.ag.up : cf.ag.up.slice(0, 2))
+            readonly property int upHidden: !cf.ag ? 0 : Math.max(0, cf.ag.up.length - cf.upList.length) + cf.ag.upMore
                         function dayItem(d) { return dayRep.itemAt(d - 1 + cf.offset); }
             // a category is a colour from the Calendar's own tokens; the three non-events wear the colours the grid's marks do
             function rowColor(r) {
@@ -1424,21 +1511,22 @@ Flickable {
                 if (r.repeat) s += " · " + qsTr("repeats");
                 return s;
             }
-            implicitHeight: calCol.implicitHeight + 2 * Theme.s6
+            implicitHeight: calCol.implicitHeight + 2 * col.padCard
             Column {
                 id: calCol
-                x: Theme.s6; y: Theme.s6
-                width: parent.width - 2 * Theme.s6
-                spacing: Theme.s4
+                x: col.padCard; y: col.padCard
+                width: parent.width - 2 * col.padCard
+                spacing: Theme.s3   // D2: the calendar is the other long card
                 Item {
-                    width: parent.width; height: calLbl.implicitHeight
-                    Label { id: calLbl; text: qsTr("Calendar") }
+                    width: parent.width; height: Theme.lhLabel
+                    Label { id: calLbl; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Calendar") }
                     Link { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                         visible: col.h("calSelDay", -1) > 0; text: qsTr("Back to today"); onTapped: col.call("calBackToToday") }
                 }
                 Item {
-                    width: parent.width; height: calTtl.implicitHeight
-                    T { id: calTtl; text: col.h("calTitle", ""); font.pixelSize: Theme.tTitle }
+                    width: parent.width; height: 22
+                    T { id: calTtl; anchors.verticalCenter: parent.verticalCenter; text: col.h("calTitle", "")
+                        font.pixelSize: Theme.tTitle; lineHeight: 22 }
                     T { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                         visible: !!cf.ag && cf.ag.focusIsToday; font.pixelSize: Theme.tCaption; color: Theme.textMuted
                         text: !cf.ag ? "" : cf.ag.dayN === 0 ? qsTr("Nothing today")
@@ -1447,14 +1535,18 @@ Flickable {
                 Grid {
                     id: grid
                     columns: 7
+                    // CENTRED (owner): seven whole-pixel columns never fill the card exactly, and the
+                    // remainder used to be dead space on the right. It is split between the two sides now.
+                    x: col.mid(calCol.width, width)
                     readonly property int cw: Math.floor(calCol.width / 7)
                     width: 7 * cw
                     Repeater {
                         model: [qsTr("S"), qsTr("M"), qsTr("T"), qsTr("W"), qsTr("T"), qsTr("F"), qsTr("S")]
                         delegate: Item {
                             required property var modelData
-                            width: grid.cw; height: Theme.s9
-                            T { anchors.centerIn: parent; text: modelData; color: Theme.textDim; font.pixelSize: Theme.tCaption }
+                            width: grid.cw; height: Theme.lhLabel
+                            T { x: col.mid(parent.width, width); y: col.mid(parent.height, height)
+                                text: modelData; color: Theme.textDim; font.pixelSize: Theme.tCaption }
                         }
                     }
                     Repeater {
@@ -1469,10 +1561,10 @@ Flickable {
                             readonly property bool sel: inMonth && !today && d === col.h("calSelDay", -1)
                             readonly property var mk: inMonth ? (cf.marks[String(d)] || null) : null
                             readonly property var cd: inMonth ? (cf.dots[String(d)] || []) : []
-                            width: grid.cw; height: 38
+                            width: grid.cw; height: 26
                             SmoothRect {
                                 visible: cell.today || cell.sel || (cell.inMonth && dayArea.containsMouse)
-                                anchors.centerIn: parent; width: 34; height: 34; radius: Theme.r2; antialiasing: true
+                                anchors.centerIn: parent; width: 24; height: 24; radius: Theme.r2; antialiasing: true
                                 color: cell.today ? Theme.soften(Theme.accent, 0.55)
                                      : Theme.soften(Theme.text, dayArea.pressed ? 0.14 : (cell.sel ? 0.08 : 0.06))
                                 border.width: cell.today || cell.sel ? Theme.hair : 0
@@ -1484,7 +1576,7 @@ Flickable {
                             // observance, a note due
                             Row {
                                 visible: cell.mk !== null || cell.cd.length > 0
-                                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.s2 }
+                                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.s1 }
                                 spacing: Theme.s1
                                 Repeater {
                                     model: cell.cd
@@ -1519,13 +1611,25 @@ Flickable {
                     spacing: Theme.s2
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
                     Item {
-                        width: parent.width; height: Theme.lhLabel + Theme.s4
-                        Label { anchors.bottom: parent.bottom
+                        width: parent.width; height: Theme.lhLabel
+                        Label { anchors.verticalCenter: parent.verticalCenter
                             text: !cf.ag ? "" : cf.ag.focusIsToday ? qsTr("Today") : Qt.formatDate(new Date(cf.ag.focusIso + "T00:00:00"), "ddd d MMM") }
                     }
-                    T { visible: !!cf.ag && !!cf.ag.next; width: parent.width; elide: Text.ElideRight
-                        font.pixelSize: Theme.tCaption; color: Theme.lookHot
-                        text: (cf.ag && cf.ag.next) ? qsTr("Next · %1 · %2").arg(cf.ag.next.title).arg(cf.ag.next.rel) : "" }
+                    // D3: "Next ·" and the over-cap count were two lines of their own; they share one now
+                    Item {
+                        visible: !!cf.ag && (!!cf.ag.next || cf.ag.dayMore > 0 || cf.ag.dayEarlier > 0)
+                        width: parent.width; height: Theme.lhLabel
+                        T { anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            width: Math.min(Math.ceil(implicitWidth), parent.width - (calMore.text !== "" ? calMore.width + Theme.s4 : 0))
+                            elide: Text.ElideRight; lineHeight: Theme.lhLabel
+                            font.pixelSize: Theme.tCaption; color: Theme.lookHot
+                            text: (cf.ag && cf.ag.next) ? qsTr("Next · %1 · %2").arg(cf.ag.next.title).arg(cf.ag.next.rel) : "" }
+                        T { id: calMore; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: Theme.lhLabel
+                            text: !cf.ag ? "" : (cf.ag.dayMore > 0 ? qsTr("+%1 more").arg(cf.ag.dayMore) : "")
+                                  + (cf.ag.dayMore > 0 && cf.ag.dayEarlier > 0 ? " · " : "")
+                                  + (cf.ag.dayEarlier > 0 ? qsTr("%1 earlier").arg(cf.ag.dayEarlier) : "") }
+                    }
                     Repeater {
                         model: cf.ag ? cf.ag.dayView : []
                         delegate: Item {
@@ -1534,33 +1638,29 @@ Flickable {
                             readonly property var r: dr.modelData
                             readonly property color cc: cf.rowColor(dr.r)
                             readonly property bool showRel: dr.r.state === "now" || dr.r.state === "next"
-                            width: calCol.width; height: 38
+                            width: calCol.width; height: col.rowList
                             opacity: dr.r.state === "past" ? 0.5 : 1
                             SmoothRect { visible: dr.r.state === "now"; anchors.fill: parent; radius: Theme.r1; antialiasing: true
                                 color: Theme.soften(Theme.text, 0.07) }
                             Column {
-                                x: Theme.s3; width: 62; anchors.verticalCenter: parent.verticalCenter
-                                T { visible: !dr.r.allDay; text: dr.r.start; mono: true; font.pixelSize: Theme.tCaption
+                                x: Theme.s2; width: 62; anchors.verticalCenter: parent.verticalCenter
+                                T { visible: !dr.r.allDay; text: dr.r.start; mono: true; font.pixelSize: Theme.tCaption; lineHeight: col.lhSub
                                     color: dr.r.state === "now" ? Theme.text : Theme.textMuted }
-                                T { visible: !dr.r.allDay && dr.r.end !== ""; text: dr.r.end; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim }
-                                T { visible: dr.r.allDay && dr.r.kind === "event"; text: qsTr("All day"); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                                T { visible: !dr.r.allDay && dr.r.end !== ""; text: dr.r.end; mono: true; font.pixelSize: Theme.tCaption; lineHeight: col.lhSub; color: Theme.textDim }
+                                T { visible: dr.r.allDay && dr.r.kind === "event"; text: qsTr("All day"); font.pixelSize: Theme.tCaption; lineHeight: col.lhSub; color: Theme.textDim }
                             }
-                            Rectangle { x: 70; width: 3; height: 28; radius: 1; anchors.verticalCenter: parent.verticalCenter; color: dr.cc }
+                            Rectangle { x: 68; width: 3; height: 22; radius: 1; anchors.verticalCenter: parent.verticalCenter; color: dr.cc }
                             Column {
-                                x: 82; width: dr.width - 82 - (dr.showRel ? rel.width + Theme.s4 : Theme.s3)
+                                x: 79; width: dr.width - 79 - (dr.showRel ? rel.width + Theme.s4 : Theme.s2)
                                 anchors.verticalCenter: parent.verticalCenter
-                                T { width: parent.width; text: dr.r.title; elide: Text.ElideRight; font.strikeout: dr.r.done }
-                                T { width: parent.width; text: cf.subText(dr.r); elide: Text.ElideRight; color: Theme.textDim; font.pixelSize: Theme.tCaption }
+                                T { width: parent.width; text: dr.r.title; elide: Text.ElideRight; font.strikeout: dr.r.done; lineHeight: col.lhRow }
+                                T { width: parent.width; text: cf.subText(dr.r); elide: Text.ElideRight; color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: col.lhSub }
                             }
-                            T { id: rel; visible: dr.showRel; anchors { right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                            T { id: rel; visible: dr.showRel; anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                                 text: dr.r.rel; font.pixelSize: Theme.tCaption; color: dr.r.state === "now" ? Theme.lookHot : Theme.textMuted }
                         }
                     }
-                    T { visible: !!cf.ag && (cf.ag.dayMore > 0 || cf.ag.dayEarlier > 0); font.pixelSize: Theme.tCaption; color: Theme.textDim
-                        text: !cf.ag ? "" : (cf.ag.dayMore > 0 ? qsTr("+%1 more").arg(cf.ag.dayMore) : "")
-                              + (cf.ag.dayMore > 0 && cf.ag.dayEarlier > 0 ? " · " : "")
-                              + (cf.ag.dayEarlier > 0 ? qsTr("%1 earlier").arg(cf.ag.dayEarlier) : "") }
-                    T { visible: !!cf.ag && cf.ag.day.length === 0; width: parent.width; height: Theme.s10
+                    T { visible: !!cf.ag && cf.ag.day.length === 0; width: parent.width; height: col.rowTight
                         text: qsTr("Nothing scheduled"); color: Theme.textDim }
                 }
 
@@ -1571,37 +1671,39 @@ Flickable {
                     spacing: Theme.s2
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
                     Item {
-                        width: parent.width; height: Theme.lhLabel + Theme.s4
-                        Label { anchors.bottom: parent.bottom; text: qsTr("Coming up") }
+                        width: parent.width; height: Theme.lhLabel
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Coming up") }
+                        Link { visible: cf.upHidden > 0 || cf.upAll; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            text: cf.upAll ? qsTr("Fewer") : qsTr("+%1 more").arg(cf.upHidden)
+                            onTapped: cf.upAll = !cf.upAll }
                     }
                     Repeater {
-                        model: cf.ag ? cf.ag.up : []
+                        model: cf.upList
                         delegate: Item {
                             id: ur
                             required property var modelData
                             readonly property var r: ur.modelData
-                            width: calCol.width; height: 26
-                            T { x: Theme.s3; width: 58; anchors.verticalCenter: parent.verticalCenter; text: ur.r.first ? ur.r.dayLabel : ""
+                            width: calCol.width; height: 22
+                            T { x: Theme.s2; width: 58; anchors.verticalCenter: parent.verticalCenter; text: ur.r.first ? ur.r.dayLabel : ""
                                 mono: true; font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight }
-                            Rectangle { x: 70; width: ur.r.kind === "due" ? 5 : 6; height: width; radius: ur.r.kind === "due" ? 1 : width / 2
+                            Rectangle { x: 68; width: ur.r.kind === "due" ? 5 : 6; height: width; radius: ur.r.kind === "due" ? 1 : width / 2
                                 anchors.verticalCenter: parent.verticalCenter; color: cf.rowColor(ur.r) }
-                            T { x: 84; width: ur.width - 84 - ut.width - Theme.s4; anchors.verticalCenter: parent.verticalCenter
+                            T { x: 81; width: ur.width - 81 - ut.width - Theme.s4; anchors.verticalCenter: parent.verticalCenter
                                 text: ur.r.title; elide: Text.ElideRight }
-                            T { id: ut; anchors { right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                            T { id: ut; anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                                 text: ur.r.allDay ? (ur.r.kind === "event" ? qsTr("All day") : "") : ur.r.start
                                 mono: true; font.pixelSize: Theme.tCaption; color: Theme.textMuted }
                         }
                     }
-                    T { visible: !!cf.ag && cf.ag.up.length === 0; width: parent.width; text: qsTr("Nothing in the next two weeks"); color: Theme.textDim }
-                    T { visible: !!cf.ag && cf.ag.upMore > 0; text: qsTr("+%1 more").arg(cf.ag ? cf.ag.upMore : 0)
-                        font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                    T { visible: !!cf.ag && cf.ag.up.length === 0; width: parent.width; height: col.rowTight
+                        text: qsTr("Nothing in the next two weeks"); color: Theme.textDim }
                 }
 
-                // ── the categories this month uses ──
+                // ── the categories this month uses (its own rule, but no section gap of its own: D2) ──
                 Column {
                     visible: !!cf.ag && cf.ag.cats.length > 0
                     width: parent.width
-                    spacing: Theme.s4
+                    spacing: Theme.s1
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
                     Flow {
                         width: parent.width
@@ -1637,30 +1739,37 @@ Flickable {
             readonly property var alert: col.h("wxAlert", null)
             readonly property var v: col.h("wxView", null)
             readonly property bool rich: wf.v !== null && wf.v !== undefined && wf.v.has === true
-            readonly property int cw: width - 2 * Theme.s6           // the content width
+            readonly property int cw: width - 2 * col.padCard        // the content width
             readonly property var rain: wf.rich ? wf.v.rain : null
             readonly property bool week: col.h("wxWeek", false)
+            // D6: the detail tiles (wind, gusts, humidity, UV, rain, daylight ...) were a two-row block.
+            // The first three are always on show; the rest open in place on the section's own link.
+            property bool tilesAll: false
+            readonly property var tiles: wf.rich ? wf.v.detail.tiles : []
+            readonly property var tilesShown: wf.tilesAll ? wf.tiles : wf.tiles.slice(0, 3)
             readonly property string alertNote: wf.alert && wf.alert.note !== undefined && wf.alert.note !== null
                 ? (wf.alert.more > 0 ? qsTr("+%1 more  ·  ").arg(wf.alert.more) : "") + wf.alert.note : ""
-            implicitHeight: (col.h("wxHas", false) ? wxCol.implicitHeight : wxWait.y + wxWait.implicitHeight) + 2 * Theme.s6
-            // the numeral + glyph are ONE centred group (owner: nothing pushed to a side)
-            readonly property real headGrpW: wxTempT.width + Theme.s4 + 48
+            implicitHeight: (col.h("wxHas", false) ? wxCol.implicitHeight : wxWait.y + wxWait.implicitHeight) + 2 * col.padCard
+            // the numeral + glyph are ONE centred group (owner: nothing pushed to a side). D5 steps the
+            // numeral 64 -> 48 and the glyph 48 -> 40; the group stays centred, it is not moved to a side.
+            readonly property int headGlyph: 40
+            readonly property real headGrpW: wxTempT.width + Theme.s4 + wf.headGlyph
             readonly property real headX: Math.max(0, col.mid(wf.cw, wf.headGrpW))
             Glyph {
                 visible: col.h("wxHas", false)
-                x: Theme.s6 + wf.headX + wxTempT.width + Theme.s4
-                y: wxCol.y + wxTempT.y - 13
-                name: col.h("wxIcon", "weather-overcast-symbolic"); size: 48
+                x: col.padCard + wf.headX + wxTempT.width + Theme.s4
+                y: col.snap(wxCol.y + wxTempT.y + (54 - wf.headGlyph) / 2)
+                name: col.h("wxIcon", "weather-overcast-symbolic"); size: wf.headGlyph
             }
-            Label { visible: !col.h("wxHas", false); x: Theme.s6; y: Theme.s6; text: qsTr("Weather") }
-            T { id: wxWait; visible: !col.h("wxHas", false); x: Theme.s6; y: Theme.s6 + Theme.lhLabel + Theme.s4
+            Label { visible: !col.h("wxHas", false); x: col.padCard; y: col.padCard; text: qsTr("Weather") }
+            T { id: wxWait; visible: !col.h("wxHas", false); x: col.padCard; y: col.padCard + Theme.lhLabel + Theme.s4
                 text: col.h("wxNote", qsTr("Waiting for weather.")); color: Theme.textDim }
             Column {
                 id: wxCol
                 visible: col.h("wxHas", false)
-                x: Theme.s6; y: Theme.s6
-                width: parent.width - 2 * Theme.s6
-                spacing: Theme.s4
+                x: col.padCard; y: col.padCard
+                width: parent.width - 2 * col.padCard
+                spacing: Theme.s3   // D2: weather has thirteen sections, so it takes the tighter rung too
 
                 // the label, and how old the copy on show is
                 Item {
@@ -1682,7 +1791,7 @@ Flickable {
                             id: chip
                             required property var modelData
                             readonly property bool sel: modelData.sel
-                            width: Math.min(wf.cw, Math.ceil(chipRow.implicitWidth) + 2 * Theme.s5); height: 28
+                            width: Math.min(wf.cw, Math.ceil(chipRow.implicitWidth) + 2 * Theme.s4); height: 22
                             SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
                                 color: Theme.soften(Theme.text, chip.sel ? 0.10 : (chipArea.pressed ? 0.12 : (chipArea.containsMouse ? 0.08 : 0.05)))
                                 border.width: Theme.hair
@@ -1691,7 +1800,7 @@ Flickable {
                                 id: chipRow
                                 x: col.mid(parent.width, width); y: col.mid(parent.height, height)
                                 spacing: Theme.s3
-                                T { id: chipName; width: Math.min(Math.ceil(implicitWidth), wf.cw - 2 * Theme.s5 - (chipTemp.visible ? chipTemp.width + Theme.s3 : 0))
+                                T { id: chipName; width: Math.min(Math.ceil(implicitWidth), wf.cw - 2 * Theme.s4 - (chipTemp.visible ? chipTemp.width + Theme.s3 : 0))
                                     text: chip.modelData.name; elide: Text.ElideRight; font.pixelSize: Theme.tLabel
                                     font.weight: chip.sel ? Font.DemiBold : Font.Normal
                                     color: chip.sel ? Theme.text : Theme.textMuted }
@@ -1703,7 +1812,7 @@ Flickable {
                         }
                     }
                     Item {
-                        width: 28; height: 28
+                        width: 22; height: 22
                         SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
                             color: Theme.soften(Theme.text, addArea.pressed ? 0.12 : (addArea.containsMouse ? 0.08 : 0.05))
                             border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
@@ -1716,29 +1825,32 @@ Flickable {
                 T { visible: !wf.rich; anchors.horizontalCenter: parent.horizontalCenter
                     text: col.h("wxPlace", ""); font.pixelSize: Theme.tHead }
                 T { id: wxTempT; x: wf.headX
-                    text: col.h("wxTemp", ""); font.pixelSize: 64; font.weight: Font.Light; mono: true; lineHeight: 72 }
-                T { anchors.horizontalCenter: parent.horizontalCenter
-                    text: col.h("wxCond", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted }
-                T { anchors.horizontalCenter: parent.horizontalCenter
-                    text: col.h("wxFeels", "") + (wf.rich && wf.v.hiLo !== "" ? "  ·  " + wf.v.hiLo : ""); color: Theme.textMuted }
+                    text: col.h("wxTemp", ""); font.pixelSize: 48; font.weight: Font.Light; mono: true; lineHeight: 50 }
+                // D7: the condition and the feels/hi-lo were two centred lines under the numeral; they are
+                // ONE centred line now. Still centred, still both readings - one line box instead of two.
+                T { anchors.horizontalCenter: parent.horizontalCenter; lineHeight: Theme.lhLabel
+                    width: Math.min(Math.ceil(implicitWidth), wf.cw); elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.tLabel; color: Theme.textMuted
+                    text: col.h("wxCond", "") + (col.h("wxFeels", "") !== "" ? "  ·  " + col.h("wxFeels", "") : "")
+                          + (wf.rich && wf.v.hiLo !== "" ? "  ·  " + wf.v.hiLo : "") }
 
                 // an official alert, only while one is in force; a tap opens Weather for the whole text
                 Item {
                     visible: wf.alert !== null
-                    width: parent.width; height: Theme.s10
+                    width: parent.width; height: wf.alertNote !== "" ? 38 : 28
                     SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
                         color: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, alArea.containsMouse ? 0.20 : 0.12)
                         border.width: Theme.hair; border.color: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, Theme.aBorder) }
-                    Glyph { x: Theme.s4; y: col.mid(parent.height, 16); name: "weather-severe-alert-symbolic"; size: 16
+                    Glyph { x: Theme.s3; y: col.mid(parent.height, 16); name: "weather-severe-alert-symbolic"; size: 16
                         color: wf.alert ? wf.alert.tone : Theme.textMuted }
-                    T { x: Theme.s4 + 16 + Theme.s4; y: wf.alertNote !== "" ? Theme.s2 : col.mid(parent.height, height)
-                        width: parent.width - x - alUntil.width - 2 * Theme.s4
+                    T { x: Theme.s3 + 16 + Theme.s3; y: wf.alertNote !== "" ? Theme.s1 : col.mid(parent.height, height)
+                        width: parent.width - x - alUntil.width - 2 * Theme.s3; lineHeight: col.lhRow
                         text: wf.alert ? wf.alert.event : ""; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    T { id: alUntil; anchors { right: parent.right; rightMargin: Theme.s4 } y: wf.alertNote !== "" ? Theme.s2 + 2 : col.mid(parent.height, height)
-                        text: wf.alert ? wf.alert.until : ""; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textMuted }
+                    T { id: alUntil; anchors { right: parent.right; rightMargin: Theme.s3 } y: wf.alertNote !== "" ? Theme.s1 + 2 : col.mid(parent.height, height)
+                        text: wf.alert ? wf.alert.until : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: col.lhSub; color: Theme.textMuted }
                     // its first official instruction (else who issued it), and how many more are in force
-                    T { visible: wf.alertNote !== ""; x: Theme.s4 + 16 + Theme.s4; y: Theme.s2 + 17
-                        width: parent.width - x - Theme.s4
+                    T { visible: wf.alertNote !== ""; x: Theme.s3 + 16 + Theme.s3; y: Theme.s1 + col.lhRow
+                        width: parent.width - x - Theme.s3; lineHeight: col.lhSub
                         text: wf.alertNote; font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight }
                     MouseArea { id: alArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
                         cursorShape: Qt.PointingHandCursor; onClicked: col.call("openApp", "weather") }
@@ -1747,22 +1859,22 @@ Flickable {
                 // rain or snow, only while it is falling or about to: when, how much, how likely
                 Item {
                     visible: wf.rain !== null && wf.rain !== undefined
-                    width: parent.width; height: rainSub.visible ? 52 : 40
+                    width: parent.width; height: rainSub.visible ? 34 : 26
                     SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
                         color: Theme.soften(Theme.tealGlow, 0.10)
                         border.width: Theme.hair; border.color: Theme.soften(Theme.tealGlow, 0.32) }
-                    Glyph { x: Theme.s4; y: col.mid(parent.height, 20); size: 20; color: Theme.tealGlow
+                    Glyph { x: Theme.s3; y: col.mid(parent.height, 18); size: 18; color: Theme.tealGlow
                         name: wf.rain ? wf.rain.icon : "weather-showers-symbolic" }
                     Column {
-                        x: Theme.s4 + 20 + Theme.s4; y: col.mid(parent.height, height)
-                        width: parent.width - x - rainPop.width - 2 * Theme.s4
+                        x: Theme.s3 + 18 + Theme.s3; y: col.mid(parent.height, height)
+                        width: parent.width - x - rainPop.width - 2 * Theme.s3
                         T { width: parent.width; text: wf.rain ? wf.rain.title : ""; font.pixelSize: Theme.tLabel
-                            font.weight: Font.DemiBold; elide: Text.ElideRight }
+                            font.weight: Font.DemiBold; elide: Text.ElideRight; lineHeight: col.lhRow }
                         T { id: rainSub; visible: text !== ""; width: parent.width; text: wf.rain ? wf.rain.sub : ""
-                            font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight }
+                            font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight; lineHeight: col.lhSub }
                     }
                     T { id: rainPop; visible: wf.rain !== null && wf.rain !== undefined && wf.rain.pop !== null
-                        anchors { right: parent.right; rightMargin: Theme.s4 } y: col.mid(parent.height, height)
+                        anchors { right: parent.right; rightMargin: Theme.s3 } y: col.mid(parent.height, height)
                         text: wf.rain && wf.rain.pop !== null ? wf.rain.pop + "%" : ""; mono: true
                         font.pixelSize: Theme.tHead; color: Theme.tealGlow }
                 }
@@ -1772,7 +1884,10 @@ Flickable {
                 Item {
                     visible: wf.rich
                     width: parent.width; height: Theme.lhLabel
-                    Label { text: wf.week ? qsTr("%1-day forecast").arg(wf.v.days.length) : qsTr("Next 24 hours") }
+                    // `wf.v` is null until forecast.json has been read, and this binding runs before then:
+                    // the unguarded wf.v.days.length threw "Cannot read property 'length' of undefined" on
+                    // every start with the ten-day face remembered (seen in live d18d114 too, line 1495)
+                    Label { text: wf.week ? qsTr("%1-day forecast").arg(wf.rich ? wf.v.days.length : 10) : qsTr("Next 24 hours") }
                     Link { anchors.right: parent.right; y: col.mid(parent.height, height)
                         text: wf.week ? qsTr("Today") : qsTr("%1 days").arg(wf.rich ? wf.v.days.length : 10)
                         onTapped: col.call("wxToggleWeek") }
@@ -1780,7 +1895,7 @@ Flickable {
                 Column {
                     visible: wf.rich && !wf.week
                     width: parent.width
-                    spacing: Theme.s4
+                    spacing: Theme.s3
                     // the next six hours
                     Row {
                         visible: wf.rich && wf.v.hours.length > 0
@@ -1792,13 +1907,13 @@ Flickable {
                                 required property var modelData
                                 required property int index
                                 width: Math.round((hr.index + 1) * wf.cw / 6) - Math.round(hr.index * wf.cw / 6)
-                                spacing: Theme.s2
+                                spacing: 0
                                 T { x: col.mid(parent.width, width); text: hr.modelData.label
-                                    font.pixelSize: Theme.tCaption; lineHeight: 14; color: hr.index === 0 ? Theme.text : Theme.textMuted }
-                                Glyph { x: col.mid(parent.width, width); name: hr.modelData.icon; size: 20 }
-                                T { x: col.mid(parent.width, width); text: hr.modelData.temp; mono: true }
+                                    font.pixelSize: Theme.tCaption; lineHeight: 13; color: hr.index === 0 ? Theme.text : Theme.textMuted }
+                                Glyph { x: col.mid(parent.width, width); name: hr.modelData.icon; size: 16 }
+                                T { x: col.mid(parent.width, width); text: hr.modelData.temp; mono: true; lineHeight: 16 }
                                 T { x: col.mid(parent.width, width); mono: true
-                                    font.pixelSize: Theme.tCaption; lineHeight: 14
+                                    font.pixelSize: Theme.tCaption; lineHeight: 13
                                     text: hr.modelData.wet ? hr.modelData.pop + "%" : " "; color: Theme.tealGlow }
                             }
                         }
@@ -1807,10 +1922,10 @@ Flickable {
                     // the rest of the day: temperature as a line, chance of rain as bars under it
                     Item {
                         visible: wf.rich && wf.v.trend.temps.length > 2
-                        width: parent.width; height: 44 + Theme.s2 + 14
+                        width: parent.width; height: 28 + 13
                         Canvas {
                             id: spark
-                            width: parent.width; height: 44
+                            width: parent.width; height: 28
                             property var tr: wf.rich ? wf.v.trend : null
                             property color lineA: Theme.lookLayer[3]
                             property color lineB: Theme.lookLayer[5]
@@ -1829,7 +1944,7 @@ Flickable {
                                 var g = getContext("2d"); g.reset();
                                 var t = spark.tr;
                                 if (!t || !t.temps || t.temps.length < 3 || t.lo === null) return;
-                                var n = t.temps.length, W = width, H = height, pad = 4, bars = 18;
+                                var n = t.temps.length, W = width, H = height, pad = 3, bars = 10;
                                 var span = Math.max(1, t.hi - t.lo);
                                 function X(i) { return pad + i * (W - 2 * pad) / (n - 1); }
                                 function Y(v) { return pad + (t.hi - v) / span * (H - 2 * pad - 6); }
@@ -1859,18 +1974,29 @@ Flickable {
                             }
                             Component.onCompleted: requestPaint()
                         }
-                        T { y: 44 + Theme.s2; text: wf.rich ? wf.v.trend.first : ""; font.pixelSize: Theme.tCaption; lineHeight: 14; color: Theme.textDim }
-                        T { y: 44 + Theme.s2; anchors.horizontalCenter: parent.horizontalCenter; text: wf.rich ? wf.v.trend.mid : ""
-                            font.pixelSize: Theme.tCaption; lineHeight: 14; color: Theme.textDim }
-                        T { y: 44 + Theme.s2; anchors.right: parent.right; text: wf.rich ? wf.v.trend.last : ""
-                            font.pixelSize: Theme.tCaption; lineHeight: 14; color: Theme.textDim }
+                        T { y: 28; text: wf.rich ? wf.v.trend.first : ""; font.pixelSize: Theme.tCaption; lineHeight: 13; color: Theme.textDim }
+                        T { y: 28; anchors.horizontalCenter: parent.horizontalCenter; text: wf.rich ? wf.v.trend.mid : ""
+                            font.pixelSize: Theme.tCaption; lineHeight: 13; color: Theme.textDim }
+                        T { y: 28; anchors.right: parent.right; text: wf.rich ? wf.v.trend.last : ""
+                            font.pixelSize: Theme.tCaption; lineHeight: 13; color: Theme.textDim }
                     }
 
-                    // daylight, as the shared meter: sunrise left, sunset right, and where now sits between them
-                    Meter { visible: wf.v.daylight !== null
-                        label: wf.v.daylight ? wf.v.daylight.rise : ""
-                        val: wf.v.daylight ? wf.v.daylight.set : ""
-                        v: wf.v.daylight ? wf.v.daylight.frac : 0 }
+                    // daylight: sunrise, the groove, sunset. D7 - it was the shared stacked Meter (a label row
+                    // over a groove); the two times sit either side of the groove on one line now, which also
+                    // fills the width evenly instead of leaving the right half of the label row empty.
+                    Item {
+                        visible: wf.v.daylight !== null
+                        width: parent.width; height: Theme.lhLabel
+                        T { id: dlRise; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            text: wf.v.daylight ? wf.v.daylight.rise : ""; color: Theme.textMuted
+                            font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
+                        T { id: dlSet; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            text: wf.v.daylight ? wf.v.daylight.set : ""; mono: true; color: Theme.textMuted
+                            font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
+                        Groove { height: 6; value: wf.v.daylight ? wf.v.daylight.frac : 0
+                            anchors { left: dlRise.right; leftMargin: Theme.s4; right: dlSet.left; rightMargin: Theme.s4
+                                      verticalCenter: parent.verticalCenter } }
+                    }
                 }
 
                 // DAYS: label, sky, chance of rain, low, the range on the ten days' scale, high. A tap picks the day for
@@ -1885,7 +2011,7 @@ Flickable {
                             id: dr
                             required property var modelData
                             required property int index
-                            width: wf.cw; height: 30
+                            width: wf.cw; height: 22
                             SmoothRect {
                                 visible: dr.modelData.sel || drArea.containsMouse
                                 anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2 }
@@ -1896,7 +2022,7 @@ Flickable {
                             }
                             T { x: 0; width: 56; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.label
                                 font.weight: dr.index === 0 ? Font.DemiBold : Font.Normal }
-                            Glyph { x: 56; anchors.verticalCenter: parent.verticalCenter; name: dr.modelData.icon; size: 20 }
+                            Glyph { x: 58; anchors.verticalCenter: parent.verticalCenter; name: dr.modelData.icon; size: 18 }
                             T { x: 84; width: 44; anchors.verticalCenter: parent.verticalCenter; mono: true; font.pixelSize: Theme.tCaption
                                 text: dr.modelData.popText; color: dr.modelData.wet ? Theme.tealGlow : Theme.textDim }
                             T { x: 128; width: 34; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight; mono: true
@@ -1929,32 +2055,40 @@ Flickable {
                     width: parent.width
                     spacing: Theme.s2
                     Item {
-                        width: parent.width; height: Theme.lhLabel + Theme.s2
-                        Label { text: wf.rich ? wf.v.detail.title : "" }
-                        T { anchors.right: parent.right; y: 0; text: wf.rich ? wf.v.detail.sub : ""; font.pixelSize: Theme.tCaption
-                            color: Theme.textDim }
+                        width: parent.width; height: Theme.lhLabel
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: wf.rich ? wf.v.detail.title : "" }
+                        Row {
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            spacing: Theme.s4
+                            T { anchors.verticalCenter: parent.verticalCenter; text: wf.rich ? wf.v.detail.sub : ""
+                                font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel; color: Theme.textDim }
+                            Link { anchors.verticalCenter: parent.verticalCenter; visible: wf.tiles.length > 3
+                                text: wf.tilesAll ? qsTr("Fewer") : qsTr("+%1 more").arg(wf.tiles.length - 3)
+                                onTapped: wf.tilesAll = !wf.tilesAll }
+                        }
                     }
                     Grid {
                         columns: 3
-                        spacing: Theme.s4
+                        spacing: Theme.s3
                         width: parent.width
                         Repeater {
-                            model: wf.rich ? wf.v.detail.tiles : []
+                            model: wf.tilesShown
                             delegate: Item {
                                 id: tl
                                 required property var modelData
-                                width: (wf.cw - 2 * Theme.s4) / 3; height: 58
+                                width: Math.floor((wf.cw - 2 * Theme.s3) / 3); height: 40
                                 SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
                                     color: Theme.soften(Theme.text, 0.045); border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
                                 Column {
-                                    x: Theme.s4; y: Theme.s4; width: parent.width - 2 * Theme.s4
+                                    x: Theme.s3; y: Theme.s2; width: parent.width - 2 * Theme.s3
                                     spacing: 0
                                     T { width: parent.width; text: tl.modelData.label; elide: Text.ElideRight; color: Theme.textDim
-                                        font.pixelSize: Theme.tCaption; lineHeight: 14; font.capitalization: Font.AllUppercase
+                                        font.pixelSize: Theme.tCaption; lineHeight: 13; font.capitalization: Font.AllUppercase
                                         font.letterSpacing: Theme.trackMicro }
-                                    T { width: parent.width; text: tl.modelData.value; elide: Text.ElideRight; mono: true; font.weight: Font.DemiBold }
+                                    T { width: parent.width; text: tl.modelData.value; elide: Text.ElideRight; mono: true
+                                        font.weight: Font.DemiBold; lineHeight: col.lhRow }
                                     T { width: parent.width; text: tl.modelData.sub; elide: Text.ElideRight; color: Theme.textMuted
-                                        font.pixelSize: Theme.tCaption; lineHeight: 14 }
+                                        font.pixelSize: Theme.tCaption; lineHeight: 13 }
                                 }
                             }
                         }
@@ -1964,9 +2098,11 @@ Flickable {
                 // the ten-day face has no meter: the day's sunrise and sunset, as the meter's two ends
                 Item {
                     visible: wf.rich && wf.week && (wf.v.detail.rise !== "" || wf.v.detail.set !== "")
-                    width: parent.width; height: 20
-                    T { y: 0; text: wf.rich ? wf.v.detail.rise : ""; color: Theme.textMuted; font.pixelSize: Theme.tLabel }
-                    T { anchors.right: parent.right; y: 0; text: wf.rich ? wf.v.detail.set : ""; mono: true; font.pixelSize: Theme.tLabel }
+                    width: parent.width; height: Theme.lhLabel
+                    T { anchors.verticalCenter: parent.verticalCenter; text: wf.rich ? wf.v.detail.rise : ""
+                        color: Theme.textMuted; font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel }
+                    T { anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: wf.rich ? wf.v.detail.set : ""; mono: true; font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel }
                 }
 
                 // no details to show (a host with no forecast detail): the old sun line
@@ -1988,7 +2124,7 @@ Flickable {
         Item {
             id: np
             readonly property int minH: 0
-            implicitHeight: mpCol.implicitHeight + 2 * Theme.s6
+            implicitHeight: mpCol.implicitHeight + 2 * col.padCard
             readonly property bool has: col.h("mpHasPlayer", false)
             readonly property bool playing: col.h("mpPlaying", false)
             readonly property real lenSec: col.h("mpLenSec", 0)
@@ -1998,7 +2134,7 @@ Flickable {
             readonly property var queue: col.h("mpQueue", [])
             readonly property var others: col.h("mpOthers", [])
             readonly property string repeatMode: col.h("mpRepeat", "Off")
-            readonly property int artSize: 92
+            readonly property int artSize: 76
             // scrubbing: the groove follows the pointer while it is down; the seek is sent on release
             property bool scrubbing: false
             property real scrubFrac: 0
@@ -2013,13 +2149,13 @@ Flickable {
 
             Column {
                 id: mpCol
-                x: Theme.s6; y: Theme.s6
-                width: parent.width - 2 * Theme.s6
-                spacing: Theme.s5
+                x: col.padCard; y: col.padCard
+                width: parent.width - 2 * col.padCard
+                spacing: Theme.s4
 
                 // source (which player), and whether it is playing
                 Item {
-                    width: parent.width; height: Theme.s6
+                    width: parent.width; height: Theme.lhLabel
                     Label { width: parent.width - stateRow.width - Theme.s4; elide: Text.ElideRight
                         text: col.h("mpSource", "") !== "" ? col.h("mpSource", "") : qsTr("Now playing") }
                     Row {
@@ -2044,12 +2180,12 @@ Flickable {
                         seed: !np.has ? "" : (col.h("mpAlbum", "") !== "" ? col.h("mpAlbum", "") : col.h("mpTitle", ""))
                     }
                     Column {
-                        anchors { left: artWell.right; leftMargin: Theme.s5; right: parent.right; verticalCenter: parent.verticalCenter }
-                        spacing: Theme.s1
+                        anchors { left: artWell.right; leftMargin: Theme.s4; right: parent.right; verticalCenter: parent.verticalCenter }
+                        spacing: 0
                         T { width: parent.width; text: col.h("mpTitle", ""); font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
-                            wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
-                        T { visible: text !== ""; width: parent.width; text: col.h("mpSub", ""); color: Theme.textMuted; elide: Text.ElideRight }
-                        T { visible: text !== ""; width: parent.width; text: col.h("mpAlbum", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim; elide: Text.ElideRight }
+                            wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; lineHeight: 20 }
+                        T { visible: text !== ""; width: parent.width; text: col.h("mpSub", ""); color: Theme.textMuted; elide: Text.ElideRight; lineHeight: col.lhRow }
+                        T { visible: text !== ""; width: parent.width; text: col.h("mpAlbum", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim; elide: Text.ElideRight; lineHeight: col.lhSub }
                         T { visible: !np.has; width: parent.width; text: qsTr("Nothing is playing right now."); font.pixelSize: Theme.tCaption; color: Theme.textDim; wrapMode: Text.Wrap }
                         Link { visible: !np.has; text: qsTr("Open Media"); onTapped: col.call("openApp", "nowplaying") }
                     }
@@ -2058,7 +2194,7 @@ Flickable {
                 // the line being sung, when synced lyrics are on and found
                 Item {
                     visible: np.has && col.h("mpLyric", "") !== ""
-                    width: parent.width; height: Theme.s7
+                    width: parent.width; height: Theme.lhLabel
                     NyxIcon { id: lyIcon; name: "music"; size: 12; color: Theme.lookHot; anchors.verticalCenter: parent.verticalCenter }
                     T { anchors { left: lyIcon.right; leftMargin: Theme.s4; right: parent.right; verticalCenter: parent.verticalCenter }
                         text: col.h("mpLyric", ""); font.italic: true; color: Theme.textMuted; font.pixelSize: Theme.tLabel; elide: Text.ElideRight }
@@ -2069,11 +2205,11 @@ Flickable {
                 Column {
                     visible: np.has
                     width: parent.width
-                    spacing: Theme.s2
+                    spacing: 0
                     Item {
                         visible: np.timeline
-                        width: parent.width; height: Theme.s7
-                        Groove { id: mpBar; anchors.verticalCenter: parent.verticalCenter; width: parent.width; value: np.shownFrac }
+                        width: parent.width; height: Theme.s6
+                        Groove { id: mpBar; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; value: np.shownFrac }
                         // the knob: only while the bar answers the pointer
                         Rectangle {
                             visible: np.canSeek && (np.scrubbing || np.hoverFrac >= 0)
@@ -2103,7 +2239,7 @@ Flickable {
                             onCanceled: np.scrubbing = false }
                     }
                     Item {
-                        width: parent.width; height: Theme.s6
+                        width: parent.width; height: Theme.lhLabel
                         // while the pointer is on the bar, the left reads the time it would seek to
                         T { anchors { left: parent.left; verticalCenter: parent.verticalCenter } mono: true; font.pixelSize: Theme.tLabel
                             color: np.probeFrac >= 0 ? Theme.lookHot : Theme.textMuted
@@ -2120,26 +2256,27 @@ Flickable {
                 // transport: repeat on the left, the three keys centred, Media on the right
                 Item {
                     visible: np.has
-                    width: parent.width; height: Theme.gramRowCompact
-                    readonly property int edgePull: Math.round((Theme.gramRowCompact - Theme.iconMenu) / 2) + Theme.s1
+                    // D4: the transport keys were on a 36 px grammar row; 32 still clears the keys' own target
+                    width: parent.width; height: Theme.s9
+                    readonly property int edgePull: Math.round((Theme.s9 - Theme.iconMenu) / 2) + Theme.s1
                     Item {
                         visible: np.has && col.h("mpCanRepeat", false)
                         anchors { left: parent.left; leftMargin: -parent.edgePull; verticalCenter: parent.verticalCenter }
-                        width: Theme.gramRowCompact; height: Theme.gramRowCompact
+                        width: Theme.s9; height: Theme.s9
                         IconKey { anchors.fill: parent; name: "refresh"; on: np.repeatMode !== "Off"; onTapped: col.call("mpCycleRepeat") }
                         T { visible: np.repeatMode === "One"; text: "1"; mono: true; font.pixelSize: Theme.tMicro; font.weight: Font.DemiBold; color: Theme.lookHot
-                            anchors { right: parent.right; rightMargin: Theme.s3; top: parent.top; topMargin: Theme.s3 } }
+                            anchors { right: parent.right; rightMargin: Theme.s2; top: parent.top; topMargin: Theme.s2 } }
                     }
                     Row {
                         anchors.centerIn: parent
                         spacing: Theme.s2
-                        IconKey { visible: col.h("mpCanPrev", false); theme: true; name: "prev"; width: Theme.gramRowCompact; height: Theme.gramRowCompact; onTapped: col.call("mpPrev") }
+                        IconKey { visible: col.h("mpCanPrev", false); theme: true; name: "prev"; width: Theme.s9; height: Theme.s9; onTapped: col.call("mpPrev") }
                         IconKey { visible: col.h("mpCanToggle", false); theme: true; name: np.playing ? "pause" : "play"; glyph: 20
-                            width: Theme.gramRowCompact; height: Theme.gramRowCompact; onTapped: col.call("mpToggle") }
-                        IconKey { visible: col.h("mpCanNext", false); theme: true; name: "next"; width: Theme.gramRowCompact; height: Theme.gramRowCompact; onTapped: col.call("mpNext") }
+                            width: Theme.s9; height: Theme.s9; onTapped: col.call("mpToggle") }
+                        IconKey { visible: col.h("mpCanNext", false); theme: true; name: "next"; width: Theme.s9; height: Theme.s9; onTapped: col.call("mpNext") }
                     }
                     IconKey { anchors { right: parent.right; rightMargin: -parent.edgePull; verticalCenter: parent.verticalCenter }
-                        name: "list"; width: Theme.gramRowCompact; height: Theme.gramRowCompact; onTapped: col.call("openApp", "nowplaying") }
+                        name: "list"; width: Theme.s9; height: Theme.s9; onTapped: col.call("openApp", "nowplaying") }
                 }
 
                 // QUEUE PEEK: what is next, where the player says (the media app's own queue); otherwise
@@ -2150,7 +2287,7 @@ Flickable {
                     spacing: Theme.s2
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.07) }
                     Item {
-                        width: parent.width; height: Theme.s7
+                        width: parent.width; height: Theme.lhLabel
                         Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Up next") }
                         T { visible: col.h("mpQueueKnown", false); anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim
@@ -2161,7 +2298,7 @@ Flickable {
                         delegate: Item {
                             required property var modelData
                             required property int index
-                            width: mpCol.width; height: Theme.s9 - Theme.s4
+                            width: mpCol.width; height: col.rowTight - Theme.s1
                             T { width: Theme.s7; anchors.verticalCenter: parent.verticalCenter; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim
                                 text: String(col.h("mpQueuePos", 0) + 1 + parent.index) }
                             T { anchors { left: parent.left; leftMargin: Theme.s7; right: parent.right; verticalCenter: parent.verticalCenter }
@@ -2180,14 +2317,14 @@ Flickable {
                     width: parent.width
                     spacing: Theme.s2
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.07) }
-                    Item { width: parent.width; height: Theme.s7; Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Also open") } }
+                    Item { width: parent.width; height: Theme.lhLabel; Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Also open") } }
                     Repeater {
                         model: np.others
                         delegate: Item {
                             id: orow
                             required property var modelData
                             required property int index
-                            width: mpCol.width; height: Theme.gramRowCompact
+                            width: mpCol.width; height: col.rowTight
                             HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: oArea.containsMouse; pressed: oArea.pressed }
                             Glyph { id: oGl; name: orow.modelData.playing ? "pause" : "play"; size: 16; anchors { left: parent.left; leftMargin: Theme.s3; verticalCenter: parent.verticalCenter }
                                 opacity: oArea.containsMouse ? 1 : Theme.aFocus }
