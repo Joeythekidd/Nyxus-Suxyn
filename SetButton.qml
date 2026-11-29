@@ -324,7 +324,8 @@ Item {
                 id: label
                 anchors.verticalCenter: parent.verticalCenter
                 text: btn._label
-                color: btn.danger && !btn._done ? (btn._armed || btn.activeFocus ? Theme.text : btn._dangerInk)
+                // focus does not hide danger (round 2): only the armed state (its ember fill) turns the label to text
+                color: btn.danger && !btn._done ? (btn._armed ? Theme.text : btn._dangerInk)
                                                 : Theme.text
                 font.family: Theme.fUi
                 font.pixelSize: btn._compact ? Theme.tLabel : Theme.tBody
