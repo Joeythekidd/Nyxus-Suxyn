@@ -29,6 +29,7 @@
 //           noteToggle(i) notePin(i) noteDue(i) noteRemove(i) noteClearDone() · calDayTapped(y,m,d)
 //           calBackToToday() · mpPrev() mpToggle() mpNext() mpSeek(f)
 import QtQuick
+import "MenuModel.js" as MenuModel
 
 Flickable {
     id: col
@@ -175,6 +176,31 @@ Flickable {
     readonly property var titles: ({ clock: qsTr("Clock"), vitals: qsTr("Vitals"), sticky: qsTr("Sticky"),
         calendar: qsTr("Calendar"), weather: qsTr("Weather"), nowplaying: qsTr("Now playing") })
     property var lastMenu: []
+    // popups-safety: the Sticky's two destructive presses OUTSIDE its menu - "Clear %1 done" beside
+    // the title and a line's x - lose to-dos for good (no undo), so they ask through the same two-press
+    // rule as the menus (MenuModel.confirmStep). Keyed on identity: "clear", or a line's index AND
+    // text, so a list that changes under the pointer cannot turn the second press onto another line.
+    // A double-click, the pointer leaving the line, or the 4 s timeout never delete.
+    property string stickyArmed: ""
+    property real stickyAt: 0
+    function stickyDisarm() {
+        stickyT.stop();
+        col.stickyArmed = "";
+        col.stickyAt = 0;
+    }
+    function stickyPress(key, run) {
+        var r = MenuModel.confirmStep(col.stickyArmed, col.stickyAt, key, Date.now(), MenuModel.dblMs(Qt.styleHints));
+        if (r.verdict !== "act") {
+            col.stickyArmed = r.key;
+            col.stickyAt = r.at;
+            stickyT.restart();
+            return;
+        }
+        col.stickyDisarm();
+        run();
+    }
+    function lineKey(it) { return "rm:" + it.idx + ":" + String(it.text); }
+    Timer { id: stickyT; interval: MenuModel.confirmMs(); onTriggered: col.stickyDisarm() }
     function menuFor(slug) {
         var e = [];
         e.push({ label: qsTr("Open %1").arg(col.appNames[slug] || slug), icon: col.appGlyphs[slug] || "apps",
@@ -185,7 +211,8 @@ Flickable {
         if (col.call("canRefresh", slug) === true)
             e.push({ label: qsTr("Refresh"), icon: "refresh", action: function () { col.call("refresh", slug); } });
         if (slug === "sticky" && col.h("noteDoneCount", 0) > 0)
-            e.push({ label: qsTr("Clear %1 done").arg(col.h("noteDoneCount", 0)), icon: "check", action: function () { col.call("noteClearDone"); } });
+            e.push({ label: qsTr("Clear %1 done").arg(col.h("noteDoneCount", 0)), icon: "check", danger: true,   // deletes the ticked to-dos, no undo: asks first
+                     action: function () { col.call("noteClearDone"); } });
         if (slug === "calendar" && col.h("calSelDay", -1) > 0)
             e.push({ label: qsTr("Back to today"), icon: "clock", action: function () { col.call("calBackToToday"); } });
         if (slug === "nowplaying" && col.h("mpCanToggle", false))
@@ -195,7 +222,8 @@ Flickable {
         var moves = [];
         if (i > 0) moves.push({ label: qsTr("Move up"), icon: "up", action: function () { col.moveBy(slug, -1); } });
         if (i >= 0 && i < s.length - 1) moves.push({ label: qsTr("Move down"), icon: "down", action: function () { col.moveBy(slug, 1); } });
-        if (col.h("orderCustom", false)) moves.push({ label: qsTr("Reset order"), icon: "list", action: function () { col.call("resetOrder"); } });
+        if (col.h("orderCustom", false)) moves.push({ label: qsTr("Reset order"), icon: "list", danger: true,   // drops the custom order (a setting, no undo): asks first
+                                                      action: function () { col.call("resetOrder"); } });
         if (moves.length > 0) { e.push({ separator: true }); e = e.concat(moves); }
         e.push({ separator: true });
         e.push({ label: qsTr("Hide this widget"), icon: "eye", action: function () { col.call("hide", slug); } });
@@ -346,10 +374,13 @@ Flickable {
     component Link: T {
         id: lk
         signal tapped()
-        color: lkArea.pressed ? Theme.text : (lkArea.containsMouse ? Theme.text : Theme.textMuted)
+        property bool armed: false        // asking for its second press (popups-safety)
+        color: lk.armed ? Theme.danger : (lkArea.pressed ? Theme.text : (lkArea.containsMouse ? Theme.text : Theme.textMuted))
         font.pixelSize: Theme.tCaption
+        signal pointerLeft()              // the pointer moved off it
         MouseArea { id: lkArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
-            acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onClicked: lk.tapped() }
+            acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onClicked: lk.tapped()
+            onContainsMouseChanged: if (!containsMouse) lk.pointerLeft() }
     }
     // a 16 px house glyph you can press (row actions, transport)
     component IconKey: Item {
@@ -594,8 +625,11 @@ Flickable {
                 visible: col.h("noteDoneCount", 0) > 0
                 anchors { right: parent.right; rightMargin: Theme.s6 }
                 y: Theme.s6; lineHeight: Theme.lhLabel
-                text: qsTr("Clear %1 done").arg(col.h("noteDoneCount", 0))
-                onTapped: col.call("noteClearDone")
+                armed: col.stickyArmed === "clear"
+                text: armed ? qsTr("Clear %1 done? Press again").arg(col.h("noteDoneCount", 0))
+                            : qsTr("Clear %1 done").arg(col.h("noteDoneCount", 0))
+                onTapped: col.stickyPress("clear", function () { col.call("noteClearDone"); })
+                onPointerLeft: if (armed) col.stickyDisarm()
             }
             T {
                 visible: col.h("noteDoneCount", 0) === 0 && text !== ""
@@ -624,6 +658,8 @@ Flickable {
                     required property var modelData
                     required property int index
                     readonly property bool hot: nrHov.hovered
+                    readonly property bool armed: col.stickyArmed === col.lineKey(nr.modelData)
+                    onHotChanged: if (!nr.hot && nr.armed) col.stickyDisarm()   // the pointer left the line
                     x: Theme.s6; y: sf.firstY + index * sf.pitch
                     width: sf.width - 2 * Theme.s6; height: Theme.s9
                     HoverHandler { id: nrHov }
@@ -646,9 +682,9 @@ Flickable {
                         x: 16 + Theme.s4
                         y: Theme.s9 - 4 - height
                         width: nr.width - x - (nr.hot ? acts.width + Theme.s2 : tail.width + (tail.width > 0 ? Theme.s2 : 0))
-                        text: nr.modelData.text
-                        color: nr.modelData.done ? Theme.textDim : Theme.text
-                        font.strikeout: nr.modelData.done === true
+                        text: nr.armed ? qsTr("Delete this line? Press x again") : nr.modelData.text
+                        color: nr.armed ? Theme.danger : (nr.modelData.done ? Theme.textDim : Theme.text)
+                        font.strikeout: nr.modelData.done === true && !nr.armed
                         elide: Text.ElideRight
                     }
                     // the due day and the pin, at the right end
@@ -670,7 +706,8 @@ Flickable {
                         spacing: 0
                         IconKey { visible: !nr.modelData.done; name: "cal"; on: nr.modelData.due !== ""; onTapped: col.call("noteDue", nr.modelData.idx) }
                         IconKey { name: "star"; on: nr.modelData.pin === true; onTapped: col.call("notePin", nr.modelData.idx) }
-                        IconKey { name: "x"; onTapped: col.call("noteRemove", nr.modelData.idx) }
+                        IconKey { name: "x"; on: nr.armed; onColor: Theme.danger
+                            onTapped: col.stickyPress(col.lineKey(nr.modelData), function () { col.call("noteRemove", nr.modelData.idx); }) }
                     }
                 }
             }

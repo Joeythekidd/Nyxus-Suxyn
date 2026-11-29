@@ -24,11 +24,27 @@
 // The point is not decoration. The actions that end your session should feel
 // different from every other click in the desktop, which is exactly what a
 // confirm step is for; a moment of ceremony is a moment to change your mind.
+//
+// 2026-11-28 · POPUPS-SAFETY. The confirm step is now the menus' own rule, keyed on
+// a STRUCTURED flag on the action (`danger: true`, read by MenuModel.needsConfirm -
+// never the label): Log out, Restart and Shut down ask once more; Lock, Sleep and
+// Hibernate keep the session and act on one press. The armed action is held by its
+// ID (`pendingId`), never by its position: Hibernate appearing or vanishing shifts
+// every tile after it, and an index would then confirm a DIFFERENT action. The
+// second press must be a separate one (MenuModel.confirmStep refuses a press inside
+// the double-click interval; a held Enter's repeats are dropped), the question
+// times out after MenuModel.confirmMs(), and moving the keyboard or the pointer off
+// the armed tile ends it. The armed tile is drawn in Theme.danger, not in an
+// inviting accent. An unavailable Hibernate is HIDDEN, tile and sentence (owner
+// rule, LAYOUT_GRAMMAR 9c: no disabled rows); `now` still re-checks on its own.
+// The tile glyphs are the house OUTLINE set through SetGlyph (9b one family, no
+// fills), not the Font Awesome solids they were.
 pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
+import "MenuModel.js" as MenuModel
 
 PanelWindow {
     id: root
@@ -65,7 +81,8 @@ PanelWindow {
                                                : WlrKeyboardFocus.None
     WlrLayershell.namespace: "nyxus-power"
 
-    // Actions. `confirm` is true for anything that loses unsaved work.
+    // Actions. `danger: true` = it ends the session or changes power state, so it
+    // asks once more (MenuModel.needsConfirm: the structured flag, not the label).
     readonly property var actions: [
         // ONE LOCK, and it is the Earth one. Owner ruling, 2026-08-31.
         //
@@ -105,28 +122,66 @@ PanelWindow {
         //
         // NOT sh -c. A plain argv needs no shell, and `||` was the only reason
         // one was ever spawned here.
-        { id: "lock",     label: qsTr("Lock"),      glyph: "\uf023", confirm: false,
+        { id: "lock",     label: qsTr("Lock"),      icon: "lock",
           cmd: ["loginctl", "lock-session"] },
-        { id: "sleep",    label: qsTr("Sleep"),     glyph: "\uf186", confirm: false,
+        { id: "sleep",    label: qsTr("Sleep"),     icon: "moon",
           cmd: ["systemctl", "suspend"] },
-        // TRK-1301 / TRK-1600. The tile is ALWAYS here. When hibernate is not
-        // possible on this box it is shown disabled with the reason under the
-        // deck — the TRK-1305 ruling is "no silent impossibility", so a
-        // missing swapfile must read as a sentence a person can act on, never
-        // as a tile that quietly is not there. `now` re-checks and refuses on
-        // stderr, so a race between the probe and the click cannot black-screen.
-        // Glyph was `\uf0f3` (fa-bell); `\uf2dc` is the snowflake / freeze mark.
-        { id: "hibernate", label: qsTr("Hibernate"), glyph: "\uf2dc", confirm: false,
+        // TRK-1301 / TRK-1600, superseded 2026-11-28 by the owner's "no disabled
+        // rows" rule (LAYOUT_GRAMMAR 9c): when hibernate is not possible on this
+        // box the tile is HIDDEN, with no sentence under the deck (it used to be
+        // a greyed tile + a reason). It appears as soon as the probe says yes.
+        // `now` re-checks and refuses on stderr, so a race between the probe and
+        // the click cannot black-screen.
+        // The snowflake / freeze mark: house "hibernate" = the six-arm flake (NOT "snow", which is the
+        // weather cloud with flakes). Was Font Awesome \uf2dc, before that \uf0f3 fa-bell.
+        // danger: true (popups-safety, decided for the owner 2026-11-28): hibernate is a POWER CHANGE -
+        // it saves the session to disk and powers the machine off, and loses the session if resume
+        // fails - so it is dangerous by the rule (lock and sleep are the only power rows that are not)
+        // and asks once more, exactly like Log out / Restart / Shut down. This also closes the reflow
+        // hazard where a confirming press on Log out lands on a Hibernate tile that has just appeared:
+        // that press now only arms Hibernate instead of running it. Hibernate is still HIDDEN when the
+        // probe says it is unavailable.
+        { id: "hibernate", label: qsTr("Hibernate"), icon: "hibernate", danger: true,
           cmd: ["nyxus-hibernate", "now"] },
-        { id: "logout",   label: qsTr("Log out"),   glyph: "\uf2f5", confirm: true,
+        { id: "logout",   label: qsTr("Log out"),   icon: "logout", danger: true,
           cmd: ["hyprctl", "dispatch", "exit"] },
-        { id: "restart",  label: qsTr("Restart"),   glyph: "\uf2f1", confirm: true,
+        { id: "restart",  label: qsTr("Restart"),   icon: "refresh", danger: true,
           cmd: ["systemctl", "reboot"] },
-        { id: "shutdown", label: qsTr("Shut down"), glyph: "\uf011", confirm: true,
+        { id: "shutdown", label: qsTr("Shut down"), icon: "power", danger: true,
           cmd: ["systemctl", "poweroff"] }
     ]
 
-    property int pending: -1        // index awaiting confirmation, -1 = none
+    // What is on screen: every action but an unavailable Hibernate (hidden, not grey).
+    readonly property var shown: root.actions.filter(function (a) {
+        return a.id !== "hibernate" || root.hibAvailable;
+    })
+    function actionById(id) {
+        for (var i = 0; i < root.actions.length; i++)
+            if (root.actions[i].id === id)
+                return root.actions[i];
+        return null;
+    }
+    function shownIndex(id) {
+        for (var i = 0; i < root.shown.length; i++)
+            if (root.shown[i].id === id)
+                return i;
+        return -1;
+    }
+
+    // ── the armed action: held by ID, never by position ─────────────
+    property string pendingId: ""     // the action waiting for its second press, "" = none
+    property real pendingAt: 0        // time of the last press on it (ms)
+    readonly property var pendingAction: root.actionById(root.pendingId)
+    Timer {
+        id: armT
+        interval: MenuModel.confirmMs()
+        onTriggered: root.disarm()
+    }
+    function disarm() {
+        armT.stop();
+        root.pendingId = "";
+        root.pendingAt = 0;
+    }
 
     // -- hibernate availability (TRK-1301) ----------------------------
     // `nyxus-hibernate --check --json` is the ONE place this question is
@@ -175,37 +230,42 @@ PanelWindow {
         }
     }
 
-    // Ice for rest chrome (Lock / Sleep / Hibernate). Magma only once a
-    // confirm action is armed (Logout / Restart / Shut down). glacier[0]
-    // is the hover rim, never a fill. Bar swirls stay the user's pick.
+    // Ice for rest chrome. glacier[0] is the hover rim, never a fill. An ARMED
+    // action (Log out / Restart / Shut down asked once) is Theme.danger - the
+    // menus' danger colour - in both looks; it used to be magma (an inviting
+    // primary, and a Magma colour on Glacier). Bar swirls stay the user's pick.
     readonly property color iceInteractive: Theme.stateLayer[0]
     readonly property color icePrimary:     Theme.stateLayer[5]
     readonly property color iceHairline:    Theme.lookSeam
-    readonly property color magmaInteractive: Theme.paintLayers.magma[0]
-    readonly property color magmaPrimary:     Theme.paintLayers.magma[5]
 
-    function run(i) {
-        var a = actions[i];
-        // A disabled tile is inert. The CLI would refuse anyway (`now`
-        // re-checks), but a click that silently does nothing is worse than a
-        // tile that cannot be clicked.
-        if (a.id === "hibernate" && !root.hibAvailable)
+    // One press on the action `id`. A danger action arms on its first press and runs on a
+    // second, SEPARATE press (MenuModel.confirmStep); anything else runs at once.
+    function run(id) {
+        var a = root.actionById(id);
+        // Not on screen (an unavailable Hibernate) = nothing to run. The CLI
+        // would refuse anyway (`now` re-checks).
+        if (!a || root.shownIndex(a.id) < 0)
             return;
-        if (a.confirm && pending !== i) {
-            pending = i;
-            return;
+        if (MenuModel.needsConfirm(a)) {
+            var r = MenuModel.confirmStep(root.pendingId, root.pendingAt, a.id, Date.now(), MenuModel.dblMs(Qt.styleHints));
+            if (r.verdict !== "act") {
+                root.pendingId = r.key;
+                root.pendingAt = r.at;
+                armT.restart();
+                return;
+            }
         }
-        pending = -1;
+        root.disarm();
         Bus.powerOpen = false;
         Quickshell.execDetached(a.cmd);
     }
 
     onVisibleChanged: {
         if (!visible) {
-            pending = -1;
+            root.disarm();
             return;
         }
-        root.kb = 0;
+        root.kbId = "lock";
         if (!hibProbe.running)
             hibProbe.running = true;
     }
@@ -234,27 +294,33 @@ PanelWindow {
     // Keyboard: arrows / Tab move a visible highlight across the tiles,
     // Enter or Space does the highlighted one (the same confirm step the
     // mouse gets), Escape cancels a pending confirmation first and closes
-    // second, as the "ESC TO CANCEL" line promises.
-    property int kb: 0
+    // second, as the "ESC TO CANCEL" line promises. The highlight is held by
+    // action ID too, so a tile appearing does not move it onto another action.
+    property string kbId: "lock"
+    // moving the highlight off the armed tile (keys or pointer) ends the question
+    onKbIdChanged: if (root.pendingId !== "" && root.pendingId !== root.kbId) root.disarm()
+    onShownChanged: if (root.shownIndex(root.kbId) < 0) root.kbId = "lock"
     function kbStep(dir) {
-        var n = root.actions.length;
-        var i = root.kb;
-        for (var t = 0; t < n; t++) {
-            i = (i + dir + n) % n;
-            if (!(root.actions[i].id === "hibernate" && !root.hibAvailable)) {
-                root.kb = i;
-                // moving off a tile that was waiting to be confirmed cancels it
-                if (root.pending >= 0 && root.pending !== i)
-                    root.pending = -1;
-                return;
-            }
-        }
+        var n = root.shown.length;
+        if (n === 0)
+            return;
+        var i = root.shownIndex(root.kbId);
+        i = i < 0 ? 0 : (i + dir + n) % n;
+        root.kbId = root.shown[i].id;
     }
     function escapeStep() {
-        if (root.pending >= 0)
-            root.pending = -1;
+        if (root.pendingId !== "")
+            root.disarm();
         else
             Bus.powerOpen = false;
+    }
+    // Enter / Return / Space. A held key's repeats are dropped: a held Enter must
+    // never answer the question its first press asked.
+    function keyRun(event) {
+        event.accepted = true;
+        if (event.isAutoRepeat)
+            return;
+        root.run(root.kbId);
     }
     Item {
         anchors.fill: parent
@@ -264,17 +330,15 @@ PanelWindow {
         Keys.onRightPressed: root.kbStep(1)
         Keys.onTabPressed: root.kbStep(1)
         Keys.onBacktabPressed: root.kbStep(-1)
-        Keys.onReturnPressed: root.run(root.kb)
-        Keys.onEnterPressed: root.run(root.kb)
-        Keys.onSpacePressed: root.run(root.kb)
+        Keys.onReturnPressed: function (event) { root.keyRun(event); }
+        Keys.onEnterPressed: function (event) { root.keyRun(event); }
+        Keys.onSpacePressed: function (event) { root.keyRun(event); }
         Keys.onPressed: function (event) {
-            if (event.key === Qt.Key_Home) {
-                root.kb = root.actions.length - 1;
-                root.kbStep(1);
+            if (event.key === Qt.Key_Home && root.shown.length) {
+                root.kbId = root.shown[0].id;
                 event.accepted = true;
-            } else if (event.key === Qt.Key_End) {
-                root.kb = 0;
-                root.kbStep(-1);
+            } else if (event.key === Qt.Key_End && root.shown.length) {
+                root.kbId = root.shown[root.shown.length - 1].id;
                 event.accepted = true;
             }
         }
@@ -421,20 +485,23 @@ PanelWindow {
         Text {
             renderType: Theme.textCrisp
             anchors.horizontalCenter: parent.horizontalCenter
-            text: root.pending >= 0 ? root.actions[root.pending].label.toUpperCase() : qsTr("POWER")
+            text: root.pendingAction ? root.pendingAction.label.toUpperCase() : qsTr("POWER")
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
             font.letterSpacing: Theme.trackMicro * 2
-            color: root.pending >= 0 ? root.magmaInteractive : Theme.textDim
+            color: root.pendingAction ? Theme.danger : Theme.textDim
         }
+        // The question, never cut off: a fixed width that WRAPS (no elide), so
+        // "Shut down? Press again to confirm." reads whole in any language.
         Text {
             renderType: Theme.textCrisp
             anchors.horizontalCenter: parent.horizontalCenter
             width: 520
-            text: root.pending >= 0
-                  ? "Unsaved work will be lost.\nChoose it again to confirm."
-                  : "What would you like to do?"
+            elide: Text.ElideNone
+            text: root.pendingAction
+                  ? qsTr("%1? Press again to confirm.").arg(root.pendingAction.label) + "\n" + qsTr("Unsaved work will be lost.")
+                  : qsTr("What would you like to do?")
             font.family: Theme.fUiTitle
             font.pixelSize: Theme.tTitle
             font.weight: Font.Light
@@ -455,7 +522,7 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
 
         Repeater {
-            model: root.actions
+            model: root.shown
             delegate: Item {
                 id: act
                 required property var modelData
@@ -464,33 +531,23 @@ PanelWindow {
                 height: 116
                 clip: true
                 transformOrigin: Item.Center
-                scale: act.disabled ? 1.0
-                     : (tap.pressed ? 0.97
-                        : (act.armed ? 1.06
-                           : (hov.hovered ? 1.04 : 1.0)))
+                scale: tap.pressed ? 0.97
+                     : (act.armed ? 1.06
+                        : (hov.hovered ? 1.04 : 1.0))
                 Behavior on scale {
                     NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
                 }
 
-                readonly property bool kbOn: root.kb === act.index && Bus.powerOpen
-                readonly property bool armed: root.pending === act.index
-                // TRK-1301: an unavailable hibernate is DISABLED, never hidden.
-                readonly property bool disabled:
-                    act.modelData.id === "hibernate" && !root.hibAvailable
-                readonly property bool dimmed:
-                    act.disabled || (root.pending >= 0 && !act.armed)
-                // confirm:true = loses work. Magma only once that confirm is armed.
-                readonly property bool hot: act.modelData.confirm === true
+                readonly property string aid: act.modelData.id
+                readonly property bool kbOn: root.kbId === act.aid && Bus.powerOpen
+                readonly property bool armed: root.pendingId === act.aid
+                readonly property bool dimmed: root.pendingId !== "" && !act.armed
                 readonly property bool restIce:
                     act.modelData.id === "lock" || act.modelData.id === "sleep"
-                readonly property color tone: (act.hot && act.armed) ? root.magmaPrimary
-                    : root.icePrimary
-                // Dim the glass, not the tooltip — a 0.34 Item would hide
-                // the reason the tile exists to show (TRK-2995).
-                readonly property real fade: act.disabled ? 0.55 : (act.dimmed ? 0.30 : 1.0)
-                readonly property string pipKind: act.disabled ? "off"
-                    : ((act.hot && act.armed) ? "magma"
-                       : (act.restIce && hov.hovered ? "ice" : "off"))
+                // armed = asked once (only a danger action can be): the danger state
+                readonly property color tone: act.armed ? Theme.danger : root.icePrimary
+                readonly property real fade: act.dimmed ? 0.30 : 1.0
+                readonly property string pipKind: (!act.armed && act.restIce && hov.hovered) ? "ice" : "off"
 
                 // The keyboard highlight: a ring round the tile.
                 Rectangle {
@@ -500,8 +557,8 @@ PanelWindow {
                     radius: Theme.r2
                     color: "transparent"
                     border.width: 2
-                    border.color: (act.hot && act.armed) ? root.magmaInteractive : root.iceInteractive
-                    visible: act.kbOn && !act.disabled
+                    border.color: act.armed ? Theme.danger : root.iceInteractive
+                    visible: act.kbOn
                 }
 
                 Pane {
@@ -541,7 +598,14 @@ PanelWindow {
                         anchors.fill: parent
                         radius: Theme.r2
                         color: Theme.soften(Theme.paintLayers.glacier[5], 0.10)
-                        visible: hov.hovered || tap.pressed
+                        visible: (hov.hovered || tap.pressed) && !act.armed
+                    }
+                    // armed: the tile is washed in the danger colour (a warning, not an invitation)
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.r2
+                        color: Theme.soften(Theme.danger, Theme.aWash)
+                        visible: act.armed
                     }
 
                     GlassEdge {
@@ -583,14 +647,14 @@ PanelWindow {
                         strength: 0.62
                     }
                     // 1 px glacier[4] seam (widget chips). glacier[0] is the
-                    // hover rim, never a fill. Magma only while confirm-armed.
+                    // hover rim, never a fill. Theme.danger only while armed.
                     CutRect {
                         anchors.fill: parent
                         radius: Theme.r2
                         color: "transparent"
                         borderWidth: 1
-                        borderColor: (act.hot && act.armed)
-                            ? Theme.soften(root.magmaPrimary, 0.95)
+                        borderColor: act.armed
+                            ? Theme.danger
                             : Theme.soften(hov.hovered || tap.pressed
                                            ? root.iceInteractive
                                            : root.iceHairline,
@@ -604,26 +668,24 @@ PanelWindow {
                         anchors.rightMargin: Theme.s3
                         anchors.topMargin: Theme.s3
                         kind: act.pipKind
-                        pulse: act.hot && act.armed
+                        pulse: false
                         z: 8
                     }
 
                     Column {
                         anchors.centerIn: parent
                         width: parent.width - Theme.s5 * 2
-                        spacing: act.disabled ? Theme.s2 : Theme.s4
+                        spacing: Theme.s4
 
-                        Text {
-                            renderType: Theme.textCrisp
+                        // the house outline glyph, ring-less (iconSmallMax = the largest glyph-alone tier)
+                        SetGlyph {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: act.modelData.glyph
-                            font.family: Theme.fIcon
-                            font.pixelSize: Theme.tTitle
-                            color: (act.hot && act.armed) ? root.magmaInteractive
+                            name: act.modelData.icon
+                            size: Theme.iconSmallMax
+                            color: act.armed ? Theme.danger
                                  : (hov.hovered || tap.pressed
                                     ? root.icePrimary
                                     : Theme.textMuted)
-                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                         }
                         Text {
                             renderType: Theme.textCrisp
@@ -638,27 +700,11 @@ PanelWindow {
                             color: hov.hovered || tap.pressed || act.armed ? Theme.text : Theme.textMuted
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                         }
-                        // On the tile itself, not only under the deck. A grey
-                        // tile with no word on it is the same as a hidden one.
-                        Text {
-                            renderType: Theme.textCrisp
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: parent.width
-                            visible: act.disabled
-                            text: qsTr("Unavailable")
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
-                            font.letterSpacing: Theme.trackMicro
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            clip: true
-                            color: Theme.text
-                        }
                     }
                 }
 
                 // Its root in the risen seam — the same language as an app's
-                // root in the Row. Gold when the action is armed.
+                // root in the Row. The danger colour when the action is armed.
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: act.height - 3
@@ -678,82 +724,22 @@ PanelWindow {
 
                 HoverHandler {
                     id: hov
-                    // Hover stays on so the disabled tile can show its reason.
-                    // Tap stays inert — `enabled: !act.disabled` is what 13z10
-                    // asserts, and what keeps a grey click from firing `now`.
-                    cursorShape: act.disabled ? Qt.ArrowCursor : Qt.PointingHandCursor
-                    onHoveredChanged: if (hovered && !act.disabled) root.kb = act.index
+                    cursorShape: Qt.PointingHandCursor
+                    // onto a tile: the highlight follows (and leaves any OTHER armed tile, which
+                    // disarms it); off the armed tile: the question ends
+                    onHoveredChanged: {
+                        if (hovered)
+                            root.kbId = act.aid;
+                        else if (act.armed)
+                            root.disarm();
+                    }
                 }
                 TapHandler {
                     id: tap
-                    enabled: !act.disabled
-                    onTapped: root.run(act.index)
-                }
-
-                // Tooltip: the full sentence, at full opacity, only while
-                // the pointer is on the grey tile. Not QtQuick.Controls —
-                // this shell does not import that module.
-                Rectangle {
-                    id: hibTip
-                    visible: act.disabled && hov.hovered
-                    parent: deck
-                    z: 40
-                    width: 320
-                    implicitHeight: tipCol.implicitHeight + Theme.s6
-                    x: act.x + Math.round((act.width - width) / 2)
-                    y: act.y - height - Theme.s3
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.92)
-                    border.color: root.iceHairline
-                    border.width: 1
-
-                    Column {
-                        id: tipCol
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            top: parent.top
-                            margins: Theme.s4
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            width: parent.width
-                            wrapMode: Text.WordWrap
-                            text: root.hibReason !== ""
-                                  ? qsTr("Hibernate is unavailable — %1").arg(root.hibReason)
-                                  : qsTr("Hibernate is unavailable on this machine.")
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            color: Theme.text
-                        }
-                    }
+                    onTapped: root.run(act.aid)
                 }
             }
         }
-    }
-
-    // The sentence behind a disabled Hibernate (TRK-1301 / TRK-1308 / TRK-2995).
-    // Always on screen while the tile is disabled. The tile also carries
-    // "Unavailable" and a hover tooltip; a grey tile with no words is the
-    // same as a hidden one.
-    Text {
-        renderType: Theme.textCrisp
-        id: hibWhy
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: sea.bottom
-        anchors.topMargin: Theme.s8
-        width: 640
-        visible: Bus.powerOpen && root.hibProbed && !root.hibAvailable
-        text: root.hibReason !== ""
-              ? qsTr("Hibernate is unavailable — %1").arg(root.hibReason)
-              : qsTr("Hibernate is unavailable on this machine, and nothing recorded why.")
-        font.family: Theme.fUi
-        font.pixelSize: Theme.tLabel
-        color: Theme.text
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.WordWrap
-        opacity: Bus.powerOpen ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
     }
 
     Text {
@@ -761,7 +747,7 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: sea.bottom
         anchors.topMargin: 118
-        text: root.pending >= 0 ? qsTr("ESC TO CANCEL") : qsTr("ESC OR CLICK ANYWHERE TO CLOSE")
+        text: root.pendingId !== "" ? qsTr("ESC TO CANCEL") : qsTr("ESC OR CLICK ANYWHERE TO CLOSE")
         font.family: Theme.fUi
         font.pixelSize: Theme.tMicro
         font.weight: Font.Medium

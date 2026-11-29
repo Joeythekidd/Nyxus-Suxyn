@@ -804,16 +804,16 @@ Singleton {
                                        tasks.minimizeToplevel(ws[a]);
                            } });
             if (n === 1)
-                out.push({ label: qsTr("Close window"), danger: true,
+                out.push({ label: qsTr("Close window"), danger: true, confirm: false, why: "closes-window",
                            action: function () { tasks.closeWindow(ws[0]); } });
             else
-                out.push({ label: qsTr("Close all %1 windows…").arg(n), danger: true,
+                out.push({ label: qsTr("Close all %1 windows…").arg(n), danger: true, confirm: false, why: "asks-itself",
                            action: function () {
                                // Redesign build phase: the question was a greyed row, and a menu no
                                // longer draws rows that cannot act (grammar 9c). It is the menu's
                                // header now, so the two answers still sit under what they answer.
                                Menu.openAt(c.x, c.y, [
-                                   { label: qsTr("Yes, close them all"), danger: true,
+                                   { label: qsTr("Yes, close them all"), danger: true, confirm: false, why: "closes-window",
                                      action: function () { tasks.closeAllWindows(entry); } },
                                    { label: qsTr("Cancel"), action: function () {} }
                                ], c.screen, qsTr("Close all %1 %2 windows?").arg(n).arg(entry.name));

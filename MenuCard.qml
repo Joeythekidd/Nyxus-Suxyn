@@ -32,6 +32,11 @@ pragma ComponentBehavior: Bound
 // a submenu), Esc (leave a submenu; at the top level ask the host to close), Delete (the row's
 // trail action), and type-to-find: letters move to the next row whose label starts with what
 // was typed (a pause of findResetMs starts a new search).
+//
+// CONFIRM (popups-safety 2026-11-28): a row - or a row's trail - for which MenuModel.needsConfirm()
+// is true arms on its first press ("Confirm: <label>") and acts on a second, SEPARATE press:
+// MenuModel.confirmStep refuses a press inside the double-click interval, the host passes
+// event.isAutoRepeat so a held key never confirms, 4 s or moving the selection disarms.
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -172,7 +177,41 @@ Item {
             card.openSubmenu(i, byKey);
             return;
         }
+        // a row that destroys asks first: the first press arms it, a second, SEPARATE press acts
+        // (MenuModel.confirmStep: one double-click or a burst never acts)
+        if (M.needsConfirm(e) && !card.confirmPress(i, false))
+            return;
+        card.disarm();
         card.picked(e);
+    }
+    // ── the armed row (popups-safety): which row waits for its second press, and since when ──
+    property int armedIndex: -1
+    property bool armedTrail: false          // the row's second action (the x) is what is armed
+    property real armedAt: 0                 // time of the last press on the armed row (ms)
+    onCurrentIndexChanged: if (card.armedIndex !== card.currentIndex) card.disarm()
+    Timer { id: armT; interval: M.confirmMs(); onTriggered: card.disarm() }
+    function disarm() {
+        armT.stop();
+        card.armedIndex = -1;
+        card.armedTrail = false;
+        card.armedAt = 0;
+    }
+    function armedKey() {
+        return card.armedIndex < 0 ? "" : (card.armedTrail ? "t" : "r") + card.armedIndex;
+    }
+    // One press on row i (or its trail) that needs confirming. True = act now; false = it is armed
+    // (first press) or the press came too soon after the previous one (refused, still armed).
+    function confirmPress(i, trail) {
+        const r = M.confirmStep(card.armedKey(), card.armedAt, (trail ? "t" : "r") + i, Date.now(), M.dblMs(Qt.styleHints));
+        if (r.verdict === "act") {
+            card.disarm();
+            return true;
+        }
+        card.armedIndex = i;
+        card.armedTrail = !!trail;
+        card.armedAt = r.at;
+        armT.restart();
+        return false;
     }
     function activateCurrent() { card.activateRow(card.currentIndex, true); }
     function openSubmenu(i, focusFirst) {
@@ -198,10 +237,19 @@ Item {
         card.subIndex = -1;
         card.subFocus = false;
     }
+    // The row's second action (the x), from the Delete key or a click on the x. It goes through the
+    // SAME confirm as a row (popups-safety): a trail flagged danger / confirm (MenuModel.needsConfirm
+    // on the trail object) arms first. The task list's "Close" trails close a window - not dangerous
+    // by the rule - so they stay one press; nothing can be added later that skips the question.
     function runTrail(i) {
         if (!card.selectable(i) || !card.rows[i].trail)
             return false;
-        card.trailPicked(card.rows[i]);
+        const e = card.rows[i];
+        card.currentIndex = i;
+        if (M.needsConfirm(e.trail) && !card.confirmPress(i, true))
+            return true;
+        card.disarm();
+        card.trailPicked(e);
         return true;
     }
     function typeFind(ch) {
@@ -220,9 +268,11 @@ Item {
     }
     // Returns true when the key was used. A submenu returns false for Left / Esc so its parent
     // closes it.
-    function handleKey(key, text, modifiers) {
+    // `autoRepeat`: the host passes event.isAutoRepeat. A held key's repeats never activate, arm,
+    // confirm or run a trail (a held Enter must not answer its own question); they are swallowed.
+    function handleKey(key, text, modifiers, autoRepeat) {
         if (card.sub && card.subFocus) {
-            if (card.sub.handleKey(key, text, modifiers))
+            if (card.sub.handleKey(key, text, modifiers, autoRepeat))
                 return true;
             if (key === Qt.Key_Left || key === Qt.Key_Escape) {
                 card.closeSubmenu();
@@ -230,6 +280,9 @@ Item {
             }
             return true;
         }
+        if (autoRepeat === true && (key === Qt.Key_Return || key === Qt.Key_Enter
+                                    || key === Qt.Key_Space || key === Qt.Key_Delete))
+            return true;
         switch (key) {
         case Qt.Key_Down: card.move(1); return true;
         case Qt.Key_Up: card.move(-1); return true;
@@ -297,7 +350,7 @@ Item {
             return;
         const e = card.rows[i];
         if (onTrail && e.trail) {
-            card.trailPicked(e);
+            card.runTrail(i);
             return;
         }
         card.activateRow(i, false);
@@ -424,7 +477,7 @@ Item {
                     required property int index
                     readonly property var e: row.modelData
                     readonly property bool sep: M.isSep(row.e)
-                    readonly property bool danger: !row.sep && row.e.danger === true
+                    readonly property bool danger: !row.sep && M.isDanger(row.e)   // any truthy flag
                     readonly property bool opens: !row.sep && M.hasKids(row.e)
                     readonly property bool hot: !row.sep && (card.currentIndex === row.index || card.subIndex === row.index)
                     readonly property color ink: row.danger ? Theme.danger : Theme.text
@@ -497,7 +550,10 @@ Item {
                         x: card.hasLead ? Theme.s6 + card.glyphPx + Theme.s4 : Theme.s6
                         width: Math.max(0, trailBox.x - x - Theme.s4)
                         y: Math.round((row.height - height) / 2)
-                        text: M.labelOf(row.e)
+                        // armed: the row asks "Confirm: <label>"; an armed trail names the trail's own action
+                        text: (card.armedIndex !== row.index) ? M.labelOf(row.e)
+                              : qsTr("Confirm: %1").arg((card.armedTrail && row.e.trail && row.e.trail.tip)
+                                                         ? String(row.e.trail.tip) : M.labelOf(row.e))
                         color: row.ink
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
@@ -533,7 +589,8 @@ Item {
                             y: Math.round((row.height - height) / 2)
                             radius: Theme.r1
                             antialiasing: true
-                            color: trailHov.hovered ? Theme.soften(Theme.danger, Theme.aRim) : "transparent"
+                            color: (trailHov.hovered || (card.armedTrail && card.armedIndex === row.index))
+                                   ? Theme.soften(Theme.danger, Theme.aRim) : "transparent"
                             NyxIcon {
                                 anchors.centerIn: parent
                                 name: "x"

@@ -135,7 +135,7 @@ FloatingWindow {
         rows.push({ separator: true },
                   { label: qsTr("Always on top"), action: function () { win.winDo("top"); } },
                   { separator: true },
-                  { label: qsTr("Close"), danger: true, action: function () { win.dismiss(); } });
+                  { label: qsTr("Close"), danger: true, confirm: false, why: "closes-window", action: function () { win.dismiss(); } });
         return rows;
     }
     function openWindowMenu() {

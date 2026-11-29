@@ -107,3 +107,69 @@ function findPrefix(rows, prefix, from) {
     }
     return -1;
 }
+
+// Destructive rows confirm from a STRUCTURED flag on the entry, never from the words of the label
+// (a word list missed "Uninstall", "Format", "Reset", "Sign out", and broke under any translation).
+//   danger: true       the row destroys: drawn in the danger colour AND asks first (first press
+//                      arms, a second, separate press inside confirmMs() acts). ANY truthy value
+//                      counts ("true", 1, …): a mistyped flag errs towards asking, never towards
+//                      one press. tools/gate-menu-confirm.sh fails the build on a non-boolean.
+//   confirm: true      asks first even without danger (any truthy value counts the same way).
+//   confirm: false     on a danger row, act on ONE press - honoured ONLY with a `why` from SKIP_WHY,
+//                      and the gate also requires the row on its reviewed allowlist
+//                      (tools/menu-confirm-allow.txt). Any other confirm:false (no why, an unknown
+//                      why, the string "false") still asks.
+// What is dangerous (the lead's definition for the owner, popups-safety 2026-11-28): an action that
+// irreversibly loses user data, settings or session state, or changes power state. NOT dangerous:
+// lock, sleep, close a window, move to Trash, remove from a sidebar/queue, hide.
+var SKIP_WHY = {
+    "recoverable": 1,      // nothing is lost: it goes to the Trash
+    "reference": 1,        // removes a pointer (sidebar bookmark, queue entry), not the thing
+    "closes-window": 1,    // closes a window; the app asks about its own unsaved work
+    "asks-itself": 1       // the row only opens its own question (a sheet or a second menu)
+};
+function isDanger(e) {
+    return !!e && !isSep(e) && !!e.danger;
+}
+function skipAllowed(e) {
+    return !!e && e.confirm === false && typeof e.why === "string"
+        && Object.prototype.hasOwnProperty.call(SKIP_WHY, e.why) && SKIP_WHY[e.why] === 1;
+}
+function needsConfirm(e) {
+    if (!e || isSep(e))
+        return false;
+    if (isDanger(e))
+        return !skipAllowed(e);
+    return e.confirm !== false && !!e.confirm;
+}
+
+// ── THE TWO-PRESS CONFIRM, one rule for every surface that asks before it destroys ──────────
+// (popups-safety 2026-11-28; MenuCard rows, PowerMenu tiles and the app keys that reach the same
+// actions all call this, so no surface can drift from it.)
+//   * the first press ARMS the thing. `key` names it by IDENTITY (a row of one open menu, a power
+//     action's id, an entry id), never by a position that can shift under the pointer;
+//   * a press on the SAME key acts only when at least `dbl` ms (the platform double-click interval,
+//     floor 400) have passed since the PREVIOUS press on it. A quicker press is refused and restarts
+//     that wait, so one double-click, a triple-click or any burst of presses never acts;
+//   * a press on a different key arms that one instead;
+//   * auto-repeated key events never get here: every caller drops event.isAutoRepeat first;
+//   * the caller disarms after confirmMs() and whenever the selection or the pointer moves away.
+// Returns { verdict: "arm" | "wait" | "act", key: <armed key after the press>, at: <its time> }.
+function confirmStep(armedKey, lastAt, key, now, dbl) {
+    var k = String(key);
+    if (armedKey !== k)
+        return { verdict: "arm", key: k, at: now };
+    if (!(now - lastAt >= dbl))             // also refuses when a time is missing (NaN)
+        return { verdict: "wait", key: k, at: now };
+    return { verdict: "act", key: "", at: 0 };
+}
+// How long an armed thing waits for its second press.
+function confirmMs() {
+    return 4000;
+}
+// The double-click interval to refuse confirming presses inside: the platform's (Qt.styleHints),
+// never below 400 ms, so a system set to a very short interval cannot let a fast double-click act.
+function dblMs(hints) {
+    var v = hints ? Number(hints.mouseDoubleClickInterval) : 0;
+    return (v > 400) ? v : 400;
+}
