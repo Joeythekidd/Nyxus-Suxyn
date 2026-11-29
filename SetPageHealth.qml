@@ -122,7 +122,7 @@ SetPage {
         var map = [["quickshell", "win"], ["shell", "win"], ["swww", "img"], ["hyprpaper", "img"], ["wallpaper", "img"],
                    ["keyring", "key"], ["cliphist", "clip"], ["clip", "clip"], ["pipewire", "sound-high"],
                    ["wireplumber", "sound-high"], ["pulse", "sound-high"], ["polkit", "shield"], ["portal", "share"],
-                   ["notif", "bell"], ["idle", "moon"], ["lock", "lock"], ["blue", "bt"], ["network", "net"],
+                   ["notif", "bell"], ["idle", "sleep"], ["lock", "lock"], ["blue", "bt"], ["network", "net"],
                    ["backup", "history"], ["snap", "history"], ["update", "refresh"], ["tape", "record"],
                    ["media", "media"], ["weather", "cloud"], ["usb", "usb"], ["battery", "battery"]];
         for (let i = 0; i < map.length; i++)
@@ -621,7 +621,8 @@ SetPage {
             icon: "gear"
             title: qsTr("Background services")
             sub: page.statusError !== "" ? qsTr("Not available · the service list did not answer")
-                                         : qsTr("Listing services…")
+               : page.statusDone ? qsTr("No Nyxus background services are installed")
+               : qsTr("Listing services…")
         }
 
         Repeater {
