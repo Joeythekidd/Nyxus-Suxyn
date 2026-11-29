@@ -40,6 +40,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import QtQuick
 import "ClockWorld.js" as ClockWorld
+import "CalendarAgenda.js" as CalendarAgenda
 
 Scope {
     id: root
@@ -528,6 +529,96 @@ Scope {
             if (hol || dst || obs || rem > 0 || note > 0) out[String(d)] = { rem: rem, hol: hol, dst: dst, obs: obs, note: note };
         }
         return out;
+    }
+
+    // ── CALENDAR, the fuller card (suxyn-widget-calendar) ──────────────────────────────────────────────
+    // The day's schedule, what is coming up, the category dots and the month's categories. The EVENTS are
+    // CalendarApp's own: calendar-io.py `range` (agenda.json, recurrence expanded, 7 categories), the one call
+    // the app makes; no second store. Reminders, notes with a due day (the Sticky's `@date`) and the days of
+    // note (Holidays: holidays, observances, clock changes) are merged by CalendarAgenda.js. The tap-a-day
+    // state above (calSelDay, calFocusLine, calMarks) is unchanged and picks the day the schedule shows.
+    property var calEvents: []
+    readonly property var calWords: ({
+        today: qsTr("Today"), tomorrow: qsTr("Tomorrow"), inn: qsTr("in"), min: qsTr("min"), hr: qsTr("h"),
+        day: qsTr("day"), days: qsTr("days"), now: qsTr("Now"),
+        weekdays: [qsTr("Sun"), qsTr("Mon"), qsTr("Tue"), qsTr("Wed"), qsTr("Thu"), qsTr("Fri"), qsTr("Sat")],
+        months: [qsTr("Jan"), qsTr("Feb"), qsTr("Mar"), qsTr("Apr"), qsTr("May"), qsTr("Jun"),
+                 qsTr("Jul"), qsTr("Aug"), qsTr("Sep"), qsTr("Oct"), qsTr("Nov"), qsTr("Dec")] })
+    function calRefresh() {
+        var t = root.now, a = new Date(t.getFullYear(), t.getMonth(), 1), b = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 46);
+        calProc.command = ["python3", Quickshell.shellPath("calendar-io.py"), "range", root.iso(a), root.iso(b)];
+        calProc.running = false;
+        calProc.running = true;
+    }
+    Process {
+        id: calProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.calEvents = JSON.parse(String(this.text)).events || []; }
+                catch (e) { /* keep what is on show */ }
+            }
+        }
+    }
+    // when the card appears, every 5 minutes, when the Calendar window closes, and when agenda.json changes
+    Timer {
+        running: root.on("calendar")
+        interval: 300000; repeat: true; triggeredOnStart: true
+        onTriggered: root.calRefresh()
+    }
+    Connections {
+        target: Bus
+        function onCalendarOpenChanged() { if (!Bus.calendarOpen && root.on("calendar")) root.calRefresh(); }
+    }
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/nyxus/agenda.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: if (root.on("calendar")) root.calRefresh()
+    }
+    // Reminders for the days on show, one entry per day they fall on (a repeating one has a time on each).
+    function calRemRows(focus) {
+        Reminders.items;
+        var out = [], t = root.now;
+        for (var k = -1; k <= 46; k++) {
+            var d = k < 0 ? focus : new Date(t.getFullYear(), t.getMonth(), t.getDate() + k);
+            var list = Reminders.forDay(d.getFullYear(), d.getMonth(), d.getDate());
+            for (var i = 0; i < list.length; i++) {
+                var o = new Date(list[i].ts);
+                out.push({ id: list[i].id, text: list[i].text, kind: list[i].kind, done: list[i].done, recur: list[i].recur, ref: list[i].ref,
+                           ts: new Date(d.getFullYear(), d.getMonth(), d.getDate(), o.getHours(), o.getMinutes()).getTime() });
+            }
+        }
+        return out;
+    }
+    // Days of note for the picked day and the next fortnight or so (Holidays reaches into next year).
+    function calNoteRows(focus) {
+        var out = [], seen = {}, t = root.now;
+        var a = Holidays.forDay(focus.getFullYear(), focus.getMonth(), focus.getDate()), i;
+        for (i = 0; i < a.length; i++)
+            out.push({ iso: root.iso(focus), name: a[i].name, note: a[i].note, kind: a[i].kind });
+        var u = Holidays.upcoming(new Date(t.getFullYear(), t.getMonth(), t.getDate()), 14);
+        for (i = 0; i < u.length; i++) {
+            var iso = root.iso(new Date(u[i].y, u[i].m, u[i].d));
+            if (iso === root.iso(focus) && a.length > 0) continue;
+            out.push({ iso: iso, name: u[i].name, note: u[i].note, kind: u[i].kind });
+        }
+        return out;
+    }
+    // Sticky lines with a due day: the same `due` the calendar's day marks count (dueCount).
+    function calDueRows() {
+        var out = [];
+        for (var i = 0; i < root.items.length; i++)
+            if (!root.items[i].done && root.items[i].due !== "") out.push({ iso: root.items[i].due, text: root.items[i].text });
+        return out;
+    }
+    readonly property var calAgenda: {
+        if (!root.on("calendar")) return null;
+        Reminders.items;
+        root.items;
+        return CalendarAgenda.build({
+            events: root.calEvents, rems: root.calRemRows(root.focusDay), notes: root.calNoteRows(root.focusDay), dues: root.calDueRows(),
+            nowMs: root.now.getTime(), focusIso: root.calSelDay > 0 ? root.iso(root.focusDay) : "",
+            fmt: Prefs.timeFmt, w: root.calWords, dayMax: 5, upLimit: 3 });
     }
 
     // ══ WEATHER — a view of forecast-io.py's cache, never a fetcher of its own ═══════════════════════

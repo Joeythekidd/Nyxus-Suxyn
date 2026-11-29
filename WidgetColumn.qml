@@ -820,7 +820,10 @@ Flickable {
         }
     }
 
-    // ---- CALENDAR (mockup 348 x 399): the month, today marked, the day marks under the numbers ----
+    // ---- CALENDAR (mockup 348 x 399, the month) + the day's schedule, what is coming up, the categories ----
+    // The month grid is the approved one. Under it (suxyn-widget-calendar): the picked day's schedule (today's, until a
+    // day is tapped), what is coming up, and the categories in use. All of it is `calAgenda`, which the host builds from
+    // CalendarApp's own events; a host without it (an older one) gets the month alone, as before.
     Component {
         id: calendarFace
         Item {
@@ -832,15 +835,44 @@ Flickable {
             readonly property int days: new Date(cf.year, cf.month + 1, 0).getDate()
             readonly property int cells: Math.ceil((cf.offset + cf.days) / 7) * 7
             readonly property var marks: col.h("calMarks", ({}))
-            function dayItem(d) { return dayRep.itemAt(d - 1 + cf.offset); }
+            readonly property var ag: col.h("calAgenda", null)
+            readonly property var dots: cf.ag ? cf.ag.dots : ({})
+                        function dayItem(d) { return dayRep.itemAt(d - 1 + cf.offset); }
+            // a category is a colour from the Calendar's own tokens; the three non-events wear the colours the grid's marks do
+            function rowColor(r) {
+                if (r.kind === "note") return r.hk === "dst" ? Theme.goldGlow : (r.hk === "federal" || r.hk === "season") ? Theme.teal : Theme.textDim;
+                if (r.kind === "due") return Theme.gold;
+                if (r.cat === "Reminder") return Theme.lookHot;
+                return Theme.calCategoryColor(r.cat);
+            }
+            function subText(r) {
+                var s = r.kind === "note" ? (r.where !== "" ? r.where : qsTr("Day of note"))
+                      : r.kind === "due" ? qsTr("Note due")
+                      : r.cat === "Reminder" ? qsTr("Reminder") : r.cat;
+                if (r.kind === "event" && r.where !== "") s += " · " + r.where;
+                if (r.repeat) s += " · " + qsTr("repeats");
+                return s;
+            }
             implicitHeight: calCol.implicitHeight + 2 * Theme.s6
             Column {
                 id: calCol
                 x: Theme.s6; y: Theme.s6
                 width: parent.width - 2 * Theme.s6
                 spacing: Theme.s4
-                Label { text: qsTr("Calendar") }
-                T { text: col.h("calTitle", ""); font.pixelSize: Theme.tTitle }
+                Item {
+                    width: parent.width; height: calLbl.implicitHeight
+                    Label { id: calLbl; text: qsTr("Calendar") }
+                    Link { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        visible: col.h("calSelDay", -1) > 0; text: qsTr("Back to today"); onTapped: col.call("calBackToToday") }
+                }
+                Item {
+                    width: parent.width; height: calTtl.implicitHeight
+                    T { id: calTtl; text: col.h("calTitle", ""); font.pixelSize: Theme.tTitle }
+                    T { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        visible: !!cf.ag && cf.ag.focusIsToday; font.pixelSize: Theme.tCaption; color: Theme.textMuted
+                        text: !cf.ag ? "" : cf.ag.dayN === 0 ? qsTr("Nothing today")
+                            : cf.ag.left > 0 ? qsTr("%1 today · %2 left").arg(cf.ag.dayN).arg(cf.ag.left) : qsTr("%1 today · all done").arg(cf.ag.dayN) }
+                }
                 Grid {
                     id: grid
                     columns: 7
@@ -865,10 +897,11 @@ Flickable {
                             readonly property bool today: inMonth && d === col.h("calToday", -1)
                             readonly property bool sel: inMonth && !today && d === col.h("calSelDay", -1)
                             readonly property var mk: inMonth ? (cf.marks[String(d)] || null) : null
-                            width: grid.cw; height: Theme.gramRowBase
+                            readonly property var cd: inMonth ? (cf.dots[String(d)] || []) : []
+                            width: grid.cw; height: 38
                             SmoothRect {
                                 visible: cell.today || cell.sel || (cell.inMonth && dayArea.containsMouse)
-                                anchors.centerIn: parent; width: 36; height: 36; radius: Theme.r2; antialiasing: true
+                                anchors.centerIn: parent; width: 34; height: 34; radius: Theme.r2; antialiasing: true
                                 color: cell.today ? Theme.soften(Theme.accent, 0.55)
                                      : Theme.soften(Theme.text, dayArea.pressed ? 0.14 : (cell.sel ? 0.08 : 0.06))
                                 border.width: cell.today || cell.sel ? 1 : 0
@@ -876,11 +909,16 @@ Flickable {
                             }
                             T { anchors.centerIn: parent; visible: cell.inMonth; text: cell.d; mono: true
                                 font.pixelSize: Theme.tBody; font.weight: cell.today ? Font.DemiBold : Font.Normal }
-                            // the day marks: reminder, holiday or season, clock change, observance, a note due
+                            // the day marks: an event's category colour (up to three), reminder, holiday or season, clock change,
+                            // observance, a note due
                             Row {
-                                visible: cell.mk !== null
+                                visible: cell.mk !== null || cell.cd.length > 0
                                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.s2 }
                                 spacing: Theme.s1
+                                Repeater {
+                                    model: cell.cd
+                                    delegate: Rectangle { required property var modelData; width: 4; height: 4; radius: 2; color: Theme.calCategoryColor(modelData) }
+                                }
                                 Rectangle { visible: !!cell.mk && cell.mk.rem > 0; width: 4; height: 4; radius: 2; color: Theme.text }
                                 Rectangle { visible: !!cell.mk && cell.mk.hol === true; width: 4; height: 4; radius: 2; color: Theme.teal }
                                 Rectangle { visible: !!cell.mk && cell.mk.dst === true; width: 4; height: 4; radius: 2; color: Theme.goldGlow }
@@ -899,9 +937,116 @@ Flickable {
                         }
                     }
                 }
-                // what the day you picked (or today) is: a holiday, reminders, notes due
-                T { visible: text !== ""; width: parent.width; text: col.h("calFocusLine", ""); color: Theme.textMuted
+                // a host without the agenda: what the day you picked (or today) is, as before
+                T { visible: !cf.ag && text !== ""; width: parent.width; text: col.h("calFocusLine", ""); color: Theme.textMuted
                     font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+
+                // ── the picked day's schedule (today's until a day is tapped) ──
+                Column {
+                    visible: !!cf.ag
+                    width: parent.width
+                    spacing: Theme.s2
+                    Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.text, 0.08) }
+                    Item {
+                        width: parent.width; height: Theme.lhLabel + Theme.s4
+                        Label { anchors.bottom: parent.bottom
+                            text: !cf.ag ? "" : cf.ag.focusIsToday ? qsTr("Today") : Qt.formatDate(new Date(cf.ag.focusIso + "T00:00:00"), "ddd d MMM") }
+                    }
+                    T { visible: !!cf.ag && !!cf.ag.next; width: parent.width; elide: Text.ElideRight
+                        font.pixelSize: Theme.tCaption; color: Theme.lookHot
+                        text: (cf.ag && cf.ag.next) ? qsTr("Next · %1 · %2").arg(cf.ag.next.title).arg(cf.ag.next.rel) : "" }
+                    Repeater {
+                        model: cf.ag ? cf.ag.dayView : []
+                        delegate: Item {
+                            id: dr
+                            required property var modelData
+                            readonly property var r: dr.modelData
+                            readonly property color cc: cf.rowColor(dr.r)
+                            readonly property bool showRel: dr.r.state === "now" || dr.r.state === "next"
+                            width: calCol.width; height: 38
+                            opacity: dr.r.state === "past" ? 0.5 : 1
+                            SmoothRect { visible: dr.r.state === "now"; anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                                color: Theme.soften(Theme.text, 0.07) }
+                            Column {
+                                x: Theme.s3; width: 62; anchors.verticalCenter: parent.verticalCenter
+                                T { visible: !dr.r.allDay; text: dr.r.start; mono: true; font.pixelSize: Theme.tCaption
+                                    color: dr.r.state === "now" ? Theme.text : Theme.textMuted }
+                                T { visible: !dr.r.allDay && dr.r.end !== ""; text: dr.r.end; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                                T { visible: dr.r.allDay && dr.r.kind === "event"; text: qsTr("All day"); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                            }
+                            Rectangle { x: 70; width: 3; height: 28; radius: 1; anchors.verticalCenter: parent.verticalCenter; color: dr.cc }
+                            Column {
+                                x: 82; width: dr.width - 82 - (dr.showRel ? rel.implicitWidth + Theme.s4 : Theme.s3)
+                                anchors.verticalCenter: parent.verticalCenter
+                                T { width: parent.width; text: dr.r.title; elide: Text.ElideRight; font.strikeout: dr.r.done }
+                                T { width: parent.width; text: cf.subText(dr.r); elide: Text.ElideRight; color: Theme.textDim; font.pixelSize: Theme.tCaption }
+                            }
+                            T { id: rel; visible: dr.showRel; anchors { right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                                text: dr.r.rel; font.pixelSize: Theme.tCaption; color: dr.r.state === "now" ? Theme.lookHot : Theme.textMuted }
+                        }
+                    }
+                    T { visible: !!cf.ag && (cf.ag.dayMore > 0 || cf.ag.dayEarlier > 0); font.pixelSize: Theme.tCaption; color: Theme.textDim
+                        text: !cf.ag ? "" : (cf.ag.dayMore > 0 ? qsTr("+%1 more").arg(cf.ag.dayMore) : "")
+                              + (cf.ag.dayMore > 0 && cf.ag.dayEarlier > 0 ? " · " : "")
+                              + (cf.ag.dayEarlier > 0 ? qsTr("%1 earlier").arg(cf.ag.dayEarlier) : "") }
+                    T { visible: !!cf.ag && cf.ag.day.length === 0; width: parent.width; height: Theme.s10
+                        text: qsTr("Nothing scheduled"); color: Theme.textDim }
+                }
+
+                // ── what is coming up ──
+                Column {
+                    visible: !!cf.ag
+                    width: parent.width
+                    spacing: Theme.s2
+                    Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.text, 0.08) }
+                    Item {
+                        width: parent.width; height: Theme.lhLabel + Theme.s4
+                        Label { anchors.bottom: parent.bottom; text: qsTr("Coming up") }
+                    }
+                    Repeater {
+                        model: cf.ag ? cf.ag.up : []
+                        delegate: Item {
+                            id: ur
+                            required property var modelData
+                            readonly property var r: ur.modelData
+                            width: calCol.width; height: 26
+                            T { x: Theme.s3; width: 58; anchors.verticalCenter: parent.verticalCenter; text: ur.r.first ? ur.r.dayLabel : ""
+                                mono: true; font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight }
+                            Rectangle { x: 70; width: ur.r.kind === "due" ? 5 : 6; height: width; radius: ur.r.kind === "due" ? 1 : width / 2
+                                anchors.verticalCenter: parent.verticalCenter; color: cf.rowColor(ur.r) }
+                            T { x: 84; width: ur.width - 84 - ut.implicitWidth - Theme.s4; anchors.verticalCenter: parent.verticalCenter
+                                text: ur.r.title; elide: Text.ElideRight }
+                            T { id: ut; anchors { right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                                text: ur.r.allDay ? (ur.r.kind === "event" ? qsTr("All day") : "") : ur.r.start
+                                mono: true; font.pixelSize: Theme.tCaption; color: Theme.textMuted }
+                        }
+                    }
+                    T { visible: !!cf.ag && cf.ag.up.length === 0; width: parent.width; text: qsTr("Nothing in the next two weeks"); color: Theme.textDim }
+                    T { visible: !!cf.ag && cf.ag.upMore > 0; text: qsTr("+%1 more").arg(cf.ag ? cf.ag.upMore : 0)
+                        font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                }
+
+                // ── the categories this month uses ──
+                Column {
+                    visible: !!cf.ag && cf.ag.cats.length > 0
+                    width: parent.width
+                    spacing: Theme.s4
+                    Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.text, 0.08) }
+                    Flow {
+                        width: parent.width
+                        spacing: Theme.s5
+                        Repeater {
+                            model: cf.ag ? cf.ag.cats.slice(0, 4) : []
+                            delegate: Row {
+                                required property var modelData
+                                spacing: Theme.s2
+                                Rectangle { width: 6; height: 6; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: Theme.calCategoryColor(modelData.id) }
+                                T { text: modelData.id; font.pixelSize: Theme.tCaption; color: Theme.textMuted }
+                                T { text: modelData.n; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
