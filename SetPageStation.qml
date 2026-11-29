@@ -330,7 +330,7 @@ SetPage {
             icon: "kb"
             title: qsTr("Carry")
             sub: page.carryChord !== ""
-                 ? qsTr("Press it with a window focused to pick it up · it travels with you until you press it again")
+                 ? qsTr("Picks up the focused window · press it again to drop it")
                  : qsTr("The Rooms keys are not installed, so there are no walking or carry keys")
             valueText: page.carryChord
             chip: page.carryChord !== "" ? "" : qsTr("Not installed")
@@ -389,7 +389,7 @@ SetPage {
             icon: "img"
             title: qsTr("Wallpaper")
             sub: page.roomWall !== "" ? page.roomWall
-                                      : qsTr("The main wallpaper · type a path and press Enter to give this room its own")
+                                      : qsTr("The main one · type a path and press Enter")
             SetField {
                 id: wallField
                 width: 200
@@ -449,7 +449,7 @@ SetPage {
             visible: page.room !== ""
             icon: "plus"
             title: qsTr("Pin to this shelf")
-            sub: qsTr("An app id ending .desktop, a folder such as ~/Documents, or a command · Enter pins it")
+            sub: qsTr("An app id, a folder or a command · Enter pins it")
             SetField {
                 id: whatField
                 width: 200
