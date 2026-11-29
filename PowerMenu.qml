@@ -134,7 +134,14 @@ PanelWindow {
         // the click cannot black-screen.
         // The snowflake / freeze mark: house "hibernate" = the six-arm flake (NOT "snow", which is the
         // weather cloud with flakes). Was Font Awesome \uf2dc, before that \uf0f3 fa-bell.
-        { id: "hibernate", label: qsTr("Hibernate"), icon: "hibernate",
+        // danger: true (popups-safety, decided for the owner 2026-11-28): hibernate is a POWER CHANGE -
+        // it saves the session to disk and powers the machine off, and loses the session if resume
+        // fails - so it is dangerous by the rule (lock and sleep are the only power rows that are not)
+        // and asks once more, exactly like Log out / Restart / Shut down. This also closes the reflow
+        // hazard where a confirming press on Log out lands on a Hibernate tile that has just appeared:
+        // that press now only arms Hibernate instead of running it. Hibernate is still HIDDEN when the
+        // probe says it is unavailable.
+        { id: "hibernate", label: qsTr("Hibernate"), icon: "hibernate", danger: true,
           cmd: ["nyxus-hibernate", "now"] },
         { id: "logout",   label: qsTr("Log out"),   icon: "logout", danger: true,
           cmd: ["hyprctl", "dispatch", "exit"] },

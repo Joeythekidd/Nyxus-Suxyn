@@ -69,15 +69,16 @@ PreviewKit {
         var rows = kit.tiles();
         for (var r = 0; r < rows.length; r++) kit.say(Math.abs(rows[r].scale - 1) < 0.001 && rows[r].fade === 1, rows[r].aid + " rests at full opacity, scale 1");
 
-        // ── one press: Lock, Sleep (and Hibernate when there) ──
+        // ── one press (keep the session): Lock, Sleep ──
         var once = [["lock", "loginctl lock-session"], ["sleep", "systemctl suspend"]];
-        if (kit.hib) once.push(["hibernate", "nyxus-hibernate now"]);
         for (var o = 0; o < once.length; o++) {
             kit.fresh(); var P = kit.tp(once[o][0]); tc.mouseClick(kit, P.x, P.y); tc.wait(40);
             kit.say(kit.ran() === once[o][1], once[o][0] + ": ONE click runs '" + once[o][1] + "' (ran '" + kit.ran() + "')");
         }
-        // ── Shut down / Restart / Log out ask once more ──
+        // ── ask once more (a power change or the session): Shut down / Restart / Log out, and Hibernate
+        //    when it is available (danger:true, popups-safety 2026-11-28) ──
         var asks = [["shutdown", "Shut down", "systemctl poweroff"], ["restart", "Restart", "systemctl reboot"], ["logout", "Log out", "hyprctl dispatch exit"]];
+        if (kit.hib) asks.push(["hibernate", "Hibernate", "nyxus-hibernate now"]);
         for (var a = 0; a < asks.length; a++) {
             var id = asks[a][0], L = asks[a][1], cmd = asks[a][2];
             kit.fresh(); var Q = kit.tp(id); tc.mouseMove(kit, Q.x, Q.y); tc.wait(40); tc.mouseClick(kit, Q.x, Q.y); tc.wait(60);
