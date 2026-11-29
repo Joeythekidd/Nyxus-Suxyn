@@ -1404,6 +1404,9 @@ FloatingWindow {
                         sub: homeFlick.diskKnown ? Sys.diskText + qsTr(" used") : qsTr("Checking…")
                         meter: homeFlick.diskKnown ? Sys.diskPercent / 100 : 0
                         valueText: homeFlick.diskKnown ? Sys.diskPercent + "%" : ""
+                        // the slot keeps the width of the widest value in both states (round 3): the
+                        // meter's track is the same length while "Checking…" and with the figures
+                        valueReserve: "100%"
                         navigates: true
                         onActivated: win.openKey("storage")
                     }

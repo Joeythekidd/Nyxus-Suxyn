@@ -48,6 +48,11 @@ Item {
     property bool available: true
     property string unavailableReason: ""
     property string valueText: ""
+    // A row whose value arrives later (Storage while "Checking…") keeps the value slot as wide as
+    // `valueReserve` (the widest value it will show, in the value's own type), with the value set to
+    // the right of it, so the caption, meter and chip beside it do not move when the value lands.
+    // "" (every other row) leaves the slot exactly as wide as its value, as before.
+    property string valueReserve: ""
     property string chip: ""
     property string chipTone: "dim"
     property real meter: -1
@@ -192,10 +197,12 @@ Item {
         id: tail
         spacing: Theme.s4
         anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
-        Text { visible: row.valueText !== ""; anchors.verticalCenter: parent.verticalCenter
+        Text { visible: row.valueText !== "" || row.valueReserve !== ""; anchors.verticalCenter: parent.verticalCenter
             text: row.valueText; color: Theme.textMuted
-            width: Math.min(implicitWidth, 260); elide: Text.ElideRight
-            font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            width: Math.min(Math.max(implicitWidth, valueRoom.advanceWidth), 260); elide: Text.ElideRight
+            horizontalAlignment: Text.AlignRight
+            font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+            TextMetrics { id: valueRoom; text: row.valueReserve; font.family: Theme.fNum; font.pixelSize: Theme.tLabel } }
         Loader { anchors.verticalCenter: parent.verticalCenter; active: row.chip !== ""
             sourceComponent: SetChip { text: row.chip; tone: row.chipTone } }
         Item { id: controlSlot; anchors.verticalCenter: parent.verticalCenter
