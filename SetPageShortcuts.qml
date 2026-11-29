@@ -426,6 +426,7 @@ SetPage {
                     spacing: Theme.s4
                     SetButton {
                         text: qsTr("Edit")
+                        icon: "pen"
                         tone: page.tone
                         enabled: !saveProc.running
                         onClicked: page.startEdit(uRow.u)

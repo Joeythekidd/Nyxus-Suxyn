@@ -31,6 +31,7 @@ PreviewKit {
                 onChosen: function (v) { kit.chosen = v; } }
             SetChoice { id: pill; options: [ "UTC", "Europe/Warsaw", "America/Detroit", "Asia/Tokyo", "Australia/Perth" ]; value: "UTC"; segmentLimit: 3
                 onChosen: function (v) { kit.chosen = v; } }
+            SetChoice { id: pillEmpty; options: []; segmentLimit: 0; emptyText: "No printers found" }
             SetSlider { id: sld; width: 300; from: 0; to: 1; value: 0.5; onMoved: function (v) { kit.moved = v; sld.value = v; } onReleased: function (v) { kit.moved = v; sld.value = v; } }
             SetField { id: fld; width: 300; text: ""; onEdited: function (t) { kit.edited = t; } onAccepted: kit.accepted++ }
             SetButton { id: btn; text: "Apply"; onClicked: kit.clicks++ }
@@ -88,6 +89,8 @@ PreviewKit {
                 kit.say(kit.toggles === 2 && sw.checked === false, "switch: Space toggles it");
                 tc.keyClick(Qt.Key_Return); tc.wait(80);
                 kit.say(kit.toggles === 3 && sw.checked === true, "switch: Enter toggles it");
+                tc.keyClick(Qt.Key_Enter); tc.wait(80); tc.keyClick(Qt.Key_Enter); tc.wait(80);
+                kit.say(kit.toggles === 5 && sw.checked === true, "switch: keypad Enter toggles it (twice: off, on)");
                 kit.differs(sw, function () { kit.away(); f0.inputItem.forceActiveFocus(); }, function () { sw.forceActiveFocus(); }, "switch: a focus ring is drawn");
                 kit.differs(sw, function () { kit.away(); f0.inputItem.forceActiveFocus(); }, function () { var p = kit.at(sw); tc.mouseMove(stage, p.x, p.y); }, "switch: the pointer over it changes its look");
                 kit.away();
@@ -110,6 +113,15 @@ PreviewKit {
                 tc.keyClick(Qt.Key_Down); tc.keyClick(Qt.Key_Down); tc.wait(60);
                 tc.keyClick(Qt.Key_Return); tc.wait(150);
                 kit.say(pill.value === "America/Detroit", "value pill: Space opens the list, Down Down, Enter picks the third option, got " + pill.value);
+                tc.keyClick(Qt.Key_Space); tc.wait(150); tc.keyClick(Qt.Key_End); tc.keyClick(Qt.Key_Return); tc.wait(150);
+                kit.say(pill.value === "Australia/Perth", "value pill: End in the open list picks the last, got " + pill.value);
+                tc.keyClick(Qt.Key_Space); tc.wait(150); tc.keyClick(Qt.Key_Home); tc.keyClick(Qt.Key_Return); tc.wait(150);
+                kit.say(pill.value === "UTC", "value pill: Home in the open list picks the first, got " + pill.value);
+                tc.keyClick(Qt.Key_Space); tc.wait(150); tc.keyClick(Qt.Key_PageDown); tc.keyClick(Qt.Key_Return); tc.wait(150);
+                kit.say(pill.value === "Australia/Perth", "value pill: PageDown moves five (to the last here), got " + pill.value);
+                tc.keyClick(Qt.Key_Space); tc.wait(150); tc.keyClick(Qt.Key_PageUp); tc.keyClick(Qt.Key_Return); tc.wait(150);
+                kit.say(pill.value === "UTC", "value pill: PageUp moves five back, got " + pill.value);
+                tc.keyClick(Qt.Key_Space); tc.wait(150); tc.keyClick(Qt.Key_Down); tc.keyClick(Qt.Key_Down); tc.keyClick(Qt.Key_Return); tc.wait(150);
                 tc.keyClick(Qt.Key_Space); tc.wait(150); tc.keyClick(Qt.Key_Up); tc.keyClick(Qt.Key_Escape); tc.wait(150);
                 kit.say(pill.value === "America/Detroit", "value pill: Esc closes the list without choosing, got " + pill.value);
                 tc.keyClick(Qt.Key_Down); tc.wait(80);
@@ -129,13 +141,22 @@ PreviewKit {
                 kit.say(kit.moved < 0.4, "slider: a click on the track sets it there, got " + kit.moved);
                 var cc = kit.at(sld); tc.mouseWheel(stage, cc.x, cc.y, 0, 120); tc.wait(120);
                 kit.say(kit.moved > 0.2 && sld.value > 0.2, "slider: the wheel moves it, got " + kit.moved);
-                kit.tabFrom(pill, sld, "slider: Tab reaches it");
+                kit.tabFrom(pill, sld, "slider: Tab reaches it, passing over the EMPTY value pill (no dead Tab stop)");
+                kit.say(!pillEmpty.activeFocusOnTab, "an empty value pill is not a Tab stop");
                 var k0 = kit.moved; tc.keyClick(Qt.Key_Right); tc.wait(80);
                 kit.say(kit.moved > k0, "slider: Right raises it, " + k0 + " -> " + kit.moved);
                 tc.keyClick(Qt.Key_End); tc.wait(80);
                 kit.say(Math.abs(kit.moved - 1) < 1e-6, "slider: End goes to the top, got " + kit.moved);
                 tc.keyClick(Qt.Key_Home); tc.wait(80);
                 kit.say(Math.abs(kit.moved) < 1e-6, "slider: Home goes to the bottom, got " + kit.moved);
+                tc.keyClick(Qt.Key_Up); tc.wait(80);
+                kit.say(kit.moved > 0 && kit.moved < 0.05, "slider: Up steps it up, got " + kit.moved);
+                tc.keyClick(Qt.Key_PageUp); tc.wait(80);
+                kit.say(kit.moved > 0.1, "slider: PageUp moves a tenth, got " + kit.moved);
+                var pg = kit.moved; tc.keyClick(Qt.Key_PageDown); tc.wait(80);
+                kit.say(kit.moved < pg - 0.05, "slider: PageDown moves back, got " + kit.moved);
+                var dn = kit.moved; tc.keyClick(Qt.Key_Down); tc.wait(80);
+                kit.say(kit.moved < dn, "slider: Down steps it down, got " + kit.moved);
                 kit.differs(sld, function () { kit.away(); f0.inputItem.forceActiveFocus(); }, function () { sld.forceActiveFocus(); }, "slider: a focus ring is drawn");
                 kit.differs(sld, function () { kit.away(); f0.inputItem.forceActiveFocus(); }, function () { var p = kit.at(sld); tc.mouseMove(stage, p.x, p.y); }, "slider: the pointer over it changes its look");
                 kit.away();
@@ -149,6 +170,12 @@ PreviewKit {
                 var o = Menu.opens; kit.click(fld, Qt.RightButton);
                 kit.say(Menu.opens === o + 1 && kit.labels().indexOf("Paste") >= 0, "field: right-click opens its Cut / Copy / Paste menu, got '" + kit.labels() + "'");
                 kit.tabFrom(sld, fld.inputItem, "field: Tab reaches it");
+                tc.keyClick(Qt.Key_X); tc.wait(80);
+                kit.say(fld.text === "hix", "field: typing after Tab goes at the END of the value (not in front), got '" + fld.text + "'");
+                o = Menu.opens; tc.keyClick(Qt.Key_F10, Qt.ShiftModifier); tc.wait(80);
+                kit.say(Menu.opens === o + 1 && kit.labels().indexOf("Paste") >= 0, "field: Shift+F10 opens the field's own menu, got '" + kit.labels() + "'");
+                o = Menu.opens; tc.keyClick(Qt.Key_Menu); tc.wait(80);
+                kit.say(Menu.opens === o + 1 && kit.labels().indexOf("Paste") >= 0, "field: the Menu key opens the field's own menu, got '" + kit.labels() + "'");
                 kit.differs(fld, function () { kit.away(); f0.inputItem.forceActiveFocus(); }, function () { fld.focusField(); }, "field: a focus ring is drawn");
                 kit.differs(fld, function () { kit.away(); f0.inputItem.forceActiveFocus(); }, function () { var p = kit.at(fld); tc.mouseMove(stage, p.x, p.y); }, "field: the pointer over it changes its look");
                 kit.away();
@@ -183,6 +210,10 @@ PreviewKit {
                 kit.say(Menu.opens === o + 1 && kit.labels() === "Open | Copy", "row: right-click -> Open | Copy, got '" + kit.labels() + "'");
                 o = Menu.opens; row.forceActiveFocus(); tc.keyClick(Qt.Key_Menu); tc.wait(60);
                 kit.say(Menu.opens === o + 1, "row: the Menu key opens the same menu");
+                o = Menu.opens; row.forceActiveFocus(); tc.keyClick(Qt.Key_F10, Qt.ShiftModifier); tc.wait(60);
+                kit.say(Menu.opens === o + 1, "row: Shift+F10 opens the same menu, +" + (Menu.opens - o));
+                var ra = kit.activated; row.forceActiveFocus(); tc.keyClick(Qt.Key_Enter); tc.wait(60);
+                kit.say(kit.activated === ra + 1, "row: keypad Enter opens it");
                 kit.differs(row, function () { kit.away(); f0.inputItem.forceActiveFocus(); }, function () { row.forceActiveFocus(); }, "row: a focus ring is drawn");
                 kit.differs(row, function () { kit.away(); f0.inputItem.forceActiveFocus(); }, function () { var p = kit.at(row, 0.4, 0.5); tc.mouseMove(stage, p.x, p.y); }, "row: the pointer over it lights it");
                 kit.away();

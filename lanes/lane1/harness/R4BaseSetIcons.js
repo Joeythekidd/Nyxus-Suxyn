@@ -1,0 +1,520 @@
+// HARNESS ONLY (round 4): SetIcons.js at a0ce901, importing the a0ce901 libraries
+// SetIcons.js — ONE icon source for Settings (redesign build phase, 2026-11-28).
+//
+// GRAMMAR 9b/9d: every icon on a surface is one family, and above 20 px that family is the DISC:
+// dark ground, the rose-to-cyan ring, a white outline glyph. The approved Settings renders
+// (.preview-home/shots/StSettings*.png) put a 32 px disc on every row and a 22 px disc on every
+// index entry. The live rows had three other things instead: a ring-less 20 px glyph, a
+// Font Awesome character on an etched plate, or (452 of 598 rows) nothing.
+//
+// So a row's icon is resolved here, in this order:
+//   1. a DRAWN disc: one of the redrawn icons (st-icons/, ported from the preview) or one of the
+//      NYXUS-Dark discs, when the row names one (`disc`) or its glyph has a drawn counterpart;
+//   2. otherwise a disc GENERATED around the house glyph set (NyxIcons.js, the 88 line glyphs):
+//      the same circle, the same ring, the same stroke colour, with that glyph inside.
+// The glyph itself comes from the row's own `icon`, else its old Font Awesome `glyph` (mapped
+// below, one for one), else the words of its title, else the page's own glyph. Nothing is ever
+// left as a bare letter, and nothing comes from a second icon family.
+.pragma library
+.import "R4BaseNyxIcons.js" as Icons
+.import "R4BaseSetDiscArt.js" as Art
+
+// the redrawn discs that exist as files in st-icons/
+var DRAWN = ["accessibility", "airplane-mode", "applications-all", "computer-laptop", "go-home",
+             "network-vpn", "network-wired-disconnected", "network-wireless",
+             "network-wireless-encrypted", "nyxus-netusage", "preferences-system-bluetooth",
+             "st-scale", "system-lock-screen", "view-refresh", "weather-clear-night"];
+
+// the discs the house icon theme (NYXUS-Dark) draws itself. A name NOT in this list would be
+// answered by an inherited theme (Papirus, Adwaita) with an icon from another family, so only
+// these are ever asked of the theme.
+var HOUSE = ["preferences-system", "preferences-desktop-theme", "preferences-desktop-display",
+             "preferences-desktop-locale", "preferences-desktop-wallpaper", "preferences-desktop-screensaver",
+             "preferences-desktop", "security-high", "system-software-update", "system-software-install",
+             "user-info", "help-about", "drive-harddisk", "drive-removable-media", "dialog-information",
+             "dialog-warning", "dialog-error", "dialog-question", "utilities-terminal",
+             "utilities-system-monitor", "system-search", "system-shutdown", "system-run",
+             "applications-development", "tools-report-bug", "computer", "edit-find"];
+
+// house glyph -> the drawn disc for that subject (a redrawn st-icon or a NYXUS-Dark disc)
+// NOT in this table: "net". The traffic-arrows disc (nyxus-netusage) is the Network SECTION's mark:
+// it is drawn larger and two-tone, and belongs to the index entry and the section's own rows that
+// name it (`disc:`). An ordinary row about addresses or settings that resolves to the "net" glyph
+// gets the generated glyph at the same size and weight as its neighbours (the both-looks verifier
+// failed the Network page twice on the section mark standing on ordinary rows).
+var GLYPH_DISC = {
+    "home": "go-home", "bt": "preferences-system-bluetooth", "wifi": "network-wireless",
+    "apps": "applications-all", "access": "accessibility",
+    "moon": "weather-clear-night", "refresh": "view-refresh", "zoom": "st-scale",
+    "gear": "preferences-system", "brush": "preferences-desktop-theme", "display": "preferences-desktop-display",
+    "shield": "security-high", "shieldok": "security-high", "user": "user-info", "help": "help-about",
+    "info": "dialog-information", "disk": "drive-harddisk",
+    "usb": "drive-removable-media", "term": "utilities-terminal", "search": "system-search",
+    "power": "system-shutdown", "code": "applications-development", "img": "preferences-desktop-wallpaper",
+    "lock": "system-lock-screen"
+};
+// Settings categories -> the disc in the approved index (StWindow.qml `index`)
+var CATEGORY_DISC = {
+    "": "go-home", "system": "preferences-system", "devices": "preferences-system-bluetooth",
+    "network": "nyxus-netusage", "personal": "preferences-desktop-theme", "apps": "applications-all",
+    "accounts": "user-info", "time": "preferences-desktop-locale", "access": "accessibility",
+    "privacy": "security-high", "updates": "system-software-update", "about": "help-about"
+};
+var CATEGORY_GLYPH = {
+    "": "home", "system": "display", "devices": "bt", "network": "wifi", "personal": "brush",
+    "apps": "apps", "accounts": "user", "time": "clock", "access": "access", "privacy": "shield",
+    "updates": "refresh", "about": "info", "developer": "code"
+};
+
+// the Font Awesome characters the pages used, each to the house glyph that means the same thing. Audited
+// 2026-11-28 (lane 1 round 2) against the code point's own name in Font Awesome 7's cmap (f130 is
+// "microphone", f072 "plane", f624 "gauge" ...), not against what the old drawing looked like.
+var FA = {
+    "f071": "warn", "f05a": "info", "f017": "clock", "f021": "refresh", "f084": "key", "f1da": "history",
+    "f002": "search", "f013": "gear", "f067": "plus", "f0ac": "globe", "f108": "display", "f0c5": "copy",
+    "f3ed": "shield", "f233": "disk", "f796": "network-wired", "f2db": "chip", "f11c": "kb", "f130": "mic",
+    "f120": "term", "f109": "computer-laptop", "f03e": "img", "f2ea": "undo", "f0a0": "disk", "f0e7": "bolt",
+    "f070": "eye-off", "002b": "plus", "f2f1": "refresh", "f0b0": "filter", "f1eb": "wifi", "f0e8": "sitemap",
+    "f6ff": "network-wired", "f505": "shield", "f03d": "video", "f02e": "bookmark", "f53f": "brush", "f009": "grid",
+    "f26c": "display", "f21e": "heart", "f56d": "dl", "f135": "rocket", "f030": "cam", "f07c": "folder",
+    "f2f9": "refresh", "f0c7": "save", "f0c3": "flask", "f05e": "ban", "f031": "type", "f240": "battery",
+    "f15b": "file", "f2ed": "trash", "f1ab": "globe", "f133": "cal", "f062": "up", "f072": "airplane-mode",
+    "f3fd": "gauge", "f3c5": "marker", "f624": "gauge", "f00c": "check", "f519": "broadcast", "f56f": "dl",
+    "f1e6": "plug", "f011": "power", "f186": "moon", "f2dc": "flake", "f466": "box", "f15c": "doc",
+    "f1f8": "trash", "f1b3": "box", "f1b2": "box", "f200": "pie", "f07b": "folder", "f1c0": "database",
+    "f119": "frown", "f028": "sound-high", "f1f6": "bell-off", "f1fc": "brush", "f538": "chip", "f17c": "term",
+    // added round 3: every code point a file in the tree passes (fa-coverage.py checks it)
+    "f001": "music", "f005": "star", "f007": "user", "f008": "film", "f00a": "grid", "f00d": "x", "f015": "home", "f019": "dl", "f01e": "refresh", "f023": "lock", "f02f": "printer", "f03a": "list", "f040": "pen", "f048": "prev", "f04b": "play", "f04c": "pause", "f04d": "stop", "f051": "next", "f052": "eject", "f054": "chev", "f057": "x-circle", "f058": "check-circle", "f061": "right", "f063": "down", "f06d": "fire", "f06e": "eye", "f085": "gear", "f0ad": "wrench", "f0c2": "cloud", "f0c9": "menu", "f0e2": "undo", "f0e4": "gauge", "f0ea": "edit-paste-symbolic", "f0ec": "swap", "f0f3": "bell", "f10b": "phone", "f10c": "circle", "f111": "circle", "f121": "code", "f12e": "box", "f132": "shield", "f185": "sun", "f187": "box", "f193": "access", "f1c1": "doc", "f1c6": "box", "f1c9": "code", "f1ec": "calc", "f234": "user-plus", "f245": "cur", "f249": "note", "f25a": "cur", "f287": "usb", "f294": "bt", "f2ce": "broadcast", "f2d0": "win", "f2d2": "window", "f2f5": "logout", "f49e": "box", "f503": "user-minus", "f6a9": "sound-off"
+};
+// a row that never had an icon: the first of these words found in its title decides
+var WORDS = [
+    ["wi-fi", "wifi"], ["wifi", "wifi"], ["hotspot", "wifi"], ["bluetooth", "bt"], ["paired", "bt"],
+    ["ethernet", "net"], ["network", "net"], ["vpn", "shield"], ["firewall", "shield"], ["dns", "globe"],
+    ["proxy", "globe"], ["airplane", "share"], ["night", "moon"], ["brightness", "sun"],
+    ["resolution", "display"], ["refresh", "refresh"], ["scale", "zoom"], ["display", "display"],
+    ["screen", "display"], ["monitor", "display"], ["volume", "sound"], ["microphone", "sound"],
+    ["sound", "sound"], ["audio", "sound"], ["output", "sound"], ["input", "sound"], ["music", "music"],
+    ["lyrics", "music"], ["notif*", "bell"], ["disturb", "bell"],
+    ["password", "key"], ["passkey", "key"], ["encrypt*", "key"], ["sign-in", "key"], ["lock", "lock"],
+    ["security", "shield"], ["privacy", "shield"], ["permission", "shield"], ["protect*", "shield"], ["camera", "cam"],
+    ["keyboard", "kb"], ["keys", "kb"], ["shortcut", "kb"], ["super", "kb"], ["typing", "kb"],
+    ["layout", "kb"], ["variant", "kb"], ["repeat", "refresh"], ["delay", "clock"], ["rate", "bolt"], ["pointer", "cur"], ["cursor", "cur"], ["mouse", "mouse"],
+    ["touchpad", "mouse"], ["scroll", "mouse"], ["printer", "printer"], ["scanner", "printer"],
+    ["usb", "usb"], ["removable", "usb"], ["drive", "disk"], ["disk", "disk"], ["storage", "disk"],
+    ["backup", "disk"], ["snapshot", "disk"], ["trash", "trash"], ["package", "box"], ["flatpak", "box"],
+    ["update", "refresh"], ["firmware", "chip"], ["hardware", "chip"], ["processor", "chip"],
+    ["memory", "chip"], ["machine", "chip"], ["kernel", "term"], ["terminal", "term"], ["shell", "term"],
+    ["battery", "battery"], ["power", "power"], ["sleep", "moon"], ["awake", "eye"], ["lid", "display"],
+    ["speed", "bolt"], ["motion", "wind"], ["animat*", "wind"], ["blur", "layers"], ["layer", "layers"],
+    ["theme", "brush"], ["look", "brush"], ["paint", "brush"], ["colour", "brush"], ["color", "brush"],
+    ["wallpaper", "img"], ["picture", "img"], ["sky", "globe"],
+    ["planet", "globe"], ["earth", "globe"], ["widget", "widget"], ["weather", "cloud"],
+    ["clock", "clock"], ["time", "clock"], ["date", "cal"], ["seconds", "clock"], ["zone", "globe"],
+    ["language", "globe"], ["format", "cal"], ["font", "type"], ["text", "type"], ["size", "zoom"],
+    ["start", "apps"], ["menu", "apps"], ["app", "apps"], ["taskbar", "win"], ["bar", "win"],
+    ["window", "win"], ["desktop", "win"], ["account", "user"], ["user", "user"], ["icc", "brush"],
+    ["administrator", "user"], ["name", "pen"], ["rename", "pen"], ["note", "note"], ["sticky", "note"],
+    ["clipboard", "clip"], ["copy", "clip"], ["folder", "folder"], ["file", "folder"], ["log", "log"],
+    ["phone", "phone"], ["shar*", "share"], ["device", "usb"], ["search", "search"], ["find", "search"],
+    ["filter", "filter"], ["help", "help"], ["about", "info"], ["system", "gear"], ["preview", "eye"],
+    ["hide", "eye"], ["show", "eye"], ["confirm", "check"], ["reset", "refresh"], ["reload", "refresh"],
+    ["temperature", "temp"], ["warmth", "temp"], ["when", "clock"], ["schedule", "clock"], ["hours", "clock"],
+    ["orientation", "refresh"], ["rotat*", "refresh"], ["sync", "bolt"], ["mirror", "layers"], ["arrange", "grid"],
+    ["mode", "filter"], ["host", "globe"], ["port", "net"], ["gateway", "net"], ["address", "net"],
+    ["hotspot", "wifi"], ["fan", "wind"], ["accessib*", "access"], ["contrast", "access"],
+    // second pass (2026-11-28, after the page sweep): rows that were falling back to their page's glyph
+    ["trigonometry", "calc"], ["thousands", "calc"], ["digits", "calc"], ["numbers", "calc"], ["calculator", "calc"],
+    ["answer", "clip"], ["warn", "warn"], ["alert", "warn"], ["error*", "warn"], ["danger", "warn"], ["poll", "clock"],
+    ["every", "clock"], ["interval", "clock"], ["history", "clock"], ["recent", "clock"], ["uptime", "clock"],
+    ["range", "clock"], ["autosave", "dl"], ["save", "dl"], ["install*", "dl"], ["download*", "dl"], ["import", "dl"],
+    ["write", "pen"], ["edit", "pen"], ["sidebar", "list"], ["queue", "list"], ["job*", "list"], ["list", "list"],
+    ["mixes", "music"], ["library", "music"], ["resume", "play"], ["playback", "play"], ["video", "play"],
+    ["startup", "play"], ["autostart", "play"], ["photos", "img"], ["thumbnail*", "img"], ["pdf", "book"],
+    ["document*", "book"], ["reader", "book"], ["browser", "globe"], ["email", "note"], ["default*", "star"],
+    ["featured", "star"], ["mark", "star"], ["store", "bag"], ["aur", "box"], ["sources", "box"], ["plugin*", "box"],
+    ["include", "plus"], ["add", "plus"], ["graph", "log"], ["journal", "log"], ["diagnostic*", "log"], ["lines", "log"],
+    ["core", "chip"], ["cpu", "chip"], ["tpm", "chip"], ["gpu", "chip"], ["units", "temp"], ["unit", "gear"],
+    ["service*", "gear"], ["daemon", "gear"], ["backend", "gear"], ["priority", "filter"], ["strength", "bolt"],
+    ["performance", "bolt"], ["profile", "bolt"], ["acceleration", "bolt"], ["filament*", "layers"], ["ladder", "layers"],
+    ["panel", "win"], ["corners", "win"], ["edges", "win"], ["session*", "win"], ["compositor", "win"],
+    ["room*", "grid"], ["grid", "grid"], ["map", "globe"], ["location", "globe"], ["region", "globe"], ["locale", "globe"],
+    ["health", "heart"], ["checks", "check"], ["allowed", "check"], ["secure", "shield"], ["posture", "shield"],
+    ["fingerprint", "key"], ["face", "user"], ["clear", "trash"], ["wipe", "trash"], ["remove", "trash"],
+    ["idle", "moon"], ["screensaver", "moon"], ["pair*", "bt"], ["send", "share"], ["browse", "folder"],
+    ["where", "folder"], ["cycles", "refresh"], ["charge", "battery"], ["charging", "battery"], ["saver", "battery"],
+    ["tap", "mouse"], ["natural", "mouse"], ["buttons", "mouse"], ["swap", "mouse"], ["focus", "eye"], ["visible", "eye"],
+    ["style", "grid"], ["living", "wind"], ["preview", "eye"], ["magma", "sun"], ["glacier", "snow"], ["chips", "widget"], ["schema", "code"], ["migration", "code"],
+    ["build", "code"], ["version", "info"], ["report", "note"], ["boot", "power"], ["incoming", "down"],
+    ["reduce", "wind"], ["switch", "refresh"], ["walking", "up"], ["open", "folder"]
+];
+
+function faGlyph(ch) {
+    var s = String(ch || "");
+    if (s === "") return "";
+    var cp = ("0000" + s.charCodeAt(0).toString(16)).slice(-4);
+    return FA[cp] || "";
+}
+// A word counts where it STARTS a word of the title ("name" in "Computer name", not in "unnamed"),
+// and of the words that do, the one that comes LAST in the title wins: titles are written
+// qualifier-first ("Screen lock", "Night light schedule"), so the last word is the subject.
+function wordGlyph(title) {
+    var t = " " + String(title || "").toLowerCase().replace(/[^a-z0-9-]+/g, " ") + " ";
+    if (t.trim() === "") return "";
+    var best = "", at = -1;
+    for (var i = 0; i < WORDS.length; i++) {
+        var w = WORDS[i][0], stem = w.charAt(w.length - 1) === "*";
+        if (stem) w = w.substring(0, w.length - 1);
+        var k = t.lastIndexOf(" " + w);
+        if (k < 0) continue;
+        if (!stem) {
+            // the whole word, or its plural: "app" is not "apply", "name" is not "named"
+            var after = t.substring(k + 1 + w.length, k + 3 + w.length);
+            if (!(after.charAt(0) === " " || after === "s " || after === "es"))
+                continue;
+        }
+        if (k > at) { at = k; best = WORDS[i][1]; }
+    }
+    return best;
+}
+// the house glyph for a row: its own icon, its old font glyph, its title, then the page's
+function pick(icon, fa, title, pageGlyph) {
+    var g = String(icon || "");
+    if (g !== "" && hasGlyph(g)) return g;
+    g = faGlyph(fa);            if (g !== "") return g;
+    g = wordGlyph(title);       if (g !== "") return g;
+    g = String(pageGlyph || ""); if (g !== "" && hasGlyph(g)) return g;
+    return "gear";
+}
+function isDrawn(name) { return DRAWN.indexOf(String(name)) >= 0; }
+function isHouse(name) { return HOUSE.indexOf(String(name)) >= 0; }
+// (houseFile(), which named NYXUS-Dark files by path, is gone: every disc is drawn from SetDiscArt.js
+// and Theme since 2026-11-28, and nothing called it any more. Lane 1.)
+
+// ---- EXTRA: house-family glyphs the 88-glyph set did not have (lane 1, 2026-11-28) ---------------
+// The flyout, the widget column and the Start loaded Papirus / Adwaita symbolic FILES by path and
+// tinted them: filled drawings from another family (grammar 9b "one family", 9d "no fills in the
+// system set"). These are drawn in the house language instead: the same 24-unit grid, the same
+// commands as NyxIcons.js (P open, Z closed, R/Q cut boxes, C circle, A arc, D dot), the same caps
+// and weight once rendered. A command written "~P ..." is drawn FAINT (the caller's alpha, Theme.aHover):
+// the unreached part of a level glyph (Wi-Fi strength, volume) and the drawing under an "off" slash.
+// "Off" is the drawing with one slash from top-left to bottom-right ("P 4,3 20,21"), as the OSD's
+// approved mic-off draws it; mic, mic-off and sound-off are the OSD's own drawings (OsdGlyph.qml), so the
+// OSD and the flyout show the same microphone.
+var EXTRA = {
+    // (Wi-Fi levels and off: the hand-drawn network-wireless family in SetDiscArt since round 3, so the
+    // flyout's "wifi" (connected), every level and "off" are one drawing; no filled dot.)
+    "bt-off":     ["P 7,7 17,17 12,21 12,3 17,7 7,17", "P 4,3 20,21"],
+    "bell-off":   ["A 12 11 6 180 360", "P 6,11 6,16 4,18 20,18 18,16 18,11", "P 10,21 14,21", "P 4,3 20,21"],
+    // microphone: the OSD's own drawings (OsdGlyph.qml), so the OSD and the flyout show one microphone
+    "mic":        ["Q 9 3 6 11 3", "A 12 11 6 0 180", "P 12,17 12,21", "P 8,21 16,21"],
+    "mic-off":    ["Q 9 3 6 11 3", "A 12 11 6 0 180", "P 12,17 12,21", "P 8,21 16,21", "P 4,3 20,21"],
+    // volume: ONE geometry for muted / low / mid / high: the speaker and three short waves round (12,12)
+    "sound-off":  ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "P 15,9 21,15", "P 21,9 15,15"],
+    "sound-low":  ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "A 12 12 3.5 -45 45", "~A 12 12 6.75 -45 45", "~A 12 12 10 -45 45"],
+    "sound-mid":  ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "A 12 12 3.5 -45 45", "A 12 12 6.75 -45 45", "~A 12 12 10 -45 45"],
+    "sound-high": ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "A 12 12 3.5 -45 45", "A 12 12 6.75 -45 45", "A 12 12 10 -45 45"],
+    "headphones": ["A 12 13 8 180 360", "Q 3 13 5 8 1", "Q 16 13 5 8 1"],
+    "speaker":    ["R 6 2 12 20 2", "C 12 15 3", "C 12 7 2"],
+    "soundcard":  ["Q 3 5 18 11 1", "P 6,16 6,19", "P 9,16 9,19", "P 12,16 12,19", "C 16 10.5 2.5"],
+    "media":      ["Q 3 4 18 16 3", "Z 10,8.5 15.5,12 10,15.5"],
+    "pad":        ["Q 2 7 20 11 3", "P 5,12 9,12", "P 7,10 7,14", "C 15.5 10.5 1.8", "C 18 14 1.8"],
+    "record":     ["C 12 12 8", "C 12 12 3"],
+    "stop":       ["R 6 6 12 12 0"],
+    "screen":     ["P 3,8 3,3 8,3", "P 16,3 21,3 21,8", "P 21,16 21,21 16,21", "P 8,21 3,21 3,16"],
+    // a window: two windows, one in front (the old focus-windows picture)
+    "window":     ["R 3 8 13 12 1", "P 3,11 16,11", "P 7,8 7,4 21,4 21,16 16,16", "P 7,7 21,7"],
+    // an eyedropper: a round bulb, a collar, the tube and its tip
+    "picker":     ["Z 12,10 14,12 7,19 4,20 5,17", "P 11,7 17,13", "C 17.3 6.7 2.8"],
+    "eject":      ["Z 12,5 19,13 5,13", "P 5,18 19,18"],
+    "leaf":       ["Z 5,19 5,12 9,7 19,5 19,13 15,18 8,19", "P 5,19 14,10"],
+    "gauge":      ["A 12 16 9 180 360", "P 12,16 16,10", "P 3,16 5,16", "P 19,16 21,16"],
+    "film":       ["R 3 5 18 14 2", "P 7,5 7,19", "P 17,5 17,19", "P 3,12 7,12", "P 17,12 21,12"],
+    "video":      ["R 3 7 13 10 2", "Z 16,10 21,7 21,17 16,14"],
+    // documents: a page with lines (document), a page with a table (spreadsheet), a board (presentation)
+    "doc":        ["Z 5,3 14,3 19,8 19,21 5,21", "P 14,3 14,8 19,8", "P 8,12 16,12", "P 8,15 16,15", "P 8,18 13,18"],
+    "sheet":      ["Q 4 3 16 18 2", "P 4,9 20,9", "P 4,15 20,15", "P 10,3 10,21"],
+    "slides":     ["R 3 3 18 13 2", "P 12,16 12,19", "P 8,21 12,19 16,21", "P 8,12 8,10", "P 12,12 12,7", "P 16,12 16,9"],
+    "file":       ["Z 5,3 15,3 19,7 19,21 5,21", "P 15,3 15,7 19,7"],
+    "copy":       ["P 8,6 8,3 19,3 19,15 16,15", "R 5 7 11 14 1"],
+    "save":       ["Z 4,3 17,3 20,6 20,21 4,21", "P 8,3 8,8 15,8 15,3", "R 7 13 10 8 0"],
+    // weather: fog = a cloud over two lines; snow = a cloud over two flakes; showers / scattered showers
+    "fog":        ["Z 5,11 4,8.5 6,6 8.5,5.5 10.5,3 14,2.5 16.5,4 17.5,6.5 19.5,8 19.5,10.5 18,11", "P 4,15 20,15", "P 6,19 18,19"],
+    "snowfall":   ["Z 4,14 3,11 5,8 8,7 10,4 14,3 17,5 18,8 21,10 21,13 19,14", "P 8,16.5 8,21.5", "P 5.5,19 10.5,19", "P 16,16.5 16,21.5", "P 13.5,19 18.5,19"],
+    "rain-sun":   ["A 7 7 3.5 120 330", "P 7,1.5 7,2.5", "P 1.5,7 2.5,7", "P 3,3 3.7,3.7",
+                   "Z 6,16 5,13.5 7,11 9.5,10.5 11.5,7.5 15,6.5 18,8 19,10.5 21.5,12 21.5,15 19.5,16", "P 9,18.5 8,21.5", "P 15,18.5 14,21.5"],
+    "cloud-sun":  ["P 8,2 8,3", "P 3,7 2,7", "P 4.5,3.5 4,3", "A 8 8 4 135 315",
+                   "Z 6,21 5,18 7,15 10,14 12,10 16,9 19,11 20,14 22,16 22,19 20,21"],
+    "cloud-moon": ["Z 8,2 5,3 3.5,5.5 4,8.5 6,10.5 9,11 11,9 8,8.5 6,6.5 6,4",
+                   "Z 6,21 5,18 7,15 10,14 12,10 16,9 19,11 20,14 22,16 22,19 20,21"],
+    "storm":      ["Z 4,14 3,11 5,8 8,7 10,4 14,3 17,5 18,8 21,10 21,13 19,14", "P 13,15 10,18 14,18 11,22"],
+    // power: sleep (a moon and a z) is not the night light (a moon and a star), restart is not refresh
+    "sleep":      ["Z 12.5,5.9 7.7,7.5 5.3,11.5 6.1,16.3 9.3,19.5 14.1,20.3 17.3,17.1 12.5,16.3 9.3,13.1 9.3,9.1",
+                   "P 15,3 20,3 15,8 20,8"],
+    "restart":    ["A 12 13 8 -60 240", "P 12,3 12,10", "P 4.6,4.9 8,6.1 7.4,2.6"],
+    "logout":     ["P 11,4 4,4 4,20 11,20", "P 9,12 20,12", "P 16,8 20,12 16,16"],
+    "flake":      ["P 12,3 12,21", "P 4,7.5 20,16.5", "P 4,16.5 20,7.5", "P 9.5,4 12,6.5 14.5,4", "P 9.5,20 12,17.5 14.5,20"],
+    // the Font Awesome code points the pages still name, each drawn as what it IS (verifier r1, 7b)
+    "undo":       ["P 8,5 4,9 8,13", "P 4,9 15,9", "A 15 14.5 5.5 270 450", "P 15,20 9,20"],
+    "history":    ["A 12 12 8 200 520", "P 2.5,6.5 4.5,9.3 7.5,8", "P 12,8 12,12 15,14"],
+    "eye-off":    ["Z 2,12 7,7 17,7 22,12 17,17 7,17", "C 12 12 3", "P 4,3 20,21"],
+    "sitemap":    ["R 9 3 6 5 1", "R 3 16 6 5 1", "R 15 16 6 5 1", "P 12,8 12,12 6,12 6,16", "P 12,12 18,12 18,16"],
+    "bookmark":   ["Z 7,3 17,3 17,21 12,17 7,21"],
+    "rocket":     ["Z 12,2 16,7 16,15 8,15 8,7", "P 8,11 5,14 5,18 8,16", "P 16,11 19,14 19,18 16,16", "C 12 8.5 1.5", "P 10,18 12,21 14,18"],
+    "flask":      ["P 9,3 15,3", "P 10,3 10,9 4,19 5,21 19,21 20,19 14,9 14,3", "P 6.5,15 17.5,15"],
+    "ban":        ["C 12 12 9", "P 5.6,5.6 18.4,18.4"],
+    "marker":     ["Z 12,21 6,13 6,9 9,5 15,5 18,9 18,13", "C 12 10 2"],
+    "broadcast":  ["C 12 10 2", "A 12 10 4 -45 45", "A 12 10 4 135 225", "A 12 10 8 -45 45", "A 12 10 8 135 225", "P 12,12 12,21"],
+    "plug":       ["P 9,3 9,8", "P 15,3 15,8", "Z 6,8 18,8 18,12 15,16 9,16 6,12", "P 12,16 12,21"],
+    "pie":        ["A 11 13 8 0 270", "P 11,5 11,13 19,13", "A 12.5 11.5 8 270 360", "P 12.5,3.5 12.5,11.5 20.5,11.5"],
+    "database":   ["Z 4,6 6,4 12,3 18,4 20,6 18,8 12,9 6,8", "P 4,6 4,18", "P 20,6 20,18", "P 4,18 6,20 12,21 18,20 20,18", "P 4,12 6,14 12,15 18,14 20,12"],
+    "frown":      ["C 12 12 9", "P 9,9 9,11", "P 15,9 15,11", "P 8.5,17 10,15.5 14,15.5 15.5,17"],
+    "x-circle":   ["C 12 12 9", "P 9,9 15,15", "P 15,9 9,15"],
+    "check-circle": ["C 12 12 9", "P 8,12 11,15 16,9"],
+    "right":      ["P 4,12 19,12", "P 13,6 19,12 13,18"],
+    "fire":       ["Z 12,2 17,9 18,14 15,20 12,21 9,20 6,14 7,9 10,12"],
+    "wrench":     ["P 4,20 11.5,12.5", "A 15 9 5 -20 280"],
+    "menu":       ["P 4,6 20,6", "P 4,12 20,12", "P 4,18 20,18"],
+    "swap":       ["P 4,8 18,8", "P 15,5 18,8 15,11", "P 20,16 6,16", "P 9,13 6,16 9,19"],
+    "circle":     ["C 12 12 8"],
+    "user-plus":  ["C 9 8 3.5", "A 9 21 7 180 360", "P 19,7 19,13", "P 16,10 22,10"],
+    "user-minus": ["C 9 8 3.5", "A 9 21 7 180 360", "P 16,10 22,10"],
+    // chevrons the house set lacks (it has right and down)
+    "chevl":      ["P 15,6 9,12 15,18"],
+    "chevu":      ["P 6,15 12,9 18,15"]
+};
+function hasGlyph(name) { var k = String(name || ""); return Icons.ICONS[k] !== undefined || EXTRA[k] !== undefined; }
+// ---- ALIAS: the names surfaces used for the PAPIRUS / ADWAITA files, each to its house drawing ------
+// (the flyout's and the widget column's symMap keys, the Start's places and file kinds, the freedesktop
+// weather names). A name already in the house set needs no alias; a drawn name (SetDiscArt) needs none.
+var ALIAS = {
+    // flyout
+    "wifi-lock": "network-wireless-encrypted", "dnd": "bell-off",
+    "night": "moon", "vol-muted": "sound-off", "vol-low": "sound-low", "vol-mid": "sound-mid", "vol-high": "sound-high",
+    "airplane": "airplane-mode", "awake": "eye", "vpn": "network-vpn", "bright": "sun",
+    "app": "media", "keyboard": "kb", "computer": "display", "image": "img", "camera": "cam",
+    "shutdown": "power", "drive": "drive-removable-media", "paste": "edit-paste-symbolic",
+    "profile-power-saver": "leaf", "profile-balanced": "gauge", "profile-performance": "bolt",
+    "close": "x",
+    // power card (PowerCard symMap) and the freedesktop action names
+    "suspend": "sleep", "system-suspend-symbolic": "sleep", "hibernate": "flake", "system-hibernate-symbolic": "flake",
+    "log-out": "logout", "system-log-out-symbolic": "logout", "reboot": "restart", "system-reboot-symbolic": "restart",
+    "audio-card-symbolic": "soundcard", "applications-multimedia-symbolic": "media", "focus-windows-symbolic": "window",
+    "color-select-symbolic": "picker", "audio-volume-muted-symbolic": "sound-off", "audio-volume-low-symbolic": "sound-low",
+    "audio-volume-medium-symbolic": "sound-mid", "audio-volume-high-symbolic": "sound-high",
+    "network-wireless-signal-none-symbolic": "wifi-0", "network-wireless-signal-weak-symbolic": "wifi-1",
+    "network-wireless-signal-ok-symbolic": "wifi-2", "network-wireless-signal-good-symbolic": "wifi-3",
+    "network-wireless-signal-excellent-symbolic": "wifi-4", "night-light-symbolic": "moon",
+    "system-shutdown-symbolic": "power", "media-playback-start-symbolic": "play", "media-playback-pause-symbolic": "pause",
+    "media-skip-backward-symbolic": "prev", "media-skip-forward-symbolic": "next", "go-next-symbolic": "chev",
+    "window-close-symbolic": "x", "view-refresh-symbolic": "refresh",
+    // weather (freedesktop names)
+    "weather-clear-symbolic": "clear", "weather-clear-night-symbolic": "moon",
+    "weather-few-clouds-symbolic": "cloud-sun", "weather-few-clouds-night-symbolic": "cloud-moon",
+    "weather-overcast-symbolic": "cloud", "weather-fog-symbolic": "fog",
+    "weather-showers-scattered-symbolic": "rain-sun", "weather-showers-symbolic": "rain",
+    "weather-snow-symbolic": "snowfall", "weather-storm-symbolic": "storm", "weather-windy-symbolic": "wind",
+    "weather-severe-alert-symbolic": "warn",
+    // places and file kinds (the Start's Quick Folders and RECENT)
+    "Home": "user-home-symbolic", "Downloads": "folder-download-symbolic", "Documents": "folder-documents-symbolic",
+    "Pictures": "folder-pictures-symbolic", "Projects": "folder-projects-symbolic", "Desktop": "user-desktop-symbolic",
+    "Music": "music", "Videos": "film", "folder-symbolic": "folder",
+    "image-x-generic-symbolic": "img", "audio-x-generic-symbolic": "music", "video-x-generic-symbolic": "film",
+    "package-x-generic-symbolic": "box", "x-office-document-symbolic": "doc", "x-office-spreadsheet-symbolic": "sheet",
+    "x-office-presentation-symbolic": "slides", "text-x-generic-symbolic": "note", "presentation": "slides",
+    "back": "chevl", "go-previous-symbolic": "chevl",
+    "go-up-symbolic": "chevu", "pan-down-symbolic": "chevd", "pan-end-symbolic": "chev", "pan-start-symbolic": "chevl",
+    "edit-find-symbolic": "search", "system-search-symbolic": "search",
+    "preferences-system-symbolic": "gear", "system-lock-screen-symbolic": "system-lock-screen",
+    // round 3: the NYXUS-Dark "preferences-desktop" disc is the sun's picture (a ring with eight rays); Desktop is the
+    // house window glyph at both tiers (the generator no longer takes that disc)
+    "preferences-desktop": "win"
+};
+// house glyph for a DRAWN name, for a tier the drawing does not exist in (a disc-only drawing at 16 px,
+// a small-only drawing at 32 px): the inverse of GLYPH_DISC plus the small drawings' subjects
+var DRAWN_GLYPH = {
+    "go-home": "home", "user-home-symbolic": "home", "preferences-system-bluetooth": "bt", "network-wireless": "wifi",
+    "network-wireless-encrypted": "wifi", "network-wired": "net", "network-wired-disconnected": "net",
+    "applications-all": "apps", "accessibility": "access", "weather-clear-night": "moon", "view-refresh": "refresh",
+    "st-scale": "zoom", "preferences-system": "gear", "preferences-desktop-theme": "brush",
+    "preferences-desktop-display": "display", "security-high": "shield", "user-info": "user", "help-about": "help",
+    "dialog-information": "info", "drive-harddisk": "disk", "drive-removable-media": "usb",
+    "utilities-terminal": "term", "utilities-terminal-symbolic": "term", "system-search": "search",
+    "system-shutdown": "power", "applications-development": "code", "preferences-desktop-wallpaper": "img",
+    "system-lock-screen": "lock", "airplane-mode": "share", "network-vpn": "shield", "nyxus-netusage": "net",
+    "computer-laptop": "display", "folder-documents-symbolic": "note", "folder-download-symbolic": "dl",
+    "folder-pictures-symbolic": "img", "folder-projects-symbolic": "folder", "user-desktop-symbolic": "display",
+    "system-file-manager-symbolic": "folder", "edit-paste-symbolic": "clip", "dialog-password-symbolic": "key",
+    "document-open-symbolic": "folder", "document-open-with-symbolic": "apps", "list-add-symbolic": "plus",
+    "view-pin-symbolic": "star", "preferences-desktop-locale": "globe", "preferences-desktop-screensaver": "moon",
+    "preferences-desktop": "win", "system-software-update": "refresh", "system-software-install": "dl",
+    "dialog-error": "warn", "utilities-system-monitor": "log", "system-run": "play", "tools-report-bug": "warn"
+};
+// ONE answer for every name a surface may pass: { drawn: the SetDiscArt drawing or "", glyph: the
+// house glyph, known: false when the name meant nothing (the caller shows "gear" and is told once) }
+function resolve(name) {
+    var k = String(name || "");
+    if (ALIAS[k] !== undefined) k = ALIAS[k];
+    var isArt = Art.ART[k] !== undefined || Art.SM[k] !== undefined;
+    if (isArt) return { drawn: k, glyph: DRAWN_GLYPH[k] || ART_FALLBACK[k] || "gear", known: true };
+    if (hasGlyph(k)) return { drawn: GLYPH_DISC[k] || "", glyph: k, known: true };
+    return { drawn: GLYPH_DISC["gear"] || "", glyph: "gear", known: false };   // the same cog as "gear", not the nut
+}
+function names() {
+    var out = Object.keys(Icons.ICONS).concat(Object.keys(EXTRA), Object.keys(Art.SM), Object.keys(Art.ART), Object.keys(ALIAS));
+    return out.filter(function (v, i) { return out.indexOf(v) === i; });
+}
+
+// ---- the generated disc --------------------------------------------------------------------------
+// The circle, the ring and the stroke are the redrawn set's own numbers (st-icons/go-home.svg): r 29
+// on a 64 box, a 2.2 ring on a 5-stop gradient, strokes at 4.2 with round ends. The COLOURS are not
+// numbers of this file: see THE PALETTE below.
+function n(v) { return Math.round(v * 100) / 100; }
+function glyphSvg(name, ink, faint) {
+    var cmds = Icons.ICONS[name] || EXTRA[name] || Icons.ICONS["gear"], out = "";
+    for (var i = 0; i < cmds.length; i++) {
+        var cmd = String(cmds[i]), dim = cmd.charAt(0) === "~";
+        if (dim) { cmd = cmd.substring(1); out += '<g opacity="' + n(faint === undefined ? 0.35 : faint) + '">'; }
+        var t = cmd.split(" "), op = t[0], a = t.slice(1), j, d;
+        if (op === "P" || op === "Z" || op === "F") {
+            d = "";
+            for (j = 0; j < a.length; j++) { var p = a[j].split(","); d += (j ? "L" : "M") + n(+p[0]) + " " + n(+p[1]); }
+            if (op !== "P") d += "Z";
+            // a FILLED shape of the house set (a play triangle, a solid square) is drawn as its
+            // OUTLINE here: the approved discs and small glyphs are outline drawings throughout,
+            // and a solid shape among them read as a font-icon character (the page verifier's FAIL)
+            out += '<path d="' + d + '"/>';
+        } else if (op === "R" || op === "Q") {
+            var x = +a[0], y = +a[1], w = +a[2], h = +a[3], c = +(a[4] || 0), x1 = x + w, y1 = y + h;
+            d = op === "R"
+                ? "M" + n(x + c) + " " + n(y) + "L" + n(x1) + " " + n(y) + "L" + n(x1) + " " + n(y1 - c) + "L" + n(x1 - c) + " " + n(y1)
+                  + "L" + n(x) + " " + n(y1) + "L" + n(x) + " " + n(y + c) + "Z"
+                : "M" + n(x + c) + " " + n(y) + "L" + n(x1 - c) + " " + n(y) + "L" + n(x1) + " " + n(y + c) + "L" + n(x1) + " " + n(y1 - c)
+                  + "L" + n(x1 - c) + " " + n(y1) + "L" + n(x + c) + " " + n(y1) + "L" + n(x) + " " + n(y1 - c) + "L" + n(x) + " " + n(y + c) + "Z";
+            out += '<path d="' + d + '"/>';
+        } else if (op === "C") {
+            out += '<circle cx="' + n(+a[0]) + '" cy="' + n(+a[1]) + '" r="' + n(+a[2]) + '"/>';
+        } else if (op === "A") {
+            var cx = +a[0], cy = +a[1], r = +a[2], a0 = +a[3] * Math.PI / 180, a1 = +a[4] * Math.PI / 180;
+            var large = Math.abs(+a[4] - +a[3]) > 180 ? 1 : 0;
+            out += '<path d="M' + n(cx + r * Math.cos(a0)) + " " + n(cy + r * Math.sin(a0)) + "A" + n(r) + " " + n(r) + " 0 " + large
+                 + " 1 " + n(cx + r * Math.cos(a1)) + " " + n(cy + r * Math.sin(a1)) + '"/>';
+        } else if (op === "D") {
+            out += '<circle cx="' + n(+a[0]) + '" cy="' + n(+a[1]) + '" r="1.1" fill="' + (ink || "currentColor") + '" stroke="none"/>';
+        }
+        if (dim) out += '</g>';
+    }
+    return out;
+}
+// A ring-less small glyph (the <= 20 px tier, grammar 9d) drawn from the 88-glyph set as an SVG,
+// at the SAME stroke weight and with the same soft rasterising as the hand-drawn small glyphs
+// (st-icons/*-sm.svg: 64 box, stroke 3.92 under a 1.43 scale = 1.4 px at 16 px). A menu that
+// used the drawn glyph on one row and the pixel-snapped painter (NyxIcon) on the next showed two
+// weights side by side; with this, every row is one rendering. `color` is "#rrggbb".
+var _smCache = {};
+// drawings with many strokes close together read heavier at 16 px than the open ones; they are
+// drawn a little finer so a row of them looks like one weight (optical compensation)
+// Round 3 (verifier r2, R1.f): no lighter "dense" glyphs any more. Every generated glyph is drawn at the tier
+// weight (1.40 px at 16, 2.10 px at 32); only the two HAND-DRAWN 4-square grids (applications-all,
+// document-open-with) stay lighter, as the approved StMenuIcons render draws them (measured 1.20 vs 1.38).
+var SM_DENSE = [];
+// The same idea for the 32 px DISCS, kept as its own list so the menus' glyphs (verified as they
+// are) do not change with it: glyphs with a small closed shape, drawn finer so it stays open.
+var DISC_FINE = [];
+function glyphSmUrl(name, color, faint) {
+    // `color` is REQUIRED and comes from Theme on the QML side (owner 2026-11-28: every icon colour
+    // is bound to Theme, none is a literal here). A caller that forgets it gets no picture and a
+    // warning in the log, which shows at once instead of quietly looking right in one look.
+    if (color === undefined || color === null || String(color) === "") { console.warn("SetIcons.glyphSmUrl: no colour for '" + name + "'"); return ""; }
+    var k = String(name || "gear"), c = String(color), f = faint === undefined ? 0.35 : +faint, key = k + "|" + c + "|" + f;
+    if (_smCache[key]) return _smCache[key];
+    var w = SM_DENSE.indexOf(k) >= 0 ? 1.82 : 2.19;
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">'
+        + '<g transform="translate(32 32) scale(2.56) translate(-12 -12)" fill="none" stroke="' + c
+        + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round">' + glyphSvg(k, c, f) + '</g></svg>';
+    _smCache[key] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    return _smCache[key];
+}
+// ---- THE PALETTE: every colour of a disc comes from Theme -----------------------------------------
+// Owner, 2026-11-28: "Icons must follow the active theme... On Magma they must use the Magma accent
+// tokens; on Glacier, glacier. Bind every icon color to Theme, not a literal value." So nothing in
+// this file names a colour. SetDisc.qml builds ONE palette from Theme tokens and hands it in:
+//   g0, g1   the disc's dark ground      Theme.surfaceBase, Theme.voidBase
+//   r[0..4]  the ring, five stops        Theme.tealGlow, indigoGlow, violetGlow, plumGlow, plum
+//   ink      the glyph                   Theme.textBase
+//   ok, bad, warn  the status accents    Theme.ok, Theme.danger, Theme.warn
+//   deco     a decorative accent: Theme.tealGlow, as grammar 9c3 names for accents (it was green on Glacier /
+//            warn-gold on Magma: a status colour as decoration). Since round 2 no drawing uses the slot.
+// (On Glacier those tokens are the rose-to-cyan ring and the pale ink the discs always had; on
+// Magma they are the ember ring and the warm ink.) `key` makes the cache per palette, so a look
+// change redraws every disc.
+function pal(g0, g1, r0, r1, r2, r3, r4, ink, ok, bad, warn, deco, faint) {
+    // faint: the alpha of a glyph's "~" strokes (Theme.aHover); optional, so SetDisc's call is unchanged
+    var f = faint === undefined ? 0.35 : +faint;
+    return { g0: String(g0), g1: String(g1), r: [String(r0), String(r1), String(r2), String(r3), String(r4)],
+             ink: String(ink), ok: String(ok), bad: String(bad), warn: String(warn), deco: String(deco), faint: f,
+             key: [g0, g1, r0, r1, r2, r3, r4, ink, ok, bad, warn, deco, f].join("|") };
+}
+function _shell(p) {
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs>'
+        + '<radialGradient id="bg" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="' + p.g0 + '"/><stop offset="100%" stop-color="' + p.g1 + '"/></radialGradient>'
+        + '<linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="' + p.r[0] + '"/><stop offset="28%" stop-color="' + p.r[1] + '"/>'
+        + '<stop offset="58%" stop-color="' + p.r[2] + '"/><stop offset="85%" stop-color="' + p.r[3] + '"/><stop offset="100%" stop-color="' + p.r[4] + '"/></linearGradient></defs>'
+        + '<circle cx="32" cy="32" r="29" fill="url(#bg)" stroke="url(#ring)" stroke-width="2.2"/>';
+}
+// a hand-drawn SMALL glyph (SetDiscArt.SM), its colours filled from the caller's Theme colours:
+// ink, the accent stroke, and the three status colours
+function hasSm(name) { return Art.SM[String(name)] !== undefined; }
+function smArtUrl(name, ink, acc, ok, bad, warn, faint, rings) {
+    var f = faint === undefined ? 0.35 : +faint;    // Theme.aGlyphFaint from the caller (SetGlyph, SetDisc)
+    // rings: the look's ring stops 1..4 (Theme.indigoGlow, violetGlow, plumGlow, plum), so a small glyph that
+    // uses them (the palette's four dabs) has the SAME colours as its disc (round 3); left out, they take `acc`
+    var R = (rings && rings.length === 4) ? rings.map(String) : [acc, acc, acc, acc].map(String);
+    var k = "sm|" + name + "|" + [ink, acc, ok, bad, warn, f].concat(R).join("|");
+    if (_smCache[k]) return _smCache[k];
+    var g = String(Art.SM[String(name)]).replace(/@INK@/g, String(ink)).replace(/@ACC@/g, String(acc))
+        .replace(/@R1@/g, R[0]).replace(/@R2@/g, R[1]).replace(/@R3@/g, R[2]).replace(/@R4@/g, R[3]).replace(/@G[01]@/g, "none")
+        .replace(/@OK@/g, String(ok)).replace(/@BAD@/g, String(bad)).replace(/@WARN@/g, String(warn))
+        .replace(/@FAINT@/g, String(f));
+    _smCache[k] = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">' + g + '</svg>');
+    return _smCache[k];
+}
+var _cache = {};
+// a DRAWN disc (the redrawn st-icons and the NYXUS-Dark house discs): its glyph markup is in
+// SetDiscArt.js with every colour a slot; the ground and ring are drawn here like every other disc
+function hasArt(name) { return Art.ART[String(name)] !== undefined; }
+function artUrl(name, p) {
+    var k = "art|" + name + "|" + p.key;
+    if (_cache[k]) return _cache[k];
+    var g = String(Art.ART[String(name)])
+        .replace(/@INK@/g, p.ink).replace(/@ACC@/g, p.r[0]).replace(/@R1@/g, p.r[1]).replace(/@R2@/g, p.r[2])
+        .replace(/@R3@/g, p.r[3]).replace(/@R4@/g, p.r[4]).replace(/@G0@/g, p.g0).replace(/@G1@/g, p.g1)
+        .replace(/@OK@/g, p.ok).replace(/@BAD@/g, p.bad).replace(/@WARN@/g, p.warn).replace(/@DECO@/g, p.deco)
+        .replace(/@FAINT@/g, String(p.faint));
+    _cache[k] = "data:image/svg+xml;utf8," + encodeURIComponent(_shell(p) + g + '</svg>');
+    return _cache[k];
+}
+// drawn discs that are NOT standard discs in the icon theme (a different, glazed drawing): the
+// house glyph for the same subject stands in, so they are the same family and follow the look
+var ART_FALLBACK = { "computer": "display", "dialog-question": "help", "dialog-warning": "warn", "edit-find": "search" };
+function discUrl(name, p) {
+    // SIZE. Measured on a 64 px disc (2026-11-28, after the both-looks verifier saw two glyph sizes
+    // in one section): the hand-drawn glyphs span about 30-44 px (laptop 42 x 33, home 44 x 42,
+    // bluetooth 30 x 48) and the house glyphs, at the first scale of 1.42, only about 28 x 28. At
+    // 1.72 they span about 34 x 34 and still clear the ring (a 36 x 36 chip's corner is 25.5 from
+    // the centre, the ring's inner edge 27.9). The stroke is divided by the same factor, so the
+    // line on screen is unchanged (2.96 x 1.42 = 2.44 x 1.72; fine glyphs 2.3 x 1.42 = 1.9 x 1.72).
+    // WEIGHT. The hand-drawn discs carry a 2.1 px line on a 32 px disc (3.68 units x 1.14 on the 64
+    // box). The house glyphs are generated at that same weight (2.96 units x 1.42), so a page that
+    // mixes drawn and generated discs is one weight. At that weight a glyph with a SMALL CLOSED
+    // SHAPE closes up (an eye's pupil, a camera's lens, a picture's sun, a note's head) and reads
+    // as a filled glyph (the page verifier's FAIL on four pages), so those, the DISC_FINE list,
+    // are drawn at 2.3. Checked side by side at 3x (scratch view/discs-weights.png): 2.1 / 1.75
+    // for everything kept the shapes open but was visibly thinner than the drawn discs.
+    var k = String(name || "gear"), ck = "gen|" + k + "|" + p.key;
+    if (_cache[ck]) return _cache[ck];
+    var svg = _shell(p)
+        + '<g transform="translate(32 32) scale(1.72) translate(-12 -12)" fill="none" stroke="' + p.ink + '" stroke-width="' + (DISC_FINE.indexOf(k) >= 0 ? 1.9 : 2.44) + '" stroke-linecap="round" stroke-linejoin="round">'
+        + glyphSvg(k, p.ink, p.faint) + '</g></svg>';
+    _cache[ck] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    return _cache[ck];
+}

@@ -33,8 +33,14 @@ function _isLoader(it) { return it.sourceComponent !== undefined && it.status !=
 function _isRow(it) { return it.isSetRow === true; }
 function _drawsSelf(it) {
     // a Rectangle draws when it has a colour, a gradient or a border
-    if (it.border !== undefined && it.radius !== undefined && it.color !== undefined)
-        return (it.color.a > 0.004) || (it.border.width > 0 && it.border.color.a > 0.004) || (it.gradient !== undefined && it.gradient !== null);
+    // (Qt's border pen is "width 1, black" by default and is NOT drawn until it is set; a pen left at that
+    // default is not counted: round-3 verifier F4.2, a transparent Rectangle reported as drawn. QML cannot read
+    // whether the pen was set, so a border SET to exactly 1 px of opaque black would be missed too: a known
+    // limit of this check)
+    if (it.border !== undefined && it.radius !== undefined && it.color !== undefined) {
+        var b = it.border, defaultPen = b.width === 1 && b.color.r === 0 && b.color.g === 0 && b.color.b === 0 && b.color.a === 1;
+        return (it.color.a > 0.004) || (b.width > 0 && b.color.a > 0.004 && !defaultPen) || (it.gradient !== undefined && it.gradient !== null);
+    }
     if (it.fragmentShader !== undefined) return true;          // ShaderEffect
     if (it.renderTarget !== undefined) return true;            // Canvas
     if (it.containsMode !== undefined) return true;            // Shape
@@ -54,11 +60,41 @@ function _paintBox(it) {
         var va = it.verticalAlignment;
         var x = (ha & 2) ? it.width - pw : ((ha & 4) ? (it.width - pw) / 2 : 0);
         var y = (va & 64) ? it.height - ph : ((va & 128) ? (it.height - ph) / 2 : 0);
-        return { x: x, y: y, w: pw, h: ph };
+        var tb = { x: x, y: y, w: pw, h: ph };
+        // a Text with clip: true is cut at its own box by Qt (round-3 verifier F4.1)
+        if (it.clip) tb = _inter(tb, { x: 0, y: 0, w: it.width, h: it.height }) || { x: 0, y: 0, w: 0, h: 0 };
+        return tb;
+    }
+    if (it.containsMode !== undefined && it.boundingRect !== undefined && it.boundingRect !== null && it.boundingRect.width !== undefined) {
+        // a Shape draws its paths, which can run far past its own box (round-3 verifier F4.3)
+        var br = it.boundingRect, sb = (br.width > 0 || br.height > 0) ? { x: br.x, y: br.y, w: br.width, h: br.height }
+                                                                     : { x: 0, y: 0, w: it.width, h: it.height };
+        return it.clip ? (_inter(sb, { x: 0, y: 0, w: it.width, h: it.height }) || { x: 0, y: 0, w: 0, h: 0 }) : sb;
     }
     if (_isImage(it) && it.paintedWidth > 0)
         return { x: (it.width - it.paintedWidth) / 2, y: (it.height - it.paintedHeight) / 2, w: it.paintedWidth, h: it.paintedHeight };
+    if (_isInput(it) && typeof it.positionToRectangle === "function") {
+        // a TextInput / TextEdit paints its TEXT where the first and last characters are (a TextInput
+        // scrolls its text sideways, a TextEdit wraps or runs on), not inside its own box (verifier r1, E1/E2)
+        var n = String(it.text).length, a = it.positionToRectangle(0), b = it.positionToRectangle(n);
+        var x0 = Math.min(a.x, b.x), x1 = Math.max(a.x + a.width, b.x + b.width);
+        var y0 = Math.min(a.y, b.y), y1 = Math.max(a.y + a.height, b.y + b.height);
+        if (it.contentWidth !== undefined) x1 = Math.max(x1, x0 + it.contentWidth);
+        if (it.contentHeight !== undefined) y1 = Math.max(y1, y0 + it.contentHeight);
+        var t = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+        if (it.clip) t = _inter(t, { x: 0, y: 0, w: it.width, h: it.height }) || { x: 0, y: 0, w: 0, h: 0 };
+        return t;
+    }
     return { x: 0, y: 0, w: it.width, h: it.height };
+}
+// a box of `it` (in its own coordinates) mapped into `root` through EVERY transform on the way (scale,
+// rotation, Scale / Translate transforms): the bounding box of its four mapped corners (verifier r1, E5)
+function _mapBox(it, root, b) {
+    var p = [it.mapToItem(root, b.x, b.y), it.mapToItem(root, b.x + b.w, b.y),
+             it.mapToItem(root, b.x, b.y + b.h), it.mapToItem(root, b.x + b.w, b.y + b.h)];
+    var x0 = Math.min(p[0].x, p[1].x, p[2].x, p[3].x), x1 = Math.max(p[0].x, p[1].x, p[2].x, p[3].x);
+    var y0 = Math.min(p[0].y, p[1].y, p[2].y, p[3].y), y1 = Math.max(p[0].y, p[1].y, p[2].y, p[3].y);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 function _desc(it) {
     if (_isText(it)) return "text '" + String(it.text).substring(0, 32) + "'";
@@ -99,8 +135,7 @@ function collect(root) {
         if (!it || depth > 60 || !it.visible || it.opacity <= 0.004 || seen.has(it)) return;
         seen.add(it);
         if (it.width <= 0 && it.height <= 0 && _kids(it).length === 0) return;
-        var p = it.mapToItem(root, 0, 0);
-        var me = { x: p.x, y: p.y, w: it.width, h: it.height };
+        var me = _mapBox(it, root, { x: 0, y: 0, w: it.width, h: it.height });
         if (_isRow(it)) {                         // a row of 0 px still owns what it draws (a height that did not resolve)
             var card = clip ? _inter(me, clip) : me;
             owner = { item: it, card: me, vis: card, title: String(it.title || "(untitled)") };
@@ -108,16 +143,20 @@ function collect(root) {
         }
         if (_isLoader(it) && it.status === 2) pend.push({ owner: owner, what: "a part still loading" });
         if (_isImage(it) && it.status === 2) pend.push({ owner: owner, what: "a picture still loading" });
+        // an open row tooltip: pending for the row it belongs to (it lives on the window layer, under no row)
+        if (it.ownerRow !== undefined && it.ownerRow !== null && it.shown === true)
+            pend.push({ owner: owner, row: it.ownerRow, what: "a tooltip is open (take the audit with the pointer away)" });
         if (_isText(it) && /^\s*(…|\.\.\.)\s*$|^(Checking|Measuring|Loading|Scanning|Reading|Looking|Searching|Waiting|Probing|Counting)\b/.test(String(it.text)))
             pend.push({ owner: owner, what: "placeholder '" + String(it.text).substring(0, 32) + "'" });
         var kids = _kids(it);
         var leaf = _isText(it) || _isInput(it) || _isImage(it) || _isSlab(it);
         if (leaf || (_drawsSelf(it) && it.width > 0 && it.height > 0)) {
-            var pb = _paintBox(it), q = it.mapToItem(root, pb.x, pb.y);
-            var b = { x: q.x, y: q.y, w: pb.w, h: pb.h };
-            if (clip) b = _inter(b, clip);
+            var raw = _mapBox(it, root, _paintBox(it));
+            var b = clip ? _inter(raw, clip) : raw;
+            // `box` is what is visible (cut by clipping ancestors); `raw` the whole painted extent, which the
+            // centring test uses against the whole card, so a row cut by the viewport is judged on one extent
             if (b && b.w > 0 && b.h > 0)
-                leaves.push({ item: it, box: b, owner: owner, content: _isText(it) || _isInput(it) || _isImage(it), desc: _desc(it) });
+                leaves.push({ item: it, box: b, raw: raw, owner: owner, content: _isText(it) || _isInput(it) || _isImage(it), desc: _desc(it) });
         }
         var c = clip;
         if (_isSlab(it)) {
@@ -193,7 +232,7 @@ function rowFaults(row, tail, root) {
                 var it = D.leaves[j].item, p = it, under = false;
                 while (p) { if (p === k) { under = true; break; } p = p.parent; }
                 if (!under) continue;
-                var b = D.leaves[j].box;
+                var b = D.leaves[j].raw;        // the unclipped extent, as the card (verifier r1: cut rows)
                 u = u ? { x: Math.min(u.x, b.x), y: Math.min(u.y, b.y), w: Math.max(u.x + u.w, b.x + b.w) - Math.min(u.x, b.x),
                           h: Math.max(u.y + u.h, b.y + b.h) - Math.min(u.y, b.y) } : { x: b.x, y: b.y, w: b.w, h: b.h };
             }
@@ -208,9 +247,9 @@ function rowFaults(row, tail, root) {
 function pending(root, row) {
     var D = collect(root), out = [];
     for (var i = 0; i < D.pending.length; i++) {
-        var P = D.pending[i];
-        if (row && (!P.owner || P.owner.item !== row)) continue;
-        out.push((P.owner ? P.owner.title + ": " : "") + P.what);
+        var P = D.pending[i], of = P.row ? P.row : (P.owner ? P.owner.item : null);
+        if (row && of !== row) continue;
+        out.push((P.row ? String(P.row.title || "(untitled)") + ": " : P.owner ? P.owner.title + ": " : "") + P.what);
     }
     return out;
 }

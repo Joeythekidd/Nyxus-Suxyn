@@ -233,3 +233,59 @@ Sources:
 4. Who owns the live tree (OVERLAP.md): one kit, with HoverWash / FocusRing / Presence taken in (their colour: plumGlow or the accent?).
 5. The floor value: 0.90 (grammar 1c, measured) or 0.95 (their commit says "owner"). It is now one token.
 6. BorderPulse rim tokens: not added (lead, by the owner's word).
+
+---
+
+# ROUND 2: fixes for the verifier's round-1 FAIL (verdicts/lane1-foundation.round1.txt)
+Branch head after round 2: see `git log` (round-2 commits are named `lane 1: r2 ...`). Proof folder:
+`msi:~/.nyxus/agent-state/scratch/suxyn-build/pv-lane1/proof/` (names below are relative to it).
+
+## Fail -> commit -> proof
+| Fail (verifier r1) | Commit | Proof |
+|---|---|---|
+| 3b: the night / sleep / suspend / clear-night star and the Pictures sun were in Theme.warn | `a135659` | `IconFixSheet-a.png` (Glacier: the star is cyan tealGlow), `r2-regression/SetHomeLive-display.png`. Grammar 9c3 names `tealGlow` for accents; the generator slots that gold as @ACC@ |
+| 3b (lead): the `deco` slot was warn / ok | `a135659` | SetDisc / SetGlyph `deco` = `Theme.tealGlow` (grammar 9c3). **Grammar vs slot: they disagreed, the grammar won.** No drawing uses the slot now: the palette's four dabs are four stops of the look's ring (@R2 @ACC @R3 @R1) |
+| 3c: wifi-3 = wifi-4 = full | `a135659` | `IconFixSheet-a[-magma].png` row 1: five levels plus off, one geometry (four arcs and the dot) |
+| 3c: vol-mid = vol-high | `a135659` | row 2: muted / low / mid / high, one geometry |
+| 3c: showers = scattered | `a135659` | row 4: `rain-sun` vs `rain` |
+| 3c: night light = sleep = suspend; restart = refresh | `a135659` | row 3. `sleep` is a moon and a z, `restart` is power plus an arrow. Suspend IS sleep (one system action, `systemctl suspend`), so it keeps the sleep drawing; the night light keeps the moon and star |
+| 3c: tiers differ (Projects, Desktop, Settings, drive, paste, image); image disc FILLED | `a135659` | row 5: the same drawing at 16 / 20 / 32. The 17 st-icons discs were added to the generator; NYXUS-Dark discs get a derived small glyph (4/3). The wallpaper / screensaver / run discs are outlines |
+| 3c: picker, document, spreadsheet, fog, snow, cloud-moon, card, down, app, window read wrong | `a135659` | `IconFixSheet-b[-magma].png` row 1, `IconFixSheet-a` row 4. card / down: these names are the house card and down arrow, so the flyout passes `audio-card-symbolic` and `chevd` (KIT.md) |
+| 3c: airplane 1.00 px; Wi-Fi levels a different shape | `a135659` | `generator/artweights.py` over every generated drawing: 1.40 px at 16, 2.10 at 32. The exceptions are the two 4-square grids (1.2 / 1.7, the dense-glyph compensation). The magnifier and power discs went from 2.6 to 2.1 |
+| 4: 8 rows cut by the viewport reported off-centre | `c5d6999` | `r2-V1AuditPage-{home,display,network}[-magma].qs.log`: the verifier's scene, offsets 0..460, both looks, **0 faults at every offset** |
+| 4: TextInput / scaled bar not reported | `c5d6999` | `r2-V1AuditTest2[-magma].qs.log`: E1-E5 FAULT, E6-E8 clean, all OK; `r2-V1AuditTest[-magma].qs.log`: 20 OK, 0 MISMATCH; `r2-LayoutAuditTest[-magma].qs.log` 13/13; the 4f0b95b Theme case still gives 4 faults (`r2-AuditPage-home-theme4f0b95b-magma.qs.log`) |
+| 7a: SetSpark 0.25 -> 0.22 | `4ade292` | `spark/base*.png` vs `spark/new*.png` (the verifier's V1Spark): **0 px**, both looks. New token `Theme.aSparkFill` 0.25 |
+| 7b: FA f130 -> speaker, f072 -> share | `a135659` | `IconFixSheet-a` row 2 (f130 -> mic, f028 -> sound-high), `IconFixSheet-b` rows 3-5: 30 code points corrected after an audit against Font Awesome 7's own cmap names |
+| 7c: SetAppIcon binding loop | `0323b9f` | `r2-V1AppIcons[-magma].qs.log`: 0 "Binding loop" lines (6 with the 52b399f file) |
+| 7d: KIT.md said 93 names | (this commit) | KIT.md: 96 (gallery), 298 resolvable names |
+| Part B: Shift+F10 claimed, not wired | `90c3083` | `r2-KitTest*.qs.log` "row: Shift+F10 opens the same menu"; `r2-V1KitB*.qs.log` 23/23 (the verifier's own control tests, both looks) |
+| Part B: KitGallery named states it never set; no long text / empty / error | `c768643` | `r2-KitGallery-{a,b}[-magma].png`: every label names a state the scene sets. View b holds long text, an empty list, empty and error states |
+| Lead: hover caption timer + do not cover the next row | `90c3083` | `r2-LayoutAuditTest*.qs.log`: the tip shows after 650 ms, sits on the window layer beside the pointer (not a card hung under the row), is not counted as the row's part, and goes when the pointer leaves |
+
+## Found and fixed on the way (round 2)
+- The round-2 KitGallery showed two more kit faults, both fixed in `8a8319b`:
+  - an idle text field showed the END of a long value with its first letters cut; it now shows the start;
+  - an empty value pill drew a chevron that opened nothing; the chevron is gone when there is nothing to open.
+
+## Regression at the round-2 head (`r2-regression/`, base = ff0dbbf renders)
+- 9 scenes × 2 looks.
+- FlyLive, MenuLive, ToastLive, WidgetLive, StartLive Magma, SheetLive Magma: 0 px.
+- StartLive Glacier and SheetLive Glacier: the known noise (card-edge animation, caret).
+- SetHomeLive home / display / network: ONLY the declared disc changes:
+  - the palette dabs (index Personalization at 22 px, Home's Look row);
+  - the night-light star (amber → cyan on Glacier);
+  - the airplane disc's line (1.7 → 2.1 px).
+- Crops: `regions` (before top, after bottom). After the field / pill fixes: 0 px more.
+
+## DECIDED FOR YOU (round 2)
+1. Suspend and sleep share one drawing (one system action). The night light keeps the moon and star. Hibernate is the snowflake.
+2. Small glyphs for the NYXUS-Dark discs are derived from the disc drawing (scale 4/3). This makes "Settings" the NYXUS-Dark cog at both tiers. At 16 px that cog is close to the `sun` glyph; redrawing the NYXUS-Dark cog is the owner's call.
+3. The flyout's `card` and `down` keys are not re-aliased, because the house set already uses those names. The flyout passes `audio-card-symbolic` and `chevd` (KIT.md, change request to Lane 4).
+4. The hover tooltip is a popup beside the pointer, on top of the page (lead's reading of "like Windows/macOS"). The owner can overrule.
+5. The two 4-square grid drawings stay at the lighter dense weight (1.2 / 1.7 px), like the generated dense glyphs.
+
+## Still open (not mine to decide, unchanged)
+- The pane crown cool-white literal (shader).
+- The weather card's 48 px icon.
+- The IconGallery / IconFixSheet before/after sheets for the owner (9b rule 3).
+- The live-tree overlap.

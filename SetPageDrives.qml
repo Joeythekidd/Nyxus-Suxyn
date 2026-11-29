@@ -332,6 +332,7 @@ SetPage {
                     }
                     SetButton {
                         text: qsTr("Eject")
+                        icon: "eject"
                         danger: true
                         confirmText: qsTr("Close and power off %1").arg(diskCard.d.name)
                         busy: page.busyDev === diskCard.d.path

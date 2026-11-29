@@ -2830,6 +2830,14 @@ Singleton {
     readonly property int  iconIndex:    22    // a Settings index entry disc
     readonly property real aGlyphFaint:  0.35  // the unreached part of a level glyph (Wi-Fi, volume) and
                                                // the drawing under an "off" slash
+    readonly property real aSparkFill:   0.25  // the top of a spark chart's area fill (SetSpark; it was a bare 0.25)
+    readonly property real aNone:        0.0   // fully clear: the clear end of a fade a painter draws at 0 (a Canvas
+                                               // gradient, a Rectangle gradient); CutRect needs aClear instead
+    readonly property real aSolid:       1.0   // fully opaque: a fill at full strength (the hovered ON switch)
+    // the palette glyph's FOURTH dot (round 4; SetGlyph / SetDisc @DECO@): its other three are violetGlow, tealGlow,
+    // plumGlow. indigoGlow on Glacier; on Magma indigoGlow = violetGlow = plum (#ff7847), so azureGlow (#ff5b3a)
+    // keeps the four dots four colours. Read only by the icon components.
+    readonly property color iconPaletteDot4: lookMagma ? azureGlow : indigoGlow
 
     // ── THE GLASS EDGE'S THREE COLOUR POOLS (GlassEdgeFine, the approved glass). They were literal
     // per-look vectors in GlassEdgeFine.qml; now tokens with the same values (to 1/255): Glacier plum /

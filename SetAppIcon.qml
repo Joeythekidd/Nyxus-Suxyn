@@ -31,8 +31,13 @@ Item {
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
     readonly property string found: ai.mark !== "" || ai.icon === "" ? "" : LookIcons.path(ai.icon)
     // An icon theme can name a file that is not there (a dead link): that is "no icon", not an
-    // empty plate, so it falls through to the letter plate.
-    readonly property string src: appImg.status === Image.Error ? "" : ai.found
+    // empty plate, so it falls through to the letter plate. `broken` is SET when the picture fails and
+    // cleared when the name changes; it is not a binding on the picture's status, because the plate's
+    // size depends on `src` and resized the picture, which reloaded it, which re-evaluated `src`: a
+    // binding loop on every broken path (verifier round 1, 7c).
+    property bool broken: false
+    onFoundChanged: ai.broken = false
+    readonly property string src: ai.broken ? "" : ai.found
     readonly property bool plated: ai.src !== "" && (ai.icon.indexOf("nyxus-") !== 0 || ai.bareNyxus.indexOf(ai.icon) >= 0)
     readonly property bool letterPlate: ai.src === "" && ai.mark === ""
     readonly property real plateSize: ai.size - Theme.s2
@@ -55,9 +60,9 @@ Item {
             x: Theme.s4; y: 0; width: parent.width - 2 * Theme.s4; height: Theme.lookOutlineW
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Theme.soften(rule.acc, 0) }
+                GradientStop { position: 0.0; color: Theme.soften(rule.acc, Theme.aNone) }
                 GradientStop { position: 0.5; color: Theme.soften(rule.acc, Theme.aFocus) }
-                GradientStop { position: 1.0; color: Theme.soften(rule.acc, 0) }
+                GradientStop { position: 1.0; color: Theme.soften(rule.acc, Theme.aNone) }
             }
         }
     }
@@ -65,6 +70,7 @@ Item {
         id: appImg
         anchors.centerIn: parent; width: ai.logo; height: ai.logo
         visible: ai.src !== ""; source: ai.found
+        onStatusChanged: if (status === Image.Error) ai.broken = true
         opacity: ai.plated ? Theme.aLogo : 1
         sourceSize: Qt.size(Math.round(ai.logo * ai.dpr), Math.round(ai.logo * ai.dpr))
         fillMode: Image.PreserveAspectFit; smooth: true

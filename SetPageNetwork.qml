@@ -1585,6 +1585,7 @@ SetPage {
                     ? page.pskText : qsTr("Hidden · Show may ask for your password first"))
             SetButton {
                 text: page.pskText !== "" && page.pskUuid === page.det.uuid ? qsTr("Hide") : qsTr("Show")
+                icon: page.pskText !== "" && page.pskUuid === page.det.uuid ? "eye-off" : "eye"
                 tone: page.tone
                 busy: pskProc.running
                 onClicked: {
@@ -1809,6 +1810,7 @@ SetPage {
                  : (page.pskText !== "" && page.pskUuid === page.hotspotName ? page.pskText : qsTr("Hidden"))
             SetButton {
                 text: page.pskText !== "" && page.pskUuid === page.hotspotName ? qsTr("Hide") : qsTr("Show")
+                icon: page.pskText !== "" && page.pskUuid === page.hotspotName ? "eye-off" : "eye"
                 tone: page.tone
                 busy: pskProc.running
                 onClicked: {

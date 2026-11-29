@@ -464,6 +464,7 @@ SetPage {
 
             SetButton {
                 text: qsTr("Start")
+                icon: "play"
                 tone: page.tone
                 enabled: !actionProc.running && page.selectedUnit !== null
                          && page.selectedUnit.active !== "active"
@@ -472,6 +473,7 @@ SetPage {
             }
             SetButton {
                 text: qsTr("Stop")
+                icon: "stop"
                 danger: true
                 confirmText: qsTr("Click again to stop")
                 tone: page.tone
@@ -483,6 +485,7 @@ SetPage {
             }
             SetButton {
                 text: qsTr("Restart")
+                icon: "refresh"
                 tone: page.tone
                 enabled: !actionProc.running && page.selectedUnit !== null
                 busy: actionProc.running && page.pendingVerb === "restart"
