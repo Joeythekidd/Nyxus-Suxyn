@@ -15,7 +15,7 @@ Item {
         "preferences-desktop-screensaver", "preferences-desktop-wallpaper", "system-lock-screen", "system-search",
         "tools-report-bug", "user-desktop-symbolic", "utilities-system-monitor", "weather-clear-night"]
     readonly property var pageC: ["restart", "reboot", "power", "system-shutdown", "refresh", "history",
-        "sound", "vol-muted", "vol-low", "vol-mid", "vol-high", "speaker"]
+        "sound", "vol-zero", "vol-muted", "vol-low", "vol-mid", "vol-high", "speaker", "night", "weather-clear-night-symbolic", "star"]
     readonly property string pg: Quickshell.env("PV_VIEW") || "a"
     readonly property var names: pg === "b" ? pageB : pg === "c" ? pageC : pageA
     Rectangle { anchors.fill: parent; color: Theme.surfaceBase }
