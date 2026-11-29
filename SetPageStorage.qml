@@ -13,11 +13,13 @@ pragma ComponentBehavior: Bound
 //   · Free up space: each row carries ONE thing on the right, its button when there is something
 //     to remove (the size is in the caption) or the size when there is nothing to do (it showed a
 //     value and a dimmed button side by side, the button greyed with no reason);
-//   · the drives are listed ONCE (they were listed twice, as VOLUMES from lsblk with upper-cased
-//     kernel names and again as DISK MANAGEMENT), each row with its one action inside it (open,
-//     close, unlock, or check health); the strip of Mount / Unmount / Unlock / SMART buttons under a
-//     "Selected" pseudo-row is gone, and formatting is the Drives page's (it shows what would be
-//     erased and asks for the name; this page had a second, weaker format form);
+//   · drives are NOT listed a second time (they were listed twice here, as VOLUMES from lsblk with
+//     upper-cased kernel names and again as DISK MANAGEMENT, and a third time on Drives). Opening,
+//     closing, ejecting and formatting are the Drives page's ("All drives" goes there; it shows
+//     what a format erases and asks for the name - this page had a second, weaker format form).
+//     What only this page's tool does stays here, one row per disk or encrypted volume with its one
+//     action inside the row: Check health (SMART) or Unlock. The strip of Mount / Unmount / Unlock /
+//     SMART buttons under a "Selected" pseudo-row is gone;
 //   · Trash is offered once (Free up space), and its section keeps the weekly switch and Open;
 //   · results are the section's chip when they went through, a banner when they did not.
 import Quickshell
@@ -359,8 +361,10 @@ SetPage {
         running: false
         command: ["env", page.execPath, "nyxus-storage", "list"]   // UDisks2/smartctl probe only
         onExited: function (code) {
-            if (code !== 0)
-                page.diskNote = qsTr("Could not read UDisks2 devices.");
+            if (code !== 0) {
+                page.diskNote = qsTr("Could not read the disks");
+                page.diskNoteOk = false;
+            }
         }
         stdout: StdioCollector {
             onStreamFinished: {
@@ -369,7 +373,8 @@ SetPage {
                     page.managedDisks = j.devices || [];
                     page.storageTools = j.tools || ({});
                 } catch (e) {
-                    page.diskNote = qsTr("Could not parse disk data.");
+                    page.diskNote = qsTr("The disk tool gave no readable answer");
+                    page.diskNoteOk = false;
                 }
             }
         }
@@ -456,12 +461,15 @@ SetPage {
         if (sm) bits.push(sm);
         return bits.join(" · ");
     }
-    // the ONE action a drive's row offers, the most useful first; "" = none (the row then shows nothing)
+    // What this page does to a drive that the Drives page does not: unlock an encrypted volume,
+    // and read a disk's health. Opening, closing, ejecting and formatting are the Drives page's
+    // (listing every partition here as well made a second list of the same devices).
+    readonly property var healthDrives: page.managedDisks.filter(function (d) {
+        return d.type === "disk" || (d.canUnlock && !d.system);
+    })
+    // the ONE action a drive's row offers; "" = none (the row is a plain fact then)
     function driveAction(d) {
-        if (!page.storageTools.udisksctl) return d.canSmart && page.storageTools.smartctl ? "smart" : "";
-        if (d.canUnmount) return "unmount";
-        if (d.canMount) return "mount";
-        if (d.canUnlock && !d.system) return "unlock";
+        if (d.canUnlock && !d.system && page.storageTools.udisksctl) return "unlock";
         if (d.canSmart && page.storageTools.smartctl) return "smart";
         return "";
     }
@@ -730,17 +738,25 @@ SetPage {
         }
     }
 
-    // ══ DRIVES: listed once, each with its one action ════════════════════
+    // ══ DISKS: health and encryption; everything else is on Drives ══════
     SetCard {
-        heading: qsTr("Drives")
-        summary: diskAction.running ? qsTr("Working") : (!page.storageTools.udisksctl && page.managedDisks.length > 0 ? qsTr("Disk tool missing") : "")
+        heading: qsTr("Disks")
+        summary: diskAction.running ? qsTr("Working") : (!page.storageTools.smartctl && page.managedDisks.length > 0 ? qsTr("No health tool") : "")
         summaryTone: "dim"
         tone: page.tone
         bare: true
-        note: qsTr("Opening and unlocking ask for your password. The disk the system runs from is never closed here.")
+        note: qsTr("Unlocking asks for your password. Disk health needs the smartmontools package.")
+
+        SetRow {
+            icon: "disk"
+            title: qsTr("All drives")
+            sub: qsTr("Open, close, eject or format · on Drives")
+            navigates: true
+            onActivated: Bus.openSettings("drives")
+        }
 
         Repeater {
-            model: page.managedDisks
+            model: page.healthDrives
             delegate: SetRow {
                 id: drv
                 required property var modelData
@@ -751,8 +767,7 @@ SetPage {
 
                 SetButton {
                     visible: drv.act !== ""
-                    text: drv.act === "unmount" ? qsTr("Close") : drv.act === "mount" ? qsTr("Open")
-                        : drv.act === "unlock" ? qsTr("Unlock") : qsTr("Check health")
+                    text: drv.act === "unlock" ? qsTr("Unlock") : qsTr("Check health")
                     danger: drv.act === "unlock"
                     confirmText: qsTr("Unlock %1").arg(page.driveTitle(drv.modelData))
                     tone: page.tone
@@ -765,7 +780,7 @@ SetPage {
         SetRow {
             visible: page.managedDisks.length === 0
             icon: "disk"
-            title: qsTr("Drives")
+            title: qsTr("Disks")
             sub: page.diskNote !== "" && !page.diskNoteOk ? qsTr("Not readable · the disk tool did not answer")
                                                           : qsTr("Reading the drives…")
         }
@@ -773,14 +788,6 @@ SetPage {
         SetBanner {
             visible: page.diskNote !== "" && !page.diskNoteOk && page.managedDisks.length > 0
             text: page.diskNote
-        }
-
-        SetRow {
-            icon: "usb"
-            title: qsTr("Format a USB stick or SD card")
-            sub: qsTr("On Drives · it shows what will be erased and asks for the name")
-            navigates: true
-            onActivated: Bus.openSettings("drives")
         }
 
         SetRow {
