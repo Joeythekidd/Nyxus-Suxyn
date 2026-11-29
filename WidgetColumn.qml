@@ -852,39 +852,226 @@ Flickable {
         }
     }
 
-    // ---- NOW PLAYING (not in the approved scenes; built in their language: label, title, groove, keys) ----
+    // ---- NOW PLAYING: source + state, the art, the track, the lyric line, the scrubber with a real readout,
+    //      the transport, the queue peek and the other players (suxyn-widget-nowplaying, 2026-11-29) ----
+    // Nothing here starts a process or reads a singleton: every value is a host key (see the NOW PLAYING
+    // ENRICHMENT block in Widgets.qml), every press is a host call. The art is MediaArt (the media app's own
+    // cover: rounded, with a generated sleeve while it loads or when the source has no cover).
     Component {
         id: playingFace
         Item {
+            id: np
             readonly property int minH: 0
             implicitHeight: mpCol.implicitHeight + 2 * Theme.s6
+            readonly property bool has: col.h("mpHasPlayer", false)
+            readonly property bool playing: col.h("mpPlaying", false)
+            readonly property real lenSec: col.h("mpLenSec", 0)
+            readonly property real posSec: col.h("mpPosSec", 0)
+            readonly property bool timeline: np.lenSec > 0
+            readonly property bool canSeek: col.h("mpCanSeek", false)
+            readonly property var queue: col.h("mpQueue", [])
+            readonly property var others: col.h("mpOthers", [])
+            readonly property string repeatMode: col.h("mpRepeat", "Off")
+            readonly property int artSize: 92
+            // scrubbing: the groove follows the pointer while it is down; the seek is sent on release
+            property bool scrubbing: false
+            property real scrubFrac: 0
+            readonly property real hoverFrac: seekArea.containsMouse && np.canSeek ? Math.max(0, Math.min(1, seekArea.mouseX / seekArea.width)) : -1
+            readonly property real shownFrac: np.scrubbing ? np.scrubFrac : Math.max(0, col.h("mpFrac", 0))
+            readonly property real probeFrac: np.scrubbing ? np.scrubFrac : np.hoverFrac
+            function clock(sec) {
+                var s = Math.max(0, Math.floor(sec)), m = Math.floor(s / 60), h = Math.floor(m / 60);
+                function p(n) { return (n < 10 ? "0" : "") + n; }
+                return h > 0 ? h + ":" + p(m % 60) + ":" + p(s % 60) : m + ":" + p(s % 60);
+            }
+
             Column {
                 id: mpCol
                 x: Theme.s6; y: Theme.s6
                 width: parent.width - 2 * Theme.s6
-                spacing: Theme.s4
-                Label { text: col.h("mpSource", "") !== "" ? col.h("mpSource", "") : qsTr("Now playing") }
-                T { width: parent.width; text: col.h("mpTitle", ""); font.pixelSize: Theme.tHead; elide: Text.ElideRight }
-                T { visible: text !== ""; width: parent.width; text: col.h("mpSub", ""); color: Theme.textMuted; elide: Text.ElideRight }
+                spacing: Theme.s5
+
+                // source (which player), and whether it is playing
                 Item {
-                    visible: col.h("mpFrac", -1) >= 0
                     width: parent.width; height: Theme.s6
-                    Groove { id: mpBar; anchors.verticalCenter: parent.verticalCenter; width: parent.width; value: col.h("mpFrac", 0) }
-                    MouseArea { anchors.fill: parent; enabled: col.h("mpCanSeek", false); acceptedButtons: Qt.LeftButton
-                        cursorShape: Qt.PointingHandCursor; onClicked: function (m) { col.call("mpSeek", Math.max(0, Math.min(1, m.x / width))); } }
-                }
-                Item {
-                    width: parent.width; height: Theme.gramRowCompact
-                    T { anchors.verticalCenter: parent.verticalCenter; text: col.h("mpTimes", ""); mono: true; font.pixelSize: Theme.tLabel; color: Theme.textMuted }
+                    Label { width: parent.width - stateRow.width - Theme.s4; elide: Text.ElideRight
+                        text: col.h("mpSource", "") !== "" ? col.h("mpSource", "") : qsTr("Now playing") }
                     Row {
-                        // the key's 36 px hit box is wider than its 16 px glyph: push the group out by the
-                        // difference (+ s1 for the glyph's own side bearing, measured) so the last glyph's ink ends on the content edge, like every trailing item
-                        anchors { right: parent.right; rightMargin: -(Math.round((Theme.gramRowCompact - Theme.iconMenu) / 2) + Theme.s1); verticalCenter: parent.verticalCenter }
+                        id: stateRow
+                        visible: np.has
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        spacing: Theme.s3
+                        Rectangle { width: Theme.s3; height: Theme.s3; radius: width / 2; anchors.verticalCenter: parent.verticalCenter
+                            color: np.playing ? Theme.lookHot : Theme.textDim }
+                        Label { text: np.playing ? qsTr("Playing") : qsTr("Paused"); color: np.playing ? Theme.lookHot : Theme.textDim }
+                    }
+                }
+
+                // art + track
+                Item {
+                    width: parent.width; height: np.artSize
+                    MediaArt {
+                        id: artWell
+                        width: np.artSize; height: np.artSize
+                        radius: Theme.r1
+                        art: col.h("mpArt", "")
+                        seed: !np.has ? "" : (col.h("mpAlbum", "") !== "" ? col.h("mpAlbum", "") : col.h("mpTitle", ""))
+                    }
+                    Column {
+                        anchors { left: artWell.right; leftMargin: Theme.s5; right: parent.right; verticalCenter: parent.verticalCenter }
+                        spacing: Theme.s1
+                        T { width: parent.width; text: col.h("mpTitle", ""); font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
+                            wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
+                        T { visible: text !== ""; width: parent.width; text: col.h("mpSub", ""); color: Theme.textMuted; elide: Text.ElideRight }
+                        T { visible: text !== ""; width: parent.width; text: col.h("mpAlbum", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim; elide: Text.ElideRight }
+                        T { visible: !np.has; width: parent.width; text: qsTr("Nothing is playing right now."); font.pixelSize: Theme.tCaption; color: Theme.textDim; wrapMode: Text.Wrap }
+                        Link { visible: !np.has; text: qsTr("Open Media"); onTapped: col.call("openApp", "nowplaying") }
+                    }
+                }
+
+                // the line being sung, when synced lyrics are on and found
+                Item {
+                    visible: np.has && col.h("mpLyric", "") !== ""
+                    width: parent.width; height: Theme.s7
+                    NyxIcon { id: lyIcon; name: "music"; size: 12; color: Theme.lookHot; anchors.verticalCenter: parent.verticalCenter }
+                    T { anchors { left: lyIcon.right; leftMargin: Theme.s4; right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: col.h("mpLyric", ""); font.italic: true; color: Theme.textMuted; font.pixelSize: Theme.tLabel; elide: Text.ElideRight }
+                }
+
+                // the scrubber: press / drag / release seeks (only where the player can seek); the readout
+                // is elapsed, remaining and the whole length, and follows the pointer while it is over the bar
+                Column {
+                    visible: np.has
+                    width: parent.width
+                    spacing: Theme.s2
+                    Item {
+                        visible: np.timeline
+                        width: parent.width; height: Theme.s7
+                        Groove { id: mpBar; anchors.verticalCenter: parent.verticalCenter; width: parent.width; value: np.shownFrac }
+                        // the knob: only while the bar answers the pointer
+                        Rectangle {
+                            visible: np.canSeek && (np.scrubbing || np.hoverFrac >= 0)
+                            width: Theme.s5; height: Theme.s5; radius: width / 2
+                            x: Math.round(Math.max(0, Math.min(1, np.shownFrac)) * (parent.width - width))
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: Theme.lookPale
+                            border.width: 1; border.color: Theme.soften(Theme.void_, 0.5)
+                        }
+                        // a tick where the pointer is, so the target of a click is visible before it lands
+                        Rectangle {
+                            visible: np.canSeek && !np.scrubbing && np.hoverFrac >= 0
+                            width: 1; height: Theme.s5
+                            x: Math.round(np.hoverFrac * (parent.width - 1))
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: Theme.soften(Theme.textBase, Theme.aStrong)
+                        }
+                        MouseArea { id: seekArea; anchors.fill: parent; enabled: np.canSeek; hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
+                            onPressed: function (m) { np.scrubFrac = Math.max(0, Math.min(1, m.x / width)); np.scrubbing = true; }
+                            onPositionChanged: function (m) { if (pressed) np.scrubFrac = Math.max(0, Math.min(1, m.x / width)); }
+                            onReleased: function (m) {
+                                if (!np.scrubbing) return;
+                                np.scrubbing = false;
+                                col.call("mpSeek", Math.max(0, Math.min(1, m.x / width)));
+                            }
+                            onCanceled: np.scrubbing = false }
+                    }
+                    Item {
+                        width: parent.width; height: Theme.s6
+                        // while the pointer is on the bar, the left reads the time it would seek to
+                        T { anchors { left: parent.left; verticalCenter: parent.verticalCenter } mono: true; font.pixelSize: Theme.tLabel
+                            color: np.probeFrac >= 0 ? Theme.lookHot : Theme.textMuted
+                            text: np.timeline ? np.clock(np.probeFrac >= 0 ? np.probeFrac * np.lenSec : np.posSec) : (np.posSec > 0 ? np.clock(np.posSec) : "") }
+                        T { visible: np.timeline; anchors.centerIn: parent; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim
+                            text: "\u2212" + np.clock(Math.max(0, np.lenSec - (np.probeFrac >= 0 ? np.probeFrac * np.lenSec : np.posSec))) }
+                        T { visible: np.timeline; anchors { right: parent.right; verticalCenter: parent.verticalCenter } mono: true; font.pixelSize: Theme.tLabel; color: Theme.textMuted
+                            text: np.clock(np.lenSec) }
+                        T { visible: !np.timeline && np.posSec > 0; anchors { right: parent.right; verticalCenter: parent.verticalCenter } font.pixelSize: Theme.tCaption; color: Theme.textDim
+                            text: qsTr("Stream, no length") }
+                    }
+                }
+
+                // transport: repeat on the left, the three keys centred, Media on the right
+                Item {
+                    visible: np.has
+                    width: parent.width; height: Theme.gramRowCompact
+                    readonly property int edgePull: Math.round((Theme.gramRowCompact - Theme.iconMenu) / 2) + Theme.s1
+                    Item {
+                        visible: np.has && col.h("mpCanRepeat", false)
+                        anchors { left: parent.left; leftMargin: -parent.edgePull; verticalCenter: parent.verticalCenter }
+                        width: Theme.gramRowCompact; height: Theme.gramRowCompact
+                        IconKey { anchors.fill: parent; name: "refresh"; on: np.repeatMode !== "Off"; onTapped: col.call("mpCycleRepeat") }
+                        T { visible: np.repeatMode === "One"; text: "1"; mono: true; font.pixelSize: Theme.tMicro; font.weight: Font.DemiBold; color: Theme.lookHot
+                            anchors { right: parent.right; rightMargin: Theme.s3; top: parent.top; topMargin: Theme.s3 } }
+                    }
+                    Row {
+                        anchors.centerIn: parent
                         spacing: Theme.s2
                         IconKey { visible: col.h("mpCanPrev", false); theme: true; name: "prev"; width: Theme.gramRowCompact; height: Theme.gramRowCompact; onTapped: col.call("mpPrev") }
-                        IconKey { visible: col.h("mpCanToggle", false); theme: true; name: col.h("mpPlaying", false) ? "pause" : "play"; glyph: 20
+                        IconKey { visible: col.h("mpCanToggle", false); theme: true; name: np.playing ? "pause" : "play"; glyph: 20
                             width: Theme.gramRowCompact; height: Theme.gramRowCompact; onTapped: col.call("mpToggle") }
                         IconKey { visible: col.h("mpCanNext", false); theme: true; name: "next"; width: Theme.gramRowCompact; height: Theme.gramRowCompact; onTapped: col.call("mpNext") }
+                    }
+                    IconKey { anchors { right: parent.right; rightMargin: -parent.edgePull; verticalCenter: parent.verticalCenter }
+                        name: "list"; width: Theme.gramRowCompact; height: Theme.gramRowCompact; onTapped: col.call("openApp", "nowplaying") }
+                }
+
+                // QUEUE PEEK: what is next, where the player says (the media app's own queue); otherwise
+                // it says so plainly instead of leaving a blank
+                Column {
+                    visible: np.has
+                    width: parent.width
+                    spacing: Theme.s2
+                    Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.text, 0.07) }
+                    Item {
+                        width: parent.width; height: Theme.s7
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Up next") }
+                        T { visible: col.h("mpQueueKnown", false); anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim
+                            text: qsTr("%1 of %2").arg(col.h("mpQueuePos", 0)).arg(col.h("mpQueueCount", 0)) }
+                    }
+                    Repeater {
+                        model: col.h("mpQueueKnown", false) ? np.queue : []
+                        delegate: Item {
+                            required property var modelData
+                            required property int index
+                            width: mpCol.width; height: Theme.s9 - Theme.s4
+                            T { width: Theme.s7; anchors.verticalCenter: parent.verticalCenter; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim
+                                text: String(col.h("mpQueuePos", 0) + 1 + parent.index) }
+                            T { anchors { left: parent.left; leftMargin: Theme.s7; right: parent.right; verticalCenter: parent.verticalCenter }
+                                text: parent.modelData.title; color: parent.index === 0 ? Theme.text : Theme.textMuted; elide: Text.ElideRight }
+                        }
+                    }
+                    T { visible: col.h("mpQueueKnown", false) && np.queue.length === 0; width: parent.width; font.pixelSize: Theme.tCaption; color: Theme.textDim
+                        text: qsTr("That is the last track in the queue.") }
+                    T { visible: !col.h("mpQueueKnown", false); width: parent.width; font.pixelSize: Theme.tCaption; color: Theme.textDim; wrapMode: Text.Wrap
+                        text: col.h("mpSource", "") !== "" ? qsTr("%1 does not share its queue.").arg(col.h("mpSource", "")) : qsTr("This source does not share its queue.") }
+                }
+
+                // OTHER PLAYERS that are open; a press plays or pauses that one
+                Column {
+                    visible: np.others.length > 0
+                    width: parent.width
+                    spacing: Theme.s2
+                    Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.text, 0.07) }
+                    Item { width: parent.width; height: Theme.s7; Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Also open") } }
+                    Repeater {
+                        model: np.others
+                        delegate: Item {
+                            id: orow
+                            required property var modelData
+                            required property int index
+                            width: mpCol.width; height: Theme.gramRowCompact
+                            HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: oArea.containsMouse; pressed: oArea.pressed }
+                            Glyph { id: oGl; name: orow.modelData.playing ? "pause" : "play"; size: 16; anchors { left: parent.left; leftMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                                opacity: oArea.containsMouse ? 1 : Theme.aFocus }
+                            T { anchors { left: oGl.right; leftMargin: Theme.s4; right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                                elide: Text.ElideRight; font.pixelSize: Theme.tLabel
+                                text: orow.modelData.name + (orow.modelData.title !== "" ? "  \u00b7  " + orow.modelData.title : "")
+                                color: orow.modelData.playing ? Theme.text : Theme.textMuted }
+                            MouseArea { id: oArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
+                                cursorShape: Qt.PointingHandCursor; onClicked: col.call("mpToggleOther", orow.index) }
+                        }
                     }
                 }
             }

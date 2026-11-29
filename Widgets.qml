@@ -597,6 +597,102 @@ Scope {
     function mpToggle() { MediaSource.togglePlaying(); }
     function mpSeek(f) { MediaSource.seekFraction(f); root.mpTick++; }
 
+    // ══ NOW PLAYING ENRICHMENT (suxyn-widget-nowplaying, 2026-11-29) — host keys for the card's new face ═══
+    // READ-ONLY views of MediaSource plus one read-only status query; nothing here starts or routes playback
+    // except the three explicit presses (repeat, the other-player toggle) the card offers.
+    //   mpHasPlayer mpArt mpAlbum mpPosSec mpLenSec mpRepeat mpCanRepeat mpLyric
+    //   mpQueueKnown mpQueue mpQueueCount mpQueuePos mpOthers · mpCycleRepeat() mpToggleOther(i)
+    readonly property bool mpHasPlayer: MediaSource.hasPlayer
+    readonly property string mpAlbum: MediaSource.album || ""
+    readonly property real mpPosSec: root.mpPos
+    readonly property real mpLenSec: MediaSource.lengthSec
+    readonly property string mpRepeat: MediaSource.repeatMode
+    readonly property bool mpCanRepeat: MediaSource.loopSupported
+    function mpCycleRepeat() { MediaSource.cycleRepeat(); }
+    // The line being sung (only when synced lyrics are on and were found); "" otherwise.
+    readonly property string mpLyric: {
+        var L = MediaSource.lyricLines, i = MediaSource.lyricLineIdx;
+        return (MediaSource.lyricLoaded && L && i >= 0 && i < L.length) ? String(L[i][2]) : "";
+    }
+    // Album art, vetted: browsers hand out file:///tmp/.org.chromium.* covers that are often already deleted.
+    // A local file is probed first (quietly) so a stale path shows the sleeve with no "Cannot open" warning.
+    // (Ported from the Alienware widget's art well, Widgets.qml 3445-3476.)
+    readonly property string mpArtRaw: MediaSource.artUrl
+    readonly property string mpArtPath: root.mpArtRaw.indexOf("file://") === 0 ? decodeURIComponent(root.mpArtRaw.slice(7)) : ""
+    property bool mpArtOk: false
+    onMpArtPathChanged: root.mpArtOk = false
+    FileView {
+        path: root.mpArtPath
+        printErrors: false
+        onLoaded: root.mpArtOk = true
+        onLoadFailed: root.mpArtOk = false
+    }
+    readonly property string mpArt: root.mpArtPath.length > 0 ? (root.mpArtOk ? root.mpArtRaw : "") : root.mpArtRaw
+    // OTHER open players (not the one the card shows): [{ name, title, playing }], at most two.
+    function mpPlayerName(p) {
+        var n = p.identity || p.desktopEntry || String(p.dbusName || "").replace("org.mpris.MediaPlayer2.", "").replace(/\.instance\d+$/, "");
+        return n.length > 0 ? n.charAt(0).toUpperCase() + n.slice(1) : qsTr("Player");
+    }
+    function mpOtherPlayers() {
+        var vals = MediaSource.players, out = [];
+        for (var i = 0; i < vals.length; i++) {
+            var p = vals[i];
+            if (!p || p === MediaSource.player) continue;
+            if ((p.trackTitle || "").length === 0 && p.isPlaying !== true) continue;
+            out.push(p);
+            if (out.length >= 2) break;
+        }
+        return out;
+    }
+    readonly property var mpOthers: {
+        var ps = root.mpOtherPlayers(), out = [];
+        for (var i = 0; i < ps.length; i++) out.push({ name: root.mpPlayerName(ps[i]), title: ps[i].trackTitle || "", playing: ps[i].isPlaying === true });
+        return out;
+    }
+    function mpToggleOther(i) {
+        var ps = root.mpOtherPlayers();
+        if (i < 0 || i >= ps.length) return;
+        var p = ps[i];
+        Qt.callLater(function () { try { if (p.canTogglePlaying === true || p.canControl === true) p.togglePlaying(); } catch (e) { } });
+    }
+    // THE QUEUE. MPRIS (as Quickshell exposes it) has no track list, so a queue is only known for the media
+    // app's own player (mpv): `media-io.py status` is a read-only query of its socket (the same call the media
+    // window polls) and returns the playlist. It is used only while mpv is the source the card shows.
+    property var mpIpc: ({ alive: false })
+    Process {
+        id: mpStat
+        command: ["python3", Quickshell.shellPath("media-io.py"), "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.mpIpc = JSON.parse(String(this.text)); } catch (e) { root.mpIpc = ({ alive: false }); }
+            }
+        }
+    }
+    Timer {
+        running: root.on("nowplaying") && MediaSource.hasPlayer
+        interval: root.mpIpc.alive === true ? 2500 : 8000
+        repeat: true; triggeredOnStart: true
+        onTriggered: if (!mpStat.running) mpStat.running = true
+    }
+    readonly property bool mpQueueKnown: {
+        var s = root.mpIpc;
+        if (!MediaSource.hasPlayer || s.alive !== true || s.idle === true || !(s.count > 0) || !(s.index >= 0)) return false;
+        return /mpv/i.test(MediaSource.sourceLabel) || (MediaSource.title.length > 0 && String(s.title || "") === MediaSource.title);
+    }
+    readonly property int mpQueueCount: root.mpQueueKnown ? root.mpIpc.count : 0
+    readonly property int mpQueuePos: root.mpQueueKnown ? root.mpIpc.index + 1 : 0
+    // The next three, named from their file names ("/music/Artist/03 - Name.flac" -> "Name").
+    readonly property var mpQueue: {
+        if (!root.mpQueueKnown) return [];
+        var pl = root.mpIpc.playlist || [], out = [];
+        for (var i = root.mpIpc.index + 1; i < pl.length && out.length < 3; i++) {
+            var base = String(pl[i]).split("/").pop().replace(/\.[A-Za-z0-9]{2,5}$/, "");
+            var n = base.replace(/^\s*(?:\d{1,3}\s*[-._)]|0\d(?=\s))\s*/, "");
+            out.push({ title: n.length > 0 ? n : base });
+        }
+        return out;
+    }
+
     // ══ THE WINDOW ═══════════════════════════════════════════════════════════════════════════════════
     // Right edge of the first screen, where the board always sat (the desktop icons own the left).
     // One gutter (s8) from the top, the right edge and the bar's reserved zone. `Theme.chromeH` IS the
