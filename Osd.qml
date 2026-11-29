@@ -70,6 +70,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Io
 import QtQuick
 import "SetIcons.js" as SetIcons
+import "OsdMap.js" as OsdMap
 
 PanelWindow {
     id: root
@@ -366,31 +367,16 @@ PanelWindow {
                 return g;
             return SetIcons.faGlyph(g) || "info";
         }
-        if (root.kind === "brightness")
-            return "brightness";
-        if (root.kind === "mic")
-            return root.micMuted ? "mic-off" : "mic";
-        if (Sys.muted || Sys.volume <= 0.004)
-            return "vol-muted";
-        return Sys.volume < 0.34 ? "vol-low" : (Sys.volume < 0.67 ? "vol-mid" : "vol-high");
+        return OsdMap.glyph(root.kind, Sys.muted, Sys.volume, root.micMuted, root.bright);
     }
 
-    readonly property string readoutText: {
-        if (root.kind === "message")
-            return "";
-        if (root.kind === "brightness")
-            return Math.round(root.bright * 100) + "%";
-        if (root.kind === "mic")
-            return root.micMuted ? "OFF" : "ON";
-        return Sys.muted ? "—" : Math.round(Sys.volume * 100) + "%";
-    }
+    readonly property string readoutText: OsdMap.readout(root.kind, Sys.muted, Sys.volume, root.micMuted, root.bright)
 
     // The kind's *word* is not drawn (since the 09-16 vertical card): the
     // glyph carries the kind, and mic reads ON/OFF where the other two read a
     // percent, so the three are told apart at a glance.
 
-    readonly property bool silenced: (root.kind === "volume" && Sys.muted)
-                                  || (root.kind === "mic" && root.micMuted)
+    readonly property bool silenced: OsdMap.silenced(root.kind, Sys.muted, root.micMuted)
     // (The status pip that sat on the glyph's corner is gone: on a 16 px drawn
     // glyph it covered a third of it, and the ember glyph, the struck-through
     // glyph, the empty meter and the readout already say "silenced".)
