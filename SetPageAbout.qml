@@ -125,7 +125,7 @@ SetPage {
 
             if command -v lspci >/dev/null 2>&1; then
               emit gpu "$(lspci 2>/dev/null | grep -iE 'vga|3d controller' \\
-                          | sed 's/^[^ ]* //; s/^[^:]*: //' | paste -sd' · ' -)"
+                          | sed 's/^[^ ]* //; s/^[^:]*: //' | paste -sd';' -)"
             fi
 
             emit session   "\${XDG_SESSION_TYPE:-unknown}"
@@ -220,7 +220,7 @@ SetPage {
         ];
         var out = "Nyxus Suxyn — system report\n";
         for (var i = 0; i < order.length; ++i)
-            out += order[i][0] + ": " + page.fact(order[i][1]) + "\n";
+            out += order[i][0] + ": " + page.fact(order[i][1]).split(";").join(" · ") + "\n";
         return out;
     }
 
@@ -362,17 +362,15 @@ SetPage {
     // The certificate is the object. Model / CPU / RAM as a labelled
     // spreadsheet was the leftover form. Copy still dumps the same map.
 
-    SetInstGeneric {
-        label: qsTr("This machine")
-        status: page.collected ? qsTr("Online") : qsTr("Reading…")
-        level: page.collected ? 0 : -1
-        live: page.fact("edition") === page.unknownText ? qsTr("Nyxus Suxyn") : page.fact("edition")
-        readouts: [
-            { label: qsTr("Name"), value: page.fact("host") },
-            { label: qsTr("Kernel"), value: page.fact("kernel") },
-            { label: qsTr("Uptime"), value: page.fact("uptime") },
-            { label: qsTr("Shell"), value: page.fact("shell").split(" (")[0] }
-        ]
+    // ══ the page (suxyn batch 4, Direction A) ══════════════════════════
+    // A fact that was not reported is left out of its row rather than printed as "unknown · unknown"
+    // or a bare "—"; each fact has its own row so nothing is cut off at the row's end.
+    function known(k) { return page.fact(k) !== page.unknownText && page.fact(k) !== "unknown"; }
+    // "Quickshell 0.3.2 (revision f10ac8a6…)" → the version on the right, the revision in the caption
+    readonly property string shellVersion: page.known("shell") ? page.fact("shell").split(" (")[0] : ""
+    readonly property string shellRevision: {
+        var m = /\(revision ([0-9a-f]+)/.exec(page.fact("shell"));
+        return m ? m[1].substring(0, 8) : "";
     }
 
     SetCard {
@@ -381,44 +379,66 @@ SetPage {
         note: qsTr("Nyxus Suxyn is the name of this edition. The details below describe this computer.")
 
         SetRow {
-            title: page.fact("edition") === page.unknownText
-                   ? qsTr("Nyxus Suxyn") : page.fact("edition")
-            sub: page.fact("vendor") === page.unknownText
-                 ? page.fact("model")
-                 : (page.fact("vendor") + " " + page.fact("model"))
-            valueText: page.fact("host")
+            disc: "computer-laptop"
+            implicitHeight: Theme.gramRowHero
+            title: page.known("edition") ? page.fact("edition") : qsTr("Nyxus Suxyn")
+            sub: [page.known("vendor") ? page.fact("vendor") : "", page.known("model") ? page.fact("model") : ""]
+                     .filter(function (s) { return s !== ""; }).join(" ")
+            valueText: page.known("host") ? page.fact("host") : ""
         }
 
         SetRow {
-            title: qsTr("Hardware")
-            sub: [
-                     page.fact("cpu"),
-                     page.fact("memory"),
-                     page.fact("gpu"),
-                     page.fact("firmware")
-                 ].filter(function (s) {
-                     return s && s !== page.unknownText;
-                 }).join(" · ")
+            visible: page.known("cpu")
+            icon: "chip"
+            title: qsTr("Processor")
+            sub: page.fact("cpu")
+            valueText: page.known("cores") ? page.fact("cores") : ""
         }
 
         SetRow {
-            icon: "gear"
+            visible: page.known("memory")
+            icon: "chip"
+            title: qsTr("Memory")
+            sub: page.known("memfree") ? page.fact("memfree") : ""
+            valueText: page.fact("memory")
+        }
+
+        // one adapter per sentence: the caption shows the first, the hover text and Copy all of them
+        SetRow {
+            visible: page.known("gpu")
+            icon: "display"
+            title: qsTr("Graphics")
+            // `paste -sd' · '` used to join two adapters with a bare space (paste takes each
+            // character of the list in turn), so they ran together; they are ";"-separated now
+            sub: page.fact("gpu").split(";").map(function (g) { return g.trim(); }).join(". ")
+        }
+
+        SetRow {
+            icon: "chip"
+            title: qsTr("Firmware")
+            sub: qsTr("How this computer starts")
+            valueText: page.known("firmware") ? page.fact("firmware") : ""
+        }
+
+        SetRow {
+            icon: "term"
             title: qsTr("Kernel")
-            sub: page.fact("arch")
-            valueText: page.fact("kernel")
+            sub: page.known("arch") ? page.fact("arch") : ""
+            valueText: page.known("kernel") ? page.fact("kernel") : ""
         }
 
         SetRow {
-            icon: "info"
+            icon: "code"
             title: qsTr("Build")
-            sub: page.stampedAt === "" ? "" : qsTr("as of ") + page.stampedAt
-            valueText: page.fact("buildid")
+            sub: page.stampedAt === "" ? qsTr("Reading…") : qsTr("as of %1").arg(page.stampedAt)
+            valueText: page.known("buildid") ? page.fact("buildid") : ""
         }
 
         SetRow {
             icon: "clock"
             title: qsTr("Up for")
-            valueText: page.fact("uptime")
+            sub: qsTr("Since the last start")
+            valueText: page.known("uptime") ? page.fact("uptime") : ""
         }
     }
 
@@ -426,36 +446,49 @@ SetPage {
         heading: qsTr("The desktop")
         tone: page.tone
 
+        // the look this window is actually drawn in (it said "glacier accent" on Magma)
         SetRow {
             icon: "brush"
             title: qsTr("Look")
-            sub: qsTr("Horizon layout, Nyxus Glass, glacier accent")
-            valueText: qsTr("Nyxus Suxyn")
+            sub: Theme.lookMagma ? qsTr("Magma · ember and copper on the Starlight sky")
+                                 : qsTr("Glacier · cyan and violet")
+            valueText: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier")
+            navigates: true
+            onActivated: Bus.openSettings("appearance")
         }
 
         SetRow {
-            icon: "display"
+            icon: "win"
             title: qsTr("Session")
-            valueText: page.fact("session") + " · " + page.fact("desktop")
+            sub: page.known("session") || page.known("desktop")
+                 ? qsTr("The kind of session you signed in to")
+                 : qsTr("This session did not report its kind")
+            valueText: [page.known("session") ? page.fact("session").charAt(0).toUpperCase() + page.fact("session").substring(1) : "",
+                        page.known("desktop") ? page.fact("desktop") : ""]
+                       .filter(function (s) { return s !== ""; }).join(" · ")
         }
 
         SetRow {
             icon: "grid"
             title: qsTr("Compositor")
-            sub: qsTr("Hyprland · windows, workspaces and input")
-            valueText: page.fact("compositor")
+            sub: page.known("compositor") ? qsTr("Hyprland · windows, workspaces and input")
+                                          : qsTr("Hyprland · its version was not reported")
+            valueText: page.known("compositor") ? page.fact("compositor") : ""
         }
 
         SetRow {
             icon: "term"
             title: qsTr("Shell")
             sub: qsTr("Quickshell · the taskbar, Start, panels and this window")
-            valueText: page.fact("shell")
+                 + (page.shellRevision !== "" ? " · " + qsTr("revision %1").arg(page.shellRevision) : "")
+            valueText: page.shellVersion
         }
 
         SetRow {
+            visible: page.known("wayland")
             icon: "display"
             title: qsTr("Wayland display")
+            sub: qsTr("The display this session draws on")
             valueText: page.fact("wayland")
         }
     }
@@ -484,19 +517,21 @@ SetPage {
             icon: "clip"
             title: qsTr("Copy system report")
             sub: page.copyNote !== "" ? page.copyNote
-                 : qsTr("Everything on this page, as plain text, for a support message")
-            available: !page.collected || page.facts["hasWlcopy"] === "yes"
-            unavailableReason: qsTr("Copying needs the wl-clipboard package, which is not installed")
+                 : (!page.collected || page.facts["hasWlcopy"] === "yes"
+                    ? qsTr("Everything on this page, as plain text, for a support message")
+                    : qsTr("Copying needs the wl-clipboard package, which is not installed"))
 
-            SetButton {
-                text: qsTr("Copy")
-                icon: "clip"
-                tone: page.tone
-                busy: copyProc.running
-                enabled: page.collected
-                onClicked: {
-                    copyProc.command = ["wl-copy", "--", page.reportText()];
-                    copyProc.running = true;
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: page.collected && page.facts["hasWlcopy"] === "yes"
+                    text: qsTr("Copy")
+                    icon: "clip"
+                    tone: page.tone
+                    busy: copyProc.running
+                    onClicked: {
+                        copyProc.command = ["wl-copy", "--", page.reportText()];
+                        copyProc.running = true;
+                    }
                 }
             }
         }
@@ -516,7 +551,7 @@ SetPage {
             title: qsTr("Read the system again")
             sub: page.stampedAt === ""
                  ? qsTr("Reading…")
-                 : qsTr("Last read at ") + page.stampedAt + qsTr(" · press Refresh to read again")
+                 : qsTr("Last read at %1").arg(page.stampedAt)
 
             SetButton {
                 text: qsTr("Refresh")
@@ -529,54 +564,56 @@ SetPage {
     }
 
     // ══ RENAME (TRK-4300) ══════════════════════════════════════════════
+    // The name is typed in its row; the Apply row appears only once there is a valid new name to apply
+    // (Apply used to sit greyed beside the field, with no reason).
     SetCard {
         heading: qsTr("Computer name")
         tone: page.tone
+        visible: !page.collected || page.facts["hasHostnamectl"] === "yes"
         note: qsTr("How this computer is known on the network. The name changes only when you press Apply, and Settings shows the name the system reads back afterwards.")
 
         SetRow {
-            icon: "display"
-            title: qsTr("Rename this computer")
+            disc: "computer-laptop"
+            title: qsTr("Computer name")
             sub: page.renameNote !== "" ? page.renameNote
                  : (page.hostnameError(page.renameDraft) !== "" && page.renameDraft !== ""
                     ? page.hostnameError(page.renameDraft)
                     : qsTr("Letters, numbers and hyphens, up to 63 characters"))
-            available: !page.collected || page.facts["hasHostnamectl"] === "yes"
-            unavailableReason: qsTr("Renaming needs the hostnamectl tool, which is missing")
 
-            RowLayout {
-                spacing: Theme.s4
+            SetField {
+                id: hostField
+                Layout.fillWidth: false
+                Layout.preferredWidth: 220
+                maximumLength: 63
+                text: page.renameDraft
+                onEdited: function (t) { page.renameDraft = t; page.renameNote = ""; }
+                onAccepted: if (applyName.visible) applyName.press()
+            }
+        }
 
-                SetField {
-                    id: hostField
-                    Layout.fillWidth: false
-                    Layout.preferredWidth: 200
-                    maximumLength: 63
-                    text: page.renameDraft
-                    onEdited: function (t) { page.renameDraft = t; page.renameNote = ""; }
-                    onAccepted: applyName.press()
-                }
+        SetRow {
+            visible: renameHost.running || (page.collected
+                     && page.hostnameError(page.renameDraft) === ""
+                     && page.renameDraft.trim().toLowerCase() !== page.currentName.toLowerCase())
+            icon: "pen"
+            title: qsTr("Rename to %1").arg(page.renameDraft.trim().toLowerCase())
+            sub: qsTr("Asks for an administrator password · new shells and the sign-in screen use it")
 
-                SetButton {
-                    id: applyName
-                    text: qsTr("Apply")
-                    primary: true
-                    tone: page.tone
-                    busy: renameHost.running
-                    busyText: qsTr("Waiting…")
-                    enabled: !renameHost.running && page.collected
-                             && page.hostnameError(page.renameDraft) === ""
-                             && page.renameDraft.trim().toLowerCase() !== page.currentName.toLowerCase()
-                    onClicked: {
-                        var err = page.hostnameError(page.renameDraft);
-                        if (err !== "") {
-                            page.renameNote = err;
-                            return;
-                        }
-                        page.renameWanted = page.renameDraft.trim().toLowerCase();
-                        page.renameNote = qsTr("Asking for administrator permission…");
-                        renameHost.running = true;
+            SetButton {
+                id: applyName
+                text: qsTr("Apply")
+                tone: page.tone
+                busy: renameHost.running
+                busyText: qsTr("Waiting…")
+                onClicked: {
+                    var err = page.hostnameError(page.renameDraft);
+                    if (err !== "") {
+                        page.renameNote = err;
+                        return;
                     }
+                    page.renameWanted = page.renameDraft.trim().toLowerCase();
+                    page.renameNote = qsTr("Asking for administrator permission…");
+                    renameHost.running = true;
                 }
             }
         }
@@ -586,39 +623,39 @@ SetPage {
     SetCard {
         heading: qsTr("Diagnostics")
         tone: page.tone
+        visible: !page.collected || page.facts["hasJournal"] === "yes"
         note: qsTr("A plain-text file for a support request: system, hardware, failed services and this start-up's errors. It is written on this computer and never uploaded. Health has the fuller bundle, with a preview.")
 
         SetRow {
             icon: "dl"
             title: qsTr("Export diagnostics")
             sub: page.exportNote !== "" ? page.exportNote
-                 : page.exportPath !== "" ? qsTr("Saved to ") + page.exportPath
-                 : qsTr("Saves a text file to Desktop and opens its folder")
-            available: !page.collected || page.facts["hasJournal"] === "yes"
-            unavailableReason: qsTr("Needs the journalctl tool to collect errors, which is missing")
+                 : qsTr("Saves a text file to Desktop and opens its folder · nothing is uploaded")
 
-            RowLayout {
-                spacing: Theme.s4
-
-                SetButton {
-                    visible: page.exportPath !== ""
-                    text: qsTr("Show")
-                    icon: "folder"
-                    tone: page.tone
-                    onClicked: page.revealExport()
+            SetButton {
+                text: qsTr("Export")
+                icon: "dl"
+                tone: page.tone
+                busy: exportProc.running
+                busyText: qsTr("Writing…")
+                onClicked: {
+                    page.exportNote = "";
+                    exportProc.running = true;
                 }
+            }
+        }
 
-                SetButton {
-                    text: qsTr("Export")
-                    icon: "dl"
-                    tone: page.tone
-                    busy: exportProc.running
-                    busyText: qsTr("Writing…")
-                    onClicked: {
-                        page.exportNote = "";
-                        exportProc.running = true;
-                    }
-                }
+        SetRow {
+            visible: page.exportPath !== ""
+            icon: "folder"
+            title: qsTr("Saved")
+            sub: page.exportPath
+
+            SetButton {
+                text: qsTr("Show")
+                icon: "folder"
+                tone: page.tone
+                onClicked: page.revealExport()
             }
         }
     }
