@@ -498,13 +498,19 @@ Flickable {
                     T { anchors.right: parent.right; visible: cf.hasNew; text: col.h("clockZoneName", ""); mono: true
                         font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: Theme.lhLabel }
                 }
-                T { visible: !cf.hasNew || col.h("clockBare", "") === ""; text: col.h("clockTime", ""); font.pixelSize: 56; font.weight: Font.Light; lineHeight: 64 }
+                T { visible: !cf.hasNew || col.h("clockBare", "") === ""; anchors.horizontalCenter: parent.horizontalCenter
+                    text: col.h("clockTime", ""); font.pixelSize: 56; font.weight: Font.Light; lineHeight: 64 }
                 // the numeral with the seconds and AM/PM beside it, as the owner-approved desktop clock had them
                 Item {
+                    id: bigWrap
                     visible: cf.hasNew && col.h("clockBare", "") !== ""
                     width: parent.width; height: 64
-                    T { id: bigT; text: col.h("clockBare", ""); mono: false; font.pixelSize: 56; font.weight: Font.Light; lineHeight: 64 }
+                    // the numeral and its seconds/AM column centre together as one group
+                    readonly property real grpW: bigT.implicitWidth + Theme.s4 + apCol.implicitWidth
+                    T { id: bigT; x: Math.max(0, (bigWrap.width - bigWrap.grpW) / 2)
+                        text: col.h("clockBare", ""); mono: false; font.pixelSize: 56; font.weight: Font.Light; lineHeight: 64 }
                     Column {
+                        id: apCol
                         anchors { left: bigT.right; leftMargin: Theme.s4; bottom: parent.bottom; bottomMargin: Theme.s3 }
                         T { text: col.h("clockSeconds", ""); mono: true; font.pixelSize: Theme.tLabel; color: Theme.textDim; lineHeight: Theme.lhLabel }
                         T { visible: text !== ""; text: col.h("clockAp", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim; font.letterSpacing: Theme.trackMicro; lineHeight: Theme.lhLabel }
