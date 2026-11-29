@@ -249,6 +249,7 @@ SetPage {
             title: page.timeText
             sub: (page.sysTz !== "" ? page.sysTz.replace(/_/g, " ") + " · " : "") + page.offsetText
                  + " · " + (page.h24 ? qsTr("24-hour") : qsTr("12-hour"))
+                 + (page.ntpFailed ? " · " + qsTr("automatic time could not be read") : "")
             chip: page.ntpFailed ? qsTr("Not readable") : (!page.ntpProbed ? qsTr("Reading") : (page.ntpOn ? qsTr("Synced") : qsTr("Manual")))
             chipTone: page.ntpFailed ? "warn" : (!page.ntpProbed ? "dim" : (page.ntpOn ? "ok" : "warn"))
         }
@@ -319,7 +320,9 @@ SetPage {
             title: qsTr("Set time automatically")
             sub: page.ntpNote !== "" ? page.ntpNote
                  : qsTr("Keeps the clock in step with internet time servers")
-            available: page.ntpProbed
+            // hidden when the NTP state could not be read: an Off switch would claim an answer the
+            // page does not have (the summary row says it could not be read)
+            available: page.ntpProbed && !page.ntpFailed
             unavailableReason: qsTr("The system clock could not be read")
             SetSwitch {
                 tone: page.tone
