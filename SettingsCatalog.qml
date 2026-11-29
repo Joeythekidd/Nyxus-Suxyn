@@ -511,8 +511,8 @@ Singleton {
         // Developer so it can be inspected instead of only ever appearing by
         // accident. It still is what `Settings.qml` loads for a row whose
         // `page` is empty.
-        { key: "pending", title: qsTr("Unbuilt page fallback"),
-          blurb: qsTr("What Settings shows for a catalogue row with no page yet."),
+        { key: "pending", title: qsTr("Missing page"),
+          blurb: qsTr("What Settings shows for a page that has not been built yet."),
           glyph: "\uf071", cat: "developer", module: 0, page: "SetPagePending.qml",
           keywords: "pending,fallback,developer,debug" }
     ]

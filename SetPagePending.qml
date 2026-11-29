@@ -15,7 +15,8 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Pending")
-        status: qsTr("Not available")
+        icon: "warn"
+        status: qsTr("Not built")
         level: -1
         live: qsTr("no page yet")
         readouts: [
@@ -24,14 +25,25 @@ SetPage {
         ]
     }
 
+    // BATCH 5 (2026-11-28): the one row here read "Settings home · This page is not available yet"
+    // with a chevron, so the way out was labelled as the dead end (grammar 9c: a row that leads
+    // somewhere says where). What is missing is said once, as a plain row with no action; the way
+    // back is its own row, named for where it goes.
     SetCard {
         heading: qsTr("Not in this Settings")
         tone: page.tone
         note: qsTr("This page has not been built yet.")
 
         SetRow {
-            title: qsTr("Settings home")
-            sub: qsTr("This page is not available yet")
+            icon: "doc"
+            title: qsTr("This page has not been built yet")
+            sub: qsTr("There is nothing to change here")
+        }
+
+        SetRow {
+            icon: "home"
+            title: qsTr("Back to Settings home")
+            sub: qsTr("Every page that is built starts from there")
             navigates: true
             onActivated: Bus.openSettings("")
         }
