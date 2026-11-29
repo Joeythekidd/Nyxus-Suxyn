@@ -298,6 +298,7 @@ SetPage {
         SetRow {
             icon: "zoom"
             title: qsTr("Earth size")
+            sub: qsTr("How large the globe is")
             available: page.earthOn
             unavailableReason: qsTr("Turn on the Earth to choose a size")
 
@@ -323,6 +324,7 @@ SetPage {
         SetRow {
             icon: "swap"
             title: qsTr("Earth position")
+            sub: qsTr("Where it sits on the screen")
             available: page.earthOn
             unavailableReason: qsTr("Turn on the Earth to set its position")
 
