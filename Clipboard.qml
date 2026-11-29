@@ -7,6 +7,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
+import "MenuModel.js" as MenuModel
 
 AppWindow {
     id: win
@@ -93,7 +94,42 @@ AppWindow {
         var r = win.entryMenu(e);
         if (r.length) Menu.openAtPointer(r, null, qsTr("Clipboard"), 0, 0);
     }
-    function onListKey(key) {
+    // popups-safety: the Delete key reaches the SAME destructive action as the menu's "Delete" row
+    // (cliphist delete: the entry is gone for good), so it asks the same way - MenuModel.confirmStep,
+    // keyed on the entry's id: the first Delete arms that entry (the status line asks), a second,
+    // separate Delete within 4 s removes it. A held Delete (auto-repeat), a quick double press, moving
+    // to another entry or the timeout never remove anything.
+    property string delArmed: ""          // id of the entry the Delete key armed ("" = none)
+    property real delAt: 0
+    property string statusRest: ""        // the status line to put back when the question ends
+    function disarmDelete() {
+        delT.stop();
+        if (win.delArmed !== "" && win.statusRest !== "")
+            win.status = win.statusRest;
+        win.delArmed = "";
+        win.delAt = 0;
+        win.statusRest = "";
+    }
+    function deleteKey(e, autoRepeat) {
+        if (autoRepeat)
+            return;
+        var r = MenuModel.confirmStep(win.delArmed, win.delAt, String(e.id), Date.now(), MenuModel.dblMs(Qt.styleHints));
+        if (r.verdict !== "act") {
+            if (win.delArmed === "")
+                win.statusRest = win.status;
+            win.delArmed = r.key;
+            win.delAt = r.at;
+            win.status = qsTr("Delete this entry for good? Press Delete again.");
+            delT.restart();
+            return;
+        }
+        win.statusRest = "";
+        win.disarmDelete();
+        win.run(["delete", e.id], qsTr("Entry deleted."));
+    }
+    Timer { id: delT; interval: MenuModel.confirmMs(); onTriggered: win.disarmDelete() }
+    onCurChanged: win.disarmDelete()
+    function onListKey(key, autoRepeat) {
         var e = (win.cur >= 0 && win.cur < win.shown.length) ? win.shown[win.cur] : null;
         switch (key) {
         case Qt.Key_Down: win.stepRow(1); return true;
@@ -105,7 +141,7 @@ AppWindow {
             if (e) { win.copyEntry(e); return true; }
             return false;
         case Qt.Key_Delete:
-            if (e && !e.pinned) { win.run(["delete", e.id], qsTr("Entry deleted.")); return true; }
+            if (e && !e.pinned) { win.deleteKey(e, autoRepeat === true); return true; }
             return false;
         case Qt.Key_Menu:
             if (e) { win.openEntryMenu(e); return true; }
@@ -231,7 +267,7 @@ AppWindow {
                 // the list takes the keys when the window opens and when Tab reaches it
                 activeFocusOnTab: true
                 focus: true
-                Keys.onPressed: function (ev) { ev.accepted = win.onListKey(ev.key); }
+                Keys.onPressed: function (ev) { ev.accepted = win.onListKey(ev.key, ev.isAutoRepeat); }
 
                 ColumnLayout {
                     id: rows
@@ -372,7 +408,7 @@ AppWindow {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: win.status
-                    color: Theme.textDim
+                    color: win.delArmed !== "" ? Theme.danger : Theme.textDim   // the Delete key's question
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight

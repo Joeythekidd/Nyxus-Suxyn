@@ -32,6 +32,11 @@ pragma ComponentBehavior: Bound
 // a submenu), Esc (leave a submenu; at the top level ask the host to close), Delete (the row's
 // trail action), and type-to-find: letters move to the next row whose label starts with what
 // was typed (a pause of findResetMs starts a new search).
+//
+// CONFIRM (popups-safety 2026-11-28): a row - or a row's trail - for which MenuModel.needsConfirm()
+// is true arms on its first press ("Confirm: <label>") and acts on a second, SEPARATE press:
+// MenuModel.confirmStep refuses a press inside the double-click interval, the host passes
+// event.isAutoRepeat so a held key never confirms, 4 s or moving the selection disarms.
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -232,10 +237,19 @@ Item {
         card.subIndex = -1;
         card.subFocus = false;
     }
+    // The row's second action (the x), from the Delete key or a click on the x. It goes through the
+    // SAME confirm as a row (popups-safety): a trail flagged danger / confirm (MenuModel.needsConfirm
+    // on the trail object) arms first. The task list's "Close" trails close a window - not dangerous
+    // by the rule - so they stay one press; nothing can be added later that skips the question.
     function runTrail(i) {
         if (!card.selectable(i) || !card.rows[i].trail)
             return false;
-        card.trailPicked(card.rows[i]);
+        const e = card.rows[i];
+        card.currentIndex = i;
+        if (M.needsConfirm(e.trail) && !card.confirmPress(i, true))
+            return true;
+        card.disarm();
+        card.trailPicked(e);
         return true;
     }
     function typeFind(ch) {
@@ -336,7 +350,7 @@ Item {
             return;
         const e = card.rows[i];
         if (onTrail && e.trail) {
-            card.trailPicked(e);
+            card.runTrail(i);
             return;
         }
         card.activateRow(i, false);
@@ -536,7 +550,10 @@ Item {
                         x: card.hasLead ? Theme.s6 + card.glyphPx + Theme.s4 : Theme.s6
                         width: Math.max(0, trailBox.x - x - Theme.s4)
                         y: Math.round((row.height - height) / 2)
-                        text: (card.armedIndex === row.index) ? qsTr("Confirm: %1").arg(M.labelOf(row.e)) : M.labelOf(row.e)
+                        // armed: the row asks "Confirm: <label>"; an armed trail names the trail's own action
+                        text: (card.armedIndex !== row.index) ? M.labelOf(row.e)
+                              : qsTr("Confirm: %1").arg((card.armedTrail && row.e.trail && row.e.trail.tip)
+                                                         ? String(row.e.trail.tip) : M.labelOf(row.e))
                         color: row.ink
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
@@ -572,7 +589,8 @@ Item {
                             y: Math.round((row.height - height) / 2)
                             radius: Theme.r1
                             antialiasing: true
-                            color: trailHov.hovered ? Theme.soften(Theme.danger, Theme.aRim) : "transparent"
+                            color: (trailHov.hovered || (card.armedTrail && card.armedIndex === row.index))
+                                   ? Theme.soften(Theme.danger, Theme.aRim) : "transparent"
                             NyxIcon {
                                 anchors.centerIn: parent
                                 name: "x"
