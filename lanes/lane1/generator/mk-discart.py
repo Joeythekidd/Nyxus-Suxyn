@@ -305,6 +305,13 @@ for n, (cx, cy) in DOTS.items():
     if n in sm: sm[n] = to_dot(sm[n], cx, cy)
 for n, (cx, cy) in SM_DOTS.items(): sm[n] = to_dot(sm[n], cx, cy)
 for n, (cx, cy, r) in OPEN_RINGS.items(): art[n] = open_ring(art[n], cx, cy, r)
+# Round 5 (B11 re-scan, the same padlock as the VPN's): the encrypted Wi-Fi's padlock shackle closed at the tier line
+# (its cell 0.82 device px at 22 px: the padlock read as a green block). The shackle is wider and taller (legs 11 apart,
+# was 8.9; top 27.4, was 29.2), cell 1.33 device px at 22; the body, the arcs and the dot are unchanged.
+SHACKLE_OLD = 'M36.36 37 V34.00 Q36.36 29.20 40.80 29.20 Q45.24 29.20 45.24 34.00 V37'
+SHACKLE_NEW = 'M35.30 37 V33.00 Q35.30 27.40 40.80 27.40 Q46.30 27.40 46.30 33.00 V37'
+if art["network-wireless-encrypted"].count(SHACKLE_OLD) != 1: sys.exit("network-wireless-encrypted: the shackle changed; redo by hand")
+art["network-wireless-encrypted"] = art["network-wireless-encrypted"].replace(SHACKLE_OLD, SHACKLE_NEW)
 # ONE NAME, ONE DRAWING AT BOTH TIERS (grammar 9d: "the small tier is the same drawing with the disc and
 # ring removed"; verifier r1, 3c f-k). A disc drawing with no hand-drawn small file gets its small glyph
 # DERIVED from the same markup: scaled by 4/3 about the centre, which is the ratio of the hand-drawn pairs
