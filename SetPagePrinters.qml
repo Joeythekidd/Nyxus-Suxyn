@@ -188,7 +188,7 @@ SetPage {
               id=$(printf '%s' "$j" | awk '{print $1}')
               usr=$(printf '%s' "$j" | awk '{print $2}')
               sz=$(printf '%s' "$j" | awk '{print $3}')
-              when=$(printf '%s' "$j" | cut -d' ' -f4- | sed 's/^ *//')
+              when=$(printf '%s' "$j" | awk '{ $1 = $2 = $3 = ""; sub(/^ +/, ""); print }')
               pr=$(printf '%s' "$id" | sed 's/-[0-9]*$//')
               printf 'J\t%s\t%s\t%s\t%s\t%s\n' "$id" "$pr" "$usr" "$sz" "$when"
             done
@@ -253,7 +253,7 @@ SetPage {
                         break;
                     case "J":
                         J.push({ id: f[1], printer: f[2], user: f[3],
-                                 size: f[4], when: (f[5] || "").trim() });
+                                 size: page.humanBytes(f[4]), when: (f[5] || "").trim() });
                         break;
                     case "D":
                         D.push({ uri: f[1], kind: (f[2] || "").trim() });
@@ -329,10 +329,21 @@ SetPage {
         switch (p.state) {
         case "idle":     return "Ready";
         case "printing": return "Printing";
-        case "paused":   return p.why !== "" ? "Paused · " + p.why : "Paused";
+        case "paused":   return p.why !== "" && p.why.toLowerCase() !== "paused" ? "Paused · " + p.why : "Paused";
         default:         return p.why !== "" ? p.why : "Unknown";
         }
     }
+
+    // lpstat gives a job's size in bytes ("104448"); a person reads "102 KB"
+    function humanBytes(v) {
+        var b = Number(v);
+        if (!isFinite(b) || b <= 0) return String(v || "");
+        var u = ["B", "KB", "MB", "GB"], i = 0;
+        while (b >= 1024 && i < u.length - 1) { b /= 1024; ++i; }
+        return (b >= 10 || i === 0 ? Math.round(b) : b.toFixed(1)) + " " + u[i];
+    }
+    // "Office_Laser-12" -> "12": the job's own number (the printer is named in the caption)
+    function jobNumber(id) { var m = /-(\d+)$/.exec(String(id)); return m ? m[1] : String(id); }
 
     function jobsFor(name) {
         return page.jobs.filter(function (j) { return j.printer === name; });
@@ -399,7 +410,8 @@ SetPage {
                         bits.push(pr.modelData.location);
                     return bits.join(" · ");
                 }
-                selected: pr.modelData.name === page.subject
+                // the picked printer is named by the section under PRINTERS; no accent stripe on the row
+                // (Direction A rows carry none), and its row keeps the arrow like the others
                 interactive: true
                 onActivated: page.focusPrinter = pr.modelData.name
             }
@@ -478,9 +490,9 @@ SetPage {
                 id: jb
                 required property var modelData
                 icon: "doc"
-                title: jb.modelData.id
-                sub: jb.modelData.user + " · " + jb.modelData.size
-                     + (jb.modelData.when !== "" ? " · " + jb.modelData.when : "")
+                title: qsTr("Job %1").arg(page.jobNumber(jb.modelData.id))
+                sub: [jb.modelData.printer, jb.modelData.user, jb.modelData.size, jb.modelData.when]
+                     .filter(function (b) { return String(b || "") !== ""; }).join(" · ")
                 SetButton {
                     text: qsTr("Cancel")
                     danger: true
@@ -556,12 +568,18 @@ SetPage {
             delegate: SetRow {
                 id: cand
                 required property var modelData
+                // A network printer is named by its host ("canon-mf"): the last word of an IPP Everywhere
+                // address is the service ("print", "ipp"), and every such printer was named "print"
+                // (and queued under that one name). A USB printer is its make and model.
                 readonly property string shortName: {
-                    var u = String(cand.modelData.uri);
-                    var tail = u.split("/").pop().split("?")[0];
-                    if (tail === "")
-                        tail = u.replace(/^[a-z]+:\/\//, "").split("/")[0];
-                    return tail.replace(/%20/g, " ");
+                    var u = String(cand.modelData.uri).split("?")[0];
+                    var rest = u.replace(/^[a-z]+:\/\//, "");
+                    var parts = rest.split("/").filter(function (x) { return x !== ""; });
+                    var name = cand.modelData.kind === "direct"
+                               ? parts.join(" ")
+                               : (parts.length > 0 ? parts[0].replace(/\.local\.?$/, "").replace(/:\d+$/, "") : rest);
+                    try { name = decodeURIComponent(name); } catch (e) { /* keep it as written */ }
+                    return String(name).trim();
                 }
                 readonly property string queueName:
                     cand.shortName.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40)
