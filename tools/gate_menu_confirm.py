@@ -268,6 +268,12 @@ GUARDS = [
                                    r'card\.sub\.handleKey\(\s*key\s*,\s*text\s*,\s*modifiers\s*,\s*autoRepeat\s*\)'], []),
     ('MenuCard.qml', None, [r'readonly property bool danger:\s*!row\.sep\s*&&\s*M\.isDanger\(row\.e\)'], []),
     ('ContextMenu.qml', None, [r'card\.handleKey\(\s*event\.key\s*,\s*event\.text\s*,\s*event\.modifiers\s*,\s*event\.isAutoRepeat\s*\)'], []),
+    # the IPC `key` door drives a key ONLY through handleKey (which runs needsConfirm); it must never pick,
+    # invoke, activate or run a row's action directly (a no-question bypass - verifier V09). This is a static
+    # guard because ContextMenu is a layer-shell PanelWindow and does not instantiate in the offscreen fence.
+    ('ContextMenu.qml', 'key', [r'card\.handleKey\('],
+                               [r'card\.picked\(', r'card\.invoke\(', r'root\.invoke\(', r'card\.activateRow\(',
+                                r'card\.runTrail\(', r'card\.trailPicked\(', r'entry\.action\(', r'\.action\s*\(\s*\)']),
     ('PowerMenu.qml', 'run', [r'if\s*\(\s*MenuModel\.needsConfirm\(\s*a\s*\)\s*\)\s*\{', r'MenuModel\.confirmStep\(\s*root\.pendingId\s*,\s*root\.pendingAt\s*,\s*a\.id\s*,',
                              r'MenuModel\.dblMs\(\s*Qt\.styleHints\s*\)', r'if\s*\(\s*r\.verdict\s*!==\s*"act"\s*\)', r'root\.pendingId\s*=\s*r\.key'],
                              [r'\bpending\s*!==\s*i\b', r'actions\[\s*i\s*\]']),
@@ -276,7 +282,10 @@ GUARDS = [
                              r'Keys\.onEnterPressed:\s*function\s*\(\s*event\s*\)\s*\{\s*root\.keyRun\(\s*event\s*\)',
                              r'Keys\.onSpacePressed:\s*function\s*\(\s*event\s*\)\s*\{\s*root\.keyRun\(\s*event\s*\)',
                              r'onKbIdChanged:\s*if\s*\(\s*root\.pendingId\s*!==\s*""\s*&&\s*root\.pendingId\s*!==\s*root\.kbId\s*\)\s*root\.disarm\(\)',
-                             r'interval:\s*MenuModel\.confirmMs\(\)'],
+                             r'interval:\s*MenuModel\.confirmMs\(\)',
+                             # the pointer leaving the armed tile disarms it (onHoveredChanged else-if) - verifier V08.
+                             # Offscreen the fence cannot hover a tile, so this wiring is guarded structurally.
+                             r'onHoveredChanged:\s*\{[\s\S]{0,200}?if\s*\(\s*hovered\s*\)[\s\S]{0,120}?root\.kbId\s*=\s*act\.aid;[\s\S]{0,120}?else\s+if\s*\(\s*act\.armed\s*\)[\s\S]{0,80}?root\.disarm\(\)'],
                             [r'property int pending\b', r'property int kb\b', r'parent:\s*deck\b']),
     ('Clipboard.qml', 'onListKey', [r'win\.deleteKey\(\s*e\s*,\s*autoRepeat\s*===\s*true\s*\)'], [r'run\(\s*\[\s*"delete"']),
     ('Clipboard.qml', 'deleteKey', [r'if\s*\(\s*autoRepeat\s*\)\s*return', r'MenuModel\.confirmStep\(', r'MenuModel\.dblMs\(\s*Qt\.styleHints\s*\)', r'if\s*\(\s*r\.verdict\s*!==\s*"act"\s*\)'], []),
