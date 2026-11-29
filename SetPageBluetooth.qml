@@ -317,6 +317,9 @@ SetPage {
     SetCard {
         heading: qsTr("Your devices")
         tone: page.tone
+        // each paired device is a group of rows (the device, its Forget, its audio profile) that draw
+        // their own cards; SetCard would otherwise put a second card behind every group
+        bare: true
 
         SetRow {
             visible: page.paired.length === 0
