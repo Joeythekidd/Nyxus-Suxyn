@@ -24,7 +24,8 @@ SetGlyph { name: hit.on ? "check" : "x"; size: 16; color: hit.on ? Theme.ok : Th
 - `name`: any of these
   - a house glyph (`NyxIcons.js`, 88 glyphs): `wifi bell folder gear lock moon sun search power play pause …`;
   - an added house glyph (`SetIcons.EXTRA`): the volume levels in ONE geometry (`sound-off` `sound-low` `sound-mid`
-    `sound-high`), `mic` `mic-off` (the OSD's), `bt-off` `bell-off`, `sleep` (moon + z) and `restart` (a circular arrow of the refresh family with the power stem inside, round 4)
+    `sound-high`; round 4: the speaker body ends a clear unit before the first wave, so it stays open at 20 px; the house
+    `sound` is redrawn the same way, and `speaker`'s tweeter is a point), `mic` `mic-off` (the OSD's), `bt-off` `bell-off`, `sleep` (moon + z) and `restart` (a circular arrow of the refresh family with the power stem inside, round 4)
     distinct from the night light and refresh, `doc` `sheet` `slides` `file` `copy` `save`, `picker` `media` `soundcard`
     `window` `screen` `record` `stop` `eject` `pad` `video` `film` `headphones` `speaker`, weather `fog` `snowfall` `rain-sun`
     `cloud-sun` `cloud-moon` `storm`, and the Font Awesome subjects (`undo` `history` `eye-off` `sitemap` `bookmark` `rocket`

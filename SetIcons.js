@@ -207,13 +207,21 @@ var EXTRA = {
     // microphone: the OSD's own drawings (OsdGlyph.qml), so the OSD and the flyout show one microphone
     "mic":        ["Q 9 3 6 11 3", "A 12 11 6 0 180", "P 12,17 12,21", "P 8,21 16,21"],
     "mic-off":    ["Q 9 3 6 11 3", "A 12 11 6 0 180", "P 12,17 12,21", "P 8,21 16,21", "P 4,3 20,21"],
-    // volume: ONE geometry for muted / low / mid / high: the speaker and three short waves round (12,12)
-    "sound-off":  ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "P 15,9 21,15", "P 21,9 15,15"],
-    "sound-low":  ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "A 12 12 3.5 -45 45", "~A 12 12 6.75 -45 45", "~A 12 12 10 -45 45"],
-    "sound-mid":  ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "A 12 12 3.5 -45 45", "A 12 12 6.75 -45 45", "~A 12 12 10 -45 45"],
-    "sound-high": ["Z 3,9 7,9 12,5 12,19 7,15 3,15", "A 12 12 3.5 -45 45", "A 12 12 6.75 -45 45", "A 12 12 10 -45 45"],
+    // volume: ONE geometry for muted / low / mid / high: the speaker and three short waves round (10.5,12).
+    // Round 4 (flyout builder): at 20 px the speaker read FILLED: its cone edge (x 12) and the first wave (r 3.5) were
+    // 0.3 units apart, so the stroke of one ran into the other and closed the body. The cone now ends at x 10.5 and
+    // the waves start at r 4.5 (a clear unit apart), 3.25 apart as before; the X of "off" moves left with it.
+    "sound-off":  ["Z 2,9 6,9 10.5,5 10.5,19 6,15 2,15", "P 14.5,9 20.5,15", "P 20.5,9 14.5,15"],
+    "sound-low":  ["Z 2,9 6,9 10.5,5 10.5,19 6,15 2,15", "A 10.5 12 4.5 -45 45", "~A 10.5 12 7.75 -45 45", "~A 10.5 12 11 -45 45"],
+    "sound-mid":  ["Z 2,9 6,9 10.5,5 10.5,19 6,15 2,15", "A 10.5 12 4.5 -45 45", "A 10.5 12 7.75 -45 45", "~A 10.5 12 11 -45 45"],
+    "sound-high": ["Z 2,9 6,9 10.5,5 10.5,19 6,15 2,15", "A 10.5 12 4.5 -45 45", "A 10.5 12 7.75 -45 45", "A 10.5 12 11 -45 45"],
+    // the house "sound" (NyxIcons: the same body with two waves, the same closing-up at 20 px), redrawn here; EXTRA is
+    // read BEFORE NyxIcons (glyphSvg) and "sound" is the only name in both
+    "sound":      ["Z 2,9 6,9 10.5,5 10.5,19 6,15 2,15", "A 10.5 12 4.5 -45 45", "A 10.5 12 8.5 -45 45"],
     "headphones": ["A 12 13 8 180 360", "Q 3 13 5 8 1", "Q 16 13 5 8 1"],
-    "speaker":    ["R 6 2 12 20 2", "C 12 15 3", "C 12 7 2"],
+    // round 4: the tweeter was a ring of r 2 that closed up into a blob at 20 px; it is a point now (a dot of 1.0x the
+    // line, the owner's allowed point), the woofer a wider ring
+    "speaker":    ["R 6 2 12 20 2", "C 12 15 3.5", "D 12 6.5"],
     "soundcard":  ["Q 3 5 18 11 1", "P 6,16 6,19", "P 9,16 9,19", "P 12,16 12,19", "C 16 10.5 2.5"],
     "media":      ["Q 3 4 18 16 3", "Z 10,8.5 15.5,12 10,15.5"],
     "pad":        ["Q 2 7 20 11 3", "P 5,12 9,12", "P 7,10 7,14", "C 15.5 10.5 1.8", "C 18 14 1.8"],
@@ -376,7 +384,7 @@ function names() {
 // numbers of this file: see THE PALETTE below.
 function n(v) { return Math.round(v * 100) / 100; }
 function glyphSvg(name, ink, faint) {
-    var cmds = Icons.ICONS[name] || EXTRA[name] || Icons.ICONS["gear"], out = "";
+    var cmds = EXTRA[name] || Icons.ICONS[name] || Icons.ICONS["gear"], out = "";   // EXTRA first: its "sound" redraws the house one
     for (var i = 0; i < cmds.length; i++) {
         var cmd = String(cmds[i]), dim = cmd.charAt(0) === "~";
         if (dim) { cmd = cmd.substring(1); out += '<g opacity="' + n(faint === undefined ? 0.35 : faint) + '">'; }
