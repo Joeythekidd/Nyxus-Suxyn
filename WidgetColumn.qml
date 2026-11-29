@@ -968,25 +968,136 @@ Flickable {
         }
     }
 
-    // ---- STICKY (mockup 348 x 308): ruled lines; each row a note, the next free line is where you write ----
+    // ---- STICKY (mockup 348 wide): ruled lines; each row a line, the next free line is where you write ----
+    // 2026-11-29 enrichment (CONTENT only; the glass and the ruled paper are as approved): the notes as tabs
+    // (add, rename, reorder, delete), a progress groove for the boxes, headings that count their own boxes,
+    // edit-in-place (double-click or right-click > Edit), a right-click menu on every line (due day, pin,
+    // move up/down, move to another note), and Undo after any delete. The file format is the owner's, plus
+    // `## note` and `### heading` lines (StickyModel.js).
     Component {
         id: stickyFace
         Item {
             id: sf
-            readonly property int minH: 308
+            readonly property int minH: 300
             readonly property int pitch: Theme.s9 + Theme.s4          // a ruled row and the gap under it
+            readonly property int maxRows: 10                         // more than this folds behind "Show N more"
+            readonly property int tabsY: Theme.s6 + Theme.lhLabel + Theme.s4
+            readonly property int tabsH: 28
+            readonly property int barY: sf.tabsY + sf.tabsH + Theme.s3
+            readonly property int firstY: sf.barY + 6 + Theme.s4
             readonly property var items: col.h("noteItems", [])
-            readonly property int rows: Math.max(6, sf.items.length + 1)
-            readonly property int firstY: Theme.s6 + Theme.lhLabel + Theme.s4
+            readonly property var pages: col.h("notePages", [])
+            readonly property int page: col.h("notePage", 0)
+            readonly property var prog: col.h("noteProgress", ({ total: 0, done: 0 }))
+            property bool expanded: false
+            readonly property int shown: sf.expanded ? sf.items.length : Math.min(sf.items.length, sf.maxRows)
+            readonly property int hidden: sf.items.length - sf.shown
+            readonly property int addSlot: sf.shown + (sf.items.length > sf.maxRows ? 1 : 0)
+            readonly property int rows: Math.max(5, sf.addSlot + 1)
             property alias field: addField
+            // inline editing: a line (its place in the file) or a note's name (-1 = a new note, >= 0 = rename)
+            property int editIdx: -1
+            property string editWas: ""
+            property int nameEdit: -2
             implicitHeight: sf.firstY + sf.rows * sf.pitch + Theme.s9 - Theme.s4
             Component.onCompleted: col.noteField = addField
-            Component.onDestruction: if (col.noteField === addField) col.noteField = null
+            Component.onDestruction: if (col.noteField === addField || col.noteField === lineEdit || col.noteField === nameField) col.noteField = null
 
-            Label { x: Theme.s6; y: Theme.s6; text: qsTr("Sticky") }
-            // right of the label: "Clear 2 done" when there is something to clear, else when it last saved
+            function rowAt(idx) { for (var k = 0; k < sf.items.length; k++) if (sf.items[k].idx === idx) return k; return -1; }
+            function startEdit(idx) {
+                sf.endNameEdit(false);
+                var k = sf.rowAt(idx);
+                if (k < 0) return;
+                sf.editWas = String(col.call("noteEditText", idx));
+                sf.editIdx = idx;
+                lineEdit.text = sf.editWas;
+                col.noteField = lineEdit;
+                lineEdit.forceActiveFocus();
+                lineEdit.selectAll();
+            }
+            function endEdit(commit) {
+                var idx = sf.editIdx;
+                if (idx < 0) return;
+                sf.editIdx = -1;
+                if (col.noteField === lineEdit) col.noteField = addField;
+                var t = lineEdit.text.trim();
+                if (commit && t !== "" && t !== sf.editWas) col.call("noteEdit", idx, t);
+                lineEdit.focus = false;
+            }
+            function startNameEdit(p) {
+                sf.endEdit(false);
+                sf.nameEdit = p;
+                nameField.text = p >= 0 && p < sf.pages.length ? String(sf.pages[p].name) : "";
+                col.noteField = nameField;
+                nameField.forceActiveFocus();
+                nameField.selectAll();
+            }
+            function endNameEdit(commit) {
+                var p = sf.nameEdit;
+                if (p === -2) return;
+                sf.nameEdit = -2;
+                if (col.noteField === nameField) col.noteField = addField;
+                var t = nameField.text.trim();
+                if (commit && t !== "") { if (p === -1) col.call("noteNew", t); else col.call("noteRename", p, t); }
+                nameField.focus = false;
+            }
+
+            // the menus on a line and on a note's tab
+            function lineMenu(r) {
+                var e = [], pg = sf.pages, others = [];
+                e.push({ label: qsTr("Edit"), icon: "pen", action: function () { sf.startEdit(r.idx); } });
+                if (!r.head) {
+                    e.push({ label: r.done ? qsTr("Mark not done") : qsTr("Mark done"), icon: "check", action: function () { col.call("noteToggle", r.idx); } });
+                    e.push({ label: r.pin ? qsTr("Unpin") : qsTr("Pin to top"), icon: "star", action: function () { col.call("notePin", r.idx); } });
+                    if (!r.done) e.push({ label: qsTr("Due day"), icon: "cal", items: [
+                        { label: qsTr("Today"), action: function () { col.call("noteDueTo", r.idx, "today"); } },
+                        { label: qsTr("Tomorrow"), action: function () { col.call("noteDueTo", r.idx, "tomorrow"); } },
+                        { label: qsTr("In a week"), action: function () { col.call("noteDueTo", r.idx, "week"); } },
+                        { label: qsTr("No due day"), action: function () { col.call("noteDueTo", r.idx, ""); } } ] });
+                    e.push({ label: r.task ? qsTr("Make it a plain note") : qsTr("Make it a to-do"), icon: r.task ? "note" : "task",
+                             action: function () { col.call("noteTask", r.idx, !r.task); } });
+                    if (r.canUp) e.push({ label: qsTr("Move up"), icon: "up", action: function () { col.call("noteShift", r.idx, -1); } });
+                    if (r.canDown) e.push({ label: qsTr("Move down"), icon: "down", action: function () { col.call("noteShift", r.idx, 1); } });
+                    for (var p = 0; p < pg.length; p++) if (p !== sf.page) (function (q) {
+                        others.push({ label: String(pg[q].name), action: function () { col.call("noteMoveTo", r.idx, q); } });
+                    })(p);
+                    if (others.length > 0) e.push({ label: qsTr("Move to note"), icon: "folder", items: others });
+                }
+                e.push({ separator: true });
+                e.push({ label: r.head ? qsTr("Delete heading") : qsTr("Delete line"), icon: "trash", danger: true,
+                         action: function () { col.call("noteRemove", r.idx); } });
+                return e;
+            }
+            function tabMenu(p) {
+                var e = [], n = sf.pages.length;
+                e.push({ label: qsTr("Rename note"), icon: "pen", action: function () { sf.startNameEdit(p); } });
+                e.push({ label: qsTr("New note"), icon: "plus", action: function () { sf.startNameEdit(-1); } });
+                if (p > 0) e.push({ label: qsTr("Move left"), icon: "prev", action: function () { col.call("noteMovePage", p, -1); } });
+                if (p < n - 1) e.push({ label: qsTr("Move right"), icon: "next", action: function () { col.call("noteMovePage", p, 1); } });
+                e.push({ separator: true });
+                e.push({ label: n > 1 ? qsTr("Delete note") : qsTr("Clear note"), icon: "trash", danger: true,
+                         action: function () { col.call("noteDelete", p); } });
+                return e;
+            }
+
+            Label { id: titleLbl; x: Theme.s6; y: Theme.s6; text: qsTr("Sticky") }
+            // beside the label: how far along the boxes are
+            T {
+                anchors { left: titleLbl.right; leftMargin: Theme.s4 }
+                y: Theme.s6; lineHeight: Theme.lhLabel
+                text: sf.prog.total > 0 ? qsTr("%1 of %2 done").arg(sf.prog.done).arg(sf.prog.total) : ""
+                mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim
+            }
+            // right of the label: Undo after a delete, else "Clear 2 done" when there is something to clear, else when it last saved
             Link {
-                visible: col.h("noteDoneCount", 0) > 0
+                visible: col.h("noteCanUndo", false)
+                anchors { right: parent.right; rightMargin: Theme.s6 }
+                y: Theme.s6; lineHeight: Theme.lhLabel
+                text: qsTr("%1 · Undo").arg(col.h("noteUndoWhat", ""))
+                onTapped: col.call("noteUndo")
+            }
+            Link {
+                visible: !col.h("noteCanUndo", false) && col.h("noteDoneCount", 0) > 0
                 anchors { right: parent.right; rightMargin: Theme.s6 }
                 y: Theme.s6; lineHeight: Theme.lhLabel
                 armed: col.stickyArmed === "clear"
@@ -996,11 +1107,122 @@ Flickable {
                 onPointerLeft: if (armed) col.stickyDisarm()
             }
             T {
-                visible: col.h("noteDoneCount", 0) === 0 && text !== ""
+                visible: !col.h("noteCanUndo", false) && col.h("noteDoneCount", 0) === 0 && text !== ""
                 anchors { right: parent.right; rightMargin: Theme.s6 }
                 y: Theme.s6; lineHeight: Theme.lhLabel
                 text: col.h("noteSavedAt", "") !== "" ? qsTr("Saved %1").arg(col.h("noteSavedAt", "")) : ""
                 color: Theme.textDim; font.pixelSize: Theme.tCaption
+            }
+
+            // ── the notes: one tab each, then "+" ─────────────────────────────────────────────────────
+            Item {
+                id: tabBar
+                x: Theme.s6; y: sf.tabsY; width: sf.width - 2 * Theme.s6; height: sf.tabsH
+                // the "+" stays put at the right; the tabs scroll beside it when there are many
+                Flickable {
+                    id: tabFlick
+                    visible: sf.nameEdit === -2
+                    anchors { left: parent.left; right: plusKey.left; rightMargin: Theme.s2; top: parent.top; bottom: parent.bottom }
+                    clip: true
+                    contentWidth: tabRow.width; contentHeight: height
+                    flickableDirection: Flickable.HorizontalFlick
+                    boundsBehavior: Flickable.StopAtBounds
+                    interactive: contentWidth > width
+                    Behavior on contentX { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
+                    function reveal(x0, w) {
+                        if (x0 < tabFlick.contentX) tabFlick.contentX = Math.max(0, x0);
+                        else if (x0 + w > tabFlick.contentX + tabFlick.width) tabFlick.contentX = Math.min(tabFlick.contentWidth - tabFlick.width, x0 + w - tabFlick.width + Theme.s4);
+                    }
+                    Row {
+                        id: tabRow
+                        spacing: Theme.s2
+                        Repeater {
+                            model: sf.pages
+                            delegate: Item {
+                                id: tb
+                                required property var modelData
+                                required property int index
+                                readonly property bool on: tb.index === sf.page
+                                readonly property real want: 12 + nameT.implicitWidth + (cnt.visible ? 6 + cnt.implicitWidth : 0) + 12
+                                width: Math.min(132, Math.ceil(tb.want)); height: sf.tabsH
+                                onOnChanged: if (tb.on) tabFlick.reveal(tb.x, tb.width)
+                                Component.onCompleted: if (tb.on) tabFlick.reveal(tb.x, tb.width)
+                                SmoothRect {
+                                    anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                                    color: tb.on ? Theme.soften(Theme.accent, 0.32) : "transparent"
+                                    border.width: 1
+                                    border.color: tb.on ? Theme.lookSeam : Theme.soften(Theme.text, tbArea.containsMouse ? 0.22 : 0.10)
+                                }
+                                HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: tbArea.containsMouse && !tb.on; pressed: tbArea.pressed }
+                                T {
+                                    id: nameT
+                                    x: 12; width: tb.width - 12 - (cnt.visible ? 6 + cnt.implicitWidth : 0) - 12
+                                    height: tb.height
+                                    text: String(tb.modelData.name); elide: Text.ElideRight
+                                    font.pixelSize: Theme.tLabel; font.weight: tb.on ? Font.DemiBold : Font.Normal
+                                    color: tb.on ? Theme.text : Theme.textMuted
+                                    lineHeight: Theme.lhLabel
+                                }
+                                T {
+                                    id: cnt
+                                    visible: tb.modelData.open > 0
+                                    anchors { right: parent.right; rightMargin: 12 }
+                                    height: tb.height
+                                    text: String(tb.modelData.open); mono: true
+                                    font.pixelSize: Theme.tCaption; color: tb.on ? Theme.textMuted : Theme.textDim
+                                    lineHeight: Theme.lhLabel
+                                }
+                                MouseArea {
+                                    id: tbArea
+                                    anchors.fill: parent; hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: function (m) {
+                                        if (m.button === Qt.RightButton) col.call("openMenu", sf.tabMenu(tb.index), String(tb.modelData.name));
+                                        else col.call("noteSelect", tb.index);
+                                    }
+                                    onDoubleClicked: function (m) { if (m.button === Qt.LeftButton) sf.startNameEdit(tb.index); }
+                                }
+                            }
+                        }
+                    }
+                }
+                IconKey {
+                    id: plusKey
+                    visible: sf.nameEdit === -2
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    name: "plus"; glyph: 16
+                    onTapped: sf.startNameEdit(-1)
+                }
+                // typing a note's name takes the strip's place
+                Rectangle {
+                    visible: sf.nameEdit !== -2
+                    anchors.fill: parent; radius: Theme.r1; color: Theme.soften(Theme.void_, 0.92)
+                    border.width: 1; border.color: Theme.lookSeam
+                    TextInput {
+                        id: nameField
+                        anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                        renderType: Theme.textCrisp; selectByMouse: true; maximumLength: 24
+                        selectionColor: Theme.soften(Theme.accent, 0.45)
+                        onAccepted: sf.endNameEdit(true)
+                        Keys.onEscapePressed: sf.endNameEdit(false)
+                        onActiveFocusChanged: if (!activeFocus && sf.nameEdit !== -2) sf.endNameEdit(false)
+                        T {
+                            visible: nameField.text.length === 0
+                            anchors.fill: parent
+                            text: qsTr("Name this note, then Enter"); color: Theme.textDim
+                            font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
+                        }
+                    }
+                }
+            }
+            // progress of the boxes in this note
+            Groove {
+                x: Theme.s6; y: sf.barY; width: sf.width - 2 * Theme.s6; height: 6
+                value: sf.prog.total > 0 ? sf.prog.done / sf.prog.total : 0
+                opacity: sf.prog.total > 0 ? 1 : 0.45
             }
 
             // the ruling
@@ -1013,24 +1235,36 @@ Flickable {
                     color: Theme.soften(Theme.text, 0.10)
                 }
             }
-            // the notes, one per line, sitting on it
+            // the lines, one per row, sitting on it
             Repeater {
                 id: noteRep
-                model: sf.items
+                model: sf.items.slice(0, sf.shown)
                 delegate: Item {
                     id: nr
                     required property var modelData
                     required property int index
+                    readonly property bool head: nr.modelData.head === true
                     readonly property bool hot: nrHov.hovered
                     readonly property bool armed: col.stickyArmed === col.lineKey(nr.modelData)
+                    readonly property bool editing: sf.editIdx === nr.modelData.idx
                     onHotChanged: if (!nr.hot && nr.armed) col.stickyDisarm()   // the pointer left the line
                     x: Theme.s6; y: sf.firstY + index * sf.pitch
                     width: sf.width - 2 * Theme.s6; height: Theme.s9
                     HoverHandler { id: nrHov }
-                    // the box (a thing to do); a plain note gets a quiet dot
+                    // right-click anywhere on the line: its menu. Left clicks fall through to the card.
+                    MouseArea {
+                        anchors.fill: parent; acceptedButtons: Qt.RightButton
+                        onClicked: col.call("openMenu", sf.lineMenu(nr.modelData), nr.head ? qsTr("Heading") : qsTr("Line"))
+                    }
+                    // double-click the words to edit them in place
+                    TapHandler {
+                        acceptedButtons: Qt.LeftButton
+                        onDoubleTapped: sf.startEdit(nr.modelData.idx)
+                    }
+                    // the box (a thing to do); a plain note gets a quiet dot; a heading neither
                     SmoothRect {
                         id: box
-                        visible: nr.modelData.task === true
+                        visible: !nr.head && nr.modelData.task === true
                         x: 0; y: Theme.s9 - 4 - 16
                         width: 16; height: 16; radius: Theme.s2; antialiasing: true
                         color: nr.modelData.done ? Theme.soften(Theme.accent, 0.55) : (boxArea.containsMouse ? Theme.soften(Theme.text, 0.10) : "transparent")
@@ -1041,8 +1275,9 @@ Flickable {
                             acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
                             onClicked: col.call("noteToggle", nr.modelData.idx) }
                     }
-                    Rectangle { visible: nr.modelData.task !== true; x: 6; y: Theme.s9 - 4 - 10; width: 4; height: 4; radius: 2; color: Theme.textDim }
+                    Rectangle { visible: !nr.head && nr.modelData.task !== true; x: 6; y: Theme.s9 - 4 - 10; width: 4; height: 4; radius: 2; color: Theme.textDim }
                     T {
+                        visible: !nr.head && !nr.editing
                         x: 16 + Theme.s4
                         y: Theme.s9 - 4 - height
                         width: nr.width - x - (nr.hot ? acts.width + Theme.s2 : tail.width + (tail.width > 0 ? Theme.s2 : 0))
@@ -1051,10 +1286,27 @@ Flickable {
                         font.strikeout: nr.modelData.done === true && !nr.armed
                         elide: Text.ElideRight
                     }
+                    // a heading: the section label, and its own boxes counted
+                    Label {
+                        visible: nr.head && !nr.editing
+                        x: 0; y: Theme.s9 - 4 - height
+                        width: nr.width - (nr.hot ? acts.width + Theme.s2 : cntH.width + Theme.s2)
+                        text: nr.armed ? qsTr("Delete this heading? Press x again") : nr.modelData.text
+                        color: nr.armed ? Theme.danger : Theme.textMuted
+                        font.pixelSize: Theme.tLabel; elide: Text.ElideRight
+                    }
+                    T {
+                        id: cntH
+                        visible: nr.head && !nr.hot && nr.modelData.secTotal > 0
+                        anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 4 }
+                        text: nr.modelData.secDone + "/" + nr.modelData.secTotal; mono: true
+                        font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
+                        color: nr.modelData.secDone === nr.modelData.secTotal ? Theme.lookHot : Theme.textMuted
+                    }
                     // the due day and the pin, at the right end
                     Row {
                         id: tail
-                        visible: !nr.hot
+                        visible: !nr.hot && !nr.head && !nr.editing
                         anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 4 }
                         spacing: Theme.s2
                         T { visible: nr.modelData.due !== "" && !nr.modelData.done; text: nr.modelData.due; mono: true
@@ -1068,18 +1320,46 @@ Flickable {
                         visible: nr.hot
                         anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 0 }
                         spacing: 0
-                        IconKey { visible: !nr.modelData.done; name: "cal"; on: nr.modelData.due !== ""; onTapped: col.call("noteDue", nr.modelData.idx) }
-                        IconKey { name: "star"; on: nr.modelData.pin === true; onTapped: col.call("notePin", nr.modelData.idx) }
+                        IconKey { visible: !nr.head && !nr.modelData.done; name: "cal"; on: nr.modelData.due !== ""; onTapped: col.call("noteDue", nr.modelData.idx) }
+                        IconKey { visible: !nr.head; name: "star"; on: nr.modelData.pin === true; onTapped: col.call("notePin", nr.modelData.idx) }
                         IconKey { name: "x"; on: nr.armed; onColor: Theme.danger
                             onTapped: col.stickyPress(col.lineKey(nr.modelData), function () { col.call("noteRemove", nr.modelData.idx); }) }
                     }
                 }
             }
+            // the line being edited, over its row (one field for the whole note, outside the rows, so
+            // the minute tick that refreshes them cannot take the caret away)
+            TextInput {
+                id: lineEdit
+                visible: sf.editIdx >= 0 && sf.rowAt(sf.editIdx) >= 0
+                readonly property int k: sf.rowAt(sf.editIdx)
+                readonly property bool head: k >= 0 && sf.items[k].head === true
+                x: Theme.s6 + (lineEdit.head ? 0 : 16 + Theme.s4)
+                y: sf.firstY + Math.max(0, lineEdit.k) * sf.pitch + Theme.s9 - 4 - height
+                width: sf.width - x - Theme.s6
+                height: Math.round(Theme.tBody * 1.4)
+                verticalAlignment: TextInput.AlignVCenter
+                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                renderType: Theme.textCrisp; selectByMouse: true
+                selectionColor: Theme.soften(Theme.accent, 0.45)
+                onAccepted: sf.endEdit(true)
+                Keys.onEscapePressed: sf.endEdit(false)
+                onActiveFocusChanged: if (!activeFocus && sf.editIdx >= 0) sf.endEdit(true)
+            }
+            // the rest of a long note
+            Link {
+                visible: sf.items.length > sf.maxRows
+                x: Theme.s6 + 16 + Theme.s4
+                y: sf.firstY + sf.shown * sf.pitch + Theme.s9 - 4 - height
+                lineHeight: Math.round(Theme.tBody * 1.4)
+                text: sf.expanded ? qsTr("Show fewer") : qsTr("Show %1 more").arg(sf.hidden)
+                onTapped: sf.expanded = !sf.expanded
+            }
             // the next free line: click and write; Enter hands the text to the host
             TextInput {
                 id: addField
                 x: Theme.s6
-                y: sf.firstY + sf.items.length * sf.pitch + Theme.s9 - 4 - height
+                y: sf.firstY + sf.addSlot * sf.pitch + Theme.s9 - 4 - height
                 width: sf.width - 2 * Theme.s6
                 height: Math.round(Theme.tBody * 1.4)
                 verticalAlignment: TextInput.AlignVCenter
@@ -1097,12 +1377,12 @@ Flickable {
                 T {
                     // On an EMPTY note the approved render sets "Click to write a note" 12 px lower,
                     // across the first rule (FxWidgetColumn.qml:86, y 62). Reproduced as approved;
-                    // once there is a note, or the caret is in the line, the words sit on the line.
+                    // once there is a line, or the caret is in the line, the words sit on the line.
                     readonly property int drop: (!addField.activeFocus && sf.items.length === 0) ? 12 : 0
                     x: 0; y: drop; width: parent.width; height: parent.height
                     visible: addField.text.length === 0
-                    text: addField.activeFocus ? qsTr("Type, then Enter.  @fri sets a day,  ! pins")
-                                               : (sf.items.length === 0 ? qsTr("Click to write a note") : qsTr("Add a note"))
+                    text: addField.activeFocus ? qsTr("Type, Enter.  @fri a day,  ! pins,  # heading,  - note")
+                                               : (sf.items.length === 0 ? qsTr("Click to write a note") : qsTr("Add a line"))
                     color: Theme.textDim
                     font.pixelSize: addField.activeFocus ? Theme.tCaption : Theme.tBody
                     elide: Text.ElideRight

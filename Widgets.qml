@@ -43,6 +43,7 @@ import QtQuick
 import "ClockWorld.js" as ClockWorld
 import "CalendarAgenda.js" as CalendarAgenda
 import "WeatherModel.js" as WeatherModel
+import "StickyModel.js" as StickyModel
 
 Scope {
     id: root
@@ -109,7 +110,7 @@ Scope {
             for (var j = 0; j < root.vitMeters.length; j++) bits.push(root.vitMeters[j].label + " " + root.vitMeters[j].val);
             return bits.concat(root.vitCopyExtra).join(" · ");
         }
-        if (slug === "sticky") return root.rawText.trim();
+        if (slug === "sticky") return StickyModel.noteText(root.doc, root.notePage);
         if (slug === "calendar") {
             var line = root.calFocusLine;
             return Qt.formatDate(root.focusDay, "dddd d MMMM yyyy")
@@ -352,119 +353,102 @@ Scope {
     readonly property var vitCopyExtra: VitalsModel.copyExtra(root.vitView)
     // ══ end of the enriched VITALS block ════════════════════════════════════════════════════════════════
 
-    // ══ STICKY — one line of the file is one note ════════════════════════════════════════════════════
-    // The file is plain text and stays editable in any editor:
+    // ══ STICKY — one line of the file is one row; `## Name` starts another note ═════════════════════════
+    // The file is plain text and stays editable in any editor (the format is unchanged; the logic lives in
+    // StickyModel.js, which the harness and a node test run too):
     //     - [ ] Order thermal paste @2026-12-02 !pin
     //     - [x] Re-seat the GPU fan cable
     //     - A line with no box is a plain note
+    //     ## Work              (new) another note; lines above the first ## are the first note
+    //     ### Fan fixes        (new) a heading inside a note
     // Anything already in the file that is not in this shape is kept, as plain rows. Nothing is dropped.
-    property var items: []
+    // A file with no ## or ### line is written back exactly as before.
+    property var doc: StickyModel.empty()
+    readonly property var items: root.doc.items            // every line of every note (calendar due marks read this)
     property string rawText: ""
     readonly property bool showDone: SettingsStore.boolValue("widget_note_show_done", true)
-    function iso(d) {
-        function p(n) { return (n < 10 ? "0" : "") + n; }
-        return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+    function iso(d) { return StickyModel.iso(d); }
+    function fromIso(s) { return StickyModel.fromIso(s); }
+    function load(t) { root.doc = StickyModel.parse(t); root.rawText = t; root.undoDoc = null; }
+    function commit(d) { root.doc = d; root.rawText = StickyModel.serialize(d); stickySave.restart(); }
+    // The three deletes (a line, the ticked ones, a whole note) keep the document they replaced for 12 s,
+    // and the card offers Undo.
+    property var undoDoc: null
+    property string undoWhat: ""
+    property string undoName: ""
+    function commitUndoable(d, what) {
+        root.undoDoc = root.doc;
+        root.undoName = root.notePageName;
+        root.undoWhat = what;
+        undoT.restart();
+        root.commit(d);
     }
-    function fromIso(s) { var p = s.split("-"); return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10)); }
-    function parse(t) {
-        var out = [], lines = (t || "").split("\n");
-        for (var i = 0; i < lines.length; i++) {
-            var ln = lines[i].replace(/\s+$/, "");
-            if (ln.trim() === "") continue;
-            var it = { text: "", done: false, due: "", pin: false, task: false };
-            var m = ln.match(/^\s*[-*]\s*\[( |x|X)\]\s*(.*)$/);
-            if (m) { it.task = true; it.done = m[1] !== " "; ln = m[2]; }
-            else { var b = ln.match(/^\s*[-*]\s+(.*)$/); if (b) ln = b[1]; }
-            var d = ln.match(/(?:^|\s)@(\d{4}-\d{2}-\d{2})(?=\s|$)/);
-            if (d) { it.due = d[1]; ln = ln.replace(d[0], " "); }
-            if (/(?:^|\s)!pin(?=\s|$)/.test(ln)) { it.pin = true; ln = ln.replace(/(?:^|\s)!pin(?=\s|$)/, " "); }
-            it.text = ln.replace(/\s+/g, " ").trim();
-            if (it.text !== "") out.push(it);
-        }
-        return out;
+    Timer { id: undoT; interval: 12000; onTriggered: { root.undoDoc = null; root.undoWhat = ""; } }
+    function noteUndo() {
+        if (root.undoDoc === null) return;
+        var d = root.undoDoc;
+        root.undoDoc = null; root.undoWhat = ""; undoT.stop();
+        root.commit(d);
+        root.selectName(root.undoName);       // back on the note you were on
     }
-    function serialize(list) {
-        var s = "";
-        for (var i = 0; i < list.length; i++) {
-            var it = list[i];
-            s += "- " + (it.task ? (it.done ? "[x] " : "[ ] ") : "") + it.text
-               + (it.due ? " @" + it.due : "") + (it.pin ? " !pin" : "") + "\n";
-        }
-        return s;
+    // which note the card shows: its name is remembered in settings (key widget_note_page)
+    readonly property string notePageName: SettingsStore.stringValue("widget_note_page", "")
+    readonly property int notePage: {
+        if (root.notePageName === "") return 0;
+        var i = StickyModel.pageIndex(root.doc, root.notePageName);
+        return i >= 0 ? i : 0;
     }
-    function load(t) { root.items = root.parse(t); root.rawText = t; }
-    function commit(list) { root.items = list; root.rawText = root.serialize(list); stickySave.restart(); }
-    // Quick add. "Call the vet @fri !" -> due next Friday, pinned.
-    //   @today  @tomorrow  @mon..@sun  @12/4  @2026-12-04      ! or !pin
+    function selectName(n) { SettingsStore.setValue("widget_note_page", n); }
+    function noteSelect(p) { if (p >= 0 && p < root.doc.pages.length) root.selectName(root.doc.pages[p]); }
+    // Quick add. "Call the vet @fri !" -> due next Friday, pinned.   "# Fan fixes" -> a heading.
+    //   @today  @tomorrow  @mon..@sun  @12/4  @2026-12-04      ! or !pin      "- text" -> a plain note
     function addLine(s) {
-        var t = (s || "").trim();
-        if (t === "") return;
-        var it = { text: "", done: false, due: "", pin: false, task: true };
-        var words = t.split(/\s+/), keep = [];
-        var names = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-        var now = new Date();
-        for (var i = 0; i < words.length; i++) {
-            var w = words[i], lw = w.toLowerCase();
-            if (lw === "!" || lw === "!pin") { it.pin = true; continue; }
-            if (lw.charAt(0) === "@" && lw.length > 1) {
-                var k = lw.slice(1), dt = null, md = k.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/);
-                if (k === "today") dt = now;
-                else if (k === "tomorrow" || k === "tmrw") dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-                else if (names.indexOf(k.slice(0, 3)) >= 0) {
-                    var add = (names.indexOf(k.slice(0, 3)) - now.getDay() + 7) % 7;
-                    dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (add === 0 ? 7 : add));
-                } else if (/^\d{4}-\d{2}-\d{2}$/.test(k)) dt = root.fromIso(k);
-                else if (md) {
-                    dt = new Date(md[3] ? parseInt(md[3], 10) : now.getFullYear(), parseInt(md[1], 10) - 1, parseInt(md[2], 10));
-                    if (!md[3] && dt.getTime() < new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime())
-                        dt.setFullYear(dt.getFullYear() + 1);
-                }
-                if (dt) { it.due = root.iso(dt); continue; }
-            }
-            keep.push(w);
-        }
-        it.text = keep.join(" ");
-        if (it.text === "") return;
-        var list = root.items.slice();
-        list.push(it);
-        root.commit(list);
-    }
-    function patch(i, f) {
-        if (i < 0 || i >= root.items.length) return;
-        var list = root.items.slice();
-        var it = { text: list[i].text, done: list[i].done, due: list[i].due, pin: list[i].pin, task: list[i].task };
-        f(it);
-        list[i] = it;
-        root.commit(list);
-    }
-    // none -> today -> tomorrow -> a week out -> none
-    function cycleDue(i) {
-        var n = new Date(), t0 = root.iso(n);
-        var t1 = root.iso(new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1));
-        var t7 = root.iso(new Date(n.getFullYear(), n.getMonth(), n.getDate() + 7));
-        root.patch(i, function (it) { it.due = it.due === "" ? t0 : it.due === t0 ? t1 : it.due === t1 ? t7 : ""; });
+        var it = StickyModel.quick(s, new Date(), root.notePage);
+        if (it) root.commit(StickyModel.add(root.doc, it));
     }
     // what the column calls
     function noteAdd(t) { root.addLine(t); }
-    function noteToggle(i) { root.patch(i, function (it) { it.task = true; it.done = !it.done; }); }
-    function notePin(i) { root.patch(i, function (it) { it.pin = !it.pin; }); }
-    function noteDue(i) { root.cycleDue(i); }
+    function noteToggle(i) { root.commit(StickyModel.toggle(root.doc, i)); }
+    function notePin(i) { root.commit(StickyModel.togglePin(root.doc, i)); }
+    function noteDue(i) { root.commit(StickyModel.cycleDue(root.doc, i, new Date())); }
+    function noteTask(i, task) { root.commit(StickyModel.setTask(root.doc, i, task)); }
+    function noteEdit(i, t) { root.commit(StickyModel.edit(root.doc, i, t, new Date())); }
+    // "today" | "tomorrow" | "week" | "" (none) -> the line's due day
+    function noteDueTo(i, kind) {
+        var n = new Date(), d = kind === "today" ? n : kind === "tomorrow" ? new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1)
+              : kind === "week" ? new Date(n.getFullYear(), n.getMonth(), n.getDate() + 7) : null;
+        root.commit(StickyModel.setDue(root.doc, i, d ? root.iso(d) : ""));
+    }
+    function noteShift(i, delta) { root.commit(StickyModel.shift(root.doc, i, delta)); }
+    function noteMoveTo(i, p) { root.commit(StickyModel.moveToPage(root.doc, i, p)); }
     function noteRemove(i) {
         if (i < 0 || i >= root.items.length) return;
-        var list = root.items.slice();
-        list.splice(i, 1);
-        root.commit(list);
+        root.commitUndoable(StickyModel.remove(root.doc, i), qsTr("Line deleted"));
     }
-    function noteClearDone() {
-        var list = [];
-        for (var i = 0; i < root.items.length; i++) if (!root.items[i].done) list.push(root.items[i]);
-        root.commit(list);
+    function noteClearDone() { root.commitUndoable(StickyModel.clearDone(root.doc, root.notePage), qsTr("Cleared")); }
+    function noteEditText(i) { return i >= 0 && i < root.items.length ? StickyModel.editText(root.items[i]) : ""; }
+    // the notes themselves
+    function noteNew(name) {
+        var r = StickyModel.pageAdd(root.doc, name !== undefined && name !== "" ? name : qsTr("Note %1").arg(root.doc.pages.length + 1));
+        root.commit(r.doc);
+        root.noteSelect(r.page);
     }
-    function daysTo(due) {
-        var n = new Date();
-        var t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
-        return Math.round((root.fromIso(due).getTime() - t0) / 86400000);
+    function noteRename(p, name) {
+        var wasActive = p === root.notePage, d = StickyModel.pageRename(root.doc, p, name);
+        root.commit(d);
+        if (wasActive) root.selectName(d.pages[p]);
     }
+    function noteDelete(p) {
+        var r = StickyModel.pageRemove(root.doc, p);
+        root.commitUndoable(r.doc, qsTr("Note deleted"));
+        root.noteSelect(r.page);
+    }
+    function noteMovePage(p, delta) {
+        var r = StickyModel.pageMove(root.doc, p, delta);
+        root.commit(r.doc);
+        if (p === root.notePage) root.noteSelect(r.page);
+    }
+    function daysTo(due) { return StickyModel.daysTo(due, new Date()); }
     function dueLabel(due) {
         var days = root.daysTo(due);
         if (days < 0) return qsTr("Late");
@@ -473,40 +457,51 @@ Scope {
         if (days < 7) return Qt.formatDate(root.fromIso(due), "ddd");
         return Qt.formatDate(root.fromIso(due), "MMM d");
     }
-    // Row order on the card: pinned, then open (dated first, soonest first), then done.
-    // The FILE keeps the order things were written in; `idx` is the row's place in the file.
+    // The rows of the note on show (see StickyModel.rows): headings, then in each section pinned, open
+    // (dated first, soonest first), done. The FILE keeps the order things were written in; `idx` is the
+    // row's place in the file.
     readonly property var noteItems: {
         root.now;   // re-label "Today" / "Tomorrow" when the day turns
-        var idx = [], its = root.items;
-        for (var i = 0; i < its.length; i++) if (root.showDone || !its[i].done) idx.push(i);
-        function rank(it) { return it.done ? 2 : (it.pin ? 0 : 1); }
-        idx.sort(function (a, b) {
-            var ra = rank(its[a]), rb = rank(its[b]);
-            if (ra !== rb) return ra - rb;
-            var da = its[a].due || "9999", db = its[b].due || "9999";
-            if (da !== db) return da < db ? -1 : 1;
-            return a - b;
-        });
-        var out = [];
-        for (var k = 0; k < idx.length; k++) {
-            var it = its[idx[k]];
-            out.push({ idx: idx[k], text: it.text, done: it.done, task: it.task, pin: it.pin,
-                       due: it.due !== "" ? root.dueLabel(it.due) : "", dueHot: it.due !== "" && root.daysTo(it.due) <= 0 });
+        var r = StickyModel.rows(root.doc, root.notePage, root.showDone), out = [];
+        for (var k = 0; k < r.length; k++) {
+            var x = r[k];
+            out.push({ idx: x.idx, text: x.text, head: x.head, done: x.done === true, task: x.task === true, pin: x.pin === true,
+                       due: !x.head && x.due ? root.dueLabel(x.due) : "", dueHot: !x.head && x.due !== undefined && x.due !== "" && root.daysTo(x.due) <= 0,
+                       canUp: x.canUp === true, canDown: x.canDown === true,
+                       secDone: x.secDone || 0, secTotal: x.secTotal || 0 });
         }
         return out;
     }
-    readonly property int noteOpenCount: {
-        var n = 0;
-        for (var i = 0; i < root.items.length; i++) if (!root.items[i].done) n++;
-        return n;
+    // the tabs: every note, with how many lines are still open
+    readonly property var notePages: {
+        var out = [];
+        for (var p = 0; p < root.doc.pages.length; p++) {
+            var c = StickyModel.pageCounts(root.doc, p);
+            out.push({ name: StickyModel.nameAt(root.doc, p), open: c.open, lines: c.lines });
+        }
+        return out;
     }
-    readonly property int noteDoneCount: root.items.length - root.noteOpenCount
-    // For the calendar card: notes due on a day.
+    readonly property string noteName: StickyModel.nameAt(root.doc, root.notePage)
+    readonly property var noteProgress: StickyModel.progress(root.doc, root.notePage)
+    readonly property int noteOpenCount: StickyModel.pageCounts(root.doc, root.notePage).open
+    readonly property int noteDoneCount: StickyModel.pageCounts(root.doc, root.notePage).done
+    readonly property bool noteCanUndo: root.undoDoc !== null
+    readonly property string noteUndoWhat: root.undoWhat
+    // For the calendar card: notes due on a day (every note), and the next few days a line is due.
     function dueCount(y, m, d) {
         var key = root.iso(new Date(y, m, d)), n = 0;
         for (var i = 0; i < root.items.length; i++)
             if (!root.items[i].done && root.items[i].due === key) n++;
         return n;
+    }
+    function dueSoon(limit) {
+        var out = [];
+        for (var i = 0; i < root.items.length; i++) {
+            var it = root.items[i];
+            if (!it.done && it.due !== "") out.push({ ts: root.fromIso(it.due).getTime(), text: it.text });
+        }
+        out.sort(function (a, b) { return a.ts - b.ts; });
+        return out.slice(0, limit || 3);
     }
 
     FileView {
@@ -532,9 +527,24 @@ Scope {
         id: stickySave
         interval: 1000
         onTriggered: {
+            // First write that would change what is on disk: keep the file as it was, once, beside it
+            // (sticky.txt.orig). Never overwritten, never read back; a way back if a line ever reads wrong.
+            var disk = stickyFile.text() || "";
+            if (!root.origKept && disk.trim() !== "" && disk !== root.rawText) {
+                root.origKept = true;
+                stickyOrig.setText(disk);
+            }
             stickyFile.setText(root.rawText);
             root.noteSavedAt = Qt.formatTime(new Date(), Prefs.timeFmt);
         }
+    }
+    property bool origKept: false
+    FileView {
+        id: stickyOrig
+        path: Quickshell.env("HOME") + "/.local/state/nyxus/sticky.txt.orig"
+        blockLoading: false
+        printErrors: false
+        onLoaded: root.origKept = true   // a copy is already there: leave it alone
     }
     // Scripting door for the column itself (looks only; `scroll` moves the view exactly as the wheel
     // does and changes nothing that is saved).
