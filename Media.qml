@@ -184,7 +184,7 @@ AppWindow {
         if (!on && win.autoMixes) {
             ask.show({ title: qsTr("Turn off automatic mixes?"),
                        body: qsTr("The mixes Media made for you (named \"Auto · …\") will be removed from your mixes list. Your music files are not touched. Turning this back on makes them again."),
-                       choices: [{ id: "go", label: qsTr("Turn off and remove them") }], defaultId: "",
+                       choices: [{ id: "go", label: qsTr("Turn off and remove them"), danger: true }], defaultId: "",
                        cancelLabel: qsTr("Keep them") },
                      function (id) { if (id === "go") win.doSetAutoMixes(false); });
             return;

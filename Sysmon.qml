@@ -680,12 +680,12 @@ AppWindow {
         if (kind === "term") {
             spec.title = qsTr("End this task?");
             spec.body = qsTr("It will be asked to close. Unsaved work in it may be lost. If it does not respond you can Force quit it afterwards.");
-            spec.choices = [{ id: "go", label: qsTr("End task") }, { id: "force", label: qsTr("Force quit") }];
+            spec.choices = [{ id: "go", label: qsTr("End task") }, { id: "force", label: qsTr("Force quit"), danger: true }];
             spec.defaultId = "go";
         } else if (kind === "kill") {
             spec.title = qsTr("Force quit this task?");
             spec.body = qsTr("It is stopped immediately and cannot save anything. Use End task first if you can.");
-            spec.choices = [{ id: "force", label: qsTr("Force quit") }];
+            spec.choices = [{ id: "force", label: qsTr("Force quit"), danger: true }];
             spec.defaultId = "";
             spec.cancelLabel = qsTr("Keep running");
         } else if (kind === "hup") {
@@ -716,7 +716,7 @@ AppWindow {
                 ask.show({ title: qsTr("Really end %1?").arg(String(p.name || pid)), detail: lbl,
                            body: qsTr("This runs your desktop. If it stops, windows close and you may have to sign in again."),
                            warn: qsTr("This cannot be undone."),
-                           choices: [{ id: "yes", label: qsTr("Yes, end it") }], defaultId: "",
+                           choices: [{ id: "yes", label: qsTr("Yes, end it"), danger: true }], defaultId: "",
                            cancelLabel: qsTr("No, keep it running") },
                          function (id2) { if (id2 === "yes") finish(); });
             } else finish();

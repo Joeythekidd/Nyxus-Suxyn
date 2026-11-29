@@ -140,8 +140,8 @@ Item {
                         required property var modelData
                         text: modelData.label
                         small: true
-                        primary: modelData.id === sh.defaultId
-                        ghost: modelData.id !== sh.defaultId
+                        danger: modelData.danger === true   // only the dangerous choice is accented
+                        // a safe choice is the plain button; the default (Enter) is still `defaultId`
                         onClicked: sh.pick(modelData.id)
                     }
                 }

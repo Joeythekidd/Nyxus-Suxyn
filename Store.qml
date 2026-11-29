@@ -256,7 +256,7 @@ AppWindow {
             body: rm ? qsTr("The program is taken off this computer. Your own files are not touched. You will be asked for the administrator password.")
                      : qsTr("It is downloaded and installed on this computer. You will be asked for the administrator password."),
             detail: qsTr("Packages: %1").arg(pk) + (app.source ? "  ·  " + app.source : ""),
-            choices: [{ id: "go", label: rm ? qsTr("Remove") : qsTr("Install") }],
+            choices: [{ id: "go", label: rm ? qsTr("Remove") : qsTr("Install"), danger: rm }],
             defaultId: "go", cancelLabel: qsTr("Cancel")
         }, function (id) { if (id === "go") win.transactApp(app, action); });
     }

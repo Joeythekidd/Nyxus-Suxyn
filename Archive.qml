@@ -688,6 +688,7 @@ AppWindow {
                           .arg((win.clash.names || [""])[0]))
         primaryText: win.sheetMode === "pw" ? qsTr("Unlock") : qsTr("Keep both")
         secondaryText: win.sheetMode === "clash" ? qsTr("Replace") : ""
+        secondaryDanger: true
         tertiaryText: win.sheetMode === "clash" ? qsTr("Skip") : ""
         onPrimary: {
             if (win.sheetMode === "pw") win.answerPassword();

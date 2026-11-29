@@ -40,6 +40,8 @@ FocusScope {
     property string tertiaryText: ""
     property string cancelText: qsTr("Cancel")
     property bool showCancel: true
+    property bool primaryDanger: false      // the primary action destroys something: danger variant
+    property bool secondaryDanger: false
     readonly property string value: pw.text
     property alias passwordBox: pw
 
@@ -51,6 +53,7 @@ FocusScope {
 
     anchors.fill: parent
     visible: _p > 0.001
+    enabled: sh.shown     // a closing sheet takes no input while it fades
     z: 1000
     property real _p: shown ? 1 : 0
     Behavior on _p { NumberAnimation { duration: Theme.durOpen; easing.type: Easing.BezierSpline; easing.bezierCurve: sh.shown ? Theme.curveRise : Theme.curveSink } }
@@ -158,12 +161,12 @@ FocusScope {
                 SetButton {
                     visible: sh.secondaryText.length > 0
                     text: sh.secondaryText
-                    ghost: true
+                    danger: sh.secondaryDanger
                     onClicked: sh.secondary()
                 }
                 SetButton {
                     text: sh.primaryText
-                    primary: true
+                    danger: sh.primaryDanger
                     onClicked: sh.accept()
                 }
             }

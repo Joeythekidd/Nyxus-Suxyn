@@ -316,17 +316,17 @@ AppWindow {
         if (ev.source === "reminders") {
             spec.title = qsTr("Delete this reminder?");
             spec.body = rep ? qsTr("It repeats. Deleting removes every repeat of it.") : qsTr("It is removed from your list.");
-            spec.choices = [{ id: "all", label: qsTr("Delete") }];
+            spec.choices = [{ id: "all", label: qsTr("Delete"), danger: true }];
         } else if (rep) {
             spec.title = qsTr("Delete a repeating event");
             spec.body = qsTr("This event repeats. Which ones do you want to delete?");
-            spec.choices = [{ id: "one", label: qsTr("This event") },
-                            { id: "following", label: qsTr("This and following") },
-                            { id: "all", label: qsTr("All events") }];
+            spec.choices = [{ id: "one", label: qsTr("This event"), danger: true },
+                            { id: "following", label: qsTr("This and following"), danger: true },
+                            { id: "all", label: qsTr("All events"), danger: true }];
         } else {
             spec.title = qsTr("Delete this event?");
             spec.body = qsTr("It is removed from your calendar.");
-            spec.choices = [{ id: "all", label: qsTr("Delete") }];
+            spec.choices = [{ id: "all", label: qsTr("Delete"), danger: true }];
         }
         ask.show(spec, function (id) {
             if (id === "") return;
@@ -378,7 +378,7 @@ AppWindow {
         if (win.snapEd() === win.edSnap) { win.dlg = false; return; }
         ask.show({ title: qsTr("Discard your changes?"),
                    body: qsTr("You changed this event but have not saved it."),
-                   choices: [{ id: "discard", label: qsTr("Discard changes") }],
+                   choices: [{ id: "discard", label: qsTr("Discard changes"), danger: true }],
                    defaultId: "", cancelLabel: qsTr("Keep editing") },
                  function (id) { if (id === "discard") win.dlg = false; });
     }
