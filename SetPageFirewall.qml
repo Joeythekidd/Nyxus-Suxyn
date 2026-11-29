@@ -407,8 +407,9 @@ SetPage {
         SetRow {
             icon: "net"
             title: qsTr("Zone")
+            // short enough to stay whole beside the zone list (it was cut at "…the highlighted o…")
             sub: page.routeDev !== ""
-                 ? qsTr("Rules apply per zone · your internet connection (%1) is in the highlighted one").arg(page.routeDev)
+                 ? qsTr("Rules apply per zone · your connection: %1").arg(page.routeDev)
                  : qsTr("Rules apply per zone")
             available: page.firewalldLive && page.zones.length > 0
             unavailableReason: qsTr("Needs firewalld running")
