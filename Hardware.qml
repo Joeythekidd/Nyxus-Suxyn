@@ -3342,7 +3342,7 @@ AppWindow {
                         IceBtn {
                             required property var modelData
                             text: modelData.label
-                            primary: win.procSort === modelData.id
+                            checked: win.procSort === modelData.id
                             onTapped: win.procSort = modelData.id
                         }
                     }

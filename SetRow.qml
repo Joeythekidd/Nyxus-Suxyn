@@ -48,6 +48,11 @@ Item {
     property bool available: true
     property string unavailableReason: ""
     property string valueText: ""
+    // A row whose value arrives later (Storage while "Checking…") keeps the value slot as wide as
+    // `valueReserve` (the widest value it will show, in the value's own type), with the value set to
+    // the right of it, so the caption, meter and chip beside it do not move when the value lands.
+    // "" (every other row) leaves the slot exactly as wide as its value, as before.
+    property string valueReserve: ""
     property string chip: ""
     property string chipTone: "dim"
     property real meter: -1
@@ -97,7 +102,13 @@ Item {
 
     visible: row.available
 
-    readonly property bool hot: row.navigates && row.available && (hov.hovered || tap.pressed || row.activeFocus)
+    // HOVER AND PRESS are the one shared treatment (polish 2026-11-28): HoverWash, a soft wash and a 1 px
+    // sheen over Theme.durHover, a slight dim under a press. Every row you can act on gets it: a row that
+    // goes somewhere, and a row carrying a control. A row that only shows something (a status line) does
+    // not. Hover used to lift the card's rim, tint it and light the chevron; that is now keyboard focus
+    // alone, so a hovered row has exactly one treatment.
+    readonly property bool hot: row.navigates && row.available && row.activeFocus
+    readonly property bool interactive: row.available && (row.navigates || controlSlot.visibleChildren.length > 0)
     // The approved captions are one plain line with no closing full stop. A caption that is a
     // single sentence drops its own; one that is several sentences keeps its punctuation.
     // " — " inside a title or caption is written with the approved separator (the em dash also
@@ -146,6 +157,12 @@ Item {
         color: Theme.soften(Theme.accent, 0.12)
         visible: row.hot
     }
+    HoverWash {
+        anchors.fill: parent
+        radius: Theme.r2
+        hovered: row.interactive && hov.hovered
+        pressed: row.navigates && row.available && tap.pressed
+    }
 
     Item {
         id: ico
@@ -180,10 +197,32 @@ Item {
         id: tail
         spacing: Theme.s4
         anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
-        Text { visible: row.valueText !== ""; anchors.verticalCenter: parent.verticalCenter
+        // the value of a row that reserves no slot: exactly the element it was before valueReserve
+        Text { visible: row.valueText !== "" && row.valueReserve === ""; anchors.verticalCenter: parent.verticalCenter
             text: row.valueText; color: Theme.textMuted
             width: Math.min(implicitWidth, 260); elide: Text.ElideRight
             font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+        // the reserved slot (valueReserve set): a whole number of pixels wide, its value set to the right
+        // of it and snapped to a whole device pixel of the row (no right-alignment inside a fractional
+        // width, which is what moved the glyphs by a sub-pixel amount)
+        Item {
+            id: valueSlot
+            visible: row.valueReserve !== ""
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.ceil(Math.min(Math.max(valueRoom.advanceWidth, reservedValue.implicitWidth), 260))
+            height: reservedValue.implicitHeight
+            TextMetrics { id: valueRoom; text: row.valueReserve; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
+            Text {
+                id: reservedValue
+                readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                readonly property real origin: tail.x + valueSlot.x
+                x: Math.round((reservedValue.origin + valueSlot.width - reservedValue.width) * reservedValue.dpr) / reservedValue.dpr
+                   - reservedValue.origin
+                text: row.valueText; color: Theme.textMuted
+                width: Math.min(implicitWidth, valueSlot.width); elide: Text.ElideRight
+                font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+            }
+        }
         Loader { anchors.verticalCenter: parent.verticalCenter; active: row.chip !== ""
             sourceComponent: SetChip { text: row.chip; tone: row.chipTone } }
         Item { id: controlSlot; anchors.verticalCenter: parent.verticalCenter

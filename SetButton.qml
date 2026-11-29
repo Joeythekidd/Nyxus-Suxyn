@@ -53,9 +53,14 @@ Item {
     // none: if two controls want it, the page is wrong, not the button.
     // `danger` wins where both are set — a destructive action's warning
     // outranks a page's suggestion, and `_armed` overrides everything.
+    // ROUND 2 (2026-11-28, owner rule "action buttons one style, only the dangerous action
+    // accented"; decided for the owner and logged): `primary` no longer paints anything. It is kept
+    // so the pages that set it do not break, and the face it used to get is the face every button has.
     property bool primary: false
     // 2026-11-25 instrument family: quiet variant (hairline, no ground) and
     // the compact size. Both default off, so every existing call is unchanged.
+    // ROUND 2: `ghost` and `small` no longer change the button either (same face, edge, height,
+    // padding, glyph and type as every other button); kept so their callers do not break.
     property bool ghost: false
     property bool small: false
     property bool busy: false
@@ -139,15 +144,47 @@ Item {
     // acquires an inviting glacier ground by a caller setting both flags.
     readonly property bool _primaryRest: btn.primary && !btn.danger && !btn._armed
 
+    // ── SELECTED (round 2, 2026-11-28) ── a toggle button that is ON. The app toolbars build
+    // toggles as `component Ghost: SetButton { property bool on; ghost: !on }` (AppGhost and the
+    // local Ghost / GhostPill / ToolBtn of Calendar, Clock, Calculator, Files, Notes, Reader, Viewer,
+    // Weather): "on" used to show only as filled-vs-ghost, and one style made both the same face, so
+    // Month / Week / Day, Fit / 1:1, Bookmark, Full screen ... lost their on state. ON is now the
+    // chosen-segment paint of SetChoice (the accent at aRim, its edge at aFocus): a STATE like armed
+    // or focus, not a variant. `checked` is the same thing for callers that want to say it directly;
+    // `on` is read from the subtype that declares it (plain buttons have none, so it stays false).
+    property bool checked: false
+    readonly property bool _on: btn.checked || btn._callerOn()
+    // (looked up by name on purpose: `on` is the subtype's property, not SetButton's)
+    function _callerOn() { var k = "on"; return btn[k] === true; }
+
     // v2: padding 16 (12 small), glyph 16 (12 small) + gap 8 (4 small); width
     // rounded UP to the 4 px grid so the neighbours stay on whole device px.
     property string icon: ""          // NyxIcon name (preferred over `glyph`)
-    readonly property real _padX: btn.small ? Theme.s5 : Theme.s6
-    readonly property real _gap: btn.small ? Theme.s2 : Theme.s4
+    // COMPACT (round 2, 2026-11-28): a `small` button in an APP keeps the 24 px compact size its
+    // toolbar or keypad was laid out for (rendered at the apps' own window sizes: at 32 px the
+    // Calculator's memory and scientific rows ran out of its 400 px window). Same face, edge, radius
+    // and ink as every button; only the size is compact. Inside SETTINGS (an ancestor is a SetRow or a
+    // SetPage) every button is the one 32 px size, `small` or not.
+    property bool _inSettings: false
+    function _findContext() {
+        var p = btn.parent, rowKey = "isSetRow", pageKey = "setPageGlyph";
+        while (p) {
+            if (p[rowKey] === true || p[pageKey] !== undefined) { btn._inSettings = true; return; }
+            p = p.parent;
+        }
+        btn._inSettings = false;
+    }
+    Component.onCompleted: btn._findContext()
+    onParentChanged: btn._findContext()
+    readonly property bool _compact: btn.small && !btn._inSettings
+    // the compact glyph is the 12 px it was before round 2 (no Theme token for it yet)
+    readonly property int _glyphPx: btn._compact ? 12 : Theme.iconMenu
+    readonly property real _padX: btn._compact ? Theme.s5 : Theme.s6
+    readonly property real _gap: btn._compact ? Theme.s2 : Theme.s4
     readonly property bool _hasGlyph: (btn.icon !== "" || btn.glyph !== "") && !btn.busy
-    implicitWidth: Theme.up4(label.implicitWidth + (btn._hasGlyph ? (btn.small ? 12 : 16) + btn._gap : 0)
+    implicitWidth: Theme.up4(label.implicitWidth + (btn._hasGlyph ? btn._glyphPx + btn._gap : 0)
                              + (btn.busy ? 12 + btn._gap : 0) + 2 * btn._padX)
-    implicitHeight: btn.small ? Theme.instBtnHSm : Theme.instBtnH
+    implicitHeight: btn._compact ? Theme.instBtnHSm : Theme.instBtnH
 
     readonly property string _label: btn.busy ? btn.busyText
                                    : btn._done ? btn.doneText
@@ -204,7 +241,16 @@ Item {
     //   primary              lit accent ground, ink label
     //   ghost                no ground, hairline edge
     //   danger               ember family; arms on the first press (unchanged)
+    // ROUND 2 · ONE STYLE (2026-11-28): every variant now has the SAME face (Theme.textDim at aWash),
+    // the same edge (Theme.lookSeam at aStrong), the same 32 px height and the same padding, glyph and
+    // type, and differs only in INK: neutral Theme.text for default / primary / ghost, the danger ink
+    // for danger. The states keep their own paint: armed (the ember fill and edge, DemiBold, the
+    // confirm label), focus (the 2 px ring), busy (the dots), done, disabled (face at 0.4).
     // Press / busy / armed / done logic above is untouched; only paint moved.
+    // HOVER AND PRESS (polish 2026-11-28): one shared treatment, HoverWash, for every variant: a soft
+    // wash and a 1 px sheen on hover, a slight dim under a press. The face no longer changes its own fill,
+    // edge or (danger) label colour on hover or press, so a hovered button has exactly one treatment.
+    // The fills and edges below are the REST values of the ladder above; armed and focus are unchanged.
     readonly property bool _lit: hov.hovered
     readonly property bool _down: tap.pressed
     readonly property bool _off: !btn.enabled
@@ -215,19 +261,23 @@ Item {
         anchors.fill: parent
         radius: Theme.r1
         opacity: btn._off ? 0.4 : 1
-        color: btn._armed ? Theme.soften(btn._dangerInk, btn._down ? 0.45 : 0.34)
-             : btn._primaryRest ? Theme.soften(Theme.accent, btn._down ? 0.55 : btn._lit ? 0.42 : 0.30)
-             : btn._dangerRest ? (btn._lit || btn._down ? Theme.soften(btn._dangerInk, btn._down ? 0.26 : 0.18) : Theme.soften(Theme.text, 0.07))
-             : btn.ghost ? Theme.soften(Theme.textDim, btn._down ? Theme.aRim : btn._lit ? Theme.aWash : 0)
-             : Theme.soften(Theme.textDim, btn._down ? 0.30 : btn._lit ? Theme.aRim : Theme.aWash)
+        color: btn._armed ? Theme.soften(btn._dangerInk, 0.34)
+             : btn._on ? Theme.soften(Theme.accent, Theme.aRim)
+             : Theme.soften(Theme.textDim, Theme.aWash)
         border.width: btn.activeFocus && !btn._off ? 2 : 1
+        // FOCUS is one ring for every button, danger too (round 2, KIT.md): focus is not danger.
         border.color: btn.activeFocus && !btn._off
-                      ? Theme.soften(btn.danger ? btn._dangerInk : Theme.tokenAccentInteractive, Theme.aFocus)
+                      ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
                     : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
-                    : btn._dangerRest ? (btn._lit ? Theme.soften(btn._dangerInk, 0.9) : Theme.soften(Theme.text, 0.12))
-                    : btn._primaryRest ? Theme.soften(Theme.accent, 0.9)
-                    : btn.ghost && !btn._lit ? Theme.soften(Theme.lookSeam, Theme.aHover)
-                    : Theme.soften(Theme.lookSeam, btn._lit ? Theme.aFocus : Theme.aStrong)
+                    : btn._on ? Theme.soften(Theme.accent, Theme.aFocus)
+                    : Theme.soften(Theme.lookSeam, Theme.aStrong)
+
+        HoverWash {
+            anchors.fill: parent
+            radius: face.radius
+            hovered: btn._lit
+            pressed: btn._down
+        }
 
         Row {
             anchors.centerIn: parent
@@ -238,7 +288,7 @@ Item {
                 visible: btn.icon !== "" && !btn.busy
                 anchors.verticalCenter: parent.verticalCenter
                 name: btn.icon !== "" ? btn.icon : "gear"
-                size: btn.small ? 12 : Theme.iconMenu
+                size: btn._glyphPx
                 color: label.color
             }
             // a legacy Font Awesome glyph is drawn as its house-glyph twin, never as the font
@@ -246,7 +296,7 @@ Item {
                 visible: btn.glyph !== "" && btn.icon === "" && !btn.busy && SetIcons.faGlyph(btn.glyph) !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 name: SetIcons.faGlyph(btn.glyph) || "gear"
-                size: btn.small ? 12 : Theme.iconMenu
+                size: btn._glyphPx
                 color: label.color
             }
             Row {
@@ -274,11 +324,12 @@ Item {
                 id: label
                 anchors.verticalCenter: parent.verticalCenter
                 text: btn._label
-                color: btn.danger && !btn._done ? (btn._armed || btn._lit || btn.activeFocus ? Theme.text : btn._dangerInk)
+                // focus does not hide danger (round 2): only the armed state (its ember fill) turns the label to text
+                color: btn.danger && !btn._done ? (btn._armed ? Theme.text : btn._dangerInk)
                                                 : Theme.text
                 font.family: Theme.fUi
-                font.pixelSize: btn.small ? Theme.tLabel : Theme.tBody
-                font.weight: btn._armed || btn._primaryRest ? Font.DemiBold : Font.Medium
+                font.pixelSize: btn._compact ? Theme.tLabel : Theme.tBody
+                font.weight: btn._armed ? Font.DemiBold : Font.Medium
             }
         }
     }

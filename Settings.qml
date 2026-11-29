@@ -601,9 +601,12 @@ FloatingWindow {
         if (!win.visible && Bus.settingsOpen)
             Bus.settingsOpen = false;
         if (win.visible) {
+            win.probeProtection();
+            surface.openBegin();
             surface.forceActiveFocus();
             DiagnosticBus.append("rack: window mapped");
         } else {
+            surface.openEnd();
             // A drawer is transient. Leaving one out across an unmap means
             // the next "open Settings" comes up showing a drawer nobody
             // asked for, over the page they deep-linked to.
@@ -616,6 +619,66 @@ FloatingWindow {
     Item {
         id: surface
         anchors.fill: parent
+
+        // ── OPEN (polish 2026-11-28) ── each time the window goes from hidden to shown, its content
+        // fades in and rises Theme.openRisePx over Theme.durOpen (160 ms) on Theme.curveRise: the
+        // Presence primitive's tokens and curve, no bounce. Reduced motion (durOpen is motionMs, so 0)
+        // skips it: the content is simply there. The rise is a Translate, so layout never moves.
+        //   - Driven here, not by wrapping the surface in Presence: Presence keeps its content
+        //     invisible until the fade starts, and an invisible surface cannot take the keyboard
+        //     focus onVisibleChanged gives it on the same frame. Opacity 0 keeps focus working.
+        //   - It STARTS ON THE FIRST FRAME THE WINDOW ACTUALLY PRESENTS, not when `visible` flips.
+        //     Measured in the fenced harness on the real window (4 runs): the first frame lands
+        //     54-198 ms after visible turns true, and visibleChanged(true) arrives a SECOND time
+        //     199-384 ms in with no false between. Started from onVisibleChanged, the fade was mostly spent before it was
+        //     seen, then restarted: the content showed at 0.88 and jumped back to 0. So only a real
+        //     hidden -> shown edge arms it, and the first frameSwapped after that runs it. If no frame
+        //     is presented within Theme.durSettle the fade runs anyway, so the content can never be
+        //     left at 0.
+        //   - CLOSE IS INSTANT. `visible` follows Bus.settingsOpen through a Binding, and the WM's
+        //     close (Super+Q) reaches Qt as a close request that hides the window at once, under the
+        //     compositor's own close animation; a sink would have to keep the window mapped after
+        //     `visible` went false, fighting both.
+        property real openP: 1
+        property bool openShown: false     // the last edge acted on: true between a show and a hide
+        property bool openArmed: false     // shown, at 0, waiting for its first presented frame
+        opacity: surface.openP
+        transform: Translate { y: (1 - surface.openP) * Theme.openRisePx }
+        function openBegin() {
+            if (surface.openShown) return;          // the repeated visibleChanged(true): already handled
+            surface.openShown = true;
+            openRise.stop();
+            if (Theme.durOpen <= 0) { surface.openP = 1; return; }
+            surface.openP = 0;
+            surface.openArmed = true;
+            openFallback.restart();
+        }
+        function openGo() {
+            if (!surface.openArmed) return;
+            surface.openArmed = false;
+            openFallback.stop();
+            openRise.restart();
+        }
+        function openEnd() {
+            surface.openShown = false;
+            surface.openArmed = false;
+            openFallback.stop();
+            openRise.stop();
+            surface.openP = 1;
+        }
+        NumberAnimation {
+            id: openRise
+            target: surface; property: "openP"
+            from: 0; to: 1
+            duration: Theme.durOpen
+            easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveRise
+        }
+        Connections {
+            target: surface.Window.window
+            enabled: surface.openArmed
+            function onFrameSwapped() { surface.openGo(); }
+        }
+        Timer { id: openFallback; interval: Theme.durSettle; onTriggered: surface.openGo() }
 
         // ── the window ground — unchanged recipe (TRK-3050 / 3310 / 3745) ──
         // CutRect floor under the Pane so a terminal never shows through
@@ -679,7 +742,6 @@ FloatingWindow {
                         anchors.fill: parent
                         cornerRadius: Theme.r2; level: 1
                         floorOn: true; ground: Theme.elevated
-                        lifted: search.activeFocus
                     }
                     SetDisc {
                         x: Theme.s4 + 2; anchors.verticalCenter: parent.verticalCenter
@@ -752,6 +814,15 @@ FloatingWindow {
                         HoverHandler { id: clearHov; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: { search.text = ""; search.forceActiveFocus(); } }
                     }
+                    // FOCUS (polish 2026-11-28): a lit FocusRing (Theme.focusRing, 1 px, plus its halo
+                    // Theme.focusRingGap outside) while the field has focus; nothing when idle. It replaces
+                    // the rim lift the field used to take on focus, so focus is one treatment, not two
+                    // lit edges on top of each other.
+                    FocusRing {
+                        anchors.fill: parent
+                        radius: Theme.r2
+                        active: search.activeFocus
+                    }
                 }
 
                 Text {
@@ -789,7 +860,9 @@ FloatingWindow {
                                 spacing: Theme.s2
 
                                 SetIndexRow {
-                                    disc: SetIcons.CATEGORY_DISC[navEntry.modelData.id] || ""
+                                    // Privacy & security wears the protection state's shield (round 2)
+                                    disc: navEntry.modelData.id === "privacy" ? win.protDisc
+                                                                              : (SetIcons.CATEGORY_DISC[navEntry.modelData.id] || "")
                                     glyph: SetIcons.CATEGORY_GLYPH[navEntry.modelData.id] || "gear"
                                     label: navEntry.modelData.title
                                     // the Updates entry carries a real, changing number
@@ -797,7 +870,10 @@ FloatingWindow {
                                            ? String(UpdateWatch.count)
                                            : (navEntry.pageCount > 0 ? String(navEntry.pageCount) : "")
                                     current: win.currentCategory === navEntry.modelData.id
-                                    focusRing: sidebar.activeFocus && current
+                                    // ONE element shows focus (round 2): the sidebar FocusScope is also
+                                    // activeFocus while the search field inside it has the focus, which
+                                    // lit this outline next to the search FocusRing. Only the index itself.
+                                    focusRing: sidebar.activeFocus && !search.activeFocus && current
                                     onTapped: {
                                         win.openCategory(navEntry.modelData.id);
                                         sidebar.forceActiveFocus();
@@ -1186,6 +1262,46 @@ FloatingWindow {
         }
     }
 
+    // ── PROTECTION: is anything guarding the machine? ───────────────────────────
+    // The same three probes Home ran on its own (a firewall, an encrypted volume, Secure Boot), now
+    // held by the window (round 2) so the Home row, the Rooms row and the index entry of Privacy &
+    // security show ONE state: the shield carried its tick while the chip said "0 of 3 on". Probed
+    // each time Home is built and each time the window opens.
+    property bool protFw: false
+    property bool protEnc: false
+    property bool protSb: false
+    property bool protProbed: false
+    readonly property int protScore: (win.protFw ? 1 : 0) + (win.protEnc ? 1 : 0) + (win.protSb ? 1 : 0)
+    // The glyph by state: all three on = the shield with the tick ("security-high"); one or two =
+    // "security-medium"; none = "security-low"; not probed yet = "security-medium" (no claim either
+    // way). medium / low are the icon theme's names for those states. SetDiscArt.js has no drawing
+    // for either yet, so SetDisc draws the house outline shield (NyxIcons "shield": outline, no tick,
+    // no fill) for both, from the row's / entry's "shield" glyph, until Foundation adds them.
+    readonly property string protDisc: !win.protProbed ? "security-medium"
+                                       : (win.protScore === 3 ? "security-high"
+                                          : (win.protScore === 0 ? "security-low" : "security-medium"))
+    function probeProtection() { protProbe.running = true; }
+    Process {
+        id: protProbe
+        running: true
+        command: ["sh", "-c",
+            'f=$(systemctl is-active firewalld 2>/dev/null); u=$(systemctl is-active ufw 2>/dev/null); '
+          + 'if [ "$f" = active ] || [ "$u" = active ]; then echo fw=1; else echo fw=0; fi; '
+          + 'l=$(lsblk -o FSTYPE -n 2>/dev/null | grep -c crypto_LUKS || true); '
+          + 'if [ "${l:-0}" -gt 0 ]; then echo enc=1; else echo enc=0; fi; '
+          + 'p=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c; '
+          + 'if [ -r "$p" ] && [ "$(od -An -t u1 "$p" 2>/dev/null | awk \'{print $NF}\')" = 1 ]; then echo sb=1; else echo sb=0; fi']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(this.text);
+                win.protFw = t.indexOf("fw=1") >= 0;
+                win.protEnc = t.indexOf("enc=1") >= 0;
+                win.protSb = t.indexOf("sb=1") >= 0;
+                win.protProbed = true;
+            }
+        }
+    }
+
     // ══ HOME ════════════════════════════════════════════════════════════
     // Windows' landing / the macOS account header: who you are, what this
     // machine is, the five things people check most, and the switches they
@@ -1209,31 +1325,14 @@ FloatingWindow {
             boundsBehavior: Flickable.StopAtBounds
             ScrollRail { flick: homeFlick }
 
-            // Protection: is anything guarding the machine? The same three probes as before.
-            property bool fw: false
-            property bool enc: false
-            property bool sb: false
-            property bool probed: false
-            readonly property int score: (fw ? 1 : 0) + (enc ? 1 : 0) + (sb ? 1 : 0)
-            Process {
-                running: true
-                command: ["sh", "-c",
-                    'f=$(systemctl is-active firewalld 2>/dev/null); u=$(systemctl is-active ufw 2>/dev/null); '
-                  + 'if [ "$f" = active ] || [ "$u" = active ]; then echo fw=1; else echo fw=0; fi; '
-                  + 'l=$(lsblk -o FSTYPE -n 2>/dev/null | grep -c crypto_LUKS || true); '
-                  + 'if [ "${l:-0}" -gt 0 ]; then echo enc=1; else echo enc=0; fi; '
-                  + 'p=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c; '
-                  + 'if [ -r "$p" ] && [ "$(od -An -t u1 "$p" 2>/dev/null | awk \'{print $NF}\')" = 1 ]; then echo sb=1; else echo sb=0; fi']
-                stdout: StdioCollector {
-                    onStreamFinished: {
-                        var t = String(this.text);
-                        homeFlick.fw = t.indexOf("fw=1") >= 0;
-                        homeFlick.enc = t.indexOf("enc=1") >= 0;
-                        homeFlick.sb = t.indexOf("sb=1") >= 0;
-                        homeFlick.probed = true;
-                    }
-                }
-            }
+            // Protection: the window's probe (win.prot*), run again each time Home is built.
+            Component.onCompleted: win.probeProtection()
+            // NO DATA YET (round 2): until Sys has measured / (or when its figures are not numbers) the
+            // Storage row says "Checking…", shows no percentage and keeps its meter as an EMPTY TRACK, so
+            // the row has the height it has with data (the meter row is 64) and nothing moves when the
+            // figures land. It never prints "undefined", "NaN" or a "0%" nobody measured.
+            readonly property bool diskKnown: typeof Sys.diskText === "string" && Sys.diskText !== ""
+                                              && typeof Sys.diskPercent === "number" && isFinite(Sys.diskPercent)
             readonly property int btConnected: {
                 var n = 0, d = Sys.btDevices;
                 for (var i = 0; i < d.length; i++)
@@ -1252,8 +1351,10 @@ FloatingWindow {
                 SetCard {
                     heading: qsTr("Account")
                     SetRow {
+                        // the machine facts arrive a moment after the window is made: a plain name until then,
+                        // never a blank title
                         title: win.machineFact("realname") !== "" ? win.machineFact("realname")
-                                                                 : win.machineFact("user")
+                               : (win.machineFact("user") !== "" ? win.machineFact("user") : qsTr("Your account"))
                         sub: win.machineFact("admin") === "yes"
                              ? qsTr("Local account · Administrator") : qsTr("Local account")
                         implicitHeight: Theme.gramRowHero
@@ -1268,7 +1369,7 @@ FloatingWindow {
                     }
                     SetRow {
                         disc: "computer-laptop"
-                        title: win.machineFact("host")
+                        title: win.machineFact("host") !== "" ? win.machineFact("host") : qsTr("This computer")
                         sub: win.machineFact("model")
                         valueText: qsTr("Rename")
                         navigates: true
@@ -1279,35 +1380,43 @@ FloatingWindow {
                 SetCard {
                     heading: qsTr("Status")
                     SetRow {
-                        disc: "security-high"
+                        disc: win.protDisc
+                        icon: "shield"
                         title: qsTr("Protection")
-                        sub: !homeFlick.probed ? qsTr("Checking…")
-                             : (homeFlick.fw ? qsTr("Firewall on") : qsTr("Firewall off: inbound is open"))
-                               + " · " + (homeFlick.enc ? qsTr("Encrypted volume present")
-                                                        : qsTr("Encrypted volumes: none on this machine"))
-                               + " · " + (homeFlick.sb ? qsTr("Secure Boot: firmware reports it is on")
-                                                       : qsTr("Secure Boot: firmware reports it is off"))
-                        chip: !homeFlick.probed ? "" : (homeFlick.score === 3 ? qsTr("Secured")
-                                                                              : qsTr("%1 of 3 on").arg(homeFlick.score))
-                        chipTone: homeFlick.score === 3 ? "ok" : (homeFlick.score === 0 ? "hot" : "warn")
+                        // ONE LINE IN EVERY STATE (round 2): it was cut with an ellipsis whenever the
+                        // firewall was off. Short words, the Security page's own (Firewall on/off, an
+                        // encrypted volume, Secure Boot on/off); the detail is on that page.
+                        sub: !win.protProbed ? qsTr("Checking…")
+                             : (win.protFw ? qsTr("Firewall on") : qsTr("Firewall off"))
+                               + " · " + (win.protEnc ? qsTr("Encrypted volume") : qsTr("No encrypted volume"))
+                               + " · " + (win.protSb ? qsTr("Secure Boot on") : qsTr("Secure Boot off"))
+                        chip: !win.protProbed ? "" : (win.protScore === 3 ? qsTr("Secured")
+                                                                          : qsTr("%1 of 3 on").arg(win.protScore))
+                        chipTone: win.protScore === 3 ? "ok" : (win.protScore === 0 ? "hot" : "warn")
                         implicitHeight: Theme.gramRowHero
                         navigates: true
                         chevron: false
-                        onActivated: win.openKey(!homeFlick.fw ? "firewall" : (!homeFlick.sb ? "secboot" : "security"))
+                        onActivated: win.openKey(!win.protFw ? "firewall" : (!win.protSb ? "secboot" : "security"))
                     }
                     SetRow {
                         disc: "drive-harddisk"
                         title: qsTr("Storage")
-                        sub: Sys.diskText !== "" ? Sys.diskText + qsTr(" used") : qsTr("Measuring…")
-                        meter: Sys.diskPercent / 100
-                        valueText: Sys.diskPercent + "%"
+                        sub: homeFlick.diskKnown ? Sys.diskText + qsTr(" used") : qsTr("Checking…")
+                        meter: homeFlick.diskKnown ? Sys.diskPercent / 100 : 0
+                        valueText: homeFlick.diskKnown ? Sys.diskPercent + "%" : ""
+                        // the slot keeps the width of the widest value in both states (round 3): the
+                        // meter's track is the same length while "Checking…" and with the figures
+                        valueReserve: "100%"
                         navigates: true
                         onActivated: win.openKey("storage")
                     }
                     SetRow {
                         disc: "system-software-update"
                         title: qsTr("Updates")
-                        sub: UpdateWatch.count > 0 ? UpdateWatch.label : qsTr("Up to date")
+                        // "Up to date" only after a check has run (UpdateWatch.checkedAt, the same rule as
+                        // SetInstHome); a machine that never checked says so
+                        sub: UpdateWatch.count > 0 ? UpdateWatch.label
+                             : (UpdateWatch.checkedAt > 0 ? qsTr("Up to date") : qsTr("Not checked"))
                         chip: UpdateWatch.count > 0 ? String(UpdateWatch.count) : ""
                         chipTone: "warn"
                         navigates: true
@@ -1320,7 +1429,10 @@ FloatingWindow {
                     SetRow {
                         disc: "network-wireless"
                         title: qsTr("Wi-Fi")
-                        sub: Sys.wifiOn ? (Sys.wifiName || qsTr("Not connected")) : qsTr("The wireless radio is off")
+                        // Sys.wifiName is "On" / "Off" when no network is joined: those are states, not names
+                        sub: !Sys.wifiOn ? qsTr("The wireless radio is off")
+                             : (Sys.wifiName && Sys.wifiName !== "On" && Sys.wifiName !== "Off" ? Sys.wifiName
+                                                                                                 : qsTr("Not connected"))
                         chip: Sys.wifiOn ? qsTr("On") : qsTr("Off")
                         chipTone: Sys.wifiOn ? "ok" : "dim"
                         navigates: true
@@ -1354,10 +1466,15 @@ FloatingWindow {
                             id: room
                             required property var modelData
                             readonly property int pages: SettingsCatalog.inCategory(room.modelData.id).length
-                            disc: SetIcons.CATEGORY_DISC[room.modelData.id] || ""
+                            // Privacy & security wears the protection state's shield (round 2)
+                            disc: room.modelData.id === "privacy" ? win.protDisc
+                                                                  : (SetIcons.CATEGORY_DISC[room.modelData.id] || "")
                             icon: SetIcons.CATEGORY_GLYPH[room.modelData.id] || "gear"
                             title: room.modelData.title
-                            sub: room.modelData.blurb
+                            // System's caption is the approved Home's (round 2); the catalog's blurb for
+                            // it ends "power and storage" and is left as it is for its other readers
+                            sub: room.modelData.id === "system" ? qsTr("Display, sound, notifications, power and more")
+                                                                : room.modelData.blurb
                             valueText: room.pages > 0 ? String(room.pages) : ""
                             navigates: true
                             onActivated: win.openCategory(room.modelData.id)
