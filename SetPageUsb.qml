@@ -12,7 +12,6 @@ pragma ComponentBehavior: Bound
 // whole reason a desktop can offer this without asking for a password.
 import Quickshell
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -34,6 +33,8 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("USB")
+        // the plug (the "usb" disc is the removable-media drawing, which reads as a phone; see report)
+        icon: "plug"
         status: UsbWatch.scanned ? qsTr("%1 attached").arg(UsbWatch.devices.length) : qsTr("Reading")
         level: UsbWatch.scanned && UsbWatch.devices.length > 0 ? 0 : -1
         readouts: [
@@ -55,6 +56,7 @@ SetPage {
 
         SetRow {
             visible: UsbWatch.devices.length === 0
+            icon: "disk"
             title: qsTr("Removable drives")
             sub: UsbWatch.scanned ? qsTr("Nothing removable is connected") : qsTr("Looking…")
         }
@@ -68,6 +70,7 @@ SetPage {
                 readonly property bool mounted: modelData.mount !== ""
                 readonly property bool busy: UsbWatch.busyPath === modelData.path
 
+                icon: "disk"
                 title: modelData.name
                 sub: {
                     var bits = [];
@@ -80,25 +83,20 @@ SetPage {
                     return bits.join(" · ");
                 }
                 valueText: modelData.size !== "" ? modelData.size : ""
+                // the other two actions are on the row's right-click menu (two buttons stood on one row)
+                menuRows: dev.mounted
+                    ? [ { label: qsTr("Close, keep it plugged in"), action: function () { UsbWatch.unmount(dev.modelData.path); } } ]
+                    : [ { label: qsTr("Eject"), action: function () { UsbWatch.eject(dev.modelData.path); } } ]
 
-                RowLayout {
-                    spacing: Theme.s4
-
-                    SetButton {
-                        text: dev.mounted ? qsTr("Close") : qsTr("Open")
-                        tone: page.tone
-                        busy: dev.busy
-                        onClicked: dev.mounted ? UsbWatch.unmount(dev.modelData.path)
-                                               : UsbWatch.mount(dev.modelData.path)
-                    }
-
-                    SetButton {
-                        text: qsTr("Eject")
-                        danger: true
-                        confirmText: qsTr("Power off %1").arg(dev.modelData.name)
-                        busy: dev.busy
-                        onClicked: UsbWatch.eject(dev.modelData.path)
-                    }
+                // ONE control: Open while it is closed, Eject once it is open. Eject is a NEUTRAL button:
+                // it closes the drive first and then powers it off, so nothing is lost (it was drawn
+                // as a danger button and asked twice).
+                SetButton {
+                    text: dev.mounted ? qsTr("Eject") : qsTr("Open")
+                    tone: page.tone
+                    busy: dev.busy
+                    onClicked: dev.mounted ? UsbWatch.eject(dev.modelData.path)
+                                           : UsbWatch.mount(dev.modelData.path)
                 }
             }
         }
@@ -112,18 +110,22 @@ SetPage {
               + qsTr("process runs. Watching only starts while one of them is on.")
 
         SetRow {
+            icon: "bell"
             title: qsTr("Show a notification")
             sub: qsTr("A pop-up naming the drive when it is connected and when it is removed")
             SetSwitch { key: "usb_notify"; defaultValue: true; tone: page.tone }
         }
 
         SetRow {
+            icon: "folder"
             title: qsTr("Open it automatically")
-            sub: qsTr("Opens the drive as soon as it appears, so it is ready without a click")
+            // (the fact that stood as its own row, "Drives open automatically", is said here)
+            sub: qsTr("Opens the drive as soon as it appears · under your own account, no password needed")
             SetSwitch { key: "usb_automount"; defaultValue: true; tone: page.tone }
         }
 
         SetRow {
+            icon: "play"
             title: qsTr("After connecting")
             sub: qsTr("What to do once a drive is ready · Ask shows the plug-in pop-up")
 
@@ -140,10 +142,13 @@ SetPage {
         }
 
         SetRow {
+            icon: "refresh"
             title: qsTr("Check again now")
-            sub: UsbWatch.devices.length === 1
-                 ? qsTr("1 removable drive found")
-                 : qsTr("%1 removable drives found").arg(UsbWatch.devices.length)
+            // (the fact that stood as its own row, "Always up to date", is said here)
+            sub: (UsbWatch.devices.length === 1
+                  ? qsTr("1 removable drive found")
+                  : qsTr("%1 removable drives found").arg(UsbWatch.devices.length))
+                 + qsTr(" · the list also updates by itself")
 
             SetButton {
                 text: qsTr("Rescan")
@@ -152,15 +157,6 @@ SetPage {
             }
         }
 
-        SetRow {
-            title: qsTr("Drives open automatically")
-            sub: qsTr("Under your own account · no administrator password is needed")
-        }
-
-        SetRow {
-            title: qsTr("Always up to date")
-            sub: qsTr("The list updates the moment a drive is plugged in or removed")
-        }
     }
 
     // TRK-3423 — this page owns the three usb_* keys (the Notifications copy
