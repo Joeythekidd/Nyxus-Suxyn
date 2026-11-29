@@ -30,7 +30,6 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -39,6 +38,23 @@ SetPage {
 
     title: qsTr("Health")
     blurb: qsTr("Whether the desktop is working, and what to do when it is not.")
+
+    // A command that fails says so in ONE banner at the top of the page, in the row family
+    // (SetPage's own failure note is loose amber text above the first section; batch 1 retires it
+    // on this page). The note clears itself when the same command next succeeds.
+    property var problems: []
+    function problem(code, msg) {
+        if (code !== 0) {
+            if (page.problems.indexOf(msg) < 0)
+                page.problems = page.problems.concat([msg]);
+        } else {
+            page.problems = page.problems.filter(function (x) { return x !== msg; });
+        }
+    }
+    SetBanner {
+        visible: page.problems.length > 0
+        text: page.problems.join(" · ")
+    }
 
     // ── state ───────────────────────────────────────────────────────────
     property var checks: []
@@ -70,45 +86,106 @@ SetPage {
         if (level === "warn") return Theme.warn;
         return Theme.danger;
     }
+    // A level is a status CHIP (ok / warn / hot), in plain words: it was bare mono "FAIL" / "WARN"
     function levelText(level) {
-        if (level === "ok")   return "OK";
-        if (level === "warn") return "WARN";
-        return "FAIL";
+        if (level === "ok")   return qsTr("OK");
+        if (level === "warn") return qsTr("Warning");
+        return qsTr("Failed");
     }
-    function pillLevel(level) {
-        return level === "ok" ? 0 : level === "warn" ? 1 : 2;
+    function levelTone(level) {
+        return level === "ok" ? "ok" : level === "warn" ? "warn" : "hot";
     }
-    function levelGlyph(level) {
-        if (level === "ok")   return "";
-        if (level === "warn") return "warn";
-        return "";
+    // What a check or a checklist row is ABOUT decides its glyph, never its level: a warning
+    // triangle in place of the Bluetooth glyph said "Bluetooth" and "warning" with one picture
+    function checkGlyph(name) {
+        var n = " " + String(name || "").toLowerCase() + " ";
+        var map = [["bluetooth", "bt"], ["wi-fi", "wifi"], ["wifi", "wifi"], ["network", "net"], ["internet", "globe"],
+                   ["dns", "globe"], ["audio", "sound-high"], ["sound", "sound-high"], ["pipewire", "sound-high"],
+                   ["microphone", "mic"], ["display", "display"], ["screen", "display"], ["monitor", "display"],
+                   ["gpu", "chip"], ["graphics", "chip"], ["backup", "history"], ["snapshot", "history"],
+                   ["disk", "disk"], ["storage", "disk"], ["space", "disk"], ["memory", "layers"], ["swap", "layers"],
+                   ["update", "refresh"], ["package", "box"], ["battery", "battery"], ["power", "power"],
+                   ["heat", "temp"], ["temperature", "temp"], ["thermal", "temp"], ["fan", "wind"],
+                   ["time", "clock"], ["clock", "clock"], ["ntp", "clock"], ["keyring", "key"], ["password", "key"],
+                   ["polkit", "shield"], ["firewall", "shield"], ["secure", "shield"], ["portal", "share"],
+                   ["clipboard", "clip"], ["printer", "printer"], ["usb", "usb"], ["camera", "cam"],
+                   ["keyboard", "kb"], ["mouse", "mouse"], ["touchpad", "mouse"], ["session", "win"],
+                   ["shell", "win"], ["greeter", "lock"], ["lock", "lock"], ["journal", "log"], ["log", "log"],
+                   ["service", "gear"], ["unit", "gear"]];
+        for (let i = 0; i < map.length; i++)
+            if (n.indexOf(map[i][0]) >= 0) return map[i][1];
+        return "check";
+    }
+    // A background process: what it does decides the glyph, the gear for the rest
+    function procGlyph(name) {
+        var n = String(name || "").toLowerCase();
+        var map = [["quickshell", "win"], ["shell", "win"], ["swww", "img"], ["hyprpaper", "img"], ["wallpaper", "img"],
+                   ["keyring", "key"], ["cliphist", "clip"], ["clip", "clip"], ["pipewire", "sound-high"],
+                   ["wireplumber", "sound-high"], ["pulse", "sound-high"], ["polkit", "shield"], ["portal", "share"],
+                   ["notif", "bell"], ["idle", "moon"], ["lock", "lock"], ["blue", "bt"], ["network", "net"],
+                   ["backup", "history"], ["snap", "history"], ["update", "refresh"], ["tape", "record"],
+                   ["media", "media"], ["weather", "cloud"], ["usb", "usb"], ["battery", "battery"]];
+        for (let i = 0; i < map.length; i++)
+            if (n.indexOf(map[i][0]) >= 0) return map[i][1];
+        return "gear";
+    }
+    // A unit's state as a person says it (the chip), never the raw systemd words
+    function stateWord(active) {
+        var a = String(active || "");
+        if (a === "active") return qsTr("Running");
+        if (a === "failed") return qsTr("Failed");
+        if (a === "activating") return qsTr("Starting");
+        if (a === "deactivating") return qsTr("Stopping");
+        return qsTr("Not running");
+    }
+    function stateTone(active) {
+        var a = String(active || "");
+        return a === "active" ? "ok" : a === "failed" ? "hot" : a === "activating" ? "dim" : "warn";
     }
     function fmtRss(kb) {
         if (kb === null || kb === undefined) return "";
         if (kb >= 1024) return Math.round(kb / 1024) + " MiB";
         return kb + " KiB";
     }
+    // What a running unit costs, in words: "0.3% processor · 12 MiB memory · restarted twice". The
+    // state itself is the chip; the pid and the raw "active (running)" are not shown.
     function unitLine(u) {
         var bits = [];
-        bits.push(u.active + (u.sub && u.sub !== u.active ? " (" + u.sub + ")" : ""));
-        if (u.pid) bits.push("pid " + u.pid);
-        if (u.cpu_pct !== null && u.cpu_pct !== undefined) bits.push(u.cpu_pct.toFixed(1) + "% cpu");
+        if (u.active !== "active") return "";
+        if (u.cpu_pct !== null && u.cpu_pct !== undefined) bits.push(qsTr("%1% processor").arg(Number(u.cpu_pct).toFixed(1)));
         var r = page.fmtRss(u.rss_kb);
-        if (r !== "") bits.push(r);
-        if (u.restarts > 0) bits.push(u.restarts + " restart" + (u.restarts === 1 ? "" : "s"));
+        if (r !== "") bits.push(qsTr("%1 memory").arg(r));
+        if (u.restarts > 0) bits.push(u.restarts === 1 ? qsTr("restarted once") : qsTr("restarted %1 times").arg(u.restarts));
         return bits.join(" · ");
     }
-    function headline() {
-        if (!page.doctorDone) return page.doctorError !== "" ? "NO ANSWER" : "READING";
-        if (page.summary.fail > 0) return page.summary.fail + " FAIL";
-        if (page.summary.warn > 0) return page.summary.warn + " WARN";
-        return "ALL UP";
+    function checkLine(c) {
+        var bits = [String(c.detail || "")];
+        if (c.level !== "ok" && c.fix) bits.push(qsTr("Do this: %1").arg(c.fix));
+        if (c.level !== "ok" && c.if_ignored) bits.push(qsTr("If you wait: %1").arg(c.if_ignored));
+        return bits.filter(function (s) { return s !== ""; }).join(" · ");
     }
     function headlineCaption() {
         if (!page.doctorDone)
-            return page.doctorError !== "" ? page.doctorError : "nyxus doctor is running…";
-        return page.summary.ok + " OK · " + page.summary.warn + " WARN · " + page.summary.fail + " FAIL"
-               + (page.doctorStamp !== "" ? qsTr(" · as of ") + page.doctorStamp : "");
+            return page.doctorError !== "" ? qsTr("The system checks did not answer · check again in a moment")
+                                           : qsTr("Checking this computer…");
+        var n = function (k, one, many) { return k === 1 ? one : many.arg(k); };
+        return [n(page.summary.ok, qsTr("1 passed"), qsTr("%1 passed")),
+                n(page.summary.warn, qsTr("1 warning"), qsTr("%1 warnings")),
+                n(page.summary.fail, qsTr("1 failed"), qsTr("%1 failed"))].join(" · ")
+               + (page.doctorStamp !== "" ? " · " + qsTr("checked at %1").arg(page.doctorStamp.substring(0, 5)) : "");
+    }
+    // The bundle preview names a source as the command that reads it ("nyxus-doctor --json --fast,
+    // after redaction"). The row says it in words: what collects it, and whether it is cleaned.
+    function sourceText(src) {
+        var s = String(src || "").trim();
+        if (s === "") return "";
+        var tool = s.split(/[\s,]+/)[0].replace(/^.*\//, "");
+        var cleaned = /redact/i.test(s);
+        return qsTr("Collected by %1").arg(tool) + (cleaned ? " · " + qsTr("private details removed") : "");
+    }
+    function sentence(t) {
+        var s = String(t || "").trim();
+        return s === "" ? "" : s.charAt(0).toUpperCase() + s.substring(1);
     }
     function serviceRows() {
         var out = [];
@@ -314,7 +391,7 @@ SetPage {
             }
         }
     }
-    Process { id: copyProc; running: false; onExited: function (code) { page.track(code, qsTr("Could not copy to the clipboard.")); } }
+    Process { id: copyProc; running: false; onExited: function (code) { page.problem(code, qsTr("Could not copy to the clipboard.")); } }
 
     function refresh() {
         doctorProc.running = true;
@@ -333,89 +410,61 @@ SetPage {
     }
 
     // ══ the page ═══════════════════════════════════════════════════════
+    // DIRECTION A (Settings batch 1, 2026-11-28): one column, one row pattern. The summary row
+    // and "Run the checks again" are one row (its trailing control is the check button); every
+    // level is a status chip (it was bare FAIL / WARN text); every row keeps the glyph of what it
+    // is about (a warning triangle no longer stands in for Bluetooth); the recent trend is four
+    // rows, each with its own sparkline (it was a heading over a loose canvas that drew nothing
+    // until the samples arrived); the privacy lists are one row per item (they were cut off).
     readonly property int checkTotal: page.summary.ok + page.summary.warn + page.summary.fail
-
-    SetInstGeneric {
-        label: qsTr("Checks")
-        status: !page.doctorDone ? (page.doctorError !== "" ? qsTr("No answer") : qsTr("Reading"))
-                : page.summary.fail > 0 ? qsTr("Failing") : page.summary.warn > 0 ? qsTr("Warnings") : qsTr("All passing")
-        level: !page.doctorDone ? -1 : page.summary.fail > 0 ? 2 : page.summary.warn > 0 ? 1 : 0
-        live: page.doctorStamp !== "" ? qsTr("last checked ") + page.doctorStamp : ""
-        ringFrac: page.doctorDone && page.checkTotal > 0 ? page.summary.ok / page.checkTotal : -1
-        ringHot: page.doctorDone && page.summary.fail > 0
-        ringValue: page.doctorDone ? String(page.summary.ok) : ""
-        ringUnit: page.doctorDone ? "/ " + page.checkTotal : ""
-        readouts: [
-            { label: qsTr("Passed"), value: page.doctorDone ? String(page.summary.ok) : "—" },
-            { label: qsTr("Warnings"), value: page.doctorDone ? String(page.summary.warn) : "—", level: page.doctorDone && page.summary.warn > 0 ? 1 : 0 },
-            { label: qsTr("Failed"), value: page.doctorDone ? String(page.summary.fail) : "—", level: page.doctorDone && page.summary.fail > 0 ? 2 : 0 }
-        ]
-    }
+    readonly property string statusWord: !page.doctorDone ? (page.doctorError !== "" ? qsTr("No answer") : qsTr("Checking"))
+        : page.summary.fail > 0 ? qsTr("Failing") : page.summary.warn > 0 ? qsTr("Warnings") : qsTr("All passing")
+    readonly property string statusTone: !page.doctorDone ? "dim"
+        : page.summary.fail > 0 ? "hot" : page.summary.warn > 0 ? "warn" : "ok"
 
     SetCard {
         heading: qsTr("This machine, right now")
+        summary: page.statusWord
+        summaryTone: page.statusTone
         tone: page.tone
         note: qsTr("Every row is checked on this computer; nothing here uses the internet. ")
               + qsTr("A warning is a note, a failure names what is broken and the line under it is the fix.")
 
         SetRow {
+            icon: "heart"
             title: qsTr("Health")
             sub: page.headlineCaption()
-            valueText: page.headline()
-        }
-
-        SetRow {
-            icon: "refresh"
-            title: qsTr("Run the checks again")
-            sub: page.doctorStamp === "" ? qsTr("Reading…") : qsTr("Last read at ") + page.doctorStamp + qsTr(" · press Refresh to check again")
 
             SetButton {
-                text: qsTr("Refresh")
+                text: qsTr("Check again")
                 icon: "refresh"
                 tone: page.tone
                 busy: doctorProc.running || statusProc.running
+                busyText: qsTr("Checking…")
                 onClicked: page.refresh()
             }
         }
     }
 
     SetCard {
-        heading: qsTr("Service")
+        heading: qsTr("Upkeep")
         tone: page.tone
         note: qsTr("Upkeep reminders from the same checks. ")
               + qsTr("Every number is measured on this computer. A missing tool says unavailable, never zero.")
 
         SetRow {
+            visible: !page.doctorDone
+            icon: "check"
+            title: qsTr("Upkeep reminders")
+            sub: page.doctorError !== "" ? qsTr("Not available · the system checks did not answer")
+                                         : qsTr("Checking disk, backup, updates, memory, network and heat…")
+        }
+
+        SetRow {
             visible: page.serviceRows().length === 0 && page.doctorDone
+            icon: "check"
             title: qsTr("Nothing waiting")
             sub: qsTr("Disk, backup, updates, memory, network and heat are fine or not available")
-        }
-
-        SetRow {
-            visible: !page.doctorDone
-            title: qsTr("Checking…")
-        }
-
-        SetRow {
-            icon: "battery"
-            title: qsTr("Battery remaining")
-            sub: !Sys.hasBattery
-                 ? qsTr("Not available · this computer has no battery")
-                 : (Sys.batteryCharging
-                    ? qsTr("%1% remaining").arg(Sys.batteryPercent)
-                      + (Sys.batteryStatusWord.length ? " · " + Sys.batteryStatusWord : "")
-                    : (qsTr("%1% remaining").arg(Sys.batteryPercent)
-                       + (!Sys.batteryCharging && Sys.batteryPercent <= 15
-                          ? "\n" + qsTr("If you wait: the computer will sleep, then switch off")
-                          : "")))
-        }
-
-        SetRow {
-            icon: "clock"
-            title: qsTr("Screen time")
-            sub: Sys.uptimeText.length > 0
-                 ? qsTr("%1 since start-up · whole session, not per app").arg(Sys.uptimeText)
-                 : qsTr("Not available · the session time has not been read")
         }
 
         Repeater {
@@ -423,63 +472,81 @@ SetPage {
             delegate: SetRow {
                 id: svc
                 required property var modelData
-                icon: page.levelGlyph(svc.modelData.level)
+                icon: page.checkGlyph(svc.modelData.name)
                 title: svc.modelData.name
-                sub: svc.modelData.detail
-                     + (svc.modelData.fix ? "\n" + qsTr("Do this: ") + svc.modelData.fix : "")
-                     + (svc.modelData.if_ignored ? "\n" + qsTr("If you wait: ") + svc.modelData.if_ignored : "")
-
-                SetPill {
-                    text: page.levelText(svc.modelData.level)
-                    level: page.pillLevel(svc.modelData.level)
-                }
+                sub: page.checkLine(svc.modelData)
+                chip: page.levelText(svc.modelData.level)
+                chipTone: page.levelTone(svc.modelData.level)
             }
         }
 
         SetRow {
-            icon: "chip"
-            title: qsTr("Recent trend")
-            sub: qsTr("Processor, memory, temperature and network, updated every few seconds")
+            visible: Sys.hasBattery === true
+            icon: "battery"
+            title: qsTr("Battery remaining")
+            sub: {
+                var w = String(Sys.batteryStatusWord || "");
+                if (Sys.batteryCharging)
+                    return w !== "" ? w.charAt(0).toUpperCase() + w.substring(1) : qsTr("On the charger");
+                return Sys.batteryPercent <= 15 ? qsTr("On battery · if you wait, it will sleep, then switch off")
+                                                : qsTr("On battery");
+            }
+            valueText: qsTr("%1%").arg(Sys.batteryPercent)
         }
-        Canvas {
-            id: healthSpark
-            implicitHeight: 48
-            Layout.fillWidth: true
-            onWidthChanged: requestPaint()
-            Connections {
-                target: Sys
-                function onHistCpuChanged() { healthSpark.requestPaint(); }
-            }
-            onPaint: {
-                var ctx = getContext("2d");
-                ctx.reset();
-                function stroke(samples, color) {
-                    var s = samples || [];
-                    if (s.length < 2 || width < 8) return;
-                    var mx = 1;
-                    for (var i = 0; i < s.length; i++)
-                        if (Number(s[i]) > mx) mx = Number(s[i]);
-                    ctx.strokeStyle = color;
-                    ctx.lineWidth = 1.4;
-                    ctx.beginPath();
-                    for (var j = 0; j < s.length; j++) {
-                        var x = j * (width - 1) / (s.length - 1);
-                        var y = height - 1 - (Number(s[j]) / mx) * (height - 2);
-                        if (j === 0) ctx.moveTo(x, y);
-                        else ctx.lineTo(x, y);
-                    }
-                    ctx.stroke();
-                }
-                stroke(Sys.histCpu, Theme.paintLayers.glacier[5]);
-                stroke(Sys.histMem, Theme.paintLayers.glacier[0]);
-                if (Sys.hasTemp)
-                    // TRK-3432: was magma[5] — magma's registered role is
-                    // destroy/record, not a chart series. warn (gold) is the
-                    // sanctioned heat-adjacent ink, and it stays legible
-                    // beside the three glacier rungs.
-                    stroke(Sys.histTemp, Theme.warn);
-                stroke(Sys.histNet, Theme.lookSeam);
-            }
+
+        SetRow {
+            visible: String(Sys.uptimeText || "") !== ""
+            icon: "clock"
+            title: qsTr("Screen time")
+            sub: qsTr("Since start-up · the whole session, not per app")
+            valueText: String(Sys.uptimeText || "")
+        }
+    }
+
+    // ── the recent trend: one row per series, each with its sparkline ──────
+    component TrendRow: SetRow {
+        id: tr
+        property var samples: []
+        property string now: ""
+        readonly property bool ready: (tr.samples || []).length >= 2
+        sub: tr.ready ? tr.now : qsTr("Collecting samples · the line appears in a few seconds")
+        SetSpark {
+            visible: tr.ready
+            width: 180; height: 28
+            values: tr.samples || []
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Recent trend")
+        tone: page.tone
+        note: qsTr("Processor, memory, temperature and network, updated every few seconds.")
+
+        TrendRow {
+            icon: "chip"
+            title: qsTr("Processor")
+            samples: Sys.histCpu || []
+            now: qsTr("%1% busy now").arg(Number(Sys.cpuPercent || 0))
+        }
+        TrendRow {
+            icon: "layers"
+            title: qsTr("Memory")
+            samples: Sys.histMem || []
+            now: qsTr("%1% in use now").arg(Number(Sys.memPercent || 0))
+        }
+        TrendRow {
+            visible: Sys.hasTemp === true
+            icon: "temp"
+            title: qsTr("Temperature")
+            samples: Sys.histTemp || []
+            now: qsTr("%1 °C now").arg(Number(Sys.tempC || 0))
+        }
+        TrendRow {
+            icon: "net"
+            title: qsTr("Network")
+            samples: Sys.histNet || []
+            now: String(Sys.netText || "") !== "" && String(Sys.netText) !== "—"
+                 ? qsTr("%1 now").arg(String(Sys.netText)) : qsTr("Quiet now")
         }
     }
 
@@ -490,12 +557,14 @@ SetPage {
         // nyxus-welcome fires once on first login. The Health page re-runs it
         // on demand so the user can see whether audio, network, Bluetooth,
         // displays and backup are actually working on this machine.
-        note: qsTr("The first sign-in runs this once and keeps the result. Refresh runs the same checks again without changing anything.")
+        note: qsTr("The first sign-in runs this once and keeps the result. Check again runs the same checks without changing anything.")
 
         SetRow {
             visible: !page.hardwareDone
-            title: page.hardwareError !== "" ? page.hardwareError : qsTr("Reading hardware…")
-            sub: page.hardwareError !== "" ? qsTr("The hardware checklist command could not run.") : ""
+            icon: "check"
+            title: qsTr("Hardware checklist")
+            sub: page.hardwareError !== "" ? qsTr("Not available · the checklist tool could not run")
+                                           : qsTr("Reading the hardware…")
         }
 
         Repeater {
@@ -503,24 +572,27 @@ SetPage {
             delegate: SetRow {
                 id: hw
                 required property var modelData
-                icon: page.levelGlyph(hw.modelData.level)
+                icon: page.checkGlyph(hw.modelData.name)
                 title: hw.modelData.name
-                sub: hw.modelData.detail
+                sub: String(hw.modelData.detail || "")
                      + (hw.modelData.level !== "ok" && hw.modelData.fix
-                        ? "\n" + qsTr("Fix: ") + hw.modelData.fix : "")
-                valueText: page.levelText(hw.modelData.level)
+                        ? " · " + qsTr("Fix: ") + hw.modelData.fix : "")
+                chip: page.levelText(hw.modelData.level)
+                chipTone: page.levelTone(hw.modelData.level)
             }
         }
     }
 
     SetCard {
-        heading: qsTr("Checks")
+        heading: qsTr("System checks")
         tone: page.tone
 
         SetRow {
             visible: page.checks.length === 0
-            title: page.doctorError !== "" ? page.doctorError : qsTr("Checking…")
-            sub: page.doctorError !== "" ? qsTr("The health checks could not run on this computer") : ""
+            icon: "check"
+            title: qsTr("System checks")
+            sub: page.doctorError !== "" ? qsTr("Not available · the system check tool did not answer on this computer")
+                                         : qsTr("Checking…")
         }
 
         Repeater {
@@ -528,18 +600,11 @@ SetPage {
             delegate: SetRow {
                 id: chk
                 required property var modelData
-                icon: page.levelGlyph(chk.modelData.level)
+                icon: page.checkGlyph(chk.modelData.name)
                 title: chk.modelData.name
-                sub: chk.modelData.detail
-                     + (chk.modelData.level !== "ok" && chk.modelData.fix ? "\n" + qsTr("Fix: ") + chk.modelData.fix : "")
-                     + (chk.modelData.level !== "ok" && chk.modelData.if_ignored
-                        ? "\n" + qsTr("If you wait: ") + chk.modelData.if_ignored : "")
-
-                // The level chip: hairline + text in the level's rung. No fill.
-                SetPill {
-                    text: page.levelText(chk.modelData.level)
-                    level: page.pillLevel(chk.modelData.level)
-                }
+                sub: page.checkLine(chk.modelData)
+                chip: page.levelText(chk.modelData.level)
+                chipTone: page.levelTone(chk.modelData.level)
             }
         }
     }
@@ -553,7 +618,10 @@ SetPage {
 
         SetRow {
             visible: page.units.length === 0
-            title: page.statusError !== "" ? page.statusError : qsTr("Listing services…")
+            icon: "gear"
+            title: qsTr("Background services")
+            sub: page.statusError !== "" ? qsTr("Not available · the service list did not answer")
+                                         : qsTr("Listing services…")
         }
 
         Repeater {
@@ -561,13 +629,15 @@ SetPage {
             delegate: SetRow {
                 id: ur
                 required property var modelData
-                icon: ur.modelData.kind === "" ? "clock" : "gear"
+                icon: ur.modelData.kind === "" ? "clock" : page.procGlyph(ur.modelData.name)
                 title: ur.modelData.name
-                sub: (ur.modelData.purpose ? ur.modelData.purpose + "\n" : "") + page.unitLine(ur.modelData)
-                valueText: ur.modelData.switchable ? "" : (ur.modelData.active + " · " + ur.modelData.enabled)
+                sub: [String(ur.modelData.purpose || ""), page.unitLine(ur.modelData)]
+                     .filter(function (s) { return s !== ""; }).join(" · ")
+                chip: ur.modelData.switchable ? "" : page.stateWord(ur.modelData.active)
+                chipTone: page.stateTone(ur.modelData.active)
 
                 SetSwitch {
-                    visible: ur.modelData.switchable
+                    visible: ur.modelData.switchable === true
                     tone: page.tone
                     checked: ur.modelData.active === "active"
                              || ur.modelData.enabled === "enabled"
@@ -589,11 +659,13 @@ SetPage {
             delegate: SetRow {
                 id: pr
                 required property var modelData
+                icon: page.procGlyph(pr.modelData.name)
                 title: pr.modelData.name
-                sub: pr.modelData.purpose
-                valueText: pr.modelData.active === "active"
-                           ? page.unitLine(pr.modelData)
-                           : qsTr("not running")
+                sub: [String(pr.modelData.purpose || ""),
+                      pr.modelData.active === "active" ? page.unitLine(pr.modelData) : ""]
+                     .filter(function (s) { return s !== ""; }).join(" · ")
+                chip: page.stateWord(pr.modelData.active)
+                chipTone: page.stateTone(pr.modelData.active)
             }
         }
     }
@@ -606,46 +678,33 @@ SetPage {
         SetRow {
             visible: !page.diagnosticPreviewDone
             icon: "eye"
-            title: page.diagnosticPreviewError !== "" ? page.diagnosticPreviewError : qsTr("Building the preview…")
-            sub: page.diagnosticPreviewError !== "" ? qsTr("The diagnostic bundle is not available") : ""
+            title: qsTr("What the bundle holds")
+            sub: page.diagnosticPreviewError !== "" ? qsTr("Not available · the bundle tool is not installed")
+                                                    : qsTr("Building the preview…")
         }
 
         Repeater {
             model: page.previewRows("includes")
             delegate: SetRow {
                 required property var modelData
-                icon: "note"
-                title: modelData.file
-                sub: modelData.source
+                icon: "file"
+                title: String(modelData.file || "")
+                sub: page.sourceText(modelData.source)
             }
         }
 
         SetRow {
             visible: page.diagnosticPreviewDone
-            icon: "eye"
-            title: qsTr("Removed before saving")
-            sub: page.previewRows("redactions").join(" · ")
-        }
-
-        SetRow {
-            visible: page.diagnosticPreviewDone
-            icon: "trash"
-            title: qsTr("Never collected")
-            sub: page.previewRows("excludes").join(" · ")
-        }
-
-        SetRow {
             icon: "clip"
             title: qsTr("Create diagnostic bundle")
             sub: page.reportPath !== ""
-                 ? qsTr("Saved to ") + page.reportPath + qsTr(" · the path is copied")
-                 : qsTr("Saves a diagnostics file to Downloads and copies its location")
+                 ? qsTr("Saved to %1 · the path is copied").arg(page.reportPath)
+                 : qsTr("Saves the files above to Downloads and copies where")
 
             SetButton {
-                text: qsTr("Create bundle")
-                icon: "clip"
+                text: qsTr("Create")
+                icon: "save"
                 tone: page.tone
-                enabled: page.diagnosticPreviewDone && page.diagnosticPreviewError === ""
                 busy: page.reportBusy
                 busyText: qsTr("Writing…")
                 onClicked: reportProc.running = true
@@ -655,7 +714,37 @@ SetPage {
         SetRow {
             icon: "term"
             title: qsTr("In a terminal")
-            sub: qsTr("`nyxus doctor` for the full check · `nyxus status` for services")
+            sub: qsTr("nyxus doctor runs the full check · nyxus status lists the services")
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Removed before saving")
+        tone: page.tone
+        visible: page.diagnosticPreviewDone && page.previewRows("redactions").length > 0
+
+        Repeater {
+            model: page.diagnosticPreviewDone ? page.previewRows("redactions") : []
+            delegate: SetRow {
+                required property var modelData
+                icon: "eye-off"
+                title: page.sentence(modelData)
+            }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Never collected")
+        tone: page.tone
+        visible: page.diagnosticPreviewDone && page.previewRows("excludes").length > 0
+
+        Repeater {
+            model: page.diagnosticPreviewDone ? page.previewRows("excludes") : []
+            delegate: SetRow {
+                required property var modelData
+                icon: "ban"
+                title: page.sentence(modelData)
+            }
         }
     }
 }
