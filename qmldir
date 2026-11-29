@@ -464,3 +464,5 @@ ShotPin 1.0 ShotPin.qml
 ShotCountdown 1.0 ShotCountdown.qml
 ShotPinCard 1.0 ShotPinCard.qml
 ShotCountdownCard 1.0 ShotCountdownCard.qml
+NoteRender      1.0 NoteRender.qml
+NotesTasks      1.0 NotesTasks.qml
