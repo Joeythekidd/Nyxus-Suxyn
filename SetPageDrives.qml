@@ -275,12 +275,14 @@ SetPage {
             title: qsTr("Test mode")
             sub: qsTr("Open, eject and format are only described, never run")
         }
+        // also after a failed read: trying again is the one thing to do then
         SetRow {
-            visible: page.probed && !page.failed
+            visible: page.probed
             icon: "refresh"
             title: qsTr("Re-read the drives")
-            sub: page.mountedCount === 1 ? qsTr("1 open · the list also follows plugging in and pulling out")
-                                         : qsTr("%1 open · the list also follows plugging in and pulling out").arg(page.mountedCount)
+            sub: page.failed ? qsTr("Try reading the list again")
+                 : page.mountedCount === 1 ? qsTr("1 open · the list also follows plugging in and pulling out")
+                 : qsTr("%1 open · the list also follows plugging in and pulling out").arg(page.mountedCount)
             SetButton {
                 text: qsTr("Refresh")
                 tone: page.tone
