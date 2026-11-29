@@ -34,7 +34,8 @@
 // second press must be a separate one (MenuModel.confirmStep refuses a press inside
 // the double-click interval; a held Enter's repeats are dropped), the question
 // times out after MenuModel.confirmMs(), and moving the keyboard or the pointer off
-// the armed tile ends it. An unavailable Hibernate is HIDDEN, tile and sentence (owner
+// the armed tile ends it. The armed tile is drawn in Theme.danger, not in an
+// inviting accent. An unavailable Hibernate is HIDDEN, tile and sentence (owner
 // rule, LAYOUT_GRAMMAR 9c: no disabled rows); `now` still re-checks on its own.
 pragma ComponentBehavior: Bound
 import Quickshell
@@ -219,14 +220,13 @@ PanelWindow {
         }
     }
 
-    // Ice for rest chrome (Lock / Sleep / Hibernate). Magma only once a
-    // confirm action is armed (Logout / Restart / Shut down). glacier[0]
-    // is the hover rim, never a fill. Bar swirls stay the user's pick.
+    // Ice for rest chrome. glacier[0] is the hover rim, never a fill. An ARMED
+    // action (Log out / Restart / Shut down asked once) is Theme.danger - the
+    // menus' danger colour - in both looks; it used to be magma (an inviting
+    // primary, and a Magma colour on Glacier). Bar swirls stay the user's pick.
     readonly property color iceInteractive: Theme.stateLayer[0]
     readonly property color icePrimary:     Theme.stateLayer[5]
     readonly property color iceHairline:    Theme.lookSeam
-    readonly property color magmaInteractive: Theme.paintLayers.magma[0]
-    readonly property color magmaPrimary:     Theme.paintLayers.magma[5]
 
     // One press on the action `id`. A danger action arms on its first press and runs on a
     // second, SEPARATE press (MenuModel.confirmStep); anything else runs at once.
@@ -480,7 +480,7 @@ PanelWindow {
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
             font.letterSpacing: Theme.trackMicro * 2
-            color: root.pendingAction ? root.magmaInteractive : Theme.textDim
+            color: root.pendingAction ? Theme.danger : Theme.textDim
         }
         // The question, never cut off: a fixed width that WRAPS (no elide), so
         // "Shut down? Press again to confirm." reads whole in any language.
@@ -532,15 +532,12 @@ PanelWindow {
                 readonly property bool kbOn: root.kbId === act.aid && Bus.powerOpen
                 readonly property bool armed: root.pendingId === act.aid
                 readonly property bool dimmed: root.pendingId !== "" && !act.armed
-                // danger:true = loses the session. Magma only once it is armed.
-                readonly property bool hot: MenuModel.isDanger(act.modelData)
                 readonly property bool restIce:
                     act.modelData.id === "lock" || act.modelData.id === "sleep"
-                readonly property color tone: (act.hot && act.armed) ? root.magmaPrimary
-                    : root.icePrimary
+                // armed = asked once (only a danger action can be): the danger state
+                readonly property color tone: act.armed ? Theme.danger : root.icePrimary
                 readonly property real fade: act.dimmed ? 0.30 : 1.0
-                readonly property string pipKind: (act.hot && act.armed) ? "magma"
-                    : (act.restIce && hov.hovered ? "ice" : "off")
+                readonly property string pipKind: (!act.armed && act.restIce && hov.hovered) ? "ice" : "off"
 
                 // The keyboard highlight: a ring round the tile.
                 Rectangle {
@@ -550,7 +547,7 @@ PanelWindow {
                     radius: Theme.r2
                     color: "transparent"
                     border.width: 2
-                    border.color: (act.hot && act.armed) ? root.magmaInteractive : root.iceInteractive
+                    border.color: act.armed ? Theme.danger : root.iceInteractive
                     visible: act.kbOn
                 }
 
@@ -591,7 +588,14 @@ PanelWindow {
                         anchors.fill: parent
                         radius: Theme.r2
                         color: Theme.soften(Theme.paintLayers.glacier[5], 0.10)
-                        visible: hov.hovered || tap.pressed
+                        visible: (hov.hovered || tap.pressed) && !act.armed
+                    }
+                    // armed: the tile is washed in the danger colour (a warning, not an invitation)
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.r2
+                        color: Theme.soften(Theme.danger, Theme.aWash)
+                        visible: act.armed
                     }
 
                     GlassEdge {
@@ -633,14 +637,14 @@ PanelWindow {
                         strength: 0.62
                     }
                     // 1 px glacier[4] seam (widget chips). glacier[0] is the
-                    // hover rim, never a fill. Magma only while confirm-armed.
+                    // hover rim, never a fill. Theme.danger only while armed.
                     CutRect {
                         anchors.fill: parent
                         radius: Theme.r2
                         color: "transparent"
                         borderWidth: 1
-                        borderColor: (act.hot && act.armed)
-                            ? Theme.soften(root.magmaPrimary, 0.95)
+                        borderColor: act.armed
+                            ? Theme.danger
                             : Theme.soften(hov.hovered || tap.pressed
                                            ? root.iceInteractive
                                            : root.iceHairline,
@@ -654,7 +658,7 @@ PanelWindow {
                         anchors.rightMargin: Theme.s3
                         anchors.topMargin: Theme.s3
                         kind: act.pipKind
-                        pulse: act.hot && act.armed
+                        pulse: false
                         z: 8
                     }
 
@@ -669,7 +673,7 @@ PanelWindow {
                             text: act.modelData.glyph
                             font.family: Theme.fIcon
                             font.pixelSize: Theme.tTitle
-                            color: (act.hot && act.armed) ? root.magmaInteractive
+                            color: act.armed ? Theme.danger
                                  : (hov.hovered || tap.pressed
                                     ? root.icePrimary
                                     : Theme.textMuted)
@@ -692,7 +696,7 @@ PanelWindow {
                 }
 
                 // Its root in the risen seam — the same language as an app's
-                // root in the Row. Gold when the action is armed.
+                // root in the Row. The danger colour when the action is armed.
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: act.height - 3
