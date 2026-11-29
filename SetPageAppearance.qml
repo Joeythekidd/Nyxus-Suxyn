@@ -705,6 +705,37 @@ SetPage {
         }
     }
 
+    // TRK-4170 — the only control over how much of ITSELF this window says.
+    //
+    // Owner: "i dont remember all the texts under everything i thought i got
+    // rid of that and made it look more professnla". He was right that it was
+    // too much and wrong that a switch existed — there wasn't one, so 103
+    // cards showed their whole note forever. `SetCard` now shows one sentence
+    // and hangs the rest off a `?` beside the heading. This row is the way
+    // back for anyone who wants all of it at once, and it lives on Appearance
+    // because how dense a window reads IS an appearance decision.
+    SetCard {
+        heading: qsTr("Help text")
+        tone: page.tone
+        note: qsTr("Every settings card can explain itself. Off, a card shows one line and keeps the rest behind the ? beside its heading; on, every card shows its full note at once.")
+
+        // caption and switch read the same store value (the caption read Prefs, the switch the
+        // store); the Off caption was cut to "One line per card · tap" at its "?" (audit L)
+        SetRow {
+            icon: "help"
+            title: qsTr("Full help text")
+            sub: page.helpOn
+                 ? qsTr("On · every section shows its whole note")
+                 : qsTr("Off · sections show their settings only")
+
+            SetSwitch {
+                key: "settings_help"
+                defaultValue: false
+                tone: page.tone
+            }
+        }
+    }
+
     // TRK-3424/TRK-3425: the sky and the Start style used to have FULL
     // pickers here AND on their own pages — the same key sold twice, and
     // this page's reset row reset settings that belong to Background and
@@ -734,37 +765,6 @@ SetPage {
             sub: qsTr("All paint layers on one page")
             navigates: true
             onActivated: Bus.openSettings("layerlab")
-        }
-    }
-
-    // TRK-4170 — the only control over how much of ITSELF this window says.
-    //
-    // Owner: "i dont remember all the texts under everything i thought i got
-    // rid of that and made it look more professnla". He was right that it was
-    // too much and wrong that a switch existed — there wasn't one, so 103
-    // cards showed their whole note forever. `SetCard` now shows one sentence
-    // and hangs the rest off a `?` beside the heading. This row is the way
-    // back for anyone who wants all of it at once, and it lives on Appearance
-    // because how dense a window reads IS an appearance decision.
-    SetCard {
-        heading: qsTr("Help text")
-        tone: page.tone
-        note: qsTr("Every settings card can explain itself. Off, a card shows one line and keeps the rest behind the ? beside its heading; on, every card shows its full note at once.")
-
-        // caption and switch read the same store value (the caption read Prefs, the switch the
-        // store); the Off caption was cut to "One line per card · tap" at its "?" (audit L)
-        SetRow {
-            icon: "help"
-            title: qsTr("Full help text")
-            sub: page.helpOn
-                 ? qsTr("On · every section shows its whole note")
-                 : qsTr("Off · sections show their settings only")
-
-            SetSwitch {
-                key: "settings_help"
-                defaultValue: false
-                tone: page.tone
-            }
         }
     }
 

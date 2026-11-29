@@ -562,6 +562,31 @@ SetPage {
         }
     }
 
+    // ── KEYBOARD ONLY ────────────────────────────────────────────────────
+    // A short title and the keys in the caption (audit M: three title-only rows of long
+    // sentences, the third cut off mid-word, with a refresh glyph).
+    SetCard {
+        heading: qsTr("Keyboard only")
+        tone: page.tone
+        note: qsTr("Every control in Settings is reachable without a pointer.")
+
+        SetRow {
+            icon: "kb"
+            title: qsTr("Move between controls")
+            sub: qsTr("Tab and Shift+Tab · Space or Enter presses · arrows move a slider")
+        }
+        SetRow {
+            icon: "apps"
+            title: qsTr("Start, Task view and a terminal")
+            sub: qsTr("Super+Space · Super+Tab · Super+Return")
+        }
+        SetRow {
+            icon: "lock"
+            title: qsTr("Lock, power and workspaces")
+            sub: qsTr("Super+Ctrl+Alt+L · Super+Shift+E · Super+1 to 9")
+        }
+    }
+
     // ── ALSO ON THIS MACHINE ─────────────────────────────────────────────
     // Pointer size lives on the Mouse pointer page (one key, cursor_size);
     // this row is the door to it so nobody has to know that. The other two
@@ -602,31 +627,6 @@ SetPage {
             title: qsTr("Mono audio")
             available: false
             unavailableReason: qsTr("Not available yet · it needs a sound mixdown that is still being tested")
-        }
-    }
-
-    // ── KEYBOARD ONLY ────────────────────────────────────────────────────
-    // A short title and the keys in the caption (audit M: three title-only rows of long
-    // sentences, the third cut off mid-word, with a refresh glyph).
-    SetCard {
-        heading: qsTr("Keyboard only")
-        tone: page.tone
-        note: qsTr("Every control in Settings is reachable without a pointer.")
-
-        SetRow {
-            icon: "kb"
-            title: qsTr("Move between controls")
-            sub: qsTr("Tab and Shift+Tab · Space or Enter presses · arrows move a slider")
-        }
-        SetRow {
-            icon: "apps"
-            title: qsTr("Start, Task view and a terminal")
-            sub: qsTr("Super+Space · Super+Tab · Super+Return")
-        }
-        SetRow {
-            icon: "lock"
-            title: qsTr("Lock, power and workspaces")
-            sub: qsTr("Super+Ctrl+Alt+L · Super+Shift+E · Super+1 to 9")
         }
     }
 
