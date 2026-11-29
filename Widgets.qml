@@ -19,8 +19,8 @@
 // NO LONGER READ HERE: `widget_<slug>_x/_y/_placed` (the old free positions; nothing deletes them, so a
 // rollback finds them exactly as they were) and `widget_style*`, `widget_motion` (the themed faces of
 // 2026-11-22, which the owner rejected on 2026-11-25; their files under faces/ are untouched).
-// `widget_weather_week` chose the old weather card's 10-day list; the approved weather card has no
-// list, so it is no longer read either.
+// `widget_weather_week` (Today face / ten-day face of the weather card) is read again: the card's own
+// "10 days" / "Today" link writes it.
 //
 // RULES CARRIED OVER, unchanged in intent:
 //   · BOTTOM layer: windows always cover widgets. Nothing but wallpaper is ever behind a card, which is
@@ -41,6 +41,7 @@ import Quickshell.Hyprland
 import QtQuick
 import "ClockWorld.js" as ClockWorld
 import "CalendarAgenda.js" as CalendarAgenda
+import "WeatherModel.js" as WeatherModel
 
 Scope {
     id: root
@@ -115,7 +116,8 @@ Scope {
         }
         if (slug === "weather")
             return root.wxHas ? (root.wxPlace !== "" ? root.wxPlace + ": " : "") + root.wxTemp + ", "
-                                + (root.nowW.text || "") + ", " + root.wxFeels : "";
+                                + root.wxView.text + ", " + root.wxFeels
+                                + (root.wxView.hiLo !== "" ? " · " + root.wxView.hiLo : "") : "";
         if (slug === "nowplaying")
             return root.mpTitle + (root.mpSub !== "" ? " — " + root.mpSub : "");
         return "";
@@ -147,7 +149,7 @@ Scope {
     readonly property string clockTime: Qt.formatTime(root.now, Prefs.timeFmt)
     readonly property string clockDate: Qt.formatDate(root.now, "ddd d MMM").toUpperCase()
     // Where you are: the forecast's place (the same one the weather card names).
-    readonly property string clockPlace: root.wxPlace
+    readonly property string clockPlace: root.wxHas && root.fx.place ? root.fx.place : ""
     // The next reminder or alarm (the Clock surface owns them).
     readonly property string clockNext: {
         Reminders.items;
@@ -627,29 +629,34 @@ Scope {
     readonly property bool alertsOn: SettingsStore.boolValue("widget_weather_alerts", true)
     // Test switch: never start the fetcher (off-screen harness, offline tests).
     readonly property bool noFetch: Quickshell.env("NYXUS_FORECAST_NOFETCH") === "1"
-    readonly property bool wxHas: !!root.fx && root.fx.ok === true
-    readonly property var nowW: root.wxHas ? root.fx.now : ({})
-    readonly property var wxDays: root.wxHas ? (root.fx.days || []) : []
+    // (read off the view, so the card never sees "has data" before the view that holds it)
+    readonly property bool wxHas: root.wxView.has === true
+    // What the card draws is ONE view-model, built by WeatherModel.js from the cache (so the logic can run with
+    // no window). `wxCityKey` is the city on show ("" = the place
+    // the Weather app has active); `wxDaySel` is the day picked in the strip (-1 = right now). Both are
+    // this session's own: choosing a city here never changes the Weather app's active place.
+    property string wxCityKey: ""
+    property int wxDaySel: -1
+    readonly property var wxView: WeatherModel.build(root.fx, {
+        now: root.now, city: root.wxCityKey, day: root.wxDaySel, alerts: root.alertsOn,
+        h24: Prefs.timeFmt.indexOf("AP") < 0,
+        time: function (d) { return Qt.formatTime(d, Prefs.timeFmt); },
+        dow: function (i) { return Qt.locale().dayName(i, Locale.ShortFormat); },
+        mon: function (i) { return Qt.locale().monthName(i, Locale.ShortFormat); },
+        tr: function (t) { return qsTr(t); } })
+    function wxPick(key) { root.wxDaySel = -1; root.wxCityKey = key; }
+    function wxPickDay(i) { root.wxDaySel = root.wxDaySel === i ? -1 : i; }
+    // Today / ten days, remembered, as on the approved card (`widget_weather_week`). Going back to Today
+    // clears the picked day, since the details then describe right now.
+    readonly property bool wxWeek: SettingsStore.boolValue("widget_weather_week", false)
+    function wxToggleWeek() { root.wxDaySel = -1; SettingsStore.setValue("widget_weather_week", !root.wxWeek); }
     readonly property string wxNote: !!root.fx && root.fx.empty === true ? qsTr("Pick a place in Weather.") : qsTr("Waiting for weather.")
-    readonly property string wxPlace: root.wxHas && root.fx.place ? root.fx.place : ""
-    readonly property string wxTemp: root.wxHas ? root.nowW.temp + "°" + ((root.fx.units && root.fx.units.temp) || "") : ""
+    readonly property string wxPlace: root.wxHas ? root.wxView.place : ""
+    readonly property string wxTemp: root.wxHas ? root.wxView.temp : ""
     // The sky in words and the temperature with its unit, as the approved card writes it ("Overcast · 36°F").
-    // (The first port wrote the day's range here instead; the verifier failed it as not the approved line.)
-    readonly property string wxCond: root.wxHas
-        ? (root.nowW.text || "") + (root.wxTemp !== "" ? " · " + root.wxTemp : "") : ""
-    readonly property string wxFeels: root.wxHas ? qsTr("feels %1°").arg(root.nowW.feels) : ""
-    readonly property string wxIcon: {
-        var k = root.nowW.kind || "clouds", day = root.nowW.day !== false;
-        if (k === "clear") return day ? "weather-clear-symbolic" : "weather-clear-night-symbolic";
-        if (k === "partly") return day ? "weather-few-clouds-symbolic" : "weather-few-clouds-night-symbolic";
-        if (k === "fog") return "weather-fog-symbolic";
-        if (k === "drizzle") return "weather-showers-scattered-symbolic";
-        if (k === "rain" || k === "heavyrain" || k === "sleet") return "weather-showers-symbolic";
-        if (k === "snow") return "weather-snow-symbolic";
-        if (k === "storm") return "weather-storm-symbolic";
-        if (k === "wind") return "weather-windy-symbolic";
-        return "weather-overcast-symbolic";
-    }
+    readonly property string wxCond: root.wxHas ? root.wxView.cond : ""
+    readonly property string wxFeels: root.wxHas ? root.wxView.feels : ""
+    readonly property string wxIcon: root.wxHas ? root.wxView.icon : "weather-overcast-symbolic"
     function hhmm(mins) {
         if (mins < 0) return "—";
         var d = new Date();
@@ -657,32 +664,14 @@ Scope {
         return Qt.formatTime(d, Prefs.timeFmt);
     }
     // The next turn of the light: sunrise before it, sunset after it, tomorrow's sunrise after dark.
-    readonly property string wxSun: {
-        if (root.wxDays.length === 0) return "";
-        var nowMin = root.now.getHours() * 60 + root.now.getMinutes(), d0 = root.wxDays[0];
-        if (d0.sunrise >= 0 && nowMin < d0.sunrise) return qsTr("Sunrise %1").arg(root.hhmm(d0.sunrise));
-        if (d0.sunset >= 0 && nowMin < d0.sunset) return qsTr("Sunset %1").arg(root.hhmm(d0.sunset));
-        if (root.wxDays.length > 1 && root.wxDays[1].sunrise >= 0) return qsTr("Sunrise %1").arg(root.hhmm(root.wxDays[1].sunrise));
-        return "";
-    }
-    // The first official alert still in force, most serious first (the file's order). A warning is the
+    readonly property string wxSun: root.wxHas ? root.wxView.sun : ""
+    // The first official alert still in force for the city on show, most serious first. A warning is the
     // one place a card may use the danger colour; a watch or advisory is gold; a statement stays quiet.
     readonly property var wxAlert: {
-        if (!root.wxHas || !root.alertsOn) return null;
-        var a = root.fx.alerts || [], t = root.now.getTime() / 1000;
-        for (var i = 0; i < a.length; i++) {
-            if (a[i].ends && a[i].ends <= t) continue;
-            var lv = a[i].level;
-            var tone = lv === "warning" ? Theme.danger : (lv === "watch" || lv === "advisory") ? Theme.goldGlow : Theme.textMuted;
-            var until = "";
-            if (a[i].ends) {
-                var e = new Date(a[i].ends * 1000);
-                var same = Reminders.dayKey(e) === Reminders.dayKey(root.now);
-                until = qsTr("until %1").arg((same ? "" : Qt.formatDate(e, "ddd") + " ") + Qt.formatTime(e, Prefs.timeFmt));
-            }
-            return { event: a[i].event || "", until: until, tone: tone };
-        }
-        return null;
+        if (!root.wxHas || !root.wxView.alert) return null;
+        var a = root.wxView.alert;
+        var tone = a.level === "warning" ? Theme.danger : (a.level === "watch" || a.level === "advisory") ? Theme.goldGlow : Theme.textMuted;
+        return { event: a.event, until: a.until, tone: tone, more: a.more, note: a.note };
     }
     FileView {
         id: wxFile
@@ -703,6 +692,21 @@ Scope {
                  .concat(wxKick.force ? [] : ["--if-stale", "30"])
                  .concat(root.alertsOn ? [] : ["--no-alerts"])
         onExited: { wxKick.force = false; wxFile.reload(); }
+    }
+    // The places saved in Weather changed (a city added, removed, or another made active): ask the fetcher,
+    // which rebuilds the cache when the places differ from the ones it wrote and otherwise leaves it be.
+    FileView {
+        id: wxPlaces
+        path: Quickshell.env("HOME") + "/.config/nyxus/weather.json"
+        blockLoading: false
+        watchChanges: true
+        printErrors: false
+        onFileChanged: if (root.on("weather")) wxPlacesKick.restart()
+    }
+    Timer {
+        id: wxPlacesKick
+        interval: 4000
+        onTriggered: if (!root.noFetch && !wxKick.running) wxKick.running = true
     }
     // Nothing to show yet (first start, no network): look again every 5 s; stops with the first data.
     Timer {

@@ -22,12 +22,12 @@
 //   data    clockTime clockDate clockPlace clockNext · vitRings vitMeters vitTrace vitTraceLabel ·
 //           noteItems noteOpenCount noteDoneCount noteSavedAt · calTitle calYear calMonth calToday
 //           calSelDay calMarks calFocusLine · wxHas wxNote wxPlace wxTemp wxIcon wxCond wxFeels wxSun
-//           wxAlert · mpTitle mpSub mpSource mpPlaying mpFrac mpTimes mpCanSeek mpCanPrev mpCanNext
+//           wxAlert wxView · mpTitle mpSub mpSource mpPlaying mpFrac mpTimes mpCanSeek mpCanPrev mpCanNext
 //           mpCanToggle · orderCustom
 //   actions openApp(slug) saveOrder(order) resetOrder() hide(slug) openSettings() openMenu(entries,
 //           title) copyText(s) copyFor(slug) canRefresh(slug) refresh(slug) · noteAdd(text)
 //           noteToggle(i) notePin(i) noteDue(i) noteRemove(i) noteClearDone() · calDayTapped(y,m,d)
-//           calBackToToday() · mpPrev() mpToggle() mpNext() mpSeek(f)
+//           calBackToToday() · wxPick(cityKey) wxPickDay(i) · mpPrev() mpToggle() mpNext() mpSeek(f)
 import QtQuick
 import "MenuModel.js" as MenuModel
 
@@ -210,6 +210,16 @@ Flickable {
             e.push({ label: col.copyNames[slug] || qsTr("Copy"), icon: "clip", action: function () { col.call("copyText", String(col.call("copyFor", slug))); } });
         if (col.call("canRefresh", slug) === true)
             e.push({ label: qsTr("Refresh"), icon: "refresh", action: function () { col.call("refresh", slug); } });
+        if (slug === "weather") {
+            // the other cities saved in Weather: one row each (the one on show is not offered)
+            var wv = col.h("wxView", null);
+            var cities = wv && wv.cities ? wv.cities : [];
+            for (var ci = 0; ci < cities.length; ci++) {
+                if (cities[ci].sel) continue;
+                e.push({ label: qsTr("Show %1").arg(cities[ci].name), icon: "cloud",
+                         action: (function (k) { return function () { col.call("wxPick", k); }; })(cities[ci].key) });
+            }
+        }
         if (slug === "sticky" && col.h("noteDoneCount", 0) > 0)
             e.push({ label: qsTr("Clear %1 done").arg(col.h("noteDoneCount", 0)), icon: "check", danger: true,   // deletes the ticked to-dos, no undo: asks first
                      action: function () { col.call("noteClearDone"); } });
@@ -1060,17 +1070,30 @@ Flickable {
         }
     }
 
-    // ---- WEATHER (mockup 348 x 302) ----
+    // ---- WEATHER (the approved card, now with its whole forecast) ----
+    // CONTENT ONLY: the glass under it is the card's (Glass above), untouched. What the card shows comes
+    // from the host's `wxView` (WeatherModel.build over forecast-io.py's cache): the cities you saved in
+    // Weather as chips, right now, an official alert, rain when it matters, the next hours and the rest of
+    // the day as a sparkline, seven days (tap one for its details), and the details. The nine older keys
+    // (wxPlace wxTemp wxCond wxFeels wxIcon wxSun wxAlert wxHas wxNote) still drive the head of the card
+    // and the waiting state, and are all the card needs if a host has no `wxView`.
     Component {
         id: weatherFace
         Item {
             id: wf
             readonly property int minH: 302
             readonly property var alert: col.h("wxAlert", null)
+            readonly property var v: col.h("wxView", null)
+            readonly property bool rich: wf.v !== null && wf.v !== undefined && wf.v.has === true
+            readonly property int cw: width - 2 * Theme.s6           // the content width
+            readonly property var rain: wf.rich ? wf.v.rain : null
+            readonly property bool week: col.h("wxWeek", false)
+            readonly property string alertNote: wf.alert && wf.alert.note !== undefined && wf.alert.note !== null
+                ? (wf.alert.more > 0 ? qsTr("+%1 more  ·  ").arg(wf.alert.more) : "") + wf.alert.note : ""
             implicitHeight: (col.h("wxHas", false) ? wxCol.implicitHeight : wxWait.y + wxWait.implicitHeight) + 2 * Theme.s6
             Glyph {
                 visible: col.h("wxHas", false)
-                x: col.wWidget - Theme.s6 - 48; y: 56
+                x: col.wWidget - Theme.s6 - 48; y: wxCol.y + wxTempT.y - 13
                 name: col.h("wxIcon", "weather-overcast-symbolic"); size: 48
             }
             Label { visible: !col.h("wxHas", false); x: Theme.s6; y: Theme.s6; text: qsTr("Weather") }
@@ -1082,13 +1105,63 @@ Flickable {
                 x: Theme.s6; y: Theme.s6
                 width: parent.width - 2 * Theme.s6
                 spacing: Theme.s4
-                Label { text: qsTr("Weather") }
-                T { text: col.h("wxPlace", ""); font.pixelSize: Theme.tHead }
-                T { text: col.h("wxTemp", ""); font.pixelSize: 64; font.weight: Font.Light; mono: true; lineHeight: 72 }
+
+                // the label, and how old the copy on show is
+                Item {
+                    width: parent.width; height: Theme.lhLabel
+                    Label { text: qsTr("Weather") }
+                    T { visible: wf.rich && wf.v.updated !== ""; anchors.right: parent.right; y: (parent.height - height) / 2
+                        text: wf.rich ? qsTr("Updated %1").arg(wf.v.updated) : ""; mono: true; font.pixelSize: Theme.tCaption
+                        color: wf.rich && wf.v.stale ? Theme.goldGlow : Theme.textDim }
+                }
+
+                // the cities saved in Weather: tap one to see it here; + opens Weather to add another
+                Flow {
+                    visible: wf.rich && wf.v.cities.length > 0
+                    width: parent.width
+                    spacing: Theme.s2
+                    Repeater {
+                        model: wf.rich ? wf.v.cities : []
+                        delegate: Item {
+                            id: chip
+                            required property var modelData
+                            readonly property bool sel: modelData.sel
+                            width: Math.min(wf.cw, chipRow.implicitWidth + 2 * Theme.s5); height: 28
+                            SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                                color: Theme.soften(Theme.text, chip.sel ? 0.10 : (chipArea.pressed ? 0.12 : (chipArea.containsMouse ? 0.08 : 0.05)))
+                                border.width: 1
+                                border.color: chip.sel ? Theme.soften(Theme.accent, Theme.aStrong) : Theme.soften(Theme.text, 0.07) }
+                            Row {
+                                id: chipRow
+                                anchors.centerIn: parent
+                                spacing: Theme.s3
+                                T { id: chipName; width: Math.min(implicitWidth, wf.cw - 2 * Theme.s5 - (chipTemp.visible ? chipTemp.implicitWidth + Theme.s3 : 0))
+                                    text: chip.modelData.name; elide: Text.ElideRight; font.pixelSize: Theme.tLabel
+                                    font.weight: chip.sel ? Font.DemiBold : Font.Normal
+                                    color: chip.sel ? Theme.text : Theme.textMuted }
+                                T { id: chipTemp; visible: chip.modelData.temp !== ""; text: chip.modelData.temp; mono: true
+                                    font.pixelSize: Theme.tLabel; color: chip.sel ? Theme.textMuted : Theme.textDim }
+                            }
+                            MouseArea { id: chipArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
+                                cursorShape: Qt.PointingHandCursor; onClicked: col.call("wxPick", chip.modelData.key) }
+                        }
+                    }
+                    Item {
+                        width: 28; height: 28
+                        SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                            color: Theme.soften(Theme.text, addArea.pressed ? 0.12 : (addArea.containsMouse ? 0.08 : 0.05))
+                            border.width: 1; border.color: Theme.soften(Theme.text, 0.07) }
+                        Glyph { anchors.centerIn: parent; name: "plus"; size: 16; color: Theme.textMuted }
+                        MouseArea { id: addArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
+                            cursorShape: Qt.PointingHandCursor; onClicked: col.call("openApp", "weather") }
+                    }
+                }
+
+                T { visible: !wf.rich; text: col.h("wxPlace", ""); font.pixelSize: Theme.tHead }
+                T { id: wxTempT; text: col.h("wxTemp", ""); font.pixelSize: 64; font.weight: Font.Light; mono: true; lineHeight: 72 }
                 T { text: col.h("wxCond", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted }
-                T { text: col.h("wxFeels", ""); color: Theme.textMuted }
-                Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
-                T { text: col.h("wxSun", ""); color: Theme.textMuted; font.pixelSize: Theme.tLabel }
+                T { text: col.h("wxFeels", "") + (wf.rich && wf.v.hiLo !== "" ? "  ·  " + wf.v.hiLo : ""); color: Theme.textMuted }
+
                 // an official alert, only while one is in force; a tap opens Weather for the whole text
                 Item {
                     visible: wf.alert !== null
@@ -1098,14 +1171,249 @@ Flickable {
                         border.width: 1; border.color: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, Theme.aBorder) }
                     Glyph { x: Theme.s4; y: (parent.height - 16) / 2; name: "weather-severe-alert-symbolic"; size: 16
                         color: wf.alert ? wf.alert.tone : Theme.textMuted }
-                    T { x: Theme.s4 + 16 + Theme.s4; y: (parent.height - height) / 2
+                    T { x: Theme.s4 + 16 + Theme.s4; y: wf.alertNote !== "" ? Theme.s2 : (parent.height - height) / 2
                         width: parent.width - x - alUntil.width - 2 * Theme.s4
                         text: wf.alert ? wf.alert.event : ""; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    T { id: alUntil; anchors { right: parent.right; rightMargin: Theme.s4 } y: (parent.height - height) / 2
+                    T { id: alUntil; anchors { right: parent.right; rightMargin: Theme.s4 } y: wf.alertNote !== "" ? Theme.s2 + 2 : (parent.height - height) / 2
                         text: wf.alert ? wf.alert.until : ""; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textMuted }
+                    // its first official instruction (else who issued it), and how many more are in force
+                    T { visible: wf.alertNote !== ""; x: Theme.s4 + 16 + Theme.s4; y: Theme.s2 + 17
+                        width: parent.width - x - Theme.s4
+                        text: wf.alertNote; font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight }
                     MouseArea { id: alArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
                         cursorShape: Qt.PointingHandCursor; onClicked: col.call("openApp", "weather") }
                 }
+
+                // rain or snow, only while it is falling or about to: when, how much, how likely
+                Item {
+                    visible: wf.rain !== null && wf.rain !== undefined
+                    width: parent.width; height: rainSub.visible ? 52 : 40
+                    SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                        color: Theme.soften(Theme.tealGlow, 0.10)
+                        border.width: 1; border.color: Theme.soften(Theme.tealGlow, 0.32) }
+                    Glyph { x: Theme.s4; y: (parent.height - 20) / 2; size: 20; color: Theme.tealGlow
+                        name: wf.rain ? wf.rain.icon : "weather-showers-symbolic" }
+                    Column {
+                        x: Theme.s4 + 20 + Theme.s4; y: (parent.height - height) / 2
+                        width: parent.width - x - rainPop.width - 2 * Theme.s4
+                        T { width: parent.width; text: wf.rain ? wf.rain.title : ""; font.pixelSize: Theme.tLabel
+                            font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        T { id: rainSub; visible: text !== ""; width: parent.width; text: wf.rain ? wf.rain.sub : ""
+                            font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight }
+                    }
+                    T { id: rainPop; visible: wf.rain !== null && wf.rain !== undefined && wf.rain.pop !== null
+                        anchors { right: parent.right; rightMargin: Theme.s4 } y: (parent.height - height) / 2
+                        text: wf.rain && wf.rain.pop !== null ? wf.rain.pop + "%" : ""; mono: true
+                        font.pixelSize: Theme.tHead; color: Theme.tealGlow }
+                }
+
+                // the two faces of the forecast area, as on the approved card: Today (the next 24 hours and
+                // daylight) and the ten days. The choice is remembered (`widget_weather_week`).
+                Item {
+                    visible: wf.rich
+                    width: parent.width; height: Theme.lhLabel
+                    Label { text: wf.week ? qsTr("%1-day forecast").arg(wf.v.days.length) : qsTr("Next 24 hours") }
+                    Link { anchors.right: parent.right; y: (parent.height - height) / 2
+                        text: wf.week ? qsTr("Today") : qsTr("%1 days").arg(wf.rich ? wf.v.days.length : 10)
+                        onTapped: col.call("wxToggleWeek") }
+                }
+                Column {
+                    visible: wf.rich && !wf.week
+                    width: parent.width
+                    spacing: Theme.s4
+                    // the next six hours
+                    Row {
+                        visible: wf.rich && wf.v.hours.length > 0
+                        width: parent.width
+                        Repeater {
+                            model: wf.rich ? wf.v.hours : []
+                            delegate: Column {
+                                id: hr
+                                required property var modelData
+                                required property int index
+                                width: wf.cw / 6
+                                spacing: Theme.s2
+                                T { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: hr.modelData.label
+                                    font.pixelSize: Theme.tCaption; lineHeight: 14; color: hr.index === 0 ? Theme.text : Theme.textMuted }
+                                Glyph { anchors.horizontalCenter: parent.horizontalCenter; name: hr.modelData.icon; size: 20 }
+                                T { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: hr.modelData.temp; mono: true }
+                                T { width: parent.width; horizontalAlignment: Text.AlignHCenter; mono: true
+                                    font.pixelSize: Theme.tCaption; lineHeight: 14
+                                    text: hr.modelData.wet ? hr.modelData.pop + "%" : " "; color: Theme.tealGlow }
+                            }
+                        }
+                    }
+
+                    // the rest of the day: temperature as a line, chance of rain as bars under it
+                    Item {
+                        visible: wf.rich && wf.v.trend.temps.length > 2
+                        width: parent.width; height: 44 + Theme.s2 + 14
+                        Canvas {
+                            id: spark
+                            width: parent.width; height: 44
+                            property var tr: wf.rich ? wf.v.trend : null
+                            property color lineA: Theme.lookLayer[3]
+                            property color lineB: Theme.lookLayer[5]
+                            property color rainC: Theme.tealGlow
+                            property color dotC: Theme.text
+                            readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                            canvasSize: Qt.size(width * dpr, height * dpr)
+                            renderTarget: Canvas.Image
+                            onTrChanged: requestPaint()
+                            onLineAChanged: requestPaint()
+                            onLineBChanged: requestPaint()
+                            onRainCChanged: requestPaint()
+                            onWidthChanged: requestPaint()
+                            onAvailableChanged: if (available) requestPaint()
+                            onPaint: {
+                                var g = getContext("2d"); g.reset();
+                                var t = spark.tr;
+                                if (!t || !t.temps || t.temps.length < 3 || t.lo === null) return;
+                                var n = t.temps.length, W = width, H = height, pad = 4, bars = 18;
+                                var span = Math.max(1, t.hi - t.lo);
+                                function X(i) { return pad + i * (W - 2 * pad) / (n - 1); }
+                                function Y(v) { return pad + (t.hi - v) / span * (H - 2 * pad - 6); }
+                                var bw = Math.max(2, (W - 2 * pad) / n - 3);
+                                for (var i = 0; i < n; i++) {
+                                    var p = t.pops[i] || 0;
+                                    if (p <= 0) continue;
+                                    g.globalAlpha = p >= 30 ? 0.55 : 0.18;
+                                    g.fillStyle = spark.rainC;
+                                    var bh = Math.max(1, p / 100 * bars);
+                                    g.fillRect(X(i) - bw / 2, H - bh, bw, bh);
+                                }
+                                g.globalAlpha = 1;
+                                var lg = g.createLinearGradient(0, 0, W, 0);
+                                lg.addColorStop(0, spark.lineA); lg.addColorStop(1, spark.lineB);
+                                g.lineWidth = 2; g.lineJoin = "round"; g.lineCap = "round";
+                                g.strokeStyle = lg;
+                                g.beginPath();
+                                var first = true;
+                                for (i = 0; i < n; i++) {
+                                    if (t.temps[i] === null) continue;
+                                    if (first) { g.moveTo(X(i), Y(t.temps[i])); first = false; } else g.lineTo(X(i), Y(t.temps[i]));
+                                }
+                                g.stroke();
+                                g.fillStyle = spark.dotC;
+                                g.beginPath(); g.arc(X(0), Y(t.temps[0]), 3, 0, 2 * Math.PI); g.fill();
+                            }
+                            Component.onCompleted: requestPaint()
+                        }
+                        T { y: 44 + Theme.s2; text: wf.rich ? wf.v.trend.first : ""; font.pixelSize: Theme.tCaption; lineHeight: 14; color: Theme.textDim }
+                        T { y: 44 + Theme.s2; anchors.horizontalCenter: parent.horizontalCenter; text: wf.rich ? wf.v.trend.mid : ""
+                            font.pixelSize: Theme.tCaption; lineHeight: 14; color: Theme.textDim }
+                        T { y: 44 + Theme.s2; anchors.right: parent.right; text: wf.rich ? wf.v.trend.last : ""
+                            font.pixelSize: Theme.tCaption; lineHeight: 14; color: Theme.textDim }
+                    }
+
+                    // daylight, as the shared meter: sunrise left, sunset right, and where now sits between them
+                    Meter { visible: wf.v.daylight !== null
+                        label: wf.v.daylight ? wf.v.daylight.rise : ""
+                        val: wf.v.daylight ? wf.v.daylight.set : ""
+                        v: wf.v.daylight ? wf.v.daylight.frac : 0 }
+                }
+
+                // DAYS: label, sky, chance of rain, low, the range on the ten days' scale, high. A tap picks the day for
+                // the details below; a second tap on it goes back to right now.
+                Column {
+                    visible: wf.rich && wf.week && wf.v.days.length > 0
+                    width: parent.width
+                    spacing: 0
+                    Repeater {
+                        model: wf.rich ? wf.v.days : []
+                        delegate: Item {
+                            id: dr
+                            required property var modelData
+                            required property int index
+                            width: wf.cw; height: 30
+                            SmoothRect {
+                                visible: dr.modelData.sel || drArea.containsMouse
+                                anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2 }
+                                radius: Theme.r1; antialiasing: true
+                                color: Theme.soften(Theme.text, drArea.pressed ? 0.14 : (dr.modelData.sel ? 0.08 : 0.06))
+                                border.width: dr.modelData.sel ? 1 : 0
+                                border.color: Theme.soften(Theme.accent, Theme.aStrong)
+                            }
+                            T { x: 0; width: 56; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.label
+                                font.weight: dr.index === 0 ? Font.DemiBold : Font.Normal }
+                            Glyph { x: 56; anchors.verticalCenter: parent.verticalCenter; name: dr.modelData.icon; size: 20 }
+                            T { x: 84; width: 44; anchors.verticalCenter: parent.verticalCenter; mono: true; font.pixelSize: Theme.tCaption
+                                text: dr.modelData.popText; color: dr.modelData.wet ? Theme.tealGlow : Theme.textDim }
+                            T { x: 128; width: 34; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight; mono: true
+                                text: dr.modelData.lo; color: Theme.textMuted }
+                            Item {
+                                x: 170; width: parent.width - 170 - 34 - Theme.s4; height: 6; anchors.verticalCenter: parent.verticalCenter
+                                SmoothRect { anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.soften(Theme.void_, 0.9)
+                                    border.width: 1; border.color: Theme.soften(Theme.text, 0.07) }
+                                Rectangle {
+                                    antialiasing: true; height: parent.height; radius: height / 2
+                                    x: Math.round(dr.modelData.f0 * (parent.width - height))
+                                    width: Math.round(Math.max(height, (dr.modelData.f1 - dr.modelData.f0) * (parent.width - height) + height))
+                                    gradient: Gradient { orientation: Gradient.Horizontal
+                                        GradientStop { position: 0; color: Theme.lookLayer[3] }
+                                        GradientStop { position: 1; color: Theme.lookLayer[5] } }
+                                }
+                            }
+                            T { anchors.right: parent.right; width: 34; anchors.verticalCenter: parent.verticalCenter
+                                horizontalAlignment: Text.AlignRight; mono: true; text: dr.modelData.hi }
+                            MouseArea { id: drArea; anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2 }
+                                hoverEnabled: true; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
+                                onClicked: col.call("wxPickDay", dr.index) }
+                        }
+                    }
+                }
+
+                // the details: right now, or the day picked above
+                Column {
+                    visible: wf.rich && wf.v.detail.tiles.length > 0
+                    width: parent.width
+                    spacing: Theme.s2
+                    Item {
+                        width: parent.width; height: Theme.lhLabel + Theme.s2
+                        Label { text: wf.rich ? wf.v.detail.title : "" }
+                        T { anchors.right: parent.right; y: 0; text: wf.rich ? wf.v.detail.sub : ""; font.pixelSize: Theme.tCaption
+                            color: Theme.textDim }
+                    }
+                    Grid {
+                        columns: 3
+                        spacing: Theme.s4
+                        width: parent.width
+                        Repeater {
+                            model: wf.rich ? wf.v.detail.tiles : []
+                            delegate: Item {
+                                id: tl
+                                required property var modelData
+                                width: (wf.cw - 2 * Theme.s4) / 3; height: 58
+                                SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                                    color: Theme.soften(Theme.text, 0.045); border.width: 1; border.color: Theme.soften(Theme.text, 0.07) }
+                                Column {
+                                    x: Theme.s4; y: Theme.s4; width: parent.width - 2 * Theme.s4
+                                    spacing: 0
+                                    T { width: parent.width; text: tl.modelData.label; elide: Text.ElideRight; color: Theme.textDim
+                                        font.pixelSize: Theme.tCaption; lineHeight: 14; font.capitalization: Font.AllUppercase
+                                        font.letterSpacing: Theme.trackMicro }
+                                    T { width: parent.width; text: tl.modelData.value; elide: Text.ElideRight; mono: true; font.weight: Font.DemiBold }
+                                    T { width: parent.width; text: tl.modelData.sub; elide: Text.ElideRight; color: Theme.textMuted
+                                        font.pixelSize: Theme.tCaption; lineHeight: 14 }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // the ten-day face has no meter: the day's sunrise and sunset, as the meter's two ends
+                Item {
+                    visible: wf.rich && wf.week && (wf.v.detail.rise !== "" || wf.v.detail.set !== "")
+                    width: parent.width; height: 20
+                    T { y: 0; text: wf.rich ? wf.v.detail.rise : ""; color: Theme.textMuted; font.pixelSize: Theme.tLabel }
+                    T { anchors.right: parent.right; y: 0; text: wf.rich ? wf.v.detail.set : ""; mono: true; font.pixelSize: Theme.tLabel }
+                }
+
+                // no details to show (a host with no forecast detail): the old sun line
+                Rectangle { visible: !wf.rich; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                T { visible: !wf.rich; text: col.h("wxSun", ""); color: Theme.textMuted; font.pixelSize: Theme.tLabel }
+                T { visible: wf.rich; text: qsTr("Open-Meteo · US National Weather Service"); font.pixelSize: Theme.tCaption
+                    lineHeight: 14; color: Theme.textDim }
             }
         }
     }

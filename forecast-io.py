@@ -6,19 +6,26 @@ Writes ~/.cache/nyxus/forecast.json (atomic). The widget only READS that file.
 Sources, both free, no account, no key:
   * Open-Meteo forecast API   now, 24 hours, 10 days, sunrise/sunset, wind, UV
   * US National Weather Service api.weather.gov   official alerts for the point
-What leaves the machine: latitude and longitude rounded to 2 decimals (about
-1 km) and the unit choice. Nothing else: no name, no account, no device id.
+What leaves the machine: latitude and longitude of each saved place rounded to
+2 decimals (about 1 km) and the unit choice. Nothing else: no name, no account, no device id.
 (Any web request also shows the server the public IP address; today's wttr.in
 fetch does the same and additionally sends the configured place name.)
 
 Location and units come from the file the Weather app already owns,
-~/.config/nyxus/weather.json (lat, lon, name, units). Nothing is guessed from
-the IP address. No place set -> the cache says so and the widget shows
+~/.config/nyxus/weather.json (lat, lon, name, units, places). Nothing is guessed
+from the IP address. No place set -> the cache says so and the widget shows
 "Pick a place in Weather".
+
+The top level of the cache is the ACTIVE place (what it always was). `cities`
+adds every place saved in the Weather app (at most 8, the active one first),
+each with its own now / hours / days / alerts, so the widget can switch between
+them without a network call. A city whose fetch fails keeps its last copy.
 
   forecast-io.py update                fetch and rewrite the cache
   forecast-io.py update --if-stale 30  only when the cache is older than 30 min
   forecast-io.py update --no-alerts    skip the NWS call (Settings: weather alerts off)
+                                       (the cache is also rebuilt at once when the saved places,
+                                       the units or this switch changed since it was written)
   forecast-io.py pack OM.json NWS.json [--alert-from US.json] [--place NAME] [--out FILE]
                                        build the cache from saved responses
                                        (tests and mockups; no network)
@@ -182,7 +189,9 @@ def pack(om: dict, nws: dict | None, place: str, alerts_ok: bool) -> dict:
     wunit = {"mp/h": "mph"}.get(cu.get("wind_speed_10m", "km/h"), cu.get("wind_speed_10m", "km/h"))
     return {
         "v": 1, "ok": True, "at": int(time.time()), "place": place,
-        "units": {"temp": "F" if "F" in cu.get("temperature_2m", "") else "C", "wind": wunit},
+        "utc": int(om.get("utc_offset_seconds") or 0),     # the place's own clock, seconds east of UTC
+        "units": {"temp": "F" if "F" in cu.get("temperature_2m", "") else "C", "wind": wunit,
+                  "precip": "in" if "F" in cu.get("temperature_2m", "") else "mm"},
         "now": {
             "temp": _n(cur.get("temperature_2m")), "feels": _n(cur.get("apparent_temperature")),
             "kind": kind, "text": words, "day": bool(cur.get("is_day", 1)),
@@ -204,16 +213,38 @@ def write_cache(packed: dict, out: Path = CACHE) -> None:
     os.replace(tmp, out)          # atomic: the widget never reads half a file
 
 
-def cmd_update(if_stale_min: int | None, alerts: bool = True) -> int:
-    if if_stale_min is not None and CACHE.exists():
-        if time.time() - CACHE.stat().st_mtime < if_stale_min * 60:
-            return 0
-    c = _conf()
-    if c.get("lat") is None or c.get("lon") is None:
-        write_cache({"v": 1, "ok": False, "empty": True, "at": int(time.time())})
-        return 0
-    lat, lon = round(float(c["lat"]), 2), round(float(c["lon"]), 2)
-    imperial = c.get("units", "imperial") == "imperial"
+MAX_CITIES = 8
+EXTRA_BUDGET_S = 45                 # stop fetching further cities after this long (the active one is first)
+
+
+def _places(c: dict) -> list[dict]:
+    """The active place first, then the other saved ones; no repeats, at most MAX_CITIES."""
+    out: list[dict] = []
+
+    def add(p: dict) -> None:
+        try:
+            lat, lon = round(float(p["lat"]), 2), round(float(p["lon"]), 2)
+        except (KeyError, TypeError, ValueError):
+            return
+        if any(o["lat"] == lat and o["lon"] == lon for o in out):
+            return
+        out.append({"lat": lat, "lon": lon, "name": str(p.get("name") or ""), "admin": str(p.get("admin") or "")})
+
+    if c.get("lat") is not None and c.get("lon") is not None:
+        add({"lat": c["lat"], "lon": c["lon"], "name": c.get("name", ""), "admin": c.get("admin", "")})
+    for p in c.get("places") or []:
+        if isinstance(p, dict):
+            add(p)
+    return out[:MAX_CITIES]
+
+
+def _sig(places: list[dict], imperial: bool, alerts: bool) -> str:
+    return json.dumps([[p["lat"], p["lon"], p["name"]] for p in places] + [imperial, alerts])
+
+
+def _fetch_city(p: dict, imperial: bool, alerts: bool) -> dict | None:
+    """One place's packed forecast (the shape of the cache's top level), or None when the forecast failed."""
+    lat, lon = p["lat"], p["lon"]
     url = (
         "https://api.open-meteo.com/v1/forecast"
         f"?latitude={lat}&longitude={lon}"
@@ -230,7 +261,7 @@ def cmd_update(if_stale_min: int | None, alerts: bool = True) -> int:
     try:
         om = _get(url)
     except Exception:
-        return 1                     # keep the old cache: serve stale, never blank
+        return None
     nws, ok = None, True
     if alerts:
         try:
@@ -238,7 +269,57 @@ def cmd_update(if_stale_min: int | None, alerts: bool = True) -> int:
                        timeout=10, accept="application/geo+json")
         except Exception:
             ok = False               # outside the US, or the service is down
-    write_cache(pack(om, nws, c.get("name", ""), ok))
+    return pack(om, nws, p["name"], ok)
+
+
+def _old_cache() -> dict:
+    try:
+        d = json.loads(CACHE.read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def cmd_update(if_stale_min: int | None, alerts: bool = True) -> int:
+    c = _conf()
+    places = _places(c)
+    if not places:
+        write_cache({"v": 1, "ok": False, "empty": True, "at": int(time.time())})
+        return 0
+    imperial = c.get("units", "imperial") == "imperial"
+    sig = _sig(places, imperial, alerts)
+    old = _old_cache()
+    if if_stale_min is not None and CACHE.exists():
+        fresh = time.time() - CACHE.stat().st_mtime < if_stale_min * 60
+        if fresh and old.get("sig") == sig:
+            return 0                 # fresh, and for these very places and units
+    t0 = time.time()
+    head = _fetch_city(places[0], imperial, alerts)
+    if head is None:
+        return 1                     # keep the old cache: serve stale, never blank
+    kept = {(x.get("lat"), x.get("lon")): x for x in old.get("cities") or [] if isinstance(x, dict)}
+    cities = []
+    for i, p in enumerate(places):
+        if i == 0:
+            got = head
+        elif time.time() - t0 > EXTRA_BUDGET_S:
+            got = None
+        else:
+            got = _fetch_city(p, imperial, alerts)
+        if got is None:              # failed or out of time: the last copy of that city, if there was one
+            prev = kept.get((p["lat"], p["lon"]))
+            if prev and (prev.get("units") or {}).get("temp") == head["units"]["temp"]:
+                cities.append(dict(prev, active=(i == 0)))
+            continue
+        cities.append({
+            "name": p["name"], "admin": p["admin"], "lat": p["lat"], "lon": p["lon"], "active": i == 0,
+            "at": got["at"], "utc": got["utc"], "units": got["units"], "now": got["now"], "hours": got["hours"],
+            "days": got["days"], "alerts": got["alerts"], "alertsOk": got["alertsOk"],
+        })
+    out = dict(head)
+    out["cities"] = cities
+    out["sig"] = sig
+    write_cache(out)
     return 0
 
 
