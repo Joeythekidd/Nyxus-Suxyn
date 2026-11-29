@@ -160,12 +160,31 @@ Item {
     // v2: padding 16 (12 small), glyph 16 (12 small) + gap 8 (4 small); width
     // rounded UP to the 4 px grid so the neighbours stay on whole device px.
     property string icon: ""          // NyxIcon name (preferred over `glyph`)
-    readonly property real _padX: Theme.s6
-    readonly property real _gap: Theme.s4
+    // COMPACT (round 2, 2026-11-28): a `small` button in an APP keeps the 24 px compact size its
+    // toolbar or keypad was laid out for (rendered at the apps' own window sizes: at 32 px the
+    // Calculator's memory and scientific rows ran out of its 400 px window). Same face, edge, radius
+    // and ink as every button; only the size is compact. Inside SETTINGS (an ancestor is a SetRow or a
+    // SetPage) every button is the one 32 px size, `small` or not.
+    property bool _inSettings: false
+    function _findContext() {
+        var p = btn.parent, rowKey = "isSetRow", pageKey = "setPageGlyph";
+        while (p) {
+            if (p[rowKey] === true || p[pageKey] !== undefined) { btn._inSettings = true; return; }
+            p = p.parent;
+        }
+        btn._inSettings = false;
+    }
+    Component.onCompleted: btn._findContext()
+    onParentChanged: btn._findContext()
+    readonly property bool _compact: btn.small && !btn._inSettings
+    // the compact glyph is the 12 px it was before round 2 (no Theme token for it yet)
+    readonly property int _glyphPx: btn._compact ? 12 : Theme.iconMenu
+    readonly property real _padX: btn._compact ? Theme.s5 : Theme.s6
+    readonly property real _gap: btn._compact ? Theme.s2 : Theme.s4
     readonly property bool _hasGlyph: (btn.icon !== "" || btn.glyph !== "") && !btn.busy
-    implicitWidth: Theme.up4(label.implicitWidth + (btn._hasGlyph ? Theme.iconMenu + btn._gap : 0)
+    implicitWidth: Theme.up4(label.implicitWidth + (btn._hasGlyph ? btn._glyphPx + btn._gap : 0)
                              + (btn.busy ? 12 + btn._gap : 0) + 2 * btn._padX)
-    implicitHeight: Theme.instBtnH
+    implicitHeight: btn._compact ? Theme.instBtnHSm : Theme.instBtnH
 
     readonly property string _label: btn.busy ? btn.busyText
                                    : btn._done ? btn.doneText
@@ -269,7 +288,7 @@ Item {
                 visible: btn.icon !== "" && !btn.busy
                 anchors.verticalCenter: parent.verticalCenter
                 name: btn.icon !== "" ? btn.icon : "gear"
-                size: Theme.iconMenu
+                size: btn._glyphPx
                 color: label.color
             }
             // a legacy Font Awesome glyph is drawn as its house-glyph twin, never as the font
@@ -277,7 +296,7 @@ Item {
                 visible: btn.glyph !== "" && btn.icon === "" && !btn.busy && SetIcons.faGlyph(btn.glyph) !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 name: SetIcons.faGlyph(btn.glyph) || "gear"
-                size: Theme.iconMenu
+                size: btn._glyphPx
                 color: label.color
             }
             Row {
@@ -308,7 +327,7 @@ Item {
                 color: btn.danger && !btn._done ? (btn._armed || btn.activeFocus ? Theme.text : btn._dangerInk)
                                                 : Theme.text
                 font.family: Theme.fUi
-                font.pixelSize: Theme.tBody
+                font.pixelSize: btn._compact ? Theme.tLabel : Theme.tBody
                 font.weight: btn._armed ? Font.DemiBold : Font.Medium
             }
         }
