@@ -27,14 +27,14 @@ AppWindow {
 
     titleText: qsTr("Calculator")
     iconName: "nyxus-calculator"
-    subtitleText: win.mode === "convert" ? win.cvCat.name
+    subtitleText: win.mode === "convert" ? (win.cvCat.asOf ? win.cvCat.name + " \u00B7 " + win.cvCat.asOf : win.cvCat.name)
                 : win.mode === "scientific" ? (win.degrees ? qsTr("DEG") : qsTr("RAD")) : ""
     open: Bus.calculatorOpen
     onDismissed: Bus.calculatorOpen = false
 
     implicitWidth: 400
     implicitHeight: 720
-    minimumSize: Qt.size(360, 560)
+    minimumSize: Qt.size(380, 640)
 
     // ── settings ────────────────────────────────────────────────────────────
     readonly property bool degrees: SettingsStore.stringValue("app_calc_angle", "Degrees") !== "Radians"
@@ -80,7 +80,7 @@ AppWindow {
                                    ? win.cvPrefs[win.cvCatId].to : win.cvCat.to
     readonly property real cvValue: (win.cvText === "" || win.cvText === "-" || win.cvText === ".") ? 0 : Number(win.cvText)
     readonly property var cvResult: Units.convert(win.cvCat, win.cvFrom, win.cvTo, win.cvValue)
-    readonly property var cvRows: Units.table(win.cvCat, win.cvFrom, win.cvValue)
+    readonly property var cvUnits: win.cvCat.units
 
     // ── what the display shows ──────────────────────────────────────────────
     readonly property var opts: ({ degrees: win.degrees, ans: win.lastValue })
@@ -99,9 +99,11 @@ AppWindow {
     readonly property var baseRows: Eng.bases(win.shownValue)
 
     // ── geometry the layout shares ──────────────────────────────────────────
+    // Every control face beside a kit button (AppBar, AppSeg, AppGhost, AppStat) draws the kit's own 1 logical px border, so a key
+    // and a segment in the same window are the same thickness. (Hairline RULES elsewhere use Theme.hair; this window draws none.)
+    readonly property real faceBorder: 1
     readonly property int keyGap: Theme.s3                    // 6: between keys
-    readonly property int sciRowH: Theme.instBtnH             // 32: a function key is the one button height
-    readonly property int displayH: 120
+    readonly property int displayH: win.height >= 700 ? 120 : 104
     readonly property int memH: 28
 
     // ── small helpers ───────────────────────────────────────────────────────
@@ -112,6 +114,7 @@ AppWindow {
     function flash(k) { win.flashKey = k; flashTimer.restart(); }
 
     function setMode(m) {
+        win.startApplied = true;
         if (m === win.mode) return;
         win.mode = m;
         if (m === "convert") win.panelOpen = false;
@@ -316,7 +319,7 @@ AppWindow {
         return JSON.stringify({ expr: win.expr, big: win.bigText, line: win.exprText, awaiting: win.awaiting, err: win.errText,
                                 mem: win.memList, tape: win.tape.length, mode: win.mode,
                                 cv: { cat: win.cvCatId, from: win.cvFrom, to: win.cvTo, text: win.cvText,
-                                      result: win.cvResult === null ? null : win.fmt(win.cvResult), rows: win.cvRows.length } });
+                                      result: win.cvResult === null ? null : win.fmt(win.cvResult), rows: win.cvUnits.length } });
     }
     // feeds text through the real keyboard handler, one character at a time ("\n" is Return)
     function typeText(str) {
@@ -631,7 +634,7 @@ AppWindow {
         try { d = JSON.parse(text); } catch (e) { return; }
         if (!d || d.v !== 1) return;
         if (d.mode === "standard" || d.mode === "scientific" || d.mode === "convert") win.lastMode = d.mode;
-        win.applyStartMode();
+        if (!win.startApplied) win.applyStartMode();
         if (typeof d.cat === "string") win.cvCatId = d.cat;
         if (d.prefs && typeof d.prefs === "object") win.cvPrefs = d.prefs;
         if (Array.isArray(d.mem)) win.memList = d.mem.filter(function (x) { return typeof x === "number" && isFinite(x); });
@@ -717,6 +720,7 @@ AppWindow {
         property int fontPx: Theme.typePx(22)
         signal tapped()
 
+        readonly property real bw: 1                // the kit's control border: SetButton, AppSeg and AppStat all draw 1 logical px
         readonly property bool hot: keyHov.hovered || tap.pressed || key.lit
         readonly property bool flat: key.role === "mem"
         readonly property bool soft: key.role === "fun" || key.role === "aux"
@@ -733,7 +737,7 @@ AppWindow {
                  : key.soft ? Theme.soften(Theme.text, Theme.aFaint)
                  : key.role === "chip" ? Theme.soften(Theme.textDim, 0.08)
                  : Theme.soften(Theme.textDim, Theme.aWash)
-            border.width: Theme.hair
+            border.width: key.bw
             border.color: key.prize || key.on ? Theme.soften(Theme.accent, 0.9)
                         : key.soft ? Theme.soften(Theme.lookSeam, key.hot ? Theme.aFocus : Theme.aRule)
                         : Theme.soften(Theme.lookSeam, key.hot ? Theme.aFocus : Theme.aStrong)
@@ -827,13 +831,14 @@ AppWindow {
         property bool on: false
         property bool quiet: false
         signal tapped()
+        readonly property real bw: 1                // the kit's control border (see CalcKey)
         implicitWidth: Theme.up4(label.implicitWidth + 2 * Theme.s4)
         implicitHeight: 22
         SmoothRect {
             anchors.fill: parent
             radius: Theme.r1
             color: chip.on ? Theme.soften(Theme.accent, 0.30) : chip.quiet ? "transparent" : Theme.soften(Theme.textDim, 0.08)
-            border.width: Theme.hair
+            border.width: chip.bw
             border.color: chip.on ? Theme.soften(Theme.accent, 0.9)
                         : chip.quiet ? "transparent" : Theme.soften(Theme.lookSeam, chipHov.hovered ? Theme.aFocus : 0.6)
         }
@@ -897,6 +902,7 @@ AppWindow {
             AppBar {
                 Layout.fillWidth: true
                 AppSeg {
+                    small: win.width < 400
                     options: [
                         { value: "standard", label: qsTr("Standard") },
                         { value: "scientific", label: qsTr("Scientific") },
@@ -1048,7 +1054,11 @@ AppWindow {
                     visible: win.mode !== "convert" && !win.panelOpen
 
                     readonly property bool sci: win.mode === "scientific"
-                    readonly property int sciH: 4 * win.sciRowH + 3 * win.keyGap
+                    // a function key is the shell's one button height (32); in a short window it gives up height
+                    // before the digit keys do (they keep at least 36)
+                    readonly property int sciRowH: Math.max(24, Math.min(Theme.instBtnH,
+                        Math.floor((keysArea.height - Theme.s4 - (5 * 36 + 4 * win.keyGap) - 3 * win.keyGap) / 4)))
+                    readonly property int sciH: 4 * keysArea.sciRowH + 3 * win.keyGap
 
                     KeyGrid {
                         id: sciGrid
@@ -1189,7 +1199,7 @@ AppWindow {
                                 anchors.fill: parent
                                 radius: Theme.r2
                                 color: Theme.soften(Theme.text, Theme.aFaint)
-                                border.width: Theme.hair
+                                border.width: win.faceBorder
                                 border.color: Theme.soften(Theme.text, Theme.aWash)
                                 HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: trowHov.hovered; pressed: trowTap.pressed }
                             }
@@ -1289,7 +1299,7 @@ AppWindow {
                                 anchors.fill: parent
                                 radius: Theme.r2
                                 color: Theme.soften(Theme.text, Theme.aFaint)
-                                border.width: Theme.hair
+                                border.width: win.faceBorder
                                 border.color: Theme.soften(Theme.text, Theme.aWash)
                                 HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: mrowHov.hovered; pressed: mrowTap.pressed }
                             }
@@ -1409,7 +1419,7 @@ AppWindow {
                                     anchors.fill: parent
                                     radius: Theme.r2
                                     color: card.picked ? Theme.soften(Theme.accent, Theme.aHover) : Theme.soften(Theme.text, Theme.aFaint)
-                                    border.width: Theme.hair
+                                    border.width: win.faceBorder
                                     border.color: card.picked ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
                                     HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: cardHov.hovered; pressed: cardTap.pressed }
                                 }
@@ -1507,18 +1517,28 @@ AppWindow {
                     // every unit of the category at once
                     ListView {
                         id: unitList
-                        y: cards.y + cards.height + Theme.s4
-                        width: parent.width
-                        height: Math.max(0, Math.min(conv.height - y - keypadH - Theme.s4, 8 * 28))
+                        // whole rows only, centred in the space between the cards and the keypad
+                        readonly property int rowH: 28
                         readonly property int keypadH: 4 * 38 + 3 * win.keyGap
+                        readonly property int freeH: Math.max(0, conv.height - (cards.y + cards.height) - keypadH - 2 * Theme.s4)
+                        readonly property int rows: Math.max(1, Math.floor(unitList.freeH / unitList.rowH))
+                        y: cards.y + cards.height + Theme.s4 + Math.max(0, Math.floor((unitList.freeH - unitList.rows * unitList.rowH) / 2))
+                        width: parent.width
+                        height: unitList.rows * unitList.rowH
+                        snapMode: ListView.SnapToItem
                         visible: !conv.needsFeed
                         clip: true
-                        model: win.cvRows
+                        // the units themselves, not their values: typing a digit must not rebuild the list and send it back to the top
+                        model: win.cvUnits
                         boundsBehavior: Flickable.StopAtBounds
                         function reveal() {
                             var id = win.cvPick === "from" ? win.cvFrom : win.cvTo;
-                            for (var i = 0; i < win.cvRows.length; i++)
-                                if (win.cvRows[i].id === id) { unitList.positionViewAtIndex(i, ListView.Center); return; }
+                            for (var i = 0; i < win.cvUnits.length; i++)
+                                if (win.cvUnits[i].id === id) {
+                                    var first = Math.max(0, Math.min(win.cvUnits.length - unitList.rows, i - Math.floor((unitList.rows - 1) / 2)));
+                                    unitList.positionViewAtIndex(first, ListView.Beginning);
+                                    return;
+                                }
                         }
                         Connections {
                             target: win
@@ -1534,8 +1554,9 @@ AppWindow {
                             required property var modelData
                             readonly property bool isFrom: urow.modelData.id === win.cvFrom
                             readonly property bool isTo: urow.modelData.id === win.cvTo
+                            readonly property var amount: Units.convert(win.cvCat, win.cvFrom, urow.modelData.id, win.cvValue)
                             width: unitList.width
-                            height: 28
+                            height: unitList.rowH
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r1
@@ -1568,7 +1589,7 @@ AppWindow {
                                 anchors.rightMargin: Theme.s5
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width * 0.5 - Theme.s5
-                                text: win.fmt(urow.modelData.value) + "  " + urow.modelData.sym
+                                text: (urow.amount === null ? "\u2014" : win.fmt(urow.amount)) + "  " + urow.modelData.sym
                                 color: Theme.text
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
@@ -1625,7 +1646,7 @@ AppWindow {
                                 anchors.fill: parent
                                 radius: Theme.r2
                                 color: Theme.soften(Theme.text, Theme.aFaint)
-                                border.width: Theme.hair
+                                border.width: win.faceBorder
                                 border.color: Theme.soften(Theme.text, Theme.aWash)
                             }
                             Column {
