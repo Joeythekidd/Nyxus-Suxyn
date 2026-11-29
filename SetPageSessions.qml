@@ -146,6 +146,7 @@ SetPage {
         property string label: "Work"
         property string detail: ""
         property string glyph: "win"
+        property string discName: ""     // a drawn disc, when one says it better than a glyph
         heading: sec.label
         summary: page.isSaved(sec.name) ? qsTr("Saved") : qsTr("Empty")
         summaryTone: page.isSaved(sec.name) ? "ok" : "dim"
@@ -153,6 +154,7 @@ SetPage {
 
         SetRow {
             icon: sec.glyph
+            disc: sec.discName
             title: qsTr("Save the current layout")
             sub: page.noteFor(sec.name, "save") !== "" ? page.noteFor(sec.name, "save") : sec.detail
             SetButton {
@@ -200,7 +202,8 @@ SetPage {
     LayoutSection {
         name: "work"
         label: qsTr("Work")
-        glyph: "task"
+        glyph: "win"
+        discName: "computer-laptop"
         detail: qsTr("Apps and windows for a normal desktop")
     }
     LayoutSection {
