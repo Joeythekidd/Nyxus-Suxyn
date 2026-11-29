@@ -10,8 +10,14 @@ SetCard {
     id: inst
 
     readonly property bool linked: Sys.wifiOn && Sys.wifiName !== ""
-    // nl80211 link quality is 0..70
-    readonly property real qual: Sys.netWifiQual >= 0 ? Math.min(70, Sys.netWifiQual) / 70 : (linked ? 0.6 : 0)
+    // nl80211 link quality is 0..70. Without it (no reading yet), the joined network's own scan
+    // signal, from the same list the page's OTHER NETWORKS rows read (Sys.wifiNetworks), so the
+    // joined row and the list never disagree about the same network; 0.6 only when neither is known.
+    readonly property real qual: Sys.netWifiQual >= 0 ? Math.min(70, Sys.netWifiQual) / 70
+                               : (inst.current ? Sys.wifiPct(inst.current) / 100 : (linked ? 0.6 : 0))
+    // the page says when the joined network carries no route to the internet (its CONNECTION
+    // DETAILS read no default route): this row then says so too, so the page tells one story
+    property bool noInternet: false
     property int wifiRate: 0
 
     Process {
@@ -70,9 +76,32 @@ SetCard {
     }
     readonly property string signalWord: inst.qual >= 0.75 ? qsTr("strong signal") : inst.qual >= 0.5 ? qsTr("good signal")
                                        : inst.qual >= 0.25 ? qsTr("fair signal") : qsTr("weak signal")
+    // the house signal glyphs wifi-1..4, on the same four steps as the words
+    readonly property int signalLevel: inst.qual >= 0.75 ? 4 : inst.qual >= 0.5 ? 3 : inst.qual >= 0.25 ? 2 : 1
+
+    // ONE Wi-Fi network's disc, for this row and every row of the page's OTHER NETWORKS (approved
+    // StSettingsNetwork: a Wi-Fi glyph per network, a lock on the secured ones). The glyph is the
+    // house signal drawing for the network's strength (wifi-1..4, the unreached arcs faint), so a
+    // weak network no longer wears full bars; a secured network adds the house lock (NyxIcons
+    // "lock", ring-less small tier) on the disc's open lower-right, in the status colour of the
+    // approved secured disc (network-wireless-encrypted draws its lock in @OK@). Both drawings are
+    // the house set's own; nothing new is drawn.
+    component WifiDisc: Item {
+        id: wd
+        property int level: 4
+        property bool secured: false
+        implicitWidth: 32; implicitHeight: 32
+        width: 32; height: 32
+        SetDisc { anchors.fill: parent; disc: "wifi-" + Math.max(1, Math.min(4, wd.level)); size: 32 }
+        // 10 px at (20, 19): clear of the inner arc's end, on the ring like the approved VPN disc's lock
+        SetGlyph { visible: wd.secured; name: "lock"; size: 10; color: Theme.ok; x: 20; y: 19 }
+    }
     SetRow {
         visible: Sys.hasWifi && Sys.wifiOn
-        disc: inst.linked && !(inst.current && Sys.wifiIsOpen(inst.current)) ? "network-wireless-encrypted" : "network-wireless"
+        // joined: the network's own disc (its strength, and the lock when secured), as every network
+        // row of the page; not joined: the full Wi-Fi drawing with no lock
+        lead: WifiDisc { level: inst.linked ? inst.signalLevel : 4
+                         secured: inst.linked && !(inst.current && Sys.wifiIsOpen(inst.current)) }
         title: inst.linked ? Sys.wifiName : qsTr("Not connected")
         sub: {
             if (!inst.linked) return qsTr("Choose a network below");
@@ -80,6 +109,7 @@ SetCard {
             if (inst.current) out.push(Sys.wifiIsOpen(inst.current) ? qsTr("Open") : qsTr("Secured"));
             out.push(inst.signalWord);
             if (inst.wifiRate > 0) out.push(qsTr("%1 Mb/s").arg(inst.wifiRate));
+            if (inst.noInternet) out.push(qsTr("no internet"));
             return out.join(" · ");
         }
         chip: inst.linked ? qsTr("Connected") : ""
