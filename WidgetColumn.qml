@@ -288,12 +288,15 @@ Flickable {
                 GradientStop { position: 1; color: Theme.lookLayer[5] } }
         }
     }
+    // the Vitals line colour (arc + CPU trace): one look token. Magma's lookLayer[4] is a near-black rung
+    // (1.41:1 on its ground); the lit-part peak reads, Glacier keeps its own hairline rung.
+    readonly property color vitalsLine: Theme.lookMagma ? Theme.instLit : Theme.lookLayer[4]
     // the arc gauge, drawn at device resolution (FxRing)
     component Ring: Canvas {
         id: rg
         property real p: 0
         property color track: Qt.rgba(1, 1, 1, 0.08)
-        property color arc: Theme.lookLayer[4]
+        property color arc: col.vitalsLine
         readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
         width: 120; height: 120
         canvasSize: Qt.size(width * dpr, height * dpr)
@@ -312,50 +315,10 @@ Flickable {
         }
         Component.onCompleted: requestPaint()
     }
-    // a tinted symbolic icon at its exact device size (FxIcon). By path, so no theme lookup can swap
-    // the picture: the same files the approved render resolved to.
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-    readonly property string symDir: "file:///usr/share/icons/"
-    readonly property var symMap: ({
-        "weather-clear-symbolic": "Papirus/16x16/symbolic/status/weather-clear-symbolic",
-        "weather-clear-night-symbolic": "Papirus/16x16/symbolic/status/weather-clear-night-symbolic",
-        "weather-few-clouds-symbolic": "Papirus/16x16/symbolic/status/weather-few-clouds-symbolic",
-        "weather-few-clouds-night-symbolic": "Papirus/16x16/symbolic/status/weather-few-clouds-night-symbolic",
-        "weather-overcast-symbolic": "Papirus/16x16/symbolic/status/weather-overcast-symbolic",
-        "weather-fog-symbolic": "Papirus/16x16/symbolic/status/weather-fog-symbolic",
-        "weather-showers-scattered-symbolic": "Papirus/16x16/symbolic/status/weather-showers-scattered-symbolic",
-        "weather-showers-symbolic": "Papirus/16x16/symbolic/status/weather-showers-symbolic",
-        "weather-snow-symbolic": "Papirus/16x16/symbolic/status/weather-snow-symbolic",
-        "weather-storm-symbolic": "Papirus/16x16/symbolic/status/weather-storm-symbolic",
-        "weather-windy-symbolic": "Papirus/16x16/symbolic/status/weather-windy-symbolic",
-        "weather-severe-alert-symbolic": "Papirus/16x16/symbolic/status/weather-severe-alert-symbolic",
-        "play": "NYXUS-Dark/scalable/actions/media-playback-start-symbolic",
-        "pause": "NYXUS-Dark/scalable/actions/media-playback-pause-symbolic",
-        "prev": "Papirus/16x16/symbolic/actions/media-skip-backward-symbolic",
-        "next": "Papirus/16x16/symbolic/actions/media-skip-forward-symbolic"
-    })
-    function sym(name) { var f = col.symMap[name]; return f ? col.symDir + f + ".svg" : ""; }
-    component Glyph: Item {
-        id: g
-        property string name: ""
-        property int size: 16
-        property color color: Theme.text
-        width: size; height: size
-        Image {
-            id: gIm
-            anchors.fill: parent
-            visible: false
-            source: col.sym(g.name)
-            sourceSize: Qt.size(Math.round(g.size * col.dpr), Math.round(g.size * col.dpr))
-            fillMode: Image.PreserveAspectFit
-            smooth: true; mipmap: false; cache: true
-        }
-        ShaderEffect {
-            anchors.fill: parent
-            property variant src: gIm
-            property color tint: g.color
-            fragmentShader: Qt.resolvedUrl("shaders/icontint.frag.qsb")
-        }
+    // the house glyph (SetGlyph: ring-less at <= 20 px, a disc with the look's ring above); ink Theme.textBase
+    component Glyph: SetGlyph {
+        color: Theme.textBase
     }
     // one MACHINE row: label, mono reading, the groove (the mockup's Meter)
     component Meter: Item {
@@ -392,12 +355,11 @@ Flickable {
         property bool theme: false        // true: a symbolic icon by path (Glyph), false: NyxIcon
         signal tapped()
         width: 24; height: 24
-        SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
-            color: Theme.soften(Theme.text, ikArea.pressed ? 0.16 : (ikArea.containsMouse ? 0.10 : 0)) }
+        HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: ikArea.containsMouse; pressed: ikArea.pressed }
         NyxIcon { visible: !ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
             color: ik.on ? ik.onColor : (ikArea.containsMouse ? Theme.text : Theme.textMuted) }
         Glyph { visible: ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
-            color: ikArea.containsMouse ? Theme.text : Theme.textMuted }
+            color: Theme.textBase; opacity: ikArea.pressed ? 0.7 : (ikArea.containsMouse ? 1 : 0.8) }
         MouseArea { id: ikArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
             cursorShape: Qt.PointingHandCursor; onClicked: ik.tapped() }
     }
@@ -446,6 +408,13 @@ Flickable {
 
         Glass {
             anchors.fill: parent
+            hovered: hov.hovered || card.dragging
+            pressed: bg.pressed && bg.pressedButtons === Qt.LeftButton && card.slug !== "sticky"
+        }
+        // owner's polish: soft wash + sheen ~120 ms on hover, press dims; card radius. The sticky note is
+        // a text field (no whole-card click), so it gets the wash on hover only.
+        HoverWash {
+            anchors.fill: parent; radius: Theme.r2
             hovered: hov.hovered || card.dragging
             pressed: bg.pressed && bg.pressedButtons === Qt.LeftButton && card.slug !== "sticky"
         }
@@ -590,7 +559,7 @@ Flickable {
                         for (var g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, g * 30 + 0.5); c.lineTo(width, g * 30 + 0.5); c.stroke(); }
                         var s = trace.samples || [];
                         if (s.length < 2) return;
-                        c.strokeStyle = Theme.lookLayer[4]; c.lineWidth = 2; c.lineJoin = "round"; c.beginPath();
+                        c.strokeStyle = col.vitalsLine; c.lineWidth = 2; c.lineJoin = "round"; c.beginPath();
                         for (var i = 0; i < s.length; i++) {
                             var v = Math.max(0, Math.min(1, Number(s[i])));
                             var x = i / (s.length - 1) * width, y = height - v * height;
@@ -844,7 +813,7 @@ Flickable {
             Glyph {
                 visible: col.h("wxHas", false)
                 x: col.wWidget - Theme.s6 - 48; y: 56
-                name: col.h("wxIcon", "weather-overcast-symbolic"); size: 48; color: Theme.textMuted
+                name: col.h("wxIcon", "weather-overcast-symbolic"); size: 48
             }
             Label { visible: !col.h("wxHas", false); x: Theme.s6; y: Theme.s6; text: qsTr("Weather") }
             T { id: wxWait; visible: !col.h("wxHas", false); x: Theme.s6; y: Theme.s6 + Theme.lhLabel + Theme.s4
