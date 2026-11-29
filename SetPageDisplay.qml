@@ -710,8 +710,9 @@ SetPage {
     // row's own read-out further down.
     SetCard {
         heading: qsTr("Displays")
-        summary: !page.probed ? "" : (page.monitors.length === 1 ? qsTr("1 display")
-                                                                 : qsTr("%1 displays").arg(page.monitors.length))
+        // no chip when none answered: the one row below says so ("0 displays" said it twice)
+        summary: !page.probed || page.monitors.length === 0 ? ""
+                 : (page.monitors.length === 1 ? qsTr("1 display") : qsTr("%1 displays").arg(page.monitors.length))
         tone: page.tone
 
         Repeater {
@@ -789,6 +790,8 @@ SetPage {
     SetCard {
         heading: qsTr("Resolution and refresh")
         tone: page.tone
+        // with no screen this section has no rows; hidden, it leaves no blank gap in the column
+        visible: page.monitors.length > 0
         note: page.lastError !== "" ? page.lastError
               : qsTr("Only the modes your display supports are offered. A change is "
                      + "undone automatically if you do not confirm it.")
