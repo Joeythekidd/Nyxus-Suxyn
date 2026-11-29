@@ -303,7 +303,23 @@ var EXTRA = {
     // round 5 (verifier fr4 class "rings that close"): the house picture (NyxIcons "img") redrawn here with its sun a
     // little larger, r 2.2 (was 2): at the disc tier its hole was 0.92 device px at 22 px (it fills in), now 1.16; at
     // 16 px 1.42 (was 1.16). Frame and hills unchanged. EXTRA is read before NyxIcons (glyphSvg), as for "sound"
-    "img":        ["R 3 4 18 16 2", "C 9 10 2.2", "P 3,18 9,13 13,16 16,13 21,17"]
+    "img":        ["R 3 4 18 16 2", "C 9 10 2.2", "P 3,18 9,13 13,16 16,13 21,17"],
+    // Screenshot app (2026-11-29): the annotation editor's tools and the capture modes, in the house grammar (24 grid,
+    // 45-degree cuts where it cuts, square caps). Prefixed "shot-" so no ALIAS entry ("region" -> globe) can claim them.
+    "shot-select":     ["Z 6,4 6,18 10,14.5 13,20 15.5,19 12.5,13.5 17.5,13"],
+    "shot-highlight":  ["Z 8,14 15,5 19,9 11,18", "P 8,14 5,19 11,18", "P 4,21 20,21"],
+    "shot-line":       ["P 5,19 19,5"],
+    "shot-arrow":      ["P 5,19 18,6", "P 10,6 18,6 18,14"],
+    "shot-rect":       ["R 4 6 16 12 0"],
+    "shot-ellipse":    ["C 12 12 8"],
+    "shot-step":       ["C 12 12 8", "P 10,10 12,8 12,16", "P 10,16 14,16"],
+    "shot-crop":       ["P 7,3 7,17 21,17", "P 3,7 17,7 17,21"],
+    "shot-redo":       ["P 16,5 20,9 16,13", "P 20,9 9,9", "A 9 14.5 5.5 90 270", "P 9,20 15,20"],
+    "shot-pin":        ["Z 8,4 16,4 15,10 18,14 6,14 9,10", "P 12,14 12,21"],
+    "shot-front":      ["R 4 4 11 11 0", "R 9 9 11 11 0"],
+    "shot-region":     ["P 4,9 4,4 9,4", "P 15,4 20,4 20,9", "P 20,15 20,20 15,20", "P 9,20 4,20 4,15"],
+    "shot-lastregion": ["P 4,9 4,4 9,4", "P 15,4 20,4 20,9", "P 20,15 20,20 15,20", "P 9,20 4,20 4,15", "D 12 12"],
+    "shot-ocr":        ["P 4,9 4,4 9,4", "P 15,4 20,4 20,9", "P 20,15 20,20 15,20", "P 9,20 4,20 4,15", "P 9,10 15,10", "P 12,10 12,16"]
 };
 function hasGlyph(name) { var k = String(name || ""); return Icons.ICONS[k] !== undefined || EXTRA[k] !== undefined; }
 // ---- ALIAS: the names surfaces used for the PAPIRUS / ADWAITA files, each to its house drawing ------

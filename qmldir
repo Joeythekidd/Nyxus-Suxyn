@@ -451,3 +451,9 @@ ToastStack    1.0 ToastStack.qml
 OsdCard       1.0 OsdCard.qml
 OsdGlyph      1.0 OsdGlyph.qml
 singleton LookIcons 1.0 LookIcons.qml
+ShotHub 1.0 ShotHub.qml
+ShotEditor 1.0 ShotEditor.qml
+ShotPin 1.0 ShotPin.qml
+ShotCountdown 1.0 ShotCountdown.qml
+ShotPinCard 1.0 ShotPinCard.qml
+ShotCountdownCard 1.0 ShotCountdownCard.qml
