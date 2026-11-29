@@ -466,7 +466,8 @@ function hasSm(name) { return Art.SM[String(name)] !== undefined; }
 function smArtUrl(name, ink, acc, ok, bad, warn, faint, rings) {
     var f = faint === undefined ? 0.35 : +faint;    // Theme.aGlyphFaint from the caller (SetGlyph, SetDisc)
     // rings: the look's ring stops 1..4 (Theme.indigoGlow, violetGlow, plumGlow, plum), so a small glyph that
-    // uses them (the palette's four dabs) has the SAME colours as its disc (round 3); left out, they take `acc`
+    // uses them has the SAME colours as its disc (round 3); left out, they take `acc`. Since round 4 no drawing
+    // uses @R1@..@R4@ (the palette's dots are ink), so this changes no picture today.
     var R = (rings && rings.length === 4) ? rings.map(String) : [acc, acc, acc, acc].map(String);
     var k = "sm|" + name + "|" + [ink, acc, ok, bad, warn, f].concat(R).join("|");
     if (_smCache[k]) return _smCache[k];

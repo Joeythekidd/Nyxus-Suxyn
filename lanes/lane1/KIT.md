@@ -94,8 +94,9 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
   `document-open-with-symbolic`) 1.20 / 1.70 and the plus (`list-add-symbolic`) 1.55 / 2.40. Secondary marks inside a
   drawing are finer by drawing: the night star, the Pictures sun, the unplugged-port pins, the magnifier's lens.
 - **Decoration is the look's accent:** the night star and the Pictures sun take `Theme.tealGlow` (grammar 9c3: cyan on
-  Glacier, orange on Magma), the palette's four dabs are rings in four stops of the look's ring, the disk's LED is a
-  short line in the ink. No drawing uses `Theme.warn` or `Theme.ok` as decoration. `Theme.ok` is used only where the
+  Glacier, orange on Magma), the disk's LED is a short line in the ink. The palette
+  (`preferences-desktop-theme`, `brush`) is the Direction A mockup's drawing since round 4: an outline circle and four
+  small dots, all in the ink (dots 1.43x the line). No drawing uses `Theme.warn` or `Theme.ok` as decoration. `Theme.ok` is used only where the
   mark IS a status: the lock of `network-vpn` / `network-wireless-encrypted` and the tick of `security-high`
   ("secured"; owner's call).
 - **One name, one drawing at both tiers** (`harness/tierpairs.py`: 49 identical, 10 differ only in a dot's radius, 0

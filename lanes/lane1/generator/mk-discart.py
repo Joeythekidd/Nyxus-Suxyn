@@ -24,14 +24,18 @@ FILL_TO_LINE = {
     # round 3 (verifier r2, R1.e): the NYXUS-Dark "Settings" mark was a ring with eight rays, the same picture
     # as the sun at 16 px. Redrawn as a cog: six square teeth on one closed outline and a hub, at the family weight.
     "preferences-system": "REPLACE:" + COG,
-    # round 3 (verifier r2, R1.d, 9d "no fills"): the palette's four paint dabs as rings; the "i" stem as a
-    # line; the disk's LED as a short slit in the ink (it was a green status dot: decoration); the USB
-    # stick's two contacts as two short lines. The "i" and "?" dots stay points: see the proposed 9d amendment.
+    # round 3 (verifier r2, R1.d, 9d "no fills"): the "i" stem as a line; the disk's LED as a short slit in the
+    # ink (it was a green status dot: decoration); the USB stick's two contacts as two short lines. The "i" and
+    # "?" dots stay points (owner 2026-11-28: a round dot no wider than 1.5x the line is allowed).
+    # round 4 (lead, Settings Home vs the Direction A mockup): the palette is the mockup's drawing, an outline
+    # circle with four small DOTS, the dots in the glyph ink (no accent tint, no status colour). Each dot is the
+    # source's own r 3: 6 units across against the 4.2 line = 1.43x, inside the owner's 1.5x. (Round 3 drew
+    # them as four rings in the look's ring stops.)
     "preferences-desktop-theme": [
-        ('<circle cx="26" cy="26" r="3" fill="#aa6ece"/>', '<circle cx="26" cy="26" r="3.2" fill="none" stroke="#aa6ece" stroke-width="2.6"/>'),
-        ('<circle cx="38" cy="26" r="3" fill="#5cc6ea"/>', '<circle cx="38" cy="26" r="3.2" fill="none" stroke="#5cc6ea" stroke-width="2.6"/>'),
-        ('<circle cx="26" cy="38" r="3" fill="#2cf597"/>', '<circle cx="26" cy="38" r="3.2" fill="none" stroke="#2cf597" stroke-width="2.6"/>'),
-        ('<circle cx="38" cy="38" r="3" fill="#d8a464"/>', '<circle cx="38" cy="38" r="3.2" fill="none" stroke="#d8a464" stroke-width="2.6"/>')],
+        ('<circle cx="26" cy="26" r="3" fill="#aa6ece"/>', '<circle cx="26" cy="26" r="3" fill="#edf1ff"/>'),
+        ('<circle cx="38" cy="26" r="3" fill="#5cc6ea"/>', '<circle cx="38" cy="26" r="3" fill="#edf1ff"/>'),
+        ('<circle cx="26" cy="38" r="3" fill="#2cf597"/>', '<circle cx="26" cy="38" r="3" fill="#edf1ff"/>'),
+        ('<circle cx="38" cy="38" r="3" fill="#d8a464"/>', '<circle cx="38" cy="38" r="3" fill="#edf1ff"/>')],
     "dialog-information": [
         ('<rect x="30" y="28" width="4" height="14" rx="1" fill="#5cc6ea"/>',
          '<path d="M32 30 V40" fill="none" stroke="#5cc6ea" stroke-width="4.2" stroke-linecap="round"/>')],
@@ -95,14 +99,6 @@ for n, d in [(x, st) for x in names_drawn] + [(x, house) for x in names_house]:
         c = mm.group(0).lower()
         if c in SLOT: return SLOT[c]
         left.setdefault(c, []).append(n); return mm.group(0)
-    if n == "preferences-desktop-theme":
-        # The palette's four paint dabs are decoration: grammar 9c3 colours decoration from the look's own
-        # accent tokens, never a status colour. They were @R2@, @ACC@, a green (@OK@ on Glacier, warn-gold
-        # on Magma through @DECO@) and #d8a464 (@WARN@): now four stops of the look's ring, so the four dabs
-        # stay four different colours and all follow the look (lane 1 round 2, verifier 3b).
-        body = body.replace('<circle cx="26" cy="38" r="3.2" fill="none" stroke="#2cf597"', '<circle cx="26" cy="38" r="3.2" fill="none" stroke="@R3@"')
-        body = body.replace('<circle cx="38" cy="38" r="3.2" fill="none" stroke="#d8a464"', '<circle cx="38" cy="38" r="3.2" fill="none" stroke="@R1@"')
-        if "#2cf597" in body.lower() or "#d8a464" in body.lower(): sys.exit("palette dabs changed; redo by hand")
     art[n] = re.sub(r"#[0-9a-fA-F]{6}\b", rep, body)
 # DERIVED: the Ethernet port on a live link = the unplugged drawing without its badge (the red ring
 # and the cross in it). The unplugged port is drawn small and up-left to leave room for the badge;
