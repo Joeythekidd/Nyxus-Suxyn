@@ -13,7 +13,6 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -42,6 +41,10 @@ SetPage {
     property var zones: []
     property string tzFilter: ""
     property string tzNote: ""
+    // what could not be read, said in the row it belongs to (it was three amber lines floating
+    // above the first section, outside every row: audit P6)
+    property bool tzFailed: false
+    property bool zonesFailed: false
     readonly property var zoneOptions: {
         var f = page.tzFilter.trim().toLowerCase().replace(/ /g, "_");
         var out = [];
@@ -84,7 +87,7 @@ SetPage {
                 tzChoice.value = Qt.binding(function () { return page.sysTz; });
             }
         }
-        onExited: function (code) { page.track(code, qsTr("Could not read the current time zone.")); }
+        onExited: function (code) { page.tzFailed = code !== 0; }
     }
 
     Process {
@@ -98,7 +101,7 @@ SetPage {
                     .filter(function (x) { return x !== ""; });
             }
         }
-        onExited: function (code) { page.track(code, qsTr("Could not list the time zones.")); }
+        onExited: function (code) { page.zonesFailed = code !== 0; }
     }
 
     Process {
@@ -200,7 +203,6 @@ SetPage {
         // timedatectl missing or timedated not answering: stop saying
         // "Reading" and say what is wrong.
         onExited: function (code) {
-            page.track(code, qsTr("Could not read whether the clock sets itself from the internet."));
             if (code !== 0)
                 page.ntpFailed = true;
         }
@@ -230,79 +232,93 @@ SetPage {
     }
     readonly property real utcOffsetH: -new Date(page.nowMs).getTimezoneOffset() / 60
 
-    // ══ SYSTEM TIME ════════════════════════════════════════════════════
-    SetInstGeneric {
-        label: qsTr("Clock")
-        headline: qsTr("Date & time")
-        status: page.ntpFailed ? qsTr("Not readable") : (!page.ntpProbed ? qsTr("Reading") : (page.ntpOn ? qsTr("Synced") : qsTr("Manual")))
-        level: !page.ntpProbed ? -1 : (page.ntpOn ? 0 : 1)
-        live: page.sysTz !== "" ? page.sysTz : qsTr("system clock")
-        readouts: [
-            { label: qsTr("Time"), value: Qt.formatTime(new Date(page.nowMs), page.h24 ? (page.secs ? "HH:mm:ss" : "HH:mm") : (page.secs ? "h:mm:ss AP" : "h:mm AP")) },
-            { label: qsTr("Zone"), value: page.sysTz !== "" ? page.sysTz.split("/").pop().replace(/_/g, " ") : "—" },
-            { label: qsTr("Offset"), value: (page.utcOffsetH >= 0 ? "+" : "−") + Math.abs(page.utcOffsetH), unit: "h" },
-            { label: qsTr("Format"), value: page.h24 ? qsTr("24 h") : qsTr("12 h") }
-        ]
+    readonly property string timeText: Qt.formatTime(new Date(page.nowMs),
+        page.h24 ? (page.secs ? "HH:mm:ss" : "HH:mm") : (page.secs ? "h:mm:ss AP" : "h:mm AP"))
+    readonly property string offsetText: "UTC" + (page.utcOffsetH >= 0 ? "+" : "−") + Math.abs(page.utcOffsetH)
+
+    // ══ OVERVIEW ═══════════════════════════════════════════════════════
+    // Redesign 2026-11-28: the summary row is the clock itself: the time, the zone and whether the
+    // clock keeps itself right. One chip, the sync state (a status, so its colour means something).
+    SetCard {
+        heading: qsTr("Clock")
+        tone: page.tone
+
+        SetRow {
+            icon: "clock"
+            minH: 70
+            title: page.timeText
+            sub: (page.sysTz !== "" ? page.sysTz.replace(/_/g, " ") + " · " : "") + page.offsetText
+                 + " · " + (page.h24 ? qsTr("24-hour") : qsTr("12-hour"))
+            chip: page.ntpFailed ? qsTr("Not readable") : (!page.ntpProbed ? qsTr("Reading") : (page.ntpOn ? qsTr("Synced") : qsTr("Manual")))
+            chipTone: page.ntpFailed ? "warn" : (!page.ntpProbed ? "dim" : (page.ntpOn ? "ok" : "warn"))
+        }
     }
 
+    // ══ TIME ZONE AND TIME ═════════════════════════════════════════════
+    // One control per row (audit P1 / P11): the zone search field and the zone menu were two
+    // controls side by side in one row, and "Current zone" was a second row saying the same zone.
     SetCard {
         heading: qsTr("Time zone and time")
         tone: page.tone
         note: qsTr("The whole computer's time zone and clock. The system asks for permission before it changes either.")
 
         SetRow {
+            icon: "search"
+            title: qsTr("Find a zone")
+            sub: qsTr("Type a city or region to narrow the list")
+            available: page.zones.length > 0 && !page.autoTz
+
+            SetField {
+                implicitWidth: 200
+                placeholder: qsTr("Search")
+                text: page.tzFilter
+                onTextChanged: page.tzFilter = text
+            }
+        }
+
+        // The zone the system uses now, and the place to change it. While automatic time zone is
+        // on, or when no list of zones could be read, it shows the zone and says why it cannot be
+        // picked here (no greyed menu).
+        SetRow {
             icon: "globe"
             title: qsTr("Time zone")
-            sub: page.autoTz
-                 ? qsTr("Chosen automatically from your location")
-                 : qsTr("Search by city or region")
-            available: page.zones.length > 0 && !page.autoTz
-            unavailableReason: page.autoTz
-                ? qsTr("Automatic time zone is on · turn it off below to choose by hand")
-                : qsTr("No time zones could be listed on this computer")
+            sub: tzWrite.running ? qsTr("Waiting for permission…")
+                 : page.tzNote !== "" ? page.tzNote
+                 : page.autoTz ? qsTr("Chosen automatically from your location")
+                 : page.tzFailed ? qsTr("The current zone could not be read")
+                 : page.zones.length === 0 ? (page.zonesFailed ? qsTr("The list of zones could not be read")
+                                                               : qsTr("What the system clock uses"))
+                 : page.zoneOptions.length === 0 ? qsTr("No zone matches that search")
+                 : qsTr("What the system clock uses")
+            valueText: (page.zones.length > 0 && !page.autoTz) ? ""
+                       : (page.sysTz !== "" ? page.sysTz.replace(/_/g, " ") : "")
 
-            Row {
-                spacing: Theme.s4
-                SetField {
-                    Layout.fillWidth: false
-                    implicitWidth: 180
-                    placeholder: qsTr("Search")
-                    text: page.tzFilter
-                    onTextChanged: page.tzFilter = text
-                    visible: !page.autoTz
-                }
-                SetChoice {
-                    id: tzChoice
-                    tone: page.tone
-                    segmentLimit: 0
-                    options: page.zoneOptions
-                    emptyText: qsTr("No match")
-                    value: page.sysTz
-                    enabled: !page.autoTz && !tzWrite.running
-                    onChosen: function (v) {
-                        if (v === page.sysTz || page.autoTz)
-                            return;
-                        tzWrite.want = v;
-                        tzWrite.err = "";
-                        page.tzNote = "";
-                        tzWrite.running = true;
-                    }
+            SetChoice {
+                id: tzChoice
+                visible: page.zones.length > 0 && !page.autoTz
+                width: visible ? implicitWidth : 0
+                tone: page.tone
+                segmentLimit: 0
+                options: page.zoneOptions
+                emptyText: qsTr("No match")
+                value: page.sysTz
+                enabled: !tzWrite.running
+                onChosen: function (v) {
+                    if (v === page.sysTz || page.autoTz)
+                        return;
+                    tzWrite.want = v;
+                    tzWrite.err = "";
+                    page.tzNote = "";
+                    tzWrite.running = true;
                 }
             }
         }
 
         SetRow {
-            title: qsTr("Current zone")
-            sub: tzWrite.running ? qsTr("Waiting for permission…")
-                 : (page.tzNote !== "" ? page.tzNote : qsTr("What the system clock uses now"))
-            valueText: page.sysTz !== "" ? page.sysTz : "—"
-        }
-
-        SetRow {
-            icon: "clock"
+            icon: "refresh"
             title: qsTr("Set time automatically")
             sub: page.ntpNote !== "" ? page.ntpNote
-                 : qsTr("Keep this computer's clock in step with internet time servers")
+                 : qsTr("Keeps the clock in step with internet time servers")
             available: page.ntpProbed
             unavailableReason: qsTr("The system clock could not be read")
             SetSwitch {
@@ -320,8 +336,51 @@ SetPage {
         }
     }
 
+    // ══ AUTOMATIC TIME ZONE ════════════════════════════════════════════
+    // A switch (it was a tappable stone with an ember stripe), the location check as its own row,
+    // and the tool's last answer in the switch row's caption (it was a separate "Note" row).
     SetCard {
-        heading: qsTr("Clock")
+        heading: qsTr("Automatic time zone")
+        tone: page.tone
+        note: page.autoTzHere
+              ? qsTr("Opt-in. Reads location through the system location service and picks the nearest zone. Coarse near borders. While it is on, the time zone picker above is locked so the two never disagree.")
+              : qsTr("The automatic time zone tool is not installed. The clock stays as you set it.")
+
+        SetRow {
+            icon: "marker"
+            title: qsTr("Automatic time zone")
+            available: page.autoTzHere
+            sub: autoTzWrite.running ? qsTr("Waiting for permission…")
+                 : page.autoTzNote !== "" ? page.autoTzNote
+                 : page.autoTz ? qsTr("Your location may set the time zone")
+                 : qsTr("Off · nothing is reading your location")
+            SetSwitch {
+                tone: page.tone
+                checked: page.autoTz
+                pending: autoTzWrite.running
+                enabled: !autoTzWrite.running
+                onToggled: function (v) { autoTzWrite.running = true; }
+            }
+        }
+
+        SetRow {
+            icon: "search"
+            title: qsTr("Check location now")
+            sub: qsTr("Looks up the zone for where you are")
+            available: page.autoTzHere && page.autoTz
+            SetButton {
+                text: qsTr("Check")
+                tone: page.tone
+                busy: autoTzApply.running
+                enabled: !autoTzApply.running
+                onClicked: autoTzApply.running = true
+            }
+        }
+    }
+
+    // ══ BAR CLOCK ══════════════════════════════════════════════════════
+    SetCard {
+        heading: qsTr("Bar clock")
         tone: page.tone
         note: qsTr("These settings change the bar clock straight away. The clock itself has no format switch.")
 
@@ -337,7 +396,7 @@ SetPage {
             }
         }
         SetRow {
-            icon: "clock"
+            icon: "history"
             title: qsTr("Show seconds")
             sub: qsTr("The bar clock ticks every second")
             SetSwitch {
@@ -346,68 +405,24 @@ SetPage {
             }
         }
 
-        SetIceFace {
-            kicker: qsTr("BAR CLOCK ZONE")
-            reading: ""
-            caption: page.tz === ""
-                     ? (page.sysTz !== "" ? qsTr("Following the system (%1)").arg(page.sysTz) : qsTr("Following the system"))
-                     : qsTr("Bar clock only: %1 · the system zone is %2").arg(page.tz).arg(page.sysTz || "—")
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-
+        // The label is the title and the zone the caption (audit M: "Following the system" was the
+        // title and "Bar clock zone" its caption, the wrong way round, with a sun glyph); "Use
+        // system" is this row's control (it was a bare button under it), shown only when the bar
+        // clock has a zone of its own to put back.
+        SetRow {
+            icon: "win"
+            title: qsTr("Bar clock zone")
+            sub: page.tz === ""
+                 ? (page.sysTz !== "" ? qsTr("Follows the system · %1").arg(page.sysTz.replace(/_/g, " "))
+                                      : qsTr("Follows the system"))
+                 : qsTr("Its own zone %1 · the system uses %2").arg(page.tz).arg(page.sysTz || "—")
             SetButton {
                 text: qsTr("Use system")
                 tone: page.tone
                 visible: page.tz !== ""      // nothing to put back while it already follows the system
+                width: visible ? implicitWidth : 0
                 onClicked: SettingsStore.setValue("clock_timezone", "")
             }
-        }
-    }
-
-    SetCard {
-        heading: qsTr("Automatic time zone")
-        tone: page.tone
-        note: page.autoTzHere
-              ? qsTr("Opt-in. Reads location through the system location service and picks the nearest zone. Coarse near borders. While it is on, the time zone picker above is locked so the two never disagree.")
-              : qsTr("The automatic time zone tool is not installed. The clock stays as you set it.")
-
-        SetIceFace {
-            visible: page.autoTzHere
-            kicker: qsTr("AUTO ZONE")
-            reading: page.autoTz ? qsTr("On") : qsTr("Off")
-            caption: page.autoTz
-                     ? qsTr("Your location may set the time zone")
-                     : qsTr("Nothing is reading your location")
-            selected: page.autoTz
-            interactive: true
-            attention: autoTzWrite.running
-            onActivated: autoTzWrite.running = true
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            visible: page.autoTzHere && page.autoTz
-
-            SetButton {
-                text: qsTr("Check location now")
-                tone: page.tone
-                busy: autoTzApply.running
-                enabled: !autoTzApply.running
-                onClicked: autoTzApply.running = true
-            }
-        }
-
-        SetIceFace {
-            visible: page.autoTzNote !== ""
-            compact: true
-            kicker: qsTr("NOTE")
-            caption: page.autoTzNote
         }
     }
 
