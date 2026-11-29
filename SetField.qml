@@ -68,6 +68,15 @@ Item {
     property bool _pressSinceFocus: false
     PointHandler { id: fieldPtr; acceptedButtons: Qt.LeftButton | Qt.RightButton
         onActiveChanged: if (active) field._pressSinceFocus = true }
+    // AWAY: the field's WINDOW lost the keyboard to another window (the real right-click menu is a layer-shell
+    // window with exclusive keyboard focus; another app). The selection and the caret stay exactly as they were, so
+    // the menu's Copy / Cut act on the selection, and coming back changes nothing (round 4, verifier fr3 N2: the
+    // field jumped to its start on ANY focus loss, which cleared the selection before Copy ran).
+    property bool _away: false
+    readonly property bool _winActive: field.Window.active
+    // the window came back but the keyboard went to something else: now the field is idle and shows its start
+    on_WinActiveChanged: if (field._winActive && field._away)
+        Qt.callLater(function () { if (field._away && !input.activeFocus) { field._away = false; input.cursorPosition = 0; } })
 
     // focus ring: a 2-hair gap and a 2-hair ring OUTSIDE the cut (mockup .field:focus)
     SmoothRect {
@@ -123,14 +132,25 @@ Item {
         // it showed the end, its first letters cut). Taking focus from the KEYBOARD or from code puts the
         // caret at the END, as ff0dbbf did and as a desktop field does on Tab (round-2 verifier F5.7: the
         // caret stayed at 0 and typing went in front of the value); a click places it where it lands.
+        // Focus that leaves for ANOTHER WINDOW keeps everything (see `_away`); focus that moves to another item of the
+        // same window makes the field idle, and it shows its start. Decided one event later, when the window's
+        // active state has settled.
         onActiveFocusChanged: {
-            if (!input.activeFocus) { input.cursorPosition = 0; return; }
+            if (!input.activeFocus) {
+                Qt.callLater(function () {
+                    if (input.activeFocus) return;
+                    if (field.Window.active) { field._away = false; input.cursorPosition = 0; }
+                    else field._away = true;
+                });
+                return;
+            }
+            if (field._away) { field._away = false; return; }    // back from another window: as it was
             field._pressSinceFocus = fieldPtr.active;
             Qt.callLater(function () {
                 if (input.activeFocus && !field._pressSinceFocus && !fieldPtr.active) input.cursorPosition = input.text.length;
             });
         }
-        onTextChanged: if (!input.activeFocus) input.cursorPosition = 0
+        onTextChanged: if (!input.activeFocus && !field._away) input.cursorPosition = 0
         Component.onCompleted: input.cursorPosition = 0
         // the keyboard opens the field's OWN menu (Shift+F10, the Menu key), the one the right button opens
         // (round-2 verifier F5.6: they opened the ROW's menu, or nothing outside a row)
