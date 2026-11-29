@@ -359,7 +359,7 @@ Flickable {
         NyxIcon { visible: !ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
             color: ik.on ? ik.onColor : (ikArea.containsMouse ? Theme.text : Theme.textMuted) }
         Glyph { visible: ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
-            color: Theme.textBase; opacity: ikArea.pressed ? 0.7 : (ikArea.containsMouse ? 1 : 0.8) }
+            color: Theme.textBase; opacity: ikArea.pressed ? Theme.aStrong : (ikArea.containsMouse ? 1 : Theme.aFocus) }
         MouseArea { id: ikArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
             cursorShape: Qt.PointingHandCursor; onClicked: ik.tapped() }
     }
@@ -877,7 +877,9 @@ Flickable {
                     width: parent.width; height: Theme.gramRowCompact
                     T { anchors.verticalCenter: parent.verticalCenter; text: col.h("mpTimes", ""); mono: true; font.pixelSize: Theme.tLabel; color: Theme.textMuted }
                     Row {
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        // the key's 36 px hit box is wider than its 16 px glyph: push the group out by the
+                        // difference so the last glyph's ink ends on the content edge, like every trailing item
+                        anchors { right: parent.right; rightMargin: -Math.round((Theme.gramRowCompact - Theme.iconMenu) / 2); verticalCenter: parent.verticalCenter }
                         spacing: Theme.s2
                         IconKey { visible: col.h("mpCanPrev", false); theme: true; name: "prev"; width: Theme.gramRowCompact; height: Theme.gramRowCompact; onTapped: col.call("mpPrev") }
                         IconKey { visible: col.h("mpCanToggle", false); theme: true; name: col.h("mpPlaying", false) ? "pause" : "play"; glyph: 20
