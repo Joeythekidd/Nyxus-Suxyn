@@ -1,13 +1,25 @@
 #!/usr/bin/env python3
-# iconaudit.py <SetDiscArt.js> <SetIcons.js> <NyxIcons.js>
+# iconaudit.py <SetDiscArt.js> <SetIcons.js> <NyxIcons.js> [--regions]
 # FILLS: every filled element of every drawing (ART at 32 px, SM at 16 px) with its effective size vs the
 # drawing's main stroke; a fill is allowed only as a round dot no wider than 1.5x the stroke (owner 2026-11-28).
 # WEIGHTS (round 4): EVERY stroke's effective px width per tier must be the tier's line (1.40 px at 16, 2.10 at 32,
 # +-0.06); the only drawings allowed other widths are EXEMPT below, each as the approved StMenuIcons render draws
 # it (measured there with lead/fr3/covw.py). The generated glyphs (NyxIcons / EXTRA) are one width by construction
 # (2.19 x 2.56 / 2.44 x 1.72 in SetIcons.js) and are checked from that code.
-import re, json, sys, xml.etree.ElementTree as ET
-art_js, icons_js, nyx_js = sys.argv[1:4]
+# ROUND 5 (verifier fr4 B9 + R1.d), on the EXACT svgs SetGlyph loads (node evaluates the tree's SetIcons.js through
+# harness/v2js/load.js; rsvg-convert renders):
+# RING    every disc drawing's ink (alpha > 0.05 at 512 px, ring and ground removed) must stay inside the ring's inner
+#         edge (29 - 2.2/2 = 27.9 units on the 64 box) with a clear margin of 1.5: max radius from the disc centre <= 26.4.
+# CLOSED  every stroked circle / ellipse (all transforms composed): if its hole (r - w/2) is under 1.0 device px at the
+#         tier's SMALLEST size (16 px small, 22 px disc, device 2x) it draws as a blob, which may be no wider than 1.5x
+#         the tier line (the owner's point); a true dot (a filled circle) likewise <= 1.5x.
+# --regions also lists every OTHER enclosed cell (skeleton + real render at 1024 px) that closes at those sizes (a
+#         dog-ear, a pupil cut by a slash ...): printed as NOTE, not failed (not this round's defect class).
+# Both checks have self-tests (probes that must fail / pass). Without node or rsvg-convert they are NOT RUN and the
+# script exits 2: "could not check" is never "none found".
+import re, json, sys, os, io, math, shutil, subprocess, xml.etree.ElementTree as ET
+REGIONS = "--regions" in sys.argv
+art_js, icons_js, nyx_js = [a for a in sys.argv[1:] if not a.startswith("--")][:3]
 s = open(art_js).read()
 def obj(n): return json.loads(re.search(r"var %s = (\{.*?\});\n" % n, s, re.S).group(1))
 ART, SM = obj("ART"), obj("SM")
@@ -84,10 +96,13 @@ for n, g in sorted(ART.items()):
             print("FILL FIT", line + ("" if r <= 1.5 + 1e-6 else "  FILL-FAIL"))
             if r > 1.5 + 1e-6: bad.append(line)
 for k, f in sorted(FIT.items()):
-    if k.startswith("gen:") and any(c.lstrip("~").startswith("D ") for c in G.get(k[4:], [])):
-        r = 0.9 * f[0]
-        print("FILL FIT GEN %-28s D point %.2fx the line (fit %.3f)%s" % (k[4:], r, f[0], "" if r <= 1.5 else "  FILL-FAIL"))
-        if r > 1.5: bad.append("GEN " + k)
+    ds = [c.lstrip("~") for c in G.get(k[4:], []) if c.lstrip("~").startswith("D ")]
+    if k.startswith("gen:") and ds:
+        # round 5: a point may carry its own r ("D x y r", default 1.1); the disc line is 2.44 grid units, the small 2.19
+        rr = max(float(c.split()[3]) if len(c.split()) > 3 else 1.1 for c in ds)
+        r = 2 * rr / 2.44 * f[0]; r16 = 2 * rr / 2.19
+        print("FILL FIT GEN %-28s D point r %.2f: %.2fx the line at 16, %.2fx at the disc (fit %.3f)%s" % (k[4:], rr, r16, r, f[0], "" if max(r, r16) <= 1.5 + 1e-6 else "  FILL-FAIL"))
+        if max(r, r16) > 1.5 + 1e-6: bad.append("GEN " + k)
 print("FILL FIT SUMMARY: %d disc fits read from SetIcons.DISC_FIT" % len(FIT))
 print("FILL SUMMARY", len(bad), "fills that are not small dots")
 for b in bad: print("  ", b)
@@ -113,3 +128,115 @@ if abs(g16 - 1.40) > 0.06 or abs(g32 - 2.10) > 0.06 or dense != "[]" or fine != 
 print("WEIGHT SUMMARY strokes off the tier weight: %d drawing-tiers FAIL, %d drawing-tiers EXEMPT" % (len(off), len(exempt)))
 for o in off: print("   FAIL", o)
 for e in exempt: print("   EXEMPT", e)
+
+# ==== ROUND 5: RING and CLOSED on the exact svgs ======================================================================
+print()
+tree = os.path.dirname(os.path.abspath(icons_js)); here = os.path.dirname(os.path.abspath(__file__))
+if not shutil.which("node") or not shutil.which("rsvg-convert"):
+    print("RING / CLOSED: NOT RUN (node and rsvg-convert are needed) -- this is NOT a pass"); sys.exit(2)
+JS = r"""
+const L = require(process.argv[1])(process.argv[2]); const S = L.S, Art = L.Art, I = L.Icons;
+const P = S.pal('#101010', '#000000', '#00ffff', '#0000ff', '#8000ff', '#ff0080', '#804000', '#ffffff', '#00ff00', '#ff0000', '#ffff00', '#ff00ff', 0.35, false);
+const dec = u => decodeURIComponent(String(u).replace(/^data:image\/svg\+xml;utf8,/, ''));
+const out = { sm: {}, disc: {} };
+for (const g of new Set(Object.keys(I.ICONS).concat(Object.keys(S.EXTRA)))) { out.sm['gen:' + g] = dec(S.glyphSmUrl(g, '#ffffff', 0.35)); out.disc['gen:' + g] = dec(S.discUrl(g, P)); }
+for (const k of Object.keys(Art.SM)) out.sm['art:' + k] = dec(S.smArtUrl(k, '#ffffff', '#00ffff', '#00ff00', '#ff0000', '#ffff00', 0.35, ['#0000ff', '#8000ff', '#ff0080', '#804000'], '#ff00ff'));
+for (const k of Object.keys(Art.ART)) out.disc['art:' + k] = dec(S.artUrl(k, P));
+process.stdout.write(JSON.stringify(out));
+"""
+DUMP = json.loads(subprocess.run(["node", "-e", JS, os.path.join(here, "v2js", "load.js"), tree], capture_output=True, check=True, text=True).stdout)
+import numpy as np
+from PIL import Image
+SHELL = re.compile(r'<circle cx="32" cy="32" r="29" fill="url\(#bg\)" stroke="url\(#ring\)" stroke-width="2\.2"/>')
+INNER, MARGIN = 27.9, 1.5
+TIERS = {"sm": (5.6, 16), "disc": (4.2, 22)}            # the tier line (units) and the tier's smallest size (px)
+def ren(svg, px):
+    png = subprocess.run(["rsvg-convert", "-w", str(px), "-h", str(px)], input=svg.encode(), capture_output=True, check=True).stdout
+    return np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"))[:, :, 3].astype(float) / 255
+_YY, _XX = np.mgrid[0:512, 0:512]; _R = np.hypot(_XX + 0.5 - 256, _YY + 0.5 - 256) * 64 / 512
+def ring_rmax(svg):
+    a = ren(SHELL.sub("", svg), 512); ink = a > 0.05
+    return float(_R[ink].max()) if ink.any() else 0.0
+def _mul(a, b):
+    return [a[0]*b[0]+a[2]*b[1], a[1]*b[0]+a[3]*b[1], a[0]*b[2]+a[2]*b[3], a[1]*b[2]+a[3]*b[3], a[0]*b[4]+a[2]*b[5]+a[4], a[1]*b[4]+a[3]*b[5]+a[5]]
+def _t(t):
+    M = [1, 0, 0, 1, 0, 0]
+    for op, args in re.findall(r"(\w+)\s*\(([^)]*)\)", t or ""):
+        v = [float(x) for x in re.split(r"[\s,]+", args.strip()) if x]
+        if op == "translate": T = [1, 0, 0, 1, v[0], v[1] if len(v) > 1 else 0]
+        elif op == "scale": T = [v[0], 0, 0, v[1] if len(v) > 1 else v[0], 0, 0]
+        elif op == "rotate":
+            c, sn = math.cos(math.radians(v[0])), math.sin(math.radians(v[0])); T = [c, sn, -sn, c, 0, 0]
+            if len(v) == 3: T = _mul(_mul([1, 0, 0, 1, v[1], v[2]], T), [1, 0, 0, 1, -v[1], -v[2]])
+        elif op == "matrix": T = v
+        else: raise ValueError(op)
+        M = _mul(M, T)
+    return M
+def circles(svg):
+    out = []
+    def walk(el, M, st):
+        a = dict(el.attrib); tag = el.tag.split("}")[-1]
+        if tag in ("defs", "radialGradient", "linearGradient", "stop"): return
+        M = _mul(M, _t(a.get("transform"))); st = dict(st)
+        for k in ("stroke", "stroke-width", "fill"):
+            if k in a: st[k] = a[k]
+        if tag in ("circle", "ellipse") and a.get("stroke") != "url(#ring)" and a.get("fill") != "url(#bg)":
+            sc = math.sqrt(abs(M[0] * M[3] - M[1] * M[2]))
+            r = float(a.get("r") or min(float(a["rx"]), float(a["ry"]))) * sc; R = float(a.get("r") or max(float(a["rx"]), float(a["ry"]))) * sc
+            stroked = st.get("stroke") not in (None, "none"); filled = st.get("fill", "black") != "none"
+            out.append((r, R, float(st.get("stroke-width", 1)) * sc if stroked else 0.0, stroked, filled))
+        for c in el: walk(c, M, st)
+    walk(ET.fromstring(svg), [1, 0, 0, 1, 0, 0], {"fill": "black"})
+    return out
+def closed_faults(svg, tier):
+    line, smin = TIERS[tier]; out = []
+    for r, R, w, stroked, filled in circles(svg):
+        if stroked:
+            hole = r - w / 2; dev = hole * smin / 32; ratio = (2 * R + w) / line
+            if dev < 1.0 and ratio > 1.5 + 1e-6: out.append("stroked ring r %.2f w %.2f: hole %.2f device px at %d px, draws %.2fx the line" % (r, w, dev, smin, ratio))
+        elif filled and 2 * R / line > 1.5 + 1e-6:
+            out.append("dot %.2fx the line" % (2 * R / line))
+    return out
+# self-tests: the checks must FAIL a crossing / a closing ring / a big dot and pass an inside drawing / an open ring / a point
+_sh = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="29" fill="url(#bg)" stroke="url(#ring)" stroke-width="2.2"/>'
+_g = lambda b: _sh + '<g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round">' + b + '</g></svg>'
+_st = [("ring: a line to 4 units from the edge", ring_rmax(_g('<path d="M32 32 L32 4"/>')) > INNER - MARGIN),
+       ("ring: a circle of r 20", ring_rmax(_g('<circle cx="32" cy="32" r="20"/>')) <= INNER - MARGIN),
+       ("closed: a ring r 2.5 (disc)", len(closed_faults(_g('<circle cx="32" cy="32" r="2.5"/>'), "disc")) == 1),
+       ("closed: a ring r 6 (disc)", len(closed_faults(_g('<circle cx="32" cy="32" r="6"/>'), "disc")) == 0),
+       ("closed: a dot 1.43x", len(closed_faults(_g('<circle cx="32" cy="32" r="3" fill="#fff" stroke="none"/>'), "disc")) == 0),
+       ("closed: a dot 2x", len(closed_faults(_g('<circle cx="32" cy="32" r="4.2" fill="#fff" stroke="none"/>'), "disc")) == 1)]
+print("SELFTEST ring / closed: " + ", ".join("%s %s" % (k, "ok" if ok else "WRONG") for k, ok in _st))
+if not all(ok for k, ok in _st): sys.exit("iconaudit: the ring / closed check itself is broken")
+ring_bad, rows = [], []
+for k, svg in sorted(DUMP["disc"].items()):
+    rm = ring_rmax(svg); rows.append((rm, k))
+    if INNER - rm < MARGIN: ring_bad.append("%s ink %.2f units from the centre, %.2f inside the ring's inner edge" % (k, rm, INNER - rm))
+rows.sort(reverse=True)
+print("RING widest disc drawings: " + "; ".join("%s %.2f (margin %.2f)" % (k, rm, INNER - rm) for rm, k in rows[:10]))
+print("RING SUMMARY %d of %d disc drawings closer than %.1f to the ring's inner edge %.1f" % (len(ring_bad), len(rows), MARGIN, INNER))
+for b in ring_bad: print("   RING-FAIL", b)
+closed_bad = []
+for tier in ("sm", "disc"):
+    for k, svg in sorted(DUMP[tier].items()):
+        for f in closed_faults(SHELL.sub("", svg), tier): closed_bad.append("%s %s: %s" % (tier, k, f))
+print("CLOSED SUMMARY %d stroked circles that fill in wider than 1.5x the line, or dots over 1.5x (sm at 16 px, disc at 22 px)" % len(closed_bad))
+for b in closed_bad: print("   CLOSED-FAIL", b)
+if REGIONS:
+    from scipy import ndimage
+    notes = 0
+    for tier in ("sm", "disc"):
+        line, smin = TIERS[tier]
+        for k, svg in sorted(DUMP[tier].items()):
+            s0 = re.sub(r'\sopacity="[^"]*"', "", SHELL.sub("", svg))
+            for how, src, thr, adj in (("skeleton", re.sub(r'stroke-width="[\d.]+"', 'stroke-width="0.1"', s0), 0.3, -line / 2), ("render", s0, 0.5, 0.0)):
+                m = ren(src, 1024) >= thr; h = ndimage.binary_fill_holes(m) & ~m; lab, n = ndimage.label(h); d = ndimage.distance_transform_edt(h)
+                for i in range(1, n + 1):
+                    mm = lab == i
+                    if mm.sum() < 3: continue
+                    hole = d[mm].max() / 16 + adj; dev = hole * smin / 32
+                    if dev < 1.0:
+                        ys, xs = np.nonzero(mm); notes += 1
+                        print("   NOTE %s %-36s %-8s cell at (%.1f,%.1f) %.1f x %.1f: hole %.2f device px at %d px" % (tier, k, how, xs.mean() / 16, ys.mean() / 16, (xs.max() - xs.min()) / 16, (ys.max() - ys.min()) / 16, dev, smin))
+    print("REGIONS NOTE: %d enclosed cells (any shape) close at the tier's smallest size; listed, not failed" % notes)
+sys.exit(1 if (ring_bad or closed_bad) else 0)
