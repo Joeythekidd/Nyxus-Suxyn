@@ -10,7 +10,7 @@
 # stays within [SMIN, SMAX] (see the constants). Family members share their base's fit, so a toggle never changes size (Wi-Fi levels / off, the
 # volume levels / muted, mic / off, bell / off, bt / off, eye / off, the shield states).
 # Measured by rasterising with rsvg-convert at 192 px (opacity ignored: the faint parts count as ink).
-import re, sys, json, subprocess, io, numpy as np
+import re, sys, json, math, subprocess, io, numpy as np
 from PIL import Image
 # Round 4 (Settings Home verifier): shrinking dense drawings down to the coverage (scale 0.75, the cog 0.77) closed
 # their gaps at the tier line and they read FILLED. So no drawing is drawn SMALLER than its own size for coverage
@@ -46,11 +46,71 @@ def measure(kind, body, s):
     rmax = np.sqrt(((XX[ink] + 0.5) / K - c[0]) ** 2 + ((YY[ink] + 0.5) / K - c[1]) ** 2).max()
     return a.sum() / a.size, c, rmax
 def dot_ratio(kind, body):
-    # the largest filled point against the line, at s = 1 (a point grows with s, the line does not)
-    if kind == "gen": return 0.9 if " r=\"1.1\" fill=" in body else 0.0
-    best = 0.0
-    for m in re.finditer(r'<circle[^>]*r="([\d.]+)"[^>]*fill="@[A-Z0-9]+@"', body): best = max(best, 2 * float(m.group(1)) / 4.2)
+    # the largest filled point against the line, at s = 1 (a point grows with s, the line does not).
+    # Round 5: a house point may carry its own r ("D x y r"; the line is 2.44 grid units at the disc), and a drawn
+    # point's size counts every scale() of the groups around it (the line there is 4.2 units after them).
+    if kind == "gen":
+        rs = [float(r) for r in re.findall(r'<circle [^>]*r="([\d.]+)" fill="[^"n][^"]*" stroke="none"', body)]
+        return max([2 * r / 2.44 for r in rs] or [0.0])
+    best, stack = 0.0, [1.0]
+    for m in re.finditer(r'<(/?)(g|circle)\b([^>]*?)(/?)>', body):
+        closing, tag, attrs, selfclose = m.groups()
+        if closing:
+            if len(stack) > 1: stack.pop()
+            continue
+        sc = stack[-1]
+        if tag == "g":
+            for v in re.findall(r"scale\(([\d.]+)", attrs): sc *= float(v)
+            if not selfclose: stack.append(sc)
+            continue
+        mr = re.search(r'\br="([\d.]+)"', attrs); mf = re.search(r'fill="(@[A-Z0-9]+@)"', attrs)
+        if mr and mf: best = max(best, 2 * float(mr.group(1)) * sc / 4.2)
     return best
+# ---- round 5 (verifier fr4): THE STRUCK LINE STAYS INSIDE THE RING -------------------------------------------------
+# A family member shares its base's fit (a toggle never changes size), but the "off" slash runs corner to corner of
+# the 24 grid (house "P 4,3 20,21"; Wi-Fi off "M14 12 L50 52"), beyond the base's own extent: at the base's scale it
+# crossed the ring (bell-off 32.2 units from the centre, wifi-off 30.7, bt-off 30.6, mic-off 28.6; ring inner edge
+# 27.9). Each end of a member's slash that reaches past RMAX (cap included, the line's half 2.1) is moved in along the
+# slash to RMAX, at the DISC tier only (SetIcons.DISC_SLASH; the small tier keeps the full line, the OSD's mic-off).
+GEN_SLASH, ART_SLASH, HALF = ((4.0, 3.0), (20.0, 21.0)), ((14.0, 12.0), (50.0, 52.0)), 4.2 / 2
+def _clip(P, Q, to_disc):
+    # move P toward Q until to_disc(P) is within RMAX - HALF of the disc centre (P unchanged if already inside)
+    a, b = to_disc(P), to_disc(Q); R0 = RMAX - HALF
+    d0 = (a[0] - 32, a[1] - 32); v = (b[0] - a[0], b[1] - a[1])
+    if math.hypot(*d0) <= R0: return P, 0.0
+    A = v[0] ** 2 + v[1] ** 2; B = 2 * (d0[0] * v[0] + d0[1] * v[1]); C = d0[0] ** 2 + d0[1] ** 2 - R0 ** 2
+    t = (-B - math.sqrt(B * B - 4 * A * C)) / (2 * A) + 0.002
+    return (P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])), t
+def slash_for(key, kind, body, f):
+    s, dx, dy = f
+    if kind == "gen":
+        if '<path d="M4 3L20 21"/>' not in body: return None
+        to = lambda p: (32 + dx + (p[0] - 12) * 1.72 * s, 32 + dy + (p[1] - 12) * 1.72 * s)
+        (P, Q) = GEN_SLASH
+    else:
+        if 'd="M14 12 L50 52"' not in body: return None
+        m = re.match(r'<g transform="translate\(([-\d.]+) ([-\d.]+)\) translate\(32 32\) scale\(([\d.]+)\) translate\(-32 -32\)">', body)
+        if not m: sys.exit("discfit: %s: the art's outer transform changed; redo the slash by hand" % key)
+        tx, ty, k = float(m.group(1)), float(m.group(2)), float(m.group(3))
+        to = lambda p: (32 + dx + ((32 + (p[0] - 32) * k + tx) - 32) * s, 32 + dy + ((32 + (p[1] - 32) * k + ty) - 32) * s)
+        (P, Q) = ART_SLASH
+    P2, t0 = _clip(P, Q, to); Q2, t1 = _clip(Q, P, to)
+    if t0 == 0 and t1 == 0: return None
+    P2 = (round(P2[0], 2), round(P2[1], 2)); Q2 = (round(Q2[0], 2), round(Q2[1], 2))
+    for e in (P2, Q2):
+        r = math.hypot(to(e)[0] - 32, to(e)[1] - 32) + HALF
+        if r > RMAX + 0.02: sys.exit("discfit: %s slash end %.2f from the centre" % (key, r))
+    return ("P %g,%g %g,%g" % (P2 + Q2)) if kind == "gen" else ("M%g %g L%g %g" % (P2 + Q2))
+def rmax_disc(kind, body, f, slash):
+    # the member as SetIcons draws it at the disc tier (fit + slash), max ink radius from the DISC centre
+    s, dx, dy = f
+    if slash:
+        if kind == "gen":
+            p = [float(v) for v in re.split(r"[ ,]", slash[2:])]
+            body = body.replace('<path d="M4 3L20 21"/>', '<path d="M%g %gL%g %g"/>' % tuple(p))
+        else: body = body.replace('d="M14 12 L50 52"', 'd="%s"' % slash)
+    a = raster('<g transform="translate(%.4f %.4f)">%s</g>' % (dx, dy, make(kind, body, s))); ink = a > 0.1
+    return np.sqrt(((XX[ink] + 0.5) / K - 32) ** 2 + ((YY[ink] + 0.5) / K - 32) ** 2).max()
 def fit(kind, body):
     lo, hi = SMIN * 0.66, SMAX * 1.5
     for _ in range(14):
@@ -80,5 +140,14 @@ if __name__ == "__main__":
         table[key], notes[key] = fit(kind, body)
     for key, base in FAMILY.items():
         if base in table: table[key] = table[base]; notes[key] = dict(notes[base], why="family:" + base)
-    for k in sorted(table): print("FIT %-40s s %.3f d %5.2f %5.2f  cov %.3f rmax %.1f  %s" % (k, table[k][0], table[k][1], table[k][2], notes[k]["cov"], notes[k]["rmax"], notes[k]["why"]), file=sys.stderr)
-    print(json.dumps(table, sort_keys=True))
+    slash, bodies = {}, dict((k, (kind, b)) for k, kind, b in items)
+    for key in sorted(FAMILY):
+        if key not in bodies or key not in table: continue
+        sl = slash_for(key, bodies[key][0], bodies[key][1], table[key])
+        if sl: slash[key] = sl
+    for k in sorted(table):
+        kind, b = bodies[k]
+        rd = rmax_disc(kind, b, table[k], slash.get(k))
+        print("FIT %-40s s %.3f d %5.2f %5.2f  cov %.3f rmax %.1f  %s  | disc-centre rmax %.1f%s" % (k, table[k][0], table[k][1], table[k][2], notes[k]["cov"], notes[k]["rmax"], notes[k]["why"], rd, ("  slash " + slash[k]) if k in slash else ""), file=sys.stderr)
+    print("var DISC_FIT = " + json.dumps(table, sort_keys=True) + ";")
+    print("var DISC_SLASH = " + json.dumps(slash, sort_keys=True) + ";")
