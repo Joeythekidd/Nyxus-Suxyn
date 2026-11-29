@@ -11,8 +11,10 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Calculator")
+        icon: "calc"
+        // a setting's value is a neutral chip (batch 5: "Degrees" sat in the green OK chip)
         status: SettingsStore.value("app_calc_angle", "Degrees")
-        level: 0
+        level: -1
         live: qsTr("settings")
         readouts: [
             { label: qsTr("Angle"), value: String(SettingsStore.value("app_calc_angle", "Degrees")) },
@@ -26,6 +28,7 @@ SetPage {
         heading: qsTr("Numbers")
         tone: page.tone
         SetRow {
+            icon: "calc"
             title: qsTr("Angle units")
             sub: qsTr("Used for sine, cosine and tangent")
             SetChoice {
@@ -35,11 +38,13 @@ SetPage {
             }
         }
         SetRow {
+            icon: "calc"
             title: qsTr("Group thousands")
             sub: qsTr("Show 1,000,000 instead of 1000000")
             SetSwitch { key: "app_calc_thousands"; defaultValue: true }
         }
         SetRow {
+            icon: "calc"
             title: qsTr("Digits shown")
             sub: qsTr("How many digits an answer keeps")
             SetSlider {
@@ -49,6 +54,7 @@ SetPage {
             }
         }
         SetRow {
+            icon: "copy"
             title: qsTr("Copy the answer")
             sub: qsTr("Copies the result each time you press equals")
             SetSwitch { key: "app_calc_copy_on_equals"; defaultValue: false }
