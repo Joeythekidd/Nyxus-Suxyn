@@ -755,8 +755,10 @@ Item {
             // 5 NOTIFICATIONS ─────────────────────────────────────────────────────────────
             Column { id: secNotif; width: parent.width; spacing: Theme.s4
                 Label { text: qsTr("Notifications")
-                    action: fly.notifCount > 0 ? qsTr("Clear all") : ""
-                    onActionTapped: Sys.clearNotifications() }
+                    // clearing asks once more (same rule as the clipboard): the first click arms it, a separate
+                    // second click clears; a double-click only re-arms; the question ends after 4 s
+                    action: fly.notifCount > 0 ? (fly.armedPower === "notif-clear-all" ? qsTr("Clear all? Again") : qsTr("Clear all")) : ""
+                    onActionTapped: { if (fly.confirmStep("notif-clear-all")) Sys.clearNotifications(); } }
                 Column { width: parent.width; spacing: Theme.s4
                     Row_ { icon: "dnd"; title: qsTr("Do Not Disturb")
                         sub: Sys.dnd ? qsTr("On · they wait here") : qsTr("Off")
@@ -766,12 +768,13 @@ Item {
                     Repeater { model: fly.h("notifGroups", [])
                         delegate: Column { id: ng
                             required property var modelData
+                            readonly property string gid: "notif-clear:" + String(modelData.app)
                             width: col.width; spacing: Theme.s2
                             Item { width: parent.width; height: 20
                                 SubLabel { text: String(ng.modelData.app) }
-                                Link { anchors.right: parent.right; anchors.rightMargin: Theme.s4; text: qsTr("Clear")
+                                Link { anchors.right: parent.right; anchors.rightMargin: Theme.s4; text: fly.armedPower === ng.gid ? qsTr("Clear? Again") : qsTr("Clear")
                                     font.pixelSize: Theme.tCaption
-                                    onTapped: if (fly.host) fly.host.notifClearGroup(ng.modelData.items) } }
+                                    onTapped: { if (fly.confirmStep(ng.gid) && fly.host) fly.host.notifClearGroup(ng.modelData.items); } } }
                             Repeater { model: ng.modelData.items
                                 delegate: Item { id: nc
                                     required property var modelData
