@@ -1189,7 +1189,7 @@ AppWindow {
                                 Repeater {
                                     model: [
                                         { t: qsTr("Time"), w: 64 }, { t: "", w: 24 }, { t: qsTr("Temp"), w: 44 }, { t: qsTr("Feels"), w: 44 },
-                                        { t: qsTr("Rain chance"), w: 84 }, { t: qsTr("Amount"), w: 58 }, { t: qsTr("Wind"), w: 82 },
+                                        { t: qsTr("Rain"), w: 84 }, { t: qsTr("Amount"), w: 58 }, { t: qsTr("Wind"), w: 82 },
                                         { t: qsTr("Humid"), w: 44 }, { t: qsTr("UV"), w: 28 }
                                     ]
                                     AppCap {
