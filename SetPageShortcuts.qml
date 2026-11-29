@@ -133,7 +133,14 @@ SetPage {
                 page.info = v;
             }
         }
-        onExited: function (code) { page.track(code, qsTr("Could not read your shortcuts.")); }
+        // A failed read is said ONCE, on the status row below. It was said three times: an amber line
+        // floating above the first section (SetPage's failNotes, from here), "Could not read the
+        // shortcuts", and "Hyprland is not responding".
+        onExited: function (code) {
+            if (code !== 0 && page.loadError === "")
+                page.loadError = qsTr("The shortcut reader stopped with an error.");
+            page.probed = true;
+        }
     }
 
     // ── search + grouping ──────────────────────────────────────────────
@@ -339,8 +346,11 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Bindings")
-        status: !page.probed ? qsTr("Reading") : qsTr("%1 bound").arg(page.binds.length)
-        level: !page.probed ? -1 : (page.conflicts.length > 0 ? 1 : 0)
+        icon: "kb"
+        // a count is not a health: the chip is neutral, amber only for clashes (it was a green "0 bound")
+        status: !page.probed ? qsTr("Reading")
+                : (page.loadError !== "" && page.binds.length === 0 ? qsTr("Not readable") : qsTr("%1 bound").arg(page.binds.length))
+        level: page.conflicts.length > 0 ? 1 : -1
         live: page.conflicts.length > 0 ? qsTr("%1 conflicts").arg(page.conflicts.length) : ""
         readouts: [
             { label: qsTr("Bound"), value: page.probed ? String(page.binds.length) : "—" },
@@ -356,15 +366,18 @@ SetPage {
         note: qsTr("Your shortcuts are kept in their own file, separate from the main settings. ")
               + qsTr("Every change is applied right away, and your shortcuts come back after Hyprland reloads.")
 
+        // ONE status row: what Hyprland is and where the settings are; or, when the read failed, that
+        // (and why) in the same row
         SetRow {
-            icon: "kb"
+            icon: page.probed && !page.info.version ? "warn" : "kb"
             title: !page.probed ? qsTr("Checking Hyprland…")
                    : page.info.version ? qsTr("Hyprland %1").arg(page.info.version)
-                   : qsTr("Hyprland is not responding")
-            sub: !page.probed ? "" : page.info.lua
-                 ? qsTr("Settings file (%1)").arg(page.info.config || "")
-                 : qsTr("Settings file (%1)").arg(page.info.config || "")
-            valueText: page.probed ? qsTr("%1 shortcuts").arg(page.binds.length) : ""
+                   : qsTr("Could not read the shortcuts")
+            // never "Settings file ()": the file is named only when Hyprland named it
+            sub: !page.probed ? ""
+                 : !page.info.version ? (page.loadError !== "" ? page.loadError : qsTr("Hyprland did not answer"))
+                 : page.info.config ? qsTr("Settings file %1").arg(page.info.config) : ""
+            valueText: page.probed && page.info.version ? qsTr("%1 shortcuts").arg(page.binds.length) : ""
         }
         SetRow {
             visible: page.probed && page.info.userFile !== undefined
@@ -386,7 +399,8 @@ SetPage {
             }
         }
         SetRow {
-            visible: page.loadError !== ""
+            // a reader error while Hyprland itself answered (otherwise the row above says it)
+            visible: page.loadError !== "" && !!page.info.version
             icon: "warn"
             title: qsTr("Could not read the shortcuts")
             sub: page.loadError
@@ -414,29 +428,26 @@ SetPage {
                 readonly property var u: modelData
                 icon: "kb"
                 title: u.label !== "" ? u.label : u.actionText
+                // ONE trailing control, the switch; the keys lead the caption and a tap on the row edits
+                // it (the row carried the keys, an Edit button and the switch, three things on the right)
                 sub: {
-                    var bits = [u.actionText];
+                    var bits = [u.chord, u.actionText];
                     if (u.enabled === false) bits.push(qsTr("switched off"));
                     else if (!u.live) bits.push(qsTr("not active in this session"));
-                    return bits.join(" · ");
+                    return bits.filter(function (b) { return String(b || "") !== ""; }).join(" · ");
                 }
-                valueText: u.chord
+                navigates: !saveProc.running
+                chevron: false
+                onActivated: page.startEdit(uRow.u)
+                menuRows: [ { label: qsTr("Edit"), action: function () { page.startEdit(uRow.u); } } ]
 
-                RowLayout {
-                    spacing: Theme.s4
-                    SetButton {
-                        text: qsTr("Edit")
-                        icon: "pen"
-                        tone: page.tone
-                        enabled: !saveProc.running
-                        onClicked: page.startEdit(uRow.u)
-                    }
-                    SetSwitch {
-                        checked: uRow.u.enabled !== false
-                        tone: page.tone
-                        enabled: !saveProc.running
-                        onToggled: function (v) { page.setEnabled(uRow.u.id, v); }
-                    }
+                SetSwitch {
+                    checked: uRow.u.enabled !== false
+                    tone: page.tone
+                    // busy for the moment a save runs (the pip says so), not greyed
+                    pending: saveProc.running
+                    enabled: !saveProc.running
+                    onToggled: function (v) { page.setEnabled(uRow.u.id, v); }
                 }
             }
         }
@@ -447,10 +458,10 @@ SetPage {
             title: qsTr("Add a shortcut")
             sub: qsTr("Run an app or command, switch workspace, or act on a window")
             SetButton {
+                visible: page.probed
                 text: qsTr("Add")
-                primary: true
                 tone: page.tone
-                enabled: page.probed && !saveProc.running
+                busy: saveProc.running
                 onClicked: page.startAdd()
             }
         }
@@ -723,17 +734,22 @@ SetPage {
     }
 
     SetCard {
-        visible: page.probed && page.shown.length === 0
+        // only after a search (it said "Nothing matches that search" before anything was typed)
+        visible: page.probed && page.query.trim() !== "" && page.shown.length === 0
         tone: page.tone
         SetRow {
+            icon: "search"
             title: qsTr("No matches")
-            sub: qsTr("Nothing matches that search")
+            sub: qsTr("Nothing matches “%1”").arg(page.query.trim())
         }
     }
 
+    // the cross-link block, by its one name (it sat in an unlabelled section after an uneven gap)
     SetCard {
+        heading: qsTr("Also on this machine")
         tone: page.tone
         SetRow {
+            icon: "kb"
             title: qsTr("Keyboard")
             sub: qsTr("Layout and repeat")
             navigates: true
