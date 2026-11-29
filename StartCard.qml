@@ -309,6 +309,275 @@ Item {
             name: fm.mono === "" ? start.fileGlyph(fm.name) : "" }
     }
 
+    // a section label: tLabel uppercase, letter-spaced; an optional quiet count on the right
+    component SecLabel: Item {
+        id: sl
+        property string label: ""
+        property string count: ""
+        width: body.colW; height: lt.implicitHeight
+        Text { id: lt; text: sl.label.toUpperCase(); color: Theme.textDim
+            font.family: Theme.fUi; font.pixelSize: Theme.tLabel; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
+            font.letterSpacing: Theme.trackLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+        Text { anchors.right: parent.right; text: sl.count; color: Theme.textDim
+            font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
+            renderType: Theme.textCrisp }
+    }
+
+    // the KEYBOARD-cursor wash every row and tile shares (and the lit best match / answer):
+    // the look's accent wash and edge, fading in and out over Theme.durHover. The POINTER
+    // is the shared HoverWash (soft wash + 1 px sheen, press dims) - hover and the keyboard
+    // cursor each have exactly one treatment.
+    component Wash: SmoothRect {
+        property bool lit: true
+        radius: Theme.r2
+        color: Theme.soften(start.hot0, Theme.aWash)
+        border.width: 1
+        border.color: Theme.soften(start.hot0, Theme.aHover)
+        opacity: lit ? 1 : 0
+        visible: opacity > 0.001
+        Behavior on opacity { NumberAnimation { duration: Theme.durHover; easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveMove } }
+    }
+
+    // an app icon: the NYXUS plate, or a plate drawn here for a bare logo, or the app's
+    // initial on that plate. APPS ONLY: a file is a system item (FileMark, below).
+    component AppIcon: Item {
+        id: ai
+        property string icon: ""
+        property string name: ""
+        property int size: Theme.s10
+        readonly property string found: start.iconSrc(ai.icon)
+        // An icon theme can name a file that is not there (a dead link, e.g. Humanity's
+        // devices/48/printer.svg). That is "no icon", not an empty plate: fall through to
+        // the letter tile.
+        //
+        // `dead` is SET by the Image, not read from it. Binding src to appImg.status was a
+        // real loop - src decides `plated`, `plated` decides `logo`, `logo` is the Image's
+        // width and sourceSize, and resizing the Image re-runs its load and moves `status`
+        // (qs: "Binding loop detected for property src", StartCard.qml:355). One imperative
+        // assignment on the way out breaks the cycle; `found` changing clears it, so an
+        // icon that later resolves is not written off forever.
+        property bool dead: false
+        onFoundChanged: ai.dead = false
+        readonly property string src: ai.dead ? "" : ai.found
+        readonly property bool plated: ai.src !== "" && start.isPlated(ai.icon, ai.src)
+        // An APP with no icon at all still sits on the standard plate, its initial where the
+        // logo would be (9c2: an app is always on a plate).
+        readonly property bool letterPlate: ai.src === ""
+        readonly property real plateSize: ai.size - Theme.s2
+        // brand logos are filled shapes: one step smaller than the line glyphs, so a row keeps one optical weight
+        readonly property real logo: ai.plated ? (ai.size >= Theme.s10 ? Theme.s7 : Theme.s6) : ai.size
+        width: size; height: size
+        // CONTACT SHADOW (owner polish: "app plates with a fine top highlight and a contact
+        // shadow"): a soft dark pool under every APP plate - the NYXUS icons' own plate (460 of
+        // 512 units: the same box as ai.plateSize), a plate drawn here, a letter plate - set
+        // Theme.s1 low and blurred over Theme.s2, in the deepest ground (Theme.void_, opaque:
+        // the card's ground is itself near-black, so anything lighter does not read). Files
+        // are not apps and never come here (FileMark).
+        RectangularShadow {
+            anchors.centerIn: parent; anchors.verticalCenterOffset: Theme.s1
+            width: ai.plateSize; height: ai.plateSize
+            radius: Theme.rPlate
+            blur: Theme.s2
+            color: Theme.void_
+        }
+        Item {
+            visible: ai.plated || ai.letterPlate
+            anchors.centerIn: parent; width: ai.plateSize; height: ai.plateSize
+            CutRectFine {
+                anchors.fill: parent; radius: Theme.rPlate
+                gradTop: Theme.plateTop; gradMid: Theme.plateMid; gradFoot: Theme.plateFoot
+                borderWidth: 1; borderColor: Theme.plateEdge
+            }
+            // THE FINE TOP HIGHLIGHT, as on the NYXUS plates beside it: a 1 px rule a hair
+            // INSIDE the top edge (their arc sits 34 of 460 units in: Theme.s1 at this size),
+            // fading to nothing at both ends. It sat ON the edge at Theme.lookOutlineW (2 px on
+            // Magma), which read as a lit rim rather than a highlight.
+            Rectangle {
+                id: rule
+                readonly property color acc: ai.icon === "chromium" ? Qt.color(Theme.plumGlow)
+                                           : ai.icon === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0])
+                x: Theme.s4; y: Theme.s1; width: parent.width - 2 * Theme.s4; height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Theme.soften(rule.acc, 0) }
+                    GradientStop { position: 0.5; color: Theme.soften(rule.acc, Theme.aFocus) }
+                    GradientStop { position: 1.0; color: Theme.soften(rule.acc, 0) }
+                }
+            }
+        }
+        Image {
+            id: appImg
+            anchors.centerIn: parent; width: ai.logo; height: ai.logo
+            visible: ai.src !== ""; source: ai.found
+            opacity: ai.plated ? Theme.aLogo : 1
+            sourceSize: Qt.size(Math.round(ai.logo * start.dpr), Math.round(ai.logo * start.dpr))
+            fillMode: Image.PreserveAspectFit; smooth: true
+            onStatusChanged: if (appImg.status === Image.Error) ai.dead = true
+        }
+        Text {
+            visible: ai.letterPlate; anchors.centerIn: parent
+            text: ai.name.charAt(0).toUpperCase()
+            color: Qt.color(Theme.lookLayer[5])
+            opacity: Theme.aLogo
+            font.family: Theme.fUi; font.weight: Font.DemiBold
+            font.pixelSize: ai.size >= Theme.s10 ? Theme.tHead : Theme.tBody
+            renderType: Theme.textCrisp
+        }
+    }
+
+    // a system glyph: a HOUSE glyph (SetGlyph), ring-less at Theme.s7 (20, the small tier),
+    // in the look's ink, centred in a Theme.s9 box
+    component LookGlyph: Item {
+        id: lg
+        property string name: ""
+        property int size: Theme.s7
+        property color tint: start.ink5
+        width: Theme.s9; height: Theme.s9
+        SetGlyph {
+            visible: lg.name !== ""
+            anchors.centerIn: parent
+            name: lg.name !== "" ? lg.name : "folder"
+            size: lg.size
+            color: lg.tint
+        }
+    }
+
+    // a pinned / grid app tile: icon on top, one label line
+    component Tile: Item {
+        id: tl
+        property var app: null
+        property bool hot: false
+        property bool draggable: false
+        signal activated()
+        signal contextRequested(point pos)
+        // while dragged, and when let go: the tile's CENTRE, in the tile's own coordinates
+        signal dragMoved(real cx, real cy)
+        signal dragDropped(real cx, real cy)
+        readonly property alias hovered: tlHov.hovered
+        readonly property bool dragging: tlDrag.active
+        property real dragX: 0
+        property real dragY: 0
+        width: Theme.s10 * 2; height: Theme.s4 + Theme.s10 + Theme.s4 + start.lhLabel
+        z: tl.dragging ? 20 : 0
+        opacity: tl.dragging ? Theme.aFocus : 1
+        transform: Translate { x: tl.dragX; y: tl.dragY }
+        Wash { anchors.fill: parent; lit: tl.hot || tl.dragging }
+        HoverWash { anchors.fill: parent; radius: Theme.r2
+            hovered: tlHov.hovered && !tl.dragging; pressed: tlTap.pressed }
+        AppIcon { icon: tl.app ? tl.app.icon : ""; name: tl.app ? tl.app.name : ""; size: Theme.s10
+            x: (parent.width - Theme.s10) / 2; y: Theme.s4 }
+        Text { x: Theme.s2; y: Theme.s4 + Theme.s10 + Theme.s4; width: parent.width - 2 * Theme.s2
+            text: tl.app ? tl.app.name : ""; color: Theme.textMuted; horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+            font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
+            renderType: Theme.textCrisp }
+        HoverHandler { id: tlHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { id: tlTap; acceptedButtons: Qt.LeftButton; onTapped: tl.activated() }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { tl.contextRequested(ep.position); } }
+        DragHandler {
+            id: tlDrag
+            enabled: tl.draggable
+            target: null
+            acceptedButtons: Qt.LeftButton
+            onActiveTranslationChanged: {
+                if (!active) return;
+                tl.dragX = activeTranslation.x; tl.dragY = activeTranslation.y;
+                tl.dragMoved(tl.width / 2 + tl.dragX, tl.height / 2 + tl.dragY);
+            }
+            onActiveChanged: {
+                if (active) return;
+                var cx = tl.width / 2 + tl.dragX, cy = tl.height / 2 + tl.dragY;
+                tl.dragX = 0; tl.dragY = 0;
+                tl.dragDropped(cx, cy);
+            }
+        }
+    }
+
+    // a list row: icon, name (with the match in bold), an optional hint line, the kind on the right
+    component AppRow: Item {
+        id: ar
+        property var app: null
+        property string kind: ""
+        property string hint: ""
+        property string hi: ""
+        property bool hot: false
+        property int rh: start.gramRowBase
+        property bool draggable: false
+        signal activated()
+        signal contextRequested(point pos)
+        signal dragMoved(real cx, real cy)
+        signal dragDropped(real cx, real cy)
+        readonly property bool dragging: arDrag.active
+        property real dragX: 0
+        property real dragY: 0
+        z: ar.dragging ? 20 : 0
+        opacity: ar.dragging ? Theme.aFocus : 1
+        transform: Translate { x: ar.dragX; y: ar.dragY }
+        readonly property bool isFile: ar.app !== null && ar.app.kind === "file" && String(ar.app.icon) === "text-x-generic"
+        // GRAMMAR 9c2: a settings page and a folder are SYSTEM items - a ring-less glyph in the
+        // row, following the look - never an app plate.
+        readonly property string sysGlyph: ar.app === null ? ""
+            : ar.app.kind === "settings" ? "gear"
+            : (ar.app.kind === "file" && !ar.isFile) ? "folder" : ""
+        readonly property int iconSize: ar.rh >= start.gramRowRoomy ? Theme.s10 : Theme.s9
+        width: body.colW; height: rh
+        Wash { anchors.fill: parent; lit: ar.hot }
+        HoverWash { anchors.fill: parent; radius: Theme.r2
+            hovered: arHov.hovered && !ar.dragging; pressed: arTap.pressed }
+        AppIcon {
+            visible: ar.sysGlyph === "" && !ar.isFile
+            icon: ar.app ? String(ar.app.icon || "") : ""; name: ar.app ? String(ar.app.name || "") : ""
+            size: ar.iconSize; x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
+        }
+        // GRAMMAR 9c2 (lead ruling S9): a FILE result is a system item - the bare mark Recent
+        // shows, in the look's ink, never the violet tile
+        FileMark {
+            visible: ar.isFile
+            name: ar.isFile ? String(ar.app.name || "") : ""
+            x: Theme.s4 + (ar.iconSize - width) / 2; anchors.verticalCenter: parent.verticalCenter
+        }
+        LookGlyph {
+            visible: ar.sysGlyph !== ""
+            name: ar.sysGlyph
+            x: Theme.s4 + (ar.iconSize - width) / 2; anchors.verticalCenter: parent.verticalCenter
+        }
+        Column {
+            x: Theme.s4 + ar.iconSize + Theme.s4; anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - x - kindText.width - Theme.s6 - Theme.s4
+            Text { textFormat: Text.StyledText; width: parent.width; elide: Text.ElideRight
+                text: ar.app ? start.marked(ar.app.name, ar.hi) : ""
+                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp }
+            Text { visible: ar.hint !== ""; text: ar.hint; color: Theme.textDim; width: parent.width; elide: Text.ElideRight
+                font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
+                renderType: Theme.textCrisp }
+        }
+        Text { id: kindText
+            anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
+            text: ar.kind; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+            lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp }
+        HoverHandler { id: arHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { id: arTap; acceptedButtons: Qt.LeftButton; onTapped: ar.activated() }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { ar.contextRequested(ep.position); } }
+        DragHandler {
+            id: arDrag
+            enabled: ar.draggable
+            target: null
+            acceptedButtons: Qt.LeftButton
+            onActiveTranslationChanged: {
+                if (!active) return;
+                ar.dragX = activeTranslation.x; ar.dragY = activeTranslation.y;
+                ar.dragMoved(ar.width / 2 + ar.dragX, ar.height / 2 + ar.dragY);
+            }
+            onActiveChanged: {
+                if (active) return;
+                var cx = ar.width / 2 + ar.dragX, cy = ar.height / 2 + ar.dragY;
+                ar.dragX = 0; ar.dragY = 0;
+                ar.dragDropped(cx, cy);
+            }
+        }
+    }
+
     // ==== the slab: five layers from ONE component ==================================================
     StartSlab {
         id: slab
@@ -329,275 +598,6 @@ Item {
             z: 10
             readonly property int gut: Theme.s8          // 24
             readonly property int colW: width - 2 * gut  // 560
-
-            // a section label: tLabel uppercase, letter-spaced; an optional quiet count on the right
-            component SecLabel: Item {
-                id: sl
-                property string label: ""
-                property string count: ""
-                width: body.colW; height: lt.implicitHeight
-                Text { id: lt; text: sl.label.toUpperCase(); color: Theme.textDim
-                    font.family: Theme.fUi; font.pixelSize: Theme.tLabel; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
-                    font.letterSpacing: Theme.trackLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                Text { anchors.right: parent.right; text: sl.count; color: Theme.textDim
-                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
-                    renderType: Theme.textCrisp }
-            }
-
-            // the KEYBOARD-cursor wash every row and tile shares (and the lit best match / answer):
-            // the look's accent wash and edge, fading in and out over Theme.durHover. The POINTER
-            // is the shared HoverWash (soft wash + 1 px sheen, press dims) - hover and the keyboard
-            // cursor each have exactly one treatment.
-            component Wash: SmoothRect {
-                property bool lit: true
-                radius: Theme.r2
-                color: Theme.soften(start.hot0, Theme.aWash)
-                border.width: 1
-                border.color: Theme.soften(start.hot0, Theme.aHover)
-                opacity: lit ? 1 : 0
-                visible: opacity > 0.001
-                Behavior on opacity { NumberAnimation { duration: Theme.durHover; easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveMove } }
-            }
-
-            // an app icon: the NYXUS plate, or a plate drawn here for a bare logo, or the app's
-            // initial on that plate. APPS ONLY: a file is a system item (FileMark, below).
-            component AppIcon: Item {
-                id: ai
-                property string icon: ""
-                property string name: ""
-                property int size: Theme.s10
-                readonly property string found: start.iconSrc(ai.icon)
-                // An icon theme can name a file that is not there (a dead link, e.g. Humanity's
-                // devices/48/printer.svg). That is "no icon", not an empty plate: fall through to
-                // the letter tile.
-                //
-                // `dead` is SET by the Image, not read from it. Binding src to appImg.status was a
-                // real loop - src decides `plated`, `plated` decides `logo`, `logo` is the Image's
-                // width and sourceSize, and resizing the Image re-runs its load and moves `status`
-                // (qs: "Binding loop detected for property src", StartCard.qml:355). One imperative
-                // assignment on the way out breaks the cycle; `found` changing clears it, so an
-                // icon that later resolves is not written off forever.
-                property bool dead: false
-                onFoundChanged: ai.dead = false
-                readonly property string src: ai.dead ? "" : ai.found
-                readonly property bool plated: ai.src !== "" && start.isPlated(ai.icon, ai.src)
-                // An APP with no icon at all still sits on the standard plate, its initial where the
-                // logo would be (9c2: an app is always on a plate).
-                readonly property bool letterPlate: ai.src === ""
-                readonly property real plateSize: ai.size - Theme.s2
-                // brand logos are filled shapes: one step smaller than the line glyphs, so a row keeps one optical weight
-                readonly property real logo: ai.plated ? (ai.size >= Theme.s10 ? Theme.s7 : Theme.s6) : ai.size
-                width: size; height: size
-                // CONTACT SHADOW (owner polish: "app plates with a fine top highlight and a contact
-                // shadow"): a soft dark pool under every APP plate - the NYXUS icons' own plate (460 of
-                // 512 units: the same box as ai.plateSize), a plate drawn here, a letter plate - set
-                // Theme.s1 low and blurred over Theme.s2, in the deepest ground (Theme.void_, opaque:
-                // the card's ground is itself near-black, so anything lighter does not read). Files
-                // are not apps and never come here (FileMark).
-                RectangularShadow {
-                    anchors.centerIn: parent; anchors.verticalCenterOffset: Theme.s1
-                    width: ai.plateSize; height: ai.plateSize
-                    radius: Theme.rPlate
-                    blur: Theme.s2
-                    color: Theme.void_
-                }
-                Item {
-                    visible: ai.plated || ai.letterPlate
-                    anchors.centerIn: parent; width: ai.plateSize; height: ai.plateSize
-                    CutRectFine {
-                        anchors.fill: parent; radius: Theme.rPlate
-                        gradTop: Theme.plateTop; gradMid: Theme.plateMid; gradFoot: Theme.plateFoot
-                        borderWidth: 1; borderColor: Theme.plateEdge
-                    }
-                    // THE FINE TOP HIGHLIGHT, as on the NYXUS plates beside it: a 1 px rule a hair
-                    // INSIDE the top edge (their arc sits 34 of 460 units in: Theme.s1 at this size),
-                    // fading to nothing at both ends. It sat ON the edge at Theme.lookOutlineW (2 px on
-                    // Magma), which read as a lit rim rather than a highlight.
-                    Rectangle {
-                        id: rule
-                        readonly property color acc: ai.icon === "chromium" ? Qt.color(Theme.plumGlow)
-                                                   : ai.icon === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0])
-                        x: Theme.s4; y: Theme.s1; width: parent.width - 2 * Theme.s4; height: 1
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0.0; color: Theme.soften(rule.acc, 0) }
-                            GradientStop { position: 0.5; color: Theme.soften(rule.acc, Theme.aFocus) }
-                            GradientStop { position: 1.0; color: Theme.soften(rule.acc, 0) }
-                        }
-                    }
-                }
-                Image {
-                    id: appImg
-                    anchors.centerIn: parent; width: ai.logo; height: ai.logo
-                    visible: ai.src !== ""; source: ai.found
-                    opacity: ai.plated ? Theme.aLogo : 1
-                    sourceSize: Qt.size(Math.round(ai.logo * start.dpr), Math.round(ai.logo * start.dpr))
-                    fillMode: Image.PreserveAspectFit; smooth: true
-                    onStatusChanged: if (appImg.status === Image.Error) ai.dead = true
-                }
-                Text {
-                    visible: ai.letterPlate; anchors.centerIn: parent
-                    text: ai.name.charAt(0).toUpperCase()
-                    color: Qt.color(Theme.lookLayer[5])
-                    opacity: Theme.aLogo
-                    font.family: Theme.fUi; font.weight: Font.DemiBold
-                    font.pixelSize: ai.size >= Theme.s10 ? Theme.tHead : Theme.tBody
-                    renderType: Theme.textCrisp
-                }
-            }
-
-            // a system glyph: a HOUSE glyph (SetGlyph), ring-less at Theme.s7 (20, the small tier),
-            // in the look's ink, centred in a Theme.s9 box
-            component LookGlyph: Item {
-                id: lg
-                property string name: ""
-                property int size: Theme.s7
-                property color tint: start.ink5
-                width: Theme.s9; height: Theme.s9
-                SetGlyph {
-                    visible: lg.name !== ""
-                    anchors.centerIn: parent
-                    name: lg.name !== "" ? lg.name : "folder"
-                    size: lg.size
-                    color: lg.tint
-                }
-            }
-
-            // a pinned / grid app tile: icon on top, one label line
-            component Tile: Item {
-                id: tl
-                property var app: null
-                property bool hot: false
-                property bool draggable: false
-                signal activated()
-                signal contextRequested(point pos)
-                // while dragged, and when let go: the tile's CENTRE, in the tile's own coordinates
-                signal dragMoved(real cx, real cy)
-                signal dragDropped(real cx, real cy)
-                readonly property alias hovered: tlHov.hovered
-                readonly property bool dragging: tlDrag.active
-                property real dragX: 0
-                property real dragY: 0
-                width: Theme.s10 * 2; height: Theme.s4 + Theme.s10 + Theme.s4 + start.lhLabel
-                z: tl.dragging ? 20 : 0
-                opacity: tl.dragging ? Theme.aFocus : 1
-                transform: Translate { x: tl.dragX; y: tl.dragY }
-                Wash { anchors.fill: parent; lit: tl.hot || tl.dragging }
-                HoverWash { anchors.fill: parent; radius: Theme.r2
-                    hovered: tlHov.hovered && !tl.dragging; pressed: tlTap.pressed }
-                AppIcon { icon: tl.app ? tl.app.icon : ""; name: tl.app ? tl.app.name : ""; size: Theme.s10
-                    x: (parent.width - Theme.s10) / 2; y: Theme.s4 }
-                Text { x: Theme.s2; y: Theme.s4 + Theme.s10 + Theme.s4; width: parent.width - 2 * Theme.s2
-                    text: tl.app ? tl.app.name : ""; color: Theme.textMuted; horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
-                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
-                    renderType: Theme.textCrisp }
-                HoverHandler { id: tlHov; cursorShape: Qt.PointingHandCursor }
-                TapHandler { id: tlTap; acceptedButtons: Qt.LeftButton; onTapped: tl.activated() }
-                TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { tl.contextRequested(ep.position); } }
-                DragHandler {
-                    id: tlDrag
-                    enabled: tl.draggable
-                    target: null
-                    acceptedButtons: Qt.LeftButton
-                    onActiveTranslationChanged: {
-                        if (!active) return;
-                        tl.dragX = activeTranslation.x; tl.dragY = activeTranslation.y;
-                        tl.dragMoved(tl.width / 2 + tl.dragX, tl.height / 2 + tl.dragY);
-                    }
-                    onActiveChanged: {
-                        if (active) return;
-                        var cx = tl.width / 2 + tl.dragX, cy = tl.height / 2 + tl.dragY;
-                        tl.dragX = 0; tl.dragY = 0;
-                        tl.dragDropped(cx, cy);
-                    }
-                }
-            }
-
-            // a list row: icon, name (with the match in bold), an optional hint line, the kind on the right
-            component AppRow: Item {
-                id: ar
-                property var app: null
-                property string kind: ""
-                property string hint: ""
-                property string hi: ""
-                property bool hot: false
-                property int rh: start.gramRowBase
-                property bool draggable: false
-                signal activated()
-                signal contextRequested(point pos)
-                signal dragMoved(real cx, real cy)
-                signal dragDropped(real cx, real cy)
-                readonly property bool dragging: arDrag.active
-                property real dragX: 0
-                property real dragY: 0
-                z: ar.dragging ? 20 : 0
-                opacity: ar.dragging ? Theme.aFocus : 1
-                transform: Translate { x: ar.dragX; y: ar.dragY }
-                readonly property bool isFile: ar.app !== null && ar.app.kind === "file" && String(ar.app.icon) === "text-x-generic"
-                // GRAMMAR 9c2: a settings page and a folder are SYSTEM items - a ring-less glyph in the
-                // row, following the look - never an app plate.
-                readonly property string sysGlyph: ar.app === null ? ""
-                    : ar.app.kind === "settings" ? "gear"
-                    : (ar.app.kind === "file" && !ar.isFile) ? "folder" : ""
-                readonly property int iconSize: ar.rh >= start.gramRowRoomy ? Theme.s10 : Theme.s9
-                width: body.colW; height: rh
-                Wash { anchors.fill: parent; lit: ar.hot }
-                HoverWash { anchors.fill: parent; radius: Theme.r2
-                    hovered: arHov.hovered && !ar.dragging; pressed: arTap.pressed }
-                AppIcon {
-                    visible: ar.sysGlyph === "" && !ar.isFile
-                    icon: ar.app ? String(ar.app.icon || "") : ""; name: ar.app ? String(ar.app.name || "") : ""
-                    size: ar.iconSize; x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
-                }
-                // GRAMMAR 9c2 (lead ruling S9): a FILE result is a system item - the bare mark Recent
-                // shows, in the look's ink, never the violet tile
-                FileMark {
-                    visible: ar.isFile
-                    name: ar.isFile ? String(ar.app.name || "") : ""
-                    x: Theme.s4 + (ar.iconSize - width) / 2; anchors.verticalCenter: parent.verticalCenter
-                }
-                LookGlyph {
-                    visible: ar.sysGlyph !== ""
-                    name: ar.sysGlyph
-                    x: Theme.s4 + (ar.iconSize - width) / 2; anchors.verticalCenter: parent.verticalCenter
-                }
-                Column {
-                    x: Theme.s4 + ar.iconSize + Theme.s4; anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - x - kindText.width - Theme.s6 - Theme.s4
-                    Text { textFormat: Text.StyledText; width: parent.width; elide: Text.ElideRight
-                        text: ar.app ? start.marked(ar.app.name, ar.hi) : ""
-                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
-                        lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp }
-                    Text { visible: ar.hint !== ""; text: ar.hint; color: Theme.textDim; width: parent.width; elide: Text.ElideRight
-                        font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
-                        renderType: Theme.textCrisp }
-                }
-                Text { id: kindText
-                    anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
-                    text: ar.kind; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
-                    lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp }
-                HoverHandler { id: arHov; cursorShape: Qt.PointingHandCursor }
-                TapHandler { id: arTap; acceptedButtons: Qt.LeftButton; onTapped: ar.activated() }
-                TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { ar.contextRequested(ep.position); } }
-                DragHandler {
-                    id: arDrag
-                    enabled: ar.draggable
-                    target: null
-                    acceptedButtons: Qt.LeftButton
-                    onActiveTranslationChanged: {
-                        if (!active) return;
-                        ar.dragX = activeTranslation.x; ar.dragY = activeTranslation.y;
-                        ar.dragMoved(ar.width / 2 + ar.dragX, ar.height / 2 + ar.dragY);
-                    }
-                    onActiveChanged: {
-                        if (active) return;
-                        var cx = ar.width / 2 + ar.dragX, cy = ar.height / 2 + ar.dragY;
-                        ar.dragX = 0; ar.dragY = 0;
-                        ar.dragDropped(cx, cy);
-                    }
-                }
-            }
 
             // ---------- fixed header ----------
             Item {
