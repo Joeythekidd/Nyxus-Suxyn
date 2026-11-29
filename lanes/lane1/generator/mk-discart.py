@@ -201,6 +201,17 @@ for n in list(art):
     if n not in EXEMPT: art[n] = one_weight(art[n], TIER_UNITS["ART"])
 for n in list(sm):
     if n not in EXEMPT: sm[n] = one_weight(sm[n], TIER_UNITS["SM"])
+# Round 4 (flyout verifier F): the NIGHT LIGHT (weather-clear-night; moon, night, night-light-symbolic) is a plain
+# outline crescent, ink only, at BOTH tiers. Its accent sparkle read as a filled star at 20 px, and at the tier line
+# it closes into a filled star at 32 too: the Direction A Display mockup draws a small FILLED gold sparkle there,
+# which the no-fill rule does not allow, so it goes at both tiers (one drawing per name). The small glyph's moon is
+# re-centred by the family rule (70 % bbox + 30 % centroid, measured with rsvg-convert: centre was 30.01, 32.51);
+# the disc is centred by SetIcons.DISC_FIT like every disc.
+STAR = r'<path d="M46 14\.5 L47\.3 18\.7[^>]*/>'
+for D in (art, sm):
+    if not re.search(STAR, D["weather-clear-night"]): sys.exit("weather-clear-night changed; remove the star by hand")
+    D["weather-clear-night"] = re.sub(STAR, "", D["weather-clear-night"])
+sm["weather-clear-night"] = '<g transform="translate(1.99 -0.51)">' + sm["weather-clear-night"] + "</g>"
 # ONE NAME, ONE DRAWING AT BOTH TIERS (grammar 9d: "the small tier is the same drawing with the disc and
 # ring removed"; verifier r1, 3c f-k). A disc drawing with no hand-drawn small file gets its small glyph
 # DERIVED from the same markup: scaled by 4/3 about the centre, which is the ratio of the hand-drawn pairs

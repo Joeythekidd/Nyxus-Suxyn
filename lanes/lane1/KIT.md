@@ -92,20 +92,24 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
   (the generator sets each stroke-width through every scale on the way; the generated glyphs are 2.19 x 2.56 /
   2.44 x 1.72, the lighter "dense" and "fine" lists EMPTY). `harness/iconaudit.py` checks every stroke and FAILS any
   other width (round 4: 0; at a0ce901 it finds 56 drawing-tiers with finer strokes). The secondary marks that were
-  finer (the LED, the USB contacts, the port's pins, the locks, the keyhole, the night star, the Pictures sun, the
+  finer (the LED, the USB contacts, the port's pins, the locks, the keyhole, the Pictures sun, the
   magnifier's lens, the bug, the globe, the screensaver, the Wi-Fi base ...) are at the tier weight. EXEMPT, each as
   the approved StMenuIcons render draws it (lead/fr3 `covw.py` on `.preview-home/shots/StMenuIcons.png`; a frame there
   measures 1.40 px at 16): the two 4-square grids (`applications-all`, `document-open-with-symbolic`) 1.20 / 1.70
   (approved 1.20 at 16); the plus (`list-add-symbolic`) 1.55 / 2.40 (approved 1.55); the terminal's prompt and
   underscore (`utilities-terminal-symbolic`) 1.20 / 1.70 (approved underscore 1.00 at 16, ~1.1 at 22); the
   clipboard's text lines (`edit-paste-symbolic`) 1.20 / 1.70 (approved 1.20 at 16, 1.0-1.1 at 22).
-- **Decoration is the look's accent:** the night star and the Pictures sun take `Theme.tealGlow` (grammar 9c3: cyan on
+- **Decoration is the look's accent:** the Pictures sun takes `Theme.tealGlow` (grammar 9c3: cyan on
   Glacier, orange on Magma), the disk's LED is a short line in the ink. The palette
   (`preferences-desktop-theme`, `brush`) is the Direction A mockup's drawing since round 4: an outline circle in the
   ink and a 2x2 cluster of small filled dots (1.43x the line) in `violetGlow`, `tealGlow`, `plumGlow` and
   `Theme.iconPaletteDot4` (indigoGlow on Glacier; azureGlow on Magma, where indigoGlow = violetGlow = plum). No drawing uses `Theme.warn` or `Theme.ok` as decoration. `Theme.ok` is used only where the
   mark IS a status: the lock of `network-vpn` / `network-wireless-encrypted` and the tick of `security-high`
   ("secured", as the Direction A mockup draws it). The marks of `security-medium` / `security-low` are in the ink.
+- **No sparkles** (round 4): the night light / clear night (`weather-clear-night`; `moon`, `night`,
+  `night-light-symbolic`, `weather-clear-night-symbolic`) is a plain outline crescent in the ink at BOTH tiers; its
+  accent star closed into a filled star at the tier line. No other drawing has a sparkle; the house `star` is an
+  outline five-point star.
 - **One name, one drawing at both tiers** (`harness/tierpairs.py`: 51 identical, 10 differ only in a dot's radius, 0
   different). Round 3: `network-wireless-encrypted` and `network-wired-disconnected` take their small glyph FROM the
   disc drawing (they were separate files with 2 arcs / no plug body / a red X).
