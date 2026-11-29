@@ -97,8 +97,8 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
   Glacier, orange on Magma), the disk's LED is a short line in the ink. The palette
   (`preferences-desktop-theme`, `brush`) is the Direction A mockup's drawing since round 4: an outline circle and four
   small dots, all in the ink (dots 1.43x the line). No drawing uses `Theme.warn` or `Theme.ok` as decoration. `Theme.ok` is used only where the
-  mark IS a status: the lock of `network-vpn` / `network-wireless-encrypted` ("secured"). The shield's tick
-  (`security-high`) is in the ink since round 4, like the shield.
+  mark IS a status: the lock of `network-vpn` / `network-wireless-encrypted` and the tick of `security-high`
+  ("secured", as the Direction A mockup draws it). The marks of `security-medium` / `security-low` are in the ink.
 - **One name, one drawing at both tiers** (`harness/tierpairs.py`: 51 identical, 10 differ only in a dot's radius, 0
   different). Round 3: `network-wireless-encrypted` and `network-wired-disconnected` take their small glyph FROM the
   disc drawing (they were separate files with 2 arcs / no plug body / a red X).

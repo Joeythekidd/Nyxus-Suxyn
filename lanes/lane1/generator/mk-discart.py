@@ -36,10 +36,6 @@ FILL_TO_LINE = {
         ('<circle cx="38" cy="26" r="3" fill="#5cc6ea"/>', '<circle cx="38" cy="26" r="3" fill="#edf1ff"/>'),
         ('<circle cx="26" cy="38" r="3" fill="#2cf597"/>', '<circle cx="26" cy="38" r="3" fill="#edf1ff"/>'),
         ('<circle cx="38" cy="38" r="3" fill="#d8a464"/>', '<circle cx="38" cy="38" r="3" fill="#edf1ff"/>')],
-    # round 4 (lead): the shield's tick in the glyph ink, like the shield (it was Theme.ok green). The VPN and
-    # encrypted Wi-Fi locks keep Theme.ok.
-    "security-high": [
-        ('<polyline points="24,32 30,38 42,26" fill="none" stroke="#2cf597"', '<polyline points="24,32 30,38 42,26" fill="none" stroke="#edf1ff"')],
     "dialog-information": [
         ('<rect x="30" y="28" width="4" height="14" rx="1" fill="#5cc6ea"/>',
          '<path d="M32 30 V40" fill="none" stroke="#5cc6ea" stroke-width="4.2" stroke-linecap="round"/>')],
@@ -112,7 +108,7 @@ for n, d in [(x, st) for x in names_drawn] + [(x, house) for x in names_house]:
 if "security-high" in art:
     sh = art["security-high"]
     tick = re.search(r'<polyline points="24,32 30,38 42,26"[^>]*/>', sh)
-    if not tick or "@INK@" not in tick.group(0): sys.exit("security-high changed; redo the shield states by hand")
+    if not tick: sys.exit("security-high changed; redo the shield states by hand")
     shield = sh[:tick.start()] + sh[tick.end():]
     art["security-medium"] = shield + ('<path d="M32 22 V33" fill="none" stroke="@INK@" stroke-width="4.2" stroke-linecap="round"/>'
                                        '<circle cx="32" cy="41" r="2.1" fill="@INK@"/>')
