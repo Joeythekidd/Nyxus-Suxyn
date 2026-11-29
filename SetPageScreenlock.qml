@@ -8,7 +8,6 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -113,26 +112,26 @@ SetPage {
         }
     }
 
-    SetInstGeneric {
-        label: qsTr("Lock")
-        status: qsTr("Armed")
-        live: page.scene
-        readouts: [
-            { label: qsTr("Scene"), value: page.scene },
-            { label: qsTr("Notifications"), value: page.showNotif ? (page.hideBody ? qsTr("Hidden") : qsTr("Shown")) : qsTr("Off") },
-            { label: qsTr("Media"), value: page.mediaCtl ? qsTr("On") : qsTr("Off") },
-            { label: qsTr("Earth"), value: page.earthOn ? qsTr("On") : qsTr("Off") }
-        ]
-    }
+    readonly property string sceneLabel: page.scene === "earthrise" ? qsTr("On the Moon")
+                                       : page.scene === "ocular" ? qsTr("The Ocular") : qsTr("In orbit")
 
+    // ══ LOCK ═══════════════════════════════════════════════════════════
+    // Redesign 2026-11-28: the summary row said "Lock screen" over the page's own blurb with a green
+    // "Armed" chip (jargon, and a status this page does not measure). The first section is now the
+    // action itself, Lock now, with what the lock shows in its caption. Sign-in & encryption and
+    // Keep awake are links, not part of locking now: they moved to "Also on this machine" (audit M).
     SetCard {
-        heading: qsTr("Lock now")
+        heading: qsTr("Lock")
         tone: page.tone
         note: qsTr("The same as the lock option in the menu and in Security. Super+L works too.")
 
         SetRow {
+            icon: "lock"
+            minH: 70
             title: qsTr("Lock now")
-            sub: page.lockNote !== "" ? page.lockNote : qsTr("Locks the screen straight away")
+            sub: page.lockNote !== "" ? page.lockNote
+                 : qsTr("%1 · notifications %2").arg(page.sceneLabel)
+                       .arg(!page.showNotif ? qsTr("off") : page.hideBody ? qsTr("without their text") : qsTr("in full"))
 
             SetButton {
                 text: qsTr("Lock")
@@ -141,20 +140,6 @@ SetPage {
                 enabled: !lockNow.running
                 onClicked: { page.lockNote = ""; lockNow.running = true; }
             }
-        }
-
-        SetRow {
-            title: qsTr("Sign-in & encryption")
-            sub: qsTr("Fingerprint, disk encryption, firmware and firewall")
-            navigates: true
-            onActivated: Bus.openSettings("security")
-        }
-
-        SetRow {
-            title: qsTr("Keep awake")
-            sub: qsTr("Screensaver and idle lock timers")
-            navigates: true
-            onActivated: Bus.openSettings("idle")
         }
     }
 
@@ -170,7 +155,11 @@ SetPage {
                  + "as you left it.")
 
         SetRow {
+            icon: "img"
             title: qsTr("Scene")
+            sub: page.scene === "earthrise" ? qsTr("The Earth rising over the Moon")
+                 : page.scene === "ocular" ? qsTr("Deep sky and the mark in stars")
+                 : qsTr("The Earth among the stars")
 
             SetChoice {
                 key: "lock_scene"
@@ -202,6 +191,7 @@ SetPage {
                  + "it. Below the horizon it is not drawn, because it is not there.")
 
         SetRow {
+            icon: "moon"
             title: qsTr("Moon")
             sub: qsTr("Show tonight's moon on the lock screen")
             available: page.scene === "sky"
@@ -215,6 +205,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "zoom"
             title: qsTr("Moon size")
             sub: qsTr("How large tonight's moon looks")
             available: page.moonOn && page.scene === "sky"
@@ -246,53 +237,54 @@ SetPage {
         // and the same shader the lock draws, reading the same settings, at
         // 16:9 so the proportions are honest.
         //
+        // Redesign 2026-11-28 (audit screenlock H, P14): it was a 370 px box in the column, the
+        // only thing on the page that was not a row. It is now the trailing item of a Preview row,
+        // 160 x 90 (16:9), shown while the Earth is on (off, there is nothing to preview; the
+        // Earth row says so).
+        //
         // `live: false` here as everywhere else: it redraws on its own minute
         // timer, so an open Settings page costs nothing while you read it.
-        Item {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            Layout.preferredHeight: width * 9 / 16
-            clip: true
+        SetRow {
+            icon: "screen"
+            title: qsTr("Preview")
+            sub: qsTr("The lock screen with these settings")
+            available: page.earthOn
 
-            Rectangle { anchors.fill: parent; color: Theme.void_; radius: Theme.r2 }
-            Image {
-                anchors.fill: parent
-                source: Qt.resolvedUrl("lock-still.png")
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                visible: page.earthOn
-            }
-            LockEarth {
-                anchors.fill: parent
-                visible: page.earthOn
-                sizeFrac: page.earthSize
-                centreX: page.earthCentreX
-                markerStrength: page.earthMarker ? 0.55 : 0.0
-                lightning: page.earthBolts
-                live: false
-            }
-            Rectangle {
-                anchors.fill: parent
-                color: "transparent"
-                radius: Theme.r2
-                border.width: Theme.hair
-                border.color: Theme.soften(Qt.color(Theme.paintLayers["glacier"][0]), Theme.aFaint)
-            }
-            Text {
-                renderType: Theme.textCrisp
-                anchors.centerIn: parent
-                visible: !page.earthOn
-                text: qsTr("Off · the lock keeps its starfield")
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
+            Item {
+                width: 160
+                height: 90
+                clip: true
+
+                Rectangle { anchors.fill: parent; color: Theme.void_; radius: Theme.r2 }
+                Image {
+                    anchors.fill: parent
+                    source: Qt.resolvedUrl("lock-still.png")
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                }
+                LockEarth {
+                    anchors.fill: parent
+                    sizeFrac: page.earthSize
+                    centreX: page.earthCentreX
+                    markerStrength: page.earthMarker ? 0.55 : 0.0
+                    lightning: page.earthBolts
+                    live: false
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    color: "transparent"
+                    radius: Theme.r2
+                    border.width: Theme.hair
+                    border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                }
             }
         }
 
         SetRow {
+            icon: "globe"
             title: qsTr("Earth")
-            sub: qsTr("Show the Earth on the lock screen")
+            sub: page.earthOn ? qsTr("On · the Earth hangs in the lock's starfield")
+                              : qsTr("Off · the lock keeps its starfield")
 
             SetSwitch {
                 key: "lock_earth_on"
@@ -304,6 +296,7 @@ SetPage {
         // All three sizes kept, by owner ruling — he was shown these and kept
         // the set rather than picking one and discarding the others.
         SetRow {
+            icon: "zoom"
             title: qsTr("Earth size")
             available: page.earthOn
             unavailableReason: qsTr("Turn on the Earth to choose a size")
@@ -328,6 +321,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "swap"
             title: qsTr("Earth position")
             available: page.earthOn
             unavailableReason: qsTr("Turn on the Earth to set its position")
@@ -347,6 +341,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "marker"
             title: qsTr("Mark your location")
             sub: qsTr("A small ring shows where you are")
             available: page.earthOn
@@ -360,6 +355,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "storm"
             title: qsTr("Storms")
             sub: qsTr("Let thunderstorms flash on the night side")
             available: page.earthOn
@@ -382,6 +378,7 @@ SetPage {
                    + "pause or skip without the password.")
 
         SetRow {
+            icon: "bell"
             title: qsTr("Notifications")
             sub: qsTr("Show notifications while locked")
 
@@ -392,9 +389,13 @@ SetPage {
             }
         }
 
+        // the caption says what the switch does NOW (it described only the On state, under an
+        // Off switch: audit L)
         SetRow {
+            icon: "eye-off"
             title: qsTr("Hide contents")
-            sub: qsTr("Shows that something arrived and from which app, but not the message")
+            sub: page.hideBody ? qsTr("On · the app shows, the message does not")
+                               : qsTr("Off · the whole message shows")
             available: page.showNotif
             unavailableReason: qsTr("Turn on Notifications first")
 
@@ -406,6 +407,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "media"
             title: qsTr("Media controls")
             sub: qsTr("Play, pause and skip from the lock screen")
 
@@ -414,6 +416,28 @@ SetPage {
                 defaultValue: false
                 tone: page.tone
             }
+        }
+    }
+
+    // the one cross-link block, named as on every page (these two sat in "Lock now")
+    SetCard {
+        heading: qsTr("Also on this machine")
+        tone: page.tone
+
+        SetRow {
+            icon: "key"
+            title: qsTr("Sign-in & encryption")
+            sub: qsTr("Fingerprint, disk encryption, firmware and firewall")
+            navigates: true
+            onActivated: Bus.openSettings("security")
+        }
+
+        SetRow {
+            icon: "eye"
+            title: qsTr("Keep awake")
+            sub: qsTr("Screensaver and idle lock timers")
+            navigates: true
+            onActivated: Bus.openSettings("idle")
         }
     }
 
