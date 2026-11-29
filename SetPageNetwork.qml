@@ -324,12 +324,21 @@ SetPage {
     // OTHER NETWORKS (approved StSettingsNetwork): every network in range but the joined one
     readonly property var otherNets: page.nets.filter(function (n) { return !n.connected; })
 
-    readonly property var knownNets: page.nets.filter(function (n) {
-        return n.connected || n.known;
-    })
-    readonly property var freshNets: page.nets.filter(function (n) {
-        return !n.connected && !n.known;
-    })
+    // EACH NETWORK ONCE (coordinator, 2026-11-28). A saved network in range is a row of OTHER NETWORKS
+    // ("… · saved"), the joined one is the WI-FI row; KNOWN NETWORKS lists only the saved Wi-Fi
+    // profiles that are NOT in range now (from `nmcli connection show`, as the scan cannot see them).
+    // It listed the joined network and every saved one in range a second time.
+    readonly property var savedAway: {
+        const inRange = {};
+        for (let i = 0; i < page.nets.length; ++i)
+            inRange[String(page.nets[i].name)] = true;
+        return page.conns.filter(function (c) {
+            return c.type === "802-11-wireless" && c.name !== page.hotspotName
+                   && c.device === "" && !inRange[c.name] && c.name !== String(Sys.wifiName || "");
+        });
+    }
+    // the saved network in OTHER NETWORKS whose own rows (Connect, Forget) are open under it
+    property string openNet: ""
 
     // ── audit-0908 · TWO SOURCES, TWO UNITS, ONE FORMAT STRING ──────────
     //
@@ -452,6 +461,7 @@ SetPage {
                 ? qsTr("Forgot %1").arg(page.forgetName)
                 : qsTr("Could not forget that network.");
             page.forgetName = "";
+            page.refreshNet();
         }
     }
 
@@ -1003,6 +1013,7 @@ SetPage {
         summary: page.nets.length > 0 ? qsTr("%1 in range").arg(page.nets.length) : ""
         summaryTone: "dim"
         tone: page.tone
+        bare: true         // the rows draw their own cards; none behind a network's group of rows
         visible: Sys.hasWifi && Sys.wifiOn
         note: qsTr("A new network asks for its password here, and it is remembered for next time.")
 
@@ -1011,22 +1022,58 @@ SetPage {
         // when secured) and the arrow. They were "AVAILABLE" faces with a percentage and a meter.
         Repeater {
             model: page.otherNets
-            delegate: SetRow {
+            delegate: ColumnLayout {
                 id: onet
                 required property var modelData
                 readonly property bool isOpen: Sys.wifiIsOpen(onet.modelData)
-                title: String(onet.modelData.name)
-                sub: {
-                    var bits = [onet.isOpen ? qsTr("Open") : qsTr("Secured")];
-                    var w = page.sigWord(onet.modelData);
-                    if (w !== "") bits.push(w);
-                    if (onet.modelData.known) bits.push(qsTr("saved"));
-                    return bits.join(" · ");
+                readonly property bool saved: !!onet.modelData.known
+                readonly property string name: String(onet.modelData.name)
+                Layout.fillWidth: true
+                spacing: Theme.s2
+                SetRow {
+                    title: onet.name
+                    sub: {
+                        var bits = [onet.isOpen ? qsTr("Open") : qsTr("Secured")];
+                        var w = page.sigWord(onet.modelData);
+                        if (w !== "") bits.push(w);
+                        if (onet.saved) bits.push(qsTr("saved"));
+                        return bits.join(" · ");
+                    }
+                    lead: SetInstWifi.WifiDisc { level: page.sigLevel(onet.modelData); secured: !onet.isOpen }
+                    navigates: true
+                    menuRows: [ { label: qsTr("Scan again"), action: function () { rescan.running = true; } } ]
+                    // a saved network opens its own rows (Connect, Forget); a new one joins or asks
+                    onActivated: {
+                        if (onet.saved) page.openNet = page.openNet === onet.name ? "" : onet.name;
+                        else page.joinNet(onet.modelData);
+                    }
                 }
-                lead: SetInstWifi.WifiDisc { level: page.sigLevel(onet.modelData); secured: !onet.isOpen }
-                navigates: true
-                menuRows: [ { label: qsTr("Scan again"), action: function () { rescan.running = true; } } ]
-                onActivated: page.joinNet(onet.modelData)
+                SetRow {
+                    visible: onet.saved && page.openNet === onet.name
+                    icon: "wifi"
+                    title: qsTr("Connect to %1").arg(onet.name)
+                    sub: qsTr("Its password is saved")
+                    SetButton {
+                        text: qsTr("Connect")
+                        tone: page.tone
+                        busy: Sys.wifiBusy && Sys.wifiBusyName === onet.name
+                        onClicked: { page.openNet = ""; page.joinNet(onet.modelData); }
+                    }
+                }
+                SetRow {
+                    visible: onet.saved && page.openNet === onet.name
+                    icon: "trash"
+                    title: qsTr("Forget %1").arg(onet.name)
+                    sub: qsTr("Removes its saved password · it asks again next time")
+                    SetButton {
+                        text: qsTr("Forget")
+                        danger: true
+                        confirmText: qsTr("Forget %1").arg(onet.name)
+                        tone: page.tone
+                        busy: Sys.wifiBusy && Sys.wifiBusyKind === "forget" && Sys.wifiBusyName === onet.name
+                        onClicked: { page.openNet = ""; page.forgetName = onet.name; Sys.wifiForget(onet.name); }
+                    }
+                }
             }
         }
 
@@ -1214,6 +1261,7 @@ SetPage {
     SetCard {
         heading: qsTr("VPN")
         tone: page.tone
+        bare: true         // each saved VPN is a group of rows that draw their own cards
         note: qsTr("WireGuard and OpenVPN connections. Import the file your VPN provider gave you.")
 
         // The approved VPN section is ONE row: what there is, a count, and the way in. It opens to
@@ -1492,81 +1540,27 @@ SetPage {
     SetCard {
         heading: qsTr("Known networks")
         tone: page.tone
-        visible: Sys.hasWifi && Sys.wifiOn
-        note: qsTr("Tap a saved network to connect or disconnect. Forget removes its saved password.")
-
-        SetIceFace {
-            visible: page.knownNets.length === 0
-            compact: true
-            kicker: qsTr("SAVED")
-            caption: qsTr("Nothing remembered yet")
-            detail: qsTr("Join a network above and it will appear here.")
-        }
+        // only the saved networks that are not in range now (the others are rows above, once each)
+        visible: Sys.hasWifi && page.savedAway.length > 0
+        note: qsTr("Saved networks that are not in range now. Forget removes the saved password.")
 
         Repeater {
-            model: page.knownNets
-            delegate: ColumnLayout {
+            model: page.savedAway
+            delegate: SetRow {
                 id: kn
                 required property var modelData
-                Layout.fillWidth: true
-                spacing: Theme.s2
-
-                SetIceFace {
-                    Layout.fillWidth: true
-                    compact: true
-                    // TRK-3428: connected = the FILLED GROUND, the build's
-                    // own state language — the word alone did not read.
-                    // TRK-3506: `selected` was bound TWICE on this object (here
-                    // and again below `fillPct`). QML does not merge duplicate
-                    // bindings, it rejects the whole object — which made the
-                    // TYPE unavailable, so Settings > Wi-Fi loaded nothing at
-                    // all and clicking it in the sidebar showed an empty page.
-                    // The `!!` coercion from the duplicate is kept here, so the
-                    // rendered state is unchanged; only the second binding goes.
-                    // ONE trailing control, Forget: the state and the signal are in the caption (the row
-                    // carried a "Connected" chip, the signal as a value and Forget, three things on the right)
-                    chevron: false     // a tap connects or disconnects; it does not open another page
-                    icon: "key"        // a remembered password
-                    kicker: qsTr("SAVED")
-                    caption: String(kn.modelData.name)
-                    detail: {
-                        var bits = [kn.modelData.connected ? qsTr("connected now") : qsTr("password remembered")];
-                        var w = page.sigWord(kn.modelData);
-                        if (w !== "") bits.push(w);
-                        if (kn.modelData.connected && page.ipv4 !== "") bits.push(page.ipv4);
-                        return bits.join(" · ");
-                    }
-                    interactive: true
-                    attention: (netActMark.pending || netActMark.failed)
-                               && page.actSsid === String(kn.modelData.name)
-                    onActivated: {
-                        // Same rule as the flyout: a saved network switches at once,
-                        // even while another is connected; the active one disconnects.
-                        // Both go through Sys so a refusal or a bad answer is shown.
-                        page.actSsid = String(kn.modelData.name);
-                        netActMark.request(!kn.modelData.connected);
-                        if (kn.modelData.connected)
-                            Sys.wifiDisconnect(String(kn.modelData.name));
-                        else
-                            Sys.wifiSwitch(String(kn.modelData.name));
-                        ipProc.running = true;
-                    }
-                    // Forget sits on the network's own row (it stood loose under the card)
-                    SetButton {
-                        visible: !!kn.modelData.known || !!kn.modelData.connected
-                        text: qsTr("Forget")
-                        danger: true
-                        confirmText: qsTr("Forget %1").arg(String(kn.modelData.name))
-                        tone: page.tone
-                        busy: Sys.wifiBusy && Sys.wifiBusyKind === "forget" && Sys.wifiBusyName === String(kn.modelData.name)
-                        onClicked: {
-                            // confirmText above already asked; the shared action resolves
-                            // the profile by SSID (not by a guessed profile name).
-                            page.forgetName = String(kn.modelData.name);
-                            Sys.wifiForget(page.forgetName);
-                        }
-
-                    }
+                icon: "key"        // a remembered password
+                title: String(kn.modelData.name)
+                sub: qsTr("Saved · not in range now")
+                SetButton {
+                    text: qsTr("Forget")
+                    danger: true
+                    confirmText: qsTr("Forget %1").arg(String(kn.modelData.name))
+                    tone: page.tone
+                    busy: forgetter.running && page.forgetName === String(kn.modelData.name)
+                    // a profile out of range is deleted by its own name (Sys.wifiForget resolves by SSID
+                    // from the scan, which cannot see it)
+                    onClicked: { page.forgetName = String(kn.modelData.name); forgetter.running = true; }
                 }
             }
         }

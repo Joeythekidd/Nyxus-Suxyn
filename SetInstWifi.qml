@@ -41,7 +41,7 @@ SetCard {
         running: inst.linked
         onTriggered: { if (!rateProc.running) rateProc.running = true; }
     }
-    onLinkedChanged: if (!inst.linked) inst.wifiRate = 0
+    onLinkedChanged: if (!inst.linked) { inst.wifiRate = 0; inst.open = false; }
 
     // the page raises its own in-flight mark and flips the radio
     signal radioToggle()
@@ -115,5 +115,38 @@ SetCard {
         chip: inst.linked ? qsTr("Connected") : ""
         chipTone: "ok"
         implicitHeight: 64
+        // a tap opens the joined network's own rows (Disconnect, Forget). They were on its second row
+        // under KNOWN NETWORKS; each network is now listed once.
+        navigates: inst.linked
+        chevron: false
+        onActivated: inst.open = !inst.open
+    }
+    property bool open: false
+    SetRow {
+        visible: inst.open && inst.linked
+        icon: "x"
+        title: qsTr("Disconnect")
+        sub: qsTr("Leaves %1 · Wi-Fi stays on").arg(Sys.wifiName)
+        // cutting the live link interrupts what is using it: danger, asked twice (as Bluetooth's Disconnect)
+        SetButton {
+            text: qsTr("Disconnect")
+            danger: true
+            confirmText: qsTr("Disconnect %1").arg(Sys.wifiName)
+            busy: Sys.wifiBusy && Sys.wifiBusyName === String(Sys.wifiName)
+            onClicked: { inst.open = false; Sys.wifiDisconnect(String(Sys.wifiName)); }
+        }
+    }
+    SetRow {
+        visible: inst.open && inst.linked
+        icon: "trash"
+        title: qsTr("Forget %1").arg(Sys.wifiName)
+        sub: qsTr("Disconnects and removes its saved password")
+        SetButton {
+            text: qsTr("Forget")
+            danger: true
+            confirmText: qsTr("Forget %1").arg(Sys.wifiName)
+            busy: Sys.wifiBusy && Sys.wifiBusyKind === "forget"
+            onClicked: { inst.open = false; Sys.wifiForget(String(Sys.wifiName)); }
+        }
     }
 }
