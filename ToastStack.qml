@@ -218,21 +218,26 @@ Item {
 
                 // 0 before the entrance, 1 while alive, 0 again through the collapse.
                 property real hFactor: (slot.shown && !slot.gone) ? 1 : 0
+                // The SPACE animates, never the card: opening makes room while the whole card fades and
+                // rises (no clip); closing fades the card first, then the space collapses under it.
                 Behavior on hFactor {
-                    NumberAnimation {
-                        duration: stack.ms(slot.gone ? Theme.durSink : Theme.durRise)
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: slot.gone ? Theme.curveSink : Theme.curveRise
+                    SequentialAnimation {
+                        PauseAnimation { duration: slot.gone ? stack.ms(Theme.durSink) : 0 }
+                        NumberAnimation {
+                            duration: stack.ms(slot.gone ? Theme.durSink : Theme.durOpen)
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: slot.gone ? Theme.curveSink : Theme.curveRise
+                        }
                     }
                 }
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.round(tc.height * slot.hFactor)
                 implicitWidth: stack.cardW
-                // clipped only while it opens or closes, so a swipe is not cut at the row's edge
-                clip: slot.hFactor < 0.999
+                // never clipped: the card itself is not revealed by height, only faded and moved
+                clip: false
 
                 Timer {
-                    interval: stack.ms(Theme.durSink) + 20
+                    interval: stack.ms(Theme.durSink) * 2 + 40   // fade, then the space collapse
                     running: slot.gone
                     onTriggered: {
                         const k = slot.key;
