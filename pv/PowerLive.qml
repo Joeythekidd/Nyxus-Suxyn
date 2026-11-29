@@ -13,7 +13,8 @@ PreviewKit {
     name: (kit.old ? "LIVE 72890fa" : "BRANCH") + " PowerMenu.qml (Item copy) · " + kit.view
     sceneW: 1600; sceneH: 1000
     Loader { id: ld; source: kit.old ? "PowerMenuOldItem.qml" : "PowerMenuItem.qml" }
-    Timer { interval: 2600; running: kit.view.indexOf("-armed") > 0; onTriggered: {
+    // armed late (the grab is at PV_WAIT, 9 s): the question times out 4 s after the press
+    Timer { interval: 7000; running: kit.view.indexOf("-armed") > 0; onTriggered: {
         var pm = ld.item;
         if (kit.old) { pm.kb = 5; pm.pending = 5; }
         else { pm.kbId = "shutdown"; pm.run("shutdown"); }

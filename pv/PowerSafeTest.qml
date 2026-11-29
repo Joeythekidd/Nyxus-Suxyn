@@ -60,7 +60,7 @@ PreviewKit {
         tc.mouseMove(kit, 800, 60); tc.wait(400);
         kit.say(moved.length === 0, "hovering each tile leaves every tile where it was (" + (moved.length ? moved.join(" | ") : "deck x " + xs0.join(",")) + ")");
         // ── audit P2: house OUTLINE glyphs (SetGlyph, known names), no Font Awesome solids ──
-        var want = { lock: "lock", sleep: "moon", hibernate: "snow", logout: "logout", restart: "refresh", shutdown: "power" };
+        var want = { lock: "lock", sleep: "moon", hibernate: "hibernate", logout: "logout", restart: "refresh", shutdown: "power" };
         var gl = kit.tiles().map(function (t) { var g = kit.find(t, function (o) { return o.res !== undefined && o.name !== undefined && o.src !== undefined; }); return t.aid + "=" + (g.length ? g[0].name + (g[0].res.known ? "" : "(UNKNOWN)") + "@" + g[0].size : "none"); });
         var glOk = kit.tiles().every(function (t) { var g = kit.find(t, function (o) { return o.res !== undefined && o.name !== undefined && o.src !== undefined; }); return g.length === 1 && g[0].name === want[t.aid] && g[0].res.known && g[0].size <= Theme.iconSmallMax; });
         kit.say(glOk, "each tile draws its house glyph through SetGlyph, glyph-alone tier (" + gl.join(" ") + ")");

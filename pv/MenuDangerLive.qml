@@ -28,5 +28,6 @@ PreviewKit {
         ]
         Component.onCompleted: card.currentIndex = 7
     }
-    Timer { interval: 1500; running: kit.view === "armed"; onTriggered: { card.activateRow(7, true); console.log("PV: armed " + card.armedIndex); } }
+    // armed late (grab at PV_WAIT 9 s; an armed row disarms 4 s after the press)
+    Timer { interval: 7000; running: kit.view === "armed"; onTriggered: { card.activateRow(7, true); console.log("PV: armed " + card.armedIndex); } }
 }

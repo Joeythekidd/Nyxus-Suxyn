@@ -132,8 +132,9 @@ PanelWindow {
         // a greyed tile + a reason). It appears as soon as the probe says yes.
         // `now` re-checks and refuses on stderr, so a race between the probe and
         // the click cannot black-screen.
-        // The snowflake / freeze mark (house "snow"; was Font Awesome \uf2dc, before that \uf0f3 fa-bell).
-        { id: "hibernate", label: qsTr("Hibernate"), icon: "snow",
+        // The snowflake / freeze mark: house "hibernate" = the six-arm flake (NOT "snow", which is the
+        // weather cloud with flakes). Was Font Awesome \uf2dc, before that \uf0f3 fa-bell.
+        { id: "hibernate", label: qsTr("Hibernate"), icon: "hibernate",
           cmd: ["nyxus-hibernate", "now"] },
         { id: "logout",   label: qsTr("Log out"),   icon: "logout", danger: true,
           cmd: ["hyprctl", "dispatch", "exit"] },
