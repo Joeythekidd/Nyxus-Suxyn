@@ -819,6 +819,10 @@ SetPage {
                 if (page.editUuid === "" && d.uuid) {
                     page.editUuid = d.uuid;
                     page.readEdit();
+                } else if (page.editUuid === "" && page.connOptions.length > 0) {
+                    // no route: the first saved connection (see connList)
+                    page.editUuid = page.connOptions[0].value;
+                    page.readEdit();
                 }
             }
         }
@@ -860,6 +864,14 @@ SetPage {
                 page.conns = cs;
                 page.ethDevs = es;
                 page.wifiIf = wif;
+                // "Network to edit" always names one: the connection carrying the traffic (set from the
+                // details), else the first saved one, in-use first (the choice showed nothing selected
+                // when no default route was read)
+                var opts = page.connOptions;
+                if (page.editUuid === "" && opts.length > 0 && !detailsProc.running && !page.det.uuid) {
+                    page.editUuid = opts[0].value;
+                    page.readEdit();
+                }
             }
         }
     }
