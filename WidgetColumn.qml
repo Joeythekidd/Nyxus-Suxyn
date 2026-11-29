@@ -211,7 +211,8 @@ Flickable {
         if (col.call("canRefresh", slug) === true)
             e.push({ label: qsTr("Refresh"), icon: "refresh", action: function () { col.call("refresh", slug); } });
         if (slug === "sticky" && col.h("noteDoneCount", 0) > 0)
-            e.push({ label: qsTr("Clear %1 done").arg(col.h("noteDoneCount", 0)), icon: "check", action: function () { col.call("noteClearDone"); } });
+            e.push({ label: qsTr("Clear %1 done").arg(col.h("noteDoneCount", 0)), icon: "check", danger: true,   // deletes the ticked to-dos, no undo: asks first
+                     action: function () { col.call("noteClearDone"); } });
         if (slug === "calendar" && col.h("calSelDay", -1) > 0)
             e.push({ label: qsTr("Back to today"), icon: "clock", action: function () { col.call("calBackToToday"); } });
         if (slug === "nowplaying" && col.h("mpCanToggle", false))
@@ -221,7 +222,8 @@ Flickable {
         var moves = [];
         if (i > 0) moves.push({ label: qsTr("Move up"), icon: "up", action: function () { col.moveBy(slug, -1); } });
         if (i >= 0 && i < s.length - 1) moves.push({ label: qsTr("Move down"), icon: "down", action: function () { col.moveBy(slug, 1); } });
-        if (col.h("orderCustom", false)) moves.push({ label: qsTr("Reset order"), icon: "list", action: function () { col.call("resetOrder"); } });
+        if (col.h("orderCustom", false)) moves.push({ label: qsTr("Reset order"), icon: "list", danger: true,   // drops the custom order (a setting, no undo): asks first
+                                                      action: function () { col.call("resetOrder"); } });
         if (moves.length > 0) { e.push({ separator: true }); e = e.concat(moves); }
         e.push({ separator: true });
         e.push({ label: qsTr("Hide this widget"), icon: "eye", action: function () { col.call("hide", slug); } });
