@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import time
 import sys
 import urllib.parse
 import urllib.request
@@ -598,19 +600,83 @@ def cmd_units_deep(alerts: bool) -> None:
     cmd_deep(None, True, alerts)
 
 
-def cmd_say(text: str) -> None:
-    import shutil
-    import subprocess
-    voice = shutil.which("espeak-ng") or shutil.which("espeak") or shutil.which("spd-say")
-    if not voice:
-        _out({"ok": False, "error": "No voice on this machine (espeak-ng).", "text": text})
-        return
-    cmd = [voice, "-v", "en-us", "-s", "155", text] if "espeak" in voice else [voice, text]
+RADAR_DIR = Path.home() / ".cache/nyxus/radar"
+RADAR_FRESH_S = 600
+
+
+def _radar_station(p: dict):
+    """NWS radar site for a point (KDTX ...), "" outside the US, None when the service could not be reached."""
+    import urllib.error
+    key = f"_station_{round(float(p['lat']), 2)},{round(float(p['lon']), 2)}"
+    d = _deep_read()
+    if key in d:
+        return d[key]
+    url = f"https://api.weather.gov/points/{round(float(p['lat']), 2)},{round(float(p['lon']), 2)}"
     try:
-        subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        _out({"ok": True, "text": text})
-    except OSError as e:
-        _out({"ok": False, "error": str(e), "text": text})
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/geo+json"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            st = (json.loads(r.read().decode()).get("properties") or {}).get("radarStation") or ""
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            return None
+        st = ""
+    except Exception:
+        return None
+    d[key] = st
+    try:
+        DEEP.parent.mkdir(parents=True, exist_ok=True)
+        _safe.write_json(DEEP, d, keep_bak=False)
+    except OSError:
+        pass
+    return st
+
+
+def _radar_get(url: str, dest: Path) -> None:
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        blob = r.read()
+    if not blob.startswith(b"GIF8"):
+        raise ValueError("not a GIF")
+    tmp = dest.with_suffix(".tmp")
+    tmp.write_bytes(blob)
+    os.replace(tmp, dest)
+
+
+def cmd_radar(force: bool) -> None:
+    """The National Weather Service's own radar loop for the site that covers the place (US only).
+    Cached 10 minutes in ~/.cache/nyxus/radar; the last copy is served when the service is unreachable."""
+    p = _place_by_name(_conf(), None)
+    if p is None:
+        _out({"ok": False, "error": "Pick a place first."})
+        return
+    st = _radar_station(p)
+    if st == "":
+        _out({"ok": False, "error": "NWS radar covers the United States only."})
+        return
+    if st is None:
+        _out({"ok": False, "error": "Could not reach the radar service."})
+        return
+    RADAR_DIR.mkdir(parents=True, exist_ok=True)
+    loop, still, meta = RADAR_DIR / f"{st}_loop.gif", RADAR_DIR / f"{st}_0.gif", RADAR_DIR / f"{st}.json"
+    have = loop.exists() and still.exists() and meta.exists()
+    age = time.time() - meta.stat().st_mtime if meta.exists() else 1e9
+    offline = False
+    if force or not have or age > RADAR_FRESH_S:
+        try:
+            base = f"https://radar.weather.gov/ridge/standard/{st}"
+            _radar_get(base + "_0.gif", still)
+            _radar_get(base + "_loop.gif", loop)
+            meta.write_text(json.dumps({"at": datetime.now().isoformat(timespec="minutes")}))
+        except Exception:
+            if not have:
+                _out({"ok": False, "error": "Could not reach the radar service."})
+                return
+            offline = True
+    try:
+        at = json.loads(meta.read_text()).get("at", "")
+    except (OSError, ValueError):
+        at = ""
+    _out({"ok": True, "station": st, "loop": str(loop), "still": str(still), "at": at, "offline": offline})
 
 
 def _deep_main(op: str, argv: list[str]) -> bool:
@@ -632,8 +698,8 @@ def _deep_main(op: str, argv: list[str]) -> bool:
         cmd_activate(" ".join(a), alerts)
     elif op == "unitsdeep":
         cmd_units_deep(alerts)
-    elif op == "say" and a:
-        cmd_say(" ".join(a))
+    elif op == "radar":
+        cmd_radar("--force" in argv)
     else:
         return False
     return True
