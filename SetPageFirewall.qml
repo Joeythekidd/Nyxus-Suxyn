@@ -58,6 +58,8 @@ SetPage {
     property string portProto: "tcp"
     property string ruleNote: ""
     property string pendingWhat: ""      // human label of the change in flight
+    property bool ruleOk: true
+    function plural(n, one, many) { return Number(n) === 1 ? one : many.arg(n); }
 
     readonly property bool firewalldLive: page.backend === "firewalld" && page.hasFirewallCmd
 
@@ -186,7 +188,8 @@ SetPage {
         command: ["env", page.execPath,   // TRK-3435
                   "pkexec", "nyxus-secure", "apply", page.applySpec]
         onExited: function (code) {
-            page.lastNote = code === 0 ? qsTr("Firewall updated.") : qsTr("Could not change the firewall.");
+            page.lastOk = code === 0;
+            page.lastNote = code === 0 ? qsTr("Firewall updated.") : qsTr("Could not change the firewall · it was cancelled or a tool is missing.");
             page.reload();
             backendProbe.running = true;
         }
@@ -278,7 +281,7 @@ SetPage {
                 page.listsRead = true;
             }
         }
-        onExited: function (code) { page.track(code, qsTr("Could not read the firewall rules.")); }
+        onExited: function (code) { if (code !== 0) { page.zoneFile = ""; page.listsRead = true; } }
     }
 
     Process {
@@ -288,7 +291,7 @@ SetPage {
         stdout: StdioCollector {
             onStreamFinished: page.allServices = page.splitWords(this.text).sort()
         }
-        onExited: function (code) { page.track(code, qsTr("Could not read the firewall's list of services.")); }
+        onExited: function (code) { if (code !== 0) page.allServices = []; }
     }
 
     Process {
@@ -301,6 +304,7 @@ SetPage {
                                       "pkexec", "/usr/bin/firewall-cmd", "--reload"];
                 ruleReload.running = true;
             } else {
+                page.ruleOk = false;
                 page.ruleNote = page.failText(code, String(ruleWriteErr.text || "").trim());
                 page.readLists();
             }
@@ -312,6 +316,7 @@ SetPage {
         running: false
         stderr: StdioCollector { id: ruleReloadErr }
         onExited: function (code) {
+            page.ruleOk = code === 0;
             page.ruleNote = code === 0
                 ? qsTr("%1 · saved and applied. The lists below show the new rules.").arg(page.pendingWhat)
                 : qsTr("Saved, but applying it did not run: %1").arg(
@@ -320,61 +325,62 @@ SetPage {
         }
     }
 
-    SetInstGeneric {
-        label: qsTr("Firewall")
-        status: page.fw === "on" ? qsTr("Protected") : qsTr("Off")
-        level: page.fw === "on" ? 0 : 2
-        live: page.backend !== "" ? page.backend : qsTr("system firewall")
-        readouts: [
-            { label: qsTr("State"), value: page.fw === "on" ? qsTr("On") : qsTr("Off"), level: page.fw === "on" ? 0 : 2 },
-            { label: qsTr("Zone"), value: page.zone !== "" ? page.zone : (page.defaultZone !== "" ? page.defaultZone : "—") },
-            { label: qsTr("Services"), value: page.listsRead ? String(page.services.length) : "—" },
-            { label: qsTr("Ports"), value: page.listsRead ? String(page.ports.length) : "—" }
-        ]
-    }
+    // ── ONE STATE (suxyn batch 4) ───────────────────────────────────────
+    // The page read two sources and showed both: "Protected · Firewall On" from nyxus-secure and
+    // "firewalld is not running" from systemd. The state is now decided once, from both: set on AND a
+    // firewall service running = on; set on with no service running = stopped (nothing is filtered);
+    // set off = off. Every row below reads `fwState`.
+    readonly property bool fwSetOn: page.fw === "on"
+    readonly property string fwState: !page.probed ? "checking"
+        : (!page.fwSetOn ? "off" : (page.backend !== "" ? "on" : "stopped"))
+    property bool lastOk: true
 
     SetCard {
         heading: qsTr("Incoming")
         tone: page.tone
-        note: page.lastNote !== "" ? page.lastNote
-              : qsTr("The firewall blocks unwanted connections from outside by default. Changing it may ask for your password.")
+        note: qsTr("The firewall blocks unwanted connections from outside by default. Changing it may ask for your password.")
 
-        // TRK-3427: turning the firewall OFF used to be the same plain tap
-        // as turning it on — no danger hue, no confirm, on the one control
-        // whose off-state opens the machine to unsolicited inbound. The
-        // state is stated plainly here; the state CHANGE carries the
-        // build's own two-tap danger ladder on the button below.
+        // TRK-3427: turning the firewall OFF carries the two-tap danger ladder; turning it on is one
+        // tap. ONE row: the state, and the one action it allows (the same row Security shows).
         SetRow {
+            disc: page.fwState === "on" ? "security-high" : (page.fwState === "off" ? "security-low" : "security-medium")
+            icon: "shield"
+            implicitHeight: Theme.gramRowHero
             title: qsTr("Firewall")
-            sub: page.fw === "on" ? qsTr("Protecting this computer") : qsTr("Off · connections from outside are allowed")
-            valueText: page.fw === "on" ? qsTr("On") : qsTr("Off")
-        }
+            sub: page.fwState === "checking" ? qsTr("Checking…")
+                 : page.fwState === "on" ? qsTr("On · blocking unwanted connections from outside")
+                 : page.fwState === "stopped" ? qsTr("Set to on, but no firewall service is running · nothing is being blocked")
+                 : qsTr("Off · connections from outside are allowed")
 
-        SetRow {
-            title: page.fw === "on" ? qsTr("Turn the firewall off")
-                                    : qsTr("Turn the firewall on")
-            sub: page.fw === "on"
-                 ? qsTr("Lets unwanted connections reach this computer")
-                 : qsTr("Keeps unwanted connections out")
-
-            SetButton {
-                text: page.fw === "on" ? qsTr("Turn off") : qsTr("Turn on")
-                danger: page.fw === "on"
-                confirmText: qsTr("Click again · connections from outside open")
-                busy: apply.running
-                onClicked: {
-                    var spec = "firewall=" + (page.fw === "on" ? "off" : "on");
-                    page.applySpec = spec;
-                    apply.command = ["env", page.execPath,   // TRK-3435
-                                     "pkexec", "nyxus-secure", "apply", spec];
-                    apply.running = true;
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: page.fwState !== "checking"
+                    text: page.fwState === "on" ? qsTr("Turn off") : (page.fwState === "stopped" ? qsTr("Start") : qsTr("Turn on"))
+                    danger: page.fwState === "on"
+                    confirmText: qsTr("Click again · connections from outside open")
+                    busy: apply.running
+                    onClicked: {
+                        var spec = "firewall=" + (page.fwState === "on" ? "off" : "on");
+                        page.applySpec = spec;
+                        apply.command = ["env", page.execPath,   // TRK-3435
+                                         "pkexec", "nyxus-secure", "apply", spec];
+                        apply.running = true;
+                    }
                 }
             }
         }
 
         SetRow {
+            visible: page.lastNote !== ""
+            icon: page.lastOk ? "check" : "warn"
+            title: page.lastOk ? qsTr("Done") : qsTr("Not changed")
+            sub: page.lastNote
+        }
+
+        SetRow {
+            icon: "shield"
             title: qsTr("More protections")
-            sub: qsTr("App limits, private DNS and address hiding are in Security")
+            sub: qsTr("System Shield, private DNS and address hiding are in Security")
             navigates: true
             onActivated: Bus.openSettings("security")
         }
@@ -386,20 +392,20 @@ SetPage {
         note: qsTr("Everything not listed here is blocked from outside. Changes are saved for good, and you are asked for your password once.")
 
         SetRow {
-            icon: "shield"
-            title: qsTr("Firewall type")
+            icon: "list"
+            title: qsTr("Rules")
             sub: !page.probed ? qsTr("Checking…")
-                 : (page.firewalldLive ? qsTr("firewalld is running · the rules below are its own")
+                 : (page.firewalldLive ? qsTr("Read from firewalld · everything not listed is blocked")
                     : (page.backend === "ufw"
-                       ? qsTr("ufw is running · this page only edits firewalld rules")
-                       : (page.hasFirewallCmd
-                          ? qsTr("firewalld is not running · turn the firewall on above to edit rules")
-                          : qsTr("No supported firewall is installed"))))
-            valueText: !page.probed ? "" : (page.firewalldLive ? "firewalld" : (page.backend === "ufw" ? "ufw" : qsTr("none")))
+                       ? qsTr("ufw is running · this page edits only firewalld rules")
+                       : (!page.hasFirewallCmd ? qsTr("No supported firewall is installed")
+                          : (page.fwSetOn ? qsTr("The firewall service is not running · its rules can be edited once it runs")
+                                          : qsTr("The firewall is off · turn it on above to edit its rules")))))
+            valueText: !page.probed ? "" : (page.firewalldLive ? "firewalld" : (page.backend === "ufw" ? "ufw" : ""))
         }
 
         SetRow {
-            icon: "globe"
+            icon: "net"
             title: qsTr("Zone")
             sub: page.routeDev !== ""
                  ? qsTr("Rules apply per zone · your internet connection (%1) is in the highlighted one").arg(page.routeDev)
@@ -423,27 +429,26 @@ SetPage {
             }
         }
 
-        SetIceFace {
+        SetRow {
             visible: page.firewalldLive && page.listsRead && page.zoneFile === ""
-            compact: true
-            kicker: qsTr("ZONE")
-            caption: qsTr("Could not read the saved rules for this zone")
+            icon: "warn"
+            title: qsTr("Rules not readable")
+            sub: qsTr("Could not read the saved rules for this zone")
         }
 
-        SetIceFace {
+        SetRow {
             visible: page.firewalldLive && page.listsRead && page.zoneTarget === "ACCEPT"
-            compact: true
-            kicker: qsTr("TRUSTED")
-            caption: qsTr("This zone lets every connection in")
-            detail: qsTr("Nothing is blocked on its interfaces, so there is nothing to allow here.")
+            icon: "warn"
+            title: qsTr("Trusted zone")
+            sub: qsTr("This zone lets every connection in · nothing is blocked on its interfaces, so there is nothing to allow here")
         }
 
-        SetIceFace {
+        SetRow {
             visible: page.firewalldLive && page.listsRead && page.zoneTarget !== "ACCEPT"
                      && page.zoneFile !== "" && page.shownServices.length === 0 && page.shownPorts.length === 0
-            compact: true
-            kicker: qsTr("ALLOWED")
-            caption: qsTr("Nothing is allowed in this zone")
+            icon: "check"
+            title: qsTr("Nothing is let in")
+            sub: qsTr("No service or port is allowed in this zone")
         }
 
         Repeater {
@@ -451,22 +456,25 @@ SetPage {
             delegate: SetRow {
                 id: svcRow
                 required property var modelData
-                icon: "chip"
+                icon: "plug"
                 title: qsTr("Service · %1").arg(String(svcRow.modelData))
                 sub: qsTr("Let in from other devices on this zone")
 
-                SetButton {
-                    text: qsTr("Remove")
-                    danger: true
-                    confirmText: String(svcRow.modelData) === "ssh"
-                                 ? qsTr("Click again · remote SSH on this zone stops")
-                                 : qsTr("Click again to block it")
-                    tone: page.tone
-                    busy: (ruleWrite.running || ruleReload.running)
-                          && page.pendingWhat === qsTr("Removed %1").arg(String(svcRow.modelData))
-                    enabled: !ruleWrite.running && !ruleReload.running
-                    onClicked: page.change("--remove-service=" + String(svcRow.modelData),
-                                           qsTr("Removed %1").arg(String(svcRow.modelData)))
+                Row {   // a hidden control takes no room in the row (batch 4)
+                    SetButton {
+                        text: qsTr("Remove")
+                        danger: true
+                        confirmText: String(svcRow.modelData) === "ssh"
+                                     ? qsTr("Click again · remote SSH on this zone stops")
+                                     : qsTr("Click again to block it")
+                        tone: page.tone
+                        visible: !(ruleWrite.running || ruleReload.running)
+                                 || page.pendingWhat === qsTr("Removed %1").arg(String(svcRow.modelData))
+                        busy: (ruleWrite.running || ruleReload.running)
+                              && page.pendingWhat === qsTr("Removed %1").arg(String(svcRow.modelData))
+                        onClicked: page.change("--remove-service=" + String(svcRow.modelData),
+                                               qsTr("Removed %1").arg(String(svcRow.modelData)))
+                    }
                 }
             }
         }
@@ -480,24 +488,28 @@ SetPage {
                 title: qsTr("Port · %1").arg(String(portRow.modelData))
                 sub: qsTr("Let in from other devices on this zone")
 
-                SetButton {
-                    text: qsTr("Remove")
-                    danger: true
-                    confirmText: qsTr("Click again to block it")
-                    tone: page.tone
-                    busy: (ruleWrite.running || ruleReload.running)
-                          && page.pendingWhat === qsTr("Removed %1").arg(String(portRow.modelData))
-                    enabled: !ruleWrite.running && !ruleReload.running
-                    onClicked: page.change("--remove-port=" + String(portRow.modelData),
-                                           qsTr("Removed %1").arg(String(portRow.modelData)))
+                Row {   // a hidden control takes no room in the row (batch 4)
+                    SetButton {
+                        text: qsTr("Remove")
+                        danger: true
+                        confirmText: qsTr("Click again to block it")
+                        tone: page.tone
+                        visible: !(ruleWrite.running || ruleReload.running)
+                                 || page.pendingWhat === qsTr("Removed %1").arg(String(portRow.modelData))
+                        busy: (ruleWrite.running || ruleReload.running)
+                              && page.pendingWhat === qsTr("Removed %1").arg(String(portRow.modelData))
+                        onClicked: page.change("--remove-port=" + String(portRow.modelData),
+                                               qsTr("Removed %1").arg(String(portRow.modelData)))
+                    }
                 }
             }
         }
 
+        // ── allow a service: find, pick, then the Allow row appears ──
         SetRow {
             icon: "search"
             title: qsTr("Find a service")
-            sub: qsTr("Type part of a name (for example ssh, http, samba), then pick it.")
+            sub: qsTr("Type part of a name (for example ssh, http, samba), then pick it below")
             available: page.firewalldLive
             unavailableReason: qsTr("Needs firewalld running")
 
@@ -505,41 +517,47 @@ SetPage {
                 Layout.fillWidth: false
                 implicitWidth: 200
                 text: page.svcFilter
-                placeholder: qsTr("filter")
+                placeholder: qsTr("Filter")
                 onEdited: function (t) { page.svcFilter = t; }
             }
         }
 
         SetRow {
-            icon: "plus"
-            title: qsTr("Allow a service")
-            sub: page.svcPick !== ""
-                 ? qsTr("%1 will be let in on zone %2").arg(page.svcPick).arg(page.zone)
-                 : qsTr("%1 known services match").arg(page.svcMatches.length > 60 ? "60+" : page.svcMatches.length - 1)
+            icon: "plug"
+            title: qsTr("Service to allow")
+            sub: page.svcMatches.length > 60 ? qsTr("More than 60 known services match")
+                 : page.plural(page.svcMatches.length - 1, qsTr("1 known service matches"), qsTr("%1 known services match"))
             available: page.firewalldLive && page.allServices.length > 0
             unavailableReason: qsTr("Needs firewalld running")
 
-            RowLayout {
-                spacing: Theme.s4
-                SetChoice {
-                    id: drvSvcPick
-                    tone: page.tone
-                    value: page.svcPick
-                    options: page.svcMatches
-                    emptyText: qsTr("No match")
-                    onChosen: function (v) {
-                        page.svcPick = String(v);
-                        // Restore the binding a pick cuts (see drvZone).
-                        drvSvcPick.value = Qt.binding(function () { return page.svcPick; });
-                    }
+            SetChoice {
+                id: drvSvcPick
+                tone: page.tone
+                segmentLimit: 0
+                value: page.svcPick
+                options: page.svcMatches
+                emptyText: qsTr("No match")
+                onChosen: function (v) {
+                    page.svcPick = String(v);
+                    // Restore the binding a pick cuts (see drvZone).
+                    drvSvcPick.value = Qt.binding(function () { return page.svcPick; });
                 }
+            }
+        }
+
+        SetRow {
+            visible: page.firewalldLive && page.svcPick !== ""
+            icon: "plus"
+            title: qsTr("Allow %1").arg(page.svcPick)
+            sub: qsTr("Let in on zone %1 · asks for your password").arg(page.zone)
+
+            Row {   // a hidden control takes no room in the row (batch 4)
                 SetButton {
                     text: qsTr("Allow")
-                    primary: true
                     tone: page.tone
+                    visible: !(ruleWrite.running || ruleReload.running) || page.pendingWhat === qsTr("Allowed %1").arg(page.svcPick)
                     busy: (ruleWrite.running || ruleReload.running)
                           && page.pendingWhat === qsTr("Allowed %1").arg(page.svcPick)
-                    enabled: page.svcPick !== "" && !ruleWrite.running && !ruleReload.running
                     onClicked: {
                         var s = page.svcPick;
                         page.change("--add-service=" + s, qsTr("Allowed %1").arg(s));
@@ -549,43 +567,58 @@ SetPage {
             }
         }
 
+        // ── allow a port: number, protocol, then the Allow row appears ──
         SetRow {
             icon: "net"
-            title: qsTr("Allow a port")
+            title: qsTr("Port to allow")
             sub: page.portNum === "" ? qsTr("A number from 1 to 65535, or a range like 8000-8010")
-                 : (page.validPort(page.portNum)
-                    ? qsTr("%1/%2 will be let in on zone %3").arg(page.portNum.trim()).arg(page.portProto).arg(page.zone)
-                    : qsTr("That is not a valid port or range"))
+                 : (page.validPort(page.portNum) ? qsTr("A valid port") : qsTr("That is not a valid port or range"))
             available: page.firewalldLive
             unavailableReason: qsTr("Needs firewalld running")
 
-            RowLayout {
-                spacing: Theme.s4
-                SetField {
-                    Layout.fillWidth: false
-                    implicitWidth: 92
-                    text: page.portNum
-                    placeholder: qsTr("port")
-                    numeric: true
-                    onEdited: function (t) { page.portNum = t; }
+            SetField {
+                Layout.fillWidth: false
+                implicitWidth: 120
+                text: page.portNum
+                placeholder: qsTr("Port")
+                numeric: true
+                invalid: page.portNum !== "" && !page.validPort(page.portNum)
+                onEdited: function (t) { page.portNum = t; }
+            }
+        }
+
+        SetRow {
+            icon: "net"
+            title: qsTr("Protocol")
+            sub: qsTr("TCP for most services · UDP for games, calls and streaming")
+            available: page.firewalldLive
+            unavailableReason: qsTr("Needs firewalld running")
+
+            SetChoice {
+                id: drvPortProto
+                tone: page.tone
+                value: page.portProto
+                options: [ { value: "tcp", label: "TCP" }, { value: "udp", label: "UDP" } ]
+                onChosen: function (v) {
+                    page.portProto = String(v);
+                    // A pick assigns `value` inside SetChoice and cuts this
+                    // binding; restore it so Undo and reloads still move it.
+                    drvPortProto.value = Qt.binding(function () { return page.portProto; });
                 }
-                SetChoice {
-                    id: drvPortProto
-                    tone: page.tone
-                    value: page.portProto
-                    options: [ { value: "tcp", label: "TCP" }, { value: "udp", label: "UDP" } ]
-                    onChosen: function (v) {
-                        page.portProto = String(v);
-                        // A pick assigns `value` inside SetChoice and cuts this
-                        // binding; restore it so Undo and reloads still move it.
-                        drvPortProto.value = Qt.binding(function () { return page.portProto; });
-                    }
-                }
+            }
+        }
+
+        SetRow {
+            visible: page.firewalldLive && page.validPort(page.portNum)
+            icon: "plus"
+            title: qsTr("Allow %1/%2").arg(page.portNum.trim()).arg(page.portProto.toUpperCase())
+            sub: qsTr("Let in on zone %1 · asks for your password").arg(page.zone)
+
+            Row {   // a hidden control takes no room in the row (batch 4)
                 SetButton {
                     text: qsTr("Allow")
-                    primary: true
                     tone: page.tone
-                    enabled: page.validPort(page.portNum) && !ruleWrite.running && !ruleReload.running
+                    visible: !(ruleWrite.running || ruleReload.running)
                     onClicked: {
                         var spec = page.portNum.trim() + "/" + page.portProto;
                         page.change("--add-port=" + spec, qsTr("Allowed %1").arg(spec));
@@ -595,13 +628,13 @@ SetPage {
             }
         }
 
-        SetIceFace {
+        SetRow {
             visible: page.ruleNote !== "" || ruleWrite.running || ruleReload.running
-            compact: true
-            kicker: qsTr("NOTE")
-            attention: ruleWrite.running || ruleReload.running
-            caption: ruleWrite.running ? qsTr("Waiting for the password prompt…")
-                     : (ruleReload.running ? qsTr("Reloading the firewall…") : page.ruleNote)
+            icon: ruleWrite.running || ruleReload.running ? "clock" : (page.ruleOk ? "check" : "warn")
+            title: ruleWrite.running ? qsTr("Waiting for the password prompt…")
+                   : (ruleReload.running ? qsTr("Reloading the firewall…")
+                      : (page.ruleOk ? qsTr("Done") : qsTr("Not changed")))
+            sub: ruleWrite.running || ruleReload.running ? page.pendingWhat : page.ruleNote
         }
     }
 }
