@@ -18,12 +18,16 @@ pragma ComponentBehavior: Bound
 // Hyprland actually sources and says where to change it. Refused on purpose;
 // see docs/BRIEF_AGENT_ROOMS_2026-08-22.md.
 //
-// The grid you see here is RoomGrid.qml — the same component the HUD map
-// draws, so the page and the map can never disagree about the layout.
+// DIRECTION A (Settings batch 1, 2026-11-28): every control is inside its own row. Twelve sat
+// outside (grid-size chips, a speed drop-down, three segmented groups for the map, a room
+// picker, rename / wallpaper / pin fields with their buttons). Rows that restated the controls
+// above them ("Switch · 200 ms", "How it behaves · Auto") are gone, the on / off facts are
+// switches (they were rows with an ember stripe and the word "On"), and the summary row went
+// with them. The grid preview box is gone too: the map on screen is the live picture, and the
+// room is picked by name. "1 rooms" is said properly.
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -61,13 +65,16 @@ SetPage {
 
     // ── the single writer ────────────────────────────────────────────────
     property string lastResult: ""
+    property bool lastOk: true
     Process {
         id: houseProc
         running: false
         stdout: StdioCollector { onStreamFinished: page.lastResult = this.text.trim() }
         stderr: StdioCollector { onStreamFinished: if (this.text.trim() !== "") page.lastResult = this.text.trim() }
         onExited: function (code) {
-            if (code !== 0 && page.lastResult === "") page.lastResult = qsTr("The Rooms tool stopped (error %1)").arg(code);
+            page.lastOk = code === 0;
+            if (code === 127) page.lastResult = qsTr("The Rooms tool is not installed, so nothing was changed");
+            else if (code !== 0 && page.lastResult === "") page.lastResult = qsTr("The Rooms tool stopped before it finished (code %1)").arg(code);
             Rooms.reloadMap();
         }
     }
@@ -85,6 +92,7 @@ SetPage {
                    + ":" + Quickshell.env("PATH"), "nyxus-house"];
         houseProc.command = cmd.concat(args);
         page.lastResult = "";
+        page.lastOk = true;
         houseProc.running = true;
     }
 
@@ -131,18 +139,44 @@ SetPage {
         onLoadFailed: page.keyRows = []
     }
 
-    // ═════════════════════════════════════════════════════════════════════
-    SetInstGeneric {
-        label: qsTr("Rooms")
-        status: page.roomsOn ? qsTr("On") : qsTr("Off")
-        level: page.roomsOn ? 0 : -1
-        live: page.room !== "" ? qsTr("Viewing ") + page.room : ""
-        readouts: [
-            { label: qsTr("Rooms"), value: String(page.roomList.length) },
-            { label: qsTr("Grid"), value: Rooms.cols + "×" + Rooms.rows },
-            { label: qsTr("Map"), value: page.mapMode === "off" ? qsTr("Off") : page.mapMode === "pinned" ? qsTr("Pinned") : qsTr("Auto") },
-            { label: qsTr("Travel"), value: String(page.animMs), unit: "ms" }
-        ]
+    // ── said in words ──────────────────────────────────────────────────────
+    readonly property int roomCount: Rooms.cols * Rooms.rows
+    readonly property string gridLine: page.roomCount === 1
+        ? qsTr("1 room on workspace 1 · HOME is workspace %1").arg(Rooms.homeWs)
+        : qsTr("%1 rooms on workspaces 1 to %1 · HOME is workspace %2").arg(page.roomCount).arg(Rooms.homeWs)
+    // the grid sizes offered, and the current one even when it is not square or not in the list,
+    // so the chooser always shows what the map is now
+    readonly property var gridOptions: {
+        var out = [{ label: qsTr("2 × 2"), value: 2 }, { label: qsTr("3 × 3"), value: 3 }, { label: qsTr("4 × 4"), value: 4 }];
+        if (page.gridSize === 0)
+            out.unshift({ label: Rooms.cols + " × " + Rooms.rows, value: 0 });
+        else if (page.gridSize < 2 || page.gridSize > 4)
+            out.unshift({ label: page.gridSize + " × " + page.gridSize, value: page.gridSize });
+        return out;
+    }
+    function cornerWord(c) {
+        return c === "bottom-left" ? qsTr("bottom left") : c === "top-right" ? qsTr("top right")
+             : c === "top-left" ? qsTr("top left") : qsTr("bottom right");
+    }
+    function sentence(t) { var s = String(t || ""); return s === "" ? "" : s.charAt(0).toUpperCase() + s.substring(1); }
+    // a pin's label when none is typed: the app id, the folder's last part, or the command's first word
+    function guessLabel(what) {
+        var w = String(what || "").trim();
+        if (/\.desktop$/.test(w)) w = w.replace(/\.desktop$/, "").split(".").pop();
+        else if (w.charAt(0) === "/" || w.charAt(0) === "~") w = w.replace(/\/+$/, "").split("/").pop();
+        else w = w.split(/\s+/)[0];
+        return page.sentence(w);
+    }
+    function pin() {
+        var what = whatField.text.trim();
+        if (what === "" || houseProc.running) return;
+        var kind = /\.desktop$/.test(what) ? "desktop"
+                 : (what.charAt(0) === "/" || what.charAt(0) === "~") ? "folder" : "exec";
+        var item = { label: labelField.text.trim() !== "" ? labelField.text.trim() : page.guessLabel(what) };
+        item[kind] = what;
+        page.house(["shelf-add", page.room, JSON.stringify(item)]);
+        labelField.text = "";
+        whatField.text = "";
     }
 
     SetCard {
@@ -150,29 +184,35 @@ SetPage {
         tone: page.tone
         note: qsTr("Your workspaces laid out as a grid you walk through: HOME in the middle, every room at most two moves away. The bottom bar never moves, and the wallpaper stays put. Off leaves Super+1 to 9 and every other key as they are.")
 
-        SetIceFace {
-            kicker: qsTr("WALKING")
-            reading: page.roomsOn ? qsTr("On") : qsTr("Off")
-            caption: page.roomsOn ? qsTr("The arrows walk the grid, and the map and carry key work")
-                                  : qsTr("The keys do nothing")
-            selected: page.roomsOn
-            interactive: true
-            onActivated: SettingsStore.setValue("station_enabled", !page.roomsOn)
+        SetRow {
+            icon: "right"
+            title: qsTr("Walking")
+            sub: page.roomsOn ? qsTr("On · the arrows walk the grid, and the map and carry key work")
+                              : qsTr("Off · the Rooms keys do nothing")
+            SetSwitch {
+                tone: page.tone
+                checked: page.roomsOn
+                onToggled: function (v) { SettingsStore.setValue("station_enabled", v); }
+            }
         }
-        SetIceFace {
-            kicker: qsTr("ROOM NAME ON ARRIVAL")
-            reading: page.plateOn ? qsTr("On") : qsTr("Off")
-            caption: page.plateOn ? qsTr("The room's name shows once as you arrive")
-                                  : qsTr("Silent arrivals")
-            selected: page.plateOn
-            interactive: true
-            onActivated: SettingsStore.setValue("station_plate", !page.plateOn)
+        SetRow {
+            icon: "type"
+            title: qsTr("Room name on arrival")
+            sub: page.plateOn ? qsTr("On · the room's name shows once as you arrive")
+                              : qsTr("Off · arrivals are silent")
+            SetSwitch {
+                tone: page.tone
+                checked: page.plateOn
+                onToggled: function (v) { SettingsStore.setValue("station_plate", v); }
+            }
         }
-        SetIceFace {
+        SetRow {
             visible: Rooms.degraded
-            kicker: qsTr("MAP FILE")
-            reading: qsTr("Default")
-            caption: Rooms.note
+            icon: "file"
+            title: qsTr("Map file")
+            sub: String(Rooms.note || "")
+            chip: qsTr("Default")
+            chipTone: "warn"
         }
     }
 
@@ -181,71 +221,44 @@ SetPage {
         tone: page.tone
         note: qsTr("Each room is a fixed workspace, so the 3×3 grid is workspaces 1 to 9 and Super+1 to 9 take you exactly where the map says. HOME is always the centre. You can also edit %1 by hand, and this page updates when you save.").arg(Rooms.mapPath)
 
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: preview.implicitHeight + 2 * Theme.s5
-            RoomGrid {
-                id: preview
-                anchors.centerIn: parent
-                cellW: 84
-                cellH: 48
-                showCarry: false
-                // the page's preview is a picture of the layout, not a second
-                // way to move: clicking a cell selects it for the editor below
-                interactive: true
-                focusWs: page.room !== "" ? Rooms.wsOfRoom(page.room) : 0
-                onJump: function (ws) { page.pick = Rooms.roomOfWs(ws); }
+        SetRow {
+            icon: "grid"
+            title: qsTr("Grid size")
+            sub: page.gridLine
+            SetChoice {
+                tone: page.tone
+                value: page.gridSize
+                options: page.gridOptions
+                onChosen: function (v) { if (Number(v) >= 2) page.house(["resize", String(v), String(v)]); }
             }
         }
-
-        SetChoice {
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            key: ""
-            defaultValue: 3
-            value: page.gridSize
-            options: [
-                { label: qsTr("2 × 2"), value: 2 },
-                { label: qsTr("3 × 3"), value: 3 },
-                { label: qsTr("4 × 4"), value: 4 }
-            ]
-            tone: page.tone
-            onChosen: function (v) { page.house(["resize", String(v), String(v)]); }
+        SetRow {
+            icon: "swap"
+            title: qsTr("Wrap at the edges")
+            sub: Rooms.wrap ? qsTr("On · walking off an edge comes round to the other side")
+                            : qsTr("Off · walking off an edge does nothing")
+            SetSwitch {
+                tone: page.tone
+                checked: Rooms.wrap
+                onToggled: function (v) { page.house(["wrap", v ? "on" : "off"]); }
+            }
         }
-        SetIceFace {
-            kicker: qsTr("GRID")
-            reading: Rooms.cols + " × " + Rooms.rows
-            caption: qsTr("%1 rooms on workspaces 1–%2; HOME is workspace %3")
-                     .arg(Rooms.cols * Rooms.rows).arg(Rooms.cols * Rooms.rows).arg(Rooms.homeWs)
-        }
-        SetIceFace {
-            kicker: qsTr("EDGES")
-            reading: Rooms.wrap ? qsTr("Wrap") : qsTr("Stop")
-            caption: Rooms.wrap ? qsTr("Walking off an edge comes round to the other side")
-                                : qsTr("Walking off an edge does nothing")
-            selected: Rooms.wrap
-            interactive: true
-            onActivated: page.house(["wrap", Rooms.wrap ? "off" : "on"])
-        }
-        SetChoice {
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            key: ""
-            defaultValue: 200
-            value: page.animMs
-            options: [
-                { label: qsTr("Quick · 120 ms"), value: 120 },
-                { label: qsTr("Default · 200 ms"), value: 200 },
-                { label: qsTr("Easy · 300 ms"), value: 300 },
-                { label: qsTr("Slow · 450 ms"), value: 450 }
-            ]
-            tone: page.tone
-            onChosen: function (v) { page.house(["speed", String(v)]); }
-        }
-        SetIceFace {
-            kicker: qsTr("SWITCH")
-            reading: page.animMs + " ms"
-            caption: qsTr("The slide always matches the way you travelled")
+        SetRow {
+            icon: "wind"
+            title: qsTr("Switch speed")
+            sub: qsTr("The slide always matches the way you travelled")
+            SetChoice {
+                tone: page.tone
+                segmentLimit: 0
+                value: page.animMs
+                options: [
+                    { label: qsTr("Quick · 120 ms"), value: 120 },
+                    { label: qsTr("Default · 200 ms"), value: 200 },
+                    { label: qsTr("Easy · 300 ms"), value: 300 },
+                    { label: qsTr("Slow · 450 ms"), value: 450 }
+                ]
+                onChosen: function (v) { page.house(["speed", String(v)]); }
+            }
         }
     }
 
@@ -254,51 +267,57 @@ SetPage {
         tone: page.tone
         note: qsTr("A small card in a corner that shows the grid, the room you are in and which rooms hold windows. Clicking a room goes there.")
 
-        SetChoice {
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            key: "station_map"
-            defaultValue: "auto"
-            options: [
-                { label: qsTr("Off"), value: "off" },
-                { label: qsTr("Auto-fade"), value: "auto" },
-                { label: qsTr("Always on"), value: "pinned" }
-            ]
-            tone: page.tone
+        SetRow {
+            icon: "eye"
+            title: qsTr("Show the map")
+            sub: page.mapMode === "off" ? qsTr("Never shown")
+               : page.mapMode === "pinned" ? qsTr("Always up, %1").arg(page.cornerWord(page.mapCorner))
+               : qsTr("Appears as you move, then fades")
+            SetChoice {
+                key: "station_map"
+                defaultValue: "auto"
+                options: [
+                    { label: qsTr("Off"), value: "off" },
+                    { label: qsTr("Auto-fade"), value: "auto" },
+                    { label: qsTr("Always on"), value: "pinned" }
+                ]
+                tone: page.tone
+            }
         }
-        SetChoice {
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            key: "station_map_corner"
-            defaultValue: "bottom-right"
-            options: [
-                { label: qsTr("Bottom right"), value: "bottom-right" },
-                { label: qsTr("Bottom left"), value: "bottom-left" },
-                { label: qsTr("Top right"), value: "top-right" },
-                { label: qsTr("Top left"), value: "top-left" }
-            ]
-            tone: page.tone
+        SetRow {
+            icon: "screen"
+            title: qsTr("Corner")
+            sub: qsTr("Where the map sits")
+            available: page.mapMode !== "off"
+            SetChoice {
+                key: "station_map_corner"
+                defaultValue: "bottom-right"
+                segmentLimit: 0
+                options: [
+                    { label: qsTr("Bottom right"), value: "bottom-right" },
+                    { label: qsTr("Bottom left"), value: "bottom-left" },
+                    { label: qsTr("Top right"), value: "top-right" },
+                    { label: qsTr("Top left"), value: "top-left" }
+                ]
+                tone: page.tone
+            }
         }
-        SetChoice {
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            key: "station_map_fade"
-            defaultValue: 2200
-            options: [
-                { label: qsTr("1.2 s"), value: 1200 },
-                { label: qsTr("2.2 s"), value: 2200 },
-                { label: qsTr("3.5 s"), value: 3500 },
-                { label: qsTr("5 s"), value: 5000 }
-            ]
-            tone: page.tone
-        }
-        SetIceFace {
-            kicker: qsTr("HOW IT BEHAVES")
-            reading: page.mapMode === "off" ? qsTr("Off") : page.mapMode === "pinned" ? qsTr("Pinned") : qsTr("Auto")
-            caption: page.mapMode === "off" ? qsTr("Never shown")
-                   : page.mapMode === "pinned" ? qsTr("Always up, %1").arg(page.mapCorner)
-                   : qsTr("Appears as you move, %1, and fades %2 s after you stop")
-                     .arg(page.mapCorner).arg((page.mapFade / 1000).toFixed(1))
+        SetRow {
+            icon: "clock"
+            title: qsTr("Fade after")
+            sub: qsTr("How long it stays once you stop")
+            available: page.mapMode === "auto"
+            SetChoice {
+                key: "station_map_fade"
+                defaultValue: 2200
+                options: [
+                    { label: qsTr("1.2 s"), value: 1200 },
+                    { label: qsTr("2.2 s"), value: 2200 },
+                    { label: qsTr("3.5 s"), value: 3500 },
+                    { label: qsTr("5 s"), value: 5000 }
+                ]
+                tone: page.tone
+            }
         }
     }
 
@@ -307,147 +326,90 @@ SetPage {
         tone: page.tone
         note: qsTr("Read from %1. These keys cannot be changed with a switch here, so this page shows them as they are. Edit that file to move them.").arg(page.shardPath)
 
-        SetIceFace {
-            kicker: qsTr("CARRY")
-            reading: page.carryChord !== "" ? page.carryChord : qsTr("Not installed")
-            caption: page.carryChord !== ""
-                     ? qsTr("Press it with a window focused to pick it up. It travels with you until you press it again.")
-                     : qsTr("The Rooms keys are not installed, so there are no walking or carry keys")
+        SetRow {
+            icon: "kb"
+            title: qsTr("Carry")
+            sub: page.carryChord !== ""
+                 ? qsTr("Press it with a window focused to pick it up · it travels with you until you press it again")
+                 : qsTr("The Rooms keys are not installed, so there are no walking or carry keys")
+            valueText: page.carryChord
+            chip: page.carryChord !== "" ? "" : qsTr("Not installed")
+            chipTone: "dim"
         }
         Repeater {
             model: page.keyRows
-            SetIceFace {
+            SetRow {
                 required property var modelData
-                compact: true
-                kicker: modelData.chord
-                reading: ""
-                caption: modelData.what
+                icon: "kb"
+                title: page.sentence(modelData.what)
+                valueText: modelData.chord
             }
         }
     }
 
     SetCard {
         heading: qsTr("Rooms and their shelves")
+        summary: page.lastResult !== "" && page.lastOk ? qsTr("Saved") : (houseProc.running ? qsTr("Saving") : "")
+        summaryTone: "ok"
         tone: page.tone
+        bare: true
         note: qsTr("Pick a room, give it a name, a wallpaper of its own if you like, and pin the apps and folders that belong in it. Opening from a shelf opens the app in that room, wherever you are.")
 
-        SetChoice {
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            key: ""
-            defaultValue: page.room
-            value: page.room
-            options: page.roomList
-            segmentLimit: 0
-            tone: page.tone
-            onChosen: function (v) { page.pick = String(v); }
-        }
-
-        // ── the room's caption ──
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s4
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 32
-                // TRK-3429 (all four wells): radius 16 was off the r-ladder
-                // (r1 8 / r2 14 / r3 22), and the focus border rode tealGlow,
-                // which the 08-19 ruling reserves for the TRK-3060 sheen mix
-                // — focus is glacier[0].
-                radius: Theme.r2
-                color: Theme.soften(Theme.void_, Theme.gWell)
-                border.width: nameIn.activeFocus ? 2 : 1
-                border.color: nameIn.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
-                TextInput {
-                    id: nameIn
-                    anchors.fill: parent
-                    anchors.margins: Theme.s4
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    verticalAlignment: TextInput.AlignVCenter
-                    renderType: Text.NativeRendering
-                    Text {
-                        visible: nameIn.text === ""
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: qsTr("a name for %1 (now: %2)").arg(page.room).arg(Rooms.labelOf(page.room))
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tLabel
-                        renderType: Text.NativeRendering
-                    }
-                }
-            }
-            SetButton {
-                text: qsTr("Rename")
+        SetRow {
+            icon: "home"
+            title: qsTr("Room")
+            sub: page.room !== "" ? qsTr("Workspace %1 · %2").arg(Rooms.wsOfRoom(page.room))
+                                        .arg(page.shelf.length === 1 ? qsTr("1 pinned") : qsTr("%1 pinned").arg(page.shelf.length))
+                                  : qsTr("No rooms yet")
+            SetChoice {
+                visible: page.roomList.length > 0
                 tone: page.tone
-                busy: houseProc.running
-                onClicked: if (nameIn.text !== "") { page.house(["rename", page.room, nameIn.text]); nameIn.text = ""; }
+                segmentLimit: 0
+                value: page.room
+                options: page.roomList
+                onChosen: function (v) { page.pick = String(v); }
             }
         }
 
-        // ── the room's wallpaper ──
-        SetIceFace {
-            kicker: qsTr("WALLPAPER")
-            reading: page.roomWall !== "" ? qsTr("Own") : qsTr("Main")
-            caption: page.roomWall !== ""
-                     ? page.roomWall
-                     : qsTr("This room shows the main wallpaper. Give one room its own and the main one returns when you leave it.")
-            selected: page.roomWall !== ""
+        SetRow {
+            visible: page.room !== ""
+            icon: "pen"
+            title: qsTr("Name")
+            sub: qsTr("Now %1 · type a new name and press Enter").arg(Rooms.labelOf(page.room))
+            SetField {
+                id: nameField
+                width: 200
+                placeholder: qsTr("New name")
+                onAccepted: if (nameField.text.trim() !== "") { page.house(["rename", page.room, nameField.text.trim()]); nameField.text = ""; }
+            }
         }
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s4
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 32
-                radius: Theme.r2
-                color: Theme.soften(Theme.void_, Theme.gWell)
-                border.width: wallIn.activeFocus ? 2 : 1
-                border.color: wallIn.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
-                TextInput {
-                    id: wallIn
-                    anchors.fill: parent
-                    anchors.margins: Theme.s4
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    verticalAlignment: TextInput.AlignVCenter
-                    renderType: Text.NativeRendering
-                    Text {
-                        visible: wallIn.text === ""
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: qsTr("path to an image for %1").arg(page.room)
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tLabel
-                        renderType: Text.NativeRendering
-                    }
-                }
+
+        SetRow {
+            visible: page.room !== ""
+            icon: "img"
+            title: qsTr("Wallpaper")
+            sub: page.roomWall !== "" ? page.roomWall
+                                      : qsTr("The main wallpaper · type a path and press Enter to give this room its own")
+            SetField {
+                id: wallField
+                width: 200
+                placeholder: qsTr("Path to an image")
+                onAccepted: if (wallField.text.trim() !== "") { page.house(["wallpaper", page.room, wallField.text.trim()]); wallField.text = ""; }
             }
+        }
+
+        // ── TRK-2935 · "BACK TO MAIN" DISCARDS A CHOICE ─────────────
+        // `house wallpaper <room> --clear` throws away the wallpaper the
+        // user picked for this room and cannot put it back, so the button is
+        // `danger`: it asks a second time, in place. Shown only while the room
+        // HAS a wallpaper of its own (there is nothing to clear otherwise).
+        SetRow {
+            visible: page.room !== "" && page.roomWall !== ""
+            icon: "undo"
+            title: qsTr("Back to the main wallpaper")
+            sub: qsTr("Forgets this room's own picture")
             SetButton {
-                text: qsTr("Use it")
-                tone: page.tone
-                busy: houseProc.running
-                onClicked: if (wallIn.text !== "") { page.house(["wallpaper", page.room, wallIn.text]); wallIn.text = ""; }
-            }
-            // ── TRK-2935 · "BACK TO MAIN" DISCARDS A CHOICE ─────────────
-            // `house wallpaper <room> --clear` throws away the wallpaper the
-            // user picked for this room and cannot put it back — the path
-            // they typed is gone with it, and it sits directly beside "Use
-            // it", the button that SET that path. A per-page Reset is the
-            // shape `SetButton`'s header already calls destructive. Both
-            // buttons painted identically before this.
-            //
-            // Armed, unlike the two flyout links: there is no undo, this is
-            // a full-width settings button with room for a confirm label,
-            // and it is the mis-click neighbour of the save button.
-            SetButton {
-                text: qsTr("Back to main")
+                text: qsTr("Use main")
                 tone: page.tone
                 danger: true
                 confirmText: qsTr("Clear the %1 wallpaper").arg(page.room)
@@ -455,127 +417,62 @@ SetPage {
             }
         }
 
-        // ── the shelf ──
+        // ── the shelf: each pin is a row; the row opens it here, its button unpins it ──
         Repeater {
             model: page.shelf
-            RowLayout {
+            SetRow {
+                id: pinRow
                 required property var modelData
                 required property int index
-                Layout.fillWidth: true
-                Layout.leftMargin: Theme.s4
-                Layout.rightMargin: Theme.s4
-                spacing: Theme.s4
-                SetIceFace {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 0
-                    Layout.rightMargin: 0
-                    compact: true
-                    kicker: String(parent.modelData.label || "")
-                    reading: ""
-                    caption: String(parent.modelData.folder || parent.modelData.desktop || parent.modelData.exec || "")
-                }
-                SetButton {
-                    text: qsTr("Open here")
-                    tone: page.tone
-                    onClicked: Rooms.launchShelf(page.room, parent.index + 1)
-                }
+                readonly property string what: String(pinRow.modelData.folder || pinRow.modelData.desktop || pinRow.modelData.exec || "")
+                icon: pinRow.modelData.folder ? "folder" : pinRow.modelData.desktop ? "apps" : "term"
+                title: String(pinRow.modelData.label || page.guessLabel(pinRow.what))
+                sub: qsTr("Opens in %1 · %2").arg(page.room).arg(pinRow.what)
+                navigates: true
+                chevron: false
+                onActivated: Rooms.launchShelf(page.room, pinRow.index + 1)
                 SetButton {
                     text: qsTr("Unpin")
                     tone: page.tone
-                    confirmText: qsTr("Click again to unpin")
-                    onClicked: page.house(["shelf-del", page.room, String(parent.index + 1)])
+                    onClicked: page.house(["shelf-del", page.room, String(pinRow.index + 1)])
                 }
             }
         }
-        SetIceFace {
-            visible: page.shelf.length === 0
-            kicker: qsTr("EMPTY SHELF")
-            caption: qsTr("Nothing is pinned to %1 yet").arg(page.room)
+        SetRow {
+            visible: page.room !== "" && page.shelf.length === 0
+            icon: "bookmark"
+            title: qsTr("Nothing pinned to %1 yet").arg(page.room)
+            sub: qsTr("Pin an app or a folder below")
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s4
-            Rectangle {
-                Layout.preferredWidth: 130
-                Layout.preferredHeight: 32
-                radius: Theme.r2
-                color: Theme.soften(Theme.void_, Theme.gWell)
-                border.width: labelIn.activeFocus ? 2 : 1
-                border.color: labelIn.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
-                TextInput {
-                    id: labelIn
-                    anchors.fill: parent
-                    anchors.margins: Theme.s4
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    verticalAlignment: TextInput.AlignVCenter
-                    renderType: Text.NativeRendering
-                    Text {
-                        visible: labelIn.text === ""
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: qsTr("label")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tLabel
-                        renderType: Text.NativeRendering
-                    }
-                }
+        SetRow {
+            visible: page.room !== ""
+            icon: "plus"
+            title: qsTr("Pin to this shelf")
+            sub: qsTr("An app id ending .desktop, a folder such as ~/Documents, or a command · Enter pins it")
+            SetField {
+                id: whatField
+                width: 200
+                placeholder: qsTr("What to pin")
+                onAccepted: page.pin()
             }
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 32
-                radius: Theme.r2
-                color: Theme.soften(Theme.void_, Theme.gWell)
-                border.width: whatIn.activeFocus ? 2 : 1
-                border.color: whatIn.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
-                TextInput {
-                    id: whatIn
-                    anchors.fill: parent
-                    anchors.margins: Theme.s4
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    verticalAlignment: TextInput.AlignVCenter
-                    renderType: Text.NativeRendering
-                    Text {
-                        visible: whatIn.text === ""
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: qsTr("a command, a folder such as ~/Documents, or an app id ending .desktop")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tLabel
-                        elide: Text.ElideRight
-                        width: parent.width
-                        renderType: Text.NativeRendering
-                    }
-                }
-            }
-            SetButton {
-                text: qsTr("Pin it")
-                tone: page.tone
-                busy: houseProc.running
-                onClicked: {
-                    if (labelIn.text === "" || whatIn.text === "") return;
-                    var what = whatIn.text.trim();
-                    var kind = /\.desktop$/.test(what) ? "desktop"
-                             : (what.charAt(0) === "/" || what.charAt(0) === "~") ? "folder" : "exec";
-                    var item = { label: labelIn.text };
-                    item[kind] = what;
-                    page.house(["shelf-add", page.room, JSON.stringify(item)]);
-                    labelIn.text = "";
-                    whatIn.text = "";
-                }
+        }
+        SetRow {
+            visible: page.room !== ""
+            icon: "type"
+            title: qsTr("Its label")
+            sub: qsTr("Optional · the name on the shelf")
+            SetField {
+                id: labelField
+                width: 200
+                placeholder: whatField.text.trim() !== "" ? page.guessLabel(whatField.text) : qsTr("Label")
+                onAccepted: page.pin()
             }
         }
 
-        SetIceFace {
-            visible: page.lastResult !== ""
-            kicker: qsTr("LAST ACTION")
-            caption: page.lastResult
+        SetBanner {
+            visible: page.lastResult !== "" && !page.lastOk
+            text: page.lastResult
         }
     }
 
