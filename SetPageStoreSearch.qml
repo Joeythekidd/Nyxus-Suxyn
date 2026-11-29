@@ -22,7 +22,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Find & install apps")
-    blurb: qsTr("Search every app the Store can install and install it in one place.")
+    blurb: qsTr("Search everything the Store can install, and install it from here.")
 
     readonly property string io: decodeURIComponent(
         String(Qt.resolvedUrl("store-io.py")).replace(/^file:\/\//, ""))
@@ -168,7 +168,11 @@ SetPage {
         required property var modelData
         readonly property var app: modelData
         readonly property string k: page.keyOf(modelData)
-        icon: app.installed ? "check" : (app.source === "" ? "box" : "")
+        icon: app.installed ? "check" : "box"
+        // installed is a state, not a button (batch 5: a greyed "Installed" button); while another
+        // install runs, the other Install buttons step aside instead of greying out
+        chip: app.installed ? qsTr("Installed") : ""
+        chipTone: "ok"
         title: app.name + (app.version ? "  " + app.version : "")
         sub: {
             var bits = [];
@@ -179,17 +183,19 @@ SetPage {
             return bits.join(" · ");
         }
 
-        SetButton {
-            text: rr.app.installed ? qsTr("Installed")
-                  : page.armedKey === rr.k ? qsTr("Install %1?").arg(rr.app.name)
-                  : qsTr("Install")
-            icon: rr.app.installed ? "check" : ""
-            primary: page.armedKey === rr.k
-            tone: page.tone
-            enabled: !rr.app.installed && (page.busyKey === "" || page.busyKey === rr.k)
-            busy: page.busyKey === rr.k
-            busyText: qsTr("Installing…")
-            onClicked: page.install(rr.app)
+        // a Loader, not `visible`: a hidden button still counts in the row's trailing width
+        Loader {
+            active: !rr.app.installed && (page.busyKey === "" || page.busyKey === rr.k)
+            sourceComponent: SetButton {
+                text: page.armedKey === rr.k ? qsTr("Install %1?").arg(rr.app.name)
+                      : qsTr("Install")
+                icon: "dl"
+                primary: page.armedKey === rr.k
+                tone: page.tone
+                busy: page.busyKey === rr.k
+                busyText: qsTr("Installing…")
+                onClicked: page.install(rr.app)
+            }
         }
     }
 
@@ -232,7 +238,7 @@ SetPage {
         }
         SetRow {
             visible: page.res !== null && page.res.notes && page.res.notes.length > 0
-            icon: "info"
+            icon: "warn"
             title: qsTr("Some sources did not answer")
             sub: page.res && page.res.notes ? page.res.notes.join(" · ") : ""
         }
@@ -305,7 +311,7 @@ SetPage {
                  && page.res.flatpak.length === 0
         tone: page.tone
         SetRow {
-            icon: "info"
+            icon: "search"
             title: qsTr("Nothing found")
             sub: qsTr("Try a shorter word, or what the app does, like “video editor”")
         }
