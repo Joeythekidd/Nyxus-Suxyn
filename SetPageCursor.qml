@@ -132,17 +132,25 @@ SetPage {
         }
     }
 
-    SetInstGeneric {
-        label: qsTr("Cursor")
-        headline: qsTr("Mouse pointer")
-        status: page.theme !== "" ? page.theme : qsTr("System default")
-        level: page.theme !== "" ? 0 : -1
-        live: qsTr("%1 px").arg(page.cursorSize)
-        readouts: [
-            { label: qsTr("Size"), value: String(page.cursorSize), unit: "px" },
-            { label: qsTr("Theme"), value: page.theme !== "" ? page.theme : "—" },
-            { label: qsTr("Installed"), value: page.probed ? String(page.themes.length) : "—" }
-        ]
+    // ══ OVERVIEW ═══════════════════════════════════════════════════════
+    // Redesign 2026-11-28 (audit L): the summary row was titled "Mouse pointer" (the page's own
+    // name) with a "System default" chip that repeated the theme menu below. It now names the theme
+    // and the size, and carries no chip.
+    SetCard {
+        heading: qsTr("Pointer")
+        tone: page.tone
+
+        SetRow {
+            icon: "cur"
+            minH: 70
+            title: page.theme !== "" ? page.theme : qsTr("System default pointer")
+            sub: page.probed
+                 ? (page.themes.length > 2
+                    ? qsTr("%1 px · %2 themes installed").arg(page.cursorSize).arg(page.themes.length - 1)
+                    : page.themes.length === 2 ? qsTr("%1 px · 1 theme installed").arg(page.cursorSize)
+                    : qsTr("%1 px · no other themes installed").arg(page.cursorSize))
+                 : qsTr("%1 px").arg(page.cursorSize)
+        }
     }
 
     // ══ THEME ══════════════════════════════════════════════════════════
@@ -154,6 +162,7 @@ SetPage {
               : qsTr("Apps that are already open keep the old pointer until they restart.")
 
         SetRow {
+            icon: "mouse"
             title: qsTr("Theme")
             sub: qsTr("The pointer's shape and colours")
 
@@ -168,8 +177,9 @@ SetPage {
         }
 
         SetRow {
+            icon: "zoom"
             title: qsTr("Size")
-            sub: qsTr("Bigger pointers are easier to follow on a large screen")
+            sub: qsTr("Bigger pointers are easier to follow")
 
             SetSlider {
                 key: "cursor_size"
@@ -184,6 +194,7 @@ SetPage {
         // so rather than fake a picture this shows the SIZE honestly — a
         // square of exactly the pixel dimensions the pointer will occupy.
         SetRow {
+            icon: "eye"
             title: qsTr("Preview")
             sub: qsTr("How big the pointer will look")
 
@@ -228,6 +239,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "refresh"
             title: qsTr("Apply again")
             sub: qsTr("For a program that still shows the old pointer")
 
