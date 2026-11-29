@@ -45,7 +45,8 @@ SetPage {
             }
         }
         // said on the Version row itself (it was a loose amber line over the page)
-        onExited: function (code) { page.versionFailed = code !== 0; }
+        // an empty answer counts as no answer (a tool that exits 0 and says nothing)
+        onExited: function (code) { page.versionFailed = code !== 0 || page.version === ""; }
     }
 
     Process {
