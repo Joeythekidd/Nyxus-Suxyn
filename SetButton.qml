@@ -144,6 +144,19 @@ Item {
     // acquires an inviting glacier ground by a caller setting both flags.
     readonly property bool _primaryRest: btn.primary && !btn.danger && !btn._armed
 
+    // ── SELECTED (round 2, 2026-11-28) ── a toggle button that is ON. The app toolbars build
+    // toggles as `component Ghost: SetButton { property bool on; ghost: !on }` (AppGhost and the
+    // local Ghost / GhostPill / ToolBtn of Calendar, Clock, Calculator, Files, Notes, Reader, Viewer,
+    // Weather): "on" used to show only as filled-vs-ghost, and one style made both the same face, so
+    // Month / Week / Day, Fit / 1:1, Bookmark, Full screen ... lost their on state. ON is now the
+    // chosen-segment paint of SetChoice (the accent at aRim, its edge at aFocus): a STATE like armed
+    // or focus, not a variant. `checked` is the same thing for callers that want to say it directly;
+    // `on` is read from the subtype that declares it (plain buttons have none, so it stays false).
+    property bool checked: false
+    readonly property bool _on: btn.checked || btn._callerOn()
+    // (looked up by name on purpose: `on` is the subtype's property, not SetButton's)
+    function _callerOn() { var k = "on"; return btn[k] === true; }
+
     // v2: padding 16 (12 small), glyph 16 (12 small) + gap 8 (4 small); width
     // rounded UP to the 4 px grid so the neighbours stay on whole device px.
     property string icon: ""          // NyxIcon name (preferred over `glyph`)
@@ -230,12 +243,14 @@ Item {
         radius: Theme.r1
         opacity: btn._off ? 0.4 : 1
         color: btn._armed ? Theme.soften(btn._dangerInk, 0.34)
+             : btn._on ? Theme.soften(Theme.accent, Theme.aRim)
              : Theme.soften(Theme.textDim, Theme.aWash)
         border.width: btn.activeFocus && !btn._off ? 2 : 1
         // FOCUS is one ring for every button, danger too (round 2, KIT.md): focus is not danger.
         border.color: btn.activeFocus && !btn._off
                       ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
                     : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
+                    : btn._on ? Theme.soften(Theme.accent, Theme.aFocus)
                     : Theme.soften(Theme.lookSeam, Theme.aStrong)
 
         HoverWash {
