@@ -109,7 +109,7 @@ for b in bad: print("  ", b)
 print()
 EXEMPT = {  # name: the approved StMenuIcons measurement that allows it
     "applications-all": "grid 1.20 px at 16", "document-open-with-symbolic": "grid 1.20 px at 16",
-    "list-add-symbolic": "plus 1.55 px at 16", "utilities-terminal-symbolic": "underscore 1.00 px at 16, ~1.1 at 22",
+    "list-add-symbolic": "plus 1.55 px at 16", "utilities-terminal-symbolic": "prompt / underscore 1.21 px at 16 (verifier fr4)",
     "edit-paste-symbolic": "text lines 1.20 px at 16, 1.0-1.1 at 22"}
 off, exempt = [], []
 for (tier, n), (m, ws) in sorted(weights.items()):
