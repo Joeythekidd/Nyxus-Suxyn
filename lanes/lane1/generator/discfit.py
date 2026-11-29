@@ -149,5 +149,5 @@ if __name__ == "__main__":
         kind, b = bodies[k]
         rd = rmax_disc(kind, b, table[k], slash.get(k))
         print("FIT %-40s s %.3f d %5.2f %5.2f  cov %.3f rmax %.1f  %s  | disc-centre rmax %.1f%s" % (k, table[k][0], table[k][1], table[k][2], notes[k]["cov"], notes[k]["rmax"], notes[k]["why"], rd, ("  slash " + slash[k]) if k in slash else ""), file=sys.stderr)
-    print("var DISC_FIT = " + json.dumps(table, sort_keys=True) + ";")
+    print("var DISC_FIT = " + json.dumps(table, sort_keys=True, separators=(",", ":")) + ";")   # compact, as committed
     print("var DISC_SLASH = " + json.dumps(slash, sort_keys=True) + ";")

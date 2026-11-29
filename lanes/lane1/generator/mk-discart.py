@@ -223,6 +223,41 @@ for D in (art, sm):
     if not re.search(STAR, D["weather-clear-night"]): sys.exit("weather-clear-night changed; remove the star by hand")
     D["weather-clear-night"] = re.sub(STAR, "", D["weather-clear-night"])
 sm["weather-clear-night"] = '<g transform="translate(1.99 -0.51)">' + sm["weather-clear-night"] + "</g>"
+# Round 5 (verifier fr4: "stroked rings that close into solid dots larger than 1.5x the line"). ONE WEIGHT above put
+# every small ring at the tier line, and a small ring at that line closes: the Wi-Fi base (1.88x at 16), the Pictures
+# sun (1.90x), the keyhole (1.68x / 2.03x), the encrypted Wi-Fi base (2.09x), the wallpaper sun (2.42x / 2.52x) drew
+# as solid blobs wider than the owner's point (a round dot no wider than 1.5x the line). Each is now one of:
+#   a TRUE DOT  the ring becomes a filled circle (same centre, same colour slot, same opacity) DOT_RATIO x the line
+#               across, at both tiers (a derived small glyph is the disc drawing x 4/3, so it keeps the ratio);
+#   OPEN        the ring stays a ring and grows until its hole stays >= 1.0 device px at the tier's SMALLEST size
+#               (the disc at 22 px): only the accessibility head at the disc tier (it read as a ring there, 1.12
+#               device px at 32 but 0.77 at 22; at 16 it closed, so the small glyph's head is a true dot).
+# Measured on the exact svgs after the disc fit (lead/suxyn-foundation-r5/tools/measure.py; iconaudit.py CLOSED).
+DOT_RATIO = 1.45
+DOTS = {"network-wireless": (32, 47), "network-wireless-encrypted": (21, 46), "folder-pictures-symbolic": (24, 26.5),
+        "system-lock-screen": (32, 37.5), "preferences-desktop-wallpaper": (22, 26),
+        "wifi-0": (32, 47), "wifi-1": (32, 47), "wifi-2": (32, 47), "wifi-3": (32, 47), "wifi-4": (32, 47), "wifi-off": (32, 47)}
+SM_DOTS = {"accessibility": (32, 17)}
+OPEN_RINGS = {"accessibility": (32, 17, 3.45)}       # disc only: cx, cy, the new r (was 2.92)
+def ring_at(markup, cx, cy):
+    pat = r'<circle cx="%s" cy="%s" r="[\d.]+" fill="none" stroke="(@[A-Z0-9]+@)" stroke-width="([\d.]+)"([^>]*)/>' % (
+        re.escape(("%g" % cx)), re.escape(("%g" % cy)))
+    ms = list(re.finditer(pat, markup))
+    if len(ms) != 1: sys.exit("round 5 dots: ring at %g,%g not found once (%d); redo by hand" % (cx, cy, len(ms)))
+    return ms[0]
+def to_dot(markup, cx, cy):
+    m = ring_at(markup, cx, cy)
+    slot, w, rest = m.group(1), float(m.group(2)), m.group(3)   # w is the line in the circle's own units
+    dot = '<circle cx="%g" cy="%g" r="%.2f" fill="%s"%s/>' % (cx, cy, DOT_RATIO * w / 2, slot, rest)
+    return markup[:m.start()] + dot + markup[m.end():]
+def open_ring(markup, cx, cy, r):
+    m = ring_at(markup, cx, cy)
+    return markup[:m.start()] + re.sub(r'r="[\d.]+"', 'r="%.2f"' % r, m.group(0), count=1) + markup[m.end():]
+for n, (cx, cy) in DOTS.items():
+    art[n] = to_dot(art[n], cx, cy)
+    if n in sm: sm[n] = to_dot(sm[n], cx, cy)
+for n, (cx, cy) in SM_DOTS.items(): sm[n] = to_dot(sm[n], cx, cy)
+for n, (cx, cy, r) in OPEN_RINGS.items(): art[n] = open_ring(art[n], cx, cy, r)
 # ONE NAME, ONE DRAWING AT BOTH TIERS (grammar 9d: "the small tier is the same drawing with the disc and
 # ring removed"; verifier r1, 3c f-k). A disc drawing with no hand-drawn small file gets its small glyph
 # DERIVED from the same markup: scaled by 4/3 about the centre, which is the ratio of the hand-drawn pairs
