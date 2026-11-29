@@ -292,7 +292,7 @@ Singleton {
                   + "clipboard,shared clipboard,send file,file transfer,"
                   + "find my phone,ring phone,browse phone,sftp,notifications,"
                   + "remote media,media control" },
-        { key: "sharing", title: qsTr("File Sharing"),
+        { key: "sharing", title: qsTr("File sharing"),
           blurb: qsTr("Browse network shares and guarded local folder sharing"),
           glyph: "", cat: "network", module: 3, page: "SetPageSharing.qml",
           group: "Connect",
