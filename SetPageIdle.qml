@@ -56,33 +56,28 @@ SetPage {
     property int lastLock: 600
     onLockSecsChanged: if (page.lockSecs > 0) page.lastLock = page.lockSecs;
 
-    function _dur(sec) {
-        if (sec <= 0) return "—";
-        return sec % 60 === 0 ? String(sec / 60) : (sec / 60).toFixed(1);
+    // Minutes, as a person reads a timeout ("5 min", "1 h 30 min"); the slider used to print "300 s".
+    function _mins(sec) {
+        var m = Math.round(Number(sec) / 60);
+        if (m < 60) return qsTr("%1 min").arg(m);
+        var h = Math.floor(m / 60), r = m % 60;
+        return r === 0 ? qsTr("%1 h").arg(h) : qsTr("%1 h %2 min").arg(h).arg(r);
     }
 
-    SetInstGeneric {
-        label: qsTr("Idle")
-        status: (page.saverOn || page.lockOn) ? qsTr("Armed") : qsTr("Awake")
-        level: (page.saverOn || page.lockOn) ? 0 : -1
-        live: (page.saverOn || page.lockOn) ? qsTr("timers are running") : qsTr("both timers are off")
-        readouts: [
-            { label: qsTr("Screensaver"), value: page.saverOn ? page._dur(page.saverSecs) : qsTr("Off"), unit: page.saverOn ? "min" : "" },
-            { label: qsTr("Lock"), value: page.lockOn ? page._dur(page.lockSecs) : qsTr("Off"), unit: page.lockOn ? "min" : "" }
-        ]
-        pipFrac: page.lockOn ? Math.min(1, page.lockSecs / 3600) : (page.saverOn ? Math.min(1, page.saverSecs / 1800) : -1)
-        pipLeft: page.lockOn ? qsTr("Lock after") : qsTr("Screensaver after")
-        pipRight: page.lockOn ? page._dur(page.lockSecs) + " min" : page._dur(page.saverSecs) + " min"
-    }
-
+    // DIRECTION A (Settings batch 1, 2026-11-28): the summary row is gone. It read "Lock after"
+    // and stopped (its value had nowhere to go), carried a bare "17%" bar (the lock time as a
+    // share of an hour) and an "Armed" chip beside it. Each timer now says its own value in its
+    // own row, in minutes; the screensaver and the lock are a section each.
     SetCard {
-        heading: qsTr("Idle")
+        heading: qsTr("Screensaver")
         tone: page.tone
         note: qsTr("Five minutes to the screensaver, ten to the lock, unless you change it. The Keep awake switch in the flyout pauses both for one session.")
 
         SetRow {
+            disc: "preferences-desktop-screensaver"
             title: qsTr("Screensaver")
-            sub: qsTr("Appears after the computer sits idle")
+            sub: page.saverOn ? qsTr("On · appears after %1 idle").arg(page._mins(page.saverSecs))
+                              : qsTr("Off · the screen stays as it is")
             SetSwitch {
                 tone: page.tone
                 checked: page.saverOn
@@ -95,17 +90,19 @@ SetPage {
         }
 
         SetRow {
-            title: qsTr("Wait")
-            sub: qsTr("How long it sits idle before the screensaver appears")
+            icon: "clock"
+            title: qsTr("Start after")
+            sub: qsTr("How long the computer sits idle first")
             available: page.saverOn
             unavailableReason: qsTr("Turn on the screensaver first")
 
             SetSlider {
+                width: 220
                 from: 60
                 to: 1800
                 snap: 60
                 live: false
-                suffix: " s"
+                format: function (v) { return qsTr("%1 min").arg(Math.round(v / 60)); }
                 value: page.saverSecs
                 tone: page.tone
                 onReleased: function (v) {
@@ -115,10 +112,17 @@ SetPage {
                 }
             }
         }
+    }
+
+    SetCard {
+        heading: qsTr("Lock")
+        tone: page.tone
 
         SetRow {
-            title: qsTr("Auto lock")
-            sub: qsTr("Locks the screen after the computer sits idle")
+            icon: "lock"
+            title: qsTr("Lock automatically")
+            sub: page.lockOn ? qsTr("On · locks after %1 idle").arg(page._mins(page.lockSecs))
+                             : qsTr("Off · the screen locks only when you lock it")
             SetSwitch {
                 tone: page.tone
                 checked: page.lockOn
@@ -131,17 +135,19 @@ SetPage {
         }
 
         SetRow {
-            title: qsTr("Lock")
-            sub: qsTr("How long it sits idle before the screen locks")
+            icon: "clock"
+            title: qsTr("Lock after")
+            sub: qsTr("How long the computer sits idle before it locks")
             available: page.lockOn
-            unavailableReason: qsTr("Turn on Auto lock first")
+            unavailableReason: qsTr("Turn on Lock automatically first")
 
             SetSlider {
+                width: 220
                 from: 60
                 to: 3600
                 snap: 60
                 live: false
-                suffix: " s"
+                format: function (v) { return qsTr("%1 min").arg(Math.round(v / 60)); }
                 value: page.lockOn ? page.lockSecs : page.lastLock
                 tone: page.tone
                 onReleased: function (v) {
@@ -153,6 +159,7 @@ SetPage {
         }
 
         SetRow {
+            disc: "system-lock-screen"
             title: qsTr("Lock screen")
             sub: qsTr("What shows while the screen is locked")
             navigates: true
