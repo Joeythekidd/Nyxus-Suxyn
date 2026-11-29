@@ -268,8 +268,13 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Journal")
-        status: !page.hasJournal ? qsTr("No journal") : (page.loaded ? qsTr("Read") : qsTr("Reading…"))
-        level: !page.hasJournal || !page.loaded ? -1 : (page.errorsSinceBoot > 0 ? 1 : 0)
+        // the chip says what the log holds, never a bare "Read" (batch 5: it was a green "Read")
+        status: !page.hasJournal ? qsTr("No journal")
+                : !page.loaded ? qsTr("Reading…")
+                : page.errorsSinceBoot > 0 ? (page.errorsSinceBoot === 1 ? qsTr("1 error") : qsTr("%1 errors").arg(page.errorsSinceBoot))
+                : page.errorsSinceBoot === 0 ? qsTr("No errors")
+                : (page.shown.length === 1 ? qsTr("1 line") : qsTr("%1 lines").arg(page.shown.length))
+        level: !page.hasJournal || !page.loaded || page.errorsSinceBoot < 0 ? -1 : (page.errorsSinceBoot > 0 ? 1 : 0)
         live: page.thisBoot ? qsTr("since start-up") : qsTr("everything")
         readouts: [
             { label: qsTr("Lines"), value: page.loaded ? String(page.shown.length) : "—" },
@@ -299,6 +304,7 @@ SetPage {
         SetRow {
             icon: "clock"
             title: qsTr("Time range")
+            sub: page.thisBoot ? qsTr("Lines written since the computer started") : qsTr("Every line the journal still keeps")
             SetChoice {
                 id: rangeChoice
                 tone: page.tone
@@ -318,6 +324,8 @@ SetPage {
         SetRow {
             icon: "filter"
             title: qsTr("Priority")
+            sub: page.level === "err" ? qsTr("Errors and worse")
+                 : page.level === "warn" ? qsTr("Warnings, errors and worse") : qsTr("Every message")
             SetChoice {
                 id: levelChoice
                 tone: page.tone
@@ -335,13 +343,16 @@ SetPage {
             }
         }
 
+        // a picker, always (batch 5): with only "All units" known it was drawn as a one-option
+        // segmented control, a single lit chip that looked like a status
         SetRow {
-            icon: "chip"
+            icon: "gear"
             title: qsTr("Unit")
             sub: qsTr("Only services that have written to the log")
             SetChoice {
                 id: unitChoice
                 tone: page.tone
+                segmentLimit: 0
                 value: page.unitPick
                 options: page.unitOptions
                 onChosen: function (v) {
@@ -357,90 +368,95 @@ SetPage {
             title: qsTr("Text filter")
             sub: qsTr("Matches the message or the program name")
 
-            RowLayout {
-                spacing: Theme.s4
+            SetField {
+                implicitWidth: 220
+                placeholder: qsTr("Filter…")
+                onEdited: function (t) { page.query = t; }
+            }
+        }
 
-                SetField {
-                    Layout.fillWidth: false
-                    Layout.preferredWidth: 200
-                    placeholder: qsTr("Filter…")
-                    onEdited: function (t) { page.query = t; }
-                }
+        // Refresh and Copy shared one row (two trailing buttons, Copy greyed while there was nothing
+        // to copy). Each is its own row now, and Copy is there only when there are lines to copy.
+        SetRow {
+            icon: "refresh"
+            title: qsTr("Read the log again")
+            sub: page.loaded ? (page.shown.length === 1 ? qsTr("1 line shown") : qsTr("%1 lines shown").arg(page.shown.length))
+                             : qsTr("Reading…")
+            SetButton {
+                text: qsTr("Refresh")
+                icon: "refresh"
+                tone: page.tone
+                busy: reader.running
+                busyText: qsTr("Reading…")
+                onClicked: { page.copyNote = ""; page.reload(); }
             }
         }
 
         SetRow {
-            icon: "refresh"
-            title: qsTr("Refresh or copy")
-            sub: page.copyNote !== "" ? page.copyNote
-                 : page.loaded ? page.shown.length + qsTr(" lines shown") : qsTr("Reading…")
-
-            RowLayout {
-                spacing: Theme.s4
-                SetButton {
-                    text: qsTr("Refresh")
-                    icon: "refresh"
-                    tone: page.tone
-                    busy: reader.running
-                    onClicked: { page.copyNote = ""; page.reload(); }
-                }
-                SetButton {
-                    text: qsTr("Copy")
-                    icon: "clip"
-                    tone: page.tone
-                    enabled: page.loaded && page.shown.length > 0
-                    busy: copyProc.running
-                    onClicked: {
-                        copyProc.command = ["wl-copy", "--", page.shownText()];
-                        copyProc.running = true;
-                    }
+            visible: (page.loaded && page.shown.length > 0) || page.copyNote !== ""
+            icon: "copy"
+            title: qsTr("Copy these lines")
+            sub: page.copyNote !== "" ? page.copyNote : qsTr("Puts the lines shown on the clipboard, oldest first")
+            SetButton {
+                text: qsTr("Copy")
+                icon: "copy"
+                tone: page.tone
+                busy: copyProc.running
+                busyText: qsTr("Copying…")
+                onClicked: {
+                    copyProc.command = ["wl-copy", "--", page.shownText()];
+                    copyProc.running = true;
                 }
             }
         }
     }
 
     // ══ LINES ══════════════════════════════════════════════════════════
+    // Reading, a read problem and an empty answer are ROWS (batch 5: a warning banner and a centred
+    // hero card), so the section reads like every other one.
     SetCard {
         heading: qsTr("Lines")
         tone: page.tone
 
-        SetBanner {
-            Layout.fillWidth: true
+        SetRow {
             visible: page.readError !== ""
-            kind: "warn"
-            text: page.readError
+            icon: "warn"
+            title: qsTr("Some of the log could not be read")
+            sub: page.readError
         }
 
-        SetEmpty {
-            Layout.fillWidth: true
+        SetRow {
+            visible: !page.loaded && page.hasJournal
+            icon: "clock"
+            title: qsTr("Reading the log…")
+            sub: qsTr("Asking the journal for the last %1 matching lines").arg(page.lineCount)
+        }
+
+        SetRow {
             visible: page.loaded && page.shown.length === 0
             icon: "check"
             title: qsTr("Nothing matches")
-            text: page.level === "all" ? qsTr("Try another unit or filter.")
-                                       : qsTr("Nothing at this level · a quiet log is a good sign")
+            sub: page.level === "all" ? qsTr("Try another unit or filter")
+                                      : qsTr("Nothing at this level · a quiet log is a good sign")
         }
 
-        // The lines live in their OWN bounded, scrolling list (like an Event
-        // Viewer pane) instead of 300 Text items laid out inside the page's
-        // column. A ListView builds only the rows on screen, so the cost does
-        // not grow with the line count and long rows cannot feed back into the
-        // page's layout. Each row has a fixed width (the list's width), is
-        // capped at 4 lines and elided, exactly as before.
+        // The viewer: the section draws its card behind it; the lines sit inside with the row's own
+        // padding (batch 5: they ran to the card's top and bottom edge), and the card is as tall as
+        // the lines need, up to 520 (a handful of lines no longer sits in a 520 px box).
         Item {
             id: linesBox
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.s6
-            Layout.rightMargin: Theme.s6
-            Layout.topMargin: Theme.s4
-            Layout.bottomMargin: Theme.s4
-            Layout.preferredHeight: 520
+            Layout.preferredHeight: Math.max(Theme.gramRowRoomy, Math.min(520, logView.contentHeight + 2 * Theme.s5))
             visible: page.shown.length > 0
 
             ListView {
                 ScrollRail { flick: logView }
                 id: logView
                 anchors.fill: parent
-                anchors.rightMargin: Theme.s4
+                anchors.leftMargin: Theme.s6
+                anchors.rightMargin: Theme.s6 + Theme.s4
+                anchors.topMargin: Theme.s5
+                anchors.bottomMargin: Theme.s5
                 clip: true
                 spacing: 2
                 model: page.shown
