@@ -232,8 +232,9 @@ Item {
         color: btn._armed ? Theme.soften(btn._dangerInk, 0.34)
              : Theme.soften(Theme.textDim, Theme.aWash)
         border.width: btn.activeFocus && !btn._off ? 2 : 1
+        // FOCUS is one ring for every button, danger too (round 2, KIT.md): focus is not danger.
         border.color: btn.activeFocus && !btn._off
-                      ? Theme.soften(btn.danger ? btn._dangerInk : Theme.tokenAccentInteractive, Theme.aFocus)
+                      ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
                     : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
                     : Theme.soften(Theme.lookSeam, Theme.aStrong)
 
