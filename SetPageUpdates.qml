@@ -487,6 +487,9 @@ SetPage {
                     visible: page.shellModeWhy === "" && page.shellModeNote === ""
                     text: qsTr("Use the updated desktop")
                     tone: page.tone
+                    // it moves this account's own desktop copy aside at the next sign-in: it asks twice
+                    danger: true
+                    confirmText: qsTr("Switch at next sign-in · your copy is kept")
                     busy: shellModeProc.running
                     onClicked: shellModeProc.running = true
                 }
