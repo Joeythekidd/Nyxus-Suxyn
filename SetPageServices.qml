@@ -31,7 +31,6 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -66,6 +65,7 @@ SetPage {
     property string pendingVerb: ""
     property string pendingUnit: ""
     property string pendingScope: ""
+    property bool actionGood: false       // the Result row's glyph: done (check) or not (warn)
 
     readonly property var units: page.scope === "user" ? page.userUnits : page.systemUnits
     readonly property int hiddenCount: page.scope === "user" ? page.userHidden : page.systemHidden
@@ -286,6 +286,7 @@ SetPage {
         for (var i = 0; i < list.length; ++i)
             if (list[i].unit === page.pendingUnit) { u = list[i]; break; }
         if (u === null) {
+            page.actionGood = true;
             page.actionNote = qsTr("Done, but the unit is no longer listed.");
             return;
         }
@@ -296,6 +297,7 @@ SetPage {
                : page.pendingVerb === "enable" ? u.enabled === "enabled"
                : page.pendingVerb === "disable" ? u.enabled === "disabled"
                : true;
+        page.actionGood = ok;
         page.actionNote = ok
             ? qsTr("Done · ") + u.unit + qsTr(" now reads ") + now + "."
             : qsTr("The change finished, but ") + u.unit + qsTr(" reads ") + now
@@ -310,6 +312,7 @@ SetPage {
             onStreamFinished: actionProc.err = String(this.text).trim()
         }
         onExited: function (code) {
+            page.actionGood = false;
             if (code === 124 || code === 137) {
                 page.actionNote = qsTr("No answer to the password prompt within a minute, so nothing was changed.");
             } else if (page.pendingScope === "system" && (code === 126 || code === 127)) {
@@ -325,6 +328,7 @@ SetPage {
         }
     }
 
+
     readonly property int runningCount: {
         var n = 0;
         for (var i = 0; i < page.units.length; ++i)
@@ -332,12 +336,54 @@ SetPage {
         return n;
     }
     readonly property bool probed: page.scope === "user" ? page.userProbed : page.systemProbed
+    readonly property string scopeError: page.scope === "user" ? page.userError : page.systemError
+    readonly property bool listing: page.scope === "user" ? userList.running : systemList.running
+
+    // ── the words a row shows (batch 5, 2026-11-28) ─────────────────────
+    // A unit's state is ONE chip ("Running", "Failed", "Stopped"); whether it starts with the
+    // computer is said in its caption in words, instead of a second pill reading "enabled" /
+    // "static" / "indirect" beside the first.
+    function stateWord(u) {
+        if (!u) return "";
+        if (u.active === "active") return u.sub === "running" ? qsTr("Running") : qsTr("Active");
+        if (u.active === "failed") return qsTr("Failed");
+        if (u.active === "inactive") return qsTr("Stopped");
+        if (u.active === "activating") return qsTr("Starting");
+        if (u.active === "deactivating") return qsTr("Stopping");
+        return u.active === "" ? "" : u.active.charAt(0).toUpperCase() + u.active.substring(1);
+    }
+    function stateTone(u) {
+        if (!u) return "dim";
+        if (u.active === "active") return "ok";
+        if (u.active === "failed") return "hot";
+        if (u.active === "activating" || u.active === "deactivating") return "warn";
+        return "dim";
+    }
+    function startupWords(e) {
+        if (e === "enabled" || e === "enabled-runtime") return qsTr("starts with the computer");
+        if (e === "disabled") return qsTr("does not start by itself");
+        if (e === "static" || e === "indirect") return qsTr("started by other services when needed");
+        if (e === "masked" || e === "masked-runtime") return qsTr("blocked from starting");
+        if (e === "generated" || e === "transient") return qsTr("made while the computer runs");
+        if (e === "alias" || e === "linked" || e === "linked-runtime") return qsTr("another name for a service");
+        return e;
+    }
+    function unitCaption(u) {
+        if (!u) return "";
+        var bits = [];
+        if (u.description !== "" && u.description !== u.unit) bits.push(u.description);
+        if (u.enabled !== "") bits.push(page.startupWords(u.enabled));
+        return bits.join(" · ");
+    }
 
     SetInstGeneric {
         label: qsTr("Units")
         status: !page.probed ? qsTr("Reading…")
-                : page.failedCount > 0 ? qsTr("%1 failed").arg(page.failedCount) : qsTr("0 failed")
-        level: !page.probed ? -1 : (page.failedCount > 0 ? 2 : 0)
+                : page.scopeError !== "" ? qsTr("Unreadable")
+                : page.units.length === 0 ? qsTr("Nothing listed")
+                : page.failedCount > 0 ? qsTr("%1 failed").arg(page.failedCount) : qsTr("None failed")
+        level: !page.probed || page.units.length === 0 ? -1
+               : page.scopeError !== "" ? 1 : (page.failedCount > 0 ? 2 : 0)
         live: page.scope === "user" ? qsTr("your services") : qsTr("system services")
         readouts: [
             { label: qsTr("Running"), value: page.probed ? String(page.runningCount) : "—" },
@@ -356,11 +402,11 @@ SetPage {
               : ""
 
         SetRow {
-            icon: "chip"
+            icon: "gear"
             title: qsTr("Which services")
             sub: page.scope === "user"
-                 ? qsTr("Your own services · no password needed")
-                 : qsTr("The whole computer's services · changes ask for an administrator password")
+                 ? qsTr("Your own · no password needed")
+                 : qsTr("The whole computer's · changes ask for a password")
 
             SetChoice {
                 id: scopeChoice
@@ -380,8 +426,9 @@ SetPage {
         SetRow {
             icon: "filter"
             title: qsTr("Show")
-            sub: page.failedCount > 0
-                 ? (page.failedCount === 1 ? qsTr("1 service has failed") : page.failedCount + qsTr(" services have failed"))
+            sub: !page.probed ? qsTr("Reading the list")
+                 : page.failedCount > 0
+                 ? (page.failedCount === 1 ? qsTr("1 has failed") : qsTr("%1 have failed").arg(page.failedCount))
                  : qsTr("Nothing has failed")
 
             SetChoice {
@@ -406,29 +453,38 @@ SetPage {
             title: qsTr("Filter")
             sub: qsTr("Matches the name or the description")
 
-            RowLayout {
-                spacing: Theme.s4
+            SetField {
+                implicitWidth: 240
+                placeholder: qsTr("Filter…")
+                onEdited: function (t) { page.query = t; }
+            }
+        }
 
-                SetField {
-                    Layout.fillWidth: false
-                    Layout.preferredWidth: 220
-                    placeholder: qsTr("Filter…")
-                    onEdited: function (t) { page.query = t; }
-                }
+        // Refresh had shared the Filter row's trailing slot (field + button); it is its own row now.
+        SetRow {
+            icon: "refresh"
+            title: qsTr("Read the list again")
+            sub: qsTr("Services start and stop by themselves · the list was read when this page opened")
 
-                SetButton {
-                    text: qsTr("Refresh")
-                    icon: "refresh"
-                    tone: page.tone
-                    busy: userList.running || systemList.running
-                    onClicked: page.refresh()
-                }
+            SetButton {
+                text: qsTr("Refresh")
+                icon: "refresh"
+                tone: page.tone
+                busy: userList.running || systemList.running
+                busyText: qsTr("Reading…")
+                onClicked: page.refresh()
             }
         }
     }
 
     // ══ SELECTED ═══════════════════════════════════════════════════════
+    // Every action is its own row with its one button (batch 5: they were a strip of five buttons
+    // under the row, outside it), and only the actions that can be taken NOW are shown (grammar 9c:
+    // no greyed buttons): Start for a unit that is not running, Stop and Restart for one that is,
+    // Enable or Disable by its start-up setting. While one action runs the others step aside, and
+    // the Result row says what is happening.
     SetCard {
+        id: sel
         heading: qsTr("Selected service")
         tone: page.tone
         visible: page.selectedUnit !== null || page.actionNote !== ""
@@ -436,128 +492,167 @@ SetPage {
               ? qsTr("System services ask for an administrator password. Stop and Disable need a second click.")
               : qsTr("Your own services change without a password. Stop and Disable need a second click.")
 
+        readonly property bool acts: page.selectedUnit !== null && !page.isCore(page.selected)
+        readonly property bool up: page.selectedUnit !== null && page.selectedUnit.active === "active"
+        readonly property bool session: page.isSession(page.selected)
+        function free(verb) { return !actionProc.running || page.pendingVerb === verb; }
+
         SetRow {
             visible: page.selectedUnit !== null
             icon: "gear"
             title: page.selectedUnit ? page.selectedUnit.unit : ""
-            sub: page.selectedUnit
-                 ? ((page.selectedUnit.description !== "" ? page.selectedUnit.description + " · " : "")
-                    + page.selectedUnit.active
-                    + (page.selectedUnit.sub !== "" ? " (" + page.selectedUnit.sub + ")" : "")
-                    + (page.selectedUnit.enabled !== "" ? " · " + page.selectedUnit.enabled : ""))
-                 : ""
+            sub: page.unitCaption(page.selectedUnit)
+            chip: page.stateWord(page.selectedUnit)
+            chipTone: page.stateTone(page.selectedUnit)
         }
 
         SetRow {
             visible: page.selectedUnit !== null && page.isCore(page.selected)
+            icon: "lock"
             title: qsTr("Protected")
             sub: qsTr("A core service · stopping or restarting it could end your session, so no action is offered")
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            Layout.bottomMargin: Theme.s4
-            spacing: Theme.s4
-            visible: page.selectedUnit !== null && !page.isCore(page.selected)
-
+        SetRow {
+            visible: sel.acts && !sel.up && sel.free("start")
+            icon: "play"
+            title: qsTr("Start it")
+            sub: qsTr("Runs it now · whether it starts with the computer stays as it is")
             SetButton {
                 text: qsTr("Start")
                 icon: "play"
                 tone: page.tone
-                enabled: !actionProc.running && page.selectedUnit !== null
-                         && page.selectedUnit.active !== "active"
                 busy: actionProc.running && page.pendingVerb === "start"
+                busyText: qsTr("Starting…")
                 onClicked: page.run("start", page.selectedUnit, page.selectedScope)
             }
+        }
+
+        SetRow {
+            visible: sel.acts && sel.up && !sel.session && sel.free("stop")
+            icon: "stop"
+            title: qsTr("Stop it")
+            sub: qsTr("Ends it now · it may start again at the next sign-in")
             SetButton {
                 text: qsTr("Stop")
                 icon: "stop"
                 danger: true
                 confirmText: qsTr("Click again to stop")
                 tone: page.tone
-                visible: !page.isSession(page.selected)
-                enabled: !actionProc.running && page.selectedUnit !== null
-                         && page.selectedUnit.active === "active"
                 busy: actionProc.running && page.pendingVerb === "stop"
+                busyText: qsTr("Stopping…")
                 onClicked: page.run("stop", page.selectedUnit, page.selectedScope)
             }
+        }
+
+        SetRow {
+            visible: sel.acts && sel.up && sel.free("restart")
+            icon: "refresh"
+            title: qsTr("Restart it")
+            sub: qsTr("Stops it and starts it again, so it picks up changed settings")
             SetButton {
                 text: qsTr("Restart")
                 icon: "refresh"
                 tone: page.tone
-                enabled: !actionProc.running && page.selectedUnit !== null
                 busy: actionProc.running && page.pendingVerb === "restart"
+                busyText: qsTr("Restarting…")
                 onClicked: page.run("restart", page.selectedUnit, page.selectedScope)
             }
+        }
+
+        SetRow {
+            visible: sel.acts && page.canToggleEnable(page.selectedUnit)
+                     && page.selectedUnit.enabled === "disabled" && sel.free("enable")
+            icon: "rocket"
+            title: qsTr("Start with the computer")
+            sub: qsTr("It does not start by itself now")
             SetButton {
                 text: qsTr("Enable")
                 icon: "check"
                 tone: page.tone
-                visible: page.canToggleEnable(page.selectedUnit)
-                enabled: !actionProc.running && page.selectedUnit !== null
-                         && page.selectedUnit.enabled === "disabled"
                 busy: actionProc.running && page.pendingVerb === "enable"
+                busyText: qsTr("Enabling…")
                 onClicked: page.run("enable", page.selectedUnit, page.selectedScope)
             }
-            SetButton {
-                text: qsTr("Disable")
-                icon: "warn"
-                danger: true
-                confirmText: qsTr("Click again to disable")
-                tone: page.tone
-                visible: page.canToggleEnable(page.selectedUnit) && !page.isSession(page.selected)
-                enabled: !actionProc.running && page.selectedUnit !== null
-                         && page.selectedUnit.enabled === "enabled"
-                busy: actionProc.running && page.pendingVerb === "disable"
-                onClicked: page.run("disable", page.selectedUnit, page.selectedScope)
-            }
-            Item { Layout.fillWidth: true }
         }
 
         SetRow {
-            visible: page.selectedUnit !== null && !page.isCore(page.selected)
-                     && (page.isSession(page.selected) || !page.canToggleEnable(page.selectedUnit))
+            visible: sel.acts && page.canToggleEnable(page.selectedUnit) && !sel.session
+                     && page.selectedUnit.enabled === "enabled" && sel.free("disable")
+            icon: "rocket"
+            title: qsTr("Stop starting with the computer")
+            sub: qsTr("It starts by itself now · it keeps running until stopped")
+            SetButton {
+                text: qsTr("Disable")
+                icon: "ban"
+                danger: true
+                confirmText: qsTr("Click again to disable")
+                tone: page.tone
+                busy: actionProc.running && page.pendingVerb === "disable"
+                busyText: qsTr("Disabling…")
+                onClicked: page.run("disable", page.selectedUnit, page.selectedScope)
+            }
+        }
+
+        SetRow {
+            visible: sel.acts && (sel.session || !page.canToggleEnable(page.selectedUnit))
+            icon: "lock"
             title: qsTr("Limits")
-            sub: page.isSession(page.selected)
+            sub: sel.session
                  ? qsTr("A session service · it can be restarted here, but not stopped or turned off")
-                 : qsTr("Its start-up setting is \"") + (page.selectedUnit ? page.selectedUnit.enabled || "none" : "")
-                   + qsTr("\", which other services control, so Enable and Disable are not offered.")
+                 : qsTr("Other services decide when it starts (%1), so Enable and Disable are not offered")
+                   .arg(page.selectedUnit ? (page.startupWords(page.selectedUnit.enabled) || qsTr("no setting")) : "")
         }
 
         SetRow {
             visible: page.actionNote !== ""
+            icon: actionProc.running || page.verifying ? "clock" : (page.actionGood ? "check" : "warn")
             title: qsTr("Result")
             sub: page.actionNote
         }
     }
 
     // ══ LIST ═══════════════════════════════════════════════════════════
+    // The list's states are ROWS, as Health draws "Listing services…" (batch 5: they were centred
+    // hero cards, and the finished-but-empty list said "Reading…" for ever). Reading, could not
+    // read, nothing listed and nothing matches each say what is happening and what to do.
     SetCard {
         heading: page.scope === "user" ? qsTr("My services") : qsTr("System services")
         tone: page.tone
-        note: page.filtered.length > page.rowCap
-              ? qsTr("Showing the first ") + page.rowCap + qsTr(" of ") + page.filtered.length
-                + qsTr(". Narrow the filter to see the rest.")
-              : ""
 
-        SetEmpty {
-            Layout.fillWidth: true
-            visible: (page.scope === "user" ? page.userError : page.systemError) !== ""
-            error: true
-            icon: "warn"
-            title: qsTr("Could not read services")
-            text: page.scope === "user" ? page.userError : page.systemError
+        SetRow {
+            visible: !page.probed || (page.listing && page.units.length === 0)
+            icon: "clock"
+            title: qsTr("Listing services…")
+            sub: qsTr("Asking systemd what is installed and what is running · this takes a moment")
         }
 
-        SetEmpty {
-            Layout.fillWidth: true
-            visible: (page.scope === "user" ? page.userProbed : page.systemProbed)
-                     && page.filtered.length === 0
-            icon: page.units.length === 0 ? "refresh" : "search"
-            title: page.units.length === 0 ? qsTr("Reading…") : qsTr("No service matches")
-            text: page.units.length === 0 ? "" : qsTr("Try another filter, or show All.")
+        SetRow {
+            visible: page.probed && !page.listing && page.scopeError !== ""
+            icon: "warn"
+            title: qsTr("The services could not be read")
+            sub: page.scopeError + " " + qsTr("Read the list again above to retry.")
+        }
+
+        SetRow {
+            visible: page.probed && !page.listing && page.scopeError === "" && page.units.length === 0
+            icon: "list"
+            title: qsTr("No services were listed")
+            sub: qsTr("systemd answered with an empty list, which happens when Settings cannot reach it · Refresh asks again")
+        }
+
+        SetRow {
+            visible: page.probed && page.units.length > 0 && page.filtered.length === 0
+            icon: "search"
+            title: qsTr("No service matches")
+            sub: qsTr("Try another filter, or show All")
+        }
+
+        SetRow {
+            visible: page.filtered.length > page.rowCap
+            icon: "list"
+            title: qsTr("Showing the first %1 of %2").arg(page.rowCap).arg(page.filtered.length)
+            sub: qsTr("Narrow the filter to see the rest")
         }
 
         Repeater {
@@ -566,33 +661,16 @@ SetPage {
             delegate: SetRow {
                 id: unitRow
                 required property var modelData
+                icon: "gear"
                 title: modelData.unit.replace(/\.service$/, "")
-                sub: modelData.description !== "" && modelData.description !== modelData.unit
-                     ? modelData.description : ""
+                sub: page.unitCaption(modelData)
+                chip: page.stateWord(modelData)
+                chipTone: page.stateTone(modelData)
                 navigates: true
                 onActivated: {
                     page.selected = unitRow.modelData.unit;
                     page.selectedScope = page.scope;
                     page.actionNote = "";
-                }
-
-                RowLayout {
-                    spacing: Theme.s2
-
-                    SetPill {
-                        level: unitRow.modelData.active === "active" ? 0
-                               : unitRow.modelData.active === "failed" ? 2 : -1
-                        text: unitRow.modelData.active === "active"
-                              ? (unitRow.modelData.sub === "running" ? qsTr("running") : qsTr("active"))
-                              : unitRow.modelData.active === "failed" ? qsTr("failed")
-                              : unitRow.modelData.active
-                    }
-
-                    SetPill {
-                        visible: unitRow.modelData.enabled !== ""
-                        level: unitRow.modelData.enabled === "enabled" ? 0 : -1
-                        text: unitRow.modelData.enabled
-                    }
                 }
             }
         }
