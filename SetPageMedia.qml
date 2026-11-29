@@ -26,8 +26,15 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Library")
+        // the row is the APP (batch 5: its title was the playing track and its disc the apps grid);
+        // what is playing is its caption
+        icon: "music"
+        headline: qsTr("Media")
+        subtitle: Sys.playerHasTrack
+                  ? qsTr("Now playing: %1").arg(Sys.playerTitle + (Sys.playerArtist !== "" ? " · " + Sys.playerArtist : ""))
+                  : qsTr("Nothing is playing")
         status: SettingsStore.value("app_media_auto_mixes", true) ? qsTr("Auto mixes on") : qsTr("Auto mixes off")
-        level: SettingsStore.value("app_media_auto_mixes", true) ? 0 : -1
+        level: -1
         live: Sys.playerHasTrack ? Sys.playerTitle + (Sys.playerArtist !== "" ? " · " + Sys.playerArtist : "") : qsTr("nothing playing")
         // live: how far into the playing track (ring); absent when no player reports a position
         ringFrac: page.trackFrac
@@ -44,16 +51,19 @@ SetPage {
         heading: qsTr("Library")
         tone: page.tone
         SetRow {
+            icon: "music"
             title: qsTr("Auto mixes")
             sub: qsTr("Makes mixes like Recently Added and by genre")
             SetSwitch { key: "app_media_auto_mixes"; defaultValue: true }
         }
         SetRow {
+            icon: "play"
             title: qsTr("Resume where playback stopped")
             sub: qsTr("Picks a track up from where you left off")
             SetSwitch { key: "app_media_resume"; defaultValue: true }
         }
         SetRow {
+            icon: "refresh"
             title: qsTr("Repeat")
             sub: qsTr("Off, all tracks or one track on repeat")
             SetChoice {
