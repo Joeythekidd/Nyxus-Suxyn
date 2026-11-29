@@ -217,7 +217,7 @@ SetPage {
         SetRow {
             visible: page.probed && page.mice.length === 0 && page.touchpads.length === 0
             icon: "mouse"
-            title: page.listFailed ? qsTr("Not known") : qsTr("None attached")
+            title: qsTr("Mice and touchpads")
             sub: page.listFailed ? qsTr("The list could not be read, so attached devices cannot be shown")
                                  : qsTr("No mouse or touchpad is reported")
         }
