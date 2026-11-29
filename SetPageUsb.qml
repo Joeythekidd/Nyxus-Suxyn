@@ -36,7 +36,7 @@ SetPage {
         // the plug (the "usb" disc is the removable-media drawing, which reads as a phone; see report)
         icon: "plug"
         status: UsbWatch.scanned ? qsTr("%1 attached").arg(UsbWatch.devices.length) : qsTr("Reading")
-        level: UsbWatch.scanned && UsbWatch.devices.length > 0 ? 0 : -1
+        level: -1      // a count, not a health: neutral (it was green whenever something was plugged in)
         readouts: [
             { label: qsTr("Devices"), value: UsbWatch.scanned ? String(UsbWatch.devices.length) : "—" },
             { label: qsTr("Mounted"), value: UsbWatch.scanned ? String(UsbWatch.devices.filter(function (d) { return d.mount !== ""; }).length) : "—" },
