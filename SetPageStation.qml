@@ -187,8 +187,10 @@ SetPage {
         SetRow {
             icon: "right"
             title: qsTr("Walking")
-            sub: page.roomsOn ? qsTr("On · the arrows walk the grid, and the map and carry key work")
-                              : qsTr("Off · the Rooms keys do nothing")
+            // the same page says whether the keys exist (Keys › Carry): never "the arrows walk" without them
+            sub: !page.roomsOn ? qsTr("Off · the Rooms keys do nothing")
+               : page.keyRows.length === 0 ? qsTr("On · but the Rooms keys are not installed (see Keys)")
+               : qsTr("On · the arrows walk the grid, and the map and carry key work")
             SetSwitch {
                 tone: page.tone
                 checked: page.roomsOn
@@ -359,7 +361,8 @@ SetPage {
             icon: "home"
             title: qsTr("Room")
             sub: page.room !== "" ? qsTr("Workspace %1 · %2").arg(Rooms.wsOfRoom(page.room))
-                                        .arg(page.shelf.length === 1 ? qsTr("1 pinned") : qsTr("%1 pinned").arg(page.shelf.length))
+                                        .arg(page.shelf.length === 0 ? qsTr("nothing pinned")
+                                             : page.shelf.length === 1 ? qsTr("1 pinned") : qsTr("%1 pinned").arg(page.shelf.length))
                                   : qsTr("No rooms yet")
             SetChoice {
                 visible: page.roomList.length > 0
