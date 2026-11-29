@@ -18,6 +18,7 @@ FAMILY = {"art:wifi-0": "art:wifi-4", "art:wifi-1": "art:wifi-4", "art:wifi-2": 
           "art:wifi-off": "art:wifi-4", "art:network-wireless": "art:wifi-4",
           "art:security-medium": "art:security-high", "art:security-low": "art:security-high",
           "gen:sound-off": "gen:sound-high", "gen:sound-low": "gen:sound-high", "gen:sound-mid": "gen:sound-high",
+          "gen:sound-zero": "gen:sound-high",
           "gen:mic-off": "gen:mic", "gen:bell-off": "gen:bell", "gen:bt-off": "gen:bt", "gen:eye-off": "gen:eye"}
 YY, XX = np.mgrid[0:SIZE, 0:SIZE]; K = SIZE / 64.0
 def raster(markup):
