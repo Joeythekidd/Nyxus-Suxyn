@@ -516,9 +516,12 @@ Flickable {
                         T { visible: text !== ""; text: col.h("clockAp", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim; font.letterSpacing: Theme.trackMicro; lineHeight: Theme.lhLabel }
                     }
                 }
-                T { text: cf.hasNew ? col.h("clockDateLong", "") : col.h("clockDate", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted; font.letterSpacing: 1.5 }
-                T { visible: text !== ""; text: cf.hasNew ? col.h("clockPlaceLine", "") : col.h("clockPlace", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
-                T { visible: cf.hasNew && text !== ""; text: col.h("clockYearLine", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                T { anchors.horizontalCenter: parent.horizontalCenter
+                    text: cf.hasNew ? col.h("clockDateLong", "") : col.h("clockDate", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted; font.letterSpacing: 1.5 }
+                T { visible: text !== ""; anchors.horizontalCenter: parent.horizontalCenter
+                    text: cf.hasNew ? col.h("clockPlaceLine", "") : col.h("clockPlace", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                T { visible: cf.hasNew && text !== ""; anchors.horizontalCenter: parent.horizontalCenter
+                    text: col.h("clockYearLine", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
                 // how much of today has gone
                 Item {
                     visible: cf.hasNew
