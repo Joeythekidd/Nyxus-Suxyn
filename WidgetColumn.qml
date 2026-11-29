@@ -878,8 +878,8 @@ Flickable {
                     T { anchors.verticalCenter: parent.verticalCenter; text: col.h("mpTimes", ""); mono: true; font.pixelSize: Theme.tLabel; color: Theme.textMuted }
                     Row {
                         // the key's 36 px hit box is wider than its 16 px glyph: push the group out by the
-                        // difference so the last glyph's ink ends on the content edge, like every trailing item
-                        anchors { right: parent.right; rightMargin: -Math.round((Theme.gramRowCompact - Theme.iconMenu) / 2); verticalCenter: parent.verticalCenter }
+                        // difference (+ s1 for the glyph's own side bearing, measured) so the last glyph's ink ends on the content edge, like every trailing item
+                        anchors { right: parent.right; rightMargin: -(Math.round((Theme.gramRowCompact - Theme.iconMenu) / 2) + Theme.s1); verticalCenter: parent.verticalCenter }
                         spacing: Theme.s2
                         IconKey { visible: col.h("mpCanPrev", false); theme: true; name: "prev"; width: Theme.gramRowCompact; height: Theme.gramRowCompact; onTapped: col.call("mpPrev") }
                         IconKey { visible: col.h("mpCanToggle", false); theme: true; name: col.h("mpPlaying", false) ? "pause" : "play"; glyph: 20
