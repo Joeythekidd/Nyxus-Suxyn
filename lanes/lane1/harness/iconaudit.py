@@ -2,7 +2,10 @@
 # iconaudit.py <SetDiscArt.js> <SetIcons.js> <NyxIcons.js>
 # FILLS: every filled element of every drawing (ART at 32 px, SM at 16 px) with its effective size vs the
 # drawing's main stroke; a fill is allowed only as a round dot no wider than 1.5x the stroke (owner 2026-11-28).
-# WEIGHTS: every stroke's effective px width per tier. TIERS: SM == the ART drawing (or its 4/3 derivation).
+# WEIGHTS (round 4): EVERY stroke's effective px width per tier must be the tier's line (1.40 px at 16, 2.10 at 32,
+# +-0.06); the only drawings allowed other widths are EXEMPT below, each as the approved StMenuIcons render draws
+# it (measured there with lead/fr3/covw.py). The generated glyphs (NyxIcons / EXTRA) are one width by construction
+# (2.19 x 2.56 / 2.44 x 1.72 in SetIcons.js) and are checked from that code.
 import re, json, sys, xml.etree.ElementTree as ET
 art_js, icons_js, nyx_js = sys.argv[1:4]
 s = open(art_js).read()
@@ -56,11 +59,24 @@ for n, cs in sorted(G.items()):
 print("FILL SUMMARY", len(bad), "fills that are not small dots")
 for b in bad: print("  ", b)
 print()
-off = []
+EXEMPT = {  # name: the approved StMenuIcons measurement that allows it
+    "applications-all": "grid 1.20 px at 16", "document-open-with-symbolic": "grid 1.20 px at 16",
+    "list-add-symbolic": "plus 1.55 px at 16", "utilities-terminal-symbolic": "underscore 1.00 px at 16, ~1.1 at 22",
+    "edit-paste-symbolic": "text lines 1.20 px at 16, 1.0-1.1 at 22"}
+off, exempt = [], []
 for (tier, n), (m, ws) in sorted(weights.items()):
     tgt = 2.10 if tier == "ART" else 1.40
-    flag = "" if abs(m - tgt) <= 0.06 else "  <-- main %.2f vs tier %.2f" % (m, tgt)
-    if flag: off.append((tier, n, m, ws))
-    print("WEIGHT %s %-34s main %.2f all %s%s" % (tier, n, m, ws, flag))
-print("WEIGHT SUMMARY drawings off the tier weight:", len(off))
-for o in off: print("   ", o)
+    bad = [w for w in ws if abs(w - tgt) > 0.06]
+    if bad and n in EXEMPT: exempt.append((tier, n, ws, EXEMPT[n])); flag = "  (EXEMPT: approved %s)" % EXEMPT[n]
+    elif bad: off.append((tier, n, ws)); flag = "  <-- FAIL: strokes %s vs tier %.2f" % (bad, tgt)
+    else: flag = ""
+    print("WEIGHT %s %-34s all %s%s" % (tier, n, ws, flag))
+import re as _re
+w16 = _re.search(r"SM_DENSE\.indexOf\(k\) >= 0 \? ([\d.]+) : ([\d.]+)", ic); w32 = _re.search(r"DISC_FINE\.indexOf\(k\) >= 0 \? ([\d.]+) : ([\d.]+)", ic)
+dense = _re.search(r"var SM_DENSE = (\[[^\]]*\])", ic).group(1); fine = _re.search(r"var DISC_FINE = (\[[^\]]*\])", ic).group(1)
+g16 = float(w16.group(2)) * 2.56 * 16 / 64; g32 = float(w32.group(2)) * 1.72 * 32 / 64
+print("WEIGHT GEN generated glyphs: %.2f px at 16, %.2f px at 32; lighter lists SM_DENSE=%s DISC_FINE=%s" % (g16, g32, dense, fine))
+if abs(g16 - 1.40) > 0.06 or abs(g32 - 2.10) > 0.06 or dense != "[]" or fine != "[]": off.append(("GEN", "generated glyphs", [g16, g32]))
+print("WEIGHT SUMMARY strokes off the tier weight: %d drawing-tiers FAIL, %d drawing-tiers EXEMPT" % (len(off), len(exempt)))
+for o in off: print("   FAIL", o)
+for e in exempt: print("   EXEMPT", e)

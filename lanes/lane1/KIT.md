@@ -87,12 +87,17 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
 - **One name, one drawing at both tiers.** Every hand-drawn disc has a small glyph from the SAME drawing (17 st-icons
   discs added to the generator; the NYXUS-Dark discs get a small glyph derived from the disc markup at 4/3). The
   wallpaper, screensaver and run discs are outlines now (no fills).
-- **One weight per tier:** every drawing's line is 1.40 px at 16 and 2.10 px at 32 (`harness/iconaudit.py` prints
-  every stroke of every hand-drawn drawing; the generated glyphs are all drawn at 2.19 x 2.56 / 2.44 x 1.72 since
-  round 3: the lighter "dense" and "fine" lists are EMPTY). Exceptions, each as the approved StMenuIcons render draws
-  it (measured on that render: folder 1.38, grid 1.20, plus 1.55): the two 4-square grids (`applications-all`,
-  `document-open-with-symbolic`) 1.20 / 1.70 and the plus (`list-add-symbolic`) 1.55 / 2.40. Secondary marks inside a
-  drawing are finer by drawing: the night star, the Pictures sun, the unplugged-port pins, the magnifier's lens.
+- **One weight per tier, EVERY stroke** (round 4): every stroke of every drawing is 1.40 px at 16 and 2.10 px at 32
+  (the generator sets each stroke-width through every scale on the way; the generated glyphs are 2.19 x 2.56 /
+  2.44 x 1.72, the lighter "dense" and "fine" lists EMPTY). `harness/iconaudit.py` checks every stroke and FAILS any
+  other width (round 4: 0; at a0ce901 it finds 56 drawing-tiers with finer strokes). The secondary marks that were
+  finer (the LED, the USB contacts, the port's pins, the locks, the keyhole, the night star, the Pictures sun, the
+  magnifier's lens, the bug, the globe, the screensaver, the Wi-Fi base ...) are at the tier weight. EXEMPT, each as
+  the approved StMenuIcons render draws it (lead/fr3 `covw.py` on `.preview-home/shots/StMenuIcons.png`; a frame there
+  measures 1.40 px at 16): the two 4-square grids (`applications-all`, `document-open-with-symbolic`) 1.20 / 1.70
+  (approved 1.20 at 16); the plus (`list-add-symbolic`) 1.55 / 2.40 (approved 1.55); the terminal's prompt and
+  underscore (`utilities-terminal-symbolic`) 1.20 / 1.70 (approved underscore 1.00 at 16, ~1.1 at 22); the
+  clipboard's text lines (`edit-paste-symbolic`) 1.20 / 1.70 (approved 1.20 at 16, 1.0-1.1 at 22).
 - **Decoration is the look's accent:** the night star and the Pictures sun take `Theme.tealGlow` (grammar 9c3: cyan on
   Glacier, orange on Magma), the disk's LED is a short line in the ink. The palette
   (`preferences-desktop-theme`, `brush`) is the Direction A mockup's drawing since round 4: an outline circle in the

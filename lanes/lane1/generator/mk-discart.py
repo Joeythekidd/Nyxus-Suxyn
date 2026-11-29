@@ -165,6 +165,42 @@ art.update(wifi_family(art["network-wireless"]))
 sm.update(wifi_family(sm["network-wireless"]))
 for n in ("st-netusage-b", "st-netusage-c"):   # rejected candidates (the owner chose A = nyxus-netusage); unused
     art.pop(n, None); sm.pop(n, None)
+# ONE WEIGHT FOR EVERY STROKE (round 4, verifier fr3 N1, owner: "glyphs under weight" is a defect). EVERY stroke of
+# every drawing is set to the tier's line: 2.10 px on a 32 px disc (4.2 units after every scale() on the way) and
+# 1.40 px on a 16 px small glyph (5.6 units); a derived small glyph (the disc drawing x 4/3) comes out at 5.6 by
+# itself. The secondary marks that were finer (the disk's LED and slot, the USB contacts, the port's pins, the
+# locks, the night star, the Pictures sun, the magnifier's lens, the keyhole, the bug, the screensaver, the locale
+# globe, the Wi-Fi base ...) are at the tier weight now.
+# EXEMPT, each as the APPROVED StMenuIcons render draws it (lead/fr3 covw.py on .preview-home/shots/StMenuIcons.png,
+# 2x render, coverage summed across the stroke; frame / folder lines there measure 1.40 px at 16, 1.30-1.40 at 22):
+#   applications-all, document-open-with-symbolic  the 4-square grids: 1.20 px at 16 (round 2 / verifier r2)
+#   list-add-symbolic                               the plus: 1.55 px at 16 (heavier, as approved)
+#   utilities-terminal-symbolic                     the prompt and underscore: underscore 1.00 px at 16, ~1.1 at 22
+#   edit-paste-symbolic                             the clipboard's text lines: 1.20 px at 16, 1.0-1.1 at 22
+EXEMPT = {"applications-all", "document-open-with-symbolic", "list-add-symbolic", "utilities-terminal-symbolic",
+          "edit-paste-symbolic"}
+TIER_UNITS = {"ART": 4.2, "SM": 5.6}
+def one_weight(markup, units):
+    out, last, stack = [], 0, [1.0]
+    for m in re.finditer(r"<(/?)([A-Za-z]+)([^>]*?)(/?)>", markup):
+        closing, tag, attrs, selfclose = m.groups()
+        if closing:
+            if tag == "g" and len(stack) > 1: stack.pop()
+            continue
+        sc = stack[-1]
+        t = re.search(r'transform="([^"]*)"', attrs)
+        if t:
+            for v in re.findall(r"scale\(([\d.]+)", t.group(1)): sc *= float(v)
+        if 'stroke-width="' in attrs:
+            new = re.sub(r'stroke-width="[\d.]+"', 'stroke-width="%.2f"' % (units / sc), attrs)
+            out.append(markup[last:m.start(3)]); out.append(new); last = m.end(3)
+        if tag == "g" and not selfclose: stack.append(sc)
+    out.append(markup[last:])
+    return "".join(out)
+for n in list(art):
+    if n not in EXEMPT: art[n] = one_weight(art[n], TIER_UNITS["ART"])
+for n in list(sm):
+    if n not in EXEMPT: sm[n] = one_weight(sm[n], TIER_UNITS["SM"])
 # ONE NAME, ONE DRAWING AT BOTH TIERS (grammar 9d: "the small tier is the same drawing with the disc and
 # ring removed"; verifier r1, 3c f-k). A disc drawing with no hand-drawn small file gets its small glyph
 # DERIVED from the same markup: scaled by 4/3 about the centre, which is the ratio of the hand-drawn pairs
