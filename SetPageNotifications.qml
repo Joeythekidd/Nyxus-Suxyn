@@ -130,38 +130,26 @@ SetPage {
     readonly property bool quietNow: {
         page._minuteTick;
         page.quietBlock;
-        return Sys.quietHoursActive();
+        // the live Sys answers this; a host without it (a preview) is never in quiet hours
+        return typeof Sys.quietHoursActive === "function" ? Sys.quietHoursActive() : false;
     }
 
     function _toggle(key, fallback) {
         SettingsStore.setValue(key, !SettingsStore.boolValue(key, fallback));
     }
 
-    // 24 hourly arrival counts, refreshed when one arrives and once a minute
-    property var hourly: []
-    function refreshHourly() { page.hourly = Sys.hourlyArrivals(); }
-    Connections { target: Sys; function onNotifArrivalsChanged() { page.refreshHourly(); } }
-    Timer { interval: 60000; running: true; repeat: true; onTriggered: page.refreshHourly() }
-    Component.onCompleted: page.refreshHourly()
-
-    SetInstGeneric {
-        label: qsTr("Inbox")
-        status: Sys.dnd ? qsTr("Quiet") : (page.quietNow ? qsTr("Quiet hours") : qsTr("Open"))
-        level: Sys.dnd || page.quietNow ? -1 : 0
-        live: Sys.dnd ? qsTr("Do Not Disturb is on") : (page.quietOn ? qsTr("Quiet hours ") + page.quietFrom + "–" + page.quietTo : "")
-        readouts: [
-            { label: qsTr("Waiting"), value: String(page.liveCount) },
-            { label: qsTr("Shown for"), value: String(page.toastSecs), unit: "s" },
-            { label: qsTr("Stack"), value: String(page.toastStack) },
-            { label: qsTr("Quiet hours"), value: page.quietOn ? page.quietFrom + "–" + page.quietTo : qsTr("Off") }
-        ]
-        // arrivals per hour over the last 24 h (Sys stamps every one); flat until two have landed
-        spark: page.hourly
-    }
+    // DIRECTION A (Settings batch 1, 2026-11-28): the "Inbox" summary row is gone (its green "Open"
+    // chip read as a status on a row that looked like a link; its sparkline of hourly arrivals had
+    // no place in a row and was never drawn, so the hourly refresh that fed it went with it). The
+    // waiting count is on the Recent notifications row, every row has the glyph of what it is
+    // about, and the desktop's own announcements are named as such (the section was "What may
+    // interrupt you", beside "Interruptions").
 
     // ══ INTERRUPTIONS ══════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Interruptions")
+        summary: Sys.dnd ? qsTr("Do Not Disturb") : (page.quietNow ? qsTr("Quiet hours") : "")
+        summaryTone: "dim"
         tone: page.tone
         note: qsTr("Do Not Disturb stays on after a restart. Timers and reminders ")
               + qsTr("honour it. Quiet hours set elsewhere ")
@@ -172,12 +160,15 @@ SetPage {
         SetRow {
             icon: "bell"
             title: qsTr("Recent notifications")
-            sub: qsTr("See what arrived, and clear it")
+            sub: page.liveCount === 0 ? qsTr("Nothing waiting · see what arrived, and clear it")
+                                      : qsTr("Waiting for you · see them, and clear them")
+            valueText: page.liveCount > 0 ? String(page.liveCount) : ""
             navigates: true
             onActivated: Bus.openSettings("@notify")
         }
 
         SetRow {
+            icon: "bell-off"
             title: qsTr("Do Not Disturb")
             sub: Sys.dnd
                  ? qsTr("On · notifications wait · stays on after a restart")
@@ -191,6 +182,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "moon"
             title: qsTr("Quiet hours")
             sub: !page.quietOn
                  ? qsTr("Off · turn on to hold notifications on a nightly schedule")
@@ -207,6 +199,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "clock"
             title: qsTr("Quiet from")
             sub: qsTr("When the quiet window starts")
             available: page.quietOn
@@ -221,6 +214,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "clock"
             title: qsTr("Quiet until")
             sub: page.quietFrom === page.quietTo
                  ? qsTr("Start and end are the same, so quiet hours never begin")
@@ -237,6 +231,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "warn"
             title: qsTr("Let urgent ones through")
             sub: qsTr("Critical notifications and alarms still appear during Do Not Disturb and quiet hours")
 
@@ -248,14 +243,7 @@ SetPage {
         }
 
         SetRow {
-            title: qsTr("Waiting")
-            sub: page.liveCount === 0
-                 ? qsTr("Nothing held")
-                 : qsTr("Notifications being held for you")
-            valueText: page.liveCount === 0 ? "0" : String(page.liveCount)
-        }
-
-        SetRow {
+            disc: "system-lock-screen"
             title: qsTr("Lock screen")
             sub: qsTr("Notifications and media while locked · the switches are in Privacy")
             navigates: true
@@ -279,6 +267,7 @@ SetPage {
         // because this is where "things that appear on their own" are set,
         // and it had no setting anywhere before now.
         SetRow {
+            icon: "sound-mid"
             title: qsTr("Volume and brightness popup")
             // Redesign build phase: the popup sits just above the bar now (never over it, and no
             // longer halfway up the screen); this choice moves it along the bar.
@@ -301,6 +290,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "clock"
             title: qsTr("How long they stay")
             // TRK-3664: the card now SHOWS this. A hairline along its bottom
             // edge drains over exactly this many seconds, and it stops while
@@ -322,6 +312,7 @@ SetPage {
         // counted on a pill at the far end of the stack. Nothing is lost
         // either way: the record is in the flyout.
         SetRow {
+            icon: "layers"
             title: qsTr("How many at once")
             sub: qsTr("Beyond this the oldest closes · all stay in the panel")
 
@@ -333,6 +324,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "screen"
             title: qsTr("Corner")
             sub: qsTr("Bottom left or bottom right of the screen")
 
@@ -348,6 +340,7 @@ SetPage {
         }
 
         SetRow {
+            icon: page.soundOn ? "sound-high" : "sound-off"
             title: qsTr("Sound")
             sub: qsTr("Plays the standard notification sound")
 
@@ -375,6 +368,7 @@ SetPage {
               + qsTr("They never fade on a timer.")
 
         SetRow {
+            icon: "menu"
             title: qsTr("App buttons")
             sub: qsTr("Reply, Snooze, Open and other actions from the app · shown only if the app offers them")
 
@@ -386,6 +380,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "clock"
             title: qsTr("Time left")
             sub: qsTr("A thin line along the bottom that shrinks as time runs out · paused on hover")
 
@@ -401,6 +396,7 @@ SetPage {
         // unchanged, only the animation of it. The switch lives on
         // Accessibility and this is the pointer to it, not a second copy.
         SetRow {
+            icon: "wind"
             title: qsTr("Motion")
             sub: page.stillOn
                  ? qsTr("Reduce motion is on · cards appear and go without animating")
@@ -412,7 +408,7 @@ SetPage {
 
     // ══ WHAT MAY INTERRUPT ═════════════════════════════════════════════
     SetCard {
-        heading: qsTr("What may interrupt you")
+        heading: qsTr("Desktop announcements")
         tone: page.tone
         note: qsTr("These are the desktop's own announcements. Apps send their own notifications, and those follow Do Not Disturb.")
 
@@ -421,6 +417,7 @@ SetPage {
         // Two pages writing one key meant this page's Reset silently reset
         // a USB setting, and USB had no reset at all.
         SetRow {
+            icon: "usb"
             title: qsTr("Removable drives")
             sub: page.usbOn ? qsTr("On · set in USB & removable devices")
                             : qsTr("Off · set in USB & removable devices")
@@ -429,6 +426,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "wifi"
             title: qsTr("Wi-Fi")
             sub: qsTr("When you join a network, leave it, or a join fails")
 
@@ -447,6 +445,7 @@ SetPage {
         // pulling the cable was the one connectivity event on the machine
         // that happened in complete silence.
         SetRow {
+            disc: "network-wired"
             title: qsTr("Wired")
             sub: qsTr("When a network cable is plugged in or removed")
 
@@ -458,6 +457,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "bt"
             title: qsTr("Bluetooth")
             sub: qsTr("When a device connects or disconnects, such as headphones")
 
@@ -469,6 +469,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "battery"
             title: qsTr("Battery")
             sub: qsTr("At 20%, at 10%, and when the charger is unplugged")
 
@@ -480,6 +481,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "refresh"
             title: qsTr("Updates")
             sub: qsTr("New updates are announced here · install them in Updates")
             navigates: true
