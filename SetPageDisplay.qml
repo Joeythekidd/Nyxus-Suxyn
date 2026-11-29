@@ -971,6 +971,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "clock"
             title: qsTr("Warm from")
             sub: qsTr("When the warmer colours start")
             visible: SettingsStore.stringValue("display_nightlight_when", "now") === "custom"
@@ -994,6 +995,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "clock"
             title: qsTr("Cool again")
             sub: qsTr("When the colours go back to normal")
             visible: SettingsStore.stringValue("display_nightlight_when", "now") === "custom"
@@ -1187,7 +1189,8 @@ SetPage {
     SetCard {
         heading: qsTr("Arrange displays")
         tone: page.tone
-        visible: page.probed && page.monitors.length > 0
+        // one screen has nothing to arrange (the canvas showed a lone tile)
+        visible: page.probed && page.monitors.length > 1
         note: qsTr("Drag each output to match the desk. The command is staged and then confirmed, exactly like a resolution change, so a bad layout rolls back instead of becoming the next boot.")
 
         Item {
@@ -1309,9 +1312,10 @@ SetPage {
         }
 
         SetRow {
+            icon: "display"      // "output" picked the speaker
             title: qsTr("Selected output")
-            sub: qsTr("Click or drag a screen, then apply the layout")
-            valueText: page.draftLabel()
+            sub: page.pickedMonitor() ? qsTr("Placed at %1 · click or drag a screen, then apply").arg(page.draftLabel().replace("×", ", "))
+                                      : qsTr("Click or drag a screen, then apply the layout")
 
             SetChoice {
                 tone: page.tone
@@ -1322,28 +1326,33 @@ SetPage {
             }
         }
 
+        // Apply and Reset are rows of their own, shown while there is a change to apply (they were
+        // two buttons in one row, both greyed while the draft matched the screens)
         SetRow {
+            icon: "grid"         // "layout" picked the keyboard
             title: qsTr("Layout")
             sub: page.arrangementDirty()
                  ? qsTr("Ready to apply · you can undo it for 15 seconds")
                  : qsTr("Matches the current layout")
 
-            RowLayout {
-                spacing: Theme.s4
-                SetButton {
-                    text: qsTr("Reset draft")
-                    tone: page.tone
-                    enabled: page.arrangementDirty()
-                    onClicked: page.resetArrangement()
-                }
-                SetButton {
-                    text: qsTr("Apply layout")
-                    primary: true
-                    tone: page.tone
-                    enabled: page.arrangementDirty() && !actor.running
-                    busy: actor.running && page.pendingMonitor === qsTr("display layout")
-                    onClicked: page.applyArrangement()
-                }
+            SetButton {
+                visible: page.arrangementDirty()
+                text: qsTr("Apply layout")
+                tone: page.tone
+                enabled: !actor.running
+                busy: actor.running && page.pendingMonitor === qsTr("display layout")
+                onClicked: page.applyArrangement()
+            }
+        }
+        SetRow {
+            visible: page.arrangementDirty()
+            icon: "undo"
+            title: qsTr("Start over")
+            sub: qsTr("Puts the screens back where they are now")
+            SetButton {
+                text: qsTr("Reset")
+                tone: page.tone
+                onClicked: page.resetArrangement()
             }
         }
     }
@@ -1364,9 +1373,11 @@ SetPage {
         }
 
         SetRow {
+            icon: "layers"
             title: qsTr("Mirror screen")
-            sub: qsTr("The screen that shows a copy of another")
-            valueText: page.modeLabel(page.pickedMirrorMonitor())
+            sub: page.pickedMirrorMonitor()
+                 ? qsTr("Shows a copy of another · now %1").arg(page.modeLabel(page.pickedMirrorMonitor()))
+                 : qsTr("The screen that shows a copy of another")
             available: page.monitors.length >= 2
             unavailableReason: qsTr("Needs a second display connected")
 
@@ -1384,6 +1395,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "display"
             title: qsTr("Show")
             sub: page.mirrorDetail()
             available: page.monitors.length >= 2
@@ -1399,6 +1411,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "layers"
             title: qsTr("Mirror")
             sub: page.mirrorDirty()
                  ? qsTr("Ready to apply · you can undo it for 15 seconds")
@@ -1406,22 +1419,24 @@ SetPage {
             available: page.monitors.length >= 2
             unavailableReason: qsTr("Needs a second display connected")
 
-            RowLayout {
-                spacing: Theme.s4
-                SetButton {
-                    text: qsTr("Reset mirror")
-                    tone: page.tone
-                    enabled: page.mirrorDirty()
-                    onClicked: page.resetMirrorDraft()
-                }
-                SetButton {
-                    text: qsTr("Apply mirror")
-                    primary: true
-                    tone: page.tone
-                    enabled: page.mirrorDirty() && !actor.running
-                    busy: actor.running && page.pendingMonitor === qsTr("display mirror")
-                    onClicked: page.applyMirror()
-                }
+            SetButton {
+                visible: page.mirrorDirty()
+                text: qsTr("Apply mirror")
+                tone: page.tone
+                enabled: !actor.running
+                busy: actor.running && page.pendingMonitor === qsTr("display mirror")
+                onClicked: page.applyMirror()
+            }
+        }
+        SetRow {
+            visible: page.monitors.length >= 2 && page.mirrorDirty()
+            icon: "undo"
+            title: qsTr("Start over")
+            sub: qsTr("Keeps the mirroring as it is now")
+            SetButton {
+                text: qsTr("Reset")
+                tone: page.tone
+                onClicked: page.resetMirrorDraft()
             }
         }
     }
