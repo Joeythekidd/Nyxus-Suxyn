@@ -1451,10 +1451,10 @@ Flickable {
                         border.width: Theme.hair; border.color: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, Theme.aBorder) }
                     Glyph { x: Theme.s4; y: col.mid(parent.height, 16); name: "weather-severe-alert-symbolic"; size: 16
                         color: wf.alert ? wf.alert.tone : Theme.textMuted }
-                    T { x: Theme.s4 + 16 + Theme.s4; y: wf.alertNote !== "" ? Theme.s2 : (parent.height - height) / 2
+                    T { x: Theme.s4 + 16 + Theme.s4; y: wf.alertNote !== "" ? Theme.s2 : col.mid(parent.height, height)
                         width: parent.width - x - alUntil.width - 2 * Theme.s4
                         text: wf.alert ? wf.alert.event : ""; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    T { id: alUntil; anchors { right: parent.right; rightMargin: Theme.s4 } y: wf.alertNote !== "" ? Theme.s2 + 2 : (parent.height - height) / 2
+                    T { id: alUntil; anchors { right: parent.right; rightMargin: Theme.s4 } y: wf.alertNote !== "" ? Theme.s2 + 2 : col.mid(parent.height, height)
                         text: wf.alert ? wf.alert.until : ""; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textMuted }
                     // its first official instruction (else who issued it), and how many more are in force
                     T { visible: wf.alertNote !== ""; x: Theme.s4 + 16 + Theme.s4; y: Theme.s2 + 17
