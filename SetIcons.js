@@ -326,7 +326,10 @@ var ALIAS = {
     "preferences-system-symbolic": "gear", "system-lock-screen-symbolic": "system-lock-screen",
     // round 3: the NYXUS-Dark "preferences-desktop" disc is the sun's picture (a ring with eight rays); Desktop is the
     // house window glyph at both tiers (the generator no longer takes that disc)
-    "preferences-desktop": "win"
+    "preferences-desktop": "win",
+    // round 4: the three shield states (security-medium / -low drawn for Settings Home), freedesktop names too
+    "security-high-symbolic": "security-high", "security-medium-symbolic": "security-medium",
+    "security-low-symbolic": "security-low"
 };
 // house glyph for a DRAWN name, for a tier the drawing does not exist in (a disc-only drawing at 16 px,
 // a small-only drawing at 32 px): the inverse of GLYPH_DISC plus the small drawings' subjects
@@ -346,7 +349,8 @@ var DRAWN_GLYPH = {
     "document-open-symbolic": "folder", "document-open-with-symbolic": "apps", "list-add-symbolic": "plus",
     "view-pin-symbolic": "star", "preferences-desktop-locale": "globe", "preferences-desktop-screensaver": "moon",
     "preferences-desktop": "win", "system-software-update": "refresh", "system-software-install": "dl",
-    "dialog-error": "warn", "utilities-system-monitor": "log", "system-run": "play", "tools-report-bug": "warn"
+    "dialog-error": "warn", "utilities-system-monitor": "log", "system-run": "play", "tools-report-bug": "warn",
+    "security-medium": "shield", "security-low": "shield"
 };
 // ONE answer for every name a surface may pass: { drawn: the SetDiscArt drawing or "", glyph: the
 // house glyph, known: false when the name meant nothing (the caller shows "gear" and is told once) }

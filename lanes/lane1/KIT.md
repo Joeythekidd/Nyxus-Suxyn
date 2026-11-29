@@ -99,7 +99,7 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
   small dots, all in the ink (dots 1.43x the line). No drawing uses `Theme.warn` or `Theme.ok` as decoration. `Theme.ok` is used only where the
   mark IS a status: the lock of `network-vpn` / `network-wireless-encrypted` ("secured"). The shield's tick
   (`security-high`) is in the ink since round 4, like the shield.
-- **One name, one drawing at both tiers** (`harness/tierpairs.py`: 49 identical, 10 differ only in a dot's radius, 0
+- **One name, one drawing at both tiers** (`harness/tierpairs.py`: 51 identical, 10 differ only in a dot's radius, 0
   different). Round 3: `network-wireless-encrypted` and `network-wired-disconnected` take their small glyph FROM the
   disc drawing (they were separate files with 2 arcs / no plug body / a red X).
 - **States keep their own drawings:** the Wi-Fi family is ONE drawing at both tiers (round 3): `wifi` (connected) =
@@ -108,6 +108,9 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
   the lock. Four volume levels in one geometry, scattered showers != showers, night light != sleep (= suspend, one
   action), restart != refresh, the Settings cog (six teeth and a hub) != the sun (a ring with eight rays), and
   `preferences-desktop` is the house window glyph (its NYXUS-Dark disc was a ring with eight rays, the sun again).
+- **Shield states** (round 4): `security-high` (the shield and a tick), `security-medium` (the shield and an alert
+  mark: a line and its point), `security-low` (the shield and a cross); the same shield, line and ink, both tiers;
+  `-symbolic` names too.
 
 ## 2. Colour: tokens to use (grammar 9c3, 6c)
 - **Ink**:

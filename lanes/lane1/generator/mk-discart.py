@@ -104,6 +104,20 @@ for n, d in [(x, st) for x in names_drawn] + [(x, house) for x in names_house]:
         if c in SLOT: return SLOT[c]
         left.setdefault(c, []).append(n); return mm.group(0)
     art[n] = re.sub(r"#[0-9a-fA-F]{6}\b", rep, body)
+# Round 4 (lead, for Settings Home): the two other shield STATES, drawn from security-high's own shield (the
+# same path, line and colour) with the tick replaced, outline only:
+#   security-medium  the shield and an alert mark: a stem (a line) and its point (a dot 4.2 across = 1.0x the
+#                    line, the owner's allowed point)
+#   security-low     the shield and a cross (two lines)
+if "security-high" in art:
+    sh = art["security-high"]
+    tick = re.search(r'<polyline points="24,32 30,38 42,26"[^>]*/>', sh)
+    if not tick or "@INK@" not in tick.group(0): sys.exit("security-high changed; redo the shield states by hand")
+    shield = sh[:tick.start()] + sh[tick.end():]
+    art["security-medium"] = shield + ('<path d="M32 22 V33" fill="none" stroke="@INK@" stroke-width="4.2" stroke-linecap="round"/>'
+                                       '<circle cx="32" cy="41" r="2.1" fill="@INK@"/>')
+    art["security-low"] = shield + ('<path d="M26.5 25.5 L37.5 36.5 M37.5 25.5 L26.5 36.5" fill="none" stroke="@INK@" '
+                                    'stroke-width="4.2" stroke-linecap="round"/>')
 # DERIVED: the Ethernet port on a live link = the unplugged drawing without its badge (the red ring
 # and the cross in it). The unplugged port is drawn small and up-left to leave room for the badge;
 # without it the same port is centred and drawn at the family's size, its strokes rescaled so the
