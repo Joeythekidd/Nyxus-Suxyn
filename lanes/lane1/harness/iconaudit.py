@@ -56,6 +56,25 @@ for n, cs in sorted(G.items()):
         c2 = c.lstrip("~")
         if c2.startswith("D "): print("FILL GEN %-20s D dot dia 2.2 units vs stroke 2.19 (sm) / 2.44 (disc): ratio 1.00 / 0.90 ok-dot" % n)
         if c2.startswith("F "): print("FILL GEN %-20s F shape (drawn as outline by glyphSvg)" % n)
+# round 4: the disc tier draws every glyph through SetIcons.DISC_FIT [scale, dx, dy]: strokes are divided by the scale
+# (the line stays the tier's), a filled point grows with it, so a point must stay <= 1.5x the line AFTER the fit
+mfit = re.search(r"var DISC_FIT = (\{.*?\});", ic)
+FIT = json.loads(mfit.group(1)) if mfit else {}
+for n, g in sorted(ART.items()):
+    sc = FIT.get("art:" + n, [1, 0, 0])[0]
+    for e in walk(g, 32):
+        if e["filled"] and e["tag"] == "circle":
+            main = max([x["sw"] for x in walk(g, 32) if x["stroked"]] or [0])
+            r = e["dim"] * sc / main if main else 0
+            line = "ART %-32s fitted point %.2fx the line (fit %.3f)" % (n, r, sc)
+            print("FILL FIT", line + ("" if r <= 1.5 + 1e-6 else "  FILL-FAIL"))
+            if r > 1.5 + 1e-6: bad.append(line)
+for k, f in sorted(FIT.items()):
+    if k.startswith("gen:") and any(c.lstrip("~").startswith("D ") for c in G.get(k[4:], [])):
+        r = 0.9 * f[0]
+        print("FILL FIT GEN %-28s D point %.2fx the line (fit %.3f)%s" % (k[4:], r, f[0], "" if r <= 1.5 else "  FILL-FAIL"))
+        if r > 1.5: bad.append("GEN " + k)
+print("FILL FIT SUMMARY: %d disc fits read from SetIcons.DISC_FIT" % len(FIT))
 print("FILL SUMMARY", len(bad), "fills that are not small dots")
 for b in bad: print("  ", b)
 print()
