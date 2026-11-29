@@ -461,6 +461,7 @@ function glyphSmUrl(name, color, faint) {
 // this file names a colour. SetDisc.qml builds ONE palette from Theme tokens and hands it in:
 //   g0, g1   the disc's dark ground      Theme.surfaceBase, Theme.voidBase
 //   r[0..4]  the ring, five stops        Theme.tealGlow, indigoGlow, violetGlow, plumGlow, plum
+//            (where they sit on the ring: ringStops(Theme.lookMagma), below)
 //   ink      the glyph                   Theme.textBase
 //   ok, bad, warn  the status accents    Theme.ok, Theme.danger, Theme.warn
 //   deco     a decorative accent: Theme.iconPaletteDot4 since round 4 (the palette's fourth dot: indigoGlow on
@@ -468,18 +469,31 @@ function glyphSmUrl(name, color, faint) {
 // (On Glacier those tokens are the rose-to-cyan ring and the pale ink the discs always had; on
 // Magma they are the ember ring and the warm ink.) `key` makes the cache per palette, so a look
 // change redraws every disc.
-function pal(g0, g1, r0, r1, r2, r3, r4, ink, ok, bad, warn, deco, faint) {
+// THE RING'S STOP POSITIONS, per look (owner 2026-11-28 ~21:15: on Glacier the ring must show a VISIBLE CYAN
+// segment, rose -> violet -> cyan). The ring is a circle of r 29 in its 3..61 box, and the gradient runs corner to
+// corner (top left to bottom right), so the ring itself only crosses 14.6 % .. 85.4 % of it. With tealGlow at 0 %
+// and indigoGlow at 28 % the ring's top-left end was already half-way to indigo: no cyan anywhere (measured, the
+// ring read blue -> violet -> rose). Glacier's stops now sit on the stretch the ring crosses: tealGlow held to 23 %
+// (about 80 degrees of solid cyan round the top left), indigoGlow 44 %, violetGlow 64 %, plumGlow 85 % (the rose end,
+// where it always was), plum 100 %. Same five tokens, same order; only where they sit. Magma keeps its approved
+// ember ring exactly: 0 / 28 / 58 / 85 / 100. GlyphIcon's Canvas ring (the flyout rows) reads the same list.
+var RING_STOPS_GLACIER = [0.23, 0.44, 0.64, 0.85, 1.0];
+var RING_STOPS_EMBER = [0.0, 0.28, 0.58, 0.85, 1.0];
+function ringStops(magma) { return magma ? RING_STOPS_EMBER : RING_STOPS_GLACIER; }
+function pal(g0, g1, r0, r1, r2, r3, r4, ink, ok, bad, warn, deco, faint, magma) {
     // faint: the alpha of a glyph's "~" strokes (Theme.aHover); optional, so SetDisc's call is unchanged
-    var f = faint === undefined ? 0.35 : +faint;
+    // magma: Theme.lookMagma, which picks the ring's stop positions (ringStops above)
+    var f = faint === undefined ? 0.35 : +faint, rs = ringStops(magma === true);
     return { g0: String(g0), g1: String(g1), r: [String(r0), String(r1), String(r2), String(r3), String(r4)],
-             ink: String(ink), ok: String(ok), bad: String(bad), warn: String(warn), deco: String(deco), faint: f,
-             key: [g0, g1, r0, r1, r2, r3, r4, ink, ok, bad, warn, deco, f].join("|") };
+             ink: String(ink), ok: String(ok), bad: String(bad), warn: String(warn), deco: String(deco), faint: f, rs: rs,
+             key: [g0, g1, r0, r1, r2, r3, r4, ink, ok, bad, warn, deco, f].concat(rs).join("|") };
 }
 function _shell(p) {
+    var o = (p.rs || RING_STOPS_EMBER).map(function (v) { return Math.round(v * 100) + "%"; });
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs>'
         + '<radialGradient id="bg" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="' + p.g0 + '"/><stop offset="100%" stop-color="' + p.g1 + '"/></radialGradient>'
-        + '<linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="' + p.r[0] + '"/><stop offset="28%" stop-color="' + p.r[1] + '"/>'
-        + '<stop offset="58%" stop-color="' + p.r[2] + '"/><stop offset="85%" stop-color="' + p.r[3] + '"/><stop offset="100%" stop-color="' + p.r[4] + '"/></linearGradient></defs>'
+        + '<linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="' + o[0] + '" stop-color="' + p.r[0] + '"/><stop offset="' + o[1] + '" stop-color="' + p.r[1] + '"/>'
+        + '<stop offset="' + o[2] + '" stop-color="' + p.r[2] + '"/><stop offset="' + o[3] + '" stop-color="' + p.r[3] + '"/><stop offset="' + o[4] + '" stop-color="' + p.r[4] + '"/></linearGradient></defs>'
         + '<circle cx="32" cy="32" r="29" fill="url(#bg)" stroke="url(#ring)" stroke-width="2.2"/>';
 }
 // a hand-drawn SMALL glyph (SetDiscArt.SM), its colours filled from the caller's Theme colours:

@@ -1,5 +1,6 @@
 import QtQuick
 import "NyxIcons.js" as Icons
+import "SetIcons.js" as SetIcons
 
 // GlyphIcon — the SYSTEM tier (owner rules 9c2 / 9d, 2026-11-28). No plate, no tile.
 //   GlyphIcon { name: "wifi"; size: 16 }
@@ -28,7 +29,8 @@ Item {
         radius: gi.size / 2
         color: Theme.soften(Theme.voidBase, Theme.aStrong)
     }
-    // ring: the look's own ramp, drawn at device resolution
+    // ring: the look's own ramp, drawn at device resolution. Stop POSITIONS from SetIcons.ringStops, the same
+    // list the Settings / widget discs use (Glacier: a visible cyan arc at the top left; Magma: unchanged)
     Canvas {
         id: ring
         visible: gi.disc
@@ -40,12 +42,12 @@ Item {
             ctx.reset();
             var d = Theme.dpr, S = gi.size * d, w = Math.max(2, Math.round(1.5 * d));
             ctx.scale(1 / d, 1 / d);
-            var g = ctx.createLinearGradient(0, 0, S, S);
-            g.addColorStop(0.0, Theme.tealGlow);
-            g.addColorStop(0.28, Theme.indigoGlow);
-            g.addColorStop(0.58, Theme.violetGlow);
-            g.addColorStop(0.85, Theme.plumGlow);
-            g.addColorStop(1.0, Theme.plum);
+            var g = ctx.createLinearGradient(0, 0, S, S), rs = SetIcons.ringStops(Theme.lookMagma);
+            g.addColorStop(rs[0], Theme.tealGlow);
+            g.addColorStop(rs[1], Theme.indigoGlow);
+            g.addColorStop(rs[2], Theme.violetGlow);
+            g.addColorStop(rs[3], Theme.plumGlow);
+            g.addColorStop(rs[4], Theme.plum);
             ctx.strokeStyle = g;
             ctx.lineWidth = w;
             ctx.beginPath();

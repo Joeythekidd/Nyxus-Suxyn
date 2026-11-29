@@ -47,7 +47,7 @@ Item {
     readonly property var pal: SetIcons.pal(Theme.surfaceBase, Theme.voidBase,
                                             Theme.tealGlow, Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum,
                                             Theme.textBase, Theme.ok, Theme.danger, Theme.warn,
-                                            Theme.iconPaletteDot4, Theme.aGlyphFaint)
+                                            Theme.iconPaletteDot4, Theme.aGlyphFaint, Theme.lookMagma)
     readonly property string src: {
         var r = g.res, c = String(g.color);
         if (g.small) {
