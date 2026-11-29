@@ -241,7 +241,7 @@ PanelWindow {
         }
     }
 
-    // Where the sound is going, for the one-line link beside SOUND & LIGHT.
+    // Where the sound is going, for the flyout's Sound output row (SOUND & LIGHT).
     readonly property string outputName: {
         var n = Sys.playbackSink || Sys.sink;
         return n ? Sys.sinkLabel(n) : "";
@@ -507,7 +507,7 @@ PanelWindow {
         } else {
             Sys.btSetScanning(false);
             card.opened = "";
-            card.armedPower = "";
+            card.disarmPower();
         }
     }
     Connections {
@@ -574,24 +574,28 @@ PanelWindow {
         Keys.onEscapePressed: root.collapse()
         Keys.onPressed: function (e) { if (card.key(e)) e.accepted = true; }
 
-        // Direction A floor mode "token": the one shared floor under the card (Theme.floorAlpha), the
-        // same instance every floating surface stands on. It rides with the card (slide and fade).
-        Item {
-            x: card.x; y: card.y; width: card.width; height: card.height
-            opacity: card.opacity; visible: card.visible
-            SurfaceFloor { cornerRadius: Theme.r3 }
-        }
+        // OPEN / CLOSE (owner's polish): the floor and the card come and go TOGETHER in one Presence, the
+        // house open: a fade with a Theme.openRisePx rise over Theme.durOpen (160 ms) on Theme.curveRise,
+        // closing on curveSink; no slide, no bounce. Reduced motion (durOpen 0) shows and hides at once.
+        // (It was a slide in from 25 % of the card's width over 260 ms with a 150 ms fade.)
+        Presence {
+            id: stage
+            anchors.fill: parent
+            shown: root.expanded
 
-        FlyCard {
-            id: card
-            host: root
-            width: root.cardW
-            height: root.cardH
-            x: root.expanded ? 0 : Math.round(root.cardW * 0.25)
-            opacity: root.expanded ? 1 : 0
-            visible: opacity > 0.01
-            Behavior on x { NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
-            Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+            // Direction A floor mode "token": the ONE floor under the card (Theme.floorAlpha), the same
+            // SurfaceFloor every floating surface stands on. FlyCard draws none of its own.
+            Item {
+                x: card.x; y: card.y; width: card.width; height: card.height
+                SurfaceFloor { cornerRadius: Theme.r3 }
+            }
+
+            FlyCard {
+                id: card
+                host: root
+                width: root.cardW
+                height: root.cardH
+            }
         }
     }
 

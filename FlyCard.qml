@@ -19,9 +19,11 @@ pragma ComponentBehavior: Bound
 // brightness process, clipboard history, the power profile, removable drives, the join password).
 // This file draws and routes input; it starts no process of its own except through those two.
 //
-// ICONS: the approved render uses the icon theme's symbolic set, tinted (FxIcon); on these machines
-// that resolves to Papirus 16 px symbolic (NYXUS-Dark inherits it). Same files here, BY PATH, so no
-// icon-theme lookup can substitute a different picture; the few Papirus lacks come from Adwaita.
+// ICONS: every icon is a SYSTEM glyph from the house set, drawn by SetGlyph (SetIcons.js names): the
+// glyph alone at 20 px or less, the disc with the look's ring above (grammar 9c2 / 9d / 9c3). No icon
+// theme and no file path. Each state has its own drawing (muted is not unmuted, the microphone is not
+// the speaker, a network shows its own strength); a Quick tile for a feature draws the feature (Do Not
+// Disturb the struck bell, Mute the struck speaker) and its lit ground says on / off.
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -36,23 +38,10 @@ Item {
     property string opened: ""
 
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-    // The flyout draws SYSTEM controls, so every icon is a GlyphIcon (the system tier: the one NyxIcons
-    // stroke set, ring-less at 20 px or less, disc with ring above). Our own names map onto it. A state
-    // the stroke set has no second drawing for (off, muted) is said by ink and the row's own text.
-    readonly property var glyphMap: ({
-        "wifi": "wifi", "wifi-4": "wifi", "wifi-3": "wifi", "wifi-2": "wifi", "wifi-1": "wifi", "wifi-0": "wifi",
-        "wifi-off": "wifi", "wifi-lock": "lock", "bt": "bt", "bt-off": "bt", "dnd": "bell", "bell": "bell",
-        "night": "moon", "vol-muted": "sound", "vol-low": "sound", "vol-mid": "sound", "vol-high": "sound",
-        "mic": "sound", "mic-off": "sound", "airplane": "net", "awake": "eye", "vpn": "shield", "bright": "sun",
-        "play": "play", "pause": "pause", "prev": "prev", "next": "next", "speaker": "sound",
-        "headphones": "sound", "card": "card", "app": "apps", "mouse": "mouse", "keyboard": "kb",
-        "phone": "phone", "computer": "display", "pad": "grid", "paste": "clip", "image": "img",
-        "camera": "cam", "record": "cam", "stop": "x", "window": "win", "screen": "display", "picker": "brush",
-        "lock": "lock", "sleep": "moon", "restart": "refresh", "shutdown": "power", "battery": "battery",
-        "drive": "disk", "profile-power-saver": "battery", "profile-balanced": "chip", "profile-performance": "bolt",
-        "check": "check", "chev": "chev", "down": "chevd", "close": "x", "refresh": "refresh", "eject": "up"
-    })
-    function glyph(name) { var g = fly.glyphMap[name]; return g ? g : "gear"; }
+    // The flyout draws SYSTEM controls, so every icon is a SetGlyph from the house set. The names below
+    // are SetIcons.js names (or the aliases it keeps for this card: "dnd" = bell-off, "vol-*" = sound-*,
+    // "airplane" = the plane, "camera" = cam ...); none is mapped here, so a name that means nothing is
+    // logged by SetGlyph ("unknown name") instead of quietly drawing something else.
 
     // ── what the host is asked, guarded so the card also draws with no host (the harness) ──
     function h(name, fallback) { return (fly.host && fly.host[name] !== undefined) ? fly.host[name] : fallback; }
@@ -111,13 +100,31 @@ Item {
         if (fly.opened === "network") Sys.wifiScan();
         Sys.btSetScanning(fly.opened === "bluetooth" && Sys.btOn);
         if (fly.opened === "clipboard" && fly.host && fly.host.clipReload) fly.host.clipReload();
+        // leaving the clipboard section ends a pending "Clear all? Again" (it can only act while open)
+        if (fly.opened !== "clipboard" && fly.armedPower === "clip-wipe") fly.disarmPower();
     }
 
-    // ── signal strength → the right arc icon ──
+    // ── signal strength → the right arc icon (wifi-0 = on, no arc lit: not connected) ──
     function wifiIcon(net) {
-        if (!net) return "wifi";
+        if (!net) return "wifi-0";
         var p = Sys.wifiPct(net);
         return p >= 78 ? "wifi-4" : p >= 55 ? "wifi-3" : p >= 30 ? "wifi-2" : p >= 1 ? "wifi-1" : "wifi-0";
+    }
+    // the network this machine is on now (null when none): its strength is the Wi-Fi tile's and row's picture
+    readonly property var wifiNow: {
+        const a = Sys.wifiNetworks || [];
+        for (let i = 0; i < a.length; i++) if (a[i] && a[i].connected) return a[i];
+        return null;
+    }
+    readonly property string wifiStateIcon: !Sys.wifiOn ? "wifi-off" : fly.wifiIcon(fly.wifiNow)
+    // the output the sound goes to now. The same node object on the machine; by id, else by name, where a
+    // list hands back copies (so the mark can never silently vanish)
+    function isActiveSink(n) {
+        const c = Sys.sink;
+        if (!c || !n) return false;
+        if (c === n) return true;
+        if (c.id !== undefined && n.id !== undefined) return c.id === n.id;
+        return c.name !== undefined && c.name === n.name;
     }
     function btIcon(d) {
         var ic = String((d && d.icon) || "").toLowerCase();
@@ -130,9 +137,13 @@ Item {
         if (ic.indexOf("gaming") >= 0 || ic.indexOf("joy") >= 0) return "pad";
         return "bt";
     }
+    // A tile draws its FEATURE (the mockup's glyphs; the lit tile says on / off): Do Not Disturb is the
+    // struck bell and Mute the struck speaker in both states. Where the device itself has states, the tile
+    // draws the one it is in: Wi-Fi its strength or off, Bluetooth on / off, the microphone on / off.
+    // (The volume glyph beside the slider is not a tile: it draws the speaker's level, struck when muted.)
     function tileIcon(k) {
         switch (k) {
-        case "wifi": return Sys.wifiOn ? "wifi" : "wifi-off";
+        case "wifi": return fly.wifiStateIcon;
         case "bluetooth": return Sys.btOn ? "bt" : "bt-off";
         case "dnd": return "dnd";
         case "nightlight": return "night";
@@ -175,14 +186,11 @@ Item {
             HoverHandler { id: actHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: lb.actionTapped() } }
     }
-    // a system glyph (GlyphIcon): theme ink by default, ring-less at 20 px or less, disc above
-    component Glyph: Item {
-        id: g
-        property string name: ""
-        property int size: 16
-        property color color: Theme.tealGlow
-        width: size; height: size
-        GlyphIcon { anchors.fill: parent; name: fly.glyph(g.name); size: g.size; color: g.color }
+    // a system glyph from the house set (SetGlyph): ring-less at 20 px or less, the disc with the look's ring
+    // above. 16 px unless asked; ink Theme.textBase (the house ink) unless a call site asks for another token
+    component Glyph: SetGlyph {
+        size: 16
+        color: Theme.textBase
     }
     // the switch (FxToggle)
     component Toggle: SmoothRect {
@@ -210,18 +218,24 @@ Item {
     }
     // the slider bar (FxBar with its knob): drag, click, wheel, arrow keys.
     // ONE-WAY: `value` is what the system says and is never written back from here. While the knob is
-    // held the bar shows the pointer's own position (`held`), so the knob can not fight the hand, and
-    // the new value is committed ONCE, on release (`moved`). A click, a wheel step or an arrow key is
-    // a whole gesture of its own and commits at once. (The old bar emitted on every pixel of the drag
-    // and drew `value` straight back from Sys, which made the knob chase itself.)
+    // held the bar shows the pointer's own position (`held`), so the knob can not fight the hand.
+    // LIVE: while it is held the position is also SENT (`moved`) as it changes, at most once per 60 ms
+    // (`live`), so the sound and the backlight follow the hand during the drag, as they did before
+    // b746134; the last position is sent on release if the timer has not sent it yet. A click, a wheel
+    // step or an arrow key is a whole gesture of its own and is sent at once. (The bar before b746134
+    // sent on every pixel and drew `value` back from Sys, which made the knob chase itself; the one-way
+    // display stays, only the sending is live.)
     component Bar: Item {
         id: b
         property real value: 0.5
         property bool dragging: false
         property real held: 0
+        property real sent: -1              // the last position sent during this drag (-1: none yet)
         readonly property real shown: b.dragging ? b.held : b.value
         signal moved(real v)
         height: 16
+        function send() { if (b.held !== b.sent) { b.sent = b.held; b.moved(b.held); } }
+        Timer { id: live; interval: 60; repeat: true; running: b.dragging; onTriggered: b.send() }
         function clamp(v) { return Math.max(0, Math.min(1, v)); }
         function fromX(px) { return b.clamp((px - 8) / Math.max(1, b.width - 16)); }
         Item {
@@ -244,8 +258,8 @@ Item {
         TapHandler { onTapped: function (pt) { b.moved(b.fromX(pt.position.x)); } }
         DragHandler { id: bDrag; target: null
             onActiveChanged: {
-                if (active) { b.held = b.fromX(centroid.position.x); b.dragging = true; }
-                else if (b.dragging) { b.dragging = false; b.moved(b.held); }
+                if (active) { b.held = b.fromX(centroid.position.x); b.sent = -1; b.dragging = true; }
+                else if (b.dragging) { b.send(); b.dragging = false; b.sent = -1; }
             }
             onCentroidChanged: if (active) b.held = b.fromX(centroid.position.x) }
         WheelHandler {
@@ -303,8 +317,10 @@ Item {
             border.width: r.hot ? 1 : 0; border.color: Theme.soften(Theme.lookSeam, Theme.aBorder)
             Behavior on color { ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
         }
+        // the house hover (wash + 1 px sheen over Theme.durHover) and press dim, as every row and tile
+        HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: r.taps && rHov.hovered; pressed: r.taps && rTap.pressed }
         HoverHandler { id: rHov; cursorShape: r.taps ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        TapHandler { enabled: r.taps; onTapped: r.tapped() }
+        TapHandler { id: rTap; enabled: r.taps; onTapped: r.tapped() }
         TapHandler {
             acceptedButtons: Qt.RightButton
             onTapped: {
@@ -313,9 +329,12 @@ Item {
             }
         }
         activeFocusOnTab: r.taps
-        Keys.onReturnPressed: if (r.taps) r.tapped()
-        Keys.onEnterPressed:  if (r.taps) r.tapped()
-        Keys.onSpacePressed:  if (r.taps) r.tapped()
+        // one key press is one tap: a held key's repeats are dropped (a held Enter must never answer the
+        // question its first press asked on a danger row, nor flip a switch row back and forth)
+        function keyTap(e) { e.accepted = true; if (r.taps && !e.isAutoRepeat) r.tapped(); }
+        Keys.onReturnPressed: function (e) { r.keyTap(e); }
+        Keys.onEnterPressed:  function (e) { r.keyTap(e); }
+        Keys.onSpacePressed:  function (e) { r.keyTap(e); }
         Keys.onMenuPressed: { var rows = r.menuRows ? r.menuRows() : []; if (rows && rows.length > 0) Menu.openAtPointer(rows, null, r.title, 0, 0); }
         Glyph {
             visible: r.icon !== ""
@@ -370,18 +389,20 @@ Item {
         signal tapped()
         signal contextRequested()
         radius: Theme.r2
-        color: c.on ? Theme.soften(Theme.accent, cHov.hovered ? Theme.aHover : Theme.aHover) : Theme.soften(Theme.text, cHov.hovered ? Theme.aWash : Theme.aFaint)
+        // the ground says the STATE (lit = the look's accent); hover and press are HoverWash's, the same on a
+        // lit and an unlit tile: a wash and a 1 px sheen in over Theme.durHover, a dim while pressed
+        color: c.on ? Theme.soften(Theme.accent, Theme.aHover) : Theme.soften(Theme.text, Theme.aFaint)
         border.width: 1; border.color: c.on ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
         Behavior on color { ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
-        Glyph { x: Theme.s4 + Theme.s2; y: Theme.s4 + Theme.s2; size: 20; name: c.icon
-            color: c.on ? Theme.text : Theme.tealGlow }
+        HoverWash { anchors.fill: parent; radius: c.radius; hovered: cHov.hovered; pressed: cTap.pressed }
+        Glyph { x: Theme.s4 + Theme.s2; y: Theme.s4 + Theme.s2; size: 20; name: c.icon }
         Column { x: Theme.s4; y: parent.height - height - Theme.s4; width: parent.width - 2 * Theme.s4
             T { width: parent.width; text: c.label; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                 font.pixelSize: Theme.tLabel; font.weight: Font.Medium; lineHeight: 15 }
             T { width: parent.width; text: c.state; elide: Text.ElideRight; color: Theme.textMuted
                 font.pixelSize: Theme.tCaption; lineHeight: 13 } }
         HoverHandler { id: cHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: c.tapped() }
+        TapHandler { id: cTap; onTapped: c.tapped() }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: c.contextRequested() }
         activeFocusOnTab: true
         Keys.onReturnPressed: c.tapped()
@@ -405,6 +426,10 @@ Item {
             id: who
             x: Theme.s8; y: 16; height: 40
             width: Math.min(hdr.width - Theme.s8 - (hdr.width - (batt.visible ? batt.x : pw.x)) - Theme.s4, av.width + Theme.s4 + Math.max(whoName.implicitWidth, whoHost.implicitWidth))
+            // it opens Account, so it answers the pointer like a row: the house wash + sheen and press dim,
+            // s2 around the avatar and the name (it stays s2 clear of the battery chip: `width` keeps s4)
+            HoverWash { anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2
+                hovered: whoHov.hovered; pressed: whoTap.pressed }
             SmoothRect { id: av; width: 40; height: 40; radius: 20
                 color: Theme.soften(Theme.accent, Theme.aHover); border.width: 1; border.color: Theme.lookSeam
                 T { anchors.centerIn: parent; visible: !face.visible
@@ -425,14 +450,17 @@ Item {
                     font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; lineHeight: 22 }
                 T { id: whoHost; width: parent.width; elide: Text.ElideRight; text: fly.h("hostName", "")
                     color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 16 } }
-            HoverHandler { cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account") }
+            HoverHandler { id: whoHov; cursorShape: Qt.PointingHandCursor }
+            TapHandler { id: whoTap; onTapped: if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account") }
         }
         SmoothRect { id: pw; x: parent.width - Theme.s8 - width; y: 18; width: 36; height: 36; radius: Theme.r2
-            color: Theme.soften(Theme.text, pwHov.hovered ? Theme.aWash : Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash)
-            Glyph { anchors.centerIn: parent; name: "shutdown" }
+            color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash)
+            HoverWash { anchors.fill: parent; radius: pw.radius; hovered: pwHov.hovered; pressed: pwTap.pressed }
+            // the one accented control of the card (owner's polish: "only power accented"): its glyph in the
+            // look's accent token, Theme.tealGlow (#ffa500 on Magma, #5cc6ea on Glacier); every other glyph textBase
+            Glyph { anchors.centerIn: parent; name: "shutdown"; color: Theme.tealGlow }
             HoverHandler { id: pwHov; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: { fly.collapse(); Bus.togglePower(); } }
+            TapHandler { id: pwTap; onTapped: { fly.collapse(); Bus.togglePower(); } }
             activeFocusOnTab: true
             Keys.onReturnPressed: { fly.collapse(); Bus.togglePower(); }
             Keys.onSpacePressed: { fly.collapse(); Bus.togglePower(); }
@@ -487,11 +515,9 @@ Item {
 
             // 2 SOUND & LIGHT ─────────────────────────────────────────────────────────────
             Column { id: secSound; width: parent.width; spacing: Theme.s4
-                // the output device is the label's own action, as it was ("Speakers ›"): it opens the
-                // list of outputs and of what is playing, in place
-                Label { text: qsTr("Sound & Light")
-                    action: (fly.h("outputName", "") || qsTr("Output")) + (fly.opened === "sound" ? "  ⌄" : "  ›")
-                    onActionTapped: fly.opened = (fly.opened === "sound" ? "" : "sound") }
+                // the label is only a label (Direction A); where the sound goes is the section's own
+                // OUTPUT row below, which opens the outputs and what is playing in place
+                Label { text: qsTr("Sound & Light") }
                 Column { width: parent.width; spacing: Theme.s2
                     SliderLine { id: volLine; icon: fly.volIcon; value: Math.min(1, Sys.volume); iconTaps: true
                         readout: Math.round((volLine.dragging ? volLine.shown : Sys.volume) * 100) + "%"
@@ -513,25 +539,39 @@ Item {
                             rows.push({ label: qsTr("Open Media"), action: function () { fly.collapse(); Bus.openMedia(); } });
                             return rows;
                         } }
+                    // where the sound goes: the output in use; a tap opens every output (PLAY THROUGH,
+                    // HEADPHONES) and what is playing, in place, as the Wi-Fi and Bluetooth rows open theirs
+                    Row_ { id: outRow
+                        icon: "speaker"; title: fly.h("outputName", "") || qsTr("Output"); sub: qsTr("Sound output")
+                        trailing: fly.opened === "sound" ? qsTr("Close") : qsTr("Choose")
+                        onTapped: fly.opened = (fly.opened === "sound" ? "" : "sound") }
                     // opened in place: where the sound goes, and what is playing
                     Column { visible: fly.opened === "sound"; width: parent.width; spacing: Theme.s2
                         SubLabel { visible: Sys.audioSinks.length > 0; text: qsTr("Play through") }
                         Repeater { model: fly.opened === "sound" ? Sys.audioSinks : []
                             delegate: Row_ { id: sk
                                 required property var modelData
-                                readonly property bool cur: Sys.sink === sk.modelData
+                                readonly property bool cur: fly.isActiveSink(sk.modelData)
                                 icon: "speaker"; current: sk.cur; rowH: 44
                                 title: Sys.sinkLabel(sk.modelData)
+                                slotInset: Theme.s6
                                 onTapped: Sys.setSink(sk.modelData)
                                 menuRows: function () { return [{ label: qsTr("Copy name"), action: function () { Quickshell.execDetached(["wl-copy", "--", Sys.sinkLabel(sk.modelData)]); } }]; }
-                                Glyph { visible: sk.cur; name: "check"; color: Theme.ok } } }
+                                // the output the sound goes to now: the house status chip, as the Network page's
+                                // "Connected"
+                                SetChip { visible: sk.cur; text: qsTr("Active"); tone: "ok" } } }
                         SubLabel { visible: Sys.btOn && Sys.btAudioDevices.length > 0; text: qsTr("Headphones") }
                         Repeater { model: (fly.opened === "sound" && Sys.btOn) ? Sys.btAudioDevices : []
                             delegate: Row_ { id: hp
                                 required property var modelData
+                                // connected AND the output the sound goes to now (its sink carries the device's name)
+                                readonly property bool cur: !!hp.modelData.connected && !!Sys.sink
+                                                            && Sys.sinkLabel(Sys.sink) === Sys.btLabel(hp.modelData)
                                 icon: "headphones"; current: !!hp.modelData.connected
                                 title: Sys.btLabel(hp.modelData); sub: Sys.btState(hp.modelData)
-                                onTapped: Sys.btActivate(hp.modelData) } }
+                                slotInset: Theme.s6
+                                onTapped: Sys.btActivate(hp.modelData)
+                                SetChip { visible: hp.cur; text: qsTr("Active"); tone: "ok" } } }
                         SubLabel { visible: Sys.appStreams.length > 0; text: qsTr("Playing now") }
                         Repeater { model: fly.opened === "sound" ? Sys.appStreams : []
                             delegate: Column { id: ap
@@ -556,7 +596,7 @@ Item {
             Column { id: secWifi; visible: Sys.hasWifi; width: parent.width; spacing: Theme.s4
                 Label { text: "Wi-Fi" }
                 Column { width: parent.width; spacing: Theme.s4
-                    Row_ { icon: Sys.wifiOn ? "wifi" : "wifi-off"
+                    Row_ { icon: fly.wifiStateIcon
                         title: !Sys.wifiOn ? "Wi-Fi" : (Sys.wifiName || qsTr("Not connected"))
                         sub: !Sys.wifiOn ? qsTr("Off") : (Sys.wifiName ? qsTr("Connected") : qsTr("Choose a network"))
                         onTapped: fly.opened = (fly.opened === "network" ? "" : "network")
@@ -590,7 +630,10 @@ Item {
                                 color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 20 }
                             SmoothRect { width: parent.width; height: 36; radius: Theme.r2
                                 color: Theme.soften(Theme.void_, Theme.aFocus); border.width: 1
-                                border.color: passIn.activeFocus ? Theme.soften(Theme.accent, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                                border.color: Theme.soften(Theme.text, Theme.aWash)
+                                // focused: the house lit focus ring (FocusRing, as the Start search), on focus,
+                                // not on typing; it replaces the accent border the field drew itself
+                                FocusRing { anchors.fill: parent; radius: Theme.r2; active: passIn.activeFocus }
                                 TextInput { id: passIn
                                     anchors { fill: parent; leftMargin: Theme.s5; rightMargin: Theme.s5 }
                                     verticalAlignment: TextInput.AlignVCenter; clip: true
@@ -742,6 +785,7 @@ Item {
                                     width: col.width; height: ncCol.height + 2 * Theme.s4
                                     SmoothRect { anchors.fill: parent; radius: Theme.r2
                                         color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: ncHov.hovered; pressed: ncTap.pressed }
                                     HoverHandler { id: ncHov }
                                     Column { id: ncCol; x: Theme.s5; y: Theme.s4; width: parent.width - 2 * Theme.s5; spacing: 2
                                         Item { width: parent.width; height: 20
@@ -767,7 +811,7 @@ Item {
                                                     onTapped: { nc.ctlStamp = Date.now(); try { na.modelData.invoke(); } catch (e) { } } } } }
                                     }
                                     // what the sender asks for on a click is its "default" action
-                                    TapHandler {
+                                    TapHandler { id: ncTap
                                         onTapped: {
                                             if (Date.now() - nc.ctlStamp < 400) return;
                                             var a = nc.modelData.actions || [];
@@ -795,9 +839,17 @@ Item {
 
             // 6 CLIPBOARD ─────────────────────────────────────────────────────────────────
             Column { id: secClip; width: parent.width; spacing: Theme.s4
+                // "Clear history" wipes the clipboard (cliphist wipe), which cannot be undone, so it asks once
+                // more: the first click arms it ("Clear all? Again"), a separate second click wipes. A
+                // double-click only re-arms (confirmStep), so it never wipes on a double-click.
                 Label { text: qsTr("Clipboard")
-                    action: (fly.opened === "clipboard" && fly.clipEntries.length > 0) ? qsTr("Clear history") : ""
-                    onActionTapped: { Quickshell.execDetached(["sh", "-c", "cliphist wipe"]); if (fly.host && fly.host.clipReload) fly.host.clipReload(); } }
+                    action: (fly.opened === "clipboard" && fly.clipEntries.length > 0)
+                            ? (fly.armedPower === "clip-wipe" ? qsTr("Clear all? Again") : qsTr("Clear history")) : ""
+                    onActionTapped: {
+                        if (!fly.confirmStep("clip-wipe")) return;
+                        Quickshell.execDetached(["sh", "-c", "cliphist wipe"]);
+                        if (fly.host && fly.host.clipReload) fly.host.clipReload();
+                    } }
                 Column { width: parent.width; spacing: Theme.s4
                     Row_ { icon: "paste"; title: qsTr("Clipboard history"); sub: qsTr("Recent copies")
                         trailing: fly.opened === "clipboard" ? qsTr("Close") : qsTr("Open")
@@ -844,9 +896,9 @@ Item {
                         onTapped: fly.opened = (fly.opened === "capture" ? "" : "capture") }
                     Repeater {
                         model: fly.opened === "capture" ? [
-                            { label: qsTr("Region"),      icon: "camera", cmd: ["nyxus-screenshot", "region"] },
+                            { label: qsTr("Region"),      icon: "screen", cmd: ["nyxus-screenshot", "region"] },
                             { label: qsTr("Window"),      icon: "window", cmd: ["nyxus-screenshot", "window"] },
-                            { label: qsTr("Full screen"), icon: "screen", cmd: ["nyxus-screenshot", "fullscreen"] },
+                            { label: qsTr("Full screen"), icon: "display", cmd: ["nyxus-screenshot", "fullscreen"] },
                             { label: qsTr("Eyedropper"),  icon: "picker", cmd: ["nyxus-screenshot", "eyedropper"] } ] : []
                         delegate: Row_ { id: cm
                             required property var modelData
@@ -864,22 +916,20 @@ Item {
                 Column { width: parent.width; spacing: Theme.s4
                     Repeater {
                         model: [
-                            { id: "lock",     label: qsTr("Lock"),      icon: "lock",     confirm: false, cmd: ["loginctl", "lock-session"] },
-                            { id: "sleep",    label: qsTr("Sleep"),     icon: "sleep",    confirm: false, cmd: ["systemctl", "suspend"] },
-                            { id: "restart",  label: qsTr("Restart"),   icon: "restart",  confirm: true,  cmd: ["systemctl", "reboot"] },
-                            { id: "shutdown", label: qsTr("Shut down"), icon: "shutdown", confirm: true,  cmd: ["systemctl", "poweroff"] } ]
+                            { id: "lock",     label: qsTr("Lock"),      icon: "lock",     danger: false, cmd: ["loginctl", "lock-session"] },
+                            { id: "sleep",    label: qsTr("Sleep"),     icon: "sleep",    danger: false, cmd: ["systemctl", "suspend"] },
+                            { id: "restart",  label: qsTr("Restart"),   icon: "restart",  danger: true,  cmd: ["systemctl", "reboot"] },
+                            { id: "shutdown", label: qsTr("Shut down"), icon: "shutdown", danger: true,  cmd: ["systemctl", "poweroff"] } ]
                         delegate: Row_ { id: pa
                             required property var modelData
                             readonly property bool armed: fly.armedPower === pa.modelData.id
                             icon: pa.modelData.icon; rowH: 44
                             title: pa.armed ? qsTr("%1 now? Press again").arg(pa.modelData.label) : pa.modelData.label
                             danger: pa.armed
-                            onTapped: {
-                                if (pa.modelData.confirm && !pa.armed) { fly.armedPower = pa.modelData.id; armTimer.restart(); return; }
-                                fly.armedPower = "";
-                                fly.collapse();
-                                Quickshell.execDetached(pa.modelData.cmd);
-                            } } }
+                            onTapped: fly.powerPress(pa.modelData)
+                            // the question ends when the pointer and the keyboard both leave the armed row
+                            onHotChanged: if (!pa.hot && pa.armed) fly.disarmPower()
+                        } }
                     // the power mode this machine is in; a press moves to the next one
                     Row_ { visible: fly.h("profileCurrent", "") !== ""
                         icon: "profile-" + (fly.h("profileCurrent", "") || "balanced"); title: qsTr("Power mode")
@@ -924,8 +974,39 @@ Item {
     }
 
     // ── state the rows share ──
+    // THE CONFIRM QUESTION. A destructive action (a power row with `danger: true` — Restart, Shut down;
+    // or "Clear history", which wipes the clipboard) asks once more, keyed on a STRUCTURED id, never a
+    // label: the first press arms it ("… now? Press again"), and only a SEPARATE second press acts. A
+    // press inside the double-click interval (Application.styleHints, at least 400 ms) after the one that
+    // armed it — a double-click's second click, or two quick clicks — only re-arms it, so a double-click
+    // never acts; a held key's repeats never arrive (Row_ / the text link drop auto-repeat). One action is
+    // armed at a time, held by its id; the question ends after 4 s, when the pointer and keyboard leave a
+    // power row, and when the flyout closes (SidePanel calls disarmPower). Lock and Sleep keep the session
+    // and act on one press. This is MenuModel.confirmStep's rule, written here because popups-safety's
+    // MenuModel is not in this base yet; swap to MenuModel.confirmStep once it lands.
     property string armedPower: ""
-    Timer { id: armTimer; interval: 4000; onTriggered: fly.armedPower = "" }
+    property real armedAt: 0
+    readonly property int dblMs: Math.max(400, Number(Application.styleHints.mouseDoubleClickInterval) || 0)
+    Timer { id: armTimer; interval: 4000; onTriggered: fly.disarmPower() }
+    function disarmPower() { armTimer.stop(); fly.armedPower = ""; fly.armedAt = 0; }
+    // true ONLY when this press should act now: a separate press after the arming one. Otherwise it arms
+    // (or re-arms, refusing the second click of a double-click) and returns false.
+    function confirmStep(id) {
+        const now = Date.now();
+        if (fly.armedPower !== String(id) || !(now - fly.armedAt >= fly.dblMs)) {
+            fly.armedPower = String(id); fly.armedAt = now; armTimer.restart();
+            return false;
+        }
+        fly.disarmPower();
+        return true;
+    }
+    function powerPress(a) {
+        if (!a) return;
+        if (a.danger === true && !fly.confirmStep(a.id)) return;
+        fly.disarmPower();
+        fly.collapse();
+        Quickshell.execDetached(a.cmd);
+    }
     readonly property var clipEntries: fly.h("clipEntries", [])
     readonly property int notifCount: fly.h("notifCount", 0)
     readonly property int btConnected: {
