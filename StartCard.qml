@@ -289,6 +289,26 @@ Item {
         return Math.max(1, Math.floor(fl.height / Math.max(1, start.gramRowCompact + Theme.s2))) * kbCols(sec);
     }
 
+    // a FILE's mark (grammar 9c2: a file is a SYSTEM item - no tile, no plate), in the look's
+    // ink: the typographic mark the approved render draws ("M" for prose, "{" for code and
+    // data), else the house glyph for its kind (start.fileGlyph). ONE treatment, shared by
+    // RECENT and the search view's file results.
+    // HOISTED to the document root (was nested ~12 sp inside `body`): an inline `component` must be a
+    // direct child of the file's root object. Nested, the real QML loader can fail to resolve it on an
+    // in-place reload ("FileMark is not a type" at the decl -> "Type StartCard unavailable"). 2026-11-29.
+    component FileMark: Item {
+        id: fm
+        property string name: ""
+        readonly property string mono: start.fileMono(fm.name)
+        width: Theme.s9; height: Theme.s9
+        Text { anchors.centerIn: parent; visible: fm.mono !== ""
+            text: fm.mono; color: start.ink5
+            font.family: Theme.fNum; font.pixelSize: Theme.tTitle; font.bold: true
+            renderType: Theme.textCrisp }
+        LookGlyph { anchors.centerIn: parent; visible: fm.mono === ""
+            name: fm.mono === "" ? start.fileGlyph(fm.name) : "" }
+    }
+
     // ==== the slab: five layers from ONE component ==================================================
     StartSlab {
         id: slab
@@ -441,23 +461,6 @@ Item {
                     size: lg.size
                     color: lg.tint
                 }
-            }
-
-            // a FILE's mark (grammar 9c2: a file is a SYSTEM item - no tile, no plate), in the look's
-            // ink: the typographic mark the approved render draws ("M" for prose, "{" for code and
-            // data), else the house glyph for its kind (start.fileGlyph). ONE treatment, shared by
-            // RECENT and the search view's file results.
-            component FileMark: Item {
-                id: fm
-                property string name: ""
-                readonly property string mono: start.fileMono(fm.name)
-                width: Theme.s9; height: Theme.s9
-                Text { anchors.centerIn: parent; visible: fm.mono !== ""
-                    text: fm.mono; color: start.ink5
-                    font.family: Theme.fNum; font.pixelSize: Theme.tTitle; font.bold: true
-                    renderType: Theme.textCrisp }
-                LookGlyph { anchors.centerIn: parent; visible: fm.mono === ""
-                    name: fm.mono === "" ? start.fileGlyph(fm.name) : "" }
             }
 
             // a pinned / grid app tile: icon on top, one label line
