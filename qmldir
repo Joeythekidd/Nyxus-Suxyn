@@ -395,6 +395,16 @@ SetRing         1.0 SetRing.qml
 SetSpark        1.0 SetSpark.qml
 SetInstGeneric  1.0 SetInstGeneric.qml
 AppInst         1.0 AppInst.qml
+# ── APP KIT (mock/app-kit, 2026-11-29) — the shared app CONTENT kit ─────────
+AppCap          1.0 AppCap.qml
+AppStat         1.0 AppStat.qml
+AppStats        1.0 AppStats.qml
+AppSummary      1.0 AppSummary.qml
+AppSeg          1.0 AppSeg.qml
+AppBar          1.0 AppBar.qml
+AppDiv          1.0 AppDiv.qml
+AppRail         1.0 AppRail.qml
+
 WidgetInst      1.0 WidgetInst.qml
 PxSnap          1.0 PxSnap.qml
 SetNum          1.0 SetNum.qml

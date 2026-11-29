@@ -1,11 +1,29 @@
 import QtQuick
 import QtQuick.Layouts
 
-// AppNav — one entry of an app sidebar (v2, 2026-11-25): NyxIcon 16, label,
-// optional mono count. The current entry is an etched plate (cut TL/BR 4)
-// with a lit icon; hover washes. 40 tall.
-//   AppNav { icon: "home"; label: qsTr("Home"); count: "48"; current: true; onTapped: ... }
-// A section cap is `AppNav { cap: qsTr("Places") }` (no icon, no tap).
+// ── APP KIT ─────────────────────────────────────────────────────────────────
+// AppNav — one entry of an app's LEFT RAIL, in the shell's rail grammar.
+//
+// WHAT CHANGED. The API is exactly what it was (`icon`, `label`, `count`,
+// `current`, `cap`, `focusRing`, `tapped()`), so Sysmon, Files, Media, Store,
+// Reader and the rest keep working untouched. What moved is the paint: it was
+// a SetEtch chamfered plate in FaceKit's instrument colours (instWashHot /
+// instLine / instLit — a parallel palette that carries its own hex literals
+// and does NOT follow the look), and it is now the shell's own index entry,
+// SetIndexRow.qml, token for token:
+//
+//   current   ground Theme.accent @ 0.20 · edge Theme.lookSeam @ 0.80 · r2
+//             a 4 px Theme.accent tick on the left edge, 20 tall
+//   hover     HoverWash, the one shared hover treatment (never on the current
+//             entry: it is where you already are)
+//   glyph     SetGlyph 16, ring-less — grammar §9c2 for anything under 20 px
+//   label     Theme.fUi / Theme.tBody · DemiBold + Theme.text when current,
+//             Normal + Theme.textMuted otherwise
+//   count     Theme.fNum / Theme.tLabel / Theme.textDim
+//   cap       AppCap — the one section label in the kit
+//   focus     2 px Theme.tokenAccentInteractive @ Theme.aFocus
+//
+// So an app's rail, the Settings index and Sysmon's rail are now one control.
 Item {
     id: n
     property string icon: ""
@@ -13,83 +31,91 @@ Item {
     property string count: ""
     property bool current: false
     property string cap: ""
-    property bool focusRing: false       // keyboard focus on the rail: a 2-hair ring outside the plate
+    property bool focusRing: false
     signal tapped()
+
+    readonly property bool hot: hh.hovered && !n.current && n.cap.length === 0
 
     Layout.fillWidth: true
     implicitWidth: 200
-    implicitHeight: cap.length > 0 ? 32 : 40
+    implicitHeight: n.cap.length > 0 ? 32 : Theme.gramRowCompact + 4
 
-    Text {
+    AppCap {
         visible: n.cap.length > 0
-        anchors.left: parent.left; anchors.leftMargin: Theme.s5
+        label: n.cap
+        anchors.left: parent.left
+        anchors.leftMargin: Theme.s5
         anchors.right: parent.right
-        anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s2
-        text: n.cap.toUpperCase()
-        color: FaceKit.instDim
-        font.family: FaceKit.fNum
-        font.pixelSize: Theme.instTLabel
-        font.weight: Font.DemiBold
-        font.letterSpacing: 0.16 * Theme.instTLabel
-        renderType: Theme.textRender
-        elide: Text.ElideRight
+        anchors.rightMargin: Theme.s5
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Theme.s2
     }
+
     Item {
         visible: n.cap.length === 0
         anchors.fill: parent
-        SetEtch {
+
+        SmoothRect {
             anchors.fill: parent
-            cut: Theme.instChamferSm
-            visible: n.current || hh.hovered
-            edge: n.current ? FaceKit.instLine : FaceKit.instLineSoft
-            fill: n.current ? FaceKit.instWashHot : FaceKit.instWash
+            radius: Theme.r2
+            color: n.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
+            border.width: n.current ? 1 : 0
+            border.color: Theme.soften(Theme.lookSeam, 0.8)
         }
-        // the current entry's lit tick on the left edge (mockup .rm[aria-current]::before)
         Rectangle {
             visible: n.current
-            x: 0; y: Theme.px(12)
-            width: Theme.hair * 2; height: 16
-            color: FaceKit.instLit
+            x: 0
+            anchors.verticalCenter: parent.verticalCenter
+            width: 4; height: 20; radius: 2
+            color: Theme.accent
         }
-        SetEtch {
+        HoverWash {
             anchors.fill: parent
-            anchors.margins: -(Theme.hair * 2)
-            cut: Theme.instChamferSm
-            visible: n.focusRing
-            edge: FaceKit.instFocus
-            edgeWidth: Theme.hair * 2
-            fill: "transparent"
+            radius: Theme.r2
+            hovered: n.hot
+            pressed: tap.pressed && !n.current
         }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.s5
             anchors.rightMargin: Theme.s5
-            spacing: Theme.s5
-            NyxIcon {
-                name: n.icon; size: 16
-                color: n.current ? FaceKit.instLit : FaceKit.instMuted
+            spacing: Theme.s4
+            SetGlyph {
+                visible: n.icon !== ""
+                name: n.icon !== "" ? n.icon : "gear"
+                size: 16
+                color: n.current ? Theme.text : Theme.textMuted
             }
             Text {
                 Layout.fillWidth: true
                 text: n.label
-                color: n.current ? FaceKit.text : FaceKit.instMuted
+                color: n.current ? Theme.text : Theme.textMuted
                 font.family: Theme.fUi
-                font.pixelSize: Theme.instTBody
+                font.pixelSize: Theme.tBody
                 font.weight: n.current ? Font.DemiBold : Font.Normal
-                font.hintingPreference: Theme.textHint
-                renderType: Theme.textRender
+                renderType: Theme.textCrisp
                 elide: Text.ElideRight
+                maximumLineCount: 1
             }
             Text {
                 visible: n.count.length > 0
                 text: n.count
-                color: FaceKit.instDim
-                font.family: FaceKit.fNum
-                font.pixelSize: Theme.instTCap
-                renderType: Theme.textRender
+                color: Theme.textDim
+                font.family: Theme.fNum
+                font.pixelSize: Theme.tLabel
+                font.features: ({ "tnum": 1 })
+                renderType: Theme.textCrisp
             }
         }
+        SmoothRect {
+            anchors.fill: parent
+            radius: Theme.r2
+            visible: n.focusRing
+            color: "transparent"
+            border.width: 2
+            border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        }
         HoverHandler { id: hh; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: n.tapped() }
+        TapHandler { id: tap; onTapped: n.tapped() }
     }
 }
