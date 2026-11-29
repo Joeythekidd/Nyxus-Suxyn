@@ -59,6 +59,23 @@ SetPage {
     title: qsTr("Display")
     blurb: qsTr("Resolution, refresh rate, brightness and Night light.")
 
+    // A command that fails says so in ONE banner at the top of the page, in the row family
+    // (SetPage's own failure note is loose amber text above the first section; batch 1 retires it
+    // on this page). The note clears itself when the same command next succeeds.
+    property var problems: []
+    function problem(code, msg) {
+        if (code !== 0) {
+            if (page.problems.indexOf(msg) < 0)
+                page.problems = page.problems.concat([msg]);
+        } else {
+            page.problems = page.problems.filter(function (x) { return x !== msg; });
+        }
+    }
+    SetBanner {
+        visible: page.problems.length > 0
+        text: page.problems.join(" · ")
+    }
+
     property var monitors: []
     property bool probed: false
     property string lastError: ""
@@ -131,7 +148,7 @@ SetPage {
                     console.warn("Display: " + m);
             }
         }
-        onExited: function (code) { page.track(code, qsTr("Could not read the list of screens.")); }
+        onExited: function (code) { page.problem(code, qsTr("Could not read the list of screens.")); }
     }
 
     Process {
@@ -147,7 +164,7 @@ SetPage {
             }
         }
         onRunningChanged: if (!actor.running) page.probe()
-        onExited: function (code) { page.track(code, qsTr("The screen change was not accepted.")); }
+        onExited: function (code) { page.problem(code, qsTr("The screen change was not accepted.")); }
     }
 
     // Hyprland's monitor keyword takes one string:
@@ -525,7 +542,7 @@ SetPage {
                 }
             }
         }
-        onExited: function (code) { page.track(code, qsTr("Could not save the screen layout for the next sign-in.")); }
+        onExited: function (code) { page.problem(code, qsTr("Could not save the screen layout for the next sign-in.")); }
     }
 
     function persistLayout() {
@@ -727,7 +744,8 @@ SetPage {
             visible: page.probed && page.monitors.length === 0
             disc: "computer-laptop"
             title: qsTr("No display found")
-            sub: qsTr("No screens were found · run the checks again from System, Health")
+            // the one empty state of the page (Resolution and refresh said it a second time)
+            sub: qsTr("No screen answered · the desktop may not be running under Hyprland")
         }
     }
 
@@ -774,14 +792,6 @@ SetPage {
         note: page.lastError !== "" ? page.lastError
               : qsTr("Only the modes your display supports are offered. A change is "
                      + "undone automatically if you do not confirm it.")
-
-        SetIceFace {
-            visible: page.probed && page.monitors.length === 0
-            compact: true
-            kicker: qsTr("DISPLAY")
-            caption: qsTr("No screen was found")
-            detail: qsTr("That usually means the desktop is not running under Hyprland.")
-        }
 
         Repeater {
             model: page.monitors
@@ -1079,6 +1089,7 @@ SetPage {
         // This is that control. It belongs on Display because the thing it
         // governs is what a second screen becomes.
         SetRow {
+            icon: "media"        // a TV screen as a media browser (it took the funnel from "mode")
             title: qsTr("Ten-Foot Mode")
             sub: qsTr("Turns a TV screen into a full-screen media browser · off keeps it an ordinary desktop")
             available: true
@@ -1094,7 +1105,8 @@ SetPage {
     // Both taken from the parallel implementation on
     // `worktree-master-settings`, which carried them where this page did not.
     SetCard {
-        heading: qsTr("Orientation & sync")
+        // labelled by what it holds: with no screen answering, only Adaptive sync is here
+        heading: page.monitors.length > 0 ? qsTr("Orientation and sync") : qsTr("Sync")
         tone: page.tone
         note: qsTr("A rotation asks you to keep or undo it, just like a resolution change, in case the screen becomes unreadable.")
 
@@ -1146,14 +1158,15 @@ SetPage {
         }
 
         SetRow {
-            icon: "bolt"
+            icon: "display"
             title: qsTr("Adaptive sync")
-            sub: qsTr("Smoother in games · a few screens flicker on the desktop, so try Fullscreen only")
+            sub: qsTr("Smoother in games · if the desktop flickers, use Fullscreen only")
 
             SetChoice {
                 key: "display_vrr"
                 defaultValue: "0"
                 tone: page.tone
+                segmentLimit: 0     // the value pill: three segments left the caption no room
                 options: [
                     { value: "0", label: qsTr("Off") },
                     { value: "1", label: qsTr("On") },
@@ -1456,7 +1469,7 @@ SetPage {
                 }
             }
         }
-        onExited: function (code) { page.track(code, qsTr("Could not list colour profiles.")); }
+        onExited: function (code) { page.problem(code, qsTr("Could not list colour profiles.")); }
     }
 
     // ── backlight (TRK-980) ─────────────────────────────────────────────
@@ -1525,7 +1538,7 @@ SetPage {
                     console.warn("Display: brightness — " + m);
             }
         }
-        onExited: function (code) { page.track(code, qsTr("Could not change the brightness.")); }
+        onExited: function (code) { page.problem(code, qsTr("Could not change the brightness.")); }
     }
 
     // The night-light Process that stood here moved to HyprApply with the
@@ -1571,11 +1584,12 @@ SetPage {
     // ships off") and every one of their controls gates on the sky picked
     // over there. Display keeps a link so the old path still lands.
     SetCard {
-        heading: qsTr("The painted desktop")
+        heading: qsTr("Wallpaper")
         tone: page.tone
         note: qsTr("Living wallpaper, Starlight and the 3D sky are set on Appearance, beside the paint they share.")
 
         SetRow {
+            icon: "img"          // the wallpaper glyph (the sky took the globe of Time & language)
             title: qsTr("Desktop sky")
             sub: qsTr("Starlight, Layers, or a picture")
             navigates: true
@@ -1596,6 +1610,7 @@ SetPage {
         }
         SetRow {
             title: qsTr("Bluetooth")
+            sub: qsTr("Pair headphones, speakers and other devices")
             navigates: true
             onActivated: Bus.openSettings("bluetooth")
         }
@@ -1607,6 +1622,7 @@ SetPage {
         }
         SetRow {
             title: qsTr("Printers & scanners")
+            sub: qsTr("Add a printer and see what is printing")
             navigates: true
             onActivated: Bus.openSettings("printers")
         }
