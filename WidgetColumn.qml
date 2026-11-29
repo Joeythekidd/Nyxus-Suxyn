@@ -1347,9 +1347,13 @@ Flickable {
             readonly property string alertNote: wf.alert && wf.alert.note !== undefined && wf.alert.note !== null
                 ? (wf.alert.more > 0 ? qsTr("+%1 more  ·  ").arg(wf.alert.more) : "") + wf.alert.note : ""
             implicitHeight: (col.h("wxHas", false) ? wxCol.implicitHeight : wxWait.y + wxWait.implicitHeight) + 2 * Theme.s6
+            // the numeral + glyph are ONE centred group (owner: nothing pushed to a side)
+            readonly property real headGrpW: wxTempT.implicitWidth + Theme.s4 + 48
+            readonly property real headX: Math.max(0, (wf.cw - wf.headGrpW) / 2)
             Glyph {
                 visible: col.h("wxHas", false)
-                x: col.wWidget - Theme.s6 - 48; y: wxCol.y + wxTempT.y - 13
+                x: Theme.s6 + wf.headX + wxTempT.implicitWidth + Theme.s4
+                y: wxCol.y + wxTempT.y - 13
                 name: col.h("wxIcon", "weather-overcast-symbolic"); size: 48
             }
             Label { visible: !col.h("wxHas", false); x: Theme.s6; y: Theme.s6; text: qsTr("Weather") }
@@ -1413,10 +1417,14 @@ Flickable {
                     }
                 }
 
-                T { visible: !wf.rich; text: col.h("wxPlace", ""); font.pixelSize: Theme.tHead }
-                T { id: wxTempT; text: col.h("wxTemp", ""); font.pixelSize: 64; font.weight: Font.Light; mono: true; lineHeight: 72 }
-                T { text: col.h("wxCond", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted }
-                T { text: col.h("wxFeels", "") + (wf.rich && wf.v.hiLo !== "" ? "  ·  " + wf.v.hiLo : ""); color: Theme.textMuted }
+                T { visible: !wf.rich; anchors.horizontalCenter: parent.horizontalCenter
+                    text: col.h("wxPlace", ""); font.pixelSize: Theme.tHead }
+                T { id: wxTempT; x: wf.headX
+                    text: col.h("wxTemp", ""); font.pixelSize: 64; font.weight: Font.Light; mono: true; lineHeight: 72 }
+                T { anchors.horizontalCenter: parent.horizontalCenter
+                    text: col.h("wxCond", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted }
+                T { anchors.horizontalCenter: parent.horizontalCenter
+                    text: col.h("wxFeels", "") + (wf.rich && wf.v.hiLo !== "" ? "  ·  " + wf.v.hiLo : ""); color: Theme.textMuted }
 
                 // an official alert, only while one is in force; a tap opens Weather for the whole text
                 Item {
