@@ -27,7 +27,7 @@ if OPT.is_dir() and str(OPT) not in sys.path:
     sys.path.append(str(OPT))
 
 from nyxus_agenda import (  # noqa: E402
-    CATEGORIES, add_item, delete_item, items_between, set_done,
+    CATEGORIES, add_item, delete_item, items_between, occurrences, set_done,
 )
 
 # Legacy only. The Calendar window now takes category colours from Theme
@@ -46,6 +46,7 @@ CAT_COLOUR = {
 import re  # noqa: E402
 import uuid  # noqa: E402
 
+import nyxus_calendars as cl  # noqa: E402
 import nyxus_remstore as rs  # noqa: E402
 from nyxus_agenda import _parse, load_agenda, save_agenda  # noqa: E402,F401
 from nyxus_agenda import REPEATS  # noqa: E402
@@ -59,7 +60,9 @@ def _hhmm(dt):
     return dt.strftime("%H:%M") if dt else ""
 
 
-def _pack(when: datetime, it: dict) -> dict:
+def _pack(when: datetime, it: dict, cals: dict | None = None) -> dict:
+    cals = cals if cals is not None else cl.by_id(cl.load())
+    cal = cl.resolve(it, cals)
     base = _parse(it.get("due"))
     end = _parse(it.get("end"))
     occ_end = (when + (end - base)) if (end and base and end >= base) else None
@@ -83,26 +86,45 @@ def _pack(when: datetime, it: dict) -> dict:
         "notes": it.get("notes") or "",
         "location": it.get("location") or "",
         "kind": it.get("kind") or "event",
+        # ADDITIVE (multi-calendar): every old reader ignores these three.
+        "calendar": cal["id"],
+        "calName": cal["name"],
+        "calColour": cal["colour"],
+        "calHidden": not cal["visible"],
     }
 
 
-def cmd_range(a: str, b: str) -> None:
+def cmd_range(a: str, b: str, only_visible: bool = False) -> None:
+    """Events in [a, b], recurrence expanded.
+
+    SHAPE CONTRACT (the Calendar widget reads this through CalendarAgenda.js):
+    every field that was here is still here, unchanged. Added, and ignorable:
+    per-event `calendar` `calName` `calColour` `calHidden`, and top-level
+    `calendars` and `prefs`. Events of a hidden calendar are INCLUDED (flagged
+    `calHidden`) unless the caller passes the third argument `visible`."""
     start = date.fromisoformat(a)
     end = date.fromisoformat(b)
     import nyxus_agenda as _ag
     import nyxus_safe as _safe
-    rows = [_pack(when, it) for when, it in items_between(start, end)]
+    store = cl.load()
+    cals = cl.by_id(store)
+    rows = [_pack(when, it, cals) for when, it in items_between(start, end)]
+    if only_visible:
+        rows = [r for r in rows if not r["calHidden"]]
     rows.sort(key=lambda r: (r["iso"], 0 if r["allDay"] else 1, r["start"]))
-    notices = _safe.pending_notices([_ag.STORE, Path(rs.store_path())])
+    notices = _safe.pending_notices([_ag.STORE, Path(rs.store_path()), cl.STORE])
+    n = cl.counts(load_agenda(), cals)
     json.dump({
         "ok": True,
         "notices": notices,
         "events": rows,
         "categories": [{"id": c, "colour": CAT_COLOUR[c]} for c in CATEGORIES],
+        "calendars": [{**c, "count": n.get(c["id"], 0)} for c in store["calendars"]],
+        "prefs": store["prefs"],
     }, sys.stdout)
 
 
-def cmd_add(title: str, day: str, category: str = "General") -> None:
+def cmd_add(title: str, day: str, category: str = "General", calendar: str = "") -> None:
     """Quick add: an ALL-DAY event on `day`, no alert. (It used to be forced
     to 09:00 and mirrored into Reminders at 09:00; timed events and alerts
     now go through `save`.)"""
@@ -110,8 +132,10 @@ def cmd_add(title: str, day: str, category: str = "General") -> None:
     if not title:
         json.dump({"ok": False, "error": "need a title"}, sys.stdout)
         return
-    cmd_save(json.dumps({"title": title, "date": day, "allDay": True,
-                         "category": category}))
+    p = {"title": title, "date": day, "allDay": True, "category": category}
+    if calendar:
+        p["calendar"] = calendar
+    cmd_save(json.dumps(p))
 
 
 def _hm(s):
@@ -180,6 +204,13 @@ def cmd_save(payload: str) -> None:
         remind = int(p.get("remind", (old or {}).get("remind", -1)))
     except (TypeError, ValueError):
         remind = -1
+    # ADDITIVE: the calendar the event is on. Unset on an edit keeps what is
+    # stored; an unknown id falls back to the default calendar (never an error,
+    # so a stale window cannot lose an event).
+    cals = cl.by_id(cl.load())
+    cal_id = str(p.get("calendar") or (old or {}).get("calendar") or "")
+    if cal_id and cal_id not in cals:
+        cal_id = cl.DEFAULT_ID
     fields = {
         "title": title,
         "due": due.isoformat(timespec="minutes"),
@@ -190,6 +221,8 @@ def cmd_save(payload: str) -> None:
         "remind": remind,
         "notified": False,
     }
+    if cal_id:
+        fields["calendar"] = cal_id
     for k in ("notes", "location"):
         if k in p:
             fields[k] = str(p[k] or "")
@@ -209,7 +242,7 @@ def cmd_save(payload: str) -> None:
         return
     json.dump({"ok": True, "id": eid, "due": fields["due"],
                "allDay": all_day, "remind": remind, "repeat": rep,
-               "title": title}, sys.stdout)
+               "title": title, "calendar": cal_id or cl.DEFAULT_ID}, sys.stdout)
 
 
 def cmd_delete(eid: str, mode: str = "all", day: str = "") -> None:
@@ -321,19 +354,60 @@ def _ics_dt(v: str, params: str):
     return datetime.strptime(v[:15], "%Y%m%dT%H%M%S"), False
 
 
+def _alarm_minutes(trig: str):
+    """VALARM TRIGGER (a duration before the start) -> minutes, or None. An
+    absolute trigger, or one AFTER the start, has no equivalent here."""
+    m = re.fullmatch(r"\s*(-?)P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?\s*", trig or "")
+    if not m or (not m.group(1) and trig.strip() not in ("PT0S", "P0D", "PT0M")):
+        return None
+    w, d, h, mi, sec = (int(x or 0) for x in m.groups()[1:])
+    return w * 10080 + d * 1440 + h * 60 + mi + (1 if sec >= 30 else 0)
+
+
+def _ics_dates(v: str, params: str) -> list:
+    """An EXDATE value: one or more dates/date-times -> ['YYYY-MM-DD', ...]."""
+    out = []
+    for part in re.split(r"[,\s]+", v.strip()):
+        if re.match(r"\d{8}", part):
+            try:
+                out.append(_ics_dt(part, params)[0].date().isoformat())     # UTC values land on the LOCAL day
+            except ValueError:
+                pass
+    return out
+
+
 def parse_ics(text: str) -> list[dict]:
-    events, cur = [], None
+    """VEVENTs of an .ics text. Properties of a nested component (a VALARM) are
+    kept apart from the event's own, so an alarm's DESCRIPTION can no longer
+    become the event's notes. Repeating `EXDATE` lines accumulate."""
+    events, cur, alarm, calname = [], None, None, ""
     for ln in _unfold(text):
-        if ln.upper() == "BEGIN:VEVENT":
-            cur = {}
-        elif ln.upper() == "END:VEVENT":
+        up = ln.upper()
+        if up == "BEGIN:VEVENT":
+            cur, alarm = {"_ex": []}, None
+        elif up == "END:VEVENT":
             if cur is not None and "DTSTART" in cur:
                 events.append(cur)
-            cur = None
-        elif cur is not None and ":" in ln:
+            cur, alarm = None, None
+        elif up == "BEGIN:VALARM" and cur is not None:
+            alarm = {}
+        elif up == "END:VALARM":
+            if cur is not None and alarm and "TRIGGER" in alarm and "_alarm" not in cur:
+                cur["_alarm"] = alarm["TRIGGER"][0]
+            alarm = None
+        elif ":" in ln:
             head, _, val = ln.partition(":")
             name, _, params = head.partition(";")
-            cur.setdefault(name.upper(), (val, params))
+            name = name.upper()
+            if cur is None:
+                if name == "X-WR-CALNAME" and not calname:
+                    calname = _ics_unescape(val)
+            elif alarm is not None:
+                alarm.setdefault(name, (val, params))
+            elif name == "EXDATE":
+                cur["_ex"] += _ics_dates(val, params)
+            else:
+                cur.setdefault(name, (val, params))
     out = []
     for e in events:
         try:
@@ -341,70 +415,272 @@ def parse_ics(text: str) -> list[dict]:
         except (ValueError, KeyError):
             continue
         en = None
-        if "DTEND" in e and not all_day:
+        if "DTEND" in e:
             try:
                 en = _ics_dt(*e["DTEND"])[0]
             except ValueError:
                 en = None
-        rep = "none"
+        elif "DURATION" in e and not all_day:
+            m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?", e["DURATION"][0].strip().upper())
+            if m and any(m.groups()):
+                d_, h_, mi_ = (int(x or 0) for x in m.groups())
+                en = st + timedelta(days=d_, hours=h_, minutes=mi_)
+        span = 1
+        if all_day and en and en.date() > st.date():
+            span = max(1, min(31, (en.date() - st.date()).days))      # DTEND is exclusive
+        rep, until = "none", ""
         if "RRULE" in e:
-            m = re.search(r"FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)", e["RRULE"][0].upper())
+            rule = e["RRULE"][0].upper()
+            m = re.search(r"FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)", rule)
             if m:
                 rep = m.group(1).lower()
+            u = re.search(r"UNTIL=(\d{8}(?:T\d{6}Z?)?)", rule)
+            if u:
+                try:
+                    until = _ics_dt(u.group(1), "")[0].date().isoformat()
+                except ValueError:
+                    until = ""
+        cats = _ics_unescape(e.get("CATEGORIES", ("", ""))[0]).split(",")
+        cat = "General"
+        for c in cats:
+            for known in CATEGORIES:
+                if c.strip().casefold() == known.casefold():
+                    cat = known
+                    break
+            if cat != "General":
+                break
         out.append({
             "uid": e.get("UID", ("", ""))[0] or "",
             "title": _ics_unescape(e.get("SUMMARY", ("(no title)", ""))[0]).strip() or "(no title)",
-            "start": st, "end": en if (en and en > st) else None, "allDay": all_day,
-            "repeat": rep,
+            "start": st, "end": en if (en and not all_day and en > st) else None, "allDay": all_day,
+            "span": span,
+            "repeat": rep, "until": until, "exdates": e["_ex"],
+            "remind": _alarm_minutes(e["_alarm"]) if "_alarm" in e else None,
+            "category": cat,
             "location": _ics_unescape(e.get("LOCATION", ("", ""))[0]),
             "notes": _ics_unescape(e.get("DESCRIPTION", ("", ""))[0]),
+            "calname": calname,
         })
     return out
 
 
-def cmd_import_ics(path: str) -> None:
+def _read_ics(path: str):
     try:
-        text = Path(path).expanduser().read_text(encoding="utf-8", errors="replace")
+        return parse_ics(Path(path).expanduser().read_text(encoding="utf-8", errors="replace")), None
     except OSError as e:
-        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+        return None, str(e.strerror or e)
+
+
+def cmd_import_preview(path: str) -> None:
+    """What importing `path` would do, without doing it."""
+    evs, err = _read_ics(path)
+    if err:
+        json.dump({"ok": False, "error": err}, sys.stdout)
         return
+    seen = {i.get("uid") for i in load_agenda() if i.get("uid")}
+    dup = 0
+    for ev in evs:
+        key = ev["uid"] if ev["span"] == 1 else (ev["uid"] + "#0")
+        if ev["uid"] and key in seen:
+            dup += 1
+    names = [ev["title"] for ev in evs[:3]]
+    json.dump({"ok": True, "count": len(evs), "duplicates": dup, "calname": evs[0]["calname"] if evs else "",
+               "repeating": sum(1 for e in evs if e["repeat"] != "none"),
+               "sample": names}, sys.stdout)
+
+
+def cmd_import_ics(path: str, target: str = "") -> None:
+    """Import an .ics file. `target` is a calendar id, "new" (a calendar named
+    after the file's X-WR-CALNAME, else its file name) or blank (the default
+    calendar). Events already imported (same UID) are skipped."""
+    evs, err = _read_ics(path)
+    if err:
+        json.dump({"ok": False, "error": err}, sys.stdout)
+        return
+    store = cl.load()
+    cals = cl.by_id(store)
+    cal_id, made = cl.DEFAULT_ID, ""
+    if target == "new":
+        label = (evs[0]["calname"] if evs else "") or Path(path).expanduser().stem.replace("_", " ").replace("-", " ")
+        label = label.strip() or "Imported"
+        existing = next((c for c in store["calendars"] if c["name"].casefold() == label.casefold()), None)
+        if existing:
+            cal_id = existing["id"]
+        elif evs:
+            r = cl.upsert({"name": label})
+            if not r.get("ok"):
+                json.dump(r, sys.stdout)
+                return
+            cal_id, made = r["calendar"]["id"], r["calendar"]["name"]
+    elif target in cals:
+        cal_id = target
     items = load_agenda()
     seen = {i.get("uid") for i in items if i.get("uid")}
     added = skipped = 0
-    for ev in parse_ics(text):
-        if ev["uid"] and ev["uid"] in seen:
-            skipped += 1
-            continue
+    for ev in evs:
         st = ev["start"]
-        due = st.replace(hour=9, minute=0) if ev["allDay"] else st
-        it = {
-            "id": uuid.uuid4().hex, "kind": "event", "title": ev["title"],
-            "due": due.isoformat(timespec="minutes"),
-            "end": ev["end"].isoformat(timespec="minutes") if ev["end"] else None,
-            "all_day": ev["allDay"], "notes": ev["notes"], "location": ev["location"],
-            "done": False, "notified": False,
-            "created": datetime.now().isoformat(timespec="seconds"),
-            "category": "General", "remind": -1, "repeat": ev["repeat"],
-        }
-        if ev["uid"]:
-            it["uid"] = ev["uid"]
-            seen.add(ev["uid"])
-        items.append(it)
-        added += 1
+        days = ev["span"] if ev["allDay"] else 1
+        for k in range(days):
+            uid = ev["uid"] if days == 1 else (f"{ev['uid']}#{k}" if ev["uid"] else "")
+            if uid and uid in seen:
+                skipped += 1
+                continue
+            d0 = st + timedelta(days=k)
+            due = d0.replace(hour=9, minute=0) if ev["allDay"] else d0
+            it = {
+                "id": uuid.uuid4().hex, "kind": "event", "title": ev["title"],
+                "due": due.isoformat(timespec="minutes"),
+                "end": ev["end"].isoformat(timespec="minutes") if ev["end"] else None,
+                "all_day": ev["allDay"], "notes": ev["notes"], "location": ev["location"],
+                "done": False, "notified": False,
+                "created": datetime.now().isoformat(timespec="seconds"),
+                "category": ev["category"],
+                "remind": ev["remind"] if ev["remind"] is not None else -1,
+                "repeat": ev["repeat"], "calendar": cal_id,
+            }
+            if ev["until"] and ev["repeat"] != "none":
+                it["until"] = ev["until"]
+            if ev["exdates"] and ev["repeat"] != "none":
+                it["exdates"] = list(ev["exdates"])
+            if uid:
+                it["uid"] = uid
+                seen.add(uid)
+            items.append(it)
+            added += 1
     if added:
         from nyxus_agenda import STORE as AGENDA
         rs.backup_once(AGENDA)
-        save_agenda(items)
-    json.dump({"ok": True, "added": added, "skipped": skipped}, sys.stdout)
+        e = save_agenda(items)
+        if e:
+            json.dump({"ok": False, "error": e}, sys.stdout)
+            return
+    json.dump({"ok": True, "added": added, "skipped": skipped, "calendar": cal_id,
+               "created": made}, sys.stdout)
+
+
+# ── calendars, export, search ────────────────────────────────────────
+
+def _out(obj) -> None:
+    json.dump(obj, sys.stdout)
+
+
+def cmd_calendars() -> None:
+    store = cl.load()
+    n = cl.counts(load_agenda(), cl.by_id(store))
+    _out({"ok": True, "default": store["default"], "prefs": store["prefs"],
+          "calendars": [{**c, "count": n.get(c["id"], 0)} for c in store["calendars"]]})
+
+
+def cmd_cal_save(payload: str) -> None:
+    try:
+        p = json.loads(payload)
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    _out(cl.upsert(p))
+
+
+def cmd_cal_show(payload: str) -> None:
+    try:
+        p = json.loads(payload)
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    _out(cl.set_visible(p if isinstance(p, dict) else {}))
+
+
+def cmd_prefs(payload: str) -> None:
+    try:
+        p = json.loads(payload)
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    _out(cl.set_prefs(p if isinstance(p, dict) else {}))
+
+
+def cmd_cal_delete(cid: str, mode: str = "move", target: str = "") -> None:
+    """delete a calendar. mode: move (its events go to `target`, default the
+    default calendar) | delete (its events go with it)."""
+    items = load_agenda()
+    res, new_items = cl.delete(cid, "delete" if mode == "delete" else "move", target, items)
+    if not res.get("ok"):
+        return _out(res)
+    from nyxus_agenda import STORE as AGENDA
+    if res["moved"] or res["removed"]:
+        rs.backup_once(AGENDA)
+        err = save_agenda(new_items)         # events first: if this fails the calendar stays
+        if err:
+            return _out({"ok": False, "error": err})
+    err = cl.forget(cid)
+    if err:
+        return _out({"ok": False, "error": err})
+    _out(res)
+
+
+def cmd_set_calendar(eid: str, cid: str) -> None:
+    """Move one event (a whole series) onto another calendar."""
+    cals = cl.by_id(cl.load())
+    if cid not in cals:
+        return _out({"ok": False, "error": "That calendar no longer exists."})
+    items = load_agenda()
+    for it in items:
+        if it.get("id") == eid:
+            it["calendar"] = cid
+            err = save_agenda(items)
+            return _out({"ok": False, "error": err} if err else {"ok": True, "calendar": cid})
+    _out({"ok": False, "error": "That event no longer exists."})
+
+
+def cmd_export(path: str, payload: str = "{}") -> None:
+    try:
+        opts = json.loads(payload or "{}")
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    _out(cl.export(path, opts if isinstance(opts, dict) else {}, overwrite=bool(opts.get("overwrite"))))
+
+
+def cmd_export_preview(payload: str = "{}") -> None:
+    """How many events an export with these options would carry."""
+    try:
+        opts = json.loads(payload or "{}")
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    items, _cals, used, skipped = cl.pick_items(opts if isinstance(opts, dict) else {})
+    _out({"ok": True, "count": len(items), "calendars": [c["name"] for c in used], "skipped": len(skipped)})
+
+
+def cmd_search(query: str, payload: str = "{}") -> None:
+    """Search EVERYTHING, not just the month on screen: title, location, notes,
+    category and calendar name, over the year behind and two ahead. Hidden
+    calendars are searched too (flagged, so the window can say so)."""
+    try:
+        opts = json.loads(payload or "{}")
+    except (ValueError, TypeError):
+        opts = {}
+    q = (query or "").strip().casefold()
+    if not q:
+        return _out({"ok": True, "events": [], "truncated": False})
+    today = date.today()
+    a = date.fromisoformat(opts["from"]) if opts.get("from") else today - timedelta(days=365)
+    b = date.fromisoformat(opts["to"]) if opts.get("to") else today + timedelta(days=730)
+    cals = cl.by_id(cl.load())
+    rows = []
+    for it in load_agenda():
+        cal = cl.resolve(it, cals)
+        hay = " ".join(str(it.get(k) or "") for k in ("title", "location", "notes", "category")) + " " + cal["name"]
+        if q not in hay.casefold():
+            continue
+        for when in occurrences(it, a, b):
+            rows.append(_pack(when, it, cals))
+    rows.sort(key=lambda r: (r["iso"], 0 if r["allDay"] else 1, r["start"]))
+    cap = 400
+    _out({"ok": True, "events": rows[:cap], "truncated": len(rows) > cap, "total": len(rows)})
 
 
 if __name__ == "__main__":
     op = sys.argv[1] if len(sys.argv) > 1 else "range"
     args = sys.argv[2:]
     if op == "range" and len(args) >= 2:
-        cmd_range(args[0], args[1])
+        cmd_range(args[0], args[1], only_visible=len(args) > 2 and args[2] == "visible")
     elif op == "add" and len(args) >= 2:
-        cmd_add(args[0], args[1], args[2] if len(args) > 2 else "General")
+        cmd_add(args[0], args[1], args[2] if len(args) > 2 else "General", args[3] if len(args) > 3 else "")
     elif op == "save" and args:
         cmd_save(args[0])
     elif op == "delete" and args:
@@ -418,7 +694,27 @@ if __name__ == "__main__":
     elif op == "migrate":
         json.dump(migrate(dry="--dry-run" in args), sys.stdout)
     elif op == "import-ics" and args:
-        cmd_import_ics(args[0])
+        cmd_import_ics(args[0], args[1] if len(args) > 1 else "")
+    elif op == "import-preview" and args:
+        cmd_import_preview(args[0])
+    elif op == "calendars":
+        cmd_calendars()
+    elif op == "cal-save" and args:
+        cmd_cal_save(args[0])
+    elif op == "cal-show" and args:
+        cmd_cal_show(args[0])
+    elif op == "cal-delete" and args:
+        cmd_cal_delete(args[0], args[1] if len(args) > 1 else "move", args[2] if len(args) > 2 else "")
+    elif op == "set-calendar" and len(args) >= 2:
+        cmd_set_calendar(args[0], args[1])
+    elif op == "prefs" and args:
+        cmd_prefs(args[0])
+    elif op == "export-ics" and args:
+        cmd_export(args[0], args[1] if len(args) > 1 else "{}")
+    elif op == "export-preview":
+        cmd_export_preview(args[0] if args else "{}")
+    elif op == "search" and args:
+        cmd_search(args[0], args[1] if len(args) > 1 else "{}")
     else:
         today = date.today()
         start = today.replace(day=1) - timedelta(days=7)
