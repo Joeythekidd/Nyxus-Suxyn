@@ -451,7 +451,7 @@ Singleton {
           keywords: "security,fingerprint,sign in options,secure,disk encryption,virus,antivirus,scan for viruses,security,hemera,firewall,apparmor,scan,clamav,quarantine,"
                   + "lock,lock now,sudo,polkit,encryption,luks,hardening,virus,"
                   + "fingerprint,face,howdy,sign in,password,tpm,secure boot" },
-        { key: "screen_share", title: qsTr("Screen Sharing"),
+        { key: "screen_share", title: qsTr("Screen sharing"),
           blurb: qsTr("What happens when an app asks to share your screen"),
           glyph: "", cat: "privacy", module: 4, page: "SetPageScreenshare.qml",
           keywords: "screen share,screenshare,sharing,share,portal,xdg desktop portal,"
