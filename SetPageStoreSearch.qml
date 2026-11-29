@@ -191,6 +191,9 @@ SetPage {
                       : qsTr("Install")
                 icon: "dl"
                 primary: page.armedKey === rr.k
+                // armed ("Install <app>?") is a SELECTED state: SetButton draws every variant in one
+                // style now, so `primary` alone no longer showed it; `checked` wears the chosen-segment paint
+                checked: page.armedKey === rr.k
                 tone: page.tone
                 busy: page.busyKey === rr.k
                 busyText: qsTr("Installing…")
