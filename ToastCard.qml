@@ -80,7 +80,7 @@ Item {
     readonly property int padT: Theme.s6            // approved: text column y 16
     readonly property int padR: Theme.s6
     readonly property int padB: Theme.s6
-    readonly property int hMin: 96                  // approved: card height for title + one line (no token)
+    readonly property int hMin: card.plateUp ? card.padT + card.plateSize + card.padB : 0   // content-driven: no reserved empty space
     readonly property int plateSize: Theme.s9       // 32: the sender plate
     readonly property int closeSize: Theme.s8       // 24: the close mark's hit area
     readonly property real swipeAt: Math.round(card.width * 0.35)   // past this a release dismisses
@@ -224,10 +224,10 @@ Item {
         // critical: the approved full-height 3 px ember bar. routine: a 2 px tick the height of the
         // title line, in the look's mark colour. The silhouette differs before the colour is read.
         Rectangle {
-            x: 1
-            y: card.lit ? Theme.s4 : textCol.y + Theme.s1
+            x: Theme.s3                  // inset inside the straight left edge, never on or past it
+            y: card.lit ? Theme.s5 : textCol.y + Theme.s1
             width: card.lit ? 3 : 2
-            height: card.lit ? card.height - 2 * Theme.s4 : Math.max(Theme.s5, title.implicitHeight - Theme.s2)
+            height: card.lit ? card.height - 2 * Theme.s5 : Math.max(Theme.s5, title.implicitHeight - Theme.s2)
             radius: width / 2
             antialiasing: true
             color: card.lit ? card.markCritical : card.iceMark
