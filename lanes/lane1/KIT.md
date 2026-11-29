@@ -24,7 +24,7 @@ SetGlyph { name: hit.on ? "check" : "x"; size: 16; color: hit.on ? Theme.ok : Th
 - `name`: any of these
   - a house glyph (`NyxIcons.js`, 88 glyphs): `wifi bell folder gear lock moon sun search power play pause …`;
   - an added house glyph (`SetIcons.EXTRA`): the volume levels in ONE geometry (`sound-off` `sound-low` `sound-mid`
-    `sound-high`), `mic` `mic-off` (the OSD's), `bt-off` `bell-off`, `sleep` (moon + z) and `restart` (power + arrow)
+    `sound-high`), `mic` `mic-off` (the OSD's), `bt-off` `bell-off`, `sleep` (moon + z) and `restart` (a circular arrow of the refresh family with the power stem inside, round 4)
     distinct from the night light and refresh, `doc` `sheet` `slides` `file` `copy` `save`, `picker` `media` `soundcard`
     `window` `screen` `record` `stop` `eject` `pad` `video` `film` `headphones` `speaker`, weather `fog` `snowfall` `rain-sun`
     `cloud-sun` `cloud-moon` `storm`, and the Font Awesome subjects (`undo` `history` `eye-off` `sitemap` `bookmark` `rocket`
@@ -112,7 +112,7 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
   `network-wireless` = `wifi-4`; `wifi-3` … `wifi-0` the same drawing with the arcs the signal does not reach (and at
   `wifi-0` the base) at `Theme.aGlyphFaint`; `wifi-off` the same drawing with one slash; `wifi-lock` the same arcs with
   the lock. Four volume levels in one geometry, scattered showers != showers, night light != sleep (= suspend, one
-  action), restart != refresh, the Settings cog (six teeth and a hub) != the sun (a ring with eight rays), and
+  action), restart (circular arrow + power stem) != refresh (circular arrow) != power (ring open at the top + stem), the Settings cog (six teeth and a hub) != the sun (a ring with eight rays), and
   `preferences-desktop` is the house window glyph (its NYXUS-Dark disc was a ring with eight rays, the sun again).
 - **Shield states** (round 4): `security-high` (the shield and a tick), `security-medium` (the shield and an alert
   mark: a line and its point), `security-low` (the shield and a cross); the same shield, line and ink, both tiers;

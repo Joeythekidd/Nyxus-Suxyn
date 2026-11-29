@@ -249,7 +249,10 @@ var EXTRA = {
     // power: sleep (a moon and a z) is not the night light (a moon and a star), restart is not refresh
     "sleep":      ["Z 12.5,5.9 7.7,7.5 5.3,11.5 6.1,16.3 9.3,19.5 14.1,20.3 17.3,17.1 12.5,16.3 9.3,13.1 9.3,9.1",
                    "P 15,3 20,3 15,8 20,8"],
-    "restart":    ["A 12 13 8 -60 240", "P 12,3 12,10", "P 4.6,4.9 8,6.1 7.4,2.6"],
+    // round 4 (flyout builder): restart was the power ring with a small arrowhead and read as Shut down at 28 px.
+    // It is the REFRESH family now, a circular arrow (gap and head at the upper right, as refresh), with the power
+    // stem inside: not refresh (no stem), not power (no gap at the top, an arrowhead), not history (no clock hands)
+    "restart":    ["A 12 12 8.5 35 320", "P 18.66,2.34 18.51,6.54 14.35,5.95", "P 12,9.5 12,14.5"],
     "logout":     ["P 11,4 4,4 4,20 11,20", "P 9,12 20,12", "P 16,8 20,12 16,16"],
     "flake":      ["P 12,3 12,21", "P 4,7.5 20,16.5", "P 4,16.5 20,7.5", "P 9.5,4 12,6.5 14.5,4", "P 9.5,20 12,17.5 14.5,20"],
     // the Font Awesome code points the pages still name, each drawn as what it IS (verifier r1, 7b)
