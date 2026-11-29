@@ -95,8 +95,9 @@ SetAppIcon { mark: "M"; size: Theme.s9 }                                     // 
   drawing are finer by drawing: the night star, the Pictures sun, the unplugged-port pins, the magnifier's lens.
 - **Decoration is the look's accent:** the night star and the Pictures sun take `Theme.tealGlow` (grammar 9c3: cyan on
   Glacier, orange on Magma), the disk's LED is a short line in the ink. The palette
-  (`preferences-desktop-theme`, `brush`) is the Direction A mockup's drawing since round 4: an outline circle and four
-  small dots, all in the ink (dots 1.43x the line). No drawing uses `Theme.warn` or `Theme.ok` as decoration. `Theme.ok` is used only where the
+  (`preferences-desktop-theme`, `brush`) is the Direction A mockup's drawing since round 4: an outline circle in the
+  ink and a 2x2 cluster of small filled dots (1.43x the line) in `violetGlow`, `tealGlow`, `plumGlow` and
+  `Theme.iconPaletteDot4` (indigoGlow on Glacier; azureGlow on Magma, where indigoGlow = violetGlow = plum). No drawing uses `Theme.warn` or `Theme.ok` as decoration. `Theme.ok` is used only where the
   mark IS a status: the lock of `network-vpn` / `network-wireless-encrypted` and the tick of `security-high`
   ("secured", as the Direction A mockup draws it). The marks of `security-medium` / `security-low` are in the ink.
 - **One name, one drawing at both tiers** (`harness/tierpairs.py`: 51 identical, 10 differ only in a dot's radius, 0

@@ -445,8 +445,8 @@ function glyphSmUrl(name, color, faint) {
 //   r[0..4]  the ring, five stops        Theme.tealGlow, indigoGlow, violetGlow, plumGlow, plum
 //   ink      the glyph                   Theme.textBase
 //   ok, bad, warn  the status accents    Theme.ok, Theme.danger, Theme.warn
-//   deco     a decorative accent: Theme.tealGlow, as grammar 9c3 names for accents (it was green on Glacier /
-//            warn-gold on Magma: a status colour as decoration). Since round 2 no drawing uses the slot.
+//   deco     a decorative accent: Theme.iconPaletteDot4 since round 4 (the palette's fourth dot: indigoGlow on
+//            Glacier, azureGlow on Magma). Only the palette uses the slot.
 // (On Glacier those tokens are the rose-to-cyan ring and the pale ink the discs always had; on
 // Magma they are the ember ring and the warm ink.) `key` makes the cache per palette, so a look
 // change redraws every disc.
@@ -467,18 +467,19 @@ function _shell(p) {
 // a hand-drawn SMALL glyph (SetDiscArt.SM), its colours filled from the caller's Theme colours:
 // ink, the accent stroke, and the three status colours
 function hasSm(name) { return Art.SM[String(name)] !== undefined; }
-function smArtUrl(name, ink, acc, ok, bad, warn, faint, rings) {
+function smArtUrl(name, ink, acc, ok, bad, warn, faint, rings, deco) {
     var f = faint === undefined ? 0.35 : +faint;    // Theme.aGlyphFaint from the caller (SetGlyph, SetDisc)
     // rings: the look's ring stops 1..4 (Theme.indigoGlow, violetGlow, plumGlow, plum), so a small glyph that
-    // uses them has the SAME colours as its disc (round 3); left out, they take `acc`. Since round 4 no drawing
-    // uses @R1@..@R4@ (the palette's dots are ink), so this changes no picture today.
+    // uses them has the SAME colours as its disc (round 3); left out, they take `acc`. deco: the @DECO@ slot
+    // (Theme.iconPaletteDot4, the palette's fourth dot, round 4); left out, it takes `acc`.
     var R = (rings && rings.length === 4) ? rings.map(String) : [acc, acc, acc, acc].map(String);
-    var k = "sm|" + name + "|" + [ink, acc, ok, bad, warn, f].concat(R).join("|");
+    var D = (deco === undefined || deco === null) ? String(acc) : String(deco);
+    var k = "sm|" + name + "|" + [ink, acc, ok, bad, warn, f].concat(R, [D]).join("|");
     if (_smCache[k]) return _smCache[k];
     var g = String(Art.SM[String(name)]).replace(/@INK@/g, String(ink)).replace(/@ACC@/g, String(acc))
         .replace(/@R1@/g, R[0]).replace(/@R2@/g, R[1]).replace(/@R3@/g, R[2]).replace(/@R4@/g, R[3]).replace(/@G[01]@/g, "none")
         .replace(/@OK@/g, String(ok)).replace(/@BAD@/g, String(bad)).replace(/@WARN@/g, String(warn))
-        .replace(/@FAINT@/g, String(f));
+        .replace(/@DECO@/g, D).replace(/@FAINT@/g, String(f));
     _smCache[k] = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">' + g + '</svg>');
     return _smCache[k];
 }

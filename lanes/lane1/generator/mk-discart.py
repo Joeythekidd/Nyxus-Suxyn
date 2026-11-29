@@ -27,15 +27,17 @@ FILL_TO_LINE = {
     # round 3 (verifier r2, R1.d, 9d "no fills"): the "i" stem as a line; the disk's LED as a short slit in the
     # ink (it was a green status dot: decoration); the USB stick's two contacts as two short lines. The "i" and
     # "?" dots stay points (owner 2026-11-28: a round dot no wider than 1.5x the line is allowed).
-    # round 4 (lead, Settings Home vs the Direction A mockup): the palette is the mockup's drawing, an outline
-    # circle with four small DOTS, the dots in the glyph ink (no accent tint, no status colour). Each dot is the
-    # source's own r 3: 6 units across against the 4.2 line = 1.43x, inside the owner's 1.5x. (Round 3 drew
-    # them as four rings in the look's ring stops.)
+    # round 4 (lead, Settings Home vs the Direction A mockup, zoomed): the palette is the mockup's drawing, an
+    # outline circle in the ink with a 2x2 cluster of small FILLED dots in four colours. Each dot is the source's
+    # own r 3: 6 units across against the 4.2 line = 1.43x, inside the owner's 1.5x. The colours are Theme
+    # tokens, so they follow the look (9c3): violetGlow, tealGlow, plumGlow (@R2@ @ACC@ @R3@) and the fourth
+    # @DECO@ = Theme.iconPaletteDot4 (indigoGlow on Glacier; on Magma indigoGlow = violetGlow = #ff7847, so
+    # azureGlow #ff5b3a keeps four different dots). Never a status colour (the source's green and gold dots).
     "preferences-desktop-theme": [
-        ('<circle cx="26" cy="26" r="3" fill="#aa6ece"/>', '<circle cx="26" cy="26" r="3" fill="#edf1ff"/>'),
-        ('<circle cx="38" cy="26" r="3" fill="#5cc6ea"/>', '<circle cx="38" cy="26" r="3" fill="#edf1ff"/>'),
-        ('<circle cx="26" cy="38" r="3" fill="#2cf597"/>', '<circle cx="26" cy="38" r="3" fill="#edf1ff"/>'),
-        ('<circle cx="38" cy="38" r="3" fill="#d8a464"/>', '<circle cx="38" cy="38" r="3" fill="#edf1ff"/>')],
+        ('<circle cx="26" cy="26" r="3" fill="#aa6ece"/>', '<circle cx="26" cy="26" r="3" fill="#aa6ece"/>'),
+        ('<circle cx="38" cy="26" r="3" fill="#5cc6ea"/>', '<circle cx="38" cy="26" r="3" fill="#5cc6ea"/>'),
+        ('<circle cx="26" cy="38" r="3" fill="#2cf597"/>', '<circle cx="26" cy="38" r="3" fill="@R3@"/>'),
+        ('<circle cx="38" cy="38" r="3" fill="#d8a464"/>', '<circle cx="38" cy="38" r="3" fill="@DECO@"/>')],
     "dialog-information": [
         ('<rect x="30" y="28" width="4" height="14" rx="1" fill="#5cc6ea"/>',
          '<path d="M32 30 V40" fill="none" stroke="#5cc6ea" stroke-width="4.2" stroke-linecap="round"/>')],

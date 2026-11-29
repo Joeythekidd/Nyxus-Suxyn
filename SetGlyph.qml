@@ -47,14 +47,14 @@ Item {
     readonly property var pal: SetIcons.pal(Theme.surfaceBase, Theme.voidBase,
                                             Theme.tealGlow, Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum,
                                             Theme.textBase, Theme.ok, Theme.danger, Theme.warn,
-                                            Theme.tealGlow, Theme.aGlyphFaint)
+                                            Theme.iconPaletteDot4, Theme.aGlyphFaint)
     readonly property string src: {
         var r = g.res, c = String(g.color);
         if (g.small) {
             if (r.drawn !== "" && SetIcons.hasSm(r.drawn))
                 return g.mono ? SetIcons.smArtUrl(r.drawn, c, c, c, c, c, Theme.aGlyphFaint)
                               : SetIcons.smArtUrl(r.drawn, Theme.textBase, g.accent, Theme.ok, Theme.danger, Theme.warn, Theme.aGlyphFaint,
-                                                  [Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum]);
+                                                  [Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum], Theme.iconPaletteDot4);
             return SetIcons.glyphSmUrl(r.glyph, c, Theme.aGlyphFaint);
         }
         if (r.drawn !== "" && SetIcons.hasArt(r.drawn)) return SetIcons.artUrl(r.drawn, g.pal);
