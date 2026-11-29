@@ -38,6 +38,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import "VitalsModel.js" as VitalsModel
 import QtQuick
 import "ClockWorld.js" as ClockWorld
 import "CalendarAgenda.js" as CalendarAgenda
@@ -106,7 +107,7 @@ Scope {
             var bits = [];
             for (var i = 0; i < root.vitRings.length; i++) bits.push(root.vitRings[i].n + " " + Math.round(root.vitRings[i].p * 100) + "%");
             for (var j = 0; j < root.vitMeters.length; j++) bits.push(root.vitMeters[j].label + " " + root.vitMeters[j].val);
-            return bits.join(" · ");
+            return bits.concat(root.vitCopyExtra).join(" · ");
         }
         if (slug === "sticky") return root.rawText.trim();
         if (slug === "calendar") {
@@ -261,6 +262,95 @@ Scope {
         return out;
     }
     readonly property string vitTraceLabel: qsTr("CPU - last 60 s")
+
+    // ══ VITALS, ENRICHED (suxyn-widget-vitals, 2026-11-29) — ONE CONTIGUOUS BLOCK ═══════════════════════
+    // What the card draws beyond the rings and meters above: live graphs (CPU+GPU with the cores, memory+swap,
+    // network down/up, disk read/write, temperature, battery), the top consumers, the machine rows and the small
+    // facts. VitalsModel.js turns them into `vitView`; WidgetColumn's vitals face only draws it.
+    //  · From Sys, as before: the 2 s history (Sys.histCpu/Mem/Temp/Net) and every reading. No second CPU/RAM sampler.
+    //  · From sysmon-io.py (the Hardware app's own backend), one `snapshot` every 8 s while this card is on screen and (3 s -> 8 s, lead 2026-11-29: it shells out to nvidia-smi and the MSI runs hot)
+    //    not locked: what Sys does not keep - processes, per-core, disk and network throughput, GPU, swap, load.
+    //    It keeps its OWN baseline file (a private XDG_RUNTIME_DIR), so it never skews the Hardware app's deltas.
+    //  · Ported from the Alienware widgets (Joseph approved): the state light (inBand), the near/at-limit bands, the
+    //    battery history and readout, the Wired / Wi-Fi name, the Sound and Bluetooth rows.
+    // History is in memory only (72 s); it does not survive a restart (a persistent history would need a background
+    // sampler, which is the owner's decision).
+    property var vsSnap: null
+    property var vsHist: ({})
+    property var vsBat: []
+    Connections {
+        target: Sys
+        function onBatteryPercentChanged() {
+            if (!Sys.hasBattery) return;
+            var next = root.vsBat.slice();
+            next.push(Sys.batteryPercent);
+            if (next.length > 36) next.splice(0, next.length - 36);
+            root.vsBat = next;
+        }
+    }
+    Process {
+        id: vsProc
+        command: ["python3", (Quickshell.env("HOME") || "") + "/.config/quickshell/sysmon-io.py", "snapshot", "12"]
+        environment: ({ "XDG_RUNTIME_DIR": (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/vitals-card" })
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (!j || j.ok === false) return;
+                    root.vsHist = VitalsModel.ingest(root.vsHist, j);
+                    root.vsSnap = j;
+                } catch (e) { console.warn("[Widgets] vitals snapshot parse failed: " + e); }
+            }
+        }
+    }
+    Timer {
+        interval: 8000
+        repeat: true
+        running: root.on("vitals")
+        triggeredOnStart: true
+        onTriggered: if (!vsProc.running) vsProc.running = true
+    }
+    readonly property string vsBatText: {
+        if (!Sys.hasBattery) return "";
+        var bits = [qsTr("%1% remaining").arg(Sys.batteryPercent)];
+        if (Sys.batteryCharging && Sys.batteryStatusWord.length) bits.push(Sys.batteryStatusWord);
+        var t = Sys.battery ? Number(Sys.battery.timeToEmpty) : 0;
+        if (!Sys.batteryCharging && t > 0) {
+            var m = Math.round(t / 60);
+            bits.push(m >= 60 ? qsTr("%1 h %2 m").arg(Math.floor(m / 60)).arg(m % 60) : qsTr("%1 m").arg(m));
+        }
+        return bits.join(" · ");
+    }
+    readonly property string vsBtText: {
+        var ds = Sys.btDevices || [], names = [];
+        for (var i = 0; i < ds.length; i++) {
+            if (!ds[i] || !ds[i].connected) continue;
+            var n = Sys.btLabel(ds[i]);
+            if (n) names.push(n);
+        }
+        return names.join(", ");
+    }
+    readonly property var vsSys: ({
+        cpuHist: Sys.histCpu, memHist: Sys.histMem, tempHist: Sys.histTemp, netHist: Sys.histNet,
+        cpuPercent: Sys.cpuPercent, memPercent: Sys.memPercent, memText: Sys.memText,
+        diskPercent: Sys.diskPercent, diskText: Sys.diskText, uptimeText: Sys.uptimeText,
+        hasNet: Sys.hasNet, netText: Sys.netText,
+        linkDetail: Sys.netIfaces > 0 && Sys.netUp === 0 ? qsTr("down")
+                    : (Sys.netKind === "wired" ? qsTr("Wired") : (Sys.wifiOn && Sys.wifiName.length > 0 ? Sys.wifiName : qsTr("Wired"))),
+        hasTemp: Sys.hasTemp, tempC: Sys.tempC, hasGpu: Sys.hasGpu, gpuPercent: Sys.gpuPercent,
+        cpuTempC: Sys.cpuTempC, gpuTempC: Sys.gpuTempC, memTempC: Sys.memTempC, caseTempC: Sys.caseTempC,
+        cpuFanRpm: Sys.cpuFanRpm, gpuFanRpm: Sys.gpuFanRpm,
+        cpuFanBar: Sys.fanBar(Sys.cpuFanRpm), gpuFanBar: Sys.fanBar(Sys.gpuFanRpm),
+        cpuFanBand: Sys.fanLimit(Sys.cpuFanRpm) ? 2 : (Sys.fanNear(Sys.cpuFanRpm) ? 1 : 0),
+        gpuFanBand: Sys.fanLimit(Sys.gpuFanRpm) ? 2 : (Sys.fanNear(Sys.gpuFanRpm) ? 1 : 0),
+        hasBattery: Sys.hasBattery, batteryPercent: Sys.batteryPercent, batteryCharging: Sys.batteryCharging,
+        batteryText: root.vsBatText, histBat: root.vsBat,
+        soundText: Sys.playbackSink !== null ? Sys.sinkLabel(Sys.playbackSink) : "", soundMuted: Sys.muted,
+        btText: root.vsBtText
+    })
+    readonly property var vitView: VitalsModel.build({ snap: root.vsSnap, hist: root.vsHist, sys: root.vsSys })
+    readonly property var vitCopyExtra: VitalsModel.copyExtra(root.vitView)
+    // ══ end of the enriched VITALS block ════════════════════════════════════════════════════════════════
 
     // ══ STICKY — one line of the file is one note ════════════════════════════════════════════════════
     // The file is plain text and stays editable in any editor:

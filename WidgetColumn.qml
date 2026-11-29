@@ -619,18 +619,100 @@ Flickable {
         }
     }
 
-    // ---- VITALS (mockup 348 x 756): two rings, the MACHINE meters (Start's, moved here), the CPU trace ----
+    // ---- VITALS (mockup 348 x 756, enriched 2026-11-29): the two rings, the live graphs (CPU+GPU with the cores,
+    // memory+swap, network down/up, disk read/write, temperature, battery), the top consumers, the machine rows
+    // and the small facts. Every number is drawn from `vitView`, which Widgets.qml builds in VitalsModel.js from
+    // Sys's history and sysmon-io.py's snapshot. A host with no `vitView` (an old harness) keeps the old card:
+    // the MACHINE meters and the CPU trace. ----
     Component {
         id: vitalsFace
         Item {
+            id: vf
             readonly property int minH: 756
+            readonly property var view: col.h("vitView", null)
+            readonly property bool hasView: vf.view !== null
+            readonly property var graphs: vf.hasView ? vf.view.graphs : []
+            readonly property var statsList: vf.hasView ? vf.view.stats : []
+            readonly property var rowsList: vf.hasView ? vf.view.rows : []
+            readonly property var topCpu: vf.hasView ? vf.view.topCpu : []
+            readonly property var topMem: vf.hasView ? vf.view.topMem : []
+            readonly property real colW: (vCol.width - Theme.s6) / 2
             implicitHeight: vCol.implicitHeight + 2 * Theme.s6
+
+            // a series' colour: the line token, the look's pale rung, a quiet text tone for the third
+            function tone(t) { return t === 0 ? col.vitalsLine : (t === 1 ? Theme.lookPale : Theme.textDim); }
+            // the reading's band: rest, near the limit, at it (the colours MeterRow uses for the same states)
+            function bandColor(b, rest) {
+                return b >= 2 ? (Theme.lookMagma ? Theme.goldGlow : Qt.color(Theme.paintLayers.magma[5]))
+                     : b === 1 ? (Theme.lookMagma ? Qt.color(Theme.paintLayers.magma[6]) : Qt.color(Theme.paintLayers.magma[0]))
+                     : rest;
+            }
+            function rgba(c, a) { return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + a + ")"; }
+            // one chart: grid, then each series (quietest first) as a smoothed line, the first with its area; the points
+            // of a series sit at the right edge and fill leftward, so a young history reads as young
+            function paintGraph(c, w, h, g) {
+                c.reset();
+                c.strokeStyle = Qt.rgba(1, 1, 1, 0.07); c.lineWidth = 1;
+                for (var k = 1; k < 4; k++) { var gy = Math.round(k * h / 4) + 0.5; c.beginPath(); c.moveTo(0, gy); c.lineTo(w, gy); c.stroke(); }
+                if (!g) return;
+                var order = g.series.slice().sort(function (a, b) { return b.tone - a.tone; });
+                for (var si = 0; si < order.length; si++) {
+                    var s = order[si], n = s.pts.length;
+                    if (n < 2) continue;
+                    var col0 = vf.tone(s.tone), xs = [], ys = [];
+                    for (var i = 0; i < n; i++) {
+                        xs.push((s.cap - n + i) / (s.cap - 1) * w);
+                        ys.push(h - 2 - Math.max(0, Math.min(1, s.pts[i])) * (h - 4));
+                    }
+                    c.beginPath(); c.moveTo(xs[0], ys[0]);
+                    for (var q = 1; q < n; q++) { var mx = (xs[q - 1] + xs[q]) / 2, my = (ys[q - 1] + ys[q]) / 2; c.quadraticCurveTo(xs[q - 1], ys[q - 1], mx, my); }
+                    c.lineTo(xs[n - 1], ys[n - 1]);
+                    if (s.area) {
+                        c.save(); c.lineTo(xs[n - 1], h); c.lineTo(xs[0], h); c.closePath();
+                        var gr = c.createLinearGradient(0, 0, 0, h);
+                        gr.addColorStop(0, vf.rgba(col0, 0.30)); gr.addColorStop(1, vf.rgba(col0, 0.0));
+                        c.fillStyle = gr; c.fill(); c.restore();
+                        c.beginPath(); c.moveTo(xs[0], ys[0]);
+                        for (var q2 = 1; q2 < n; q2++) { var mx2 = (xs[q2 - 1] + xs[q2]) / 2, my2 = (ys[q2 - 1] + ys[q2]) / 2; c.quadraticCurveTo(xs[q2 - 1], ys[q2 - 1], mx2, my2); }
+                        c.lineTo(xs[n - 1], ys[n - 1]);
+                    }
+                    c.strokeStyle = col0; c.lineWidth = s.tone === 2 ? 1 : 2; c.lineJoin = "round"; c.lineCap = "round"; c.stroke();
+                    c.fillStyle = col0; c.beginPath(); c.arc(xs[n - 1], ys[n - 1], s.tone === 2 ? 2 : 3, 0, 2 * Math.PI); c.fill();
+                }
+            }
+            function paintCores(c, w, h, cores) {
+                c.reset();
+                if (!cores || cores.length === 0) return;
+                var n = cores.length, gap = 2, bw = Math.max(2, (w - (n - 1) * gap) / n);
+                for (var i = 0; i < n; i++) {
+                    var x = i * (bw + gap), v = Math.max(0, Math.min(1, cores[i]));
+                    c.fillStyle = Qt.rgba(1, 1, 1, 0.10); c.fillRect(x, 0, bw, h);
+                    c.fillStyle = vf.rgba(col.vitalsLine, 0.7 + 0.3 * v); c.fillRect(x, h - Math.max(2, v * h), bw, Math.max(2, v * h));
+                }
+            }
+
             Column {
                 id: vCol
                 x: Theme.s6; y: Theme.s6
                 width: parent.width - 2 * Theme.s6
                 spacing: Theme.s6
-                Label { text: qsTr("Vitals") }
+                Item {
+                    width: parent.width; height: Theme.lhLabel
+                    Label { text: qsTr("Vitals") }
+                    // the state light (the Alienware card's rule): green while nothing measured is hot
+                    Row {
+                        anchors.right: parent.right
+                        spacing: Theme.s4
+                        Rectangle {
+                            visible: vf.hasView
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 8; height: 8; radius: 4; antialiasing: true
+                            color: vf.hasView && vf.view.inBand ? Theme.success.body : vf.bandColor(2, Theme.textDim)
+                        }
+                        T { visible: vf.hasView && vf.view.up !== ""; text: vf.hasView ? qsTr("Up %1").arg(vf.view.up) : ""
+                            color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
+                    }
+                }
                 Row {
                     id: rings
                     spacing: Theme.s4
@@ -655,8 +737,179 @@ Flickable {
                     }
                 }
                 Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
-                Label { text: qsTr("Machine") }
+
+                // ── the live graphs ──
+                Item {
+                    visible: vf.hasView
+                    width: parent.width; height: Theme.lhLabel
+                    Label { text: qsTr("Live") }
+                    T { anchors.right: parent.right; text: qsTr("last 72 s"); color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
+                }
                 Column {
+                    visible: vf.hasView
+                    width: parent.width
+                    spacing: Theme.s4
+                    Repeater {
+                        model: vf.graphs.length
+                        delegate: Item {
+                            id: gd
+                            required property int index
+                            readonly property var g: vf.graphs[gd.index]
+                            width: parent.width
+                            height: 20 + 36 + (gd.g && gd.g.cores ? 4 + 20 : 0)
+                            Row {
+                                x: 0; y: 0; height: 16; spacing: Theme.s4
+                                Label { text: gd.g ? gd.g.title : ""; anchors.verticalCenter: parent.verticalCenter }
+                                T { visible: !!(gd.g && gd.g.note); text: gd.g && gd.g.note ? gd.g.note : ""; color: Theme.textDim
+                                    font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel; anchors.verticalCenter: parent.verticalCenter }
+                            }
+                            Row {
+                                anchors.right: parent.right; y: 0; height: 16; spacing: Theme.s5
+                                Repeater {
+                                    model: gd.g ? gd.g.legend.length : 0
+                                    delegate: Row {
+                                        id: lg
+                                        required property int index
+                                        readonly property var it: gd.g.legend[lg.index]
+                                        spacing: Theme.s2
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        Rectangle { width: 6; height: 6; radius: 3; antialiasing: true; anchors.verticalCenter: parent.verticalCenter
+                                            color: vf.tone(lg.it.tone) }
+                                        T { text: lg.it.text; mono: true; font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
+                                            color: vf.bandColor(lg.it.band || 0, Theme.text) }
+                                    }
+                                }
+                            }
+                            Canvas {
+                                id: ch
+                                y: 20; width: parent.width; height: 36
+                                readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                                canvasSize: Qt.size(width * dpr, height * dpr)
+                                renderTarget: Canvas.Image
+                                property var gs: gd.g
+                                onGsChanged: requestPaint()
+                                onWidthChanged: requestPaint()
+                                onAvailableChanged: if (available) requestPaint()
+                                onPaint: vf.paintGraph(getContext("2d"), width, height, ch.gs)
+                                Component.onCompleted: requestPaint()
+                                T { x: 0; y: 0; text: gd.g ? gd.g.top : ""; color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 12 }
+                            }
+                            Canvas {
+                                id: cr
+                                visible: !!(gd.g && gd.g.cores)
+                                y: 20 + 36 + 4; width: parent.width; height: 20
+                                readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                                canvasSize: Qt.size(width * dpr, height * dpr)
+                                renderTarget: Canvas.Image
+                                property var cs: gd.g && gd.g.cores ? gd.g.cores : []
+                                onCsChanged: requestPaint()
+                                onWidthChanged: requestPaint()
+                                onAvailableChanged: if (available) requestPaint()
+                                onPaint: vf.paintCores(getContext("2d"), width, height, cr.cs)
+                                Component.onCompleted: requestPaint()
+                            }
+                        }
+                    }
+                }
+
+                // ── who is using it: the top three by processor and by memory, same-named processes summed ──
+                Rectangle { visible: vf.hasView; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Label { visible: vf.hasView; text: qsTr("Top consumers") }
+                Row {
+                    visible: vf.hasView
+                    width: parent.width
+                    spacing: Theme.s6
+                    Repeater {
+                        model: 2
+                        delegate: Column {
+                            id: tc
+                            required property int index
+                            readonly property var list: tc.index === 0 ? vf.topCpu : vf.topMem
+                            width: vf.colW
+                            spacing: Theme.s2
+                            T { text: tc.index === 0 ? qsTr("Processor") : qsTr("Memory"); color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
+                            T { visible: tc.list.length === 0; text: qsTr("Reading processes…"); color: Theme.textDim; font.pixelSize: Theme.tCaption }
+                            Repeater {
+                                model: tc.list.length
+                                delegate: Item {
+                                    id: tr
+                                    required property int index
+                                    readonly property var it: tc.list[tr.index]
+                                    width: tc.width; height: 24
+                                    T { x: 0; y: 0; width: parent.width - valT.implicitWidth - Theme.s4; elide: Text.ElideRight
+                                        text: tr.it ? tr.it.name : ""; font.pixelSize: Theme.tLabel; lineHeight: 18 }
+                                    T { id: valT; anchors.right: parent.right; y: 0; text: tr.it ? tr.it.val : ""; mono: true
+                                        font.pixelSize: Theme.tLabel; lineHeight: 18; color: Theme.textMuted }
+                                    Rectangle { y: 20; width: parent.width; height: 2; radius: 1; color: Theme.soften(Theme.text, 0.08) }
+                                    Rectangle { y: 20; width: Math.max(2, Math.round(parent.width * (tr.it ? tr.it.frac : 0))); height: 2; radius: 1
+                                        color: col.vitalsLine }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── the machine: a meter each for storage, fans and battery, two to a row (the band picks the colour) ──
+                Rectangle { visible: vf.hasView && vf.rowsList.length > 0; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Label { visible: vf.hasView && vf.rowsList.length > 0; text: qsTr("Machine") }
+                Grid {
+                    visible: vf.hasView && vf.rowsList.length > 0
+                    width: parent.width
+                    columns: 2
+                    columnSpacing: Theme.s6
+                    rowSpacing: Theme.s4
+                    Repeater {
+                        model: vf.rowsList.length
+                        delegate: Item {
+                            id: mr
+                            required property int index
+                            readonly property var it: vf.rowsList[mr.index]
+                            width: vf.colW; height: 28
+                            T { text: mr.it ? mr.it.label : ""; color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 18; anchors { left: parent.left; top: parent.top } }
+                            T { text: mr.it ? mr.it.val : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: 18; anchors { right: parent.right; top: parent.top }
+                                color: vf.bandColor(mr.it ? mr.it.band : 0, Theme.text) }
+                            SmoothRect { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 6
+                                radius: 3; antialiasing: true; color: Theme.soften(Theme.void_, 0.9); border.width: 1; border.color: Theme.soften(Theme.text, 0.07)
+                                Rectangle {
+                                    x: 1; y: 1; antialiasing: true; height: parent.height - 2; radius: height / 2
+                                    width: Math.round(Math.max(height, (parent.width - 2) * Math.max(0, Math.min(1, mr.it ? mr.it.v : 0))))
+                                    gradient: Gradient { orientation: Gradient.Horizontal
+                                        GradientStop { position: 0; color: mr.it && mr.it.band > 0 ? Theme.soften(vf.bandColor(mr.it.band, Theme.text), 0.55) : Theme.lookLayer[3] }
+                                        GradientStop { position: 1; color: mr.it && mr.it.band > 0 ? vf.bandColor(mr.it.band, Theme.text) : Theme.lookLayer[5] } }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── the small facts: load, tasks, swap, VRAM, named temperatures, sound, Bluetooth ──
+                Rectangle { visible: vf.hasView && vf.statsList.length > 0; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Label { visible: vf.hasView && vf.statsList.length > 0; text: qsTr("System") }
+                Grid {
+                    visible: vf.hasView && vf.statsList.length > 0
+                    width: parent.width
+                    columns: 2
+                    columnSpacing: Theme.s6
+                    rowSpacing: Theme.s2
+                    Repeater {
+                        model: vf.statsList.length
+                        delegate: Item {
+                            id: st
+                            required property int index
+                            readonly property var it: vf.statsList[st.index]
+                            width: vf.colW; height: 18
+                            T { id: stK; text: st.it ? st.it.k : ""; color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 18 }
+                            T { anchors.right: parent.right; width: parent.width - stK.implicitWidth - Theme.s4; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+                                text: st.it ? st.it.v : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: 18
+                                color: vf.bandColor(st.it && st.it.band ? st.it.band : 0, Theme.textMuted) }
+                        }
+                    }
+                }
+
+                // ── the old card, for a host with no `vitView` ──
+                Label { visible: !vf.hasView; text: qsTr("Machine") }
+                Column {
+                    visible: !vf.hasView
                     width: parent.width
                     spacing: Theme.s4
                     Repeater {
@@ -667,9 +920,10 @@ Flickable {
                         }
                     }
                 }
-                Label { text: col.h("vitTraceLabel", "") }
+                Label { visible: !vf.hasView; text: col.h("vitTraceLabel", "") }
                 Canvas {
                     id: trace
+                    visible: !vf.hasView
                     width: parent.width; height: 120
                     property var samples: col.h("vitTrace", [])
                     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
