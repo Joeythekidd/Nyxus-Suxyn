@@ -72,17 +72,24 @@ SetPage {
 
                 icon: "disk"
                 title: modelData.name
+                // ONE trailing item, the button: the size leads the caption (it stood as a value beside the
+                // button), and the file system and the connection are named as people name them
                 sub: {
                     var bits = [];
-                    if (modelData.fstype !== "")
-                        bits.push(modelData.fstype.toUpperCase());
-                    if (modelData.bus !== "")
-                        bits.push(modelData.bus.toUpperCase());
+                    if (modelData.size !== "")
+                        bits.push(modelData.size);
+                    var fs = String(modelData.fstype || "").toLowerCase();
+                    var fsName = ({ vfat: "FAT32", exfat: "exFAT", ntfs: "NTFS", ext4: "ext4", btrfs: "Btrfs",
+                                    xfs: "XFS", f2fs: "F2FS", iso9660: qsTr("Disc image"), udf: "UDF" })[fs];
+                    if (fs !== "")
+                        bits.push(fsName !== undefined ? fsName : fs.toUpperCase());
+                    var bus = String(modelData.bus || "").toLowerCase();
+                    if (bus !== "")
+                        bits.push(bus === "mmc" ? qsTr("SD card") : bus.toUpperCase());
                     bits.push(dev.mounted ? qsTr("Ready at %1").arg(modelData.mount)
                                           : qsTr("Not opened yet"));
                     return bits.join(" · ");
                 }
-                valueText: modelData.size !== "" ? modelData.size : ""
                 // the other two actions are on the row's right-click menu (two buttons stood on one row)
                 menuRows: dev.mounted
                     ? [ { label: qsTr("Close, keep it plugged in"), action: function () { UsbWatch.unmount(dev.modelData.path); } } ]
