@@ -413,7 +413,7 @@ SetPage {
             sub: page.filterNote !== "" ? page.filterNote
                  : page.colourVision === "off"
                  ? qsTr("Off · the screen colours are not changed")
-                 : qsTr("Colours are corrected across the whole screen")
+                 : qsTr("On · the whole screen is corrected")
             available: page.shaderHere
             unavailableReason: page.probed ? qsTr("Colour filters need the nyxus-shader tool, which is missing")
                                            : qsTr("Looking…")
