@@ -15,6 +15,7 @@ SetPage {
 
     property string version: ""
     property string lastNote: ""
+    property bool versionFailed: false
 
     // Read through SettingsStore, the same writer the rows below call, so the
     // page can never show a state the file does not hold. Prefs.qml exposes
@@ -43,7 +44,8 @@ SetPage {
                 page.version = line.trim();
             }
         }
-        onExited: function (code) { page.track(code, qsTr("Could not read the Hyprland version.")); }
+        // said on the Version row itself (it was a loose amber line over the page)
+        onExited: function (code) { page.versionFailed = code !== 0; }
     }
 
     Process {
@@ -51,7 +53,7 @@ SetPage {
         running: false
         command: ["hyprctl", "reload"]
         onExited: function (code) {
-            page.lastNote = code === 0 ? "Compositor config reloaded." : "hyprctl reload did not run.";
+            page.lastNote = code === 0 ? qsTr("Reloaded · your windows stayed open") : qsTr("The reload did not run");
         }
     }
 
@@ -60,31 +62,28 @@ SetPage {
         return m ? m[1] : "—";
     }
 
-    SetInstGeneric {
-        label: qsTr("Hyprland")
-        status: page.version !== "" ? qsTr("Running") : qsTr("Not reporting")
-        level: page.version !== "" ? 0 : -1
-        live: page.lastNote
-        readouts: [
-            { label: qsTr("Version"), value: page.versionShort },
-            { label: qsTr("Blur"), value: page.frostOn ? qsTr("On") : qsTr("Off") },
-            { label: qsTr("Strength"), value: page.frostOn ? (page.frostStrength < 0.25 ? qsTr("Light") : page.frostStrength < 0.75 ? qsTr("Medium") : qsTr("Heavy")) : "—" }
-        ]
-    }
-
+    // DIRECTION A (Settings batch 1, 2026-11-28): the summary row said "Hyprland" over a section
+    // also called Hyprland, with the version and the blur state again; the running state is now the
+    // section's chip and every figure is on its own row. The version row wears the window glyph (the
+    // info glyph drew in amber ink, off the family).
     SetCard {
         heading: qsTr("Hyprland")
+        summary: page.version !== "" ? qsTr("Running") : (page.versionFailed ? qsTr("Not reporting") : "")
+        summaryTone: page.version !== "" ? "ok" : "dim"
         tone: page.tone
         note: qsTr("Tiling is a keyboard shortcut, not the default. This page covers only the basics of Hyprland.")
 
         SetRow {
+            icon: "win"
             title: qsTr("Version")
-            sub: qsTr("The window manager this desktop runs on")
+            sub: page.versionFailed && page.version === "" ? qsTr("Could not read it · the window manager is not answering")
+                                                           : qsTr("The window manager this desktop runs on")
             // the short form ("Hyprland 0.57.2"); the build's branch and commit ran off the card
-            valueText: page.version !== "" ? String(page.version).split(" built")[0] : "—"
+            valueText: page.version !== "" ? String(page.version).split(" built")[0] : ""
         }
 
         SetRow {
+            icon: "refresh"
             title: qsTr("Reload settings")
             sub: page.lastNote !== "" ? page.lastNote
                                       : qsTr("Applies changes without closing your windows")
@@ -98,6 +97,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "display"
             title: qsTr("Display")
             sub: qsTr("Resolution, scale and Night light")
             navigates: true
@@ -116,6 +116,7 @@ SetPage {
         note: qsTr("Blur uses the graphics chip and is off until you switch it on.")
 
         SetRow {
+            icon: "eye-off"
             title: qsTr("Blur unfocused windows")
             sub: page.frostOn
                  ? qsTr("On · text in other windows is hidden, the focused one stays sharp")
@@ -135,6 +136,7 @@ SetPage {
         // control paint's drift: a slider on an effect you cannot see change
         // until you click away from the window is a control nobody can aim.
         SetRow {
+            icon: "layers"
             title: qsTr("Blur strength")
             sub: qsTr("Plain blur, or blur with a little shade")
             available: page.frostOn
