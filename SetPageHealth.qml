@@ -518,7 +518,8 @@ SetPage {
         sub: tr.ready ? tr.now : qsTr("Collecting samples · the line appears in a few seconds")
         SetSpark {
             visible: tr.ready
-            width: 180; height: 28
+            width: visible ? 180 : 0   // a hidden control takes no room (the row's trailing slot measures it)
+            height: 28
             values: tr.samples || []
         }
     }
@@ -552,7 +553,7 @@ SetPage {
             title: qsTr("Network")
             samples: Sys.histNet || []
             now: String(Sys.netText || "") !== "" && String(Sys.netText) !== "—"
-                 ? qsTr("%1 now").arg(String(Sys.netText)) : qsTr("Quiet now")
+                 ? qsTr("%1 now").arg(String(Sys.netText)) : qsTr("Traffic over the last few minutes")
         }
     }
 
@@ -645,6 +646,7 @@ SetPage {
 
                 SetSwitch {
                     visible: ur.modelData.switchable === true
+                    width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                     tone: page.tone
                     checked: ur.modelData.active === "active"
                              || ur.modelData.enabled === "enabled"

@@ -444,7 +444,8 @@ SetPage {
     // the kernel's own name (lower case, as the system writes it: sda1, not SDA1)
     function driveTitle(d) {
         if (d.label) return String(d.label);
-        if (d.model && d.type === "disk") return String(d.model);
+        // a model string as the firmware writes it uses underscores for spaces ("Micron_2400_…")
+        if (d.model && d.type === "disk") return String(d.model).replace(/_/g, " ").trim();
         var n = String(d.name || "");
         if (d.type === "part") return qsTr("Partition %1").arg(n);
         if (d.type === "crypt") return qsTr("Encrypted volume %1").arg(n);
@@ -464,7 +465,9 @@ SetPage {
     // What this page does to a drive that the Drives page does not: unlock an encrypted volume,
     // and read a disk's health. Opening, closing, ejecting and formatting are the Drives page's
     // (listing every partition here as well made a second list of the same devices).
+    // (zram, loop and ram devices are memory, not disks: they have no health to read)
     readonly property var healthDrives: page.managedDisks.filter(function (d) {
+        if (/^(zram|loop|ram)\d/.test(String(d.name || ""))) return false;
         return d.type === "disk" || (d.canUnlock && !d.system);
     })
     // the ONE action a drive's row offers; "" = none (the row is a plain fact then)
@@ -523,6 +526,7 @@ SetPage {
 
             SetButton {
                 visible: page.measured && pkgRow.files > 0
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Clean")
                 danger: true
                 confirmText: qsTr("Remove %1 old package files").arg(pkgRow.files)
@@ -548,6 +552,7 @@ SetPage {
 
             SetButton {
                 visible: logRow.trim
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Trim")
                 danger: true
                 confirmText: qsTr("Trim system logs to 200 MB")
@@ -571,6 +576,7 @@ SetPage {
 
             SetButton {
                 visible: trashRow.some
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Empty")
                 danger: true
                 confirmText: qsTr("Empty Trash · cannot be undone")
@@ -598,6 +604,7 @@ SetPage {
 
             SetButton {
                 visible: page.measured && page.orphans.length > 0
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Remove")
                 danger: true
                 confirmText: qsTr("Remove %1 unused packages").arg(page.orphans.length)
@@ -622,6 +629,7 @@ SetPage {
 
             SetButton {
                 visible: page.measured && page.flatpakUnused > 0
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Remove")
                 danger: true
                 confirmText: qsTr("Remove %1 unused runtimes").arg(page.flatpakUnused)
@@ -645,6 +653,7 @@ SetPage {
 
             SetButton {
                 visible: thumbRow.some
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Clear")
                 danger: true
                 confirmText: qsTr("Clear the thumbnail cache")
@@ -767,6 +776,7 @@ SetPage {
 
                 SetButton {
                     visible: drv.act !== ""
+                    width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                     text: drv.act === "unlock" ? qsTr("Unlock") : qsTr("Check health")
                     danger: drv.act === "unlock"
                     confirmText: qsTr("Unlock %1").arg(page.driveTitle(drv.modelData))

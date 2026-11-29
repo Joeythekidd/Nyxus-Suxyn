@@ -1337,6 +1337,7 @@ SetPage {
 
             SetButton {
                 visible: page.arrangementDirty()
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Apply layout")
                 tone: page.tone
                 enabled: !actor.running
@@ -1421,6 +1422,7 @@ SetPage {
 
             SetButton {
                 visible: page.mirrorDirty()
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Apply mirror")
                 tone: page.tone
                 enabled: !actor.running

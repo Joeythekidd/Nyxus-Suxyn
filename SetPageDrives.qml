@@ -339,6 +339,7 @@ SetPage {
 
                 SetButton {
                     visible: diskCard.d.removable && !diskCard.d.system
+                    width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                     text: qsTr("Eject")
                     icon: "eject"
                     danger: true
@@ -374,6 +375,7 @@ SetPage {
 
                     SetButton {
                         visible: partRow.openable
+                        width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                         text: partRow.p.mounted ? qsTr("Close") : qsTr("Open")
                         icon: partRow.p.mounted ? "eject" : "folder"
                         tone: page.tone
@@ -501,6 +503,7 @@ SetPage {
                    : qsTr("Cannot be undone")
                 SetButton {
                     visible: page.confirmMatches && page.labelProblem === ""
+                    width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                     text: qsTr("Erase")
                     icon: "trash"
                     danger: true

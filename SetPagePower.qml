@@ -92,8 +92,9 @@ SetPage {
                 profileChoice.value = Qt.binding(function () { return page.profile; });
             }
         }
+        // no profile in the answer counts as "not available" too (a tool that exits 0 and says nothing)
         onExited: function (code) {
-            page.profileFailed = code !== 0;
+            page.profileFailed = code !== 0 || page.profile === "";
         }
     }
 
@@ -582,7 +583,7 @@ SetPage {
             title: qsTr("Power profile")
             sub: page.lastNote !== "" ? qsTr("%1 · still %2").arg(page.lastNote).arg(page._profLabel(page.profile))
                  : page.profile !== "" ? page._profSub(page.profile)
-                 : page.profileFailed ? qsTr("Not available · the power profiles service is not running")
+                 : page.profileFailed ? qsTr("Not available · the power profiles service did not answer")
                  : qsTr("Reading…")
             chip: page.profile === "" && page.profileFailed ? qsTr("Not available") : ""
             chipTone: "dim"
@@ -590,6 +591,7 @@ SetPage {
             SetChoice {
                 id: profileChoice
                 visible: page.profile !== ""
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 tone: page.tone
                 value: page.profile
                 options: page.profiles

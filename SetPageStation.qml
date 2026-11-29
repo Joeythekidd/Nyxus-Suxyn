@@ -363,6 +363,7 @@ SetPage {
                                   : qsTr("No rooms yet")
             SetChoice {
                 visible: page.roomList.length > 0
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 tone: page.tone
                 segmentLimit: 0
                 value: page.room
