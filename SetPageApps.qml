@@ -21,6 +21,10 @@ SetPage {
     property var media: []
     property var documents: []
     property bool probed: false
+    // batch 5: a list that could not be READ (probeFailed) is not a change that went wrong
+    // (lastFailed). Both used `lastFailed`, so opening the page on a machine where the helper
+    // failed showed "Something went wrong updating a default." though nothing had been changed.
+    property bool probeFailed: false
     property bool lastFailed: false
 
     readonly property var everydayIds: ["browser", "mail", "files"]
@@ -48,6 +52,7 @@ SetPage {
     readonly property string io: decodeURIComponent(
         String(Qt.resolvedUrl("settings-io.py")).replace(/^file:\/\//, ""))
     property string lastNote: ""
+    property string probeNote: ""
 
     Process {
         id: probe
@@ -59,16 +64,18 @@ SetPage {
                 try {
                     v = JSON.parse(String(this.text));
                 } catch (e) {
-                    page.lastFailed = true;
+                    page.probeFailed = true;
                     page.probed = true;
                     return;
                 }
                 if (!v.ok) {
-                    page.lastFailed = true;
-                    page.lastNote = String(v.error || "");
+                    page.probeFailed = true;
+                    page.probeNote = String(v.error || "");
                     page.probed = true;
                     return;
                 }
+                page.probeFailed = false;
+                page.probeNote = "";
                 var rows = v.roles || [];
                 var ev = [], me = [], doc = [];
                 for (var i = 0; i < rows.length; ++i) {
@@ -90,7 +97,7 @@ SetPage {
             onStreamFinished: {
                 var m = String(this.text).trim();
                 if (m !== "")
-                    page.lastFailed = true;
+                    page.probeFailed = true;
             }
         }
     }
@@ -172,8 +179,12 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Defaults")
-        status: !page.probed ? qsTr("Reading") : (page.lastFailed ? qsTr("Check") : (page.rolesPartial > 0 ? qsTr("%1 partial").arg(page.rolesPartial) : qsTr("Set")))
-        level: !page.probed ? -1 : (page.lastFailed ? 1 : (page.rolesPartial > 0 ? 1 : 0))
+        // the chip says what is wrong (batch 5: an amber "Check" that did not say what to check)
+        status: !page.probed ? qsTr("Reading")
+                : page.probeFailed ? qsTr("Unreadable")
+                : page.lastFailed ? qsTr("Change failed")
+                : (page.rolesPartial > 0 ? qsTr("%1 partial").arg(page.rolesPartial) : qsTr("Set"))
+        level: !page.probed ? -1 : ((page.probeFailed || page.lastFailed || page.rolesPartial > 0) ? 1 : 0)
         live: qsTr("default apps")
         readouts: [
             { label: qsTr("Roles"), value: page.probed ? String(page.allRoles.length) : "—" },
@@ -211,13 +222,18 @@ SetPage {
 
         SetRow {
             visible: page.probed && page.everyday.length === 0
-            title: qsTr("Defaults")
-            sub: qsTr("The list of apps could not be read")
+            icon: "warn"
+            title: qsTr("The default apps could not be read")
+            sub: page.probeNote !== "" ? page.probeNote
+                 : qsTr("The helper that lists them gave no answer · Settings asks again when it reopens")
         }
     }
 
+    // batch 5: a section whose list is empty is not drawn (it was an empty section that still took
+    // its share of the page's spacing: two of them left a ~100 px hole under Everyday)
     SetCard {
         heading: qsTr("Photos & media")
+        visible: page.media.length > 0
         tone: page.tone
         note: qsTr("Music opens in Media and photos open in Viewer. The bar popup is unchanged.")
 
@@ -245,6 +261,7 @@ SetPage {
 
     SetCard {
         heading: qsTr("Documents")
+        visible: page.documents.length > 0
         tone: page.tone
         note: qsTr("Plain text opens in Notes and PDFs open in Reader.")
 
@@ -270,6 +287,7 @@ SetPage {
         }
     }
 
+    // only after a change was made: what it did, or what went wrong
     SetCard {
         heading: qsTr("Last change")
         tone: page.tone
@@ -277,8 +295,9 @@ SetPage {
 
         SetRow {
             icon: page.lastFailed ? "warn" : "check"
-            title: page.lastNote !== "" ? page.lastNote
-                                        : qsTr("Something went wrong updating a default.")
+            title: page.lastFailed ? qsTr("The change did not fully take") : qsTr("Default changed")
+            sub: page.lastNote !== "" ? page.lastNote
+                                      : qsTr("The change gave no readable answer · the list above shows what is set now")
         }
     }
 
@@ -287,7 +306,7 @@ SetPage {
         tone: page.tone
 
         SetRow {
-            icon: "bolt"
+            icon: "rocket"
             title: qsTr("Startup apps")
             sub: qsTr("What opens by itself when you sign in")
             navigates: true
