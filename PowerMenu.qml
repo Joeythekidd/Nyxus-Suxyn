@@ -37,6 +37,8 @@
 // the armed tile ends it. The armed tile is drawn in Theme.danger, not in an
 // inviting accent. An unavailable Hibernate is HIDDEN, tile and sentence (owner
 // rule, LAYOUT_GRAMMAR 9c: no disabled rows); `now` still re-checks on its own.
+// The tile glyphs are the house OUTLINE set through SetGlyph (9b one family, no
+// fills), not the Font Awesome solids they were.
 pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
@@ -120,9 +122,9 @@ PanelWindow {
         //
         // NOT sh -c. A plain argv needs no shell, and `||` was the only reason
         // one was ever spawned here.
-        { id: "lock",     label: qsTr("Lock"),      glyph: "\uf023",
+        { id: "lock",     label: qsTr("Lock"),      icon: "lock",
           cmd: ["loginctl", "lock-session"] },
-        { id: "sleep",    label: qsTr("Sleep"),     glyph: "\uf186",
+        { id: "sleep",    label: qsTr("Sleep"),     icon: "moon",
           cmd: ["systemctl", "suspend"] },
         // TRK-1301 / TRK-1600, superseded 2026-11-28 by the owner's "no disabled
         // rows" rule (LAYOUT_GRAMMAR 9c): when hibernate is not possible on this
@@ -130,14 +132,14 @@ PanelWindow {
         // a greyed tile + a reason). It appears as soon as the probe says yes.
         // `now` re-checks and refuses on stderr, so a race between the probe and
         // the click cannot black-screen.
-        // Glyph was `\uf0f3` (fa-bell); `\uf2dc` is the snowflake / freeze mark.
-        { id: "hibernate", label: qsTr("Hibernate"), glyph: "\uf2dc",
+        // The snowflake / freeze mark (house "snow"; was Font Awesome \uf2dc, before that \uf0f3 fa-bell).
+        { id: "hibernate", label: qsTr("Hibernate"), icon: "snow",
           cmd: ["nyxus-hibernate", "now"] },
-        { id: "logout",   label: qsTr("Log out"),   glyph: "\uf2f5", danger: true,
+        { id: "logout",   label: qsTr("Log out"),   icon: "logout", danger: true,
           cmd: ["hyprctl", "dispatch", "exit"] },
-        { id: "restart",  label: qsTr("Restart"),   glyph: "\uf2f1", danger: true,
+        { id: "restart",  label: qsTr("Restart"),   icon: "refresh", danger: true,
           cmd: ["systemctl", "reboot"] },
-        { id: "shutdown", label: qsTr("Shut down"), glyph: "\uf011", danger: true,
+        { id: "shutdown", label: qsTr("Shut down"), icon: "power", danger: true,
           cmd: ["systemctl", "poweroff"] }
     ]
 
@@ -667,17 +669,15 @@ PanelWindow {
                         width: parent.width - Theme.s5 * 2
                         spacing: Theme.s4
 
-                        Text {
-                            renderType: Theme.textCrisp
+                        // the house outline glyph, ring-less (iconSmallMax = the largest glyph-alone tier)
+                        SetGlyph {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: act.modelData.glyph
-                            font.family: Theme.fIcon
-                            font.pixelSize: Theme.tTitle
+                            name: act.modelData.icon
+                            size: Theme.iconSmallMax
                             color: act.armed ? Theme.danger
                                  : (hov.hovered || tap.pressed
                                     ? root.icePrimary
                                     : Theme.textMuted)
-                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                         }
                         Text {
                             renderType: Theme.textCrisp

@@ -59,6 +59,13 @@ PreviewKit {
         }
         tc.mouseMove(kit, 800, 60); tc.wait(400);
         kit.say(moved.length === 0, "hovering each tile leaves every tile where it was (" + (moved.length ? moved.join(" | ") : "deck x " + xs0.join(",")) + ")");
+        // ── audit P2: house OUTLINE glyphs (SetGlyph, known names), no Font Awesome solids ──
+        var want = { lock: "lock", sleep: "moon", hibernate: "snow", logout: "logout", restart: "refresh", shutdown: "power" };
+        var gl = kit.tiles().map(function (t) { var g = kit.find(t, function (o) { return o.res !== undefined && o.name !== undefined && o.src !== undefined; }); return t.aid + "=" + (g.length ? g[0].name + (g[0].res.known ? "" : "(UNKNOWN)") + "@" + g[0].size : "none"); });
+        var glOk = kit.tiles().every(function (t) { var g = kit.find(t, function (o) { return o.res !== undefined && o.name !== undefined && o.src !== undefined; }); return g.length === 1 && g[0].name === want[t.aid] && g[0].res.known && g[0].size <= Theme.iconSmallMax; });
+        kit.say(glOk, "each tile draws its house glyph through SetGlyph, glyph-alone tier (" + gl.join(" ") + ")");
+        var fa = kit.find(pm, function (o) { return o.font !== undefined && o.font.family === Theme.fIcon && o.visible; });
+        kit.say(fa.length === 0, "no Font Awesome (Theme.fIcon) text left in the menu (" + fa.length + ")");
         var rows = kit.tiles();
         for (var r = 0; r < rows.length; r++) kit.say(Math.abs(rows[r].scale - 1) < 0.001 && rows[r].fade === 1, rows[r].aid + " rests at full opacity, scale 1");
 
