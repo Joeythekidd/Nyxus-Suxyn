@@ -374,9 +374,9 @@ AppWindow {
             anchors.fill: parent
             cut: Theme.instChamferTile
             gradient: day.today
-            fillTop: FaceKit.instLit
-            fill: day.today ? FaceKit.instAcc : dayHov.hovered ? FaceKit.instWashHot : FaceKit.instWash
-            edge: day.today ? FaceKit.instLit : dayHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+            fillTop: Theme.soften(Theme.accent, 0.55)
+            fill: day.today ? Theme.soften(Theme.accent, 0.30) : dayHov.hovered ? FaceKit.instWashHot : FaceKit.instWash
+            edge: day.today ? Theme.soften(Theme.accent, 0.90) : dayHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
         }
         Column {
             anchors.fill: parent

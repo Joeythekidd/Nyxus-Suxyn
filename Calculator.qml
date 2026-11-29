@@ -235,19 +235,19 @@ AppWindow {
             anchors.fill: parent
             cut: Theme.instChamfer
             gradient: key.prize
-            fillTop: FaceKit.instLit
-            fill: key.prize ? FaceKit.instAcc
+            fillTop: Theme.soften(Theme.accent, 0.55)
+            fill: key.prize ? Theme.soften(Theme.accent, 0.30)
                 : key.hot ? FaceKit.instWashHot
                 : key.role === "aux" ? "transparent" : FaceKit.instWash
-            edge: key.prize ? FaceKit.instLit : key.hot ? FaceKit.instLine : FaceKit.instLineSoft
+            edge: key.prize ? Theme.soften(Theme.accent, 0.90) : key.hot ? FaceKit.instLine : FaceKit.instLineSoft
         }
         Text {
             anchors.centerIn: parent
             text: key.caption
             color: key.prize ? FaceKit.instInk
-                 : (key.role === "op" || key.role === "clear") ? FaceKit.instAcc
+                 : (key.role === "op" || key.role === "clear") ? Theme.accent
                  : key.role === "aux" ? FaceKit.instMuted : FaceKit.text
-            font.family: FaceKit.fTech
+            font.family: FaceKit.fNum
             font.pixelSize: Theme.instTRead
             font.weight: Font.Bold
             renderType: Theme.textRender
@@ -312,6 +312,7 @@ AppWindow {
                     Layout.preferredHeight: 72
                     SetNum {
                         id: bigNum
+                        family: FaceKit.fNum
                         anchors.right: parent.right
                         anchors.top: parent.top
                         text: win.result
