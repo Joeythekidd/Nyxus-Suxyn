@@ -1468,7 +1468,10 @@ FloatingWindow {
                                                                   : (SetIcons.CATEGORY_DISC[room.modelData.id] || "")
                             icon: SetIcons.CATEGORY_GLYPH[room.modelData.id] || "gear"
                             title: room.modelData.title
-                            sub: room.modelData.blurb
+                            // System's caption is the approved Home's (round 2); the catalog's blurb for
+                            // it ends "power and storage" and is left as it is for its other readers
+                            sub: room.modelData.id === "system" ? qsTr("Display, sound, notifications, power and more")
+                                                                : room.modelData.blurb
                             valueText: room.pages > 0 ? String(room.pages) : ""
                             navigates: true
                             onActivated: win.openCategory(room.modelData.id)
