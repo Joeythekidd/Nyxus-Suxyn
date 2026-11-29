@@ -6,8 +6,10 @@ function glyph(kind, muted, volume, micMuted, bright) {
         return "sun";   // SetGlyph has no "brightness" name (it drew the gear); "sun" is the house glyph
     if (kind === "mic")
         return micMuted ? "mic-off" : "mic";
-    if (muted || volume <= 0.004)
-        return "vol-muted";
+    if (muted)
+        return "vol-muted";                // the struck speaker (red)
+    if (volume <= 0.004)
+        return "sound-low";                // 0% unmuted: SetIcons has no bare-speaker name yet (wanted: "vol-zero"), so the lowest rung, not the struck glyph
     return volume < 0.34 ? "vol-low" : (volume < 0.67 ? "vol-mid" : "vol-high");
 }
 function readout(kind, muted, volume, micMuted, bright) {
