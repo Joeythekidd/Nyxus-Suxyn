@@ -1547,7 +1547,7 @@ AppWindow {
                         clip: true
                     }
                     Item { Layout.fillWidth: true }
-                    Btn { text: qsTr("active only"); primary: win.procActiveOnly; onTapped: win.procActiveOnly = !win.procActiveOnly }
+                    Btn { text: qsTr("active only"); checked: win.procActiveOnly; onTapped: win.procActiveOnly = !win.procActiveOnly }
                     Btn { text: qsTr("refresh"); primary: true; onTapped: win.refresh() }
                 }
                 RowLayout {
@@ -1596,7 +1596,7 @@ AppWindow {
                         Btn {
                             required property var modelData
                             text: modelData.label
-                            primary: win.procSort === modelData.id
+                            checked: win.procSort === modelData.id
                             onTapped: {
                                 win.procSort = modelData.id;
                                 SettingsStore.setValue("app_mon_proc_sort", modelData.id);
