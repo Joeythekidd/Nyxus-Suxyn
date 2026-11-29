@@ -525,6 +525,13 @@ FloatingWindow {
         // that no app item accepted bubble up to the handlers here.
         FocusScope {
             id: contentSlot
+            // APP KIT: the window's mark, published onto an ITEM so the content
+            // inside can find it by walking `parent`. `iconName` lives on the
+            // FloatingWindow, which is a QObject and NOT in any item's parent
+            // chain, so a walk can never reach it — AppSummary's first attempt
+            // at this silently found nothing and drew a blank gutter.
+            property string appIconName: win.iconName
+            property string appTitleText: win.titleText
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.margins: win.edge
