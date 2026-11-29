@@ -418,14 +418,16 @@ Flickable {
 
         Glass {
             anchors.fill: parent
-            hovered: hov.hovered || card.dragging
+            // owner 2026-11-29: NO hover lightening on a widget card. The lift stays
+            // while the card is being DRAGGED (that one is useful feedback), never on hover.
+            hovered: card.dragging
             pressed: bg.pressed && bg.pressedButtons === Qt.LeftButton && card.slug !== "sticky"
         }
-        // owner's polish: soft wash + sheen ~120 ms on hover, press dims; card radius. The sticky note is
-        // a text field (no whole-card click), so it gets the wash on hover only.
+        // press still dims; hover does nothing (owner 2026-11-29). The sticky note is
+        // a text field (no whole-card click), so it only ever saw the wash anyway.
         HoverWash {
             anchors.fill: parent; radius: Theme.r2
-            hovered: hov.hovered || card.dragging
+            hovered: card.dragging
             pressed: bg.pressed && bg.pressedButtons === Qt.LeftButton && card.slug !== "sticky"
         }
         HoverHandler {
