@@ -93,6 +93,8 @@ AppWindow {
 
     property alias ed: editState
     property alias editFrame: eframe
+    property alias mainFlick: picFlick
+    property alias pairB: paneB
     ViewerEditState { id: editState }
 
     // ── compare ──
