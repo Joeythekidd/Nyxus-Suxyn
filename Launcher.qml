@@ -3531,7 +3531,14 @@ PanelWindow {
     // of the mockup's own source, and it sits here as a sibling of the Classic
     // card so each style has its own material: Classic keeps the hand-built
     // stack above untouched, Daily takes the canonical slab (StartSlab).
-    // Same slot, same rise and sink as the card above.
+    // OPENING (owner polish, 2026-11-28): fade + rise, ~160 ms, no bounce - the
+    // shared Presence (Theme.durOpen, Theme.openRisePx, curveRise; closing
+    // sinks on curveSink). It replaces the full-height rise (the card climbed
+    // its whole swellHeight over durRise 340 ms behind a durQuick fade). The
+    // rise moves the card INSIDE Presence (its holder's y, openRisePx); `dcard`
+    // itself never moves, so the window's implicit size and the input mask
+    // (card.x/y) do not depend on it. The linger (unmapLinger, 650 ms)
+    // outlasts the 160 ms sink, so the fade completes on screen.
     Item {
         id: dcard
         visible: root.contentShown && root.daily
@@ -3539,30 +3546,23 @@ PanelWindow {
         anchors.bottomMargin: Theme.bloomPad
         width: root.swellWidth
         height: root.swellHeight
-        transform: Translate {
-            y: Bus.launcherOpen ? 0 : root.swellHeight
-            Behavior on y {
-                NumberAnimation {
-                    duration: Bus.launcherOpen ? Theme.durRise : Theme.durSink
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: Bus.launcherOpen ? Theme.curveRise : Theme.curveSink
-                }
-            }
-        }
-        opacity: Bus.launcherOpen ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
 
-        StartCard {
-            id: dStart
+        Presence {
             anchors.fill: parent
-            launcher: root
-            now: clock.date
-            open: Bus.launcherOpen
-            paneScreenX: 0
-            paneScreenY: (root.screen ? root.screen.height : 800)
-                         - Theme.chromeH - root.barGap - Theme.bloomPad - root.swellHeight
-            screenW: root.screen ? root.screen.width : 1280
-            screenH: root.screen ? root.screen.height : 800
+            shown: Bus.launcherOpen
+
+            StartCard {
+                id: dStart
+                anchors.fill: parent
+                launcher: root
+                now: clock.date
+                open: Bus.launcherOpen
+                paneScreenX: 0
+                paneScreenY: (root.screen ? root.screen.height : 800)
+                             - Theme.chromeH - root.barGap - Theme.bloomPad - root.swellHeight
+                screenW: root.screen ? root.screen.width : 1280
+                screenH: root.screen ? root.screen.height : 800
+            }
         }
     }
 

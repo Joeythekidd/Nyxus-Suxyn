@@ -73,19 +73,8 @@ Item {
     readonly property int  lhHead:    24
     readonly property int  lhLabel:   16
 
-    // The app plate (grammar s6c / 9c2). FOLLOWS THE LOOK: on Magma it is the ground of the Magma
-    // app icons, lit from the top by the look's glow (0.22 bloom, 0.07 body); on Glacier it is the
-    // ICE ramp. The edge is the look's glow at the faint strength in BOTH looks - a brighter ring
-    // all the way round a 28 px plate was wrong; the approved plate has only a soft top light.
-    readonly property color plateTop:  Theme.lookMagma
-        ? Qt.tint(Qt.lighter(Theme.surfaceBase, 1.4), Qt.rgba(Theme.tealGlow.r, Theme.tealGlow.g, Theme.tealGlow.b, 0.22))
-        : Qt.darker(Qt.color(Theme.iceLayer[4]), 2.2)
-    readonly property color plateMid:  Theme.lookMagma
-        ? Qt.tint(Theme.surfaceBase, Qt.rgba(Theme.tealGlow.r, Theme.tealGlow.g, Theme.tealGlow.b, 0.07))
-        : Qt.darker(Qt.color(Theme.iceLayer[1]), 3.4)
-    readonly property color plateFoot: Theme.lookMagma ? Theme.voidBase : Qt.darker(Qt.color(Theme.iceLayer[1]), 14)
-    readonly property color plateEdge: Theme.lookMagma ? Theme.soften(Theme.tealGlow, Theme.aWash)
-                                                       : Theme.soften(Qt.color(Theme.iceLayer[4]), Theme.aWash)
+    // The app plate (grammar s6c / 9c2 / 9c3) is Theme's again: Theme.plateTop / plateMid /
+    // plateFoot / plateEdge, which follow the look (the same values this block used to carry).
 
     width: start.wStart + 2 * Theme.s8
     height: Theme.hStart
@@ -150,17 +139,13 @@ Item {
         var s = String(icon || "");
         return s.indexOf("nyxus-") !== 0 || bareNyxus.indexOf(s) >= 0;
     }
-    readonly property string symbolicDir: "file:///usr/share/icons/Adwaita/symbolic/"
-    function placeSymbolic(n) {
-        if (n === "Home")      return "places/user-home-symbolic.svg";
-        if (n === "Downloads") return "places/folder-download-symbolic.svg";
-        if (n === "Documents") return "places/folder-documents-symbolic.svg";
-        if (n === "Pictures")  return "places/folder-pictures-symbolic.svg";
-        if (n === "Projects")  return "places/folder-projects-symbolic.svg";
-        if (n === "Desktop")   return "places/user-desktop-symbolic.svg";
-        if (n === "Music")     return "places/folder-music-symbolic.svg";
-        if (n === "Videos")    return "places/folder-videos-symbolic.svg";
-        return "places/folder-symbolic.svg";
+    // GRAMMAR 9b: a system glyph is a HOUSE glyph, by SetGlyph name (SetIcons.js), never an icon-theme
+    // file loaded by path. The place names are SetIcons aliases for the house drawings of each folder.
+    function placeGlyph(n) {
+        if (n === "Home" || n === "Downloads" || n === "Documents" || n === "Pictures" || n === "Projects"
+                || n === "Desktop" || n === "Music" || n === "Videos")
+            return n;
+        return "folder";
     }
     // A recent file's mark is typographic, as drawn in the approved render: "M" for prose,
     // "{" for code and data. Other kinds take the house glyph for what they are.
@@ -170,18 +155,18 @@ Item {
         if (/\.(json|ya?ml|toml|xml|ini|conf|sh|py|js|ts|qml|c|h|cpp|rs|go|lua|css|html?)$/.test(e)) return "{";
         return "";
     }
-    // ... and they take it from the same symbolic set as the folders beside them, so the two
-    // lists carry one weight.
-    function fileSymbolic(n) {
+    // ... and they take it from the same house set as the folders beside them (SetGlyph names), so
+    // the two lists carry one weight.
+    function fileGlyph(n) {
         var e = String(n || "").toLowerCase();
-        if (/\.(png|jpe?g|gif|webp|svg|bmp|avif|tiff?|heic)$/.test(e)) return "mimetypes/image-x-generic-symbolic.svg";
-        if (/\.(mp3|flac|wav|ogg|m4a|opus|aac)$/.test(e))             return "mimetypes/audio-x-generic-symbolic.svg";
-        if (/\.(mp4|mkv|webm|mov|avi|m4v)$/.test(e))                  return "mimetypes/video-x-generic-symbolic.svg";
-        if (/\.(zip|tar|gz|xz|7z|rar|zst|bz2|tgz)$/.test(e))          return "mimetypes/package-x-generic-symbolic.svg";
-        if (/\.(pdf|epub|djvu|docx?|odt|rtf)$/.test(e))               return "mimetypes/x-office-document-symbolic.svg";
-        if (/\.(xlsx?|ods|csv)$/.test(e))                             return "mimetypes/x-office-spreadsheet-symbolic.svg";
-        if (/\.(pptx?|odp)$/.test(e))                                 return "mimetypes/x-office-presentation-symbolic.svg";
-        return "mimetypes/text-x-generic-symbolic.svg";
+        if (/\.(png|jpe?g|gif|webp|svg|bmp|avif|tiff?|heic)$/.test(e)) return "img";
+        if (/\.(mp3|flac|wav|ogg|m4a|opus|aac)$/.test(e))             return "music";
+        if (/\.(mp4|mkv|webm|mov|avi|m4v)$/.test(e))                  return "film";
+        if (/\.(zip|tar|gz|xz|7z|rar|zst|bz2|tgz)$/.test(e))          return "box";
+        if (/\.(pdf|epub|djvu|docx?|odt|rtf)$/.test(e))               return "doc";
+        if (/\.(xlsx?|ods|csv)$/.test(e))                             return "sheet";
+        if (/\.(pptx?|odp)$/.test(e))                                 return "slides";
+        return "note";
     }
     function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
     function marked(name, q) {
@@ -339,22 +324,29 @@ Item {
                     renderType: Theme.textCrisp }
             }
 
-            // the hover / keyboard wash every row and tile shares
+            // the KEYBOARD-cursor wash every row and tile shares (and the lit best match / answer):
+            // the look's accent wash and edge, fading in and out over Theme.durHover. The POINTER
+            // is the shared HoverWash (soft wash + 1 px sheen, press dims) - hover and the keyboard
+            // cursor each have exactly one treatment.
             component Wash: SmoothRect {
+                property bool lit: true
                 radius: Theme.r2
                 color: Theme.soften(start.hot0, Theme.aWash)
                 border.width: 1
                 border.color: Theme.soften(start.hot0, Theme.aHover)
+                opacity: lit ? 1 : 0
+                visible: opacity > 0.001
+                Behavior on opacity { NumberAnimation { duration: Theme.durHover; easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveMove } }
             }
 
-            // an app icon: the NYXUS plate, or a plate drawn here for a bare logo, or a monogram
+            // an app icon: the NYXUS plate, or a plate drawn here for a bare logo, or the app's
+            // initial on that plate. APPS ONLY: a file is a system item (FileMark, below).
             component AppIcon: Item {
                 id: ai
                 property string icon: ""
                 property string name: ""
-                property string mono: ""      // a typographic mark instead of an icon (file rows)
                 property int size: Theme.s10
-                readonly property string found: ai.mono !== "" ? "" : start.iconSrc(ai.icon)
+                readonly property string found: start.iconSrc(ai.icon)
                 // An icon theme can name a file that is not there (a dead link, e.g. Humanity's
                 // devices/48/printer.svg). That is "no icon", not an empty plate: fall through to
                 // the letter tile.
@@ -370,26 +362,42 @@ Item {
                 readonly property string src: ai.dead ? "" : ai.found
                 readonly property bool plated: ai.src !== "" && start.isPlated(ai.icon, ai.src)
                 // An APP with no icon at all still sits on the standard plate, its initial where the
-                // logo would be (9c2: an app is always on a plate). The filled letter tile below is
-                // for a FILE's typographic mark only, as the approved search frame draws it.
-                readonly property bool letterPlate: ai.src === "" && ai.mono === ""
+                // logo would be (9c2: an app is always on a plate).
+                readonly property bool letterPlate: ai.src === ""
                 readonly property real plateSize: ai.size - Theme.s2
                 // brand logos are filled shapes: one step smaller than the line glyphs, so a row keeps one optical weight
                 readonly property real logo: ai.plated ? (ai.size >= Theme.s10 ? Theme.s7 : Theme.s6) : ai.size
                 width: size; height: size
+                // CONTACT SHADOW (owner polish: "app plates with a fine top highlight and a contact
+                // shadow"): a soft dark pool under every APP plate - the NYXUS icons' own plate (460 of
+                // 512 units: the same box as ai.plateSize), a plate drawn here, a letter plate - set
+                // Theme.s1 low and blurred over Theme.s2, in the deepest ground (Theme.void_, opaque:
+                // the card's ground is itself near-black, so anything lighter does not read). Files
+                // are not apps and never come here (FileMark).
+                RectangularShadow {
+                    anchors.centerIn: parent; anchors.verticalCenterOffset: Theme.s1
+                    width: ai.plateSize; height: ai.plateSize
+                    radius: Theme.rPlate
+                    blur: Theme.s2
+                    color: Theme.void_
+                }
                 Item {
                     visible: ai.plated || ai.letterPlate
                     anchors.centerIn: parent; width: ai.plateSize; height: ai.plateSize
                     CutRectFine {
                         anchors.fill: parent; radius: Theme.rPlate
-                        gradTop: start.plateTop; gradMid: start.plateMid; gradFoot: start.plateFoot
-                        borderWidth: 1; borderColor: start.plateEdge
+                        gradTop: Theme.plateTop; gradMid: Theme.plateMid; gradFoot: Theme.plateFoot
+                        borderWidth: 1; borderColor: Theme.plateEdge
                     }
-                    Rectangle {   // the top rule: a horizontal fade, as on the NYXUS plates
+                    // THE FINE TOP HIGHLIGHT, as on the NYXUS plates beside it: a 1 px rule a hair
+                    // INSIDE the top edge (their arc sits 34 of 460 units in: Theme.s1 at this size),
+                    // fading to nothing at both ends. It sat ON the edge at Theme.lookOutlineW (2 px on
+                    // Magma), which read as a lit rim rather than a highlight.
+                    Rectangle {
                         id: rule
                         readonly property color acc: ai.icon === "chromium" ? Qt.color(Theme.plumGlow)
                                                    : ai.icon === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0])
-                        x: Theme.s4; y: 0; width: parent.width - 2 * Theme.s4; height: Theme.lookOutlineW
+                        x: Theme.s4; y: Theme.s1; width: parent.width - 2 * Theme.s4; height: 1
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
                             GradientStop { position: 0.0; color: Theme.soften(rule.acc, 0) }
@@ -407,40 +415,49 @@ Item {
                     fillMode: Image.PreserveAspectFit; smooth: true
                     onStatusChanged: if (appImg.status === Image.Error) ai.dead = true
                 }
-                CutRectFine {
-                    visible: ai.src === "" && !ai.letterPlate
-                    anchors.fill: parent; radius: ai.size >= Theme.s10 ? Theme.r2 : Theme.r1
-                    gradTop: Theme.violetBody
-                    gradMid: Qt.tint(Theme.violetBody, Theme.soften(Theme.violetDeep, Theme.aBorder))
-                    gradFoot: Theme.violetDeep
-                    borderWidth: 1; borderColor: Theme.soften(Theme.lookSeam, Theme.aBorder)
-                }
                 Text {
-                    visible: ai.src === ""; anchors.centerIn: parent
-                    text: ai.mono !== "" ? ai.mono : ai.name.charAt(0).toUpperCase()
-                    color: ai.letterPlate ? Qt.color(Theme.lookLayer[5]) : start.ink5
-                    opacity: ai.letterPlate ? Theme.aLogo : 1
+                    visible: ai.letterPlate; anchors.centerIn: parent
+                    text: ai.name.charAt(0).toUpperCase()
+                    color: Qt.color(Theme.lookLayer[5])
+                    opacity: Theme.aLogo
                     font.family: Theme.fUi; font.weight: Font.DemiBold
-                    font.pixelSize: ai.letterPlate ? (ai.size >= Theme.s10 ? Theme.tHead : Theme.tBody)
-                                                   : (ai.size >= Theme.s10 ? Theme.tTitle : Theme.tHead)
+                    font.pixelSize: ai.size >= Theme.s10 ? Theme.tHead : Theme.tBody
                     renderType: Theme.textCrisp
                 }
             }
 
-            // a system glyph: an Adwaita symbolic drawing, ring-less, coloured by the look
+            // a system glyph: a HOUSE glyph (SetGlyph), ring-less at Theme.s7 (20, the small tier),
+            // in the look's ink, centred in a Theme.s9 box
             component LookGlyph: Item {
                 id: lg
-                property string file: ""
+                property string name: ""
                 property int size: Theme.s7
                 property color tint: start.ink5
                 width: Theme.s9; height: Theme.s9
-                Image {
-                    anchors.centerIn: parent; width: lg.size; height: lg.size
-                    source: lg.file === "" ? "" : start.symbolicDir + lg.file
-                    sourceSize: Qt.size(Math.round(lg.size * start.dpr), Math.round(lg.size * start.dpr)); smooth: true
-                    layer.enabled: true
-                    layer.effect: MultiEffect { brightness: 1.0; colorization: 1.0; colorizationColor: lg.tint }
+                SetGlyph {
+                    visible: lg.name !== ""
+                    anchors.centerIn: parent
+                    name: lg.name !== "" ? lg.name : "folder"
+                    size: lg.size
+                    color: lg.tint
                 }
+            }
+
+            // a FILE's mark (grammar 9c2: a file is a SYSTEM item - no tile, no plate), in the look's
+            // ink: the typographic mark the approved render draws ("M" for prose, "{" for code and
+            // data), else the house glyph for its kind (start.fileGlyph). ONE treatment, shared by
+            // RECENT and the search view's file results.
+            component FileMark: Item {
+                id: fm
+                property string name: ""
+                readonly property string mono: start.fileMono(fm.name)
+                width: Theme.s9; height: Theme.s9
+                Text { anchors.centerIn: parent; visible: fm.mono !== ""
+                    text: fm.mono; color: start.ink5
+                    font.family: Theme.fNum; font.pixelSize: Theme.tTitle; font.bold: true
+                    renderType: Theme.textCrisp }
+                LookGlyph { anchors.centerIn: parent; visible: fm.mono === ""
+                    name: fm.mono === "" ? start.fileGlyph(fm.name) : "" }
             }
 
             // a pinned / grid app tile: icon on top, one label line
@@ -462,7 +479,9 @@ Item {
                 z: tl.dragging ? 20 : 0
                 opacity: tl.dragging ? Theme.aFocus : 1
                 transform: Translate { x: tl.dragX; y: tl.dragY }
-                Wash { anchors.fill: parent; visible: tl.hot || tlHov.hovered || tl.dragging }
+                Wash { anchors.fill: parent; lit: tl.hot || tl.dragging }
+                HoverWash { anchors.fill: parent; radius: Theme.r2
+                    hovered: tlHov.hovered && !tl.dragging; pressed: tlTap.pressed }
                 AppIcon { icon: tl.app ? tl.app.icon : ""; name: tl.app ? tl.app.name : ""; size: Theme.s10
                     x: (parent.width - Theme.s10) / 2; y: Theme.s4 }
                 Text { x: Theme.s2; y: Theme.s4 + Theme.s10 + Theme.s4; width: parent.width - 2 * Theme.s2
@@ -471,7 +490,7 @@ Item {
                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
                     renderType: Theme.textCrisp }
                 HoverHandler { id: tlHov; cursorShape: Qt.PointingHandCursor }
-                TapHandler { acceptedButtons: Qt.LeftButton; onTapped: tl.activated() }
+                TapHandler { id: tlTap; acceptedButtons: Qt.LeftButton; onTapped: tl.activated() }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { tl.contextRequested(ep.position); } }
                 DragHandler {
                     id: tlDrag
@@ -516,20 +535,28 @@ Item {
                 // GRAMMAR 9c2: a settings page and a folder are SYSTEM items - a ring-less glyph in the
                 // row, following the look - never an app plate.
                 readonly property string sysGlyph: ar.app === null ? ""
-                    : ar.app.kind === "settings" ? "categories/preferences-system-symbolic.svg"
-                    : (ar.app.kind === "file" && !ar.isFile) ? "places/folder-symbolic.svg" : ""
+                    : ar.app.kind === "settings" ? "gear"
+                    : (ar.app.kind === "file" && !ar.isFile) ? "folder" : ""
                 readonly property int iconSize: ar.rh >= start.gramRowRoomy ? Theme.s10 : Theme.s9
                 width: body.colW; height: rh
-                Wash { anchors.fill: parent; visible: ar.hot || arHov.hovered }
+                Wash { anchors.fill: parent; lit: ar.hot }
+                HoverWash { anchors.fill: parent; radius: Theme.r2
+                    hovered: arHov.hovered && !ar.dragging; pressed: arTap.pressed }
                 AppIcon {
-                    visible: ar.sysGlyph === ""
+                    visible: ar.sysGlyph === "" && !ar.isFile
                     icon: ar.app ? String(ar.app.icon || "") : ""; name: ar.app ? String(ar.app.name || "") : ""
-                    mono: ar.isFile ? (start.fileMono(ar.app.name) || "{") : ""
                     size: ar.iconSize; x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
+                }
+                // GRAMMAR 9c2 (lead ruling S9): a FILE result is a system item - the bare mark Recent
+                // shows, in the look's ink, never the violet tile
+                FileMark {
+                    visible: ar.isFile
+                    name: ar.isFile ? String(ar.app.name || "") : ""
+                    x: Theme.s4 + (ar.iconSize - width) / 2; anchors.verticalCenter: parent.verticalCenter
                 }
                 LookGlyph {
                     visible: ar.sysGlyph !== ""
-                    file: ar.sysGlyph
+                    name: ar.sysGlyph
                     x: Theme.s4 + (ar.iconSize - width) / 2; anchors.verticalCenter: parent.verticalCenter
                 }
                 Column {
@@ -548,7 +575,7 @@ Item {
                     text: ar.kind; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                     lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp }
                 HoverHandler { id: arHov; cursorShape: Qt.PointingHandCursor }
-                TapHandler { acceptedButtons: Qt.LeftButton; onTapped: ar.activated() }
+                TapHandler { id: arTap; acceptedButtons: Qt.LeftButton; onTapped: ar.activated() }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { ar.contextRequested(ep.position); } }
                 DragHandler {
                     id: arDrag
@@ -576,6 +603,18 @@ Item {
                 x: body.gut; y: body.gut - (start.hero ? Theme.s6 : 0); width: body.colW
                 height: titleCol.height + Theme.s6 + search.height
 
+                // THE GREETING'S GLOW (owner polish: "a faint glow on the Start greeting"): the shared
+                // GreetingGlow, a soft ellipse of Theme.greetGlow (the look's plumGlow at greetGlowA)
+                // behind the script line, sized to the ink it bathes (Theme.s8 past each end, Theme.s4
+                // above and below the line). Only on the greeting: not under the All apps title.
+                GreetingGlow {
+                    visible: start.view !== "all"
+                    x: greet.x - Theme.s8
+                    y: titleCol.y + greet.y - Theme.s4
+                    width: greet.contentWidth + 2 * Theme.s8
+                    height: greet.height + 2 * Theme.s4
+                }
+
                 Column {
                     id: titleCol
                     spacing: Theme.s2
@@ -597,6 +636,7 @@ Item {
                         TapHandler { onTapped: start.showStart() }
                     }
                     Text {
+                        id: greet
                         // hero: Caveat (Theme.fScript), scaled by Theme.scriptScale, NEVER negative tracking
                         text: start.view === "all" ? (launcher.alphaMode ? qsTr("All apps") : launcher.catLabel(launcher.activeCat))
                                                    : launcher.helloLine
@@ -632,11 +672,16 @@ Item {
                     // Shape-drawn arc of a 2 px rule is a visible stair. The CUT panel look keeps
                     // CutRect, which is the component that knows how to chamfer.
                     readonly property color wellColor: Theme.soften(Theme.void_, Theme.aBorder)
-                    readonly property color wellEdge: Theme.soften(search.typing ? start.hot0 : Theme.lookSeam, search.typing ? Theme.aFocus : Theme.aBorder)
+                    // FOCUS (owner polish): the field lights when it has FOCUS, not once something is
+                    // typed. The well keeps its rest edge; the lit FocusRing (below) is the one focus
+                    // treatment, fading in over Theme.durQuick. Start opens with the caret in the field
+                    // (Launcher.searchFocusSoon), so the opened card shows the ring.
+                    readonly property color wellEdge: Theme.soften(Theme.lookSeam, Theme.aBorder)
                     SmoothRect { anchors.fill: parent; visible: Prefs.panelChamfer <= 0; radius: Theme.r2
                         color: search.wellColor; border.width: Theme.lookOutlineW; border.color: search.wellEdge }
                     CutRectFine { anchors.fill: parent; visible: Prefs.panelChamfer > 0; radius: Theme.r2
                         color: search.wellColor; borderWidth: Theme.lookOutlineW; borderColor: search.wellEdge }
+                    FocusRing { anchors.fill: parent; radius: Theme.r2; active: dSearch.activeFocus }
                     Text {
                         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
                         text: "⌕"; color: search.typing ? start.hot0 : Theme.textDim
@@ -769,24 +814,17 @@ Item {
                                         id: rc
                                         required property var modelData
                                         required property int index
-                                        readonly property string mono: start.fileMono(modelData.name)
                                         width: (body.colW - Theme.s6) / 2; height: start.gramRowCompact
-                                        Wash { anchors.fill: parent; visible: launcher.kbIs("recent", rc.index) || rcHov.hovered }
+                                        Wash { anchors.fill: parent; lit: launcher.kbIs("recent", rc.index) }
+                                        HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rcHov.hovered; pressed: rcTap.pressed }
                                         // GRAMMAR 9c2: a recent FILE is a system item, so it is a glyph in a row - no tile
-                                        Item { width: Theme.s9; height: Theme.s9; anchors.verticalCenter: parent.verticalCenter
-                                            Text { anchors.centerIn: parent; visible: rc.mono !== ""
-                                                text: rc.mono; color: start.ink5
-                                                font.family: Theme.fNum; font.pixelSize: Theme.tTitle; font.bold: true
-                                                renderType: Theme.textCrisp }
-                                            LookGlyph { anchors.centerIn: parent; visible: rc.mono === ""
-                                                file: rc.mono === "" ? start.fileSymbolic(rc.modelData.name) : "" }
-                                        }
+                                        FileMark { name: rc.modelData.name; anchors.verticalCenter: parent.verticalCenter }
                                         Text { x: Theme.s9 + Theme.s4; width: parent.width - Theme.s9 - Theme.s4 - Theme.s2; anchors.verticalCenter: parent.verticalCenter
                                             text: rc.modelData.name; elide: Text.ElideMiddle; color: Theme.text
                                             font.family: Theme.fUi; font.pixelSize: Theme.tBody; lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody
                                             renderType: Theme.textCrisp }
                                         HoverHandler { id: rcHov; cursorShape: Qt.PointingHandCursor }
-                                        TapHandler { acceptedButtons: Qt.LeftButton; onTapped: launcher.openPath(rc.modelData.path) }
+                                        TapHandler { id: rcTap; acceptedButtons: Qt.LeftButton; onTapped: launcher.openPath(rc.modelData.path) }
                                         TapHandler { acceptedButtons: Qt.RightButton
                                             onTapped: function (ep) { launcher.openFileContext(rc, rc.modelData.path, ep.position, rc.modelData.name); } }
                                     }
@@ -815,15 +853,16 @@ Item {
                                         required property var modelData
                                         required property int index
                                         width: ((body.colW - Theme.s6) / 2 - Theme.s2) / 2; height: start.gramRowCompact
-                                        Wash { anchors.fill: parent; visible: launcher.kbIs("places", pl.index) || plHov.hovered }
+                                        Wash { anchors.fill: parent; lit: launcher.kbIs("places", pl.index) }
+                                        HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: plHov.hovered; pressed: plTap.pressed }
                                         // GRAMMAR 9c2: tiles/plates are for APPS. A folder is a glyph in a row and follows the look
-                                        LookGlyph { file: start.placeSymbolic(pl.modelData.name); anchors.verticalCenter: parent.verticalCenter }
+                                        LookGlyph { name: start.placeGlyph(pl.modelData.name); anchors.verticalCenter: parent.verticalCenter }
                                         Text { x: Theme.s9 + Theme.s4; width: parent.width - Theme.s9 - Theme.s4; anchors.verticalCenter: parent.verticalCenter
                                             text: pl.modelData.name; elide: Text.ElideRight; color: Theme.text
                                             font.family: Theme.fUi; font.pixelSize: Theme.tBody; lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody
                                             renderType: Theme.textCrisp }
                                         HoverHandler { id: plHov; cursorShape: Qt.PointingHandCursor }
-                                        TapHandler { acceptedButtons: Qt.LeftButton; onTapped: start.openPlace(pl.modelData.path) }
+                                        TapHandler { id: plTap; acceptedButtons: Qt.LeftButton; onTapped: start.openPlace(pl.modelData.path) }
                                         TapHandler { acceptedButtons: Qt.RightButton
                                             onTapped: function (ep) { launcher.openFileContext(pl, pl.modelData.path, ep.position, pl.modelData.name); } }
                                     }
@@ -985,7 +1024,11 @@ Item {
                                     hint: rw.index === 0 ? ((rw.modelData.kind === "file" || rw.modelData.kind === "settings")
                                                             ? qsTr("Open  ·  Enter") : qsTr("Launch  ·  Enter")) : ""
                                     rh: rw.index === 0 ? start.gramRowHero : start.gramRowCompact
-                                    hot: launcher.kbIs("list", rw.index) || (rw.index === 0 && launcher.kbIdx < 0 && launcher.answer === null)
+                                    // Direction A's search frame: the Best match is NOT lit by default; it
+                                    // lights only under the keyboard cursor (arrow keys), like every row.
+                                    // Enter still opens it (launcher.acceptSearch -> resultRows[0]); its
+                                    // hint line ("Launch · Enter") says so.
+                                    hot: launcher.kbIs("list", rw.index)
                                     onActivated: launcher.launch(rw.modelData.exec)
                                     onContextRequested: function (pos) { launcher.openContextFor(rwRow, rw.modelData, pos); }
                                 }
@@ -1016,7 +1059,9 @@ Item {
                     id: account
                     width: Theme.s10 + Theme.s4 + Math.max(nameText.implicitWidth, hostText.implicitWidth) + Theme.s4
                     height: parent.height
-                    Wash { anchors.fill: parent; anchors.margins: -Theme.s2; visible: launcher.kbIs("foot", 0) || acctHov.hovered }
+                    Wash { anchors.fill: parent; anchors.margins: -Theme.s2; lit: launcher.kbIs("foot", 0) }
+                    HoverWash { anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2
+                        hovered: acctHov.hovered; pressed: acctTap.pressed }
                     CutRectFine { id: av; width: Theme.s10; height: Theme.s10; radius: Theme.s10 / 2; anchors.verticalCenter: parent.verticalCenter
                         gradTop: Theme.violetBody; gradMid: Qt.tint(Theme.violetBody, Theme.soften(Theme.violetDeep, Theme.aBorder)); gradFoot: Theme.violetDeep
                         borderWidth: 1; borderColor: Theme.soften(Theme.lookSeam, Theme.aStrong)
@@ -1042,7 +1087,7 @@ Item {
                         Text { id: hostText; text: launcher.hostName; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp } }
                     HoverHandler { id: acctHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: launcher.openQmlSettings("account") }
+                    TapHandler { id: acctTap; onTapped: launcher.openQmlSettings("account") }
                 }
 
                 Row {
@@ -1050,21 +1095,31 @@ Item {
                     Repeater {
                         id: footRep
                         model: start.footActs
+                        // ONE style for all three (owner polish): the same face, edge, size and a
+                        // ring-less house glyph at the one small-tier size in Theme.textBase. Only
+                        // Power is accented: its edge and glyph take the look's interactive accent.
+                        // Hover / press are the shared HoverWash; the keyboard cursor lights the edge.
                         SmoothRect {
                             id: fb
                             required property var modelData
                             required property int index
-                            readonly property bool hot: launcher.kbIs("foot", index + 1) || fbHov.hovered
+                            readonly property bool kb: launcher.kbIs("foot", index + 1)
+                            readonly property bool hot: fb.kb || fbHov.hovered
+                            readonly property bool accent: fb.modelData.key === "power"
                             width: Theme.s10; height: Theme.s10; radius: Theme.r2
-                            color: Theme.soften(start.hot0, fb.hot ? Theme.aRim : Theme.aFaint)
-                            border.width: 1; border.color: Theme.soften(fb.hot ? start.hot0 : Theme.lookSeam, Theme.aBorder)
-                            Image { anchors.centerIn: parent; width: Theme.s8; height: Theme.s8
-                                visible: fb.modelData.key !== "lock"
-                                sourceSize: Qt.size(Math.round(Theme.s8 * start.dpr), Math.round(Theme.s8 * start.dpr))
-                                source: fb.modelData.key === "settings" ? start.iconSrc("nyxus-settings")
-                                      : fb.modelData.key === "power" ? start.iconSrc("system-shutdown") : "" }
-                            LookGlyph { anchors.centerIn: parent; visible: fb.modelData.key === "lock"
-                                file: "status/system-lock-screen-symbolic.svg"; size: Theme.s8 }
+                            color: Theme.soften(start.hot0, Theme.aFaint)
+                            border.width: 1
+                            border.color: fb.accent ? Theme.soften(Theme.tokenAccentInteractive, fb.kb ? Theme.aFocus : Theme.aBorder)
+                                                    : Theme.soften(fb.kb ? start.hot0 : Theme.lookSeam, Theme.aBorder)
+                            HoverWash { anchors.fill: parent; radius: fb.radius
+                                hovered: fbHov.hovered; pressed: fbTap.pressed }
+                            SetGlyph { anchors.centerIn: parent
+                                name: fb.modelData.key === "settings" ? "gear" : (fb.modelData.key === "lock" ? "lock" : "power")
+                                size: Theme.iconSmallMax
+                                color: fb.accent ? Theme.tokenAccentInteractive : Theme.textBase
+                                // the drawn lock is two-tone (its keyhole takes SetGlyph's accent):
+                                // only Power is accented, so the keyhole is ink as well
+                                accent: Theme.textBase }
                             // no mystery icons: every button names itself on hover and under the keyboard cursor
                             Rectangle {
                                 visible: fb.hot
@@ -1078,7 +1133,7 @@ Item {
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                             }
                             HoverHandler { id: fbHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: start.footAct(fb.modelData.key) }
+                            TapHandler { id: fbTap; onTapped: start.footAct(fb.modelData.key) }
                         }
                     }
                 }
