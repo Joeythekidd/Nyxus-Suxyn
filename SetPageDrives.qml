@@ -295,7 +295,7 @@ SetPage {
         }
         SetRow {
             visible: page.note !== "" && !page.noteBad
-            icon: "info"
+            icon: "check"
             title: qsTr("Done")
             sub: page.note
         }
