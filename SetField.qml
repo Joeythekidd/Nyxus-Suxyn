@@ -61,13 +61,11 @@ Item {
         }
         if (rows.length > 0) Menu.openAtPointer(rows, null, "", 0, 0);
     }
-    // a press of the pointer on the field (passive: it takes nothing from the input) tells a click focus
-    // from a keyboard focus. It reaches this handler in the SAME delivery as the press that gave the input
-    // its focus (the input is above it and takes the press first), so the flag is set before the deferred
-    // caret placement below runs, however short the click.
-    property bool _pressSinceFocus: false
-    PointHandler { id: fieldPtr; acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onActiveChanged: if (active) field._pressSinceFocus = true }
+    // a press of the pointer on the field's padding (passive: it takes nothing) tells a click focus from a
+    // keyboard focus there; a press on the TEXT is seen by `inPtr` inside the input (below).
+    // Round 5 (verifier fr4 N1): with only this handler, a click on the TEXT of an unfocused field counted as a
+    // keyboard focus and the caret jumped to the END (V3Keys: caret 17, aimed 6); the input's own handler sees it.
+    PointHandler { id: fieldPtr; acceptedButtons: Qt.LeftButton | Qt.RightButton }
     // AWAY: the field's WINDOW lost the keyboard to another window (the real right-click menu is a layer-shell
     // window with exclusive keyboard focus; another app). The selection and the caret stay exactly as they were, so
     // the menu's Copy / Cut act on the selection, and coming back changes nothing (round 4, verifier fr3 N2: the
@@ -145,11 +143,18 @@ Item {
                 return;
             }
             if (field._away) { field._away = false; return; }    // back from another window: as it was
-            field._pressSinceFocus = fieldPtr.active;
+            // Round 5 (N1): decided NOW, inside the delivery that gave the focus: a pointer press focuses the input
+            // during its own press, and the input's handler (inPtr) is active from the start of that press, before
+            // the input handles it. Only a focus that came WITHOUT a press (Tab, Shift+Tab, code) moves the caret to
+            // the end; a click leaves it where the click put it, however short the click (a synthetic press and
+            // release delivered back to back have both ended by the time a deferred call runs).
+            if (inPtr.active || fieldPtr.active) return;
             Qt.callLater(function () {
-                if (input.activeFocus && !field._pressSinceFocus && !fieldPtr.active) input.cursorPosition = input.text.length;
+                if (input.activeFocus && !inPtr.active && !fieldPtr.active) input.cursorPosition = input.text.length;
             });
         }
+        // a press on the text itself (passive: selection, drag and the input's own caret placement are untouched)
+        PointHandler { id: inPtr; acceptedButtons: Qt.LeftButton | Qt.RightButton }
         onTextChanged: if (!input.activeFocus && !field._away) input.cursorPosition = 0
         Component.onCompleted: input.cursorPosition = 0
         // the keyboard opens the field's OWN menu (Shift+F10, the Menu key), the one the right button opens
