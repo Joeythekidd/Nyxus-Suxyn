@@ -331,16 +331,16 @@ Item {
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r1
-                                color: Theme.soften(Theme.textDim, btnArea.pressed ? Theme.aWash
-                                                                 : btnArea.containsMouse ? Theme.aRim : Theme.aWash)
+                                color: Theme.soften(Theme.textDim, Theme.aWash)
                                 border.width: 1
-                                border.color: Theme.soften(Theme.lookSeam, btnArea.containsMouse ? Theme.aFocus : Theme.aStrong)
+                                border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
                             }
-                            SmoothRect {   // press dims (Theme.pressDim) rather than brightening
+                            // hover = soft wash + fine sheen over Theme.durHover; press dims (the shared HoverWash)
+                            HoverWash {
                                 anchors.fill: parent
                                 radius: Theme.r1
-                                color: Theme.pressDim
-                                opacity: btnArea.pressed ? 1 : 0
+                                hovered: btnArea.containsMouse
+                                pressed: btnArea.pressed
                             }
                             Text {
                                 id: lbl
@@ -372,7 +372,7 @@ Item {
         Item {
             id: closeMark
             x: card.width - card.closeSize - Theme.s4
-            y: Theme.s4
+            y: Math.round(textCol.y + title.implicitHeight / 2 - card.closeSize / 2)   // centred on the title line
             width: card.closeSize
             height: card.closeSize
             opacity: card.hovered ? 1 : 0
@@ -383,11 +383,11 @@ Item {
                 radius: width / 2
                 color: Theme.soften(Theme.textDim, closeArea.containsMouse ? Theme.aRim : 0)
             }
-            NyxIcon {
+            SetGlyph {
                 anchors.centerIn: parent
                 name: "x"
-                size: 12
-                color: closeArea.containsMouse ? Theme.text : Theme.textDim
+                size: 16
+                color: closeArea.containsMouse ? Theme.textBase : Theme.textDim
             }
             MouseArea {
                 id: closeArea
