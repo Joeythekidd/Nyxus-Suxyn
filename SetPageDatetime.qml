@@ -418,7 +418,8 @@ SetPage {
             sub: page.tz === ""
                  ? (page.sysTz !== "" ? qsTr("Follows the system · %1").arg(page.sysTz.replace(/_/g, " "))
                                       : qsTr("Follows the system"))
-                 : qsTr("Its own zone %1 · the system uses %2").arg(page.tz).arg(page.sysTz || "—")
+                 : page.sysTz !== "" ? qsTr("Its own zone %1 · the system uses %2").arg(page.tz).arg(page.sysTz.replace(/_/g, " "))
+                 : qsTr("Its own zone %1").arg(page.tz)
             SetButton {
                 text: qsTr("Use system")
                 tone: page.tone
