@@ -39,7 +39,6 @@ SetPage {
                 } catch (e) {
                     console.warn("Mouse: hyprctl devices did not return JSON — " + e);
                     page.listFailed = true;
-                    page.fail(qsTr("No readable list of mice and touchpads."));
                     page.probed = true;
                     return;
                 }
@@ -54,19 +53,19 @@ SetPage {
                     else
                         m.push(all[i]);
                 }
-                page.clearFail(qsTr("No readable list of mice and touchpads."));
                 page.listFailed = false;
                 page.mice = m;
                 page.touchpads = t;
                 page.probed = true;
             }
         }
+        // A failed read is said ONCE, in the summary row (caption and "Not readable" chip). It was also
+        // an amber line floating above the first section (SetPage's failNotes), outside every row.
         onExited: function (code) {
             if (code !== 0) {
                 page.listFailed = true;
                 page.probed = true;
             }
-            page.track(code, qsTr("Could not read the list of mice and touchpads."));
         }
     }
 
@@ -81,6 +80,8 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Pointer")
+        icon: "mouse"
+        subtitle: page.listFailed ? qsTr("The list of mice and touchpads could not be read") : ""
         status: !page.probed ? qsTr("Reading") : (page.listFailed ? qsTr("Not readable") : (page.mice.length + page.touchpads.length > 0 ? qsTr("Ready") : qsTr("No device")))
         level: !page.probed || page.mice.length + page.touchpads.length === 0 ? -1 : 0
         live: page.mice.length > 0 ? String(page.mice[0].name || "") : ""
@@ -100,6 +101,7 @@ SetPage {
               : ""
 
         SetRow {
+            icon: "gauge"
             title: qsTr("Speed")
             sub: qsTr("How far the pointer travels for the same movement of your hand")
 
@@ -115,6 +117,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "cur"
             title: qsTr("Acceleration")
             sub: qsTr("Adaptive goes further when you move quickly · Flat is one to one")
 
@@ -136,6 +139,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "mouse"
             title: qsTr("Scroll speed")
             sub: qsTr("Lines moved per notch of the wheel")
 
@@ -154,6 +158,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "cur"
             title: qsTr("Focus follows pointer")
             sub: qsTr("Windows become active when the pointer moves over them")
             SetSwitch {
@@ -191,6 +196,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "mouse"
             title: qsTr("Scroll speed")
             sub: qsTr("Touchpad scroll speed")
 
@@ -210,14 +216,17 @@ SetPage {
 
         SetRow {
             visible: page.probed && page.mice.length === 0 && page.touchpads.length === 0
-            title: qsTr("Pointer")
-            sub: page.listFailed ? qsTr("The device list could not be read, so this may not be empty") : qsTr("No pointing device reported")
+            icon: "mouse"
+            title: page.listFailed ? qsTr("Not known") : qsTr("None attached")
+            sub: page.listFailed ? qsTr("The list could not be read, so attached devices cannot be shown")
+                                 : qsTr("No mouse or touchpad is reported")
         }
 
         Repeater {
             model: page.mice.concat(page.touchpads)
             delegate: SetRow {
                 required property var modelData
+                icon: "mouse"
                 title: String(modelData.name || qsTr("Pointing device"))
                 sub: /touchpad|trackpad|synaptics|glidepoint/i.test(String(modelData.name || ""))
                      ? qsTr("Touchpad") : qsTr("Mouse")
@@ -230,6 +239,7 @@ SetPage {
         // property of the device's own firmware, not a system setting: there
         // is no control here that changes it, so it is shown as a fact only.
         SetRow {
+            icon: "clock"      // how often it reports (it wore the lightning bolt, from "rate")
             title: qsTr("Polling rate")
             sub: page.pollText !== ""
                  ? qsTr("Reported by the device")
