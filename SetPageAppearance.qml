@@ -568,7 +568,7 @@ SetPage {
         note: qsTr("Toggles, switches and buttons can carry the same living paint as the bar, just a lot smaller. Big controls hold the picture well; a narrow switch is too small for it, so if the small ones look like a smudge, this switch turns them off.")
 
         SetRow {
-            icon: "widget"
+            icon: "pen"
             title: qsTr("Paint in controls")
             sub: page.controlPaint
                  ? qsTr("Toggles and buttons carry the paint")
