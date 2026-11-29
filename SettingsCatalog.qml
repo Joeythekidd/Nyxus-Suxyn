@@ -440,7 +440,7 @@ Singleton {
 
         { key: "idle", title: qsTr("Keep awake"),
           blurb: qsTr("When the screensaver and the lock take over"),
-          glyph: "", cat: "system", module: 6, page: "SetPageIdle.qml",
+          glyph: "", cat: "system", module: 6, page: "SetPageIdle.qml",   // an eye: "Keep awake" wore the sleep moon
           keywords: "screen timeout,display timeout,turn off screen,screen off,screen turns off,screen dim,stay awake,idle,away,dim,blank,screen off,inhibit,keep awake,"
                   + "caffeine,presentation mode,timeout,screensaver" },
 
