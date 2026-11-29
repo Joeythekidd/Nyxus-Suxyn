@@ -158,6 +158,61 @@ AppWindow {
         return out;
     }
     function selEvents() { return win.eventsOn(win.selYear, win.selMonth, win.selDay); }
+
+    // ── APP KIT · the figures the summary strip carries ──────────────────
+    // They are counted off `win.events`, the store the month grid already
+    // draws from, so nothing here is a second source of truth and nothing is
+    // a placeholder. Owner 2026-11-29: an app says everything it knows.
+    function monthCount() {
+        var pre = win.iso(win.viewYear, win.viewMonth, 1).substring(0, 7), n = 0;
+        for (var i = 0; i < win.events.length; i++)
+            if (String(win.events[i].iso).substring(0, 7) === pre) n++;
+        return n;
+    }
+    function aheadCount(days) {
+        var from = new Date(win.now.getFullYear(), win.now.getMonth(), win.now.getDate());
+        var to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + days);
+        var a = win.iso(from.getFullYear(), from.getMonth(), from.getDate());
+        var b = win.iso(to.getFullYear(), to.getMonth(), to.getDate());
+        var n = 0;
+        for (var i = 0; i < win.events.length; i++) {
+            var k = String(win.events[i].iso);
+            if (k >= a && k <= b) n++;
+        }
+        return n;
+    }
+    function allDayCount() {
+        var n = 0;
+        for (var i = 0; i < win.events.length; i++) if (win.events[i].allDay) n++;
+        return n;
+    }
+    function timedCount() { return win.events.length - win.allDayCount(); }
+    function categoryCount(cat) {
+        var n = 0;
+        for (var i = 0; i < win.events.length; i++) {
+            var e = win.events[i];
+            var c = e.source === "reminders" ? "General" : (e.category || "General");
+            if (c === cat) n++;
+        }
+        return n;
+    }
+    function sourceCount(src) {
+        var n = 0;
+        for (var i = 0; i < win.events.length; i++)
+            if (String(win.events[i].source || "") === src) n++;
+        return n;
+    }
+    // ISO-8601 week number of a date. A calendar that cannot say which week
+    // you are looking at is missing a feature, not just a label.
+    function isoWeek(y, m, d) {
+        var t = new Date(Date.UTC(y, m, d));
+        var day = (t.getUTCDay() + 6) % 7;              // Monday = 0
+        t.setUTCDate(t.getUTCDate() - day + 3);         // the week's Thursday
+        var first = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));
+        var fday = (first.getUTCDay() + 6) % 7;
+        first.setUTCDate(first.getUTCDate() - fday + 3);
+        return 1 + Math.round((t - first) / 604800000);
+    }
     function shift(dir) {
         var m = win.viewMonth + dir;
         var y = win.viewYear;
@@ -619,7 +674,7 @@ AppWindow {
             font.features: ({ "tnum": 1 })
         }
         Ghost { mark: "+"; onTapped: ts.changed((ts.h + 1) % 24, ts.m) }
-        Text { renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter; text: ":"; color: FaceKit.instDim; font.pixelSize: Theme.tHead }
+        Text { renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter; text: ":"; color: Theme.textDim; font.pixelSize: Theme.tHead }
         Ghost { mark: "−"; onTapped: ts.changed(ts.h, (ts.m + 55) % 60) }
         Text {
             renderType: Theme.textCrisp
@@ -649,47 +704,80 @@ AppWindow {
         focus: true
         Keys.onPressed: function (ev) { ev.accepted = win.onKey(ev.key, ev.modifiers); }
 
+        // ── APP KIT · the summary ────────────────────────────────────────
+        // Was: an AppInst hero card carrying THREE read-outs, whose values
+        // drew through SetNum/Orbitron — so TODAY 0, SELECTED 0 and LOADED 0
+        // rendered as three empty rounded squares (AppStat.qml explains why).
+        // Now: the shell's row, then every figure this app actually knows as
+        // crystal tiles. Eight, not three, because the strip wraps and the
+        // card did not.
         AppInst {
             Layout.fillWidth: true
             readonly property var todayEv: win.eventsOn(win.now.getFullYear(), win.now.getMonth(), win.now.getDate())
             readonly property var selEv: win.eventsOn(win.selYear, win.selMonth, win.selDay)
-            label: qsTr("Today")
-            status: todayEv.length === 1 ? qsTr("1 event") : qsTr("%1 events").arg(todayEv.length)
+            icon: "cal"
+            label: qsTr("Calendar")
+            headline: Qt.formatDate(new Date(win.selYear, win.selMonth, win.selDay), "dddd d MMMM yyyy")
+            subtitle: selEv.length === 0 ? qsTr("Nothing on this day")
+                    : selEv.length === 1 ? qsTr("1 event on this day")
+                    : qsTr("%1 events on this day").arg(selEv.length)
+            status: todayEv.length === 1 ? qsTr("1 today") : qsTr("%1 today").arg(todayEv.length)
             level: todayEv.length > 0 ? 0 : -1
-            live: Qt.formatDate(win.now, "ddd d")
-            readouts: [{ label: qsTr("Today"), value: String(todayEv.length) },
-                       { label: qsTr("Selected"), value: String(selEv.length) },
-                       { label: qsTr("Loaded"), value: String(win.events.length) }]
+            stats: [{ label: qsTr("Today"), value: String(todayEv.length),
+                      lit: win.isToday(win.selYear, win.selMonth, win.selDay) },
+                    { label: qsTr("Selected"), value: String(selEv.length) },
+                    { label: qsTr("This month"), value: String(win.monthCount()) },
+                    { label: qsTr("Next 7 days"), value: String(win.aheadCount(7)) },
+                    { label: qsTr("Timed"), value: String(win.timedCount()) },
+                    { label: qsTr("All day"), value: String(win.allDayCount()) },
+                    { label: qsTr("Reminders"), value: String(win.sourceCount("reminders")) },
+                    { label: qsTr("Loaded"), value: String(win.events.length) },
+                    { label: qsTr("Week"), value: String(win.isoWeek(win.selYear, win.selMonth, win.selDay)) },
+                    { label: qsTr("Categories"), value: String(win.cats.length) }]
+            showEmpty: true
         }
 
-        RowLayout {
+        // ── APP KIT · the toolbar ────────────────────────────────────────
+        // Was: ten identical 24 px pills in one RowLayout, four of which were
+        // really ONE choice (Month / Week / Day / Agenda), plus the month
+        // heading in the wide display face. Now: one AppBar row card, the
+        // groups divided by hairlines, the view choice as the shell's
+        // segmented control, and the heading in the one title face.
+        AppBar {
             Layout.fillWidth: true
-            spacing: Theme.s3
             Ghost { icon: "prev"; onTapped: win.shift(-1) }
             Ghost { icon: "next"; onTapped: win.shift(1) }
             Ghost { mark: qsTr("Today"); onTapped: win.goToday() }
+            AppDiv {}
             Text {
                 renderType: Theme.textCrisp
-                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
                 text: win.rangeText
-                color: FaceKit.text
-                font.family: FaceKit.fTech
-                font.pixelSize: Theme.instTTitle
-                font.weight: Font.Bold
+                color: Theme.text
+                font.family: Theme.fUiTitle
+                font.pixelSize: Theme.tTitle
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
             }
-            Ghost { mark: qsTr("Month"); on: win.view === "month"; onTapped: win.view = "month" }
-            Ghost { mark: qsTr("Week"); on: win.view === "week"; onTapped: win.view = "week" }
-            Ghost { mark: qsTr("Day"); on: win.view === "day"; onTapped: win.view = "day" }
-            Ghost { mark: qsTr("Agenda"); on: win.view === "agenda"; onTapped: win.view = "agenda" }
-            SetField {
-                FieldMenu { target: parent.inputItem }
-                id: searchField
-                Layout.fillWidth: false
-                Layout.preferredWidth: 160
-                placeholder: qsTr("Search events")
-                onEdited: function (t) { win.query = t; }
-            }
-            Ghost { icon: "plus"; mark: qsTr("New event"); on: true; onTapped: win.openNew() }
+            trailing: [
+                AppSeg {
+                    options: [{ value: "month", label: qsTr("Month") },
+                              { value: "week", label: qsTr("Week") },
+                              { value: "day", label: qsTr("Day") },
+                              { value: "agenda", label: qsTr("Agenda") }]
+                    value: win.view
+                    onSelected: function (v) { win.view = v; }
+                },
+                AppDiv {},
+                SetField {
+                    FieldMenu { target: parent.inputItem }
+                    id: searchField
+                    Layout.preferredWidth: 180
+                    placeholder: qsTr("Search events")
+                    onEdited: function (t) { win.query = t; }
+                },
+                Ghost { icon: "plus"; mark: qsTr("New event"); on: true; onTapped: win.openNew() }
+            ]
         }
 
         RowLayout {
@@ -704,18 +792,15 @@ AppWindow {
                 visible: win.view === "month"
                 RowLayout {
                     Layout.fillWidth: true
+                    // the weekday header is a section label like any other: one
+                    // caps style in the whole system (AppCap), not fUi at
+                    // tCaption with trackMicro, which was a fourth one
                     Repeater {
                         model: ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
-                        Text {
-                            renderType: Theme.textCrisp
+                        AppCap {
                             required property var modelData
                             Layout.fillWidth: true
-                            text: modelData
-                            color: FaceKit.instDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            font.weight: Theme.wStrong
-                            font.letterSpacing: Theme.trackMicro
+                            label: modelData
                             horizontalAlignment: Text.AlignHCenter
                         }
                     }
@@ -766,27 +851,57 @@ AppWindow {
                                 return s.getDay() === 0 || s.getDay() === 6;
                             }
                             readonly property var dayEv: win.eventsOn(cy, cm, cd)
-                            SetEtch {
+                            // ── APP KIT · the day cell, on Theme tokens ──
+                            // OFF-PALETTE, FIXED. TODAY was a GRADIENT from
+                            // FaceKit.instLit (= Theme.paintLayers.glacier[6],
+                            // which the Nyxus Alien ice palette sets to
+                            // #FAF6FF, near-white) down to FaceKit.instAcc
+                            // (= glacier[5] = #F2B5FF, pink). FaceKit's
+                            // instrument rungs are the PAINT ladder, not the
+                            // interface accent, so the one loudest cell in the
+                            // app was the one thing on screen that did not
+                            // follow the look — a pink-to-white block in a
+                            // near-black window.
+                            // TODAY is now the shell's own "this is the chosen
+                            // one" paint, the same two tokens SetIndexRow's
+                            // current entry and SetChoice's chosen segment
+                            // take: Theme.accent as the ground, Theme.accent
+                            // at aFocus as the edge. SELECTED stays the quiet
+                            // wash, so the two states are still told apart.
+                            SmoothRect {
                                 anchors.fill: parent
-                                cut: Theme.instChamferSm
-                                gradient: cell.isToday
-                                fillTop: FaceKit.instLit
-                                fill: cell.isToday ? FaceKit.instAcc
-                                      : cell.isSel || cellHov.hovered ? FaceKit.instWashHot : FaceKit.instWash
-                                edge: cell.isToday ? FaceKit.instLit
-                                      : cell.isSel ? FaceKit.instLine
-                                      : cellHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+                                radius: Theme.r2
+                                color: cell.isToday ? Theme.soften(Theme.accent, Theme.aHover)
+                                      : cell.isSel ? Theme.soften(Theme.accent, 0.12)
+                                      : cellHov.hovered ? Theme.soften(Theme.text, Theme.aWash)
+                                      : Theme.soften(Theme.text, Theme.aFaint)
+                                border.width: cell.isToday || cell.isSel ? 1 : 1
+                                border.color: cell.isToday ? Theme.soften(Theme.accent, Theme.aFocus)
+                                      : cell.isSel ? Theme.soften(Theme.lookSeam, Theme.aFocus)
+                                      : Theme.soften(Theme.text, Theme.aWash)
+                            }
+                            // TODAY also keeps a tick on its left edge, the
+                            // one SetIndexRow's current row carries, so the
+                            // state survives for anyone who cannot separate
+                            // the two fills by colour alone.
+                            Rectangle {
+                                visible: cell.isToday
+                                x: 0
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 4; height: 20; radius: 2
+                                color: Theme.accent
                             }
                             Text {
                                 renderType: Theme.textCrisp
-                                x: Theme.s3; y: 6
+                                x: Theme.s4; y: Theme.s4
                                 text: cell.cd
-                                color: cell.isToday ? FaceKit.instInk
-                                     : (cell.inMonth ? (cell.rest ? FaceKit.instDim : FaceKit.text) : FaceKit.instDim)
+                                color: cell.inMonth ? (cell.rest && !cell.isToday ? Theme.textMuted : Theme.text)
+                                                    : Theme.textDim
                                 opacity: cell.inMonth ? 1 : 0.4
-                                font.family: FaceKit.fNum
-                                font.pixelSize: Theme.instTBody
-                                font.weight: cell.isToday ? Font.Bold : Font.Medium
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tBody
+                                font.features: ({ "tnum": 1 })
+                                font.weight: cell.isToday ? Font.DemiBold : Font.Normal
                             }
                             Row {
                                 anchors.left: parent.left
@@ -867,12 +982,15 @@ AppWindow {
                         delegate: Item {
                             required property var modelData
                             width: listCol.width
-                            height: 44
-                            SetEtch {
+                            height: Theme.gramRowBase
+                            // the shell's row card (SetRow's own ground), not
+                            // the instrument's chamfered etched plate
+                            SmoothRect {
                                 anchors.fill: parent
-                                cut: Theme.instChamferSm
-                                edge: FaceKit.instLineSoft
-                                fill: FaceKit.instWash
+                                radius: Theme.r2
+                                color: Theme.soften(Theme.text, Theme.aFaint)
+                                border.width: 1
+                                border.color: Theme.soften(Theme.text, Theme.aWash)
                             }
                             Rectangle {
                                 width: 4; height: parent.height - 12
@@ -889,7 +1007,7 @@ AppWindow {
                                 anchors.leftMargin: 20
                                 width: 118
                                 text: Qt.formatDate(new Date(modelData.iso + "T00:00:00"), "ddd d MMM") + "  " + win.rowTime(modelData)
-                                color: FaceKit.instMuted
+                                color: Theme.textMuted
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tCaption
                                 font.features: ({ "tnum": 1 })
@@ -915,7 +1033,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         visible: listCol.children.length <= 1
                         text: qsTr("Nothing in this span.")
-                        color: FaceKit.instDim
+                        color: Theme.textDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         leftPadding: Theme.s4
@@ -990,11 +1108,12 @@ AppWindow {
                                     }
                                     DragHandler { id: evDrag; target: null; dragThreshold: 10
                                         enabled: win.canMove(evRow.modelData) && win.view === "month" }
-                                    SetEtch {
+                                    SmoothRect {
                                         anchors.fill: parent
-                                        cut: Theme.instChamferSm
-                                        edge: FaceKit.instLineSoft
-                                        fill: FaceKit.instWash
+                                        radius: Theme.r2
+                                        color: Theme.soften(Theme.text, Theme.aFaint)
+                                        border.width: 1
+                                        border.color: Theme.soften(Theme.text, Theme.aWash)
                                     }
                                     Rectangle {
                                         width: 3; height: parent.height - 12
@@ -1024,7 +1143,7 @@ AppWindow {
                                                   + (win.rowTime(modelData).length ? "  ·  " : "")
                                                   + (modelData.source === "reminders" ? qsTr("Reminder") : modelData.category || qsTr("General"))
                                                   + (modelData.repeat && modelData.repeat !== "none" ? "  ·  " + modelData.repeat : "")
-                                            color: FaceKit.instDim
+                                            color: Theme.textDim
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tCaption
                                         }
@@ -1064,38 +1183,47 @@ AppWindow {
                                 renderType: Theme.textCrisp
                                 visible: win.selEvents().length === 0
                                 text: qsTr("Nothing on this day.")
-                                color: FaceKit.instDim
+                                color: Theme.textDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 topPadding: Theme.s4
                             }
                         }
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: qsTr("CATEGORIES")
-                        color: FaceKit.instDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        font.weight: Theme.wStrong
-                        font.letterSpacing: Theme.trackMicro
-                    }
+                    // ── APP KIT · a real section, not a legend ───────────
+                    // It was a caps line in a fourth label style over seven
+                    // colour dots that said nothing. It is now the kit's one
+                    // caps label over seven rows that CARRY something: how
+                    // many events each category holds, in the tabular face,
+                    // and a tap filters the view to it.
+                    AppCap { Layout.fillWidth: true; label: qsTr("Categories") }
                     Repeater {
                         model: win.cats
-                        Row {
+                        RowLayout {
                             required property var modelData
-                            spacing: 8
+                            Layout.fillWidth: true
+                            spacing: Theme.s4
                             Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
+                                Layout.alignment: Qt.AlignVCenter
                                 width: 8; height: 8; radius: 4
                                 color: Theme.calCategoryColor(modelData)
                             }
                             Text {
                                 renderType: Theme.textCrisp
+                                Layout.fillWidth: true
                                 text: modelData
-                                color: FaceKit.instMuted
+                                color: Theme.textMuted
                                 font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
+                                font.pixelSize: Theme.tBody
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                renderType: Theme.textCrisp
+                                text: String(win.categoryCount(modelData))
+                                color: Theme.textDim
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tLabel
+                                font.features: ({ "tnum": 1 })
                             }
                         }
                     }
@@ -1117,7 +1245,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         visible: win.importMsg.length > 0
                         text: win.importMsg
-                        color: FaceKit.instDim
+                        color: Theme.textDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                     }
@@ -1149,7 +1277,7 @@ AppWindow {
                 anchors.fill: parent
                 cut: Theme.instChamfer
                 fill: Theme.elevated
-                edge: FaceKit.instLine
+                edge: Theme.soften(Theme.lookSeam, Theme.aBorder)
             }
             MouseArea { anchors.fill: parent }       // keep clicks off the scrim
             Flickable {
@@ -1166,7 +1294,7 @@ AppWindow {
                     Text {
                         renderType: Theme.textCrisp
                         text: win.edId.length ? qsTr("EDIT EVENT") : qsTr("NEW EVENT")
-                        color: FaceKit.instDim
+                        color: Theme.textDim
                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                         font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro
                     }
@@ -1196,7 +1324,7 @@ AppWindow {
                             renderType: Theme.textCrisp
                             visible: win.edId.length > 0 && win.edRepeat !== "none"
                             text: qsTr("series start")
-                            color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                         }
                     }
                     RowLayout {
@@ -1207,7 +1335,7 @@ AppWindow {
                     RowLayout {
                         spacing: Theme.s3
                         visible: !win.edAllDay
-                        Text { renderType: Theme.textCrisp; text: qsTr("Start"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                        Text { renderType: Theme.textCrisp; text: qsTr("Start"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
                         TimeStep { h: win.edSH; m: win.edSM; onChanged: function (h, m) { win.edSH = h; win.edSM = m; } }
                     }
                     RowLayout {
@@ -1221,7 +1349,7 @@ AppWindow {
                         }
                     }
                     // repeat
-                    Text { renderType: Theme.textCrisp; text: qsTr("REPEAT"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
+                    AppCap { label: qsTr("Repeat") }
                     Flow {
                         Layout.fillWidth: true
                         spacing: 6
@@ -1239,7 +1367,7 @@ AppWindow {
                         visible: win.edSource === "event"
                         Layout.fillWidth: true
                         spacing: Theme.s3
-                        Text { renderType: Theme.textCrisp; text: qsTr("REMIND ME"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
+                        AppCap { label: qsTr("Remind me") }
                         Flow {
                             Layout.fillWidth: true
                             spacing: 6
@@ -1253,7 +1381,7 @@ AppWindow {
                                 }
                             }
                         }
-                        Text { renderType: Theme.textCrisp; text: qsTr("CATEGORY"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Theme.wStrong; font.letterSpacing: Theme.trackMicro }
+                        AppCap { label: qsTr("Category") }
                         Flow {
                             Layout.fillWidth: true
                             spacing: 6

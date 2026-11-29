@@ -356,7 +356,21 @@ FloatingWindow {
                     on: win.open
                 }
 
-                // v2: title (fTech 700 16/24 +0.02em) and the subtitle (mono 12, dim) on ONE baseline row
+                // ── APP KIT · the window's own type ─────────────────────
+                // Was: the title in FaceKit.fTech (ORBITRON, the chunky techno
+                // face the theme reserves for "the BIG readouts only - a
+                // lock-screen clock, a gauge centre", Theme.qml:3136) with the
+                // subtitle in the MONO face beside it. That is the wide-display
+                // + mono mix the app windows are called out for, and it was on
+                // the chrome, so EVERY app wore it while the Settings window
+                // beside it set its own title in Inter Display at tTitle.
+                // Now the shell's one title pair: Theme.fUiTitle at Theme.tTitle
+                // for the name, Theme.fUi at Theme.tCaption + 1 for the
+                // subtitle - exactly what the Settings breadcrumb's last crumb
+                // and its page caption use (Settings.qml:948-959).
+                // NOTE FOR THE OWNER: this is the ONLY change to AppWindow
+                // chrome in this mock. The frame, edge, rim, icon and window
+                // buttons are untouched. Two font families; trivially reverted.
                 Row {
                     Layout.fillWidth: true
                     Layout.maximumWidth: header.width - 4 * 32 - 4 * Theme.s3 - win.edge - Theme.s3
@@ -370,10 +384,9 @@ FloatingWindow {
                         width: Math.min(implicitWidth, parent.width)
                         text: win.titleText
                         color: FaceKit.text
-                        font.family: FaceKit.fTech
-                        font.pixelSize: Theme.instTTitle
-                        font.weight: Font.Bold
-                        font.letterSpacing: 0.02 * Theme.instTTitle
+                        font.family: Theme.fUiTitle
+                        font.pixelSize: Theme.tTitle
+                        font.weight: Font.DemiBold
                         font.hintingPreference: Theme.textHint
                         renderType: Theme.textRender
                         elide: Text.ElideRight
@@ -386,9 +399,9 @@ FloatingWindow {
                         anchors.baseline: ttl.baseline
                         width: Math.max(0, Math.min(implicitWidth, parent.width - ttl.width - Theme.s3))
                         text: win.subtitleText
-                        color: FaceKit.instDim
-                        font.family: FaceKit.fNum
-                        font.pixelSize: Theme.instTCap
+                        color: Theme.textMuted
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption + 1
                         font.hintingPreference: Theme.textHint
                         renderType: Theme.textRender
                         elide: Text.ElideRight

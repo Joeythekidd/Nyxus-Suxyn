@@ -603,16 +603,52 @@ AppWindow {
     }
     Timer { id: noticeTimer; interval: 2800; onTriggered: win.notice = "" }
 
-    component Ghost: SetButton {
-        id: g
-        property string mark: ""
-        property bool on: false
-        signal tapped()
-        text: g.mark
-        small: true
-        ghost: !g.on
-        onClicked: g.tapped()
+    // the app kit's button (AppGhost): the shell's one 32 px button, not the
+    // 24 px compact form this file hard-set, which is what made a row of
+    // seventeen of them read as a separate kit from the rest of the system
+    component Ghost: AppGhost {}
+
+    // ── APP KIT · the figures the summary strip carries ──────────────────
+    // Derived from what the app already holds (files, index, imgW/imgH, bytes,
+    // exif, rot, curScale), so none of it is a placeholder. The hero card had
+    // room for four; this says eleven and wraps.
+    function _fmtBytes(b) {
+        if (!b) return "";
+        if (b < 1024) return String(b);
+        if (b < 1048576) return String(Math.round(b / 1024));
+        return (b / 1048576).toFixed(1);
     }
+    function _bytesUnit(b) {
+        if (!b) return "";
+        return b < 1024 ? qsTr("B") : b < 1048576 ? qsTr("KiB") : qsTr("MiB");
+    }
+    readonly property string currentExt: {
+        var n = win.currentName, i = n.lastIndexOf(".");
+        return i > 0 ? n.substring(i + 1).toUpperCase() : "";
+    }
+    readonly property string megapixels: (win.imgW && win.imgH)
+        ? ((win.imgW * win.imgH) / 1000000).toFixed(1) : ""
+    readonly property string aspect: {
+        if (!win.imgW || !win.imgH) return "";
+        function g(a, b) { return b ? g(b, a % b) : a; }
+        var d = g(win.imgW, win.imgH);
+        return d > 0 ? (win.imgW / d) + ":" + (win.imgH / d) : "";
+    }
+    readonly property var viewerStats: [
+        { label: qsTr("Picture"), value: win.files.length ? ((win.index + 1) + " / " + win.files.length) : "" },
+        { label: qsTr("Size"), value: (win.imgW && win.imgH) ? (win.imgW + "×" + win.imgH) : "", unit: qsTr("px") },
+        { label: qsTr("Pixels"), value: win.megapixels, unit: qsTr("MP") },
+        { label: qsTr("Aspect"), value: win.aspect },
+        { label: qsTr("File"), value: win._fmtBytes(win.bytes), unit: win._bytesUnit(win.bytes) },
+        { label: qsTr("Format"), value: win.currentExt },
+        { label: qsTr("Zoom"), value: win.current.length ? String(Math.round(win.curScale * 100)) : "",
+          unit: "%", lit: win.zoom !== "fit" },
+        { label: qsTr("Rotation"), value: win.current.length ? String(win.rot) : "", unit: "°",
+          lit: win.rot !== 0 },
+        { label: qsTr("Taken"), value: String(win.exif.DateTimeOriginal || win.exif.DateTime || "").substring(0, 10) },
+        { label: qsTr("Camera"), value: String(win.exif.Model || "") },
+        { label: qsTr("Every"), value: win.playing ? String(win.interval) : "", unit: qsTr("s"), lit: win.playing }
+    ]
 
     ColumnLayout {
         id: keyHost
@@ -621,40 +657,74 @@ AppWindow {
         focus: true
         Keys.onPressed: function (ev) { ev.accepted = win.onKey(ev.key, ev.modifiers); }
 
+        // ── APP KIT · the summary ────────────────────────────────────────
+        // Was: an AppInst hero card whose four read-outs were four em dashes
+        // on every launch, inside a 120 px frame, because nothing is open yet.
+        // Now: the shell's row says what the app HAS ("No picture open · the
+        // folder is empty"), and the stat strip draws only the figures that
+        // exist — so an empty Viewer shows an empty strip instead of a frame
+        // full of dashes, and a loaded one shows eleven.
         AppInst {
             visible: !win.fullscreen
             Layout.fillWidth: true
-            label: qsTr("Image")
-            status: win.playing ? qsTr("Slideshow") : (win.current.length ? qsTr("Open") : qsTr("Empty"))
+            icon: "img"
+            label: qsTr("Picture")
+            headline: win.currentName.length ? win.currentName : qsTr("No picture open")
+            subtitle: win.current.length
+                      ? (win.folder.length ? win.folder : "")
+                      : qsTr("Open a picture, or drop one on the window")
+            status: win.playing ? qsTr("Slideshow")
+                  : (win.current.length ? qsTr("%1 of %2").arg(win.index + 1).arg(win.files.length)
+                                        : qsTr("Empty"))
             level: win.current.length ? 0 : -1
-            live: win.current.length ? ((win.index + 1) + " / " + win.files.length) : ""
-            headline: win.currentName
-            readouts: [{ label: qsTr("Size"), value: win.imgW && win.imgH ? (win.imgW + "×" + win.imgH) : "—" },
-                       { label: qsTr("Zoom"), value: win.current.length ? String(Math.round(win.curScale * 100)) : "—", unit: win.current.length ? "%" : "" },
-                       { label: qsTr("File"), value: win.bytes ? String(Math.round(win.bytes / 1024)) : "—", unit: win.bytes ? "KiB" : "" },
-                       { label: qsTr("Taken"), value: String(win.exif.DateTimeOriginal || win.exif.DateTime || "—").substring(0, 10) }]
+            stats: win.viewerStats
         }
 
-        Flow {
+        // ── APP KIT · the toolbar ────────────────────────────────────────
+        // Was: SEVENTEEN identical 24 px pills in one Flow, in no order and
+        // with no grouping — step, zoom, rotate, slideshow, two panel toggles,
+        // open, full screen, copy, wallpaper and TRASH, all drawn the same.
+        // Now: one AppBar row card; five groups divided by hairlines (step ·
+        // zoom · picture · panels · file), the zoom MODE as the shell's
+        // segmented control rather than two look-alike buttons, and the
+        // destructive action alone on the right, where the shell puts it.
+        AppBar {
             visible: !win.fullscreen
             Layout.fillWidth: true
-            spacing: Theme.s2
+
             Ghost { icon: "prev"; onTapped: win.step(-1) }
             Ghost { icon: "next"; onTapped: win.step(1) }
+            AppDiv {}
             Ghost { icon: "minus"; onTapped: win.zoomStep(-1) }
-            Ghost { mark: qsTr("Fit"); on: win.zoom === "fit"; onTapped: { win.zoom = "fit"; picFlick.contentX = 0; picFlick.contentY = 0; } }
-            Ghost { mark: qsTr("1:1"); on: win.zoom === "actual"; onTapped: win.zoomTo(1, picFlick.width / 2, picFlick.height / 2) }
+            AppSeg {
+                options: [{ value: "fit", label: qsTr("Fit") },
+                          { value: "actual", label: qsTr("1:1") }]
+                value: win.zoom
+                onSelected: function (v) {
+                    if (v === "fit") { win.zoom = "fit"; picFlick.contentX = 0; picFlick.contentY = 0; }
+                    else win.zoomTo(1, picFlick.width / 2, picFlick.height / 2);
+                }
+            }
             Ghost { icon: "plus"; onTapped: win.zoomStep(1) }
+            AppDiv {}
             Ghost { icon: "refresh"; mark: qsTr("Rotate"); onTapped: win.rotate(90) }
             Ghost { icon: "play"; mark: qsTr("Slideshow"); on: win.playing; onTapped: win.playing = !win.playing }
-            Ghost { mark: win.interval + "s"; onTapped: win.cycleRate() }
-            Ghost { mark: qsTr("Info"); on: win.infoOn; onTapped: { win.infoOn = !win.infoOn; win.persist(); } }
-            Ghost { mark: qsTr("Strip"); on: win.stripOn; onTapped: { win.stripOn = !win.stripOn; win.persist(); } }
-            Ghost { icon: "folder"; mark: qsTr("Open"); onTapped: win.pick() }
-            Ghost { mark: qsTr("Full screen"); on: win.fullscreen; onTapped: win.goFullscreen(!win.fullscreen) }
-            Ghost { mark: qsTr("Copy"); onTapped: win.copyCurrent() }
-            Ghost { icon: "img"; mark: qsTr("Wallpaper"); onTapped: win.wallCurrent() }
-            Ghost { icon: "trash"; mark: qsTr("Trash"); onTapped: win.askDelete() }
+            Ghost { mark: win.interval + qsTr("s"); onTapped: win.cycleRate() }
+
+            trailing: [
+                Ghost { mark: qsTr("Info"); on: win.infoOn; onTapped: { win.infoOn = !win.infoOn; win.persist(); } },
+                Ghost { mark: qsTr("Strip"); on: win.stripOn; onTapped: { win.stripOn = !win.stripOn; win.persist(); } },
+                Ghost { mark: qsTr("Full screen"); on: win.fullscreen; onTapped: win.goFullscreen(!win.fullscreen) },
+                AppDiv {},
+                Ghost { icon: "folder"; mark: qsTr("Open"); onTapped: win.pick() },
+                Ghost { mark: qsTr("Copy"); onTapped: win.copyCurrent() },
+                Ghost { icon: "img"; mark: qsTr("Wallpaper"); onTapped: win.wallCurrent() },
+                // NOT `danger: true`: SetButton's danger flag arms on the
+                // first press, and askDelete() already opens the Trash sheet,
+                // so arming here would ask twice for one delete. §9c5's rule
+                // is one confirm per irreversible act, not two.
+                Ghost { icon: "trash"; mark: qsTr("Trash"); onTapped: win.askDelete() }
+            ]
         }
 
         RowLayout {
@@ -666,10 +736,18 @@ AppWindow {
                 id: stage
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                SetEtch {
+                // the picture WELL. Grammar §9c4: what sits behind content is
+                // content colour - a photograph is judged against near-black,
+                // not against a tinted interface surface - so this stays
+                // Theme.void_ and only the SHAPE joins the system (Theme.r2,
+                // the radius every card and row in the shell takes, instead of
+                // the instrument's TL/BR chamfer).
+                SmoothRect {
                     anchors.fill: parent
-                    cut: Theme.instChamfer
-                    fill: FaceKit.a(Theme.void_, 0.55)
+                    radius: Theme.r2
+                    color: Theme.soften(Theme.void_, 0.55)
+                    border.width: 1
+                    border.color: Theme.soften(Theme.text, Theme.aWash)
                 }
                 Flickable {
                     id: picFlick
@@ -800,7 +878,7 @@ AppWindow {
                         wrapMode: Text.WordWrap
                         text: win.loadError.length ? win.loadError
                               : qsTr("%1 needs a quick conversion before it can be shown.").arg(win.currentName)
-                        color: FaceKit.instMuted
+                        color: Theme.textMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                     }
@@ -852,15 +930,7 @@ AppWindow {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.s4
                     spacing: Theme.s3
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: qsTr("INFO")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        font.weight: Theme.wStrong
-                        font.letterSpacing: Theme.trackMicro
-                    }
+                    AppCap { width: parent.width; label: qsTr("Info") }
                     Text {
                         renderType: Theme.textCrisp
                         width: parent.width
@@ -951,11 +1021,19 @@ AppWindow {
                 readonly property bool current: index === win.index
                 readonly property bool plain: win.isNative(modelData)
                 readonly property string thumb: win.thumbs[String(modelData)] || ""
-                SetEtch {
+                // the filmstrip frame: the shell's tile, with the CURRENT
+                // one taking the look accent (the same two tokens the chosen
+                // segment and the current rail row take) instead of
+                // FaceKit.instLit, which is glacier[6] - near-white #FAF6FF
+                // under the Alien ice palette, the same off-palette rung that
+                // made Calendar's TODAY cell pink
+                SmoothRect {
                     anchors.fill: parent
-                    cut: Theme.instChamferSm
-                    fill: FaceKit.a(Theme.void_, 0.4)
-                    edge: stripItem.current ? FaceKit.instLit : FaceKit.instLineSoft
+                    radius: Theme.r2
+                    color: Theme.soften(Theme.void_, 0.40)
+                    border.width: 1
+                    border.color: stripItem.current ? Theme.soften(Theme.accent, Theme.aFocus)
+                                                    : Theme.soften(Theme.text, Theme.aWash)
                 }
                 Image {
                     anchors.fill: parent
@@ -975,7 +1053,7 @@ AppWindow {
                     visible: !stripItem.plain && stripItem.thumb.length === 0
                     anchors.centerIn: parent
                     text: String(stripItem.modelData).split(".").pop().toUpperCase().substring(0, 5)
-                    color: FaceKit.instDim
+                    color: Theme.textDim
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                 }
@@ -1000,9 +1078,9 @@ AppWindow {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: win.status
-            color: FaceKit.instDim
+            color: Theme.textDim
             font.family: Theme.fUi
-            font.pixelSize: Theme.instTCap
+            font.pixelSize: Theme.tCaption + 1
             elide: Text.ElideMiddle
         }
     }
