@@ -93,8 +93,10 @@ def cmd_times(zones: list[str]) -> None:
             "zone": z, "city": city, "time": now.strftime("%H:%M"),
             "date": now.strftime("%a %-d %b"), "offset": mins, "band": band,
             "utc": int(now.utcoffset().total_seconds() // 60),
+            "abbr": now.tzname() or "",       # EST, JST ... (the Clock widget names the zone with it)
         })
-    json.dump({"ok": True, "times": out, "local": here.strftime("%H:%M:%S")}, sys.stdout)
+    json.dump({"ok": True, "times": out, "local": here.strftime("%H:%M:%S"),
+               "local_abbr": here.tzname() or ""}, sys.stdout)
 
 
 # ── alarm migration ───────────────────────────────────────────────────

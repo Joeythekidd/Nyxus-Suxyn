@@ -474,22 +474,126 @@ Flickable {
 
     // ══ the faces ═══════════════════════════════════════════════════════════════════════════════════
 
-    // ---- CLOCK (mockup 348 x 235) ----
+    // ---- CLOCK (mockup 348 x 235; now fuller: date, world clock, next alarm / timer) ----
     Component {
         id: clockFace
         Item {
+            id: cf
             readonly property int minH: 235
+            readonly property var zones: col.h("clockZones", [])
+            readonly property var agenda: col.h("clockAgenda", [])
+            readonly property var ringing: col.h("clockRinging", [])
+            readonly property int agendaPitch: 40
+            readonly property bool hasNew: col.h("clockDateLong", "") !== ""   // a host that predates the fuller card draws the old four lines
             implicitHeight: clockCol.implicitHeight + 2 * Theme.s6
             Column {
                 id: clockCol
-                anchors { left: parent.left; leftMargin: Theme.s6; verticalCenter: parent.verticalCenter }
+                x: Theme.s6
+                y: cf.hasNew ? Theme.s6 : (cf.height - height) / 2
+                width: parent.width - 2 * Theme.s6
                 spacing: Theme.s4
-                Label { text: qsTr("Clock") }
-                T { text: col.h("clockTime", ""); font.pixelSize: 56; font.weight: Font.Light; lineHeight: 64 }
-                T { text: col.h("clockDate", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted; font.letterSpacing: 1.5 }
-                T { visible: text !== ""; text: col.h("clockPlace", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
-                // the next reminder or alarm, only when there is one
-                T { visible: text !== ""; text: col.h("clockNext", ""); font.pixelSize: Theme.tCaption; color: Theme.lookHot }
+                Item {
+                    width: parent.width; height: Theme.lhLabel
+                    Label { text: qsTr("Clock") }
+                    T { anchors.right: parent.right; visible: cf.hasNew; text: col.h("clockZoneName", ""); mono: true
+                        font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: Theme.lhLabel }
+                }
+                T { visible: !cf.hasNew || col.h("clockBare", "") === ""; text: col.h("clockTime", ""); font.pixelSize: 56; font.weight: Font.Light; lineHeight: 64 }
+                // the numeral with the seconds and AM/PM beside it, as the owner-approved desktop clock had them
+                Item {
+                    visible: cf.hasNew && col.h("clockBare", "") !== ""
+                    width: parent.width; height: 64
+                    T { id: bigT; text: col.h("clockBare", ""); mono: false; font.pixelSize: 56; font.weight: Font.Light; lineHeight: 64 }
+                    Column {
+                        anchors { left: bigT.right; leftMargin: Theme.s4; bottom: parent.bottom; bottomMargin: Theme.s3 }
+                        T { text: col.h("clockSeconds", ""); mono: true; font.pixelSize: Theme.tLabel; color: Theme.textDim; lineHeight: Theme.lhLabel }
+                        T { visible: text !== ""; text: col.h("clockAp", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim; font.letterSpacing: Theme.trackMicro; lineHeight: Theme.lhLabel }
+                    }
+                }
+                T { text: cf.hasNew ? col.h("clockDateLong", "") : col.h("clockDate", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted; font.letterSpacing: 1.5 }
+                T { visible: text !== ""; text: cf.hasNew ? col.h("clockPlaceLine", "") : col.h("clockPlace", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                T { visible: cf.hasNew && text !== ""; text: col.h("clockYearLine", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                // how much of today has gone
+                Item {
+                    visible: cf.hasNew
+                    width: parent.width; height: 16
+                    Groove { anchors { left: parent.left; right: dayWord.left; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter } value: col.h("clockDayFrac", 0) }
+                    T { id: dayWord; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; mono: true
+                        text: qsTr("%1% of today").arg(Math.round(col.h("clockDayFrac", 0) * 100)); font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: 16 }
+                }
+
+                // the world clock: ClockApp's own zone list, so a zone added there shows up here
+                Rectangle { visible: cf.hasNew && cf.zones.length > 0; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Label { visible: cf.hasNew && cf.zones.length > 0; text: qsTr("World clock") }
+                Column {
+                    visible: cf.hasNew && cf.zones.length > 0
+                    width: parent.width
+                    Repeater {
+                        model: cf.zones
+                        delegate: Item {
+                            id: zr
+                            required property var modelData
+                            width: parent ? parent.width : 0
+                            height: 40
+                            NyxIcon { id: zIcon; x: 0; anchors.verticalCenter: parent.verticalCenter; size: 16
+                                name: zr.modelData.band === "night" ? "moon" : "sun"
+                                color: zr.modelData.band === "day" ? Theme.goldGlow : (zr.modelData.band === "night" ? Theme.textDim : Theme.lookHot) }
+                            Column {
+                                anchors { left: zIcon.right; leftMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                                width: parent.width - 16 - Theme.s4 - zTime.width - Theme.s4
+                                T { width: parent.width; text: zr.modelData.city; elide: Text.ElideRight }
+                                T { width: parent.width; text: (zr.modelData.dayShift === 0 ? "" : zr.modelData.day + "  ·  ") + (zr.modelData.abbr !== "" && zr.modelData.abbr !== zr.modelData.city ? zr.modelData.abbr + "  ·  " : "") + zr.modelData.off
+                                    font.pixelSize: Theme.tCaption; color: zr.modelData.dayShift === 0 ? Theme.textDim : Theme.textMuted; elide: Text.ElideRight }
+                            }
+                            T { id: zTime; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                text: zr.modelData.time; mono: true; font.pixelSize: Theme.tHead }
+                        }
+                    }
+                }
+                T { visible: cf.hasNew && col.h("clockZonesMore", 0) > 0; text: qsTr("+%1 more in Clock").arg(col.h("clockZonesMore", 0)); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+
+                // alarms, timers and what is ringing
+                Rectangle { visible: cf.hasNew; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Label { visible: cf.hasNew; text: qsTr("Next") }
+                Repeater {
+                    model: cf.hasNew ? cf.ringing : []
+                    delegate: Item {
+                        id: rg
+                        required property var modelData
+                        width: clockCol.width; height: cf.agendaPitch
+                        NyxIcon { id: rgIcon; anchors.verticalCenter: parent.verticalCenter; name: "bell"; size: 16; color: Theme.danger }
+                        T { anchors { left: rgIcon.right; leftMargin: Theme.s4; right: rgActs.left; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                            text: rg.modelData.text; color: Theme.danger; elide: Text.ElideRight }
+                        Row { id: rgActs; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: Theme.s5
+                            Link { text: qsTr("Snooze"); onTapped: col.call("clockSnooze") }
+                            Link { text: qsTr("Dismiss"); onTapped: col.call("clockDismiss") } }
+                    }
+                }
+                Repeater {
+                    model: cf.hasNew ? cf.agenda : []
+                    delegate: Item {
+                        id: ag
+                        required property var modelData
+                        width: clockCol.width; height: cf.agendaPitch
+                        NyxIcon { id: agIcon; anchors.verticalCenter: parent.verticalCenter; size: 16
+                            name: ag.modelData.kind === "alarm" ? "bell" : (ag.modelData.kind === "timer" ? "clock" : "cal")
+                            color: ag.modelData.kind === "timer" ? Theme.lookHot : Theme.textBase }
+                        Column {
+                            anchors { left: agIcon.right; leftMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                            width: parent.width - 16 - Theme.s4 - agRight.width - Theme.s4
+                            T { width: parent.width; text: ag.modelData.title; elide: Text.ElideRight }
+                            T { width: parent.width; text: ag.modelData.kind === "timer" ? ag.modelData.rel : ag.modelData.when
+                                font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight }
+                        }
+                        T { id: agRight; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            text: ag.modelData.kind === "timer" ? ag.modelData.left : ag.modelData.rel
+                            mono: ag.modelData.kind === "timer"; font.pixelSize: ag.modelData.kind === "timer" ? Theme.tHead : Theme.tCaption
+                            color: ag.modelData.kind === "timer" ? Theme.lookHot : Theme.textDim }
+                    }
+                }
+                T { visible: cf.hasNew && cf.agenda.length === 0 && cf.ringing.length === 0; text: qsTr("No alarm, timer or reminder set"); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                // a host that predates the fuller card still gets its one "next" line
+                T { visible: !cf.hasNew && text !== ""; text: col.h("clockNext", ""); font.pixelSize: Theme.tCaption; color: Theme.lookHot }
             }
         }
     }

@@ -39,6 +39,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import QtQuick
+import "ClockWorld.js" as ClockWorld
 
 Scope {
     id: root
@@ -153,6 +154,73 @@ Scope {
         if (u.length === 0) return "";
         return (u[0].kind === "alarm" ? qsTr("Alarm") : qsTr("Next")) + "  "
                + Qt.formatTime(new Date(u[0].ts), Prefs.timeFmt) + "  ·  " + (u[0].text || "");
+    }
+
+    // ── CLOCK, the fuller card (suxyn-widget-clock) ────────────────────────────────────────────────────
+    // The long date, the year line, the zone name, how much of the day has gone, the WORLD CLOCK, and the
+    // agenda. The world-clock ZONES are ClockApp's own: clock.json through clock-io.py `times` (offsets
+    // only; QML has no timezone database), and the ticking is ClockWorld.js, not a second list.
+    readonly property string clockDateLong: Qt.formatDate(root.now, "dddd d MMMM").toUpperCase()
+    readonly property string clockZoneName: ClockWorld.localZone(root.now, root.clockLocalAbbr)
+    readonly property string clockPlaceLine: root.clockPlace + (root.clockPlace !== "" && root.wxSun !== "" ? "  ·  " : "") + root.wxSun
+    readonly property string clockYearLine: {
+        var y = ClockWorld.yearInfo(root.now);
+        return qsTr("Week %1  ·  Day %2  ·  %3 days left").arg(y.week).arg(y.doy).arg(y.left);
+    }
+    readonly property real clockDayFrac: ClockWorld.dayFrac(root.now)
+    property var clockZoneBase: []        // [{zone, city, utc, abbr}] from clock-io.py
+    property string clockLocalAbbr: ""
+    readonly property var clockWords: ({
+        today: qsTr("Today"), tomorrow: qsTr("Tomorrow"), yesterday: qsTr("Yesterday"), same: qsTr("Same time"),
+        inn: qsTr("in"), min: qsTr("min"), hr: qsTr("h"), day: qsTr("day"), days: qsTr("days"),
+        timer: qsTr("Timer"), alarm: qsTr("Alarm"), reminder: qsTr("Reminder"),
+        weekdays: [qsTr("Sun"), qsTr("Mon"), qsTr("Tue"), qsTr("Wed"), qsTr("Thu"), qsTr("Fri"), qsTr("Sat")] })
+    readonly property var clockZoneRows: ClockWorld.zoneRows(root.clockZoneBase, root.now.getTime(), -root.now.getTimezoneOffset(),
+                                                            Prefs.timeFmt, root.clockWords)
+    readonly property var clockZones: root.clockZoneRows.slice(0, 5)
+    readonly property int clockZonesMore: Math.max(0, root.clockZoneRows.length - 5)
+    // The numeral, its seconds and AM/PM come from ONE one-second tick that runs only while the card is shown, so
+    // the digits and the seconds always agree; timers count off the same tick.
+    property double clockTickMs: Date.now()
+    Timer {
+        running: root.on("clock")
+        interval: 1000; repeat: true; triggeredOnStart: true
+        onTriggered: root.clockTickMs = Date.now()
+    }
+    readonly property string clockBare: Prefs.timeBare(new Date(root.clockTickMs))
+    readonly property string clockAp: Prefs.clock24h ? "" : Qt.formatTime(new Date(root.clockTickMs), "AP")
+    readonly property string clockSeconds: Qt.formatTime(new Date(root.clockTickMs), "ss")
+    readonly property var clockAgenda: {
+        Reminders.items;
+        return ClockWorld.agenda(Reminders.timerList(), Reminders.upcoming(3), root.clockTickMs, Prefs.timeFmt, root.clockWords, 3);
+    }
+    readonly property var clockRinging: Reminders.ringing
+    function clockSnooze() { Reminders.snoozeRinging(5); }
+    function clockDismiss() { Reminders.dismissRinging(); }
+    Process {
+        id: zoneProc
+        command: ["python3", Quickshell.shellPath("clock-io.py"), "times"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    root.clockZoneBase = j.times || [];
+                    root.clockLocalAbbr = j.local_abbr || "";
+                }
+                catch (e) { /* keep what is on show */ }
+            }
+        }
+    }
+    // once when the card appears, then every 10 minutes (a DST change), and when the Clock window closes
+    // (its zone list may have changed)
+    Timer {
+        running: root.on("clock")
+        interval: 600000; repeat: true; triggeredOnStart: true
+        onTriggered: { zoneProc.running = false; zoneProc.running = true; }
+    }
+    Connections {
+        target: Bus
+        function onClockAppOpenChanged() { if (!Bus.clockAppOpen && root.on("clock")) { zoneProc.running = false; zoneProc.running = true; } }
     }
 
     // ══ VITALS — the two rings, MACHINE (Start's meters moved here, rule 5), the CPU trace ═══════════
