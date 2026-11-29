@@ -127,19 +127,66 @@ if "security-high" in art:
                                        '<circle cx="32" cy="41" r="2.1" fill="@INK@"/>')
     art["security-low"] = shield + ('<path d="M26.5 25.5 L37.5 36.5 M37.5 25.5 L26.5 36.5" fill="none" stroke="@INK@" '
                                     'stroke-width="4.2" stroke-linecap="round"/>')
-# DERIVED: the Ethernet port on a live link = the unplugged drawing without its badge (the red ring
-# and the cross in it). The unplugged port is drawn small and up-left to leave room for the badge;
-# without it the same port is centred and drawn at the family's size, its strokes rescaled so the
-# line weight stays the family's 4.2 (5.41 x 0.776 = 4.62 x 0.91).
-if "network-wired-disconnected" in art:
-    g = art["network-wired-disconnected"]
-    g = re.sub(r'<circle\b[^>]*stroke="@BAD@"[^>]*/>', "", g)
-    g = re.sub(r'<path d="M41\.1 41\.1 L47\.9 47\.9 M47\.9 41\.1 L41\.1 47\.9"[^>]*/>', "", g)
-    old_t = 'translate(1.30 1.15) translate(32 32) scale(0.7760) translate(-32 -32)'
-    if old_t not in g or "@BAD@" in g or "M41.1 41.1" in g: sys.exit("network-wired: the unplugged drawing changed; derive by hand")
-    g = g.replace(old_t, 'translate(9.15 7.80) translate(32 32) scale(0.9100) translate(-32 -32)')
-    g = g.replace('stroke-width="5.41"', 'stroke-width="4.62"').replace('stroke-width="2.71"', 'stroke-width="2.31"')
-    art["network-wired"] = g
+# ROUND 5 (verifier fr4 B11: "still-filled discs"): the drawn VPN globe and the unplugged Ethernet port read as FILLS at
+# the tier line: the VPN's half-globe (circle, half meridian, half equator under a 0.82 scale) closed into a white disc
+# with slits, its padlock into a green block; the port's three pins 7 units apart closed into a white band, its cable
+# tab into a bar, and the red badge (a ring of r 9.2 round an X) into a red disc. Both are redrawn here as OUTLINES at
+# the tier line (4.2), every enclosed cell open (>= 1.0 device px at 22 px after the disc fit; measured with
+# lead/suxyn-foundation-r5/b11/probe.py), and every small glyph is derived from the disc (FORCE_DERIVE below).
+#   network-vpn                 the globe at full size (circle r 17, meridian rx 6.5, equator), its strokes cut back
+#                               2.6 units clear of the padlock (shackle and body, outline, @OK@) at the lower right
+#   network-wired-disconnected  the port: ONE closed outline with the cable tab as a notch (no sliver), three pins 7
+#                               apart from the top edge; the badge is a red X alone (@BAD@), no ring
+#   network-wired               the same port centred, no badge (was derived by regex from the unplugged drawing)
+import math as _m
+_W = 'stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"'
+def _lin(a, b, n): return [a + (b - a) * i / (n - 1) for i in range(n)]
+def _lock_pts(lx, ly, lw, lh, sh, sw):
+    sx0 = lx + (lw - sw) / 2; sx1 = sx0 + sw; pts = []
+    for t in _lin(0, 1, 40): pts += [(sx0, ly - t * sh), (sx1, ly - t * sh)]
+    for t in _lin(_m.pi, 2 * _m.pi, 60): pts.append(((sx0 + sx1) / 2 + sw / 2 * _m.cos(t), ly - sh + sw / 2 * _m.sin(t)))
+    return pts
+def _lock_dist(p, rect, pts):
+    lx, ly, lw, lh = rect
+    dx = max(lx - p[0], 0, p[0] - (lx + lw)); dy = max(ly - p[1], 0, p[1] - (ly + lh))
+    return min(_m.hypot(dx, dy), min(_m.hypot(q[0] - p[0], q[1] - p[1]) for q in pts))
+def vpn_art(gc=(29, 29), gr=17, mrx=6.5, lx=36, ly=40, lw=15, lh=11, sh=5.5, sw=9, gap=2.6):
+    pts = _lock_pts(lx, ly, lw, lh, sh, sw); rect = (lx, ly, lw, lh); keep = 4.2 + gap; out = []
+    def path(run): return 'M' + ' L'.join('%.2f %.2f' % q for q in run)
+    def add(samples, closed):
+        ok = [_lock_dist(q, rect, pts) >= keep for q in samples]
+        if closed and all(ok): out.append('<path d="%sZ" fill="none" stroke="@INK@" %s/>' % (path(samples), _W)); return
+        if closed and ok[0] and ok[-1]:
+            k = ok.index(False); samples = samples[k:] + samples[:k]; ok = ok[k:] + ok[:k]
+        cur = []
+        for q, good in list(zip(samples, ok)) + [(None, False)]:
+            if good: cur.append(q)
+            else:
+                if len(cur) > 1: out.append('<path d="%s" fill="none" stroke="@INK@" %s/>' % (path(cur), _W))
+                cur = []
+    cx, cy = gc
+    add([(cx + gr * _m.cos(t), cy + gr * _m.sin(t)) for t in _lin(0, 2 * _m.pi, 241)[:-1]], True)
+    add([(cx + mrx * _m.cos(t), cy + gr * _m.sin(t)) for t in _lin(0, 2 * _m.pi, 241)[:-1]], True)
+    add([(x, cy) for x in _lin(cx - gr, cx + gr, 121)], False)
+    sx0 = lx + (lw - sw) / 2; sx1 = sx0 + sw
+    out.append('<path d="M%g %g V%g Q%g %g %g %g Q%g %g %g %g V%g" fill="none" stroke="@OK@" %s/>' % (
+        sx0, ly, ly - sh, sx0, ly - sh - sw / 2, (sx0 + sx1) / 2, ly - sh - sw / 2, sx1, ly - sh - sw / 2, sx1, ly - sh, ly, _W))
+    out.append('<rect x="%g" y="%g" width="%g" height="%g" rx="2" fill="none" stroke="@OK@" %s/>' % (lx, ly, lw, lh, _W))
+    return "".join(out)
+def port_art(x0, y0, w=30, h=22, tab=12, tabh=5, pins=(8, 15, 22), pinh=6, r=3):
+    x1, y1 = x0 + w, y0 + h; tx0 = x0 + (w - tab) / 2; tx1 = tx0 + tab
+    d = ('M%g %g H%g Q%g %g %g %g V%g Q%g %g %g %g H%g V%g H%g V%g H%g Q%g %g %g %g V%g Q%g %g %g %gZ'
+         % (x0 + r, y0, x1 - r, x1, y0, x1, y0 + r, y1 - r, x1, y1, x1 - r, y1, tx1, y1 + tabh, tx0, y1, x0 + r, x0, y1, x0, y1 - r,
+            y0 + r, x0, y0, x0 + r, y0))
+    out = '<path d="%s" fill="none" stroke="@INK@" %s/>' % (d, _W)
+    for px in pins: out += '<path d="M%g %g V%g" fill="none" stroke="@INK@" %s/>' % (x0 + px, y0, y0 + pinh, _W)
+    return out
+def badge_x(cx, cy, a=4.5):
+    return '<path d="M%g %g L%g %g M%g %g L%g %g" fill="none" stroke="@BAD@" %s/>' % (cx - a, cy - a, cx + a, cy + a, cx + a, cy - a, cx - a, cy + a, _W)
+if "network-vpn" not in art or "network-wired-disconnected" not in art: sys.exit("round 5: the VPN / Ethernet discs are missing")
+art["network-vpn"] = vpn_art()
+art["network-wired-disconnected"] = port_art(12, 12) + badge_x(46, 46)
+art["network-wired"] = port_art(17, 18.5)
 # the ring-less SMALL glyphs (<= 20 px tier, grammar 9d): st-icons/<name>-sm.svg, whole drawing
 sm = {}
 for p2 in sorted(pathlib.Path(st).glob("*-sm.svg")):
@@ -153,7 +200,7 @@ for p2 in sorted(pathlib.Path(st).glob("*-sm.svg")):
 # Round 3 (verifier r2, R1.c): two hand-drawn small files were NOT the disc drawing (Wi-Fi with a lock: 2 arcs
 # small, 3 on the disc; Ethernet unplugged: the plug body missing small, its X red small and white on the
 # disc). Their small glyph is DERIVED from the disc like the others, so it is the same drawing.
-FORCE_DERIVE = {"network-wireless-encrypted", "network-wired-disconnected"}
+FORCE_DERIVE = {"network-wireless-encrypted", "network-wired-disconnected", "network-vpn"}   # round 5: + the VPN (B11)
 for n in FORCE_DERIVE:
     if n in sm: del sm[n]
 # Round 3 (verifier r2, R1.b, R1.d): the Wi-Fi LEVELS are the hand-drawn network-wireless itself (the ring and
