@@ -1,7 +1,21 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — WEATHER. Luxury glass: sky hero, AppCards, 24h, week.
-// Open-Meteo via weather-io / weather.json. Magma pip on WEATHER only.
-// Units from the file. Live sky and refresh interval from Settings.
+// Nyxus Suxyn — WEATHER. Glass app. Replaces GTK nyxus_weather.py.
+//
+// Open-Meteo through weather-io.py (`deep`: 48 hours, 15-minute rain, 10 days, wind, pressure, UV,
+// visibility, dew point, cloud; US alerts from the National Weather Service when the alerts switch is
+// on). Everything is cached per place and unit, so the window opens at once and still works offline.
+//
+//   rail      Places (every saved city, with its own temperature) · Add a place (search, pick one of
+//             the matches) · Units
+//   Overview  sky hero with the live sky, ten stat tiles, the next 24 hours, sun arc, rain nowcast
+//   Hourly    48 hours: temperature, feels-like and rain curve, then every hour in a table
+//   10 days   high / low on one scale, chance and amount of rain or snow, wind, UV; tap a day for more
+//   Rain      15-minute nowcast, 48-hour chance and amount, daily totals, wet days
+//   Details   wind compass, pressure trend, humidity and dew point, UV, visibility, cloud, sun and moon
+//
+// Units, places and the last forecast live in ~/.config/nyxus/weather.json and ~/.cache/nyxus. There is
+// no radar map: a radar needs live map tiles from a third party, and every tile asked for tells that
+// service where you are. The rain nowcast and the 48-hour outlook are the same forecast, without that.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -13,269 +27,405 @@ AppWindow {
 
     titleText: qsTr("Weather")
     iconName: "nyxus-weather"
-    subtitleText: win.hasPlace ? win.shownName : qsTr("Search for a city")
+    subtitleText: win.hasPlace ? win.where : qsTr("Search for a city")
     open: Bus.weatherOpen
     onDismissed: Bus.weatherOpen = false
     implicitWidth: 1020
     implicitHeight: 780
     minimumSize: Qt.size(820, 600)
 
-    property string placeName: ""
-    property string admin: ""
-    // Saved place from ~/.config/nyxus/weather.json, shown at once (before and
-    // without any forecast, e.g. offline). placeName/admin take over on a forecast.
-    property string confName: ""
-    property string confAdmin: ""
-    property bool offline: false
-    readonly property string shownName: win.placeName.length ? win.placeName : win.confName
-    readonly property string shownAdmin: win.placeName.length ? win.admin : win.confAdmin
-    readonly property bool hasPlace: win.shownName.length > 0
-    property string units: "imperial"
-    property var places: []
-    property var hours: []
-    property var days: []
-    property var temp: null
-    property var feel: null
-    property string label: ""
-    property string unit: "°F"
-    property var wind: null
-    property string wunit: "mph"
-    property var gust: null
-    property var hum: null
-    property var press: null
-    property var uv: null
-    property var aqi: null
-    property var cloud: null
-    property string sunrise: ""
-    property string sunset: ""
-    property string status: qsTr("Search for a city to begin.")
+    // ── state ─────────────────────────────────────────────────────
+    property var wx: ({})                 // the whole `deep` answer for the shown place
+    property var places: []                 // saved places, active first
+    property var overview: ({})             // name -> { temp, kind, day, hi, lo, pop }
+    property var found: []                  // geocoder matches for the add-a-place box
+    property string findNote: ""
     property string query: ""
+    property string status: qsTr("Search for a city to begin.")
     property bool fetching: false
+    property bool offline: false
+    property bool finding: false
+    property int selDay: 0
     property real skyPhase: 0
-    property int nowMin: 0
-
-    readonly property color iceHair: Theme.tokenAccentHairline
-    readonly property color iceFocus: Theme.stateLayer[0]
+    property int tick: 0                    // bumps every 30 s: "now" moves without a refetch
+    property string confName: ""            // saved place, shown before any forecast arrives
+    property string confAdmin: ""
 
     readonly property bool liveSky: SettingsStore.boolValue("app_weather_live_sky", true)
     readonly property int refreshMins: Math.max(10, Math.round(SettingsStore.numberValue("app_weather_refresh_mins", 60)))
+    readonly property bool alertsOn: SettingsStore.boolValue("widget_weather_alerts", true)
+    readonly property string view: SettingsStore.stringValue("app_weather_view", "overview")
+    readonly property bool railOn: win.width >= 780
+    readonly property bool wide: win.width >= 940
 
-    readonly property real tempFill: {
-        if (win.temp === null || win.temp === undefined || win.temp === "")
-            return -1;
-        var t = Number(win.temp);
-        if (isNaN(t))
-            return -1;
-        if (win.units === "metric")
-            return Math.max(0, Math.min(1, (t + 15) / 50));
-        return Math.max(0, Math.min(1, (t - 5) / 95));
+    readonly property bool has: win.wx.ok === true && win.wx.now !== undefined
+    readonly property var now: win.has ? win.wx.now : ({})
+    readonly property bool imperial: win.has ? win.wx.units === "imperial" : true
+    readonly property string unit: win.has ? (win.wx.unit || "°") : "°"
+    readonly property string wunit: win.has ? (win.wx.wunit || "") : ""
+    readonly property string punit: win.has ? (win.wx.punit || "") : ""
+    readonly property string vunit: win.has ? (win.wx.vunit || "") : ""
+    readonly property string pressunit: win.has ? (win.wx.pressunit || "") : ""
+    readonly property string shownName: win.has ? (win.wx.name || "") : win.confName
+    readonly property string shownAdmin: win.has ? (win.wx.admin || "") : win.confAdmin
+    readonly property bool hasPlace: win.shownName.length > 0
+    readonly property string where: win.shownName + (win.shownAdmin.length ? (", " + win.shownAdmin) : "")
+
+    // the place's own clock, to the minute ("2026-11-29T17:53")
+    readonly property string cityNow: {
+        win.tick;
+        var u = win.has ? Number(win.wx.utc || 0) : 0;
+        return new Date(Date.now() + u * 1000).toISOString().slice(0, 16);
     }
-    readonly property bool hasSun: win.sunrise.length >= 16 && win.sunset.length >= 16
-    readonly property real sunT: {
-        var sr = win.mins(win.sunrise);
-        var ss = win.mins(win.sunset);
-        if (sr < 0 || ss <= sr)
-            return -1;
-        return Math.max(0, Math.min(1, (win.nowMin - sr) / (ss - sr)));
+    readonly property var allHours: win.has ? (win.wx.hours || []) : []
+    // from this hour on; if the saved copy is old, everything it has rather than nothing
+    readonly property var hours: {
+        var out = [], k = win.cityNow.slice(0, 13);
+        for (var i = 0; i < win.allHours.length; i++)
+            if (String(win.allHours[i].t).slice(0, 13) >= k) out.push(win.allHours[i]);
+        return out.length >= 6 ? out : win.allHours;
     }
-    readonly property int sunIdx: win.sunT < 0 ? -1 : Math.round(win.sunT * 12)
-    readonly property string where: win.hasPlace
-        ? (win.shownName + (win.shownAdmin.length ? (", " + win.shownAdmin) : ""))
-        : qsTr("No place set")
+    readonly property var minutely: {
+        var src = win.has ? (win.wx.minutely || []) : [];
+        var m = Number(win.cityNow.slice(14, 16));
+        var k = win.cityNow.slice(0, 14) + (m < 15 ? "00" : m < 30 ? "15" : m < 45 ? "30" : "45");
+        var out = [];
+        for (var i = 0; i < src.length; i++)
+            if (String(src[i].t).slice(0, 16) >= k) out.push(src[i]);
+        return out.length >= 4 ? out : src;
+    }
+    readonly property var days: win.has ? (win.wx.days || []) : []
+    readonly property var alerts: win.has ? (win.wx.alerts || []) : []
+    readonly property var today: win.days.length > 0 ? win.days[0] : ({})
+    readonly property var dayPick: win.days.length > win.selDay ? win.days[win.selDay] : ({})
+    readonly property real wetMin: win.imperial ? 0.004 : 0.1      // an amount that counts as rain in a quarter hour
+
+    // temperature scale shared by every range bar
+    readonly property real scaleLo: {
+        var m = 1e9;
+        for (var i = 0; i < win.days.length; i++) if (win.days[i].lo !== null && win.days[i].lo < m) m = win.days[i].lo;
+        return m === 1e9 ? 0 : m;
+    }
+    readonly property real scaleHi: {
+        var m = -1e9;
+        for (var i = 0; i < win.days.length; i++) if (win.days[i].hi !== null && win.days[i].hi > m) m = win.days[i].hi;
+        return m === -1e9 ? 1 : m;
+    }
+
+    // ── small helpers ─────────────────────────────────────────────
+    function n(v) { return (v === null || v === undefined || v === "" || isNaN(Number(v))) ? "—" : String(Math.round(Number(v))); }
+    function f1(v) { return (v === null || v === undefined || isNaN(Number(v))) ? "—" : String(Math.round(Number(v) * 10) / 10); }
+    function f2(v) { return (v === null || v === undefined || isNaN(Number(v))) ? "—" : String(Math.round(Number(v) * 100) / 100); }
+    function deg(v) { return win.n(v) === "—" ? "—" : win.n(v) + "°"; }
+    function pad(v) { return (v < 10 ? "0" : "") + v; }
+    function tShort(iso) {
+        if (!iso || iso.length < 13) return "—";
+        var h = Number(iso.substr(11, 2));
+        if (Prefs.clock24h) return win.pad(h);
+        return (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM");
+    }
+    function tFull(iso) {
+        if (!iso || iso.length < 16) return "—";
+        var h = Number(iso.substr(11, 2)), m = iso.substr(14, 2);
+        if (Prefs.clock24h) return win.pad(h) + ":" + m;
+        return (h % 12 === 0 ? 12 : h % 12) + ":" + m + (h < 12 ? " AM" : " PM");
+    }
+    function mins(iso) {
+        if (!iso || iso.length < 16) return -1;
+        return Number(iso.substr(11, 2)) * 60 + Number(iso.substr(14, 2));
+    }
+    function dayName(iso, i) {
+        if (i === 0) return qsTr("Today");
+        if (i === 1) return qsTr("Tomorrow");
+        return Qt.formatDate(new Date(iso + "T12:00:00"), "dddd");
+    }
+    function dayShort(iso, i) { return i === 0 ? qsTr("Today") : Qt.formatDate(new Date(iso + "T12:00:00"), "ddd"); }
+    function dayDate(iso) { return Qt.formatDate(new Date(iso + "T12:00:00"), "MMM d"); }
+    function glyph(kind, day) {
+        if (kind === "clear") return day === false ? "moon" : "clear";
+        if (kind === "partly") return day === false ? "moon" : "sun";
+        if (kind === "rain" || kind === "heavyrain" || kind === "drizzle") return "rain";
+        if (kind === "snow" || kind === "sleet") return "snow";
+        if (kind === "storm") return "bolt";
+        if (kind === "fog") return "eye";
+        return "cloud";
+    }
+    function isWet(kind) { return kind === "rain" || kind === "heavyrain" || kind === "drizzle" || kind === "sleet" || kind === "snow" || kind === "storm"; }
+    function amt(v) {
+        if (v === null || v === undefined) return "—";
+        var x = Number(v);
+        if (x <= 0) return "0";
+        if (win.imperial) return x < 0.01 ? "<0.01" : win.f2(x);
+        return x < 0.1 ? "<0.1" : win.f1(x);
+    }
+    function toF(c) { return win.imperial ? c : c * 9 / 5 + 32; }
+    function toMph(w) { return win.imperial ? w : w * 0.621371; }
+    function uvWord(u) {
+        if (u === null || u === undefined) return "";
+        return u < 3 ? qsTr("Low") : u < 6 ? qsTr("Moderate") : u < 8 ? qsTr("High") : u < 11 ? qsTr("Very high") : qsTr("Extreme");
+    }
+    function windWord(w) {
+        var m = win.toMph(Number(w));
+        return m < 1 ? qsTr("Calm") : m < 8 ? qsTr("Light") : m < 19 ? qsTr("Breezy") : m < 32 ? qsTr("Windy") : m < 47 ? qsTr("Strong") : qsTr("Storm force");
+    }
+    function dewWord(dew) {
+        if (dew === null || dew === undefined) return "";
+        var f = win.toF(Number(dew));
+        return f < 30 ? qsTr("Dry") : f < 50 ? qsTr("Comfortable") : f < 60 ? qsTr("A little humid") : f < 66 ? qsTr("Sticky") : qsTr("Oppressive");
+    }
+    function visWord(v) {
+        if (v === null || v === undefined) return "";
+        var mi = win.imperial ? Number(v) : Number(v) * 0.621371;
+        return mi >= 6 ? qsTr("Clear") : mi >= 3 ? qsTr("Hazy") : mi >= 1 ? qsTr("Poor") : qsTr("Very poor");
+    }
+    function cloudWord(c) {
+        if (c === null || c === undefined) return "";
+        return c < 15 ? qsTr("Clear") : c < 45 ? qsTr("Mostly clear") : c < 80 ? qsTr("Partly cloudy") : qsTr("Overcast");
+    }
+    function pressTrend() {
+        var h = win.hours;
+        if (h.length < 7 || h[0].press === null || h[6].press === null) return "";
+        var d = Number(h[6].press) - Number(h[0].press), t = win.imperial ? 0.03 : 1;
+        return d > t ? qsTr("Rising") : d < -t ? qsTr("Falling") : qsTr("Steady");
+    }
+    function moon() {
+        var days = Date.now() / 86400000 + 2440587.5 - 2451550.1;
+        var p = ((days / 29.530588853) % 1 + 1) % 1;
+        var names = [qsTr("New moon"), qsTr("Waxing crescent"), qsTr("First quarter"), qsTr("Waxing gibbous"),
+                     qsTr("Full moon"), qsTr("Waning gibbous"), qsTr("Last quarter"), qsTr("Waning crescent")];
+        return { p: p, name: names[Math.floor(p * 8 + 0.5) % 8], lit: Math.round((1 - Math.cos(2 * Math.PI * p)) / 2 * 100) };
+    }
+    // The next wet spell, from the 15-minute rain when there is one, else from the hourly chance.
+    function rainWords() {
+        var m = win.minutely, i, wet = [];
+        if (m.length >= 4) {
+            for (i = 0; i < m.length; i++) wet.push(Number(m[i].v) >= win.wetMin);
+            var first = wet.indexOf(true);
+            if (first < 0) return { text: qsTr("No rain in the next %1 hours").arg(Math.round(m.length / 4)), sub: win.nextWetHour(), wet: false };
+            if (first === 0) {
+                var end = wet.indexOf(false);
+                return { text: end < 0 ? qsTr("Raining, and it keeps on through the next %1 hours").arg(Math.round(m.length / 4))
+                                       : qsTr("Raining now, easing in about %1 min").arg(end * 15),
+                         sub: qsTr("%1 so far this hour").arg(win.amt(win.now.precip) + " " + win.punit), wet: true };
+            }
+            return { text: qsTr("Rain starting in about %1 min").arg(first * 15), sub: qsTr("Chance this hour %1%").arg(win.n(win.hours.length ? win.hours[0].pop : null)), wet: true };
+        }
+        return { text: qsTr("No short-range rain data for this place"), sub: win.nextWetHour(), wet: false };
+    }
+    function nextWetHour() {
+        var h = win.hours;
+        for (var i = 0; i < h.length; i++)
+            if (h[i].pop !== null && h[i].pop >= 40) return qsTr("Next likely at %1, %2% chance").arg(win.tFull(h[i].t)).arg(h[i].pop);
+        return qsTr("Nothing likely in the next 48 hours");
+    }
+    function sumPrecip(arr) { var s = 0; for (var i = 0; i < arr.length; i++) s += Number(arr[i].precip || 0); return s; }
+    function maxBy(arr, key) {
+        var b = -1, v = -1e9;
+        for (var i = 0; i < arr.length; i++) { var x = arr[i][key]; if (x !== null && x !== undefined && Number(x) > v) { v = Number(x); b = i; } }
+        return b;
+    }
+    function minBy(arr, key) {
+        var b = -1, v = 1e9;
+        for (var i = 0; i < arr.length; i++) { var x = arr[i][key]; if (x !== null && x !== undefined && Number(x) < v) { v = Number(x); b = i; } }
+        return b;
+    }
+    function ageOf(iso) {
+        if (!iso) return "";
+        var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+        return m < 1 ? qsTr("just now") : m < 60 ? qsTr("%1 min ago").arg(m) : qsTr("%1 h ago").arg(Math.round(m / 60));
+    }
     readonly property string bulletin: {
-        if (!win.placeName.length || win.temp === null || win.temp === undefined)
-            return "";
-        var s = win.placeName + ". " + win.label + ", " + win.temp + win.unit;
-        if (win.feel !== null && win.feel !== undefined)
-            s += ", feels like " + win.feel;
-        if (win.wind !== null && win.wind !== undefined)
-            s += ". Wind " + win.wind + " " + win.wunit;
-        return s + ".";
+        if (!win.has) return "";
+        var s = win.shownName + ". " + win.now.text + ", " + win.n(win.now.temp) + " " + win.unit;
+        if (win.now.feel !== null && win.now.feel !== undefined) s += ", feels like " + win.n(win.now.feel);
+        if (win.now.wind !== null && win.now.wind !== undefined) s += ". Wind " + win.n(win.now.wind) + " " + win.wunit + " " + win.now.dir;
+        return s + ". " + win.rainWords().text + ".";
     }
 
+    // ── data plumbing ─────────────────────────────────────────────
     function io() { return Quickshell.shellPath("weather-io.py"); }
+    function args(op, extra) {
+        var a = ["python3", win.io(), op].concat(extra || []);
+        if (!win.alertsOn) a.push("--no-alerts");
+        return a;
+    }
+    function run(op, extra) {
+        wxProc.command = win.args(op, extra);
+        wxProc.running = false;
+        wxProc.running = true;
+    }
+    function refresh() { win.fetching = true; win.run("deep"); }
     function loadConf() {
         try {
             var c = JSON.parse(confWatch.text());
             var p0 = (!c.name && c.places && c.places.length) ? c.places[0] : null;
             win.confName = c.name || (p0 ? (p0.name || "") : "");
             win.confAdmin = c.admin || (p0 ? (p0.admin || "") : "");
-        } catch (e) {
-            win.confName = "";
-            win.confAdmin = "";
-        }
+        } catch (e) { win.confName = ""; win.confAdmin = ""; }
     }
     function failed(msg) {
         win.fetching = false;
-        win.offline = win.hasPlace;
-        win.status = win.hasPlace
-            ? qsTr("Couldn't fetch the forecast — showing %1. Check your connection and tap Refresh.").arg(win.shownName)
-            : (msg || qsTr("Could not update."));
+        win.offline = win.has;
+        win.status = win.has ? qsTr("Couldn't fetch the forecast, showing the last one. Check your connection.")
+                             : (msg || qsTr("Could not update."));
     }
     function apply(j) {
         if (!j) return;
+        if (j.places !== undefined) win.places = j.places || [];
         if (j.empty) {
-            win.placeName = "";
-            win.admin = "";
-            win.temp = null;
-            win.hours = [];
-            win.days = [];
-            win.places = j.places || [];
+            win.wx = ({});
             win.offline = false;
             win.status = qsTr("Search for a city to begin.");
             return;
         }
         if (j.ok === false) {
-            // "no city yet" is not an outage; anything else keeps the place
-            if (win.hasPlace && j.error !== "Search for a city to begin.")
-                win.failed(j.error);
-            else
-                win.status = j.error || qsTr("Could not update.");
+            win.failed(j.error);
             return;
         }
-        win.offline = false;
-        win.placeName = j.name || "";
-        win.admin = j.admin || "";
-        win.units = j.units || win.units;
-        win.places = j.places || [];
-        win.temp = j.temp;
-        win.feel = j.feel;
-        win.label = j.label || "";
-        win.unit = j.unit || (win.units === "imperial" ? "°F" : "°C");
-        win.wind = j.wind;
-        win.wunit = j.wunit || (win.units === "imperial" ? "mph" : "km/h");
-        win.gust = j.gust;
-        win.hum = j.hum;
-        win.press = j.press;
-        win.uv = j.uv;
-        win.aqi = j.aqi;
-        win.cloud = j.cloud;
-        win.sunrise = j.sunrise || "";
-        win.sunset = j.sunset || "";
-        win.hours = j.hours || [];
-        win.days = j.days || [];
-        win.status = (j.cached ? qsTr("Last reading") : qsTr("Updated"))
-                     + (j.at ? ("  ·  " + j.at) : "");
+        win.wx = j;
+        win.selDay = Math.min(win.selDay, Math.max(0, (j.days || []).length - 1));
+        win.offline = j.offline === true;
+        win.status = (j.offline ? qsTr("Offline. Saved forecast from %1") : (j.cached ? qsTr("Saved forecast from %1") : qsTr("Updated %1")))
+                     .arg(win.ageOf(j.at));
     }
-    function run(op) {
-        wxProc.command = ["python3", win.io(), op];
-        wxProc.running = false;
-        wxProc.running = true;
+    function setView(v) { SettingsStore.setValue("app_weather_view", v); }
+    function activate(name) {
+        if (name === win.shownName) return;
+        win.fetching = true;
+        win.run("activate", [name]);
     }
-    function speakBulletin() {
-        if (!win.bulletin.length) return;
-        speakProc.running = false;
-        speakProc.running = true;
-        win.status = win.bulletin;
+    function removeCurrent() {
+        if (!win.hasPlace) return;
+        win.fetching = true;
+        win.run("remove", [win.shownName]);
+    }
+    function setUnits(u) {
+        if ((u === "imperial") === win.imperial) return;
+        win.fetching = true;
+        win.run("unitsdeep");
     }
     function searchCity() {
         var q = win.query.trim();
         if (!q.length) return;
+        win.finding = true;
+        win.findNote = "";
+        findProc.command = ["python3", win.io(), "find", q];
+        findProc.running = false;
+        findProc.running = true;
+    }
+    function pick(r) {
+        win.found = [];
+        win.query = "";
+        qField.text = "";
         win.fetching = true;
-        wxProc.command = ["python3", win.io(), "search", q];
-        wxProc.running = false;
-        wxProc.running = true;
+        win.run("pick", [String(r.lat), String(r.lon), r.name, r.admin || r.country || ""]);
     }
-    function n(v) {
-        if (v === null || v === undefined || v === "") return "—";
-        return Math.round(Number(v));
+    function speakBulletin() {
+        if (!win.bulletin.length) return;
+        speakProc.command = ["python3", win.io(), "say", win.bulletin];
+        speakProc.running = false;
+        speakProc.running = true;
+        win.status = win.bulletin;
     }
-    function clock(iso) {
-        if (!iso || iso.length < 16) return "—";
-        return iso.substring(11, 16);
-    }
-    function weekday(iso) {
-        if (!iso) return "";
-        var d = new Date(iso + "T12:00:00");
-        return Qt.formatDate(d, "ddd");
-    }
-    function mins(iso) {
-        if (!iso || iso.length < 16) return -1;
-        var h = Number(iso.substring(11, 13));
-        var m = Number(iso.substring(14, 16));
-        if (isNaN(h) || isNaN(m)) return -1;
-        return h * 60 + m;
-    }
-    function stampNow() {
-        var d = new Date();
-        win.nowMin = d.getHours() * 60 + d.getMinutes();
-    }
+    function ovFor(name) { return win.overview[name] || null; }
 
     onOpenChanged: if (open) {
-        win.stampNow();
-        win.run("show");
+        win.tick++;
+        win.run("deepshow");
+        ovProc.running = false;
+        ovProc.running = true;
         fetchTimer.restart();
     }
+    onAlertsOnChanged: if (win.open && win.has) win.refresh()
 
     Timer {
         id: fetchTimer
         interval: 400
         repeat: false
         onTriggered: {
-            win.fetching = true;
-            win.run("fetch");
+            // opening does not hit the network when the saved copy is fresh (the Refresh setting, at most 15 min)
+            var at = win.has ? new Date(win.wx.at).getTime() : 0;
+            var fresh = win.has && at > 0 && (Date.now() - at) < Math.min(win.refreshMins, 15) * 60000;
+            if (!fresh) win.refresh();
         }
     }
     Timer {
-        id: pollTimer
         interval: win.refreshMins * 60 * 1000
         running: win.open
         repeat: true
-        onTriggered: {
-            win.fetching = true;
-            win.run("fetch");
-        }
+        onTriggered: { win.refresh(); ovProc.running = false; ovProc.running = true; }
     }
+    Timer { interval: 30000; running: win.open; repeat: true; onTriggered: win.tick++ }
     Timer {
-        id: sunTimer
-        interval: 30000
-        running: win.open
+        interval: 70
+        running: win.liveSky && win.open && win.view === "overview"
         repeat: true
-        onTriggered: win.stampNow()
-    }
-    Timer {
-        id: skyTimer
-        interval: 80
-        running: win.liveSky && win.open
-        repeat: true
-        onTriggered: win.skyPhase = (win.skyPhase + 0.003) % 1
+        onTriggered: win.skyPhase = (win.skyPhase + 0.0028) % 1
     }
 
     IpcHandler {
         target: "weather"
         function ready(): string { return "ready"; }
-        function engage(): string { Bus.weatherOpen = true; win.stampNow(); win.run("show"); fetchTimer.restart(); return "weather"; }
+        function engage(): string { Bus.weatherOpen = true; return "weather"; }
         function dismiss(): string { Bus.weatherOpen = false; return "hidden"; }
     }
 
     Process {
         id: wxProc
         running: false
-        command: ["python3", win.io(), "show"]
+        command: ["python3", win.io(), "deepshow"]
         onExited: function (code) { if (code !== 0) { win.failed(); console.warn("[Weather] io exited code " + code); } }
         stdout: StdioCollector {
             onStreamFinished: {
                 win.fetching = false;
                 try { win.apply(JSON.parse(String(this.text))); }
                 catch (e) { win.failed(); }
+                ovProc.running = false;
+                ovProc.running = true;
+            }
+        }
+    }
+    Process {
+        id: ovProc
+        running: false
+        command: ["python3", win.io(), "overview"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text)), m = ({});
+                    var cs = j.cities || [];
+                    for (var i = 0; i < cs.length; i++) m[cs[i].name] = cs[i];
+                    win.overview = m;
+                } catch (e) { }
+            }
+        }
+    }
+    Process {
+        id: findProc
+        running: false
+        command: ["python3", win.io(), "find", ""]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                win.finding = false;
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j.ok === false) { win.found = []; win.findNote = j.error || qsTr("Could not search."); return; }
+                    win.found = j.results || [];
+                    win.findNote = win.found.length ? "" : qsTr("No place called “%1”.").arg(j.query || win.query);
+                } catch (e) { win.found = []; win.findNote = qsTr("Could not search."); }
             }
         }
     }
     Process {
         id: speakProc
         running: false
-        command: ["python3", win.io(), "speak"]
+        command: ["python3", win.io(), "say", ""]
         stdout: StdioCollector {
             onStreamFinished: {
-                try {
-                    var j = JSON.parse(String(this.text));
-                    if (j.text) win.status = j.text;
-                    else if (j.error) win.status = j.error;
-                } catch (e) { }
+                try { var j = JSON.parse(String(this.text)); if (j.ok === false && j.error) win.status = j.error; } catch (e) { }
             }
         }
     }
-
     FileView {
         id: confWatch
         path: (Quickshell.env("HOME") || "") + "/.config/nyxus/weather.json"
@@ -285,376 +435,1477 @@ AppWindow {
         onLoadFailed: { win.confName = ""; win.confAdmin = ""; }
         onFileChanged: {
             confWatch.reload();
-            if (win.open && !wxProc.running) {
-                win.fetching = true;
-                win.run("fetch");
+            if (win.open && !wxProc.running) win.run("deepshow");
+        }
+    }
+
+    // ── building blocks ───────────────────────────────────────────
+    component Ghost: AppGhost {}
+
+    // a quiet card with a caption: the one container the pages share (AppStat's own face)
+    component Panel: Item {
+        id: pnl
+        property string title: ""
+        property string note: ""
+        property int pad: Theme.s5
+        default property alias body: inner.data
+        Layout.fillWidth: true
+        implicitHeight: Theme.up4(pnl.pad * 2 + head.height + Theme.s3 + inner.implicitHeight)
+        SmoothRect {
+            anchors.fill: parent
+            radius: Theme.r2
+            color: Theme.soften(Theme.text, Theme.aFaint)
+            border.width: 1
+            border.color: Theme.soften(Theme.text, Theme.aWash)
+        }
+        RowLayout {
+            id: head
+            x: pnl.pad; y: pnl.pad
+            width: parent.width - 2 * pnl.pad
+            height: Theme.lhLabel
+            spacing: Theme.s3
+            AppCap { Layout.fillWidth: true; label: pnl.title }
+            Text {
+                visible: pnl.note.length > 0
+                text: pnl.note
+                color: Theme.textDim
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                renderType: Theme.textCrisp
+            }
+        }
+        ColumnLayout {
+            id: inner
+            x: pnl.pad
+            y: pnl.pad + head.height + Theme.s3
+            width: parent.width - 2 * pnl.pad
+            spacing: Theme.s3
+        }
+    }
+
+    // plain readable line of text in the app's own voice
+    component Say: Text {
+        color: Theme.text
+        font.family: Theme.fUi
+        font.pixelSize: Theme.tBody
+        renderType: Theme.textCrisp
+        wrapMode: Text.WordWrap
+        Layout.fillWidth: true
+    }
+    component Dim: Text {
+        color: Theme.textDim
+        font.family: Theme.fUi
+        font.pixelSize: Theme.tCaption
+        renderType: Theme.textCrisp
+        wrapMode: Text.WordWrap
+        Layout.fillWidth: true
+    }
+
+    // a one-line sparkline with a dot on the first value; values may hold nulls
+    component Spark: Canvas {
+        id: sp
+        property var values: []
+        property color line: Theme.accent
+        property bool fillUnder: true
+        onValuesChanged: requestPaint()
+        onLineChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            var ctx = getContext("2d");
+            ctx.reset();
+            var v = [], i;
+            for (i = 0; i < sp.values.length; i++) if (sp.values[i] !== null && sp.values[i] !== undefined) v.push(Number(sp.values[i]));
+            if (v.length < 2 || width < 4) return;
+            var lo = Math.min.apply(null, v), hi = Math.max.apply(null, v);
+            if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
+            var pad = 3, w = width - 2 * pad, h = height - 2 * pad;
+            function X(k) { return pad + w * k / (v.length - 1); }
+            function Y(x) { return pad + h * (1 - (x - lo) / (hi - lo)); }
+            ctx.beginPath();
+            ctx.moveTo(X(0), Y(v[0]));
+            for (i = 1; i < v.length; i++) ctx.lineTo(X(i), Y(v[i]));
+            if (sp.fillUnder) {
+                ctx.lineTo(X(v.length - 1), height); ctx.lineTo(X(0), height); ctx.closePath();
+                ctx.fillStyle = Theme.soften(sp.line, 0.14);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(X(0), Y(v[0]));
+                for (i = 1; i < v.length; i++) ctx.lineTo(X(i), Y(v[i]));
+            }
+            ctx.strokeStyle = sp.line;
+            ctx.lineWidth = 1.5;
+            ctx.lineJoin = "round";
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(X(0), Y(v[0]), 2.5, 0, Math.PI * 2);
+            ctx.fillStyle = sp.line;
+            ctx.fill();
+        }
+    }
+
+    // the high / low of one day on the shared scale
+    component RangeBar: Item {
+        id: rb
+        property var lo: null
+        property var hi: null
+        property real sLo: win.scaleLo
+        property real sHi: win.scaleHi
+        implicitHeight: 6
+        readonly property real span: Math.max(1, rb.sHi - rb.sLo)
+        readonly property real a: rb.lo === null ? 0 : Math.max(0, Math.min(1, (Number(rb.lo) - rb.sLo) / rb.span))
+        readonly property real b: rb.hi === null ? 1 : Math.max(0, Math.min(1, (Number(rb.hi) - rb.sLo) / rb.span))
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width; height: 4; radius: 2
+            color: Theme.soften(Theme.text, Theme.aWash)
+        }
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            x: rb.a * (parent.width - 8)
+            width: Math.max(8, (rb.b - rb.a) * (parent.width - 8) + 8)
+            height: 6; radius: 3
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Theme.soften(Theme.teal, 0.85) }
+                GradientStop { position: 1; color: Theme.soften(Theme.warn, 0.95) }
             }
         }
     }
 
-    component Ghost: SetButton {
-        id: g
-        property string mark: ""
-        property bool on: false
-        signal tapped()
-        text: g.mark
-        small: true
-        ghost: !g.on
-        onClicked: g.tapped()
+    // chance of rain as a small bar, with its number
+    component PopBar: Item {
+        id: pb
+        property var pop: null
+        implicitHeight: 14
+        implicitWidth: 76
+        visible: pb.pop !== null && pb.pop !== undefined
+        Rectangle {
+            id: trk
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - numT.width - Theme.s3; height: 4; radius: 2
+            color: Theme.soften(Theme.text, Theme.aWash)
+            Rectangle {
+                width: parent.width * Math.max(0, Math.min(100, Number(pb.pop || 0))) / 100
+                height: parent.height; radius: 2
+                color: Theme.soften(Theme.teal, 0.9)
+            }
+        }
+        Text {
+            id: numT
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: 34
+            horizontalAlignment: Text.AlignRight
+            text: win.n(pb.pop) + "%"
+            color: Number(pb.pop) >= 30 ? Theme.text : Theme.textDim
+            font.family: Theme.fNum
+            font.pixelSize: Theme.tCaption
+            renderType: Theme.textCrisp
+        }
     }
 
-    function iconFor(label) {
-        var l = String(label || "").toLowerCase();
-        if (l.indexOf("snow") >= 0 || l.indexOf("sleet") >= 0 || l.indexOf("ice") >= 0) return "snow";
-        if (l.indexOf("rain") >= 0 || l.indexOf("shower") >= 0 || l.indexOf("drizzle") >= 0 || l.indexOf("thunder") >= 0) return "rain";
-        if (l.indexOf("clear") >= 0 || l.indexOf("sun") >= 0) return "clear";
-        if (l.indexOf("wind") >= 0) return "wind";
-        return "cloud";
+    // ── the live sky: gradient, sun or moon or stars, drifting cloud, rain, snow, fog, lightning ──
+    component Sky: Item {
+        id: sky
+        property string kind: "clear"
+        property bool day: true
+        property real cloud: 30
+        property real phase: 0
+        property bool live: true
+        clip: true
+        readonly property bool wet: kind === "rain" || kind === "heavyrain" || kind === "drizzle"
+        readonly property bool snowy: kind === "snow" || kind === "sleet"
+        readonly property int streaks: kind === "heavyrain" || kind === "storm" ? 46 : kind === "rain" ? 32 : kind === "drizzle" ? 18 : kind === "sleet" ? 20 : 0
+        readonly property int flakes: kind === "snow" ? 34 : kind === "sleet" ? 12 : 0
+        readonly property real gray: kind === "clouds" || kind === "fog" || wet || snowy || kind === "storm" ? 1 : kind === "partly" ? 0.5 : 0
+        function rnd(i, k) { var x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }
+
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0; color: sky.day ? Theme.soften(Theme.accent, 0.20 - sky.gray * 0.08) : Theme.soften(Theme.void_, 0.55) }
+                GradientStop { position: 1; color: Theme.soften(sky.day ? Theme.lookSeam : Theme.accent, sky.day ? 0.08 : 0.06) }
+            }
+        }
+        // sun disc or moon, high on the right
+        Rectangle {
+            visible: (sky.kind === "clear" || sky.kind === "partly") && sky.gray < 1
+            width: 64; height: 64; radius: 32
+            x: parent.width - 120; y: 14 + Math.sin(sky.phase * Math.PI * 2) * 3
+            color: "transparent"
+            gradient: Gradient {
+                GradientStop { position: 0; color: sky.day ? Theme.soften(Theme.warn, 0.55) : Theme.soften(Theme.lookPale, 0.50) }
+                GradientStop { position: 1; color: sky.day ? Theme.soften(Theme.warn, 0.12) : Theme.soften(Theme.lookPale, 0.10) }
+            }
+            border.width: 1
+            border.color: sky.day ? Theme.soften(Theme.warn, 0.55) : Theme.soften(Theme.lookPale, 0.45)
+        }
+        // stars on a clear night
+        Repeater {
+            model: !sky.day && sky.gray < 1 ? 22 : 0
+            Rectangle {
+                required property int index
+                width: sky.rnd(index, 3) > 0.8 ? 2 : 1; height: width; radius: width / 2
+                x: sky.rnd(index, 1) * sky.width
+                y: sky.rnd(index, 2) * sky.height * 0.8
+                color: Theme.lookPale
+                opacity: 0.25 + 0.55 * Math.abs(Math.sin((sky.phase * 3 + sky.rnd(index, 4)) * Math.PI * 2))
+            }
+        }
+        // drifting cloud banks
+        Repeater {
+            model: sky.kind === "clear" ? 1 : (sky.gray >= 1 ? 5 : 3)
+            Rectangle {
+                required property int index
+                width: 150 + sky.rnd(index, 5) * 140
+                height: 26 + sky.rnd(index, 6) * 22
+                radius: height / 2
+                y: 6 + sky.rnd(index, 7) * (sky.height * 0.55)
+                x: ((sky.rnd(index, 8) + sky.phase * (0.6 + sky.rnd(index, 9) * 0.8)) % 1) * (sky.width + width) - width
+                opacity: Math.min(0.55, 0.14 + sky.cloud / 260 + sky.gray * 0.16)
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: "transparent" }
+                    GradientStop { position: 0.5; color: Theme.soften(Theme.lookPale, 0.55) }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+            }
+        }
+        // fog
+        Repeater {
+            model: sky.kind === "fog" ? 4 : 0
+            Rectangle {
+                required property int index
+                width: sky.width; height: 30
+                y: sky.height * (0.2 + index * 0.2) + Math.sin((sky.phase + index * 0.25) * Math.PI * 2) * 6
+                opacity: 0.28
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: "transparent" }
+                    GradientStop { position: 0.5; color: Theme.soften(Theme.text, 0.30) }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+            }
+        }
+        // rain
+        Repeater {
+            model: sky.streaks
+            Rectangle {
+                required property int index
+                width: 1; height: 8 + sky.rnd(index, 11) * 8
+                color: Theme.soften(Theme.tealGlow, 0.55)
+                rotation: 14
+                x: sky.rnd(index, 12) * (sky.width + 40) - 20
+                y: ((sky.rnd(index, 13) + sky.phase * (sky.kind === "drizzle" ? 3 : 6) * (0.8 + sky.rnd(index, 14) * 0.5)) % 1) * (sky.height + 20) - 10
+                opacity: 0.35 + sky.rnd(index, 15) * 0.4
+            }
+        }
+        // snow
+        Repeater {
+            model: sky.flakes
+            Rectangle {
+                required property int index
+                width: 2 + sky.rnd(index, 21) * 2; height: width; radius: width / 2
+                color: Theme.lookPale
+                x: sky.rnd(index, 22) * sky.width + Math.sin((sky.phase * 6 + sky.rnd(index, 23)) * Math.PI * 2) * 8
+                y: ((sky.rnd(index, 24) + sky.phase * 2 * (0.6 + sky.rnd(index, 25) * 0.6)) % 1) * (sky.height + 10) - 5
+                opacity: 0.5 + sky.rnd(index, 26) * 0.4
+            }
+        }
+        // lightning: a brief wash a few times a minute of drift
+        Rectangle {
+            anchors.fill: parent
+            visible: sky.kind === "storm"
+            color: Theme.lookPale
+            opacity: { var q = (sky.phase * 8) % 1; return q > 0.93 ? (1 - q) * 5 : 0; }
+        }
+        // the ground line
+        Rectangle {
+            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+            height: parent.height * 0.34
+            gradient: Gradient {
+                GradientStop { position: 0; color: "transparent" }
+                GradientStop { position: 1; color: Theme.soften(Theme.void_, 0.45) }
+            }
+        }
     }
 
+    // one hour in the strip
     component HourCell: Item {
-        id: hour
+        id: hc
         property var row: ({})
-        width: 56
-        height: 88
-        SetEtch {
+        property bool first: false
+        width: 60
+        height: 104
+        SmoothRect {
             anchors.fill: parent
-            cut: Theme.instChamferSm
-            edge: hourHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
-            fill: hourHov.hovered ? FaceKit.instWashHot : FaceKit.instWash
+            radius: Theme.r1
+            color: hc.first ? Theme.soften(Theme.accent, 0.22) : Theme.soften(Theme.text, hcHov.hovered ? Theme.aWash : Theme.aFaint)
+            border.width: 1
+            border.color: hc.first ? Theme.soften(Theme.accent, 0.8) : Theme.soften(Theme.text, Theme.aWash)
         }
-        Column {
-            anchors.fill: parent
-            anchors.margins: Theme.s2
-            spacing: Theme.s2
-            Text {
-                renderType: Theme.textCrisp
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                text: hour.row.t || "—"
-                color: FaceKit.instDim
-                font.family: FaceKit.fNum
-                font.pixelSize: Theme.instTCap
-                elide: Text.ElideRight
-            }
-            Text {
-                renderType: Theme.textCrisp
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                text: win.n(hour.row.temp)
-                color: FaceKit.text
-                font.family: FaceKit.fTech
-                font.pixelSize: Theme.instTRead
-                font.weight: Font.Bold
-                elide: Text.ElideRight
-            }
-            Text {
-                renderType: Theme.textCrisp
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                text: hour.row.pop === null || hour.row.pop === undefined
-                      ? "" : (win.n(hour.row.pop) + "%")
-                color: FaceKit.instMuted
-                font.family: FaceKit.fNum
-                font.pixelSize: Theme.instTCap
-                elide: Text.ElideRight
-            }
-        }
-        HoverHandler { id: hourHov }
-    }
-
-    component DayCell: Item {
-        id: day
-        property var row: ({})
-        property real cellW: 96
-        property bool today: false
-        width: day.cellW
-        height: 120
-        SetEtch {
-            anchors.fill: parent
-            cut: Theme.instChamferTile
-            gradient: day.today
-            fillTop: Theme.soften(Theme.accent, 0.55)
-            fill: day.today ? Theme.soften(Theme.accent, 0.30) : dayHov.hovered ? FaceKit.instWashHot : FaceKit.instWash
-            edge: day.today ? Theme.soften(Theme.accent, 0.90) : dayHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
-        }
-        Column {
+        ColumnLayout {
             anchors.fill: parent
             anchors.margins: Theme.s3
             spacing: Theme.s2
             Text {
-                renderType: Theme.textCrisp
-                width: parent.width
-                text: win.weekday(day.row.date).toUpperCase()
-                color: day.today ? FaceKit.instInk : FaceKit.instDim
-                font.family: FaceKit.fNum
-                font.pixelSize: Theme.instTLabel
-                font.weight: Font.DemiBold
-                font.letterSpacing: 0.16 * Theme.instTLabel
-                elide: Text.ElideRight
-            }
-            NyxIcon { name: win.iconFor(day.row.label); size: 24; color: day.today ? FaceKit.instInk : FaceKit.instMuted }
-            Text {
-                renderType: Theme.textCrisp
-                width: parent.width
-                text: win.n(day.row.max) + " / " + win.n(day.row.min)
-                color: day.today ? FaceKit.instInk : FaceKit.text
-                font.family: FaceKit.fTech
-                font.pixelSize: Theme.instTBody
-                font.weight: Font.Bold
-                elide: Text.ElideRight
-            }
-            Text {
-                renderType: Theme.textCrisp
-                width: parent.width
-                visible: day.row.pop !== null && day.row.pop !== undefined
-                text: win.n(day.row.pop) + "%"
-                color: day.today ? FaceKit.instInk : FaceKit.instDim
-                font.family: FaceKit.fNum
-                font.pixelSize: Theme.instTCap
-                elide: Text.ElideRight
-            }
-        }
-        HoverHandler { id: dayHov }
-    }
-
-    component Cap: Text {
-        color: FaceKit.instDim
-        font.family: FaceKit.fNum
-        font.pixelSize: Theme.instTLabel
-        font.weight: Font.DemiBold
-        font.letterSpacing: 0.16 * Theme.instTLabel
-        renderType: Theme.textRender
-    }
-
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: Theme.s4
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.s3
-            SetField {
-                FieldMenu { target: parent.inputItem }
-                id: qField
                 Layout.fillWidth: true
-                placeholder: qsTr("City — e.g. Boston, or Kyoto")
-                onEdited: function (t) { win.query = t; }
-                onAccepted: win.searchCity()
+                horizontalAlignment: Text.AlignHCenter
+                text: hc.first ? qsTr("Now") : win.tShort(hc.row.t)
+                color: hc.first ? Theme.text : Theme.textMuted
+                font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
+                renderType: Theme.textCrisp
             }
-            Ghost { icon: "search"; mark: qsTr("Search"); onTapped: win.searchCity() }
-            Ghost {
-                mark: win.units === "metric" ? "°F" : "°C"
-                onTapped: { win.fetching = true; win.run("units"); }
+            Item {
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: 22; implicitHeight: 22
+                NyxIcon { anchors.centerIn: parent; name: win.glyph(hc.row.kind, hc.row.day); size: 22; color: hc.first ? Theme.text : Theme.textMuted }
             }
-            Ghost {
-                icon: "refresh"
-                mark: qsTr("Refresh")
-                busy: win.fetching
-                onTapped: { win.fetching = true; win.run("fetch"); }
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: win.deg(hc.row.temp)
+                color: Theme.text
+                font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold
+                renderType: Theme.textCrisp
             }
-            Ghost {
-                icon: "sound"
-                mark: qsTr("Speak")
-                onTapped: win.speakBulletin()
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: hc.row.pop !== null && hc.row.pop !== undefined && hc.row.pop >= 10 ? hc.row.pop + "%" : " "
+                color: Theme.soften(Theme.tealGlow, 0.95)
+                font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                renderType: Theme.textCrisp
             }
         }
+        HoverHandler { id: hcHov }
+    }
 
-        Flow {
-            visible: win.places.length > 0
-            Layout.fillWidth: true
-            spacing: Theme.s2
+    // ── an alert banner ───────────────────────────────────────────
+    component AlertBar: Item {
+        id: ab
+        property var a: ({})
+        readonly property color tone: ab.a.level === "warning" ? Theme.danger : ab.a.level === "watch" ? Theme.warn : Theme.accent
+        Layout.fillWidth: true
+        implicitHeight: Theme.up4(abRow.implicitHeight + 2 * Theme.s4)
+        SmoothRect {
+            anchors.fill: parent
+            radius: Theme.r1
+            color: Theme.soften(ab.tone, 0.12)
+            border.width: 1
+            border.color: Theme.soften(ab.tone, 0.65)
+        }
+        RowLayout {
+            id: abRow
+            anchors.fill: parent
+            anchors.margins: Theme.s4
+            spacing: Theme.s4
+            NyxIcon { name: "warn"; size: 20; color: ab.tone }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Text {
+                    Layout.fillWidth: true
+                    text: ab.a.event || qsTr("Weather alert")
+                    color: Theme.text
+                    font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                    renderType: Theme.textCrisp
+                    elide: Text.ElideRight
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: (ab.a.headline && ab.a.headline.length ? ab.a.headline : (ab.a.sender || ""))
+                    color: Theme.textMuted
+                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                    renderType: Theme.textCrisp
+                    elide: Text.ElideRight
+                }
+            }
+        }
+    }
+
+    // ── layout ────────────────────────────────────────────────────
+    RowLayout {
+        anchors.fill: parent
+        spacing: Theme.s5
+
+        // RAIL: Places · Add a place · Units
+        AppRail {
+            id: rail
+            visible: win.railOn
+            narrow: win.width < 900
+
+            AppNav { cap: qsTr("Places") }
             Repeater {
                 model: win.places
-                Ghost {
+                AppNav {
                     required property var modelData
-                    mark: modelData.name || "—"
-                    on: modelData.name === win.shownName
-                    onTapped: {
-                        win.fetching = true;
-                        wxProc.command = ["python3", win.io(), "place", modelData.name];
-                        wxProc.running = false;
-                        wxProc.running = true;
-                    }
+                    icon: win.ovFor(modelData.name) ? win.glyph(win.ovFor(modelData.name).kind, win.ovFor(modelData.name).day) : "cloud"
+                    label: modelData.name || "—"
+                    count: win.ovFor(modelData.name) ? win.deg(win.ovFor(modelData.name).temp) : ""
+                    current: modelData.name === win.shownName
+                    onTapped: win.activate(modelData.name)
                 }
+            }
+            Dim {
+                visible: win.places.length === 0
+                Layout.leftMargin: Theme.s5
+                Layout.rightMargin: Theme.s4
+                text: qsTr("No saved places yet.")
+            }
+
+            AppNav { cap: qsTr("Add a place") }
+            SetField {
+                id: qField
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.s4
+                Layout.rightMargin: Theme.s4
+                FieldMenu { target: qField.inputItem }
+                placeholder: qsTr("City, e.g. Kyoto")
+                onEdited: function (t) { win.query = t; if (t.trim() === "") { win.found = []; win.findNote = ""; } }
+                onAccepted: win.searchCity()
+            }
+            Ghost {
+                Layout.leftMargin: Theme.s4
+                compact: true
+                icon: "search"
+                mark: qsTr("Search")
+                busy: win.finding
+                onTapped: win.searchCity()
+            }
+            Repeater {
+                model: win.found
+                AppNav {
+                    required property var modelData
+                    icon: "plus"
+                    label: modelData.name + (modelData.admin ? ", " + modelData.admin : "")
+                    count: modelData.country ? modelData.country.substring(0, 3).toUpperCase() : ""
+                    onTapped: win.pick(modelData)
+                }
+            }
+            Dim {
+                visible: win.findNote.length > 0
+                Layout.leftMargin: Theme.s5
+                Layout.rightMargin: Theme.s4
+                text: win.findNote
+            }
+
+            AppNav { cap: qsTr("Units") }
+            AppSeg {
+                Layout.leftMargin: Theme.s4
+                small: true
+                options: [{ value: "imperial", label: qsTr("°F · mph") }, { value: "metric", label: qsTr("°C · km/h") }]
+                value: win.imperial ? "imperial" : "metric"
+                onSelected: function (v) { win.setUnits(v); }
             }
         }
 
-        Item {
+        // MAIN
+        ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            SetEmpty {
-                visible: !win.hasPlace
-                anchors.fill: parent
-                icon: "cloud"
-                title: qsTr("Where are you?")
-                text: qsTr("Search for a city above, for example Boston or Kyoto, and press Return. Your forecast appears here and is remembered.")
+            spacing: Theme.s4
+
+            AppBar {
+                Layout.fillWidth: true
+                AppSeg {
+                    options: win.wide
+                             ? [{ value: "overview", label: qsTr("Overview") }, { value: "hourly", label: qsTr("Hourly") },
+                                { value: "days", label: qsTr("10 days") }, { value: "rain", label: qsTr("Rain") },
+                                { value: "details", label: qsTr("Details") }]
+                             : [{ value: "overview", label: qsTr("Now") }, { value: "hourly", label: qsTr("Hourly") },
+                                { value: "days", label: qsTr("Days") }, { value: "rain", label: qsTr("Rain") },
+                                { value: "details", label: qsTr("More") }]
+                    value: win.view
+                    onSelected: function (v) { win.setView(v); }
+                }
+                trailing: [
+                    Ghost { icon: "refresh"; busy: win.fetching; onTapped: win.refresh() },
+                    Ghost { icon: "sound"; visible: win.has; onTapped: win.speakBulletin() },
+                    AppDiv {},
+                    Ghost { icon: "trash"; danger: true; visible: win.hasPlace; onTapped: win.removeCurrent() }
+                ]
             }
-            Flickable {
-                id: wxFlick
-                visible: win.hasPlace
-                anchors.fill: parent
-                anchors.rightMargin: Theme.s4
-                clip: true
-                contentWidth: width
-                contentHeight: bodyCol.height
-                boundsBehavior: Flickable.StopAtBounds
-                Column {
-                    id: bodyCol
-                    width: parent.width
-                    spacing: Theme.s4
 
-                    Item {
-                        id: nowBlock
-                        width: parent.width
-                        height: nowInst.implicitHeight
+            Repeater {
+                model: win.has ? win.alerts.slice(0, 2) : []
+                AlertBar { required property var modelData; a: modelData }
+            }
 
-                    AppInst {
-                        id: nowInst
-                        width: parent.width
-                        // live sky (setting app_weather_live_sky): drifting clouds INSIDE the header plate;
-                        // off, or window hidden: no sky item exists / nothing animates (skyTimer is gated on win.open)
-                        backdrop: [
-                            Loader {
-                            anchors.fill: parent
-                            active: win.liveSky && win.open
-                            sourceComponent: Item {
-                                clip: true
-                                opacity: win.open ? 1 : 0
-                                Rectangle {
-                                    anchors.fill: parent
-                                    gradient: Gradient {
-                                        GradientStop { position: 0; color: FaceKit.a(FaceKit.instAcc, 0.12) }
-                                        GradientStop { position: 1; color: "transparent" }
-                                    }
-                                }
-                                Repeater {
-                                    model: 3
-                                    Rectangle {
-                                        required property int index
-                                        width: Theme.up4(110 + index * 36)
-                                        height: Theme.up4(26 + index * 8)
-                                        radius: height / 2
-                                        gradient: Gradient {
-                                            orientation: Gradient.Horizontal
-                                            GradientStop { position: 0; color: "transparent" }
-                                            GradientStop { position: 0.5; color: FaceKit.a(FaceKit.instAcc, 0.34) }
-                                            GradientStop { position: 1; color: "transparent" }
-                                        }
-                                        opacity: 0.22 + Math.min(0.28, (Number(win.cloud) || 35) / 280)
-                                        y: Theme.px(16 + index * 20)
-                                        x: Theme.px(parent.width * (0.35 + index * 0.22)
-                                           + Math.sin((win.skyPhase + index * 0.28) * Math.PI * 2) * 26)
-                                    }
-                                }
-                            }
-                        }
-                        ]
-                        label: qsTr("Now")
-                        status: win.fetching ? qsTr("Updating") : (win.offline ? qsTr("Offline") : qsTr("Updated"))
-                        level: win.fetching ? 1 : (win.offline ? 2 : 0)
-                        live: win.where
-                        Row {
-                            spacing: Theme.s4
-                            NyxIcon { anchors.verticalCenter: parent.verticalCenter; name: win.iconFor(win.label); size: 24; color: FaceKit.instMuted }
-                            SetNum { anchors.verticalCenter: parent.verticalCenter; text: win.n(win.temp); size: Theme.instTHero }
-                            Text {
-                                renderType: Theme.textCrisp
-                                anchors.baseline: parent.children[1].bottom
-                                text: win.unit + " " + (win.offline && !win.label.length ? qsTr("offline, no forecast yet") : win.label)
-                                color: FaceKit.instDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.instTCap
-                            }
-                        }
-                        Flow {
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                SetEmpty {
+                    visible: !win.hasPlace
+                    anchors.fill: parent
+                    icon: "cloud"
+                    title: qsTr("Where are you?")
+                    text: qsTr("Search for a city under Add a place, for example Boston or Kyoto, and pick the match. You can keep up to eight, and each one is remembered.")
+                }
+                SetEmpty {
+                    visible: win.hasPlace && !win.has
+                    anchors.fill: parent
+                    icon: "cloud"
+                    title: win.shownName
+                    error: !win.fetching
+                    text: win.fetching ? qsTr("Getting the forecast…") : win.status
+                }
+
+                // ═══ OVERVIEW ═══
+                Flickable {
+                    id: ovFlick
+                    visible: win.has && win.view === "overview"
+                    anchors.fill: parent
+                    clip: true
+                    contentWidth: width
+                    contentHeight: ovCol.implicitHeight + Theme.s6
+                    boundsBehavior: Flickable.StopAtBounds
+                    ColumnLayout {
+                        id: ovCol
+                        width: ovFlick.width - Theme.s5
+                        spacing: Theme.s5
+
+                        AppInst {
+                            id: hero
                             Layout.fillWidth: true
-                            spacing: Theme.s6
+                            icon: win.glyph(win.now.kind, win.now.day)
+                            headline: win.shownName
+                            subtitle: (win.shownAdmin.length ? win.shownAdmin + "  ·  " : "")
+                                      + qsTr("%1 local").arg(win.tFull(win.cityNow))
+                            status: win.fetching ? qsTr("Updating") : (win.offline ? qsTr("Offline") : qsTr("Updated"))
+                            level: win.fetching ? 1 : (win.offline ? 2 : 0)
+                            padTop: Theme.s5
+                            pad: Theme.s6
+                            stats: [
+                                { label: qsTr("Feels like"), value: win.n(win.now.feel), unit: win.unit },
+                                { label: qsTr("Wind") + (win.now.dir ? " " + win.now.dir : ""), value: win.n(win.now.wind), unit: win.wunit },
+                                { label: qsTr("Gusts"), value: win.n(win.now.gust), unit: win.wunit },
+                                { label: qsTr("Humidity"), value: win.n(win.now.hum), unit: "%", meter: win.now.hum === null || win.now.hum === undefined ? -1 : win.now.hum / 100 },
+                                { label: qsTr("Dew point"), value: win.n(win.now.dew), unit: win.unit },
+                                { label: qsTr("UV index"), value: win.f1(win.now.uv), level: win.now.uv >= 8 ? 2 : win.now.uv >= 6 ? 1 : 0,
+                                  meter: win.now.uv === null || win.now.uv === undefined ? -1 : Math.min(1, win.now.uv / 11) },
+                                { label: qsTr("Pressure"), value: win.now.press === null || win.now.press === undefined ? "" : String(win.now.press), unit: win.pressunit },
+                                { label: qsTr("Visibility"), value: win.f1(win.now.vis), unit: win.vunit },
+                                { label: qsTr("Cloud cover"), value: win.n(win.now.cloud), unit: "%", meter: win.now.cloud === null || win.now.cloud === undefined ? -1 : win.now.cloud / 100 },
+                                { label: qsTr("Rain today"), value: win.n(win.today.pop), unit: "%", meter: win.today.pop === null || win.today.pop === undefined ? -1 : win.today.pop / 100 }
+                            ]
+                            onStatTapped: win.setView("details")
+                            backdrop: [
+                                Loader {
+                                    anchors.fill: parent
+                                    active: win.open
+                                    sourceComponent: Sky {
+                                        kind: win.now.kind || "clear"
+                                        day: win.now.day !== false
+                                        cloud: Number(win.now.cloud || 0)
+                                        phase: win.liveSky ? win.skyPhase : 0
+                                    }
+                                }
+                            ]
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 128
+                                spacing: Theme.s6
+                                NyxIcon {
+                                    Layout.alignment: Qt.AlignVCenter
+                                    name: win.glyph(win.now.kind, win.now.day)
+                                    size: 40
+                                    color: Theme.text
+                                }
+                                Row {
+                                    Layout.alignment: Qt.AlignVCenter
+                                    spacing: Theme.s2
+                                    SetNum { id: bigT; text: win.n(win.now.temp); size: Theme.instTHero }
+                                    Text {
+                                        y: Theme.s2
+                                        text: win.unit
+                                        color: Theme.textMuted
+                                        font.family: Theme.fUi; font.pixelSize: Theme.tTitle
+                                        renderType: Theme.textCrisp
+                                    }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.alignment: Qt.AlignVCenter
+                                    spacing: Theme.s1
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: win.now.text || ""
+                                        color: Theme.text
+                                        font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
+                                        renderType: Theme.textCrisp
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: qsTr("High %1  ·  Low %2  ·  feels like %3").arg(win.deg(win.today.hi)).arg(win.deg(win.today.lo)).arg(win.deg(win.now.feel))
+                                        color: Theme.textMuted
+                                        font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                                        renderType: Theme.textCrisp
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: win.rainWords().text
+                                        color: win.rainWords().wet ? Theme.tealGlow : Theme.textDim
+                                        font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                                        renderType: Theme.textCrisp
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            AppCap { Layout.fillWidth: true; label: qsTr("Next 24 hours") }
+                            Dim { Layout.fillWidth: false; text: qsTr("scroll for more"); visible: hourStrip.contentWidth > hourStrip.width }
+                        }
+                        Flickable {
+                            id: hourStrip
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 108
+                            clip: true
+                            contentWidth: hourRow.width
+                            contentHeight: height
+                            boundsBehavior: Flickable.StopAtBounds
+                            Row {
+                                id: hourRow
+                                spacing: Theme.s3
+                                Repeater {
+                                    model: win.hours.slice(0, 24)
+                                    HourCell {
+                                        required property var modelData
+                                        required property int index
+                                        row: modelData
+                                        first: index === 0
+                                    }
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.s5
+                            Panel {
+                                title: qsTr("Sun")
+                                note: win.today.daylight ? qsTr("%1 h %2 min of daylight").arg(Math.floor(win.today.daylight / 3600)).arg(Math.round(win.today.daylight % 3600 / 60)) : ""
+                                Layout.alignment: Qt.AlignTop
+                                SunArc { Layout.fillWidth: true; Layout.preferredHeight: 96 }
+                            }
+                            Panel {
+                                title: qsTr("Rain, next hours")
+                                note: win.minutely.length >= 4 ? qsTr("every 15 min") : qsTr("hourly chance")
+                                Layout.alignment: Qt.AlignTop
+                                NowCast { Layout.fillWidth: true; Layout.preferredHeight: 96 }
+                            }
+                        }
+
+                        Panel {
+                            title: qsTr("The week")
+                            note: qsTr("tap for the whole forecast")
                             Repeater {
+                                model: win.days.slice(0, 7)
+                                RowLayout {
+                                    id: wkRow
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    spacing: Theme.s4
+                                    Text {
+                                        Layout.preferredWidth: 84
+                                        text: win.dayShort(wkRow.modelData.date, wkRow.index)
+                                        color: wkRow.index === 0 ? Theme.text : Theme.textMuted
+                                        font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: wkRow.index === 0 ? Font.DemiBold : Font.Normal
+                                        renderType: Theme.textCrisp
+                                    }
+                                    NyxIcon { name: win.glyph(wkRow.modelData.kind, true); size: 18; color: Theme.textMuted }
+                                    PopBar { Layout.preferredWidth: 78; pop: wkRow.modelData.pop }
+                                    Text {
+                                        Layout.preferredWidth: 34; horizontalAlignment: Text.AlignRight
+                                        text: win.deg(wkRow.modelData.lo); color: Theme.textDim
+                                        font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
+                                    }
+                                    RangeBar { Layout.fillWidth: true; lo: wkRow.modelData.lo; hi: wkRow.modelData.hi }
+                                    Text {
+                                        Layout.preferredWidth: 34
+                                        text: win.deg(wkRow.modelData.hi); color: Theme.text
+                                        font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp
+                                    }
+                                    TapHandler { onTapped: { win.selDay = wkRow.index; win.setView("days"); } }
+                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                }
+                            }
+                        }
+                        Dim { text: win.status }
+                    }
+                    ScrollRail { flick: ovFlick; visible: ovFlick.visible }
+                }
+
+                // ═══ HOURLY ═══
+                Flickable {
+                    id: hrFlick
+                    visible: win.has && win.view === "hourly"
+                    anchors.fill: parent
+                    clip: true
+                    contentWidth: width
+                    contentHeight: hrCol.implicitHeight + Theme.s6
+                    boundsBehavior: Flickable.StopAtBounds
+                    readonly property var hh: win.hours.slice(0, 48)
+                    ColumnLayout {
+                        id: hrCol
+                        width: hrFlick.width - Theme.s5
+                        spacing: Theme.s5
+
+                        AppStats {
+                            model: {
+                                var h = hrFlick.hh, hi = win.maxBy(h, "temp"), lo = win.minBy(h, "temp"),
+                                    wp = win.maxBy(h, "pop"), ww = win.maxBy(h, "gust");
+                                return [
+                                    { label: qsTr("Warmest"), value: hi < 0 ? "" : win.n(h[hi].temp), unit: hi < 0 ? "" : win.unit + "  " + win.tFull(h[hi].t).replace(":00", "") },
+                                    { label: qsTr("Coolest"), value: lo < 0 ? "" : win.n(h[lo].temp), unit: lo < 0 ? "" : win.unit + "  " + win.tFull(h[lo].t).replace(":00", "") },
+                                    { label: qsTr("Best chance of rain"), value: wp < 0 || h[wp].pop === null ? "" : String(h[wp].pop), unit: wp < 0 ? "" : "%  " + win.tFull(h[wp].t).replace(":00", "") },
+                                    { label: qsTr("Rain expected"), value: win.amt(win.sumPrecip(h)), unit: win.punit },
+                                    { label: qsTr("Strongest gust"), value: ww < 0 ? "" : win.n(h[ww].gust), unit: win.wunit }
+                                ];
+                            }
+                        }
+
+                        Panel {
+                            title: qsTr("Next 48 hours")
+                            note: qsTr("line is the temperature, dashed is how it feels, bars are the chance of rain")
+                            HourChart { Layout.fillWidth: true; Layout.preferredHeight: 200; hh: hrFlick.hh }
+                        }
+
+                        Panel {
+                            id: tbl
+                            title: qsTr("Hour by hour")
+                            pad: Theme.s4
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.s3
+                                Repeater {
+                                    model: [
+                                        { t: qsTr("Time"), w: 64 }, { t: "", w: 24 }, { t: qsTr("Temp"), w: 44 }, { t: qsTr("Feels"), w: 44 },
+                                        { t: qsTr("Rain chance"), w: 84 }, { t: qsTr("Amount"), w: 58 }, { t: qsTr("Wind"), w: 82 },
+                                        { t: qsTr("Humid"), w: 44 }, { t: qsTr("UV"), w: 28 }
+                                    ]
+                                    AppCap {
+                                        required property var modelData
+                                        Layout.preferredWidth: modelData.w
+                                        label: modelData.t
+                                    }
+                                }
+                                Item { Layout.fillWidth: true }
+                            }
+                            Repeater {
+                                model: hrFlick.hh
+                                ColumnLayout {
+                                    id: hrow
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    readonly property bool newDay: hrow.index === 0 || String(hrow.modelData.t).slice(8, 10) !== String(hrFlick.hh[hrow.index - 1].t).slice(8, 10)
+                                    Rectangle {
+                                        visible: hrow.newDay && hrow.index > 0
+                                        Layout.fillWidth: true; Layout.preferredHeight: 1
+                                        Layout.topMargin: Theme.s2; Layout.bottomMargin: Theme.s2
+                                        color: Theme.soften(Theme.text, Theme.aWash)
+                                    }
+                                    Text {
+                                        visible: hrow.newDay
+                                        Layout.topMargin: Theme.s2
+                                        text: Qt.formatDate(new Date(String(hrow.modelData.t).slice(0, 10) + "T12:00:00"), "dddd, MMM d")
+                                        color: Theme.textMuted
+                                        font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
+                                        renderType: Theme.textCrisp
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 26
+                                        spacing: Theme.s3
+                                        Text { Layout.preferredWidth: 64; text: hrow.index === 0 ? qsTr("Now") : win.tShort(hrow.modelData.t); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        NyxIcon { Layout.preferredWidth: 24; name: win.glyph(hrow.modelData.kind, hrow.modelData.day); size: 18; color: Theme.textMuted }
+                                        Text { Layout.preferredWidth: 44; text: win.deg(hrow.modelData.temp); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 44; text: win.deg(hrow.modelData.feel); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        PopBar { Layout.preferredWidth: 84; pop: hrow.modelData.pop }
+                                        Text { Layout.preferredWidth: 58; text: hrow.modelData.precip > 0 ? win.amt(hrow.modelData.precip) : "—"; color: hrow.modelData.precip > 0 ? Theme.tealGlow : Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 82; text: win.n(hrow.modelData.wind) + " " + (hrow.modelData.dir || ""); color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 44; text: win.n(hrow.modelData.hum) + "%"; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 28; text: hrow.modelData.uv > 0 ? win.n(hrow.modelData.uv) : "—"; color: hrow.modelData.uv >= 6 ? Theme.warn : Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Item { Layout.fillWidth: true }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    ScrollRail { flick: hrFlick; visible: hrFlick.visible }
+                }
+
+                // ═══ 10 DAYS ═══
+                Flickable {
+                    id: dyFlick
+                    visible: win.has && win.view === "days"
+                    anchors.fill: parent
+                    clip: true
+                    contentWidth: width
+                    contentHeight: dyCol.implicitHeight + Theme.s6
+                    boundsBehavior: Flickable.StopAtBounds
+                    ColumnLayout {
+                        id: dyCol
+                        width: dyFlick.width - Theme.s5
+                        spacing: Theme.s5
+
+                        AppStats {
+                            model: {
+                                var d = win.days, hi = win.maxBy(d, "hi"), lo = win.minBy(d, "lo"), wp = win.maxBy(d, "precip"), gu = win.maxBy(d, "gust");
+                                var wet = 0, tot = win.sumPrecip(d);
+                                for (var i = 0; i < d.length; i++) if (d[i].pop !== null && d[i].pop >= 40) wet++;
+                                return [
+                                    { label: qsTr("Warmest day"), value: hi < 0 ? "" : win.n(d[hi].hi), unit: win.unit },
+                                    { label: qsTr("Coldest night"), value: lo < 0 ? "" : win.n(d[lo].lo), unit: win.unit },
+                                    { label: qsTr("Wet days"), value: String(wet), unit: qsTr("of %1").arg(d.length) },
+                                    { label: qsTr("Rain, all days"), value: win.amt(tot), unit: win.punit },
+                                    { label: qsTr("Wettest day"), value: wp < 0 || !(d[wp].precip > 0) ? "" : win.dayShort(d[wp].date, wp) },
+                                    { label: qsTr("Top gust"), value: gu < 0 ? "" : win.n(d[gu].gust), unit: win.wunit }
+                                ];
+                            }
+                        }
+
+                        Panel {
+                            title: qsTr("Next %1 days").arg(win.days.length)
+                            note: qsTr("bars share one temperature scale")
+                            pad: Theme.s4
+                            Repeater {
+                                model: win.days
+                                Item {
+                                    id: dr
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 44
+                                    readonly property bool sel: dr.index === win.selDay
+                                    SmoothRect {
+                                        anchors.fill: parent
+                                        radius: Theme.r1
+                                        color: dr.sel ? Theme.soften(Theme.accent, 0.20) : (drHov.hovered ? Theme.soften(Theme.text, Theme.aFaint) : "transparent")
+                                        border.width: dr.sel ? 1 : 0
+                                        border.color: Theme.soften(Theme.accent, 0.75)
+                                    }
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: Theme.s4; anchors.rightMargin: Theme.s4
+                                        spacing: Theme.s4
+                                        ColumnLayout {
+                                            Layout.preferredWidth: 92
+                                            spacing: 0
+                                            Text { text: win.dayName(dr.modelData.date, dr.index); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.fillWidth: true }
+                                            Text { text: win.dayDate(dr.modelData.date); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                                        }
+                                        NyxIcon { name: win.glyph(dr.modelData.kind, true); size: 20; color: Theme.textMuted }
+                                        Text { Layout.preferredWidth: win.wide ? 118 : 0; visible: win.wide; text: dr.modelData.text; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp; elide: Text.ElideRight }
+                                        PopBar { Layout.preferredWidth: 80; pop: dr.modelData.pop }
+                                        Text {
+                                            Layout.preferredWidth: 52
+                                            text: dr.modelData.snow > 0 ? win.f1(dr.modelData.snow) + " " + (win.imperial ? "in" : "cm") : (dr.modelData.precip > 0 ? win.amt(dr.modelData.precip) + " " + win.punit : "")
+                                            color: Theme.tealGlow; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                                        }
+                                        Text { Layout.preferredWidth: 34; horizontalAlignment: Text.AlignRight; text: win.deg(dr.modelData.lo); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        RangeBar { Layout.fillWidth: true; lo: dr.modelData.lo; hi: dr.modelData.hi }
+                                        Text { Layout.preferredWidth: 34; text: win.deg(dr.modelData.hi); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp }
+                                    }
+                                    TapHandler { onTapped: win.selDay = dr.index }
+                                    HoverHandler { id: drHov; cursorShape: Qt.PointingHandCursor }
+                                }
+                            }
+                        }
+
+                        Panel {
+                            title: win.dayName(win.dayPick.date || "", win.selDay) + (win.dayPick.date ? "  ·  " + win.dayDate(win.dayPick.date) : "")
+                            note: win.dayPick.text || ""
+                            AppStats {
                                 model: [
-                                    { l: qsTr("Feels"), v: win.n(win.feel), u: win.unit },
-                                    { l: qsTr("Wind"), v: win.n(win.wind), u: win.wunit },
-                                    { l: qsTr("Humidity"), v: win.n(win.hum), u: "%" },
-                                    { l: qsTr("UV"), v: win.n(win.uv), u: "" },
-                                    { l: qsTr("AQI"), v: win.n(win.aqi), u: "" },
-                                    { l: qsTr("Sunrise"), v: win.hasSun ? win.clock(win.sunrise) : "—", u: "" },
-                                    { l: qsTr("Sunset"), v: win.hasSun ? win.clock(win.sunset) : "—", u: "" }
+                                    { label: qsTr("High"), value: win.n(win.dayPick.hi), unit: win.unit },
+                                    { label: qsTr("Low"), value: win.n(win.dayPick.lo), unit: win.unit },
+                                    { label: qsTr("Chance of rain"), value: win.n(win.dayPick.pop), unit: "%", meter: win.dayPick.pop === null || win.dayPick.pop === undefined ? -1 : win.dayPick.pop / 100 },
+                                    { label: qsTr("Rain"), value: win.dayPick.precip > 0 ? win.amt(win.dayPick.precip) : "0", unit: win.punit },
+                                    { label: qsTr("Snow"), value: win.dayPick.snow > 0 ? win.f1(win.dayPick.snow) : "", unit: win.imperial ? "in" : "cm" },
+                                    { label: qsTr("Wind up to"), value: win.n(win.dayPick.wind), unit: win.wunit },
+                                    { label: qsTr("Gusts up to"), value: win.n(win.dayPick.gust), unit: win.wunit },
+                                    { label: qsTr("UV peak"), value: win.f1(win.dayPick.uv), level: win.dayPick.uv >= 8 ? 2 : win.dayPick.uv >= 6 ? 1 : 0 },
+                                    { label: qsTr("Sunrise"), value: win.tFull(win.dayPick.sunrise) },
+                                    { label: qsTr("Sunset"), value: win.tFull(win.dayPick.sunset) }
                                 ]
-                                SetReadout {
-                                    required property var modelData
-                                    label: modelData.l
-                                    value: modelData.v
-                                    unit: modelData.u
-                                }
                             }
                         }
                     }
-                    }
+                    ScrollRail { flick: dyFlick; visible: dyFlick.visible }
+                }
 
-                    Text {
-                        renderType: Theme.textCrisp
-                        visible: win.bulletin.length > 0
+                // ═══ RAIN ═══
+                Flickable {
+                    id: rnFlick
+                    visible: win.has && win.view === "rain"
+                    anchors.fill: parent
+                    clip: true
+                    contentWidth: width
+                    contentHeight: rnCol.implicitHeight + Theme.s6
+                    boundsBehavior: Flickable.StopAtBounds
+                    readonly property var hh: win.hours.slice(0, 48)
+                    ColumnLayout {
+                        id: rnCol
+                        width: rnFlick.width - Theme.s5
+                        spacing: Theme.s5
+
+                        AppInst {
+                            Layout.fillWidth: true
+                            icon: "rain"
+                            headline: win.rainWords().text
+                            subtitle: win.rainWords().sub
+                            status: win.rainWords().wet ? qsTr("Wet") : qsTr("Dry")
+                            level: win.rainWords().wet ? 1 : 0
+                            stats: {
+                                var h = rnFlick.hh, d = win.days, wp = win.maxBy(h, "pop"), wh = win.maxBy(h, "precip"), i, wet = 0, snow = 0;
+                                for (i = 0; i < d.length; i++) { if (d[i].pop !== null && d[i].pop >= 40) wet++; snow += Number(d[i].snow || 0); }
+                                return [
+                                    { label: qsTr("This hour"), value: h.length ? win.n(h[0].pop) : "", unit: "%", meter: h.length && h[0].pop !== null ? h[0].pop / 100 : -1 },
+                                    { label: qsTr("Peak chance"), value: wp < 0 || h[wp].pop === null ? "" : String(h[wp].pop), unit: wp < 0 ? "" : "%  " + win.tFull(h[wp].t).replace(":00", "") },
+                                    { label: qsTr("Heaviest hour"), value: wh < 0 || !(h[wh].precip > 0) ? "" : win.amt(h[wh].precip), unit: win.punit },
+                                    { label: qsTr("Next 48 hours"), value: win.amt(win.sumPrecip(h)), unit: win.punit },
+                                    { label: qsTr("Today"), value: win.today.precip === undefined ? "" : win.amt(win.today.precip), unit: win.punit },
+                                    { label: qsTr("10 days"), value: win.amt(win.sumPrecip(d)), unit: win.punit },
+                                    { label: qsTr("Wet days"), value: String(wet), unit: qsTr("of %1").arg(d.length) },
+                                    { label: qsTr("Snow, 10 days"), value: snow > 0 ? win.f1(snow) : "", unit: win.imperial ? "in" : "cm" }
+                                ];
+                            }
+                        }
+
+                        Panel {
+                            title: qsTr("Next hours, every 15 minutes")
+                            note: win.minutely.length >= 4 ? win.punit + " per quarter hour" : ""
+                            NowCast { Layout.fillWidth: true; Layout.preferredHeight: 128; tall: true }
+                        }
+                        Panel {
+                            title: qsTr("Chance and amount, next 48 hours")
+                            note: qsTr("bars: chance of rain, line: amount")
+                            RainChart { Layout.fillWidth: true; Layout.preferredHeight: 150; hh: rnFlick.hh }
+                        }
+                        Panel {
+                            title: qsTr("Day by day")
+                            note: qsTr("%1 of rain, snow marked").arg(win.punit)
+                            DayBars { Layout.fillWidth: true; Layout.preferredHeight: 132 }
+                        }
+                        Dim { text: qsTr("No radar map: a radar asks a map service for tiles around your place. The forecast above is the same rain, without telling anyone where you are.") }
+                    }
+                    ScrollRail { flick: rnFlick; visible: rnFlick.visible }
+                }
+
+                // ═══ DETAILS ═══
+                Flickable {
+                    id: dtFlick
+                    visible: win.has && win.view === "details"
+                    anchors.fill: parent
+                    clip: true
+                    contentWidth: width
+                    contentHeight: dtCol.implicitHeight + Theme.s6
+                    boundsBehavior: Flickable.StopAtBounds
+                    readonly property var hh: win.hours.slice(0, 48)
+                    ColumnLayout {
+                        id: dtCol
+                        width: dtFlick.width - Theme.s5
+                        spacing: Theme.s5
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: win.wide ? 2 : 1
+                            columnSpacing: Theme.s5
+                            rowSpacing: Theme.s5
+
+                            Panel {
+                                title: qsTr("Wind")
+                                note: win.windWord(win.now.wind)
+                                Layout.alignment: Qt.AlignTop
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.s6
+                                    Compass { Layout.preferredWidth: 96; Layout.preferredHeight: 96; deg: win.now.deg === undefined ? null : win.now.deg }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: Theme.s2
+                                        Row {
+                                            spacing: Theme.s2
+                                            SetNum { text: win.n(win.now.wind); size: Theme.instTHero * 0.7 }
+                                            Text { y: Theme.s3; text: win.wunit; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        }
+                                        Dim { text: qsTr("From the %1  ·  gusts to %2 %3").arg(win.now.dir || "—").arg(win.n(win.now.gust)).arg(win.wunit) }
+                                    }
+                                }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.map(function (r) { return r.wind; }); line: Theme.accent }
+                                Dim { text: qsTr("Next 48 hours") }
+                            }
+                            Panel {
+                                title: qsTr("Pressure")
+                                note: win.pressTrend()
+                                Layout.alignment: Qt.AlignTop
+                                Row {
+                                    spacing: Theme.s2
+                                    SetNum { text: win.now.press === null || win.now.press === undefined ? "—" : String(win.now.press); size: Theme.instTHero * 0.7 }
+                                    Text { y: Theme.s3; text: win.pressunit; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 50; values: dtFlick.hh.map(function (r) { return r.press; }); line: Theme.accent }
+                                Dim { text: qsTr("Next 48 hours. Falling pressure usually means weather on the way; rising means it clears.") }
+                            }
+                            Panel {
+                                title: qsTr("Humidity and dew point")
+                                note: win.dewWord(win.now.dew)
+                                Layout.alignment: Qt.AlignTop
+                                Row {
+                                    spacing: Theme.s5
+                                    Row {
+                                        spacing: Theme.s2
+                                        SetNum { text: win.n(win.now.hum); size: Theme.instTHero * 0.7 }
+                                        Text { y: Theme.s3; text: "%"; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                    }
+                                    Dim { anchors.verticalCenter: parent.verticalCenter; Layout.fillWidth: false; text: qsTr("Dew point %1").arg(win.deg(win.now.dew)) }
+                                }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.map(function (r) { return r.hum; }); line: Theme.teal }
+                                Dim { text: qsTr("Humidity, next 48 hours. Dew point above %1 feels sticky.").arg(win.imperial ? "60°" : "16°") }
+                            }
+                            Panel {
+                                title: qsTr("UV index")
+                                note: win.uvWord(win.now.uv)
+                                Layout.alignment: Qt.AlignTop
+                                Row {
+                                    spacing: Theme.s2
+                                    SetNum { text: win.f1(win.now.uv); size: Theme.instTHero * 0.7 }
+                                    Text { y: Theme.s3; text: qsTr("now, peak %1 today").arg(win.f1(win.today.uv)); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                }
+                                UvScale { Layout.fillWidth: true; Layout.preferredHeight: 26; uv: Number(win.now.uv || 0) }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.slice(0, 24).map(function (r) { return r.uv; }); line: Theme.warn }
+                                Dim { text: qsTr("Next 24 hours. From 3 on, sunscreen; from 8, shade at midday.") }
+                            }
+                            Panel {
+                                title: qsTr("Visibility and cloud")
+                                note: win.visWord(win.now.vis)
+                                Layout.alignment: Qt.AlignTop
+                                Row {
+                                    spacing: Theme.s6
+                                    Row {
+                                        spacing: Theme.s2
+                                        SetNum { text: win.f1(win.now.vis); size: Theme.instTHero * 0.7 }
+                                        Text { y: Theme.s3; text: win.vunit; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                    }
+                                    Row {
+                                        spacing: Theme.s2
+                                        SetNum { text: win.n(win.now.cloud); size: Theme.instTHero * 0.7 }
+                                        Text { y: Theme.s3; text: qsTr("%  cloud, %1").arg(win.cloudWord(win.now.cloud)); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                    }
+                                }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.map(function (r) { return r.cloud; }); line: Theme.textMuted }
+                                Dim { text: qsTr("Cloud cover, next 48 hours.") }
+                            }
+                            Panel {
+                                title: qsTr("Sun and moon")
+                                note: win.moon().name
+                                Layout.alignment: Qt.AlignTop
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.s6
+                                    MoonDisc { Layout.preferredWidth: 56; Layout.preferredHeight: 56 }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: Theme.s1
+                                        Say { text: qsTr("Sunrise %1  ·  sunset %2").arg(win.tFull(win.today.sunrise)).arg(win.tFull(win.today.sunset)) }
+                                        Dim {
+                                            text: {
+                                                var a = win.days.length > 1 ? Number(win.days[1].daylight) - Number(win.today.daylight) : 0;
+                                                var s = Math.round(Math.abs(a));
+                                                var t = Math.floor(s / 60) + " min " + (s % 60) + " s";
+                                                return win.days.length > 1 ? (a >= 0 ? qsTr("Tomorrow is %1 longer.").arg(t) : qsTr("Tomorrow is %1 shorter.").arg(t)) : "";
+                                            }
+                                        }
+                                        Dim { text: qsTr("Moon %1% lit").arg(win.moon().lit) }
+                                    }
+                                }
+                                SunArc { Layout.fillWidth: true; Layout.preferredHeight: 80 }
+                            }
+                        }
+                        Dim { text: win.status }
+                    }
+                    ScrollRail { flick: dtFlick; visible: dtFlick.visible }
+                }
+            }
+        }
+    }
+
+    // ── charts ────────────────────────────────────────────────────
+
+    // the day's arc: sunrise to sunset, a dot where the sun is, tinted before and after
+    component SunArc: Canvas {
+        id: sa
+        readonly property real rise: win.mins(win.today.sunrise || "")
+        readonly property real set: win.mins(win.today.sunset || "")
+        readonly property real nowM: win.mins(win.cityNow)
+        onRiseChanged: requestPaint()
+        onSetChanged: requestPaint()
+        onNowMChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        Connections { target: Theme; function onLookMagmaChanged() { sa.requestPaint(); } }
+        onPaint: {
+            var ctx = getContext("2d");
+            ctx.reset();
+            if (sa.rise < 0 || sa.set <= sa.rise) return;
+            var w = width, h = height, base = h - 18, pad = 10;
+            ctx.strokeStyle = Theme.soften(Theme.text, 0.28);
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(0, base); ctx.lineTo(w, base); ctx.stroke();
+            function px(k) { return pad + (w - 2 * pad) * k; }
+            function py(k) { return base - Math.sin(Math.PI * Math.max(0, Math.min(1, k))) * (base - 8); }
+            var k = (sa.nowM - sa.rise) / (sa.set - sa.rise);
+            // the part of the arc already travelled
+            ctx.beginPath();
+            var steps = 60, i, kk;
+            ctx.moveTo(px(0), py(0));
+            for (i = 1; i <= steps; i++) { kk = i / steps; if (kk > Math.min(1, Math.max(0, k))) break; ctx.lineTo(px(kk), py(kk)); }
+            ctx.strokeStyle = Theme.warn; ctx.lineWidth = 2; ctx.stroke();
+            ctx.beginPath();
+            for (i = 0; i <= steps; i++) { kk = i / steps; if (i === 0) ctx.moveTo(px(kk), py(kk)); else ctx.lineTo(px(kk), py(kk)); }
+            ctx.strokeStyle = Theme.soften(Theme.text, 0.22); ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]);
+            if (k >= 0 && k <= 1) {
+                ctx.beginPath(); ctx.arc(px(k), py(k), 5, 0, Math.PI * 2);
+                ctx.fillStyle = Theme.warn; ctx.fill();
+            } else {
+                ctx.beginPath(); ctx.arc(px(k < 0 ? 0 : 1), base, 4, 0, Math.PI * 2);
+                ctx.fillStyle = Theme.textDim; ctx.fill();
+            }
+            ctx.fillStyle = Theme.textMuted;
+            ctx.font = Theme.tCaption + "px \"" + Theme.fNum + "\"";
+            ctx.textAlign = "left"; ctx.fillText("↑ " + win.tFull(win.today.sunrise), 2, h - 3);
+            ctx.textAlign = "right"; ctx.fillText("↓ " + win.tFull(win.today.sunset), w - 2, h - 3);
+        }
+    }
+
+    // 15-minute rain as bars (or hourly chance when the service has no short-range rain for the place)
+    component NowCast: Item {
+        id: nc
+        property bool tall: false
+        readonly property bool quarter: win.minutely.length >= 4
+        readonly property var rows: nc.quarter ? win.minutely : win.hours.slice(0, 12)
+        readonly property real peak: {
+            var m = nc.quarter ? win.wetMin * 4 : 100;
+            for (var i = 0; i < nc.rows.length; i++) {
+                var v = nc.quarter ? Number(nc.rows[i].v || 0) : Number(nc.rows[i].pop || 0);
+                if (v > m) m = v;
+            }
+            return m;
+        }
+        Row {
+            anchors.left: parent.left; anchors.right: parent.right
+            anchors.top: parent.top; anchors.bottom: lab.top
+            anchors.bottomMargin: Theme.s2
+            spacing: 2
+            Repeater {
+                model: nc.rows
+                Item {
+                    id: bar
+                    required property var modelData
+                    required property int index
+                    width: (parent.width - (nc.rows.length - 1) * 2) / Math.max(1, nc.rows.length)
+                    height: parent.height
+                    readonly property real v: nc.quarter ? Number(bar.modelData.v || 0) : Number(bar.modelData.pop || 0)
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width; height: 3; radius: 1
+                        color: Theme.soften(Theme.text, Theme.aWash)
+                    }
+                    Rectangle {
+                        anchors.bottom: parent.bottom
                         width: parent.width
-                        text: win.bulletin
-                        color: FaceKit.instMuted
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.instTCap
-                        wrapMode: Text.WordWrap
+                        height: Math.max(bar.v > 0 ? 3 : 0, parent.height * bar.v / nc.peak)
+                        radius: 2
+                        color: nc.quarter ? Theme.soften(Theme.teal, 0.92) : Theme.soften(Theme.teal, 0.25 + 0.65 * bar.v / 100)
                     }
+                }
+            }
+        }
+        Item {
+            id: lab
+            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+            height: 14
+            Text {
+                anchors.left: parent.left
+                text: qsTr("now")
+                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: nc.quarter ? qsTr("+%1 h").arg(Math.round(nc.rows.length / 8 * 10) / 10) : win.tShort((nc.rows[Math.floor(nc.rows.length / 2)] || {}).t || "")
+                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+            }
+            Text {
+                anchors.right: parent.right
+                text: nc.quarter ? qsTr("+%1 h").arg(Math.round(nc.rows.length / 4 * 10) / 10) : win.tShort((nc.rows[nc.rows.length - 1] || {}).t || "")
+                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+            }
+        }
+    }
 
-                    Cap { text: qsTr("NEXT 24 HOURS") }
-                    Flickable {
-                        width: bodyCol.width
-                        height: 96
-                        clip: true
-                        contentWidth: hourRow.width
-                        contentHeight: height
-                        boundsBehavior: Flickable.StopAtBounds
-                        Row {
-                            id: hourRow
-                            spacing: Theme.s3
-                            Repeater {
-                                model: win.hours
-                                HourCell {
-                                    required property var modelData
-                                    row: modelData
-                                }
+    // 48 hours: chance bars at the foot, feels-like dashed, temperature line over them
+    component HourChart: Canvas {
+        id: hch
+        property var hh: []
+        onHhChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        Connections { target: Theme; function onLookMagmaChanged() { hch.requestPaint(); } }
+        onPaint: {
+            var ctx = getContext("2d");
+            ctx.reset();
+            var h = hch.hh, n = h.length;
+            if (n < 2) return;
+            var L = 34, R = 6, T = 8, B = 20, w = width - L - R, ht = height - T - B;
+            var lo = 1e9, hi = -1e9, i;
+            for (i = 0; i < n; i++) {
+                [h[i].temp, h[i].feel].forEach(function (v) { if (v !== null && v !== undefined) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+            }
+            if (lo > hi) return;
+            lo = Math.floor(lo / 5) * 5 - 2; hi = Math.ceil(hi / 5) * 5 + 2;
+            function X(k) { return L + w * k / (n - 1); }
+            function Y(v) { return T + ht * (1 - (v - lo) / (hi - lo)); }
+            ctx.font = Theme.tCaption + "px \"" + Theme.fNum + "\"";
+            ctx.lineWidth = 1;
+            // grid + y labels
+            var step = (hi - lo) > 30 ? 10 : 5;
+            for (var g = Math.ceil(lo / step) * step; g <= hi; g += step) {
+                ctx.strokeStyle = Theme.soften(Theme.text, 0.10);
+                ctx.beginPath(); ctx.moveTo(L, Y(g)); ctx.lineTo(L + w, Y(g)); ctx.stroke();
+                ctx.fillStyle = Theme.textDim; ctx.textAlign = "right";
+                ctx.fillText(g + "°", L - 6, Y(g) + 4);
+            }
+            // chance of rain: bars from the floor, a third of the height at 100 %
+            var bw = Math.max(2, w / n - 2);
+            for (i = 0; i < n; i++) {
+                var p = Number(h[i].pop || 0);
+                if (p <= 0) continue;
+                ctx.fillStyle = Theme.soften(Theme.teal, 0.18 + 0.5 * p / 100);
+                var bh = ht * 0.34 * p / 100;
+                ctx.fillRect(X(i) - bw / 2, T + ht - bh, bw, bh);
+            }
+            // night bands are marked by the x labels: a tick at every day change, a label every 6 h
+            ctx.textAlign = "center";
+            for (i = 0; i < n; i++) {
+                var hr = Number(String(h[i].t).substr(11, 2));
+                if (hr === 0) {
+                    ctx.strokeStyle = Theme.soften(Theme.text, 0.25);
+                    ctx.beginPath(); ctx.moveTo(X(i), T); ctx.lineTo(X(i), T + ht); ctx.stroke();
+                }
+                if (hr % 6 === 0) {
+                    ctx.fillStyle = Theme.textDim;
+                    ctx.fillText(win.tShort(h[i].t).replace(" ", ""), X(i), height - 5);
+                }
+            }
+            function line(key, color, dash, wd) {
+                ctx.beginPath();
+                var started = false;
+                for (var j = 0; j < n; j++) {
+                    var v = h[j][key];
+                    if (v === null || v === undefined) continue;
+                    if (!started) { ctx.moveTo(X(j), Y(v)); started = true; } else ctx.lineTo(X(j), Y(v));
+                }
+                ctx.strokeStyle = color; ctx.lineWidth = wd; ctx.lineJoin = "round";
+                ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+            }
+            line("feel", Theme.soften(Theme.text, 0.55), [4, 3], 1);
+            line("temp", Theme.accent, [], 2);
+            // the first point
+            if (h[0].temp !== null) { ctx.beginPath(); ctx.arc(X(0), Y(h[0].temp), 3.5, 0, Math.PI * 2); ctx.fillStyle = Theme.accent; ctx.fill(); }
+        }
+    }
+
+    // 48-hour chance (bars) and amount (line)
+    component RainChart: Canvas {
+        id: rch
+        property var hh: []
+        onHhChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        Connections { target: Theme; function onLookMagmaChanged() { rch.requestPaint(); } }
+        onPaint: {
+            var ctx = getContext("2d");
+            ctx.reset();
+            var h = rch.hh, n = h.length;
+            if (n < 2) return;
+            var L = 34, R = 6, T = 8, B = 20, w = width - L - R, ht = height - T - B, i;
+            function X(k) { return L + w * k / (n - 1); }
+            ctx.font = Theme.tCaption + "px \"" + Theme.fNum + "\"";
+            [0, 50, 100].forEach(function (g) {
+                var y = T + ht * (1 - g / 100);
+                ctx.strokeStyle = Theme.soften(Theme.text, 0.10); ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + w, y); ctx.stroke();
+                ctx.fillStyle = Theme.textDim; ctx.textAlign = "right"; ctx.fillText(g + "%", L - 6, y + 4);
+            });
+            var bw = Math.max(2, w / n - 2);
+            for (i = 0; i < n; i++) {
+                var p = Number(h[i].pop || 0);
+                ctx.fillStyle = Theme.soften(Theme.teal, 0.20 + 0.65 * p / 100);
+                var bh = ht * p / 100;
+                ctx.fillRect(X(i) - bw / 2, T + ht - bh, bw, bh);
+            }
+            var peak = win.imperial ? 0.1 : 2;
+            for (i = 0; i < n; i++) peak = Math.max(peak, Number(h[i].precip || 0));
+            ctx.beginPath();
+            for (i = 0; i < n; i++) {
+                var y2 = T + ht * (1 - Number(h[i].precip || 0) / peak);
+                if (i === 0) ctx.moveTo(X(i), y2); else ctx.lineTo(X(i), y2);
+            }
+            ctx.strokeStyle = Theme.text; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.fillStyle = Theme.textDim; ctx.textAlign = "left";
+            ctx.fillText(win.amt(peak) + " " + win.punit + "/h", L + 4, T + 10);
+            ctx.textAlign = "center";
+            for (i = 0; i < n; i++) {
+                var hr = Number(String(h[i].t).substr(11, 2));
+                if (hr % 6 === 0) { ctx.fillStyle = Theme.textDim; ctx.fillText(win.tShort(h[i].t).replace(" ", ""), X(i), height - 5); }
+            }
+        }
+    }
+
+    // ten daily totals, snow marked
+    component DayBars: Item {
+        id: db
+        readonly property real peak: {
+            var m = win.imperial ? 0.25 : 5;
+            for (var i = 0; i < win.days.length; i++) m = Math.max(m, Number(win.days[i].precip || 0));
+            return m;
+        }
+        Row {
+            anchors.fill: parent
+            spacing: Theme.s3
+            Repeater {
+                model: win.days
+                Item {
+                    id: col
+                    required property var modelData
+                    required property int index
+                    width: (parent.width - (win.days.length - 1) * Theme.s3) / Math.max(1, win.days.length)
+                    height: parent.height
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: Theme.s2
+                        Text {
+                            Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
+                            text: col.modelData.precip > 0 ? win.amt(col.modelData.precip) : "—"
+                            color: col.modelData.precip > 0 ? Theme.text : Theme.textDim
+                            font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                        }
+                        Item {
+                            Layout.fillWidth: true; Layout.fillHeight: true
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.bottom: parent.bottom
+                                width: Math.min(28, parent.width)
+                                height: Math.max(col.modelData.precip > 0 ? 3 : 0, parent.height * Number(col.modelData.precip || 0) / db.peak)
+                                radius: 3
+                                color: col.modelData.snow > 0 ? Theme.lookPale : Theme.soften(Theme.teal, 0.9)
+                                opacity: col.index === 0 ? 1 : 0.8
                             }
                         }
-                    }
-
-                    Cap { text: qsTr("THE WEEK") }
-                    Row {
-                        spacing: Theme.s3
-                        Repeater {
-                            model: win.days
-                            DayCell {
-                                required property var modelData
-                                required property int index
-                                row: modelData
-                                today: index === 0
-                                cellW: Math.max(88, Math.floor((bodyCol.width - Theme.s3 * 6) / 7 / 4) * 4)
-                            }
+                        Text {
+                            Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
+                            text: win.dayShort(col.modelData.date, col.index)
+                            color: col.index === 0 ? Theme.text : Theme.textMuted
+                            font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                         }
                     }
                 }
             }
-            ScrollRail {
-                flick: wxFlick
-                visible: win.hasPlace
-                anchors.right: parent.right
-                anchors.top: parent.top; anchors.bottom: parent.bottom
+        }
+    }
+
+    // a wind compass: N at the top, the arrow points the way the wind blows
+    component Compass: Canvas {
+        id: cp
+        property var deg: null
+        onDegChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        Connections { target: Theme; function onLookMagmaChanged() { cp.requestPaint(); } }
+        onPaint: {
+            var ctx = getContext("2d");
+            ctx.reset();
+            var c = width / 2, r = c - 4;
+            ctx.strokeStyle = Theme.soften(Theme.text, 0.28); ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.stroke();
+            for (var i = 0; i < 16; i++) {
+                var a = i * Math.PI / 8, l = i % 4 === 0 ? 7 : 3;
+                ctx.beginPath();
+                ctx.moveTo(c + Math.sin(a) * (r - l), c - Math.cos(a) * (r - l));
+                ctx.lineTo(c + Math.sin(a) * r, c - Math.cos(a) * r);
+                ctx.stroke();
+            }
+            ctx.fillStyle = Theme.textMuted; ctx.font = Theme.tCaption + "px \"" + Theme.fNum + "\""; ctx.textAlign = "center";
+            ctx.fillText("N", c, 15); ctx.fillText("S", c, width - 8);
+            ctx.fillText("E", width - 10, c + 4); ctx.fillText("W", 10, c + 4);
+            if (cp.deg === null || cp.deg === undefined) return;
+            var t = (Number(cp.deg) + 180) * Math.PI / 180;       // wind is reported as where it comes FROM
+            var tx = c + Math.sin(t) * (r - 18), ty = c - Math.cos(t) * (r - 18);
+            var bx = c - Math.sin(t) * (r - 26), by = c + Math.cos(t) * (r - 26);
+            ctx.strokeStyle = Theme.accent; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty); ctx.stroke();
+            ctx.fillStyle = Theme.accent;
+            ctx.beginPath();
+            ctx.moveTo(tx, ty);
+            ctx.lineTo(tx - Math.sin(t - 0.5) * 9, ty + Math.cos(t - 0.5) * 9);
+            ctx.lineTo(tx - Math.sin(t + 0.5) * 9, ty + Math.cos(t + 0.5) * 9);
+            ctx.closePath(); ctx.fill();
+        }
+    }
+
+    // the UV scale 0 to 11+, a marker where it is now
+    component UvScale: Item {
+        id: uvs
+        property real uv: 0
+        Rectangle {
+            id: trk
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width; height: 6; radius: 3
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: Theme.soften(Theme.teal, 0.85) }
+                GradientStop { position: 0.45; color: Theme.soften(Theme.warn, 0.85) }
+                GradientStop { position: 1.0; color: Theme.soften(Theme.danger, 0.95) }
             }
         }
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            x: Math.max(0, Math.min(1, uvs.uv / 11)) * (parent.width - width)
+            width: 8; height: 18; radius: 4
+            color: Theme.text
+            border.width: 1; border.color: Theme.soften(Theme.void_, 0.8)
+        }
+    }
 
-        Text {
-            renderType: Theme.textCrisp
-            Layout.fillWidth: true
-            text: win.fetching ? qsTr("Updating…") : win.status
-            color: FaceKit.instDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.instTCap
-            elide: Text.ElideRight
+    // the moon tonight, lit side drawn by scanline
+    component MoonDisc: Canvas {
+        id: md
+        onWidthChanged: requestPaint()
+        Connections { target: Theme; function onLookMagmaChanged() { md.requestPaint(); } }
+        onPaint: {
+            var ctx = getContext("2d");
+            ctx.reset();
+            var m = win.moon(), c = width / 2, r = c - 2;
+            ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2);
+            ctx.fillStyle = Theme.soften(Theme.text, 0.10); ctx.fill();
+            ctx.strokeStyle = Theme.soften(Theme.text, 0.35); ctx.lineWidth = 1; ctx.stroke();
+            var k = Math.cos(2 * Math.PI * m.p);
+            ctx.fillStyle = Theme.lookPale;
+            for (var y = -r + 0.5; y < r; y += 1) {
+                var hw = Math.sqrt(Math.max(0, r * r - y * y)), t = k * hw, x0, x1;
+                if (m.p < 0.5) { x0 = t; x1 = hw; } else { x0 = -hw; x1 = -t; }
+                if (x1 > x0) ctx.fillRect(c + x0, c + y - 0.5, x1 - x0, 1);
+            }
         }
     }
 }
