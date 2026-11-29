@@ -259,13 +259,14 @@ SetPage {
                         : modelData.reachable ? qsTr("REACHABLE") : qsTr("OFFLINE")
                 caption: String(modelData.name || modelData.id || qsTr("Phone"))
                 detail: modelData.pairRequestedByPeer
-                        ? qsTr("Asking to pair · accept only if you recognise it")
+                        ? qsTr("accept only if you recognise it")
                         : modelData.paired ? qsTr("Ready to use")
                         : qsTr("Not paired")
                 // the phone the rows below act on wears the chip (it had a pseudo-row of its own)
                 chip: picked ? qsTr("Selected") : ""
                 chipTone: "ok"
-                selected: picked
+                // marked by the chip alone: no accent stripe (Direction A rows carry none), no arrow
+                chevron: !picked
                 interactive: true
                 onActivated: page.selectedDeviceId = String(modelData.id || "")
             }
