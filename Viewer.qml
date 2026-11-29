@@ -645,7 +645,11 @@ AppWindow {
           unit: "%", lit: win.zoom !== "fit" },
         { label: qsTr("Rotation"), value: win.current.length ? String(win.rot) : "", unit: "°",
           lit: win.rot !== 0 },
-        { label: qsTr("Taken"), value: String(win.exif.DateTimeOriginal || win.exif.DateTime || "").substring(0, 10) },
+        // EXIF writes a date as "2026:11:21 17:42:08"; the colons in the DATE
+        // half are an EXIF convention, not a format anyone reads, so the stat
+        // says it the way the rest of the system says a date
+        { label: qsTr("Taken"),
+          value: String(win.exif.DateTimeOriginal || win.exif.DateTime || "").substring(0, 10).replace(/:/g, "-") },
         { label: qsTr("Camera"), value: String(win.exif.Model || "") },
         { label: qsTr("Every"), value: win.playing ? String(win.interval) : "", unit: qsTr("s"), lit: win.playing }
     ]
@@ -670,8 +674,11 @@ AppWindow {
             icon: "img"
             label: qsTr("Picture")
             headline: win.currentName.length ? win.currentName : qsTr("No picture open")
+            // the caption is ONE short line, as every shell row's is: the
+            // folder's NAME, not the whole path (the status line at the foot
+            // already carries the path in full)
             subtitle: win.current.length
-                      ? (win.folder.length ? win.folder : "")
+                      ? (win.folder.length ? win.folder.split("/").filter(function (p) { return p !== ""; }).pop() || "/" : "")
                       : qsTr("Open a picture, or drop one on the window")
             status: win.playing ? qsTr("Slideshow")
                   : (win.current.length ? qsTr("%1 of %2").arg(win.index + 1).arg(win.files.length)
