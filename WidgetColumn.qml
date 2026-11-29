@@ -272,6 +272,10 @@ Flickable {
         lineHeight: Math.round(font.pixelSize * 1.4)
         renderType: Theme.textCrisp
         verticalAlignment: Text.AlignVCenter
+        // a whole-pixel width: a Text's own width is its measured one (49.70 px), and everything that sits
+        // after it or against its right edge (a legend dot, the next chip, a right-aligned reading) inherited
+        // the fraction and drew its glyphs and edges between device pixels
+        width: Math.ceil(implicitWidth)
     }
     // the section label: tLabel caps, tracked, never boxed (FxLabel)
     component Label: T {
@@ -288,11 +292,11 @@ Flickable {
         property real value: 0
         height: 8
         SmoothRect { anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.soften(Theme.void_, 0.9)
-            border.width: 1; border.color: Theme.soften(Theme.text, 0.07) }
+            border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
         Rectangle {
-            x: 1; y: 1; antialiasing: true
-            width: Math.round(Math.max(parent.height - 2, (parent.width - 2) * Math.max(0, Math.min(1, b.value))))
-            height: parent.height - 2; radius: height / 2
+            x: Theme.hair; y: Theme.hair; antialiasing: true
+            width: Theme.px(Math.max(parent.height - 2 * Theme.hair, (parent.width - 2 * Theme.hair) * Math.max(0, Math.min(1, b.value))))
+            height: parent.height - 2 * Theme.hair; radius: height / 2
             gradient: Gradient { orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: Theme.lookLayer[3] }
                 GradientStop { position: 1; color: Theme.lookLayer[5] } }
@@ -326,6 +330,15 @@ Flickable {
         Component.onCompleted: requestPaint()
     }
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    // WHOLE DEVICE PIXELS (pixel-grid pass; the Alienware's Widgets.qml onBase/mid, on Theme.px). A position that
+    // lands between device pixels draws every edge and glyph on it soft or dotted, so cards place by these and
+    // never by a bare "/ 2". `mid` centres `inner` in `outer`; `snap` rounds a free coordinate or length.
+    function snap(v) { return Theme.px(v); }
+    function mid(outer, inner) { return Theme.px((outer - inner) / 2); }
+    function onBase(ref, me) { return Theme.px(ref.y + ref.baselineOffset - me.baselineOffset); }
+    // a Canvas line of one DEVICE pixel: a vertex on a pixel centre (+0.5 device px), so the stroke is one solid
+    // row or column and never a pair of half-strength ones
+    function crisp(v) { return (Math.round(v * col.dpr) + 0.5) / col.dpr; }
     // the house glyph (SetGlyph: ring-less at <= 20 px, a disc with the look's ring above); ink Theme.textBase
     component Glyph: SetGlyph {
         color: Theme.textBase
@@ -501,7 +514,7 @@ Flickable {
             Column {
                 id: clockCol
                 x: Theme.s6
-                y: cf.hasNew ? Theme.s6 : (cf.height - height) / 2
+                y: cf.hasNew ? Theme.s6 : col.mid(cf.height, height)
                 width: parent.width - 2 * Theme.s6
                 spacing: Theme.s4
                 Item {
@@ -518,8 +531,8 @@ Flickable {
                     visible: cf.hasNew && col.h("clockBare", "") !== ""
                     width: parent.width; height: 64
                     // the numeral and its seconds/AM column centre together as one group
-                    readonly property real grpW: bigT.implicitWidth + Theme.s4 + apCol.implicitWidth
-                    T { id: bigT; x: Math.max(0, (bigWrap.width - bigWrap.grpW) / 2)
+                    readonly property real grpW: bigT.width + Theme.s4 + Math.ceil(apCol.implicitWidth)
+                    T { id: bigT; x: Math.max(0, col.mid(bigWrap.width, bigWrap.grpW))
                         text: col.h("clockBare", ""); mono: false; font.pixelSize: 56; font.weight: Font.Light; lineHeight: 64 }
                     Column {
                         id: apCol
@@ -544,7 +557,7 @@ Flickable {
                 }
 
                 // the world clock: ClockApp's own zone list, so a zone added there shows up here
-                Rectangle { visible: cf.hasNew && cf.zones.length > 0; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { visible: cf.hasNew && cf.zones.length > 0; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
                 Label { visible: cf.hasNew && cf.zones.length > 0; text: qsTr("World clock") }
                 Column {
                     visible: cf.hasNew && cf.zones.length > 0
@@ -574,7 +587,7 @@ Flickable {
                 T { visible: cf.hasNew && col.h("clockZonesMore", 0) > 0; text: qsTr("+%1 more in Clock").arg(col.h("clockZonesMore", 0)); font.pixelSize: Theme.tCaption; color: Theme.textDim }
 
                 // alarms, timers and what is ringing
-                Rectangle { visible: cf.hasNew; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { visible: cf.hasNew; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
                 Label { visible: cf.hasNew; text: qsTr("Next") }
                 Repeater {
                     model: cf.hasNew ? cf.ringing : []
@@ -636,7 +649,7 @@ Flickable {
             readonly property var rowsList: vf.hasView ? vf.view.rows : []
             readonly property var topCpu: vf.hasView ? vf.view.topCpu : []
             readonly property var topMem: vf.hasView ? vf.view.topMem : []
-            readonly property real colW: (vCol.width - Theme.s6) / 2
+            readonly property real colW: Math.floor((vCol.width - Theme.s6) / 2)
             implicitHeight: vCol.implicitHeight + 2 * Theme.s6
 
             // a series' colour: the line token, the look's pale rung, a quiet text tone for the third
@@ -652,8 +665,8 @@ Flickable {
             // of a series sit at the right edge and fill leftward, so a young history reads as young
             function paintGraph(c, w, h, g) {
                 c.reset();
-                c.strokeStyle = Qt.rgba(1, 1, 1, 0.07); c.lineWidth = 1;
-                for (var k = 1; k < 4; k++) { var gy = Math.round(k * h / 4) + 0.5; c.beginPath(); c.moveTo(0, gy); c.lineTo(w, gy); c.stroke(); }
+                c.strokeStyle = Qt.rgba(1, 1, 1, 0.07); c.lineWidth = Theme.hair;
+                for (var k = 1; k < 4; k++) { var gy = col.crisp(k * h / 4); c.beginPath(); c.moveTo(0, gy); c.lineTo(w, gy); c.stroke(); }
                 if (!g) return;
                 var order = g.series.slice().sort(function (a, b) { return b.tone - a.tone; });
                 for (var si = 0; si < order.length; si++) {
@@ -683,11 +696,14 @@ Flickable {
             function paintCores(c, w, h, cores) {
                 c.reset();
                 if (!cores || cores.length === 0) return;
-                var n = cores.length, gap = 2, bw = Math.max(2, (w - (n - 1) * gap) / n);
+                // every bar edge on a whole device pixel: a fractional bar width (150 px over 20 cores) put the edges
+                // on fractions and the gaps between the bars came out a pixel wide, then two, then one
+                var n = cores.length, gap = 2, pitch = (w + gap) / n;
                 for (var i = 0; i < n; i++) {
-                    var x = i * (bw + gap), v = Math.max(0, Math.min(1, cores[i]));
-                    c.fillStyle = Qt.rgba(1, 1, 1, 0.10); c.fillRect(x, 0, bw, h);
-                    c.fillStyle = vf.rgba(col.vitalsLine, 0.7 + 0.3 * v); c.fillRect(x, h - Math.max(2, v * h), bw, Math.max(2, v * h));
+                    var x0 = col.snap(i * pitch), x1 = col.snap((i + 1) * pitch - gap), bw = Math.max(1, x1 - x0);
+                    var v = Math.max(0, Math.min(1, cores[i])), bh = col.snap(Math.max(2, v * h));
+                    c.fillStyle = Qt.rgba(1, 1, 1, 0.10); c.fillRect(x0, 0, bw, h);
+                    c.fillStyle = vf.rgba(col.vitalsLine, 0.7 + 0.3 * v); c.fillRect(x0, h - bh, bw, bh);
                 }
             }
 
@@ -721,10 +737,10 @@ Flickable {
                         model: col.h("vitRings", [])
                         delegate: Item {
                             required property var modelData
-                            width: (rings.width - Theme.s4) / 2
+                            width: Math.floor((rings.width - Theme.s4) / 2)
                             height: 168
                             Ring {
-                                x: Math.round((parent.width - 120) / 2)
+                                x: col.mid(parent.width, 120)
                                 p: modelData.p
                                 T { anchors.centerIn: parent; text: Math.round(modelData.p * 100) + "%"; font.pixelSize: Theme.tTitle
                                     font.family: Theme.fUiTitle; font.weight: Font.Medium; lineHeight: 26 }
@@ -736,7 +752,7 @@ Flickable {
                         }
                     }
                 }
-                Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
 
                 // ── the live graphs ──
                 Item {
@@ -813,7 +829,7 @@ Flickable {
                 }
 
                 // ── who is using it: the top three by processor and by memory, same-named processes summed ──
-                Rectangle { visible: vf.hasView; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { visible: vf.hasView; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
                 Label { visible: vf.hasView; text: qsTr("Top consumers") }
                 Row {
                     visible: vf.hasView
@@ -836,7 +852,7 @@ Flickable {
                                     required property int index
                                     readonly property var it: tc.list[tr.index]
                                     width: tc.width; height: 24
-                                    T { x: 0; y: 0; width: parent.width - valT.implicitWidth - Theme.s4; elide: Text.ElideRight
+                                    T { x: 0; y: 0; width: parent.width - valT.width - Theme.s4; elide: Text.ElideRight
                                         text: tr.it ? tr.it.name : ""; font.pixelSize: Theme.tLabel; lineHeight: 18 }
                                     T { id: valT; anchors.right: parent.right; y: 0; text: tr.it ? tr.it.val : ""; mono: true
                                         font.pixelSize: Theme.tLabel; lineHeight: 18; color: Theme.textMuted }
@@ -850,7 +866,7 @@ Flickable {
                 }
 
                 // ── the machine: a meter each for storage, fans and battery, two to a row (the band picks the colour) ──
-                Rectangle { visible: vf.hasView && vf.rowsList.length > 0; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { visible: vf.hasView && vf.rowsList.length > 0; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
                 Label { visible: vf.hasView && vf.rowsList.length > 0; text: qsTr("Machine") }
                 Grid {
                     visible: vf.hasView && vf.rowsList.length > 0
@@ -869,10 +885,10 @@ Flickable {
                             T { text: mr.it ? mr.it.val : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: 18; anchors { right: parent.right; top: parent.top }
                                 color: vf.bandColor(mr.it ? mr.it.band : 0, Theme.text) }
                             SmoothRect { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 6
-                                radius: 3; antialiasing: true; color: Theme.soften(Theme.void_, 0.9); border.width: 1; border.color: Theme.soften(Theme.text, 0.07)
+                                radius: 3; antialiasing: true; color: Theme.soften(Theme.void_, 0.9); border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07)
                                 Rectangle {
-                                    x: 1; y: 1; antialiasing: true; height: parent.height - 2; radius: height / 2
-                                    width: Math.round(Math.max(height, (parent.width - 2) * Math.max(0, Math.min(1, mr.it ? mr.it.v : 0))))
+                                    x: Theme.hair; y: Theme.hair; antialiasing: true; height: parent.height - 2 * Theme.hair; radius: height / 2
+                                    width: Theme.px(Math.max(height, (parent.width - 2 * Theme.hair) * Math.max(0, Math.min(1, mr.it ? mr.it.v : 0))))
                                     gradient: Gradient { orientation: Gradient.Horizontal
                                         GradientStop { position: 0; color: mr.it && mr.it.band > 0 ? Theme.soften(vf.bandColor(mr.it.band, Theme.text), 0.55) : Theme.lookLayer[3] }
                                         GradientStop { position: 1; color: mr.it && mr.it.band > 0 ? vf.bandColor(mr.it.band, Theme.text) : Theme.lookLayer[5] } }
@@ -883,7 +899,7 @@ Flickable {
                 }
 
                 // ── the small facts: load, tasks, swap, VRAM, named temperatures, sound, Bluetooth ──
-                Rectangle { visible: vf.hasView && vf.statsList.length > 0; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { visible: vf.hasView && vf.statsList.length > 0; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
                 Label { visible: vf.hasView && vf.statsList.length > 0; text: qsTr("System") }
                 Grid {
                     visible: vf.hasView && vf.statsList.length > 0
@@ -899,7 +915,7 @@ Flickable {
                             readonly property var it: vf.statsList[st.index]
                             width: vf.colW; height: 18
                             T { id: stK; text: st.it ? st.it.k : ""; color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 18 }
-                            T { anchors.right: parent.right; width: parent.width - stK.implicitWidth - Theme.s4; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+                            T { anchors.right: parent.right; width: parent.width - stK.width - Theme.s4; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
                                 text: st.it ? st.it.v : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: 18
                                 color: vf.bandColor(st.it && st.it.band ? st.it.band : 0, Theme.textMuted) }
                         }
@@ -934,8 +950,8 @@ Flickable {
                     onAvailableChanged: if (available) requestPaint()
                     onPaint: {
                         var c = getContext("2d"); c.reset();
-                        c.strokeStyle = Qt.rgba(1, 1, 1, 0.07); c.lineWidth = 1;
-                        for (var g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, g * 30 + 0.5); c.lineTo(width, g * 30 + 0.5); c.stroke(); }
+                        c.strokeStyle = Qt.rgba(1, 1, 1, 0.07); c.lineWidth = Theme.hair;
+                        for (var g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, col.crisp(g * 30)); c.lineTo(width, col.crisp(g * 30)); c.stroke(); }
                         var s = trace.samples || [];
                         if (s.length < 2) return;
                         c.strokeStyle = col.vitalsLine; c.lineWidth = 2; c.lineJoin = "round"; c.beginPath();
@@ -992,8 +1008,8 @@ Flickable {
                 model: sf.rows
                 delegate: Rectangle {
                     required property int index
-                    x: Theme.s6; y: sf.firstY + index * sf.pitch + Theme.s9 - 1
-                    width: sf.width - 2 * Theme.s6; height: 1
+                    x: Theme.s6; y: sf.firstY + index * sf.pitch + Theme.s9 - Theme.hair
+                    width: sf.width - 2 * Theme.s6; height: Theme.hair
                     color: Theme.soften(Theme.text, 0.10)
                 }
             }
@@ -1018,7 +1034,7 @@ Flickable {
                         x: 0; y: Theme.s9 - 4 - 16
                         width: 16; height: 16; radius: Theme.s2; antialiasing: true
                         color: nr.modelData.done ? Theme.soften(Theme.accent, 0.55) : (boxArea.containsMouse ? Theme.soften(Theme.text, 0.10) : "transparent")
-                        border.width: 1
+                        border.width: Theme.hair
                         border.color: nr.modelData.done ? Theme.lookSeam : Theme.soften(Theme.text, boxArea.containsMouse ? 0.60 : 0.35)
                         NyxIcon { visible: nr.modelData.done === true; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.text }
                         MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
@@ -1179,7 +1195,7 @@ Flickable {
                                 anchors.centerIn: parent; width: 34; height: 34; radius: Theme.r2; antialiasing: true
                                 color: cell.today ? Theme.soften(Theme.accent, 0.55)
                                      : Theme.soften(Theme.text, dayArea.pressed ? 0.14 : (cell.sel ? 0.08 : 0.06))
-                                border.width: cell.today || cell.sel ? 1 : 0
+                                border.width: cell.today || cell.sel ? Theme.hair : 0
                                 border.color: cell.today ? Theme.lookSeam : Theme.soften(Theme.accent, Theme.aStrong)
                             }
                             T { anchors.centerIn: parent; visible: cell.inMonth; text: cell.d; mono: true
@@ -1221,7 +1237,7 @@ Flickable {
                     visible: !!cf.ag
                     width: parent.width
                     spacing: Theme.s2
-                    Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.text, 0.08) }
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
                     Item {
                         width: parent.width; height: Theme.lhLabel + Theme.s4
                         Label { anchors.bottom: parent.bottom
@@ -1251,7 +1267,7 @@ Flickable {
                             }
                             Rectangle { x: 70; width: 3; height: 28; radius: 1; anchors.verticalCenter: parent.verticalCenter; color: dr.cc }
                             Column {
-                                x: 82; width: dr.width - 82 - (dr.showRel ? rel.implicitWidth + Theme.s4 : Theme.s3)
+                                x: 82; width: dr.width - 82 - (dr.showRel ? rel.width + Theme.s4 : Theme.s3)
                                 anchors.verticalCenter: parent.verticalCenter
                                 T { width: parent.width; text: dr.r.title; elide: Text.ElideRight; font.strikeout: dr.r.done }
                                 T { width: parent.width; text: cf.subText(dr.r); elide: Text.ElideRight; color: Theme.textDim; font.pixelSize: Theme.tCaption }
@@ -1273,7 +1289,7 @@ Flickable {
                     visible: !!cf.ag
                     width: parent.width
                     spacing: Theme.s2
-                    Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.text, 0.08) }
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
                     Item {
                         width: parent.width; height: Theme.lhLabel + Theme.s4
                         Label { anchors.bottom: parent.bottom; text: qsTr("Coming up") }
@@ -1289,7 +1305,7 @@ Flickable {
                                 mono: true; font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight }
                             Rectangle { x: 70; width: ur.r.kind === "due" ? 5 : 6; height: width; radius: ur.r.kind === "due" ? 1 : width / 2
                                 anchors.verticalCenter: parent.verticalCenter; color: cf.rowColor(ur.r) }
-                            T { x: 84; width: ur.width - 84 - ut.implicitWidth - Theme.s4; anchors.verticalCenter: parent.verticalCenter
+                            T { x: 84; width: ur.width - 84 - ut.width - Theme.s4; anchors.verticalCenter: parent.verticalCenter
                                 text: ur.r.title; elide: Text.ElideRight }
                             T { id: ut; anchors { right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
                                 text: ur.r.allDay ? (ur.r.kind === "event" ? qsTr("All day") : "") : ur.r.start
@@ -1306,7 +1322,7 @@ Flickable {
                     visible: !!cf.ag && cf.ag.cats.length > 0
                     width: parent.width
                     spacing: Theme.s4
-                    Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.text, 0.08) }
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
                     Flow {
                         width: parent.width
                         spacing: Theme.s5
@@ -1348,11 +1364,11 @@ Flickable {
                 ? (wf.alert.more > 0 ? qsTr("+%1 more  ·  ").arg(wf.alert.more) : "") + wf.alert.note : ""
             implicitHeight: (col.h("wxHas", false) ? wxCol.implicitHeight : wxWait.y + wxWait.implicitHeight) + 2 * Theme.s6
             // the numeral + glyph are ONE centred group (owner: nothing pushed to a side)
-            readonly property real headGrpW: wxTempT.implicitWidth + Theme.s4 + 48
-            readonly property real headX: Math.max(0, (wf.cw - wf.headGrpW) / 2)
+            readonly property real headGrpW: wxTempT.width + Theme.s4 + 48
+            readonly property real headX: Math.max(0, col.mid(wf.cw, wf.headGrpW))
             Glyph {
                 visible: col.h("wxHas", false)
-                x: Theme.s6 + wf.headX + wxTempT.implicitWidth + Theme.s4
+                x: Theme.s6 + wf.headX + wxTempT.width + Theme.s4
                 y: wxCol.y + wxTempT.y - 13
                 name: col.h("wxIcon", "weather-overcast-symbolic"); size: 48
             }
@@ -1370,7 +1386,7 @@ Flickable {
                 Item {
                     width: parent.width; height: Theme.lhLabel
                     Label { text: qsTr("Weather") }
-                    T { visible: wf.rich && wf.v.updated !== ""; anchors.right: parent.right; y: (parent.height - height) / 2
+                    T { visible: wf.rich && wf.v.updated !== ""; anchors.right: parent.right; y: col.mid(parent.height, height)
                         text: wf.rich ? qsTr("Updated %1").arg(wf.v.updated) : ""; mono: true; font.pixelSize: Theme.tCaption
                         color: wf.rich && wf.v.stale ? Theme.goldGlow : Theme.textDim }
                 }
@@ -1386,16 +1402,16 @@ Flickable {
                             id: chip
                             required property var modelData
                             readonly property bool sel: modelData.sel
-                            width: Math.min(wf.cw, chipRow.implicitWidth + 2 * Theme.s5); height: 28
+                            width: Math.min(wf.cw, Math.ceil(chipRow.implicitWidth) + 2 * Theme.s5); height: 28
                             SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
                                 color: Theme.soften(Theme.text, chip.sel ? 0.10 : (chipArea.pressed ? 0.12 : (chipArea.containsMouse ? 0.08 : 0.05)))
-                                border.width: 1
+                                border.width: Theme.hair
                                 border.color: chip.sel ? Theme.soften(Theme.accent, Theme.aStrong) : Theme.soften(Theme.text, 0.07) }
                             Row {
                                 id: chipRow
-                                anchors.centerIn: parent
+                                x: col.mid(parent.width, width); y: col.mid(parent.height, height)
                                 spacing: Theme.s3
-                                T { id: chipName; width: Math.min(implicitWidth, wf.cw - 2 * Theme.s5 - (chipTemp.visible ? chipTemp.implicitWidth + Theme.s3 : 0))
+                                T { id: chipName; width: Math.min(Math.ceil(implicitWidth), wf.cw - 2 * Theme.s5 - (chipTemp.visible ? chipTemp.width + Theme.s3 : 0))
                                     text: chip.modelData.name; elide: Text.ElideRight; font.pixelSize: Theme.tLabel
                                     font.weight: chip.sel ? Font.DemiBold : Font.Normal
                                     color: chip.sel ? Theme.text : Theme.textMuted }
@@ -1410,7 +1426,7 @@ Flickable {
                         width: 28; height: 28
                         SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
                             color: Theme.soften(Theme.text, addArea.pressed ? 0.12 : (addArea.containsMouse ? 0.08 : 0.05))
-                            border.width: 1; border.color: Theme.soften(Theme.text, 0.07) }
+                            border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
                         Glyph { anchors.centerIn: parent; name: "plus"; size: 16; color: Theme.textMuted }
                         MouseArea { id: addArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
                             cursorShape: Qt.PointingHandCursor; onClicked: col.call("openApp", "weather") }
@@ -1432,8 +1448,8 @@ Flickable {
                     width: parent.width; height: Theme.s10
                     SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
                         color: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, alArea.containsMouse ? 0.20 : 0.12)
-                        border.width: 1; border.color: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, Theme.aBorder) }
-                    Glyph { x: Theme.s4; y: (parent.height - 16) / 2; name: "weather-severe-alert-symbolic"; size: 16
+                        border.width: Theme.hair; border.color: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, Theme.aBorder) }
+                    Glyph { x: Theme.s4; y: col.mid(parent.height, 16); name: "weather-severe-alert-symbolic"; size: 16
                         color: wf.alert ? wf.alert.tone : Theme.textMuted }
                     T { x: Theme.s4 + 16 + Theme.s4; y: wf.alertNote !== "" ? Theme.s2 : (parent.height - height) / 2
                         width: parent.width - x - alUntil.width - 2 * Theme.s4
@@ -1454,11 +1470,11 @@ Flickable {
                     width: parent.width; height: rainSub.visible ? 52 : 40
                     SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
                         color: Theme.soften(Theme.tealGlow, 0.10)
-                        border.width: 1; border.color: Theme.soften(Theme.tealGlow, 0.32) }
-                    Glyph { x: Theme.s4; y: (parent.height - 20) / 2; size: 20; color: Theme.tealGlow
+                        border.width: Theme.hair; border.color: Theme.soften(Theme.tealGlow, 0.32) }
+                    Glyph { x: Theme.s4; y: col.mid(parent.height, 20); size: 20; color: Theme.tealGlow
                         name: wf.rain ? wf.rain.icon : "weather-showers-symbolic" }
                     Column {
-                        x: Theme.s4 + 20 + Theme.s4; y: (parent.height - height) / 2
+                        x: Theme.s4 + 20 + Theme.s4; y: col.mid(parent.height, height)
                         width: parent.width - x - rainPop.width - 2 * Theme.s4
                         T { width: parent.width; text: wf.rain ? wf.rain.title : ""; font.pixelSize: Theme.tLabel
                             font.weight: Font.DemiBold; elide: Text.ElideRight }
@@ -1466,7 +1482,7 @@ Flickable {
                             font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight }
                     }
                     T { id: rainPop; visible: wf.rain !== null && wf.rain !== undefined && wf.rain.pop !== null
-                        anchors { right: parent.right; rightMargin: Theme.s4 } y: (parent.height - height) / 2
+                        anchors { right: parent.right; rightMargin: Theme.s4 } y: col.mid(parent.height, height)
                         text: wf.rain && wf.rain.pop !== null ? wf.rain.pop + "%" : ""; mono: true
                         font.pixelSize: Theme.tHead; color: Theme.tealGlow }
                 }
@@ -1477,7 +1493,7 @@ Flickable {
                     visible: wf.rich
                     width: parent.width; height: Theme.lhLabel
                     Label { text: wf.week ? qsTr("%1-day forecast").arg(wf.v.days.length) : qsTr("Next 24 hours") }
-                    Link { anchors.right: parent.right; y: (parent.height - height) / 2
+                    Link { anchors.right: parent.right; y: col.mid(parent.height, height)
                         text: wf.week ? qsTr("Today") : qsTr("%1 days").arg(wf.rich ? wf.v.days.length : 10)
                         onTapped: col.call("wxToggleWeek") }
                 }
@@ -1495,13 +1511,13 @@ Flickable {
                                 id: hr
                                 required property var modelData
                                 required property int index
-                                width: wf.cw / 6
+                                width: Math.round((hr.index + 1) * wf.cw / 6) - Math.round(hr.index * wf.cw / 6)
                                 spacing: Theme.s2
-                                T { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: hr.modelData.label
+                                T { x: col.mid(parent.width, width); text: hr.modelData.label
                                     font.pixelSize: Theme.tCaption; lineHeight: 14; color: hr.index === 0 ? Theme.text : Theme.textMuted }
-                                Glyph { anchors.horizontalCenter: parent.horizontalCenter; name: hr.modelData.icon; size: 20 }
-                                T { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: hr.modelData.temp; mono: true }
-                                T { width: parent.width; horizontalAlignment: Text.AlignHCenter; mono: true
+                                Glyph { x: col.mid(parent.width, width); name: hr.modelData.icon; size: 20 }
+                                T { x: col.mid(parent.width, width); text: hr.modelData.temp; mono: true }
+                                T { x: col.mid(parent.width, width); mono: true
                                     font.pixelSize: Theme.tCaption; lineHeight: 14
                                     text: hr.modelData.wet ? hr.modelData.pop + "%" : " "; color: Theme.tealGlow }
                             }
@@ -1543,8 +1559,8 @@ Flickable {
                                     if (p <= 0) continue;
                                     g.globalAlpha = p >= 30 ? 0.55 : 0.18;
                                     g.fillStyle = spark.rainC;
-                                    var bh = Math.max(1, p / 100 * bars);
-                                    g.fillRect(X(i) - bw / 2, H - bh, bw, bh);
+                                    var bh = Math.max(1, col.snap(p / 100 * bars));
+                                    g.fillRect(col.snap(X(i) - bw / 2), H - bh, col.snap(bw), bh);
                                 }
                                 g.globalAlpha = 1;
                                 var lg = g.createLinearGradient(0, 0, W, 0);
@@ -1595,7 +1611,7 @@ Flickable {
                                 anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2 }
                                 radius: Theme.r1; antialiasing: true
                                 color: Theme.soften(Theme.text, drArea.pressed ? 0.14 : (dr.modelData.sel ? 0.08 : 0.06))
-                                border.width: dr.modelData.sel ? 1 : 0
+                                border.width: dr.modelData.sel ? Theme.hair : 0
                                 border.color: Theme.soften(Theme.accent, Theme.aStrong)
                             }
                             T { x: 0; width: 56; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.label
@@ -1608,7 +1624,7 @@ Flickable {
                             Item {
                                 x: 170; width: parent.width - 170 - 34 - Theme.s4; height: 6; anchors.verticalCenter: parent.verticalCenter
                                 SmoothRect { anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.soften(Theme.void_, 0.9)
-                                    border.width: 1; border.color: Theme.soften(Theme.text, 0.07) }
+                                    border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
                                 Rectangle {
                                     antialiasing: true; height: parent.height; radius: height / 2
                                     x: Math.round(dr.modelData.f0 * (parent.width - height))
@@ -1649,7 +1665,7 @@ Flickable {
                                 required property var modelData
                                 width: (wf.cw - 2 * Theme.s4) / 3; height: 58
                                 SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
-                                    color: Theme.soften(Theme.text, 0.045); border.width: 1; border.color: Theme.soften(Theme.text, 0.07) }
+                                    color: Theme.soften(Theme.text, 0.045); border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
                                 Column {
                                     x: Theme.s4; y: Theme.s4; width: parent.width - 2 * Theme.s4
                                     spacing: 0
@@ -1674,7 +1690,7 @@ Flickable {
                 }
 
                 // no details to show (a host with no forecast detail): the old sun line
-                Rectangle { visible: !wf.rich; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { visible: !wf.rich; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
                 T { visible: !wf.rich; text: col.h("wxSun", ""); color: Theme.textMuted; font.pixelSize: Theme.tLabel }
                 T { visible: wf.rich; text: qsTr("Open-Meteo · US National Weather Service"); font.pixelSize: Theme.tCaption
                     lineHeight: 14; color: Theme.textDim }
@@ -1785,13 +1801,13 @@ Flickable {
                             x: Math.round(Math.max(0, Math.min(1, np.shownFrac)) * (parent.width - width))
                             anchors.verticalCenter: parent.verticalCenter
                             color: Theme.lookPale
-                            border.width: 1; border.color: Theme.soften(Theme.void_, 0.5)
+                            border.width: Theme.hair; border.color: Theme.soften(Theme.void_, 0.5)
                         }
                         // a tick where the pointer is, so the target of a click is visible before it lands
                         Rectangle {
                             visible: np.canSeek && !np.scrubbing && np.hoverFrac >= 0
-                            width: 1; height: Theme.s5
-                            x: Math.round(np.hoverFrac * (parent.width - 1))
+                            width: Theme.hair; height: Theme.s5
+                            x: Theme.px(np.hoverFrac * (parent.width - Theme.hair))
                             anchors.verticalCenter: parent.verticalCenter
                             color: Theme.soften(Theme.textBase, Theme.aStrong)
                         }
@@ -1852,7 +1868,7 @@ Flickable {
                     visible: np.has
                     width: parent.width
                     spacing: Theme.s2
-                    Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.text, 0.07) }
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.07) }
                     Item {
                         width: parent.width; height: Theme.s7
                         Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Up next") }
@@ -1883,7 +1899,7 @@ Flickable {
                     visible: np.others.length > 0
                     width: parent.width
                     spacing: Theme.s2
-                    Rectangle { width: parent.width; height: 1; color: Theme.soften(Theme.text, 0.07) }
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.07) }
                     Item { width: parent.width; height: Theme.s7; Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Also open") } }
                     Repeater {
                         model: np.others
