@@ -197,12 +197,32 @@ Item {
         id: tail
         spacing: Theme.s4
         anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
-        Text { visible: row.valueText !== "" || row.valueReserve !== ""; anchors.verticalCenter: parent.verticalCenter
+        // the value of a row that reserves no slot: exactly the element it was before valueReserve
+        Text { visible: row.valueText !== "" && row.valueReserve === ""; anchors.verticalCenter: parent.verticalCenter
             text: row.valueText; color: Theme.textMuted
-            width: Math.min(Math.max(implicitWidth, valueRoom.advanceWidth), 260); elide: Text.ElideRight
-            horizontalAlignment: Text.AlignRight
-            font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
-            TextMetrics { id: valueRoom; text: row.valueReserve; font.family: Theme.fNum; font.pixelSize: Theme.tLabel } }
+            width: Math.min(implicitWidth, 260); elide: Text.ElideRight
+            font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+        // the reserved slot (valueReserve set): a whole number of pixels wide, its value set to the right
+        // of it and snapped to a whole device pixel of the row (no right-alignment inside a fractional
+        // width, which is what moved the glyphs by a sub-pixel amount)
+        Item {
+            id: valueSlot
+            visible: row.valueReserve !== ""
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.ceil(Math.min(Math.max(valueRoom.advanceWidth, reservedValue.implicitWidth), 260))
+            height: reservedValue.implicitHeight
+            TextMetrics { id: valueRoom; text: row.valueReserve; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
+            Text {
+                id: reservedValue
+                readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                readonly property real origin: tail.x + valueSlot.x
+                x: Math.round((reservedValue.origin + valueSlot.width - reservedValue.width) * reservedValue.dpr) / reservedValue.dpr
+                   - reservedValue.origin
+                text: row.valueText; color: Theme.textMuted
+                width: Math.min(implicitWidth, valueSlot.width); elide: Text.ElideRight
+                font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+            }
+        }
         Loader { anchors.verticalCenter: parent.verticalCenter; active: row.chip !== ""
             sourceComponent: SetChip { text: row.chip; tone: row.chipTone } }
         Item { id: controlSlot; anchors.verticalCenter: parent.verticalCenter
