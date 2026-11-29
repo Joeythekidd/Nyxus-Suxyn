@@ -583,7 +583,7 @@ SetPage {
             title: qsTr("Power profile")
             sub: page.lastNote !== "" ? qsTr("%1 · still %2").arg(page.lastNote).arg(page._profLabel(page.profile))
                  : page.profile !== "" ? page._profSub(page.profile)
-                 : page.profileFailed ? qsTr("Not available · the power profiles service did not answer")
+                 : page.profileFailed ? qsTr("The power profiles service did not answer")
                  : qsTr("Reading…")
             chip: page.profile === "" && page.profileFailed ? qsTr("Not available") : ""
             chipTone: "dim"
