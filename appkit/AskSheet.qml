@@ -24,14 +24,16 @@ Item {
     property string title: ""
     property string body: ""
     property string detail: ""
-    property string warn: ""            // optional second, louder warning line (magma)
+    property string warn: ""            // optional second, louder warning line (Theme.danger)
     property var choices: []
     property string defaultId: ""
     property var _cb: null
     property string cancelLabel: qsTr("Cancel")
     signal chosen(string id)
 
-    visible: sh.shown
+    property real _p: shown ? 1 : 0
+    Behavior on _p { NumberAnimation { duration: Theme.durOpen; easing.type: Easing.BezierSpline; easing.bezierCurve: sh.shown ? Theme.curveRise : Theme.curveSink } }
+    visible: _p > 0.001
     enabled: sh.shown
 
     function show(spec, cb) {
@@ -56,6 +58,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
+        opacity: sh._p
         color: Theme.soften(Theme.void_, 0.72)
         MouseArea { anchors.fill: parent; onClicked: sh.pick("") }
     }
@@ -71,33 +74,16 @@ Item {
     Item {
         id: card
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: (1 - sh._p) * Theme.openRisePx
+        opacity: sh._p
         width: Math.min(parent.width - 2 * Theme.s5, Theme.wDialog)
         height: col.implicitHeight + 2 * Theme.s6
         StartSlab {
             anchors.fill: parent
-            anchors.margins: 1
             cornerRadius: Theme.r3
             floorOn: true
+            floorAlpha: Theme.floorAlpha   // floating: the one 0.95 token floor
             seam: true
-        }
-        GlassEdge {
-            anchors.fill: parent
-            radiusTL: Theme.r3
-            radiusTR: Theme.r3
-            radiusBR: Theme.r3
-            radiusBL: Theme.r3
-            edging: 0.22
-            body: 0
-            wash: 0
-            glaze: 0
-            bleed: 0
-        }
-        SmoothRect {
-            anchors.fill: parent
-            radius: Theme.r3
-            color: "transparent"
-            border.width: 1
-            border.color: Theme.soften(Theme.lookLayer[5], 0.72)
         }
         MouseArea { anchors.fill: parent }
         ColumnLayout {
@@ -138,7 +124,7 @@ Item {
                 Layout.fillWidth: true
                 visible: sh.warn.length > 0
                 text: sh.warn
-                color: Theme.paintLayers.magma[0]
+                color: Theme.danger   // §9c3: follows the look; >= 4.5:1 on both floors
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Theme.wStrong
                 wrapMode: Text.Wrap
             }

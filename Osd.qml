@@ -140,7 +140,7 @@ PanelWindow {
     property bool _destroying: false
 
     readonly property color markOn: Theme.stateLayer[5]
-    readonly property color markHot: Theme.paintLayers.magma[5]
+    readonly property color markHot: Theme.danger
     readonly property color iceSeam: Theme.lookSeam
 
     visible: root.shown || card.fading
@@ -367,10 +367,12 @@ PanelWindow {
             return SetIcons.faGlyph(g) || "info";
         }
         if (root.kind === "brightness")
-            return "sun";
+            return "brightness";
         if (root.kind === "mic")
             return root.micMuted ? "mic-off" : "mic";
-        return Sys.muted ? "sound-off" : "sound";
+        if (Sys.muted || Sys.volume <= 0.004)
+            return "vol-muted";
+        return Sys.volume < 0.34 ? "vol-low" : (Sys.volume < 0.67 ? "vol-mid" : "vol-high");
     }
 
     readonly property string readoutText: {

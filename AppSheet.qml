@@ -50,8 +50,10 @@ FocusScope {
     signal closed()
 
     anchors.fill: parent
-    visible: sh.shown
+    visible: _p > 0.001
     z: 1000
+    property real _p: shown ? 1 : 0
+    Behavior on _p { NumberAnimation { duration: Theme.durOpen; easing.type: Easing.BezierSpline; easing.bezierCurve: sh.shown ? Theme.curveRise : Theme.curveSink } }
 
     onShownChanged: {
         if (sh.shown) {
@@ -76,6 +78,7 @@ FocusScope {
     Rectangle {
         anchors.fill: parent
         radius: Theme.r1
+        opacity: sh._p
         color: Theme.soften(Theme.void_, 0.55)
     }
     MouseArea {
@@ -88,33 +91,16 @@ FocusScope {
     Item {
         id: card
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: (1 - sh._p) * Theme.openRisePx
+        opacity: sh._p
         width: Math.min(parent.width - 2 * Theme.s8, Theme.wDialog)
         height: col.implicitHeight + 2 * Theme.s6
         StartSlab {
             anchors.fill: parent
-            anchors.margins: 1
             cornerRadius: Theme.r3
             floorOn: true
+            floorAlpha: Theme.floorAlpha   // floating: the one 0.95 token floor
             seam: true
-        }
-        GlassEdge {
-            anchors.fill: parent
-            radiusTL: Theme.r3
-            radiusTR: Theme.r3
-            radiusBR: Theme.r3
-            radiusBL: Theme.r3
-            edging: 0.22
-            body: 0
-            wash: 0
-            glaze: 0
-            bleed: 0
-        }
-        SmoothRect {
-            anchors.fill: parent
-            radius: Theme.r3
-            color: "transparent"
-            border.width: 1
-            border.color: Theme.soften(Theme.lookLayer[5], 0.72)
         }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }   // eat clicks
 

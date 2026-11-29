@@ -90,7 +90,7 @@ Item {
     // The critical mark is `magmaEmber` (#ff7847), the colour the approved render draws and the 08-20
     // ruling named. The old card read `paintLayers.magma[5]`, which the 09-15 planet ladder moved to
     // #d84e22, so the live mark had drifted darker than the ruling; this puts it back.
-    readonly property color markCritical: Theme.magmaEmber
+    readonly property color markCritical: Theme.danger   // §9c3: colours follow the look; the 08-20 magmaEmber note is superseded
 
     function ms(v) { return card.still ? 0 : v }
 
@@ -198,7 +198,6 @@ Item {
         // ── THE MATERIAL: the canonical floating slab (approved: SetSlab floorOn, seam, inset 1) ──
         StartSlab {
             anchors.fill: parent
-            anchors.margins: 1
             cornerRadius: card.rad
             floorOn: true
             floorAlpha: Theme.floorAlpha   // floating: 0.95 (owner 2026-11-28)
@@ -219,30 +218,6 @@ Item {
             // both-looks verifier's FAIL, 2026-11-28); there is no approved Glacier toast, so on
             // Glacier the rule is drawn strongly enough to be plainly the urgency colour of the bar.
             border.color: Theme.soften(card.markCritical, Theme.lookMagma ? 0.34 : 0.70)
-        }
-
-        // The lip only (`body` 0 — the slab under it has one), quiet at rest, a step up on hover.
-        GlassEdge {
-            anchors.fill: parent
-            radiusTL: card.rad
-            radiusTR: card.rad
-            radiusBR: card.rad
-            radiusBL: card.rad
-            edging: card.hovered ? 0.34 : 0.22
-            body: 0
-            wash: 0
-            glaze: 0
-            bleed: 0
-            Behavior on edging { NumberAnimation { duration: card.ms(Theme.durQuick) } }
-        }
-
-        // The outer rule, as the approved render draws it, brightening on hover.
-        SmoothRect {
-            anchors.fill: parent
-            radius: card.rad
-            color: "transparent"
-            border.width: 1
-            border.color: Theme.soften(Theme.lookLayer[5], card.hovered ? Theme.aFocus : 0.72)
         }
 
         // ── the urgency mark, on the LEFT EDGE ───────────────────────────────────────────
@@ -356,10 +331,16 @@ Item {
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r1
-                                color: Theme.soften(Theme.textDim, btnArea.pressed ? 0.30
+                                color: Theme.soften(Theme.textDim, btnArea.pressed ? Theme.aWash
                                                                  : btnArea.containsMouse ? Theme.aRim : Theme.aWash)
                                 border.width: 1
                                 border.color: Theme.soften(Theme.lookSeam, btnArea.containsMouse ? Theme.aFocus : Theme.aStrong)
+                            }
+                            SmoothRect {   // press dims (Theme.pressDim) rather than brightening
+                                anchors.fill: parent
+                                radius: Theme.r1
+                                color: Theme.pressDim
+                                opacity: btnArea.pressed ? 1 : 0
                             }
                             Text {
                                 id: lbl

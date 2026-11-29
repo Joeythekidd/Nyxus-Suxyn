@@ -31,7 +31,7 @@ Item {
 
     readonly property bool metered: card.kind !== "message"
     readonly property bool fading: fadeAnim.running
-    readonly property color markHot: Theme.magmaEmber
+    readonly property color markHot: Theme.danger   // §9c3: follows the look
 
     // ── measures ─────────────────────────────────────────────────────────────────────────
     readonly property int rad: Theme.r3
@@ -49,15 +49,12 @@ Item {
     function ms(v) { return card.still ? 0 : v }
 
     opacity: card.shown ? 1 : 0
-    scale: card.shown ? 1 : 0.94
-    transformOrigin: Item.Bottom
-    Behavior on opacity {
-        NumberAnimation { id: fadeAnim; duration: card.ms(card.shown ? Theme.durRise : Theme.durSink)
-                          easing.type: Easing.BezierSpline
-                          easing.bezierCurve: card.shown ? Theme.curveRise : Theme.curveSink }
+    transform: Translate {
+        y: (card.shown || card.still) ? 0 : Theme.openRisePx
+        Behavior on y { NumberAnimation { duration: card.ms(Theme.durOpen); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveRise } }
     }
-    Behavior on scale {
-        NumberAnimation { duration: card.ms(card.shown ? Theme.durRise : Theme.durSink)
+    Behavior on opacity {
+        NumberAnimation { id: fadeAnim; duration: card.ms(card.shown ? Theme.durOpen : Theme.durSink)
                           easing.type: Easing.BezierSpline
                           easing.bezierCurve: card.shown ? Theme.curveRise : Theme.curveSink }
     }
@@ -65,33 +62,11 @@ Item {
     // ── the material: the approved toast's card ─────────────────────────────────────────
     StartSlab {
         anchors.fill: parent
-        anchors.margins: 1
         cornerRadius: card.rad
         floorOn: true
         floorAlpha: Theme.floorAlpha   // floating: 0.95 (owner 2026-11-28)
         seam: true
     }
-    // Direction A floor mode "token": the one shared floor at
-    GlassEdge {
-        anchors.fill: parent
-        radiusTL: card.rad
-        radiusTR: card.rad
-        radiusBR: card.rad
-        radiusBL: card.rad
-        edging: 0.22
-        body: 0
-        wash: 0
-        glaze: 0
-        bleed: 0
-    }
-    SmoothRect {
-        anchors.fill: parent
-        radius: card.rad
-        color: "transparent"
-        border.width: 1
-        border.color: Theme.soften(Theme.lookLayer[5], 0.72)
-    }
-
     // ── the row: glyph · meter · value  (or glyph · sentence) ─────────────────────────
     Item {
         id: row
@@ -106,11 +81,11 @@ Item {
             y: Math.round((row.height - card.glyphSize) / 2)
             width: card.glyphSize
             height: card.glyphSize
-            OsdGlyph {
+            SetGlyph {
                 anchors.fill: parent
                 name: card.glyph
                 size: card.glyphSize
-                color: card.silenced ? card.markHot : Theme.textMuted
+                color: card.silenced ? card.markHot : Theme.textBase
             }
         }
 

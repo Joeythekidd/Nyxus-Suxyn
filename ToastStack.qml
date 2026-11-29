@@ -276,14 +276,12 @@ Item {
                     still: stack.still
                     atLeft: stack.atLeft
 
-                    // the entrance: in from the screen edge the stack hugs; the exit: fade and settle
+                    // the entrance: fade + rise (Theme.durOpen, curveRise, no bounce); the exit: fade and sink
                     opacity: (slot.shown && !slot.gone) ? 1 : 0
-                    scale: (slot.shown && !slot.gone) ? 1.0 : 0.94
-                    Behavior on opacity { NumberAnimation { duration: stack.ms(slot.gone ? Theme.durSink : Theme.durRise); easing.type: Easing.OutQuint } }
-                    Behavior on scale { NumberAnimation { duration: stack.ms(slot.gone ? Theme.durSink : Theme.durRise); easing.type: Easing.OutQuint } }
+                    Behavior on opacity { NumberAnimation { duration: stack.ms(slot.gone ? Theme.durSink : Theme.durOpen); easing.type: Easing.BezierSpline; easing.bezierCurve: slot.gone ? Theme.curveSink : Theme.curveRise } }
                     transform: Translate {
-                        x: (slot.shown || stack.still) ? 0 : (stack.atLeft ? -Theme.riseDist : Theme.riseDist)
-                        Behavior on x { NumberAnimation { duration: stack.ms(Theme.durRise); easing.type: Easing.OutQuint } }
+                        y: (slot.shown || stack.still) ? 0 : Theme.openRisePx
+                        Behavior on y { NumberAnimation { duration: stack.ms(Theme.durOpen); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveRise } }
                     }
 
                     // Clicking the card does what the sender asked for, then closes THE CARD.
