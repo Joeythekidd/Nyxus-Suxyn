@@ -11,6 +11,7 @@ SetPage {
 
     SetInstGeneric {
         label: qsTr("Sources")
+        icon: "bag"
         status: SettingsStore.value("app_store_confirm_install", true) ? qsTr("Confirms actions") : qsTr("No confirm")
         level: SettingsStore.value("app_store_confirm_install", true) ? 0 : 1
         live: qsTr("system packages first")
@@ -27,16 +28,26 @@ SetPage {
         heading: qsTr("Sources")
         tone: page.tone
         SetRow {
+            icon: "box"
             title: qsTr("Include the AUR")
             sub: qsTr("Community packages · system packages stay first")
             SetSwitch { key: "app_store_include_aur"; defaultValue: true }
         }
         SetRow {
+            icon: "box"
             title: qsTr("Include Flatpak")
             sub: qsTr("Also search Flatpak apps")
             SetSwitch { key: "app_store_include_flatpak"; defaultValue: true }
         }
+    }
+
+    // batch 5: "Open on" and "Ask first" are how the Store behaves, not where it looks; they had sat
+    // under SOURCES
+    SetCard {
+        heading: qsTr("Opening and installing")
+        tone: page.tone
         SetRow {
+            icon: "bag"
             title: qsTr("Open on")
             sub: qsTr("Which page the Store starts on")
             SetChoice {
@@ -46,6 +57,7 @@ SetPage {
             }
         }
         SetRow {
+            icon: "check"
             title: qsTr("Ask first")
             sub: qsTr("Confirm before installing or removing anything")
             SetSwitch { key: "app_store_confirm_install"; defaultValue: true }
