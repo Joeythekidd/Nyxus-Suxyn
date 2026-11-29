@@ -545,6 +545,9 @@ SetPage {
                         small: true
                         text: page.capturing ? qsTr("Press the keys…") : qsTr("Record")
                         primary: page.capturing
+                        // "Press the keys…" is a state (recording): the selected paint of SetButton
+                        // (`primary` paints nothing since polish r2-2)
+                        checked: page.capturing
                         focus: page.capturing
                         onClicked: { page.capturing = true; cap.forceActiveFocus(); }
                         onActiveFocusChanged: if (!activeFocus) page.capturing = false
