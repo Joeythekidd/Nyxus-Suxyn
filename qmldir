@@ -331,6 +331,13 @@ Store         1.0 Store.qml
 Reader        1.0 Reader.qml
 CalendarApp   1.0 CalendarApp.qml
 Viewer        1.0 Viewer.qml
+ViewerEditState 1.0 ViewerEditState.qml
+ViewerCrop     1.0 ViewerCrop.qml
+ViewerEdit     1.0 ViewerEdit.qml
+ViewerInfo     1.0 ViewerInfo.qml
+ViewerPane     1.0 ViewerPane.qml
+ViewerSaveSheet 1.0 ViewerSaveSheet.qml
+ViewerHelp     1.0 ViewerHelp.qml
 AppSheet       1.0 AppSheet.qml
 Archive       1.0 Archive.qml
 Weather       1.0 Weather.qml

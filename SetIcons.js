@@ -319,7 +319,20 @@ var EXTRA = {
     "shot-front":      ["R 4 4 11 11 0", "R 9 9 11 11 0"],
     "shot-region":     ["P 4,9 4,4 9,4", "P 15,4 20,4 20,9", "P 20,15 20,20 15,20", "P 9,20 4,20 4,15"],
     "shot-lastregion": ["P 4,9 4,4 9,4", "P 15,4 20,4 20,9", "P 20,15 20,20 15,20", "P 9,20 4,20 4,15", "D 12 12"],
-    "shot-ocr":        ["P 4,9 4,4 9,4", "P 15,4 20,4 20,9", "P 20,15 20,20 15,20", "P 9,20 4,20 4,15", "P 9,10 15,10", "P 12,10 12,16"]
+    "shot-ocr":        ["P 4,9 4,4 9,4", "P 15,4 20,4 20,9", "P 20,15 20,20 15,20", "P 9,20 4,20 4,15", "P 9,10 15,10", "P 12,10 12,16"],
+    // the Viewer's edit tools (lane suxyn-app-viewer): crop, mirror either way, turn either way, the level, the
+    // adjust sliders, two panes side by side, a histogram, the keyboard. House weight, house 24 box, no fills.
+    "crop":       ["P 6,2 6,18 22,18", "P 2,6 18,6 18,22"],
+    "flip-h":     ["P 12,3 12,21", "Z 9,7 9,18 3,18", "Z 15,7 15,18 21,18"],
+    "flip-v":     ["P 3,12 21,12", "Z 7,9 18,9 7,3", "Z 7,15 18,15 7,21"],
+    "rot-r":      ["A 12 12 8 -60 215", "P 1.2,9 5.45,7.4 5.5,11.9"],
+    "rot-l":      ["A 12 12 8 -35 240", "P 22.8,9 18.55,7.4 18.5,11.9"],
+    "adjust":     ["P 4,7 20,7", "P 4,17 20,17", "C 9 7 2.4", "C 15 17 2.4"],
+    "compare":    ["R 3 5 8 14 1", "R 13 5 8 14 1"],
+    "histogram":  ["P 3,20 21,20", "P 6,20 6,13", "P 10,20 10,6", "P 14,20 14,10", "P 18,20 18,15"],
+    "straighten": ["P 3,15 21,9", "P 12,3 12,6", "P 12,18 12,21"],
+    "swipe":      ["R 3 5 18 14 1", "P 12,3 12,21"],
+    "diff":       ["C 9 12 6", "C 15 12 6"]
 };
 function hasGlyph(name) { var k = String(name || ""); return Icons.ICONS[k] !== undefined || EXTRA[k] !== undefined; }
 // ---- ALIAS: the names surfaces used for the PAPIRUS / ADWAITA files, each to its house drawing ------
