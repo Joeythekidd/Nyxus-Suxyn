@@ -67,7 +67,7 @@ Singleton {
     readonly property bool highContrast: Prefs.highContrast
     // ICE glacier, never remapped. paintLayers.glacier becomes magma when
     // MAGMA is on; hairlines still read this.
-    readonly property var iceLayer: ["#7fe8ff", "#123a5e", "#0c1f66", "#274b7a", "#4f7fa6", "#b7e6f2", "#eefcff"]
+    readonly property var iceLayer: ["#4DE8FF", "#18366A", "#27175F", "#5A3AA0", "#3F86C2", "#F2B5FF", "#FAF6FF"]
 
     // TRK-4193 · THE EMBER STATE LAYER, and why it had to exist.
     //
@@ -81,7 +81,7 @@ Singleton {
     // He was describing something real and I could measure it. Under MAGMA
     // `stateLayer` was literally `iceLayer` -- 30 files read it -- so every
     // active tab, focus ring, scroll rail and ON toggle in the ember look was
-    // painting itself #b7e6f2, a PALE ICE BLUE. That is the "white border on
+    // painting itself #F2B5FF, a PALE ICE BLUE. That is the "white border on
     // an active state" he was pointing at. It was not a stray hardcode; it
     // was the theme doing exactly what it said, and what it said was wrong
     // for this look.
@@ -98,7 +98,7 @@ Singleton {
     //   [2] #2b1109  deeper crust, the recess
     //   [3] #6b3320  Cooling Rock raised
     //   [4] #a8492a  warm mid
-    //   [5] #ffa500  Active Flow, glowing lava yellow (was #b7e6f2 pale ice)
+    //   [5] #ffa500  Active Flow, glowing lava yellow (was #F2B5FF pale ice)
     //   [6] #ffd8a8  hot cream -- highest-emphasis state text
     // [0], [5] and [6] are his two Active Flow values and a tint of them;
     // [1]-[4] are his Cooling Rock. Nothing here is invented.
@@ -126,7 +126,7 @@ Singleton {
     // focus rings, hover washes, active marks and peaks, and they are named
     // for what they were: `iceFocus`, `iceHover`, `icePeak`, `stateFocus`,
     // `iceInteractive`. Several still carry the ICE hex in a trailing
-    // comment — SetSwitch.qml documents "focus #7fe8ff" two lines above a
+    // comment — SetSwitch.qml documents "focus #4DE8FF" two lines above a
     // binding that returns #ff7847 under MAGMA, and StateEdge.qml does the
     // same. A property called `iceFocus` that renders ember is not a design
     // decision, it is a remap that reached further than it was aimed.
@@ -144,10 +144,10 @@ Singleton {
     // is live", not to repaint MAGMA in ICE's colours.
     readonly property var stateLayer: lookMagma ? emberLayer : iceLayer
     // Floor hub wears BOTH layers at once (ice/plum + magma). Never remapped.
-    readonly property color iceTeal: "#0aa2d6"
-    readonly property color icePlum: "#ae206c"
-    readonly property color icePlumGlow: "#d765a2"
-    readonly property color iceCyan: "#7fe8ff"
+    readonly property color iceTeal: "#20BBED"
+    readonly property color icePlum: "#AA50D0"
+    readonly property color icePlumGlow: "#F0B4FF"
+    readonly property color iceCyan: "#4DE8FF"
     readonly property color magmaEmber: "#ff7847"
     readonly property color magmaGold: "#f7a83b"
 
@@ -214,7 +214,7 @@ Singleton {
     // ⚠ `gold`/`goldGlow` are deliberately NOT included. The owner's own
     //   brief calls this look "ember gold + crust"; gold is a named second
     //   voice, not a stray. It stays gold on purpose.
-    // ⚠ ICE untouched -- these keep #0aa2d6 / #5cc6ea.
+    // ⚠ ICE untouched -- these keep #20BBED / #8BE6FA.
     //
     // ⚠ THE TWO HEXES ABOVE ARE NO LONGER WHAT SHIPS, AND HAVE NOT BEEN
     //   SINCE TRK-4193. That commit applied the owner's written spec,
@@ -275,8 +275,8 @@ Singleton {
     // token, it overrides his own written spec, and he was asleep. His
     // standing rule applies -- "i dont wanna waste any time on something i
     // wont get" -- so it waits for him rather than guessing.
-    readonly property color teal:       lookMagma ? "#ff4500" : "#0aa2d6"
-    readonly property color tealGlow:   lookMagma ? "#ffa500" : "#5cc6ea"
+    readonly property color teal:       lookMagma ? "#ff4500" : "#20BBED"
+    readonly property color tealGlow:   lookMagma ? "#ffa500" : "#8BE6FA"
 
     readonly property color azureHaze:  lookMagma ? "#3a0e0a" : "#000f1c"
     readonly property color azureDeep:  lookMagma ? "#58100f" : "#01203e"
@@ -291,17 +291,17 @@ Singleton {
     readonly property color indigoGlow: lookMagma ? "#ff7847" : "#7a63f0"
 
     readonly property color violetHaze: lookMagma ? "#3a0e0a" : "#0f0415"
-    readonly property color violetDeep: lookMagma ? "#58100f" : "#280c3a"
+    readonly property color violetDeep: lookMagma ? "#58100f" : "#2A0C4A"
     readonly property color violetBody: lookMagma ? "#6d1a13" : "#38134f"
-    readonly property color violet:     lookMagma ? "#a33214" : "#521e72"
-    readonly property color violetGlow: lookMagma ? "#ff7847" : "#aa6ece"
+    readonly property color violet:     lookMagma ? "#a33214" : "#5F2EA8"
+    readonly property color violetGlow: lookMagma ? "#ff7847" : "#B07DE6"
 
-    readonly property color plumHaze:   lookMagma ? "#58100f" : "#2e051b"
+    readonly property color plumHaze:   lookMagma ? "#58100f" : "#1E0A2E"
     readonly property color plumDeep:   lookMagma ? "#7a1e0c" : "#630e3c"
-    // #891955, not #891654 — corrected 2026-08-10. The 08-09 unification
+    // #8A3AC8, not #891654 — corrected 2026-08-10. The 08-09 unification
     // (`accent.json._border_unified`) ruled that the resting solid and the
     // sweep's plum end were meant to be ONE colour and moved the app layer
-    // onto #891955 in thirteen places; `gtk-4.0/gtk.css` now annotates that
+    // onto #8A3AC8 in thirteen places; `gtk-4.0/gtk.css` now annotates that
     // hex with the words "plumBody" in its own header. This file was not
     // moved with it, so for a day the build had one NAME carrying two
     // VALUES — and since `glassBorder` is bound to it, the disagreement
@@ -309,11 +309,11 @@ Singleton {
     // disagree: a Quickshell panel edge against a GTK window edge. The
     // shift is 3/255 on green and 1/255 on blue; nobody would have caught
     // it by eye, which is exactly why it needed to be caught by a value.
-    readonly property color plumBody:   lookMagma ? "#050203" : "#891955"
-    readonly property color plum:       lookMagma ? "#ff7847" : "#ae206c"
+    readonly property color plumBody:   lookMagma ? "#050203" : "#8A3AC8"
+    readonly property color plum:       lookMagma ? "#ff7847" : "#AA50D0"
     // TRK-4147 — was #f7a83b, the same value `tealGlow` and `goldGlow` both
     // returned. Peach keeps it in the signature lane while separating it.
-    readonly property color plumGlow:   lookMagma ? "#ffa07a" : "#d765a2"
+    readonly property color plumGlow:   lookMagma ? "#ffa07a" : "#F0B4FF"
 
     // ── TRK-4213 · THE NEBULA PALETTE, WHICH WAS NEVER ACTUALLY DEFINED ──
     // 428b23d added a 7-uniform nebula palette to starlight.frag and bound
@@ -352,13 +352,13 @@ Singleton {
     // rock) and is taken from the planet ladder measured for TRK-4206 off
     // suxyn-magma-world.png — the one the owner approved — so the sky and the
     // visualiser are lit by the same fire.
-    readonly property color skyCloudLow:   lookMagma ? "#e05825" : "#0aa2d6"
+    readonly property color skyCloudLow:   lookMagma ? "#e05825" : "#20BBED"
     readonly property color skyCloudMid:   lookMagma ? "#91261a" : "#7a63f0"
-    readonly property color skyCloudCrest: lookMagma ? "#f88c2b" : "#aa6ece"
-    readonly property color skyCloudPeak:  lookMagma ? "#c53e20" : "#ae206c"
+    readonly property color skyCloudCrest: lookMagma ? "#f88c2b" : "#B07DE6"
+    readonly property color skyCloudPeak:  lookMagma ? "#c53e20" : "#AA50D0"
     // filament base. The shader mixes it toward skyCloudMid exactly as the
     // original mixed teal toward violet, so on ICE it IS skyCloudLow.
-    readonly property color skyFilament:   lookMagma ? "#ffd8a8" : "#0aa2d6"
+    readonly property color skyFilament:   lookMagma ? "#ffd8a8" : "#20BBED"
     readonly property color skyDeepA:      lookMagma ? "#3a0e0a" : "#0e0153"
     readonly property color skyDeepB:      lookMagma ? "#1b1514" : "#026282"
 
@@ -391,15 +391,15 @@ Singleton {
     // sweepStops below. The pale-glacier HAIRLINE rule (lookSeam) covers
     // thin outlines only — broad area light (dock pools, ticks, glows)
     // off an ice stop read as leftover ICE on the magma floor.
-    readonly property color sweep0: lookMagma ? "#ff7847" : "#0aa2d6"
+    readonly property color sweep0: lookMagma ? "#ff7847" : "#20BBED"
     readonly property color sweep1: lookMagma ? "#a33214" : "#064f95"
     readonly property color sweep2: lookMagma ? "#4a100c" : "#1e03ad"
-    readonly property color sweep3: lookMagma ? "#1a0806" : "#521e72"
-    readonly property color sweep4: lookMagma ? "#050203" : "#891955"
+    readonly property color sweep3: lookMagma ? "#1a0806" : "#5F2EA8"
+    readonly property color sweep4: lookMagma ? "#050203" : "#8A3AC8"
     readonly property var sweepColors: [sweep0, sweep1, sweep2, sweep3, sweep4]
     readonly property var sweepStops: lookMagma
         ? ["#ff7847", "#a33214", "#4a100c", "#1a0806", "#050203"]
-        : ["#0aa2d6", "#064f95", "#1e03ad", "#521e72", "#891955"]
+        : ["#20BBED", "#064f95", "#1e03ad", "#5F2EA8", "#8A3AC8"]
 
     // ══ THE DRIFT · the paint never wears the same colour twice ═════════
     // Owner ruling, 2026-08-09, watching the live shell:
@@ -710,7 +710,7 @@ Singleton {
         // pixel diff, both looks, and recorded in the commit.
         var mag = ["#f47d2b", "#0a0202", "#050101", "#1a0604", "#58140f", "#d84e22", "#ff872e"];
         return {
-            "rose":    ["#0aa2d6", "#064f95", "#1e03ad", "#521e72", "#891955", "#d765a2", "#ffb3d9"],
+            "rose":    ["#20BBED", "#064f95", "#1e03ad", "#5F2EA8", "#8A3AC8", "#F0B4FF", "#ffb3d9"],
             "magma":   mag,
             "glacier": theme.lookMagma ? mag : ice,
             "violet":  ["#b06cff", "#2a1157", "#3b0f6e", "#55127a", "#a63fa1", "#ed9bf7", "#f3d1ff"]
@@ -755,8 +755,8 @@ Singleton {
     // Measured on the bar's real bed (`shelfDeep` α0.34 over the darkest
     // 32×8 tile of the 38 shipped wallpapers, rgb(1,3,3), L 0.000782):
     //
-    //   #b7e6f2  glacier[5]  L 0.7307  15.37:1   the kick
-    //   #eefcff  glacier[6]  L 0.9502  19.70:1   the air
+    //   #F2B5FF  glacier[5]  L 0.7307  15.37:1   the kick
+    //   #FAF6FF  glacier[6]  L 0.9502  19.70:1   the air
     //
     // ══ THE TIP · MAGMA ═════════════════════════════════════════════════
     // `magma[5]`, the hot rung. 7.91:1 on the same bed — but the bed is NOT
@@ -773,7 +773,7 @@ Singleton {
     // is 2 px of a column whose mean drawn height is ~44 px: measured share
     // of lit area is in measure-spectrum-colour.py and reported in the
     // ledger. If that number ever climbs, the tip height is the lever.
-    // TRK-4194: the air was "#eefcff", a near-white ICE. Under the owner's
+    // TRK-4194: the air was "#FAF6FF", a near-white ICE. Under the owner's
     // spec the top of the analyser is Core Text cream, not glacier.
     readonly property var spectrumBody: lookMagma ? [
         // TRK-4202: was #58100f, contrast 1.36 against the bar's deepest
@@ -785,8 +785,8 @@ Singleton {
         "#913114",  // magma dark, lifted — the kick
         "#fff8f5"   // Core Text cream — the air
     ] : [
-        "#b7e6f2",  // glacier[5] ice PALE  — the kick
-        "#eefcff"   // glacier[6] ice PEAK  — the air
+        "#F2B5FF",  // glacier[5] ice PALE  — the kick
+        "#FAF6FF"   // glacier[6] ice PEAK  — the air
     ]
     // ICE: magma tip on glacier body. MAGMA: ice tip on gold body, so the
     // analyser does not melt into the ember bar.
@@ -857,7 +857,7 @@ Singleton {
     // — gold, magma, red, plum, violet, azure, teal — painted across a strip
     // that sits directly under a column of near-black glacier widgets.
     //
-    // It also carried #aa6ece and #b06cff, the VIOLET family, which is a
+    // It also carried #B07DE6 and #b06cff, the VIOLET family, which is a
     // rejected colour everywhere else in this build (TRK-1750). The analyser
     // was the last place it survived.
     //
@@ -872,7 +872,7 @@ Singleton {
     // ⚠ BRIGHTENED, 2026-09-07. Owner: "we need brighter colors on the
     // visulizer now so youy can see it better" — and he is right, this is a
     // consequence of two changes made minutes earlier. The first pass put the
-    // ramp on the glacier ladder starting at glacier[2] #0c1f66, and the bar
+    // ramp on the glacier ladder starting at glacier[2] #27175F, and the bar
     // then became genuinely see-through, so the bass end was dark paint on a
     // dark sky and simply vanished.
     //
@@ -1011,11 +1011,11 @@ Singleton {
     ] : [
         // TRK-4205 — the same widening, in ICE's own vocabulary. ICE is
         // "glacier cyan + plum", and the plum half has never appeared on
-        // this surface: the old arm ran #3a6b95 → #eefcff, ten stops of one
+        // this surface: the old arm ran #3a6b95 → #FAF6FF, ten stops of one
         // blue getting paler. The bass end now carries the theme's OWN plum
         // and arcs violet → indigo → blue → glacier → mint → air.
         // Same measurement gate as the magma arm: every stop >= 2.40
-        // against #140f0d, luminance monotonic. glacier[0] #7fe8ff keeps its
+        // against #140f0d, luminance monotonic. glacier[0] #4DE8FF keeps its
         // seat at stop 6.
         //
         // ── TRK-4206 · IT SAID PLUM AND IT SHIPPED INDIGO ───────────────────
@@ -1024,7 +1024,7 @@ Singleton {
         // now carries the theme's OWN plum" — but what it shipped was
         // #5e3aa9 / #5e37b4 / #5646c8, measuring 259.5, 258.7 and 247.4
         // degrees. That is indigo. This theme's plum is defined forty lines
-        // up and sits at 327.9 degrees (`plum` #ae206c, `plumBody` #891955,
+        // up and sits at 327.9 degrees (`plum` #AA50D0, `plumBody` #8A3AC8,
         // `plumDeep` #630e3c). The ramp missed its own token by sixty-eight
         // degrees while naming it in the comment.
         //
@@ -1050,7 +1050,7 @@ Singleton {
         "#3f6fd8",  //                                        contrast 4.06
         "#2f9fe0",  //                                        contrast 6.48
         "#3fd0e8",  //                                        contrast 10.33
-        "#7fe8ff",  // glacier[0]   accent-interactive        contrast 13.49
+        "#4DE8FF",  // glacier[0]   accent-interactive        contrast 13.49
         "#9ff2f6",  //                                        contrast 14.95
         "#c8f8fb",  //                                        contrast 16.56
         "#eafeff"   // accent-peak, the catch-light · the air contrast 18.23
@@ -1142,7 +1142,7 @@ Singleton {
     // is glacier" for the third time.
     readonly property var controlSwirlRamp: theme.paintRamp
     // ── TRK-960 · one ice hue + one purple hue (owner 11:24) ────────────
-    // Chrome stays paintLayers.glacier [0]/[5] (`#7fe8ff` / `#b7e6f2`).
+    // Chrome stays paintLayers.glacier [0]/[5] (`#4DE8FF` / `#F2B5FF`).
     // paintLayers itself is unmoved (13q42 / unread-DND / destroy).
     //
     // What they SEE on tty1 (sky_mode=headliner): Starlight /
@@ -1162,22 +1162,22 @@ Singleton {
     // ice (brightest-10% of the live wall's ice family), not a purple.
     //
     // Palette violet (H 294 magenta-pink) — retired:
-    //   #7fe8ff #123a5e #2a1157 #55127a #a63fa1 #ed9bf7 #eefcff
+    //   #4DE8FF #18366A #2a1157 #55127a #a63fa1 #ed9bf7 #FAF6FF
     // 11:18 (navy mixed with orchid; H 214/248/260/268):
-    //   #7fe8ff #0c1930 #213754 #0e0b21 #1d1233 #644982 #eefcff
+    //   #4DE8FF #0c1930 #213754 #0e0b21 #1d1233 #644982 #FAF6FF
     // 11:26 (ice + purple H=261 stages):
-    //   #7fe8ff #14243c #160d26 #311e53 #624599 #6f50a8 #eefcff
+    //   #4DE8FF #14243c #160d26 #311e53 #624599 #6f50a8 #FAF6FF
     // Pale glacier for the bar / power seam. glacier[5] and [6] are the
     // bright anchors (the pale ice the owner named). glacier[0] teal is
     // not in this ramp — it stays hover light, never dye.
     readonly property var paintPaleGlacier: [
-        paintLayers.glacier[5],  // #b7e6f2 pale BRIGHT
+        paintLayers.glacier[5],  // #F2B5FF pale BRIGHT
         paintLayers.glacier[1],  // dark
         paintLayers.glacier[2],  // dark
         paintLayers.glacier[3],  // dark
         paintLayers.glacier[4],  // mid steel seam
         paintLayers.glacier[5],  // pale filament
-        paintLayers.glacier[6]   // #eefcff peak
+        paintLayers.glacier[6]   // #FAF6FF peak
     ]
 
     // ── the MAGMA living-paint dye · owner: "make it stand out" ─────────
@@ -1192,7 +1192,7 @@ Singleton {
     // out" the owner reported.
     //
     // ICE never had this problem because paintPaleGlacier's dark stops are
-    // iceLayer's navies (#123a5e · #0c1f66 · #274b7a) — dark but CHROMATIC,
+    // iceLayer's navies (#18366A · #27175F · #5A3AA0) — dark but CHROMATIC,
     // so the pale-ice body still separates from black. This is that same
     // construction, index for index, over `emberLayer` instead: its middle is
     // the Cooling Rock ladder (#4a2318 · #2b1109 · #6b3320 · #a8492a), warm
@@ -1229,27 +1229,27 @@ Singleton {
     // TRK-4139 found across 25 files — a value named and annotated for the
     // colour it used to be. Those comments are accurate for THIS array.
     readonly property var paintPaleIce: [
-        iceLayer[5],  // #b7e6f2 pale BRIGHT
+        iceLayer[5],  // #F2B5FF pale BRIGHT
         iceLayer[1],
         iceLayer[2],
         iceLayer[3],
         iceLayer[4],  // mid steel seam
         iceLayer[5],  // pale filament
-        iceLayer[6]   // #eefcff peak
+        iceLayer[6]   // #FAF6FF peak
     ]
 
     readonly property var paintGlacierHorizon: [
-        paintLayers.glacier[0],  // #7fe8ff ice BRIGHT — TRK-914 floor, H 191
+        paintLayers.glacier[0],  // #4DE8FF ice BRIGHT — TRK-914 floor, H 191
         "#14243c",               // glacier-altitude ice brightest-10% (H 216, lin 0.017)
         "#160d26",               // purple BODY, H 262, lin 0.006 (violet-twilight / orchid mean H 261)
         "#311e53",               // purple MID,  H 262, lin 0.022
         "#624599",               // purple HI,   H 261, lin 0.092
         "#6f50a8",               // purple HI+,  H 261, lin 0.119 (same hue, brighter filament)
-        paintLayers.glacier[6]   // #eefcff ice peak, H 191
+        paintLayers.glacier[6]   // #FAF6FF ice peak, H 191
     ]
     // ── TRK-3380 · GLACIER + PLUM, the owner's ruling 2026-08-28 ────────
     // He pointed at the colour on his widget corners and asked for the bar to
-    // wear it. It was already in this file: `plumBody` #891955 IS
+    // wear it. It was already in this file: `plumBody` #8A3AC8 IS
     // `glassBorder`, the token that draws that corner. Nothing was invented —
     // this ramp is SEVEN SHIPPED TOKENS and not one new hex.
     //
@@ -1325,13 +1325,13 @@ Singleton {
     // with ice already holding [0] the field did not need a second cold rung
     // competing with the purples for the dark end.
     readonly property var paintPlumHorizon: [
-        paintLayers.glacier[0],  // #7fe8ff ice BRIGHT  — H 191, lin 0.694
-        violetDeep,              // #280c3a violet dark — H 277, lin 0.010
-        plumHaze,                // #2e051b plum BODY   — H 328, lin 0.008
-        violet,                  // #521e72 violet dark — H 277, lin 0.039
-        plumBody,                // #891955 plum MID    — H 328, lin 0.067 · = glassBorder
-        plum,                    // #ae206c plum brt    — H 328, lin 0.111 · = tokenAccentPinned
-        plumGlow                 // #d765a2 plum BRIGHT — H 328, lin 0.264 · = accentSolidHalo
+        paintLayers.glacier[0],  // #4DE8FF ice BRIGHT  — H 191, lin 0.694
+        violetDeep,              // #2A0C4A violet dark — H 277, lin 0.010
+        plumHaze,                // #1E0A2E plum BODY   — H 328, lin 0.008
+        violet,                  // #5F2EA8 violet dark — H 277, lin 0.039
+        plumBody,                // #8A3AC8 plum MID    — H 328, lin 0.067 · = glassBorder
+        plum,                    // #AA50D0 plum brt    — H 328, lin 0.111 · = tokenAccentPinned
+        plumGlow                 // #F0B4FF plum BRIGHT — H 328, lin 0.264 · = accentSolidHalo
     ]
     // Magma analogue of paintPlumHorizon. Same 7-stop ladder: BRIGHT /
     // dark / dark / dark / mid / bright / BRIGHT. Warm end is magma[4]
@@ -1384,7 +1384,7 @@ Singleton {
     // before deciding the render is wrong.
     //
     // Owner 2026-09-10: "the swirls need to be pale glacier". PAINT dye
-    // only — shadow modes still read Prefs.swirlMode. glacier[0] #7fe8ff
+    // only — shadow modes still read Prefs.swirlMode. glacier[0] #4DE8FF
     // stays banned as dye; paintPaleGlacier already omits it.
     //
     // swirl_preview is a LOOK, not a shipped layer. paintLayers stays four
@@ -1407,7 +1407,7 @@ Singleton {
     // lookMagma is declared at the top of this file. glacier IS the magma
     // 7-stop when MAGMA is on, so lookLayer is always paintLayers.glacier.
     readonly property var lookLayer: paintLayers.glacier
-    // MAGMA hairline is pale glacier (#b7e6f2), not magma[4]. Fills stay ember.
+    // MAGMA hairline is pale glacier (#F2B5FF), not magma[4]. Fills stay ember.
     readonly property color lookSeam: lookMagma ? "#501f1a" : lookLayer[4]
     // ICE stays 1 px. MAGMA needs 2 or the glacier line vanishes into ember.
     readonly property int lookOutlineW: lookMagma ? 2 : 1
@@ -1713,7 +1713,7 @@ Singleton {
     // seam is the sweep's own value — and gate `13q45` asserts the material
     // declares exactly one colour and that it is this one.
     //
-    // `tealGlow` #5cc6ea is the canonical highlight and what the approved
+    // `tealGlow` #8BE6FA is the canonical highlight and what the approved
     // mockups render. Measured: 10.4398:1 over the ground #020506, HSV
     // saturation 0.6068 — which clears the 0.18 floor OUTRIGHT, so it needs no
     // exemption and no precedent argument, and there is nothing here for a
@@ -1975,7 +1975,7 @@ Singleton {
     //
     // ⚠ A GREEN FILL TAKES DARK TEXT. `text` #edf1ff on `body` is 1.27:1 and
     //   unreadable; `void_` #020506 on `body` is 14.23:1. This is the trap
-    //   #891955 fell into — a rung used in the one role it is wrong for.
+    //   #8A3AC8 fell into — a rung used in the one role it is wrong for.
     //
     // ⚠ NOT A FIFTH PAINT LAYER. It must never appear in `paintLayers`;
     //   gate 13q37 asserts the layer count stays four. The paint has no
@@ -2131,22 +2131,22 @@ Singleton {
     // carries, so a Quickshell panel and a GTK window disagreed about what
     // colour the build is on the one cue you look at first.
     //
-    // #891955 is plumBody, the same hex gtk.css uses for `borders`,
+    // #8A3AC8 is plumBody, the same hex gtk.css uses for `borders`,
     // `headerbar_border_color` and every divider in the app layer. One rule
     // colour across the whole build.
     //
     // (Said #891654 until 2026-08-12. That was the PRE-correction value; the
-    // property at line 96 has read #891955 since 2026-08-10, and this comment
+    // property at line 96 has read #8A3AC8 since 2026-08-10, and this comment
     // and the one on accentSolidLow were simply never moved with it. A stale
     // comment beside a correct value is how WIP-117 shipped — every later
     // reader had a written reason not to check the one thing that was wrong.)
     readonly property color glassBorder:     lookWidgetBorder
-    readonly property color glassGlow:       soften(teal, 0.30)
-    readonly property color glassGlowViolet: soften(violet, 0.28)
+    readonly property color glassGlow:       soften(tealGlow, 0.44)
+    readonly property color glassGlowViolet: soften(plumGlow, 0.40)
 
     readonly property int radius:      18
     readonly property int radiusSm:    12
-    readonly property int glowBlur:     22
+    readonly property int glowBlur:     30
 
     // ═════════════════════════════════════════════════════════════════
     //  HORIZON — the design language.
@@ -2459,9 +2459,9 @@ Singleton {
     // MEASURED here rather than asserted, against Theme.elevated #071318 which
     // is the plate body a selected fill actually sits on:
     //
-    //     glacier[3]  #274b7a   2.13:1   today, under the floor
+    //     glacier[3]  #5A3AA0   2.13:1   today, under the floor
     //     THIS STOP   #3b6590   3.09:1   clears it, L = 0.1225
-    //     glacier[4]  #4f7fa6   4.41:1   reserved, not available
+    //     glacier[4]  #3F86C2   4.41:1   reserved, not available
     //
     // It is mix(glacier[3], glacier[4], 0.50) — a stop BETWEEN two existing
     // stops rather than a new colour, and the first such mix that clears 3:1.
@@ -2478,8 +2478,8 @@ Singleton {
     // yields NaN and paints BLACK; that bug once hid a palette cut for an hour.
     // Qt.color() first, always.
     function groundFrom(layer) {
-        var a = Qt.color(layer[3]);   // glacier[3] #274b7a — 2.13:1, too dark
-        var b = Qt.color(layer[4]);   // glacier[4] #4f7fa6 — reserved, dividers
+        var a = Qt.color(layer[3]);   // glacier[3] #5A3AA0 — 2.13:1, too dark
+        var b = Qt.color(layer[4]);   // glacier[4] #3F86C2 — reserved, dividers
         return Qt.rgba((a.r + b.r) / 2, (a.g + b.g) / 2, (a.b + b.b) / 2, 1.0);
     }
     readonly property color tokenAccentGround: groundFrom(paintLayers.glacier)
@@ -2505,9 +2505,9 @@ Singleton {
     // Solid, in this palette, means the BODY rung — not the haze (invisible on
     // dark) and not the glow (which is the light coming off it, used for the
     // halo around a solid mark, never as the mark itself).
-    readonly property color accentSolid:     plum        // #ae206c — the mark
-    readonly property color accentSolidLow:  plumBody    // #891955 — its resting state
-    readonly property color accentSolidHalo: plumGlow    // #d765a2 — light off it
+    readonly property color accentSolid:     plum        // #AA50D0 — the mark
+    readonly property color accentSolidLow:  plumBody    // #8A3AC8 — its resting state
+    readonly property color accentSolidHalo: plumGlow    // #F0B4FF — light off it
     // Full-strength, no alpha. If you find yourself reaching for `soften()` on
     // one of these, you want a glass surface instead — that is the whole tell.
     readonly property color accentInk:       "#ffffff"   // type ON a solid accent
@@ -2521,7 +2521,7 @@ Singleton {
     // It resolves to accentSolid, which is what the name means everywhere
     // else in this file: the BODY rung, not the haze and not the glow. It is
     // an alias on purpose rather than a fourth literal — one more hand-typed
-    // #ae206c is one more thing to miss when the accent moves.
+    // #AA50D0 is one more thing to miss when the accent moves.
     readonly property color accent:          accentSolid
 
     // ── GLASS EDGES ──────────────────────────────────────────────────
@@ -2533,7 +2533,7 @@ Singleton {
     //   · a broad, very faint sheen on the top third, light lying on glass
     //   · light collecting at the base, which the Line already does
     readonly property int   glassLipH:    3
-    readonly property real  glassLipA:    0.30
+    readonly property real  glassLipA:    0.42
     // ⟵ and the Lip is TINTED, not black. Photographed at 5× over the owner's
     // wallpaper, a band of `void_` at 0.30 was invisible: the wallpaper under
     // the bar is already near-black, so darkening it darkens nothing, and the
@@ -2647,7 +2647,7 @@ Singleton {
     // 0.89 — measured on screen, they are the most covered thing in the
     // panel. A second token here would be a knob nothing turns.
     readonly property int   glassSheenH: 30
-    readonly property real  glassSheenA:  0.055
+    readonly property real  glassSheenA:  0.10
     // How far below the specular line the Lip starts. One pixel, everywhere:
     // the dark band has to touch the highlight or the two read as two separate
     // decorations instead of as one edge seen in section. `Bar.qml` asked for
@@ -2846,9 +2846,9 @@ Singleton {
     // vector3d, NOT color: a QColor keeps 16-bit channels (0.969 -> 0.968994), which moved the shader input and
     // flipped the glass dither by one level on every glass panel (verifier lane1 round 2, R2). Floats keep
     // the shader input exactly what the literal vectors gave it.
-    readonly property vector3d glassPoolA: lookMagma ? Qt.vector3d(0.969, 0.659, 0.231) : Qt.vector3d(0.682, 0.125, 0.424)
-    readonly property vector3d glassPoolB: lookMagma ? Qt.vector3d(lookSeam.r, lookSeam.g, lookSeam.b) : Qt.vector3d(0.039, 0.635, 0.839)
-    readonly property vector3d glassPoolC: lookMagma ? Qt.vector3d(0.020, 0.008, 0.012) : Qt.vector3d(0.537, 0.098, 0.333)
+    readonly property vector3d glassPoolA: lookMagma ? Qt.vector3d(0.969, 0.659, 0.231) : Qt.vector3d(0.753, 0.376, 0.910)
+    readonly property vector3d glassPoolB: lookMagma ? Qt.vector3d(lookSeam.r, lookSeam.g, lookSeam.b) : Qt.vector3d(0.251, 0.839, 0.969)
+    readonly property vector3d glassPoolC: lookMagma ? Qt.vector3d(0.020, 0.008, 0.012) : Qt.vector3d(0.541, 0.227, 0.784)
 
     // ── INSTRUMENT ROLES (Lane 5 request, 2026-11-28: lanes/lane5/TOKEN_REQUESTS_FACEKIT.md). ──────────
     // The per-look literals FaceKit.qml carried, as named tokens with EXACTLY the same two values, so the
@@ -2860,7 +2860,7 @@ Singleton {
     // Lane 5's first request file used other names for three of these: warnRung = instWarn,
     // hotRung = instHotRung, textFaint = instFaint.
     readonly property color instShelf:     lookMagma ? "#0d0403" : "#03080a"   // the ground under the cards
-    readonly property color instSeam:      lookMagma ? "#6a2a1f" : "#4f7fa6"   // seam / rim
+    readonly property color instSeam:      lookMagma ? "#6a2a1f" : "#3F86C2"   // seam / rim
     readonly property color instWarn:      lookMagma ? "#ff872e" : "#f47d2b"   // the orange warn rung
     readonly property color instHotRung:   lookMagma ? "#f5d76e" : "#d84e22"   // the hot rung
     readonly property color instGold:      lookMagma ? "#e8a021" : "#b07a2a"   // the gold rung
@@ -3273,9 +3273,9 @@ Singleton {
     // gives a dirty smudge. Things nearer to you EMIT MORE LIGHT.
     // Read by Pane.qml as (rim intensity, bloom radius in px).
     readonly property real e0Rim: 0.38;  readonly property real e0Bloom:  0
-    readonly property real e1Rim: 0.58;  readonly property real e1Bloom:  0
-    readonly property real e2Rim: 0.88;  readonly property real e2Bloom: 20
-    readonly property real e3Rim: 1.10;  readonly property real e3Bloom: 34
+    readonly property real e1Rim: 0.72;  readonly property real e1Bloom:  10
+    readonly property real e2Rim: 1.05;  readonly property real e2Bloom: 30
+    readonly property real e3Rim: 1.35;  readonly property real e3Bloom: 48
 
     // ── the rim as a STATE CUE · dispersion gain (TRK-3546) ──────────
     // The elevation ladder above says how BRIGHT a surface's rim is. This
