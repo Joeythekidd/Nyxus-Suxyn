@@ -16,14 +16,25 @@ SLOT = {"#edf1ff": "@INK@", "#eefcff": "@INK@",
         "#d8a464": "@ACC@"}
 # Grammar 9d "no fills in the system set": the filled shapes of three NYXUS-Dark discs drawn as outlines
 # (a dot of 2-3 units, like the house set's D, stays). Exact text in, exact text out; checked below.
-COG = ('<path d="M28.64 21.00 L28.76 15.31 L35.24 15.31 L35.36 21.00 L39.84 23.59 L44.83 20.85 L48.07 26.47 L43.21 29.41 '
-       'L43.21 34.59 L48.07 37.53 L44.83 43.15 L39.84 40.41 L35.36 43.00 L35.24 48.69 L28.76 48.69 L28.64 43.00 L24.16 40.41 '
-       'L19.17 43.15 L15.93 37.53 L20.79 34.59 L20.79 29.41 L15.93 26.47 L19.17 20.85 L24.16 23.59 Z" fill="none" '
+# Round 4 (Settings Home verifier): the round-3 cog (teeth to r 16.7, body r 11.5, hub r 5) read as a FILLED gear with a
+# hub hole at 22-28 px: at the tier line its body ring between hub and teeth was 2.3 units wide, so the strokes merged.
+# Redrawn open: six teeth (tip r 20.5, body r 15), the hub r 5: 5.8 units of clear ring at the tier line. Still a cog
+# (one closed toothed outline), not the sun (a ring and separate rays).
+COG = ('<path d="M27.12 17.82 L28.09 11.88 L35.91 11.88 L36.88 17.82 L41.84 20.68 L47.47 18.55 L51.38 25.33 L46.72 29.14 '
+       'L46.72 34.86 L51.38 38.67 L47.47 45.45 L41.84 43.32 L36.88 46.18 L35.91 52.12 L28.09 52.12 L27.12 46.18 L22.16 43.32 '
+       'L16.53 45.45 L12.62 38.67 L17.28 34.86 L17.28 29.14 L12.62 25.33 L16.53 18.55 L22.16 20.68 Z" fill="none" '
        'stroke="#edf1ff" stroke-width="4.2" stroke-linejoin="round"/><circle cx="32" cy="32" r="5" fill="none" stroke="#edf1ff" stroke-width="4.2"/>')
+# Round 4 (Settings Home verifier): the Time & language GLOBE read FILLED (a white disc with dark meridians cut out):
+# its circle r 16 with a meridian rx 8 left lens gaps that closed at the tier line. Redrawn open, the mockup's globe
+# (circle, one meridian, the equator) larger: circle r 19, meridian rx 7.5, equator; 7.3 units clear at the equator.
+GLOBE = ('<circle cx="32" cy="32" r="19" fill="none" stroke="#edf1ff" stroke-width="4.2"/><ellipse cx="32" cy="32" rx="7.5" ry="19" '
+         'fill="none" stroke="#edf1ff" stroke-width="4.2"/><path d="M13 32 H51" fill="none" stroke="#edf1ff" stroke-width="4.2" '
+         'stroke-linecap="round"/>')
 FILL_TO_LINE = {
     # round 3 (verifier r2, R1.e): the NYXUS-Dark "Settings" mark was a ring with eight rays, the same picture
     # as the sun at 16 px. Redrawn as a cog: six square teeth on one closed outline and a hub, at the family weight.
     "preferences-system": "REPLACE:" + COG,
+    "preferences-desktop-locale": "REPLACE:" + GLOBE,
     # round 3 (verifier r2, R1.d, 9d "no fills"): the "i" stem as a line; the disk's LED as a short slit in the
     # ink (it was a green status dot: decoration); the USB stick's two contacts as two short lines. The "i" and
     # "?" dots stay points (owner 2026-11-28: a round dot no wider than 1.5x the line is allowed).

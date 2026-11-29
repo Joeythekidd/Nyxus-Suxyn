@@ -31,6 +31,20 @@ def walk(markup, size):
         for c in el: rec(c, sc, fill, stroke, sw)
     rec(root, 1.0, None, None, None)
     return out
+# SELF-TEST (round 4): the fill check must FAIL a filled silhouette with knock-outs (a filled path drawn with holes, the
+# "solid gear with a hub hole" construction) and a filled shape larger than a point; and pass an outline and a point
+_probe = {"filled-with-knockout": ('<path d="M12 12 H52 V52 H12 Z M26 26 H38 V38 H26 Z" fill="@INK@" fill-rule="evenodd"/>', True),
+          "filled-rect": ('<rect x="20" y="20" width="24" height="24" fill="@INK@"/>', True),
+          "no-fill-attribute-path": ('<path d="M12 12 H52 V52 Z" stroke="@INK@" stroke-width="4.2"/>', True),
+          "big-dot": ('<circle cx="32" cy="32" r="16" fill="none" stroke="@INK@" stroke-width="4.2"/><circle cx="32" cy="32" r="5" fill="@INK@"/>', True),
+          "outline": ('<circle cx="32" cy="32" r="16" fill="none" stroke="@INK@" stroke-width="4.2"/>', False),
+          "point": ('<circle cx="32" cy="32" r="16" fill="none" stroke="@INK@" stroke-width="4.2"/><circle cx="32" cy="24" r="2.2" fill="@INK@"/>', False)}
+def _fails(markup):
+    els = walk(markup, 32); strokes = [e["sw"] for e in els if e["stroked"]]; main = max(strokes) if strokes else 0
+    return any(e["filled"] and not (e["tag"] == "circle" and main > 0 and e["dim"] <= 1.5 * main + 1e-6) for e in els)
+_st = [(k, _fails(m) == want) for k, (m, want) in _probe.items()]
+print("SELFTEST fill check: " + ", ".join("%s %s" % (k, "ok" if ok else "WRONG") for k, ok in _st))
+if not all(ok for k, ok in _st): sys.exit("iconaudit: the fill check itself is broken")
 bad = []
 weights = {}
 for tier, D, size in (("ART", ART, 32), ("SM", SM, 16)):

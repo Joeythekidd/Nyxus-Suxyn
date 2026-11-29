@@ -6,14 +6,17 @@
 #   - the ink covers TARGET of the 64 box (0.13, the approved set's measure; strokes kept at the tier line: SetIcons
 #     divides every stroke width by s, so a disc glyph is never heavier or lighter than 2.10 px at 32);
 #   - its centre, 70 % bbox centre + 30 % ink centroid, sits on the disc's centre;
-# limited by: the ink stays within RMAX of the centre (25.7, the approved drawn set's own largest extent), a filled
-# point stays <= 1.5x the line (owner's rule), and s stays within [SMIN, SMAX] so no drawing is shrunk or blown up
-# past recognition. Family members share their base's fit, so a toggle never changes size (Wi-Fi levels / off, the
+# limited by: the ink stays within RMAX of the centre, a filled point stays <= 1.5x the line (owner's rule), and s
+# stays within [SMIN, SMAX] (see the constants). Family members share their base's fit, so a toggle never changes size (Wi-Fi levels / off, the
 # volume levels / muted, mic / off, bell / off, bt / off, eye / off, the shield states).
 # Measured by rasterising with rsvg-convert at 192 px (opacity ignored: the faint parts count as ink).
 import re, sys, json, subprocess, io, numpy as np
 from PIL import Image
-TARGET, RMAX, SMIN, SMAX, SIZE = 0.13, 25.7, 0.75, 1.60, 192
+# Round 4 (Settings Home verifier): shrinking dense drawings down to the coverage (scale 0.75, the cog 0.77) closed
+# their gaps at the tier line and they read FILLED. So no drawing is drawn SMALLER than its own size for coverage
+# (SMIN 1.0): sparse ones grow to the coverage (bell, play ...), and every glyph is held inside RMAX 24.0 of the
+# centre (3.9 units clear of the ring's inner edge), which is what brings the wide ones (Wi-Fi) in.
+TARGET, RMAX, SMIN, SMAX, SIZE = 0.13, 24.0, 1.00, 1.60, 192
 FAMILY = {"art:wifi-0": "art:wifi-4", "art:wifi-1": "art:wifi-4", "art:wifi-2": "art:wifi-4", "art:wifi-3": "art:wifi-4",
           "art:wifi-off": "art:wifi-4", "art:network-wireless": "art:wifi-4",
           "art:security-medium": "art:security-high", "art:security-low": "art:security-high",
