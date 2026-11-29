@@ -1383,12 +1383,13 @@ FloatingWindow {
                         disc: win.protDisc
                         icon: "shield"
                         title: qsTr("Protection")
+                        // ONE LINE IN EVERY STATE (round 2): it was cut with an ellipsis whenever the
+                        // firewall was off. Short words, the Security page's own (Firewall on/off, an
+                        // encrypted volume, Secure Boot on/off); the detail is on that page.
                         sub: !win.protProbed ? qsTr("Checking…")
-                             : (win.protFw ? qsTr("Firewall on") : qsTr("Firewall off: inbound is open"))
-                               + " · " + (win.protEnc ? qsTr("Encrypted volume present")
-                                                      : qsTr("Encrypted volumes: none on this machine"))
-                               + " · " + (win.protSb ? qsTr("Secure Boot: firmware reports it is on")
-                                                     : qsTr("Secure Boot: firmware reports it is off"))
+                             : (win.protFw ? qsTr("Firewall on") : qsTr("Firewall off"))
+                               + " · " + (win.protEnc ? qsTr("Encrypted volume") : qsTr("No encrypted volume"))
+                               + " · " + (win.protSb ? qsTr("Secure Boot on") : qsTr("Secure Boot off"))
                         chip: !win.protProbed ? "" : (win.protScore === 3 ? qsTr("Secured")
                                                                           : qsTr("%1 of 3 on").arg(win.protScore))
                         chipTone: win.protScore === 3 ? "ok" : (win.protScore === 0 ? "hot" : "warn")
