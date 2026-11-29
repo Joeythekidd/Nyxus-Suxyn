@@ -992,7 +992,8 @@ SetPage {
         }
 
         SetRow {
-            icon: "warn"
+            // a record, not a warning: the warning glyph stood on it even with no failure recorded
+            icon: "history"
             title: qsTr("Failed sign-ins")
             sub: page.failNote !== "" ? page.failNote : qsTr("Checking…")
         }
