@@ -25,7 +25,11 @@ QtObject {
     property real contrast: 0
     property real sat: 0
     property real warm: 0
-    property string filter: "none"         // none | mono | sepia
+    property real expo: 0                  // exposure: x 2^(1.5 e), so -1..1 is -1.5..+1.5 stops
+    property real hi: 0                    // highlights
+    property real sh: 0                    // shadows
+    property real vig: 0                   // vignette 0..1, over the crop
+    property string filter: "none"         // none | vivid | fade | cool | noir | mono | sepia
 
     // ── how to save ──
     property string format: "same"         // same | jpg | png | webp | tif
@@ -34,11 +38,12 @@ QtObject {
 
     readonly property bool cropped: ed.cropW < 0.9995 || ed.cropH < 0.9995 || ed.cropX > 0.0005 || ed.cropY > 0.0005
     readonly property bool straightened: Math.abs(ed.angle) > 0.001
-    readonly property bool adjusted: ed.bright !== 0 || ed.contrast !== 0 || ed.sat !== 0 || ed.warm !== 0
-                                     || ed.filter !== "none"
+    readonly property bool toned: ed.bright !== 0 || ed.contrast !== 0 || ed.sat !== 0 || ed.warm !== 0
+                                  || ed.expo !== 0 || ed.hi !== 0 || ed.sh !== 0 || ed.filter !== "none"
+    readonly property bool adjusted: ed.toned || ed.vig !== 0
     readonly property bool changed: ed.cropped || ed.straightened || ed.adjusted
     // 1.0 = full strength; the shader's `filt` uniform
-    readonly property real filterCode: ed.filter === "mono" ? 1 : (ed.filter === "sepia" ? 2 : 0)
+    readonly property real filterCode: ({ none: 0, mono: 1, sepia: 2, vivid: 3, fade: 4, cool: 5, noir: 6 })[ed.filter] || 0
 
     // numeric ratio (width / height) or 0 for free; `origAspect` is the straightened frame's own w / h
     function ratioValue(origAspect) {
@@ -73,13 +78,27 @@ QtObject {
     }
 
     function resetCrop() { ed.cropX = 0; ed.cropY = 0; ed.cropW = 1; ed.cropH = 1; ed.ratio = "free"; ed.portrait = false; }
-    function resetAdjust() { ed.bright = 0; ed.contrast = 0; ed.sat = 0; ed.warm = 0; ed.filter = "none"; }
+    function resetAdjust() { ed.bright = 0; ed.contrast = 0; ed.sat = 0; ed.warm = 0; ed.expo = 0; ed.hi = 0; ed.sh = 0; ed.vig = 0; ed.filter = "none"; }
+    // Auto: from the picture's histogram (viewer-io.py hist: mean 0..255, clipLow / clipHigh in %), a gentle
+    // exposure toward a mid mean, shadows lifted when the low end is crushed, highlights pulled when clipped
+    // (hist.mean is 0..1, clipLow / clipHigh are fractions of the pixels)
+    function auto(hist) {
+        if (!hist || hist.mean === undefined) return false;
+        var m = hist.mean;
+        ed.expo = Math.max(-0.6, Math.min(0.6, Math.log(0.46 / Math.max(0.05, m)) / Math.LN2 / 1.5 * 0.7));
+        ed.sh = (hist.clipLow || 0) > 0.015 ? 0.25 : 0.1;
+        ed.hi = (hist.clipHigh || 0) > 0.015 ? -0.3 : -0.1;
+        ed.contrast = 0.08;
+        ed.sat = 0.12;
+        return true;
+    }
     function reset() { ed.angle = 0; ed.resetCrop(); ed.resetAdjust(); ed.format = "same"; ed.quality = 92; ed.resize = 0; }
 
     // what viewer-io.py `edit` is told; `rot` / `flip` come from the window
     function ops(rot, flip) {
         var o = { flip: flip || "", rot: rot || 0, angle: ed.angle,
                   bright: ed.bright, contrast: ed.contrast, sat: ed.sat, warm: ed.warm, filter: ed.filter,
+                  expo: ed.expo, hi: ed.hi, sh: ed.sh, vig: ed.vig,
                   format: ed.format, quality: ed.quality, resize: ed.resize };
         if (ed.cropped) o.crop = [ed.cropX, ed.cropY, ed.cropW, ed.cropH];
         return o;

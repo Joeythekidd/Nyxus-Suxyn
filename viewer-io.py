@@ -619,25 +619,34 @@ def _straighten(im, angle: float):
     return turned.crop((left, top, left + cw, top + ch))
 
 
-def _adjust(im, bright: float, contrast: float, sat: float, warm: float, filt: str):
+def _clamp01(v: float) -> float:
+    return 0.0 if v < 0.0 else (1.0 if v > 1.0 else v)
+
+
+def _tone_lut(expo: float, sh: float, hi: float, bright: float, contrast: float) -> list[int]:
+    """the per-channel stages of shaders/viewer_adjust.frag tone(), as one 8-bit lookup table"""
+    k = 2.0 ** (1.5 * expo)
+    t = []
+    for i in range(256):
+        v = _clamp01(i / 255.0 * k)
+        v = _clamp01(v + sh * 0.6 * 4.0 * v * (1.0 - v) * (1.0 - v))
+        v = _clamp01(v + hi * 0.6 * 4.0 * v * v * (1.0 - v))
+        v = _clamp01(v * (1.0 + bright))
+        v = _clamp01((v - 0.5) * (1.0 + contrast) + 0.5)
+        t.append(int(round(v * 255.0)))
+    return t
+
+
+def _adjust(im, bright: float, contrast: float, sat: float, warm: float, filt: str,
+            expo: float = 0.0, hi: float = 0.0, sh: float = 0.0):
     """The same arithmetic as shaders/viewer_adjust.frag, so the picture saved is the picture previewed:
-    brightness (x 1+b), contrast about mid-grey, saturation (mix with 601 luma), warmth (red up, blue
-    down), then the filter; every stage clamped to 0..1."""
+    exposure, shadows, highlights, brightness, contrast (one per-channel curve), saturation (mix with 601
+    luma), warmth (red up, blue down), then the filter; every stage clamped to 0..1."""
     from PIL import Image
     alpha = im.getchannel("A") if "A" in im.getbands() else None
     rgb = im.convert("RGB")
-
-    def lut(gain_fn):
-        t = []
-        for i in range(256):
-            v = i / 255.0
-            v = min(1.0, max(0.0, v * (1.0 + bright)))
-            v = min(1.0, max(0.0, (v - 0.5) * (1.0 + contrast) + 0.5))
-            t.append(int(round(v * 255.0)))
-        return t
-    base = lut(None)
-    if bright or contrast:
-        rgb = rgb.point(base * 3)
+    if bright or contrast or expo or hi or sh:
+        rgb = rgb.point(_tone_lut(expo, sh, hi, bright, contrast) * 3)
     if sat:
         grey = rgb.convert("L").convert("RGB")
         rgb = Image.blend(grey, rgb, 1.0 + sat)
@@ -650,9 +659,43 @@ def _adjust(im, bright: float, contrast: float, sat: float, warm: float, filt: s
         rgb = rgb.convert("L").convert("RGB")
     elif filt == "sepia":
         rgb = rgb.convert("RGB", (0.393, 0.769, 0.189, 0, 0.349, 0.686, 0.168, 0, 0.272, 0.534, 0.131, 0))
+    elif filt == "vivid":
+        rgb = Image.blend(rgb.convert("L").convert("RGB"), rgb, 1.35)
+        rgb = rgb.point([int(round(_clamp01((i / 255.0 - 0.5) * 1.12 + 0.5) * 255)) for i in range(256)] * 3)
+    elif filt == "fade":
+        rgb = rgb.point([int(round(_clamp01(0.08 + i / 255.0 * 0.84) * 255)) for i in range(256)] * 3)
+        rgb = Image.blend(rgb.convert("L").convert("RGB"), rgb, 0.8)
+    elif filt == "cool":
+        r, g, b = rgb.split()
+        rgb = Image.merge("RGB", (r.point([min(255, int(round(i * 0.92))) for i in range(256)]), g,
+                                  b.point([min(255, int(round(i * 1.08))) for i in range(256)])))
+    elif filt == "noir":
+        rgb = rgb.convert("L").point([int(round(_clamp01((i / 255.0 - 0.5) * 1.35 + 0.5) * 255)) for i in range(256)]).convert("RGB")
     if alpha is not None:
         rgb.putalpha(alpha)
     return rgb
+
+
+def _vignette(im, amount: float):
+    """shaders/photos_vignette.frag over the cropped picture: times 1 - amount * 0.85 * smoothstep(0.5, 1.5, r),
+    r = |2 (uv - 0.5)| (an ellipse that meets the middle of each edge at 1)."""
+    from PIL import Image
+    n = 256
+    mask = Image.new("L", (n, n))
+    px = mask.load()
+    for y in range(n):
+        for x in range(n):
+            u, v = (x + 0.5) / n, (y + 0.5) / n
+            r = math.hypot((u - 0.5) * 2.0, (v - 0.5) * 2.0)
+            t = _clamp01((r - 0.5) / 1.0)
+            px[x, y] = int(round(amount * 0.85 * t * t * (3.0 - 2.0 * t) * 255))
+    mask = mask.resize(im.size, Image.BILINEAR)
+    alpha = im.getchannel("A") if "A" in im.getbands() else None
+    black = Image.new("RGB", im.size, (0, 0, 0))
+    out = Image.composite(black, im.convert("RGB"), mask)
+    if alpha is not None:
+        out.putalpha(alpha)
+    return out
 
 
 def _apply_ops(im, ops: dict):
@@ -685,8 +728,14 @@ def _apply_ops(im, ops: dict):
     s = max(-1.0, min(1.0, float(ops.get("sat") or 0)))
     wm = max(-1.0, min(1.0, float(ops.get("warm") or 0)))
     f = str(ops.get("filter") or "none")
-    if b or c or s or wm or f in ("mono", "sepia"):
-        im = _adjust(im, b, c, s, wm, f)
+    ex = max(-1.0, min(1.0, float(ops.get("expo") or 0)))
+    hi = max(-1.0, min(1.0, float(ops.get("hi") or 0)))
+    sh = max(-1.0, min(1.0, float(ops.get("sh") or 0)))
+    if b or c or s or wm or ex or hi or sh or f in ("mono", "sepia", "vivid", "fade", "cool", "noir"):
+        im = _adjust(im, b, c, s, wm, f, ex, hi, sh)
+    vg = max(0.0, min(1.0, float(ops.get("vig") or 0)))
+    if vg > 0.001:
+        im = _vignette(im, vg)
     edge = int(ops.get("resize") or 0)
     if edge > 0 and max(im.size) > edge:
         k = edge / float(max(im.size))

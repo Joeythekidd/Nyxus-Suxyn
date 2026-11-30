@@ -1,0 +1,139 @@
+import QtQuick
+
+// One picture of the Photos grid. Drawing only: the grid's one mouse layer decides what a click does.
+// The picture is content colour (never tinted); the interface around it - the selection ring and tick,
+// the keyboard cursor, the favourite and video marks - takes Theme tokens.
+Item {
+    id: t
+
+    property string src: ""          // the thumbnail file (empty until it is made)
+    property real aspect: 1          // the picture's own w / h (for the placeholder only)
+    property bool video: false
+    property real duration: 0
+    property bool fav: false
+    property bool selected: false
+    property bool hovered: false
+    property bool cursor: false      // the keyboard's place
+    property bool selecting: false   // Select mode: the tick circles show on every tile
+    property bool showMarks: true
+    property real radius: Theme.r2
+    property bool contain: false
+
+    readonly property bool ready: img.status === Image.Ready
+    readonly property real inset: t.selected ? 6 : 0
+
+    function clock(s) {
+        s = Math.round(s || 0);
+        var m = Math.floor(s / 60), r = s % 60;
+        if (m >= 60) return Math.floor(m / 60) + ":" + ((m % 60) < 10 ? "0" : "") + (m % 60) + ":" + (r < 10 ? "0" : "") + r;
+        return m + ":" + (r < 10 ? "0" : "") + r;
+    }
+
+    // the well while the thumbnail is on its way (interface surface, not a picture)
+    SmoothRect {
+        anchors.fill: parent
+        anchors.margins: t.inset
+        radius: t.radius
+        visible: !t.ready
+        color: Theme.soften(Theme.text, 0.05)
+        border.width: Theme.hair
+        border.color: Theme.soften(Theme.text, 0.06)
+    }
+    Image {
+        id: img
+        visible: false
+        source: t.src.length ? "file://" + t.src : ""
+        asynchronous: true
+        cache: true
+        smooth: true
+        sourceSize: Qt.size(320, 320)
+    }
+    ShaderEffect {
+        id: fx
+        x: t.inset; y: t.inset
+        width: t.width - 2 * t.inset
+        height: t.height - 2 * t.inset
+        visible: t.ready
+        opacity: t.ready ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+        Behavior on x { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
+        property var source: img
+        property size size: Qt.size(width, height)
+        property real radius: t.radius
+        property real srcAspect: img.implicitHeight > 0 ? img.implicitWidth / img.implicitHeight : 1
+        property real dim: 0
+        property real fit: t.contain ? 1 : 0
+        fragmentShader: Qt.resolvedUrl("shaders/photos_tile.frag.qsb")
+    }
+    // hover sheen: a neutral lift, never a hue on the picture
+    SmoothRect {
+        anchors.fill: fx
+        radius: t.radius
+        color: Theme.soften(Theme.text, t.hovered && !t.selected ? 0.07 : 0)
+        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+    }
+
+    // ── marks along the foot: video length, favourite ──
+    Rectangle {
+        visible: t.showMarks && (t.video || t.fav) && t.ready
+        anchors.left: fx.left; anchors.right: fx.right; anchors.bottom: fx.bottom
+        height: Math.min(34, fx.height * 0.45)
+        radius: t.radius
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "transparent" }
+            GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.62) }
+        }
+    }
+    Row {
+        visible: t.showMarks && t.video
+        anchors.right: fx.right; anchors.bottom: fx.bottom
+        anchors.margins: Theme.s3
+        spacing: 3
+        SetGlyph { name: "play"; size: 12; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+        Text {
+            text: t.clock(t.duration)
+            color: Theme.text
+            font.family: Theme.fNum
+            font.pixelSize: Theme.tCaption
+            font.weight: Font.DemiBold
+            renderType: Theme.textCrisp
+        }
+    }
+    SetGlyph {
+        visible: t.showMarks && t.fav
+        anchors.left: fx.left; anchors.bottom: fx.bottom
+        anchors.margins: Theme.s3
+        name: "heart"
+        size: 14
+        color: Theme.text
+    }
+
+    // ── selection: a ring and a tick ──
+    SmoothRect {
+        anchors.fill: parent
+        visible: t.selected
+        radius: t.radius + 3
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.accent
+    }
+    Rectangle {
+        visible: t.selected || t.selecting || t.hovered
+        x: t.width - width - Theme.s3; y: Theme.s3
+        width: 20; height: 20; radius: 10
+        color: t.selected ? Theme.accent : Theme.soften(Theme.void_, 0.35)
+        border.width: t.selected ? 0 : 1.5
+        border.color: Theme.soften(Theme.text, 0.9)
+        SetGlyph { visible: t.selected; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.void_ }
+    }
+    // ── the keyboard's place ──
+    SmoothRect {
+        anchors.fill: parent
+        anchors.margins: -3
+        visible: t.cursor
+        radius: t.radius + 3
+        color: "transparent"
+        border.width: Theme.focusRingW
+        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+    }
+}
