@@ -1683,6 +1683,29 @@ PanelWindow {
             };
             return JSON.stringify(o);
         }
+        // the solver clock and every item under the paint: what is drawn, what is live, shader status
+        function deep(): string {
+            const p = paint;
+            const out = { time: p.time, prime: p._primeSteps, stepNow: p._stepNow, dt: p.dt, items: [] };
+            function walk(it, depth, path) {
+                if (!it || depth > 4) return;
+                const kids = it.children || [];
+                for (let i = 0; i < kids.length; i++) {
+                    const c = kids[i];
+                    const r = { p: path + "/" + i, t: String(c).split("(")[0], v: c.visible, o: Math.round(c.opacity * 100) / 100,
+                                w: Math.round(c.width), h: Math.round(c.height) };
+                    if (c.live !== undefined) r.live = c.live;
+                    if (c.status !== undefined) r.st = c.status;
+                    if (c.log !== undefined && String(c.log).length > 0) r.log = String(c.log).slice(0, 300);
+                    if (c.textureSize !== undefined) r.ts = c.textureSize.width + "x" + c.textureSize.height;
+                    if (c.layer && c.layer.enabled) r.layer = true;
+                    out.items.push(r);
+                    walk(c, depth + 1, r.p);
+                }
+            }
+            walk(p, 0, "");
+            return JSON.stringify(out);
+        }
         function set(prop: string, json: string): string {
             try {
                 const v = JSON.parse(json);
