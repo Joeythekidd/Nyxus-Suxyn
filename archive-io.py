@@ -496,7 +496,20 @@ def read_table(p: Path, pw: str):
     return True, kind, _with_parents(entries), meta, {}
 
 
-def cmd_list(path: str) -> None:
+def _top_rows(entries: list) -> list:
+    """The first Archive's `entries`: the top level, as name/member/size/mode/when/dir (Files reads these)."""
+    out = []
+    for e in entries:
+        if "/" in e["p"]:
+            continue
+        size = e["s"] if not e["d"] else sum(max(0, x["s"]) for x in entries if x["p"].startswith(e["p"] + "/") and not x["d"])
+        out.append({"name": e["p"], "member": e["p"], "size": size, "mode": "d" if e["d"] else "-",
+                    "when": time.strftime("%Y-%m-%d %H:%M", time.localtime(e["t"])) if e["t"] else "", "dir": bool(e["d"])})
+    out.sort(key=lambda r: (not r["dir"], r["name"].lower()))
+    return out
+
+
+def cmd_list(path: str, full: bool = False) -> None:
     p = Path(path).expanduser()
     if not p.is_file():
         say({"ok": False, "error": "That archive is not there any more.", "path": str(p)})
@@ -530,7 +543,9 @@ def cmd_list(path: str) -> None:
         ("Split archives can be opened and unpacked, but not changed." if len(parts) > 1 else ""),
         "count": len(entries), "files": len(files), "folders": len(entries) - len(files),
         "unpacked": sum(max(0, e["s"]) for e in files),
-        "entries": entries,
+        "cwd": "",
+        "entries": _top_rows(entries),
+        **({"all": entries} if full else {}),
     })
 
 
@@ -657,9 +672,51 @@ def _unpack(p: Path, kind: str, stage: Path, chosen: list, all_: bool, pw: str, 
     return "", ""
 
 
+def _trash(path: Path) -> None:
+    """Move `path` to the freedesktop Trash with a .trashinfo, so Files can Put it Back.
+    The home Trash when it is on the same drive, else $topdir/.Trash-$uid. Raises OSError."""
+    data = Path(os.environ.get("XDG_DATA_HOME") or (HOME / ".local" / "share"))
+    home_trash = data / "Trash"
+    absolute = os.path.abspath(str(path))
+    dev = os.lstat(absolute).st_dev
+    probe = home_trash
+    while not probe.exists():
+        probe = probe.parent
+    if os.stat(probe).st_dev == dev:
+        root, top = home_trash, None
+    else:
+        top = os.path.dirname(absolute)
+        while not os.path.ismount(top):
+            top = os.path.dirname(top)
+        root = Path(top) / (".Trash-%d" % os.getuid())
+    files, info = root / "files", root / "info"
+    files.mkdir(parents=True, exist_ok=True, mode=0o700)
+    info.mkdir(parents=True, exist_ok=True, mode=0o700)
+    base, n = os.path.basename(absolute), 1
+    while True:
+        cand = base if n == 1 else "%s.%d" % (base, n)
+        if not os.path.lexists(files / cand):
+            try:
+                fd = os.open(str(info / (cand + ".trashinfo")), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                break
+            except FileExistsError:
+                pass
+        n += 1
+    from urllib.parse import quote
+    where = absolute if top is None else os.path.relpath(absolute, top)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write("[Trash Info]\nPath=%s\nDeletionDate=%s\n" % (quote(where), time.strftime("%Y-%m-%dT%H:%M:%S")))
+    try:
+        os.rename(absolute, str(files / cand))
+    except OSError:
+        os.unlink(str(info / (cand + ".trashinfo")))
+        raise
+
+
 def _merge(src: Path, dst: Path, policy: str, tally: dict) -> None:
-    """Move everything from `src` into `dst`, never losing a file that was already there
-    unless the policy says replace (or newer, and the one from the archive is newer)."""
+    """Move everything from `src` into `dst`, never losing a file that was already there:
+    replace (or newer, when the one from the archive is newer) moves the old file to the Trash
+    first, so it can be put back. "cache" is this app's own unpack cache only (plain overwrite)."""
     dst.mkdir(parents=True, exist_ok=True)
     for ent in sorted(os.scandir(src), key=lambda e: e.name):
         s = Path(ent.path)
@@ -674,16 +731,25 @@ def _merge(src: Path, dst: Path, policy: str, tally: dict) -> None:
             _merge(s, d, policy, tally)
             continue
         both_files = not d_dir and not s_dir
-        if policy == "replace" and both_files:
+        if policy == "cache" and both_files:
             os.replace(s, d)
-            tally["replaced"] += 1
-        elif policy == "newer" and both_files:
-            if s.lstat().st_mtime > d.lstat().st_mtime + 1:
-                os.replace(s, d)
-                tally["replaced"] += 1
-            else:
+            continue
+        if policy in ("replace", "newer") and both_files:
+            if policy == "newer" and s.lstat().st_mtime <= d.lstat().st_mtime + 1:
                 tally["skipped"] += 1
-        elif policy in ("both", "replace", "newer"):
+                continue
+            try:
+                _trash(d)
+            except OSError:
+                # no Trash on that drive: keep both rather than lose the old one
+                os.rename(s, _unique(dst, ent.name))
+                tally["renamed"] += 1
+                tally["noTrash"] = tally.get("noTrash", 0) + 1
+                continue
+            os.rename(s, d)
+            tally["replaced"] += 1
+            tally["trashed"] = tally.get("trashed", 0) + 1
+        elif policy in ("both", "replace", "newer", "cache"):
             # keep both (also when a file and a folder meet: never replace a whole folder)
             os.rename(s, _unique(dst, ent.name))
             tally["renamed"] += 1
@@ -720,8 +786,8 @@ def cmd_extract(a) -> None:
     if a.mode == "into" and policy == "ask":
         hits = _clashes(parent, chosen, base)
         if hits:
-            say({"done": True, "ok": False, "clash": True, "count": len(hits), "names": hits[:8],
-                 "dest": str(parent)})
+            say({"done": True, "ok": False, "clash": True, "count": len(hits),
+                 "names": [h["name"] for h in hits[:8]], "detail": hits[:8], "dest": str(parent)})
             return
         policy = "both"
     stage = Path(tempfile.mkdtemp(prefix=".nyxus-unpack-", dir=str(parent)))
@@ -947,6 +1013,22 @@ def cmd_create(a) -> None:
         return
     srcs = [Path(s).expanduser() for s in a.sources if s]
     srcs = [s for s in srcs if os.path.lexists(s)]
+    if a.from_archive:
+        # Convert: unpack the archive into this app's cache, then pack what came out
+        src_arch = Path(a.from_archive).expanduser()
+        ok, kind, entries, _meta, err = read_table(src_arch, _pw())
+        if not ok:
+            say({"done": True, "ok": False, **err})
+            return
+        CACHE.mkdir(parents=True, exist_ok=True)
+        stage = Path(tempfile.mkdtemp(prefix=".convert-", dir=str(CACHE)))
+        _CLEAN.append(stage)
+        say({"p": 0.0, "f": "unpacking"})
+        k, msg = _unpack(src_arch, kind, stage, entries, True, _pw(), Progress(1))
+        if msg:
+            say({"done": True, "ok": False, "error": msg, "password": k in ("password", "wrongpw"), "wrong": k == "wrongpw"})
+            return
+        srcs = [stage / n for n in sorted(os.listdir(stage))]
     if not srcs:
         say({"done": True, "ok": False, "error": "Nothing to put in an archive."})
         return
@@ -956,7 +1038,8 @@ def cmd_create(a) -> None:
         say({"done": True, "ok": False, "error": "Two of the chosen items have the same name (“%s”). "
              "Put them in one folder first." % dup[0]})
         return
-    pw = _pw()
+    # the NEW archive's password; the open archive's own one ($NYXUS_ARCH_PW) is only for reading it
+    pw = os.environ["NYXUS_ARCH_NEWPW"] if "NYXUS_ARCH_NEWPW" in os.environ else _pw()
     if pw and fmt not in ("zip", "7z"):
         say({"done": True, "ok": False, "error": "Only ZIP and 7z archives can have a password."})
         return
@@ -1031,7 +1114,8 @@ def cmd_create(a) -> None:
     _CLEAN[:] = [c for c in _CLEAN if not (c == out or c == ("parts", out) or c in parts)]
     size = sum(q.stat().st_size for q in parts if q.exists())
     say({"done": True, "ok": True, "path": str(parts[0]), "parts": [str(q) for q in parts], "bytes": size,
-         "source": total, "count": len(srcs)})
+         "source": total, "count": len(srcs), "locked": bool(pw),
+         "message": "Archive made: %s (%d item%s)" % (parts[0].name, len(srcs), "" if len(srcs) == 1 else "s")})
 
 
 # ── changing an archive ───────────────────────────────────────────────────────────────────────
@@ -1146,8 +1230,7 @@ def cmd_add(a) -> None:
                     n += 1
         plan.append((s, arc))
     if hits and a.policy == "ask":
-        say({"done": True, "ok": False, "clash": True, "count": len(hits), "names": [{"name": h} for h in hits[:8]],
-             "dest": into})
+        say({"done": True, "ok": False, "clash": True, "count": len(hits), "names": hits[:8], "dest": into})
         return
     if not plan:
         say({"done": True, "ok": True, "added": 0, "skipped": len(hits)})
@@ -1323,7 +1406,7 @@ def _stage_members(p: Path, pw: str, members: list, base: str):
         if msg:
             return None, {"error": msg, "password": k in ("password", "wrongpw"), "wrong": k == "wrongpw"}
         tally = {"new": 0, "skipped": 0, "renamed": 0, "replaced": 0}
-        _merge(stage, full, "replace", tally)
+        _merge(stage, full, "cache", tally)
     for e in chosen:
         if e["d"]:
             (full / e["p"]).mkdir(parents=True, exist_ok=True)
@@ -1523,6 +1606,23 @@ def cmd_places() -> None:
     say({"ok": True, "places": rows})
 
 
+def cmd_stat(paths: list) -> None:
+    """Sizes of the things about to be packed (the New-archive sheet's summary)."""
+    items, tot, files = {}, 0, 0
+    for s in paths:
+        q = Path(s).expanduser()
+        if not os.path.lexists(q):
+            continue
+        b = _walk_size([q])
+        n = 1
+        if q.is_dir() and not q.is_symlink():
+            n = sum(len(fs) for _r, _d, fs in os.walk(q))
+        items[s] = {"bytes": b, "files": n, "dir": q.is_dir() and not q.is_symlink()}
+        tot += b
+        files += n
+    say({"ok": True, "bytes": tot, "files": files, "items": items})
+
+
 def cmd_formats() -> None:
     say({"ok": True, "sevenzip": bool(SEVENZ), "create": [f for f in CREATE if f in TAR_KINDS or SEVENZ],
          "read": ["zip", "7z", "rar", "tar", "tar.gz", "tar.bz2", "tar.xz", "tar.zst", "gz", "bz2", "xz", "zst",
@@ -1541,6 +1641,32 @@ def _legacy(argv: list) -> list:
         dest = argv[3] if len(argv) > 3 else ""
         pol = argv[4] if len(argv) > 4 else "ask"
         return ["extract", arch, "--mode", "into", "--dest", dest, "--policy", pol] + [m for m in argv[5:] if m]
+    if len(argv) >= 4 and argv[0] == "create" and not argv[1].startswith("-"):
+        # create <dest> <fmt> <path…> [--level N] [--names] [--split BYTES]
+        # dest = the new archive's path, or a folder to make it in (named after what goes in).
+        dest, fmt, rest = argv[1], argv[2].lower().lstrip("."), argv[3:]
+        fmt = {"tgz": "tar.gz", "gz": "tar.gz", "txz": "tar.xz", "xz": "tar.xz", "tzst": "tar.zst", "zst": "tar.zst",
+               "tbz2": "tar.bz2", "bz2": "tar.bz2"}.get(fmt, fmt)
+        flags, paths, i = [], [], 0
+        while i < len(rest):
+            if rest[i] in ("--level", "--split") and i + 1 < len(rest):
+                flags += rest[i:i + 2]
+                i += 2
+                continue
+            if rest[i] == "--names":
+                flags.append("--names")
+            elif rest[i] != "--":
+                paths.append(rest[i])
+            i += 1
+        d = Path(dest).expanduser()
+        if d.is_dir():
+            srcs = [Path(x) for x in paths if x]
+            if len(srcs) == 1:
+                stem = srcs[0].name if srcs[0].is_dir() else (_stem(srcs[0]) if srcs[0].suffix else srcs[0].name)
+            else:
+                stem = srcs[0].parent.name if srcs and srcs[0].parent.name else "Archive"
+            d = d / (stem or "Archive")
+        return ["create", "--out", str(d), "--format", fmt] + flags + ["--"] + paths
     if argv and argv[0] == "compress":
         src = argv[1] if len(argv) > 1 else ""
         if not src:
@@ -1563,7 +1689,9 @@ def main(argv: list) -> int:
         elif op == "formats":
             cmd_formats()
         elif op == "list" and rest:
-            cmd_list(rest[0])
+            full = "--full" in rest
+            args_ = [x for x in rest if x not in ("--full", "--")]
+            cmd_list(args_[0], full)
         elif op == "extract":
             ap = argparse.ArgumentParser(prog="extract")
             ap.add_argument("archive")
@@ -1582,7 +1710,8 @@ def main(argv: list) -> int:
             ap.add_argument("--level", default="5")
             ap.add_argument("--names", action="store_true")
             ap.add_argument("--split", type=int, default=0)
-            ap.add_argument("sources", nargs="+")
+            ap.add_argument("--from-archive", dest="from_archive", default="")
+            ap.add_argument("sources", nargs="*")
             cmd_create(ap.parse_args(rest))
         elif op == "add":
             ap = argparse.ArgumentParser(prog="add")
@@ -1626,10 +1755,12 @@ def main(argv: list) -> int:
             cmd_recent(rest[1] if len(rest) > 1 and rest[0] == "add" else "")
         elif op == "places":
             cmd_places()
+        elif op == "stat":
+            cmd_stat([x for x in rest if x != "--"])
         else:                                            # pick: choose an archive, then list it
             got = cmd_pickfiles(rest[0] if rest else str(HOME), False, True)
             if got and Path(got[0]).is_file():
-                cmd_list(got[0])
+                cmd_list(got[0], True)
             else:
                 say({"ok": False, "entries": [], "cancelled": True})
     except Cancelled:

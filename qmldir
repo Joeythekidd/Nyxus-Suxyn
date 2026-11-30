@@ -343,6 +343,8 @@ ViewerSaveSheet 1.0 ViewerSaveSheet.qml
 ViewerHelp     1.0 ViewerHelp.qml
 AppSheet       1.0 AppSheet.qml
 Archive       1.0 Archive.qml
+ArchiveCard    1.0 ArchiveCard.qml
+ArchivePreview 1.0 ArchivePreview.qml
 Weather       1.0 Weather.qml
 ClockApp      1.0 ClockApp.qml
 Screenshot    1.0 Screenshot.qml
