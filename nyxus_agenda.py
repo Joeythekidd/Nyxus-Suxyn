@@ -209,10 +209,42 @@ def _shift_months(d: datetime, months: int) -> datetime:
     return d.replace(year=y, month=m, day=day)
 
 
-def _gen(base: datetime, rep: str, interval: int, wk: list, k0: int):
+def _nth_weekday(y: int, m: int, weekday: int, nth: int):
+    """The `nth` (1..5, or -1 = last) `weekday` (0 = Monday) of a month, or
+    None when the month has no such day (a 5th Tuesday)."""
+    import calendar as _cal
+    dim = _cal.monthrange(y, m)[1]
+    if nth == -1:
+        last = date(y, m, dim)
+        return last - timedelta(days=(last.weekday() - weekday) % 7)
+    first = date(y, m, 1)
+    d = first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (nth - 1))
+    return d if d.month == m else None
+
+
+def month_nth_of(d) -> int:
+    """Which weekday-of-the-month `d` is: 1..4, or -1 when it is the last one
+    (a 5th Monday is always the last Monday, so it is called that)."""
+    nth = (d.day - 1) // 7 + 1
+    if (d + timedelta(days=7)).month != d.month:
+        return -1
+    return min(nth, 4)
+
+
+def _gen(base: datetime, rep: str, interval: int, wk: list, k0: int, mnth: int = 0):
     """Occurrences of a rule in order, starting at step k0 (a fast-forward
     the caller may use when it does not need to count from the beginning)."""
     k = k0
+    if rep == "monthly" and mnth:
+        # "the 2nd Tuesday" / "the last Friday" of every Nth month
+        while True:
+            total = base.year * 12 + base.month - 1 + k * interval
+            d = _nth_weekday(total // 12, total % 12 + 1, base.weekday(), mnth)
+            if d is not None:
+                dt = datetime.combine(d, base.time())
+                if dt >= base:
+                    yield dt
+            k += 1
     if rep == "weekly" and wk:
         mon = base - timedelta(days=base.weekday())
         while True:
@@ -258,6 +290,23 @@ def rule_of(item: dict) -> tuple:
     return rep, interval, sorted(wk), count, item.get("until") or ""
 
 
+def month_nth(item: dict) -> int:
+    """The additive `monthNth` rule field (monthly only): 1..4 or -1, else 0."""
+    try:
+        n = int(item.get("monthNth") or 0)
+    except (TypeError, ValueError):
+        return 0
+    return n if n in (1, 2, 3, 4, -1) else 0
+
+
+def span_days(item: dict) -> int:
+    """Whole days an occurrence reaches past its start day (0 = one day)."""
+    b, e = _parse(item.get("due")), _parse(item.get("end"))
+    if not b or not e or e <= b:
+        return 0
+    return max(0, (e.date() - b.date()).days)
+
+
 def occurrences(item: dict, start: date, end: date) -> list[datetime]:
     """Every datetime `item` lands on within [start, end] inclusive.
 
@@ -272,6 +321,7 @@ def occurrences(item: dict, start: date, end: date) -> list[datetime]:
     if rep not in REPEATS or rep == "none":
         return [base] if start <= base.date() <= end else []
     ex = set(item.get("exdates") or [])
+    mnth = month_nth(item) if rep == "monthly" else 0
     k0 = 0
     if not count and base.date() < start:
         # Fast-forward (one step short, so nothing in the window is skipped).
@@ -280,7 +330,7 @@ def occurrences(item: dict, start: date, end: date) -> list[datetime]:
         k0 = max(0, {"daily": days // interval, "weekly": days // (7 * interval),
                      "monthly": days // (31 * interval), "yearly": days // (366 * interval)}[rep] - 1)
     out, n, guard = [], 0, 0
-    for cur in _gen(base, rep, interval, wk, k0):
+    for cur in _gen(base, rep, interval, wk, k0, mnth):
         guard += 1
         if guard > 20000:
             break
@@ -294,6 +344,35 @@ def occurrences(item: dict, start: date, end: date) -> list[datetime]:
         if day >= start and day.isoformat() not in ex:
             out.append(cur)
     return out
+
+
+def count_before(item: dict, day: date) -> int:
+    """How many occurrences the rule generated before `day` (exdates
+    included: COUNT counts the rule's instances, RFC 5545 §3.3.10)."""
+    base = _parse(item.get("due"))
+    if base is None or base.date() >= day:
+        return 0
+    rep, interval, wk, _count, _until = rule_of(item)
+    if rep not in REPEATS or rep == "none":
+        return 1
+    n = 0
+    for cur in _gen(base, rep, interval, wk, 0, month_nth(item) if rep == "monthly" else 0):
+        if cur.date() >= day or n > 20000:
+            break
+        n += 1
+    return n
+
+
+def next_occurrences(item: dict, after: datetime, n: int = 3) -> list[datetime]:
+    """The next `n` occurrence starts strictly after `after` (searching up
+    to about two years ahead)."""
+    out: list[datetime] = []
+    a = after.date()
+    for span in (40, 800):
+        out = [o for o in occurrences(item, a, a + timedelta(days=span)) if o > after]
+        if len(out) >= n:
+            break
+    return out[:n]
 
 
 def items_between(start: date, end: date) -> list[tuple[datetime, dict]]:

@@ -161,10 +161,10 @@ evs = calio.parse_ics(open(path, encoding="utf-8").read())
 items = json.load(open(AG))["items"]
 ev_items = [i for i in items if i.get("kind", "event") != "reminder"]
 check("round trip: every event parses back", len(evs) == len(ev_items), (len(evs), len(ev_items)))
-by_title = {e["title"]: e for e in evs}
+by_title = {(e["title"], e["start"].date().isoformat()): e for e in evs}   # two events may share a title
 lossy = []
 for it in ev_items:
-    e = by_title.get(it["title"])
+    e = by_title.get((it["title"], it["due"][:10]))
     if not e:
         lossy.append(("missing", it["title"]))
         continue
@@ -208,12 +208,14 @@ open(gp, "w", newline="").write(GOOGLE)
 pv = io("import-preview", gp)
 check("import preview: counts + calendar name", pv["ok"] and pv["count"] == 3 and pv["calname"] == "Holidays in United States" and pv["repeating"] == 1, pv)
 r = io("import-ics", gp, "new")
-check("import into a NEW calendar named from X-WR-CALNAME", r["ok"] and r["added"] == 5 and r["created"] == "Holidays in United States", r)  # 3 days + weekly + duration
+check("import into a NEW calendar named from X-WR-CALNAME", r["ok"] and r["added"] == 3 and r["created"] == "Holidays in United States", r)  # 3-day event (ONE event now) + weekly + duration
 r2 = io("import-ics", gp, "new")
-check("re-import is idempotent (same UIDs skipped)", r2["ok"] and r2["added"] == 0 and r2["skipped"] == 5, r2)
+check("re-import is idempotent (same UIDs skipped)", r2["ok"] and r2["added"] == 0 and r2["skipped"] == 3, r2)
 items = json.load(open(AG))["items"]
 conf = [i for i in items if i.get("uid", "").startswith("conf-1")]
-check("multi-day all-day event became one event per day", len(conf) == 3 and sorted(i["due"][:10] for i in conf) == ["2026-11-26", "2026-11-27", "2026-11-28"], conf)
+check("multi-day all-day event is ONE event spanning its days", len(conf) == 1 and conf[0]["due"][:10] == "2026-11-26" and conf[0]["end"][:10] == "2026-11-28", conf)
+_rows = [e["iso"] for e in io("range", "2026-11-20", "2026-11-30")["events"] if e["title"] == "Conference"]
+check("…and range draws it on each of its three days", _rows == ["2026-11-26", "2026-11-27", "2026-11-28"], _rows)
 check("alarm text did NOT leak into notes; alarm became remind=30", all(i["notes"] == "Three days, big hall" and i["remind"] == 30 for i in conf), conf[:1])
 check("CATEGORIES mapped to a known category", all(i["category"] == "Travel" for i in conf))
 wk = next(i for i in items if i.get("uid") == "weekly-1@google.com")
@@ -247,14 +249,14 @@ r = io("cal-delete", "my")
 check("the default calendar cannot be deleted", not r["ok"], r)
 imp = conf[0]["calendar"]
 r = io("cal-delete", imp, "move", fam)
-check("delete a calendar, MOVING its events", r["ok"] and r["moved"] == 5 and r["removed"] == 0, r)
+check("delete a calendar, MOVING its events", r["ok"] and r["moved"] == 3 and r["removed"] == 0, r)
 items = json.load(open(AG))["items"]
 check("no events lost by a move", len(items) == before)
 check("moved events are now on the target", all(i.get("calendar") == fam for i in items if i.get("uid", "").startswith(("conf-1", "weekly-1", "dur-1"))))
 cl = io("calendars")
 check("the deleted calendar is gone from the list", imp not in [c["id"] for c in cl["calendars"]])
 r = io("cal-delete", fam, "delete")
-check("delete a calendar WITH its events", r["ok"] and r["removed"] >= 5, r)
+check("delete a calendar WITH its events", r["ok"] and r["removed"] >= 3, r)
 check("…and reports the removed ids so their alerts can go too", len(r["removed_ids"]) == r["removed"] and all(r["removed_ids"]), r)
 items = json.load(open(AG))["items"]
 check("only that calendar's events were removed", len(items) == before - r["removed"] and not any(i.get("calendar") == fam for i in items))

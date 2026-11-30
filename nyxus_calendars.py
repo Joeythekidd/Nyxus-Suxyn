@@ -50,8 +50,15 @@ PREF_DEFAULTS = {
     "weekNums": False,
     "dayStartHour": 7,         # where the week/day grids open scrolled to
     "hideDone": False,
+    "tz2": "",                 # a second time zone beside the hours of the week/day grid ("" = none)
+    "holidays": True,          # days of note (Holidays.qml) on the grids and the agenda
+    "defaultAlert": -1,        # the alert a new event starts with (minutes before, -1 = none)
+    "defaultLen": 60,          # how long a new timed event is (minutes)
+    "lastView": "month",       # the view the window reopens on
 }
-PREF_CHOICES = {"weekStart": ("mon", "sun"), "colourBy": ("auto", "calendar", "category")}
+PREF_CHOICES = {"weekStart": ("mon", "sun"), "colourBy": ("auto", "calendar", "category"),
+                "lastView": ("month", "week", "day", "agenda", "year")}
+PREF_RANGES = {"dayStartHour": (0, 23), "defaultAlert": (-1, 40320), "defaultLen": (15, 1440)}
 
 LAST_NOTE = ""
 
@@ -72,6 +79,7 @@ def _clean_cal(c: dict, taken: set[str]) -> dict | None:
     colour = c.get("colour") if c.get("colour") in PALETTE else PALETTE[len(taken) % len(PALETTE)]
     return {"id": cid, "name": name, "colour": colour,
             "visible": bool(c.get("visible", True)),
+            "muted": bool(c.get("muted", False)),          # its events do not alert
             "created": str(c.get("created") or "")}
 
 
@@ -92,7 +100,7 @@ def load() -> dict:
             cals.append(c)
     if DEFAULT_ID not in taken:
         cals.insert(0, {"id": DEFAULT_ID, "name": DEFAULT_NAME, "colour": PALETTE[0],
-                        "visible": True, "created": ""})
+                        "visible": True, "muted": False, "created": ""})
     else:
         cals.sort(key=lambda c: 0 if c["id"] == DEFAULT_ID else 1)   # stable: default first
     prefs = dict(PREF_DEFAULTS)
@@ -111,10 +119,26 @@ def _pref(k: str, v):
         return (v in PREF_CHOICES[k]), v
     if isinstance(PREF_DEFAULTS[k], bool):
         return True, bool(v)
+    if k == "tz2":
+        v = str(v or "")
+        return (v == "" or valid_tz(v)), v
+    lo, hi = PREF_RANGES.get(k, (0, 23))
     try:
-        return True, max(0, min(23, int(v)))
+        return True, max(lo, min(hi, int(v)))
     except (TypeError, ValueError):
         return False, None
+
+
+def valid_tz(name: str) -> bool:
+    """An IANA zone this machine knows (zoneinfo), e.g. "Europe/London"."""
+    if not name or "/" not in name and name != "UTC":
+        return False
+    try:
+        from zoneinfo import ZoneInfo
+        ZoneInfo(name)
+        return True
+    except Exception:
+        return False
 
 
 def save(store: dict) -> str:
@@ -173,13 +197,14 @@ def upsert(p: dict) -> dict:
         used = [c["colour"] for c in store["calendars"]]
         colour = next((s for s in PALETTE if s not in used), PALETTE[len(used) % len(PALETTE)])
     visible = bool(p.get("visible", old["visible"] if old else True))
+    muted = bool(p.get("muted", old.get("muted", False) if old else False))
     if old is None:
         cal = {"id": _slug(name), "name": name, "colour": colour, "visible": visible,
-               "created": datetime.now().isoformat(timespec="seconds")}
+               "muted": muted, "created": datetime.now().isoformat(timespec="seconds")}
         store["calendars"].append(cal)
     else:
         cal = old
-        cal.update(name=name, colour=colour, visible=visible)
+        cal.update(name=name, colour=colour, visible=visible, muted=muted)
         if not any(c["id"] == cal["id"] for c in store["calendars"]):
             store["calendars"].insert(0, cal)      # the default, first time it is edited
     err = save(store)
@@ -290,14 +315,17 @@ def _vevent(it: dict, cal: dict, stamp: str) -> list[str] | None:
     all_day = bool(it.get("all_day"))
     uid = str(it.get("uid") or "") or f"{it.get('id') or uuid.uuid4().hex}@nyxus.local"
     L = ["BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}"]
+    end = _parse(it.get("end"))
+    tz = str(it.get("tz") or "")
+    tzp = (";TZID=" + tz) if (tz and valid_tz(tz)) else ""
     if all_day:
+        last = end.date() if (end and end.date() > base.date()) else base.date()
         L.append("DTSTART;VALUE=DATE:" + base.strftime("%Y%m%d"))
-        L.append("DTEND;VALUE=DATE:" + (base.date() + timedelta(days=1)).strftime("%Y%m%d"))
+        L.append("DTEND;VALUE=DATE:" + (last + timedelta(days=1)).strftime("%Y%m%d"))   # DTEND is exclusive
     else:
-        L.append("DTSTART:" + _dt(base))
-        end = _parse(it.get("end"))
+        L.append("DTSTART" + tzp + ":" + _dt(base))
         if end and end > base:
-            L.append("DTEND:" + _dt(end))
+            L.append("DTEND" + tzp + ":" + _dt(end))
     L.append("SUMMARY:" + _esc(it.get("title") or "(no title)"))
     if it.get("location"):
         L.append("LOCATION:" + _esc(it["location"]))
@@ -308,8 +336,18 @@ def _vevent(it: dict, cal: dict, stamp: str) -> list[str] | None:
         L.append("CATEGORIES:" + _esc(cat))
     rep = (it.get("repeat") or "none").lower()
     if rep in ("daily", "weekly", "monthly", "yearly"):
+        from nyxus_agenda import month_nth, rule_of
+        _r, interval, wk, count, _u = rule_of(it)
         rule = "FREQ=" + rep.upper()
-        until = it.get("until")
+        if interval > 1:
+            rule += f";INTERVAL={interval}"
+        if rep == "weekly" and wk:
+            rule += ";BYDAY=" + ",".join(("MO", "TU", "WE", "TH", "FR", "SA", "SU")[d] for d in wk)
+        if rep == "monthly" and month_nth(it):
+            rule += f";BYDAY={month_nth(it)}" + ("MO", "TU", "WE", "TH", "FR", "SA", "SU")[base.weekday()]
+        if count:
+            rule += f";COUNT={count}"
+        until = None if count else it.get("until")
         if until:
             try:
                 u = date.fromisoformat(until)
@@ -323,12 +361,8 @@ def _vevent(it: dict, cal: dict, stamp: str) -> list[str] | None:
             if all_day:
                 L.append("EXDATE;VALUE=DATE:" + ",".join(e.replace("-", "") for e in ex))
             else:
-                L.append("EXDATE:" + ",".join(e.replace("-", "") + base.strftime("T%H%M%S") for e in ex))
-    try:
-        remind = int(it.get("remind", -1))
-    except (TypeError, ValueError):
-        remind = -1
-    if remind >= 0:
+                L.append("EXDATE" + tzp + ":" + ",".join(e.replace("-", "") + base.strftime("T%H%M%S") for e in ex))
+    for remind in alerts_of(it):
         L += ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + _esc(it.get("title") or "Reminder"),
               "TRIGGER:" + _trigger(remind), "END:VALARM"]
     if it.get("done"):
@@ -336,6 +370,30 @@ def _vevent(it: dict, cal: dict, stamp: str) -> list[str] | None:
     L.append("X-NYXUS-CALENDAR:" + _esc(cal["name"]))
     L.append("END:VEVENT")
     return L
+
+
+def alerts_of(it: dict) -> list[int]:
+    """An event's alert lead times in minutes, earliest-to-fire last. `alerts`
+    (a list, additive) wins; an item that only has the old single `remind`
+    gives that one."""
+    out = []
+    raw = it.get("alerts")
+    if isinstance(raw, list):
+        for a in raw:
+            try:
+                a = int(a)
+            except (TypeError, ValueError):
+                continue
+            if 0 <= a <= 40320 and a not in out:
+                out.append(a)
+    else:
+        try:
+            r = int(it.get("remind", -1))
+        except (TypeError, ValueError):
+            r = -1
+        if r >= 0:
+            out.append(r)
+    return sorted(out)[:5]
 
 
 def pick_items(opts: dict) -> tuple[list[dict], dict, list[dict], list[dict]]:
@@ -364,7 +422,8 @@ def pick_items(opts: dict) -> tuple[list[dict], dict, list[dict], list[dict]]:
     if a and b:
         try:
             da, db = date.fromisoformat(a), date.fromisoformat(b)
-            items = [i for i in items if occurrences(i, da, db)]
+            from nyxus_agenda import span_days
+            items = [i for i in items if occurrences(i, da - timedelta(days=span_days(i)), db)]
         except ValueError:
             pass
     used, seen = [], set()
