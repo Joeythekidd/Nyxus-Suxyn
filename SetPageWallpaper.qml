@@ -325,6 +325,18 @@ SetPage {
         dropProc.running = true;
     }
 
+    // Scriptable door (`qs ipc call wallpaper preview|apply|state`): the page's own
+    // preview/apply path without a pointer, so it can be driven and proven from a shell.
+    IpcHandler {
+        target: "wallpaper"
+        function preview(path: string): string { page.previewPath = path; return "preview " + page.previewPath; }
+        function apply(path: string): string { page.applyPath(path); return "apply " + path; }
+        function state(): string {
+            return JSON.stringify({ current: page.currentPath, preview: page.previewPath, live: page.liveOn,
+                                    sky: page.skyMode, count: page.all.length, shown: page.shown.length, err: page.lastError });
+        }
+    }
+
     // ══ NOW / PREVIEW ═════════════════════════════════════════════════════
     SetCard {
         heading: page.previewing ? qsTr("Preview") : qsTr("On your desktop")
