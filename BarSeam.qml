@@ -645,7 +645,7 @@ PanelWindow {
         // saturation .557 vs .561) while music measured 119 / .358. The lift is the
         // ambient and the glow rising together with musicMix.
         fogAmbGain:  [ 1.30,  seam.mixn(0.34, 0.30), 0.70,  seam.mixn(0.34, 0.30), 2.20 ][seam.fogKind]
-        fogGlowGain: [ 0.50,  seam.mixn(0.20, 0.21), 0.40,  seam.mixn(0.20, 0.21), 2.00 ][seam.fogKind]
+        fogGlowGain: [ 0.50,  seam.alienTone ? 0.42 : seam.mixn(0.20, 0.21), 0.40,  seam.mixn(0.20, 0.21), 2.00 ][seam.fogKind]
         // The glow is shaped by the fog's own density, not by height (Swirl
         // §fogGlowShape). Only the fog bar asks for it; every other host keeps
         // the wash it has always had, so nothing else moves.
@@ -806,7 +806,7 @@ PanelWindow {
         // the treble clef's, warm orange-cream below and teal-mint above.
         inlayWarm:  [ "#f29ccf", Theme.iceCyan, "#a9dcf7",   Theme.iceCyan, "#ffb070" ][seam.fogKind]
         inlayCool:  [ "#a9dcf7", Theme.iceCyan, "#cbbcff",   Theme.iceCyan, "#ffd8a8" ][seam.fogKind]
-        fogGlow: [ Theme.lookPale, seam.alienTone ? "#AA50D0" : seam.mixc(Theme.plumGlow, Theme.plum), "#274b7a", seam.mixc(Theme.plumGlow, Theme.plum), Theme.lookPale ][seam.fogKind]
+        fogGlow: [ Theme.lookPale, seam.alienTone ? "#20BBED" : seam.mixc(Theme.plumGlow, Theme.plum), "#274b7a", seam.mixc(Theme.plumGlow, Theme.plum), Theme.lookPale ][seam.fogKind]
         // Owner 2026-09-10: swirls on the bar when music is not playing;
         // spectrum FlipPlate is the face when it is. `visible` stays on so
         // the solver keeps a field ready; opacity follows Bus.barMusicUp
