@@ -336,6 +336,8 @@ CalendarApp   1.0 CalendarApp.qml
 CalTimeGrid    1.0 CalTimeGrid.qml
 CalAgenda      1.0 CalAgenda.qml
 CalSheet       1.0 CalSheet.qml
+CalMiniMonth   1.0 CalMiniMonth.qml
+CalEditor      1.0 CalEditor.qml
 Viewer        1.0 Viewer.qml
 ViewerEditState 1.0 ViewerEditState.qml
 ViewerCrop     1.0 ViewerCrop.qml

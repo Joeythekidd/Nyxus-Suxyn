@@ -501,7 +501,7 @@ def save_event(p: dict) -> dict:
     if old_rep and occ and scope == "all" and p.get("date"):
         # the window shows an OCCURRENCE: moving its date moves the series by as many days
         try:
-            shift = d - date.fromisoformat(occ)
+            shift = due.date() - date.fromisoformat(occ)       # both in the event's own zone
         except ValueError:
             shift = timedelta(0)
         if shift:
@@ -709,7 +709,16 @@ def alert_plan(now: datetime | None = None) -> dict:
             occs = next_occurrences(it, _from_local(after, tz) if tz else after, 3)
             out.append({"ref": eid, "lead": lead, "text": text, "mode": "once", "recur": "none", "days": [],
                         "cands": [_ms(_local(o, tz) - timedelta(minutes=lead)) for o in occs]})
-    return {"ok": True, "complete": complete and len(items) > 0, "ids": ids, "alerts": out, "now": _ms(now)}
+    # how many reminders the store holds ON DISK: a window whose in-memory list is
+    # still empty while the disk is not has not finished loading, and must wait
+    disk = -1
+    try:
+        raw = json.loads(Path(rs.store_path()).read_text(encoding="utf-8"))
+        disk = len(raw) if isinstance(raw, list) else -1
+    except (OSError, ValueError):
+        disk = -1 if not Path(rs.store_path()).exists() else -2
+    return {"ok": True, "complete": complete and len(items) > 0, "ids": ids, "alerts": out, "now": _ms(now),
+            "remDisk": disk}
 
 
 def cmd_alerts() -> None:

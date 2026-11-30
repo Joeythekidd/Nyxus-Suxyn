@@ -42,16 +42,31 @@ Item {
     property real hourH: 48
     property var colourOf: function (ev) { return Theme.accent }
     property var canMove: function (ev) { return false }
+    property var canMoveDay: function (ev) { return false }      // all-day / multi-day bars: whole-day moves
+    property var notesOf: function (iso) { return [] }           // holidays / days of note, per day
+    property string weekLabel: ""                                // "W49" in the corner
+    property string zoneAbbr: ""                                 // this machine's zone, over the hours
+    property string tz2Abbr: ""                                  // a second zone beside the hours ("" = none)
+    property int tz2Offset: 0                                    // minutes it is ahead of this machine
 
     signal eventTapped(var ev)
     signal eventMenu(var ev)
     signal dayTapped(string iso)
+    signal dayDoubleTapped(string iso)
     signal createRequested(string iso, int startMin, int endMin)
+    signal createAllDay(string iso)
+    signal slotMenu(string iso, int minute)
     signal eventMoved(var ev, string iso, int startMin)
     signal eventResized(var ev, int endMin)
+    signal eventMovedDay(var ev, string iso)
 
-    readonly property int gutterW: 56
-    readonly property int headH: 52
+    readonly property bool twoZones: tg.tz2Abbr.length > 0
+    readonly property int gutterW: tg.twoZones ? 96 : 56
+    readonly property bool anyNotes: {
+        for (var i = 0; i < tg.days.length; i++) if (tg.notesOf(tg.days[i].iso).length) return true;
+        return false;
+    }
+    readonly property int headH: tg.anyNotes ? 66 : 52
     readonly property int colCount: Math.max(1, tg.days.length)
     readonly property real colW: Math.floor((tg.width - tg.gutterW) / tg.colCount)
     readonly property real contentH: 24 * tg.hourH
@@ -114,7 +129,8 @@ Item {
                 readonly property bool sel: hd.modelData.iso === tg.selIso
                 x: hd.index * tg.colW; width: tg.colW; height: tg.headH
                 Column {
-                    anchors.centerIn: parent
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Theme.s3
                     spacing: Theme.s1
                     AppCap {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -142,10 +158,44 @@ Item {
                             font.features: ({ "tnum": 1 })
                         }
                     }
+                    Text {
+                        visible: hd.notes.length > 0
+                        width: tg.colW - 2 * Theme.s2
+                        horizontalAlignment: Text.AlignHCenter
+                        renderType: Theme.textCrisp
+                        text: hd.notes.join(" · ")
+                        color: Theme.tokenAccentPrimary
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption
+                        elide: Text.ElideRight
+                    }
                 }
+                readonly property var notes: tg.notesOf(hd.modelData.iso)
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
-                TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.dayTapped(hd.modelData.iso) }
+                TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.dayTapped(hd.modelData.iso)
+                             onDoubleTapped: tg.dayDoubleTapped(hd.modelData.iso) }
             }
+        }
+    }
+    Column {
+        x: 0; width: tg.gutterW - Theme.s3
+        anchors.bottom: head.bottom; anchors.bottomMargin: Theme.s3
+        spacing: 2
+        Text {
+            visible: tg.weekLabel.length > 0
+            width: parent.width
+            horizontalAlignment: Text.AlignRight
+            renderType: Theme.textCrisp
+            text: tg.weekLabel
+            color: Theme.tokenAccentPrimary
+            font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
+        }
+        Row {
+            visible: tg.twoZones
+            anchors.right: parent.right
+            spacing: Theme.s3
+            Text { renderType: Theme.textCrisp; width: 34; horizontalAlignment: Text.AlignRight; text: tg.tz2Abbr; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
+            Text { renderType: Theme.textCrisp; width: 40; horizontalAlignment: Text.AlignRight; text: tg.zoneAbbr; color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
         }
     }
     Rectangle {
@@ -175,6 +225,7 @@ Item {
                 required property var modelData
                 required property int index
                 x: tg.gutterW + bc.index * tg.colW; width: tg.colW; height: tg.bandH
+                TapHandler { onDoubleTapped: tg.createAllDay(tg.days[bc.index].iso) }
                 Column {
                     x: Theme.s2; y: Theme.s3; width: bc.width - 2 * Theme.s2
                     spacing: 2
@@ -185,20 +236,31 @@ Item {
                             required property int index
                             readonly property var ev: bc.modelData.allDay[pill.index]
                             readonly property color c: tg.colourOf(pill.ev)
-                            width: bc.width - 2 * Theme.s2; height: 20
-                            SmoothRect {
+                            readonly property bool inL: (pill.ev.spanDays || 1) > 1 && !!pill.ev.contPrev
+                            readonly property bool inR: (pill.ev.spanDays || 1) > 1 && !!pill.ev.contNext
+                            property real dx: 0
+                            x: pill.inL ? -Theme.s2 : 0
+                            width: bc.width - 2 * Theme.s2 + (pill.inL ? Theme.s2 : 0) + (pill.inR ? Theme.s2 : 0); height: 20
+                            transform: Translate { x: pill.dx }
+                            z: bandDrag.active ? 20 : 1
+                            Item {
                                 anchors.fill: parent
-                                radius: Theme.r1 - 2
-                                color: Theme.soften(pill.c, pill.ev.done ? 0.10 : 0.28)
-                                border.width: Theme.hair
-                                border.color: Theme.soften(pill.c, Theme.aBorder)
+                                clip: pill.inL || pill.inR
+                                Rectangle {
+                                    x: pill.inL ? -8 : 0
+                                    width: parent.width + (pill.inL ? 8 : 0) + (pill.inR ? 8 : 0)
+                                    height: parent.height
+                                    radius: 6
+                                    color: Theme.soften(pill.c, pill.ev.done ? 0.10 : 0.32)
+                                }
                             }
+                            Rectangle { visible: !pill.inL; x: 0; y: 3; width: 3; height: parent.height - 6; radius: 1.5; color: pill.c }
                             Text {
                                 anchors.fill: parent
                                 anchors.leftMargin: Theme.s3; anchors.rightMargin: Theme.s3
                                 verticalAlignment: Text.AlignVCenter
                                 renderType: Theme.textCrisp
-                                text: pill.ev.title
+                                text: pill.inL && bc.index > 0 ? "" : (pill.ev.banded && !pill.inL ? pill.ev.start + "  " : "") + pill.ev.title
                                 color: pill.ev.done ? Theme.textDim : Theme.text
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
@@ -206,15 +268,34 @@ Item {
                                 font.strikeout: !!pill.ev.done
                                 elide: Text.ElideRight
                             }
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            HoverHandler { cursorShape: tg.canMoveDay(pill.ev) ? Qt.OpenHandCursor : Qt.PointingHandCursor }
                             TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(pill.ev) }
                             TapHandler { acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventMenu(pill.ev) }
+                            // drag a bar sideways onto another day (whole days; the times and the length stay)
+                            DragHandler {
+                                id: bandDrag
+                                target: null
+                                yAxis.enabled: false
+                                dragThreshold: 8
+                                enabled: tg.canMoveDay(pill.ev)
+                                onTranslationChanged: {
+                                    pill.dx = bandDrag.translation.x;
+                                    tg.dropIdx = Math.max(0, Math.min(tg.days.length - 1, bc.index + Math.round(bandDrag.translation.x / tg.colW)));
+                                }
+                                onActiveChanged: {
+                                    if (bandDrag.active) return;
+                                    var idx = tg.dropIdx;
+                                    tg.dropIdx = -1;
+                                    pill.dx = 0;
+                                    if (idx >= 0 && idx !== bc.index) tg.eventMovedDay(pill.ev, tg.days[idx].iso);
+                                }
+                            }
                         }
                     }
                     Text {
                         visible: bc.modelData.allDay.length > (tg.allDayMax > 3 ? 2 : 3)
                         renderType: Theme.textCrisp
-                        text: qsTr("+%1 more").arg(bc.modelData.allDay.length - 2)
+                        text: qsTr("+%1 more").arg(bc.modelData.allDay.length - (tg.allDayMax > 3 ? 2 : 3))
                         color: Theme.textMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
@@ -273,6 +354,10 @@ Item {
 
                     // tap / double-tap / drag-to-create on the empty slots
                     TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: function (ep) { tg.slotMenu(col.modelData.iso, Math.max(0, Math.min(1410, CL.snap(ep.position.y * 60 / tg.hourH - 15, 30)))); }
+                    }
+                    TapHandler {
                         onTapped: tg.dayTapped(col.modelData.iso)
                         onDoubleTapped: function (ep, btn) {
                             var s = Math.max(0, Math.min(23 * 60, CL.snap(ep.position.y * 60 / tg.hourH - 30, 30)));
@@ -321,6 +406,20 @@ Item {
                     id: hr
                     required property int index
                     y: Math.round(hr.index * tg.hourH); width: content.width; height: 1
+                    Text {
+                        visible: hr.index > 0 && tg.twoZones
+                        x: 0; width: 34 + Theme.s2
+                        y: -Math.round(height / 2)
+                        horizontalAlignment: Text.AlignRight
+                        renderType: Theme.textCrisp
+                        readonly property int t2: (((hr.index * 60 + tg.tz2Offset) % 1440) + 1440) % 1440
+                        text: t2 % 60 === 0 ? CL.hourLabel(t2 / 60, tg.ap) : CL.timeLabel(t2, tg.ap)
+                        color: Theme.textDim
+                        opacity: 0.7
+                        font.family: Theme.fNum
+                        font.pixelSize: Theme.tCaption - 1
+                        font.features: ({ "tnum": 1 })
+                    }
                     Text {
                         visible: hr.index > 0
                         x: 0; width: tg.gutterW - Theme.s4
@@ -469,7 +568,6 @@ Item {
                                         tg.dropIdx = Math.max(0, Math.min(tg.days.length - 1, Math.floor((cx - tg.gutterW) / tg.colW)));
                                     }
                                     onActiveChanged: {
-                                        console.log("PV-T mv end: dx=" + blk.dx + " dy=" + blk.dy + " snapStart=" + blk.snapStart + " s=" + blk.modelData.s + " hourH=" + tg.hourH + " translation=" + mv.translation.x + "," + mv.translation.y + " scene=" + mv.centroid.scenePosition.y + " press=" + mv.centroid.scenePressPosition.y + " active=" + mv.active);
                                         if (mv.active || !blk.movable) return;
                                         var idx = tg.dropIdx;
                                         tg.dropIdx = -1;

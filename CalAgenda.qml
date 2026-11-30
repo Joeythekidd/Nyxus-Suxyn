@@ -45,7 +45,14 @@ Item {
     }
 
     function timeText(ev) {
-        if (ev.allDay || !ev.start) return qsTr("All day");
+        if (ev.source === "holiday") return qsTr("Day of note");
+        var n = ev.spanDays || 1;
+        if (ev.allDay || !ev.start) return n > 1 ? qsTr("All day · %1/%2").arg((ev.dayIndex || 0) + 1).arg(n) : qsTr("All day");
+        if (n > 1) {
+            if (ev.contPrev && ev.contNext) return qsTr("All day · %1/%2").arg((ev.dayIndex || 0) + 1).arg(n);
+            if (ev.contPrev) return qsTr("until %1").arg(CL.timeLabel(CL.minutesOf(ev.endTime), ag.ap));
+            return qsTr("from %1").arg(CL.timeLabel(CL.minutesOf(ev.start), ag.ap));
+        }
         return CL.spanLabel(CL.minutesOf(ev.start), CL.minutesOf(ev.endTime), ag.ap);
     }
 
@@ -97,7 +104,8 @@ Item {
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: Theme.s2
                             renderType: Theme.textCrisp
-                            text: grp.modelData.rows.length === 1 ? qsTr("1 event") : qsTr("%1 events").arg(grp.modelData.rows.length)
+                            readonly property int n: grp.modelData.rows.filter(function (r) { return r.source !== "holiday"; }).length
+                            text: n === 0 ? "" : n === 1 ? qsTr("1 event") : qsTr("%1 events").arg(n)
                             color: Theme.textDim
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tLabel
@@ -113,16 +121,17 @@ Item {
                             required property var modelData
                             readonly property color c: ag.colourOf(row.modelData)
                             readonly property bool done: !!row.modelData.done
+                            readonly property bool note: row.modelData.source === "holiday"
                             width: grp.width
-                            height: Theme.gramRowBase
+                            height: row.note ? 32 : Theme.gramRowBase
                             opacity: grp.past ? 0.55 : 1
 
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r2
-                                color: Theme.soften(Theme.text, Theme.aFaint)
+                                color: row.note ? "transparent" : Theme.soften(Theme.text, Theme.aFaint)
                                 border.width: Theme.hair
-                                border.color: Theme.soften(Theme.text, Theme.aWash)
+                                border.color: row.note ? Theme.soften(Theme.tokenAccentPrimary, 0.30) : Theme.soften(Theme.text, Theme.aWash)
                             }
                             HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered; pressed: rt.pressed }
                             Rectangle {
@@ -152,8 +161,8 @@ Item {
                                 Text {
                                     width: parent.width
                                     renderType: Theme.textCrisp
-                                    text: row.modelData.title
-                                    color: row.done ? Theme.textDim : Theme.text
+                                    text: (row.note ? "★  " : (row.modelData.source === "reminders" ? "⏰  " : "")) + row.modelData.title
+                                    color: row.note ? Theme.tokenAccentPrimary : (row.done ? Theme.textDim : Theme.text)
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.strikeout: row.done
@@ -169,7 +178,9 @@ Item {
                                         if (row.modelData.source === "reminders") bits.push(qsTr("Reminder"));
                                         else if (row.modelData.category && row.modelData.category !== "General"
                                                  && row.modelData.category !== row.modelData.calName) bits.push(row.modelData.category);
-                                        if (row.modelData.repeat && row.modelData.repeat !== "none") bits.push(row.modelData.repeat);
+                                        if (row.modelData.ruleText) bits.push("↻ " + row.modelData.ruleText);
+                                        else if (row.modelData.repeat && row.modelData.repeat !== "none") bits.push("↻ " + row.modelData.repeat);
+                                        if (row.modelData.tz) bits.push(row.modelData.baseStart + " " + (row.modelData.tzAbbr || row.modelData.tz));
                                         return bits.join("  ·  ");
                                     }
                                     color: Theme.textDim
@@ -200,8 +211,8 @@ Item {
                                 }
                             }
                             HoverHandler { id: rh; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { id: rt; onTapped: ag.eventTapped(row.modelData) }
-                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: ag.eventMenu(row.modelData) }
+                            TapHandler { id: rt; onTapped: row.note ? ag.dayTapped(row.modelData.iso) : ag.eventTapped(row.modelData) }
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: if (!row.note) ag.eventMenu(row.modelData) }
                         }
                     }
                 }

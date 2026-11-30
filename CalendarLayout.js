@@ -108,7 +108,8 @@ function splitDay(evs, iso) {
     for (var i = 0; i < evs.length; i++) {
         var e = evs[i];
         if (e.iso !== iso) continue;
-        if (e.allDay || minutesOf(e.start) < 0) allDay.push(e); else timed.push(e);
+        // all-day events, and timed ones that run a day or more (shown as bars, as every calendar does)
+        if (e.allDay || e.banded || minutesOf(e.start) < 0) allDay.push(e); else timed.push(e);
     }
     return { allDay: allDay, timed: timed };
 }
