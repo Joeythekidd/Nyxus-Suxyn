@@ -543,7 +543,7 @@ ShellRoot {
     UsbDock {}
     // The quick sheet at the top edge (owner 2026-11-27). Builds nothing
     // until the first pull; at rest it is one 2 px strip and no timer.
-    PullDown {}
+    PullGlance {}
     PowerMenu {}
     TaskView {}
     Toasts {}
