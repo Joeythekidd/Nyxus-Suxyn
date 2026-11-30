@@ -410,6 +410,26 @@ Singleton {
     // Settings ▸ Appearance ▸ Living paint writes this (WIP-881).
     // paint | shadow | shadow-dim | shadow-darkest. Default paint.
     readonly property string swirlMode: adapter.swirl_mode
+    // The bottom bar's swirls and the air above them (BarSeam.qml § THE
+    // OPEN TOP). off | open | fog. Default off = the bar exactly as it was;
+    // BarSeam treats any string it does not know as off.
+    readonly property string barSwirlAir: adapter.bar_swirl_air
+    // Px over which the bar's plate fades out toward its top edge while the
+    // swirls' top is open (BarSeam.qml § THE EDGE MELTS). 0 = the plate as
+    // it always was. Has no effect while bar_swirl_air is off.
+    readonly property int barEdgeMelt: adapter.bar_edge_melt
+    // The colour of the fog when the bar IS the fog (bar_swirl_air: bar):
+    // plum (the bar's own, the default) | glacier.
+    readonly property string barFogTone: adapter.bar_fog_tone
+    // Lightning behind the bar's fog on the beat, while music plays.
+    readonly property bool barFogLightning: adapter.bar_fog_lightning
+    // What colour each strike is: "moon" (one pale light) · "look" (the
+    // look's own colours, a different one on each beat of the bar) ·
+    // "wide" (round the whole colour wheel).
+    readonly property string barFogBoltColors: adapter.bar_fog_bolt_colors
+    // The music view's notes, words and columns drawn INSIDE the fog bar
+    // instead of over it (needs the host to hand them over: BarSeam.fogInlay).
+    readonly property bool barFogInlay: adapter.bar_fog_inlay
 
     // ── starlight (Starlight.qml; the RR headliner — WIP-204) ──────────
     readonly property bool starlightEnabled: adapter.starlight_enabled
@@ -1053,6 +1073,13 @@ Singleton {
             // WIP-880 — "paint" is the shipped material and the default does
             // not move. See the long note above for the other four values.
             property string swirl_mode: "paint"
+            // "off" is the shipped bar and the default does not move.
+            property string bar_swirl_air: "off"
+            property int bar_edge_melt: 0
+            property string bar_fog_tone: "plum"
+            property bool bar_fog_lightning: true
+            property string bar_fog_bolt_colors: "moon"
+            property bool bar_fog_inlay: true
             // The RR Starlight headliner over the wallpaper — ON by default:
             // the owner asked for it by name, and the layer costs one 25 fps
             // procedural pass only while enabled.

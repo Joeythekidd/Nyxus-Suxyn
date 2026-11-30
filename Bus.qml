@@ -32,6 +32,11 @@ Singleton {
     // spectrum FlipPlate). BarSeam binds this so the living paint stands
     // down while the analyser is the face, and comes back when it isn't.
     property bool barMusicUp: false
+    // Where each of the bar's controls stands, for the fog bar's glass
+    // islands (BarSeam draws them, in its own window): [{ x, y, w, h, o? }]
+    // in the bar's own coordinates (y from its top edge), o = how present
+    // (0…1, absent = 1). Written by the bar; empty = no islands.
+    property var barIslands: []
 
     // HORIZON §5.2 (the Tell): "launching an app" is a Tell trigger, not just
     // "launching an app from the Row." The Start menu used to close silently

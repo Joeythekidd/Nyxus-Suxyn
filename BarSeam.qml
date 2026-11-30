@@ -20,6 +20,8 @@
 import Quickshell
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Effects
+import "FogMusic.js" as FM
 
 PanelWindow {
     id: seam
@@ -33,7 +35,109 @@ PanelWindow {
     readonly property int edgeDissolve: Math.max(0, Math.min(60, parseInt(SettingsStore.stringValue("bar_dissolve", "34"))))
 
     anchors { left: true; right: true; bottom: true }
-    implicitHeight: Theme.chromeH
+    // ── THE OPEN TOP · owner 2026-11-27 ──────────────────────────────────
+    // "look like there's no top edge … swirl freely above and slowly fade
+    // away as fog would in real life."
+    //
+    // THIS REVERSES TRK-3085's "no swirls above the bar on the wallpaper"
+    // AND TRK-3396's "⛔ tried and rejected", and it is his own request that
+    // does it, so both are answered here rather than quietly overruled.
+    //
+    //   · The Spill (shell.qml, removed 08-05) was a SECOND solver in a
+    //     second window, fed the bar's input but not its fluid — "it cannot
+    //     share the bar's dye texture". So what stood above the bar was a
+    //     different field, at half resolution, and it read as a milky slab
+    //     with a cut-off edge. This is not that. It is ONE field in ONE
+    //     window: the paint above the rim is the paint that was below it a
+    //     moment ago, and a filament crossing the edge is one filament.
+    //   · TRK-3396's dissolve "faded into black, inside a bar whose top edge
+    //     is still a hard line", and its own note said what it needed: "the
+    //     BAND to extend past the bar's top edge so there is something to
+    //     fade into". This window now extends past it, by `airH`, and what
+    //     is up there is transparent — the fog is over the wallpaper.
+    //
+    // WHAT GROWS AND WHAT DOES NOT. The window and the Swirl grow upward by
+    // `airH`. The bar does not: every layer of its material below is pinned
+    // to the bottom `chromeH`, the exclusive zone lives on `nyxus-bar` and
+    // is untouched, and this surface is still Bottom-layer with an empty
+    // input mask — so the fog is BEHIND every window, cannot be clicked,
+    // and a window that reaches down to the bar simply covers it.
+    //
+    // `bar_swirl_air` (Prefs.barSwirlAir) picks it:
+    //   "off"   today's bar, exactly — `airH` 0, the plain shaders
+    //   "open"  today's paint, with the top open
+    //   "fog"   the open top drawn by the living-fog renderer
+    //   "bar"   THE BAR IS THE FOG (owner 2026-11-28, on seeing "fog":
+    //           "like if the whole bottom bar was only those swirls with
+    //           them still swirls … all the way across they stay full and
+    //           swirling without seeing anything behind it to act as the
+    //           bottom bar … without my bar behind it"). The tank is fed so
+    //           it is full from end to end, the fog is drawn solid, its ends
+    //           are not dimmed, and the plate fades out behind it.
+    // Anything else is "off". The default is "off": installing this changes
+    // nothing on screen until the setting is.
+    readonly property string airStyle: Prefs.barSwirlAir
+    readonly property bool airBar: airStyle === "bar"
+    readonly property bool airOpen: airStyle === "open" || airStyle === "fog" || airBar
+    readonly property bool airFog: airStyle === "fog" || airBar
+    // "bar" wears the bar's own plum by default ("can you match the bars
+    // plum colors"): the dye is Theme's pale-wine ramp and the shade is the
+    // chrome's violet, both already in the palette. `bar_fog_tone: glacier`
+    // keeps the pale-ice dye instead. MAGMA is always ember.
+    //   0 fog · 1 bar, plum · 2 bar, glacier · 3 bar, magma · 4 fog, magma
+    readonly property int fogKind: airBar ? (Theme.lookMagma ? 3 : (Prefs.barFogTone === "glacier" ? 2 : 1))
+                                          : (Theme.lookMagma ? 4 : 0)
+    // 126 px. The fog is tuned to be gone by 110 (`fogReach`) and the last
+    // 30 under the lid absorb. Cost follows this number almost exactly —
+    // measured on the Radeon 780M, per solver step: 1.60 ms today, 2.30 at
+    // 84, 2.75 at 126, 3.38 at 168 — which is why it is not simply "a lot".
+    readonly property int airH: airOpen ? 126 : 0
+    // ── "bar": THE WHOLE BODY STANDS 26 px HIGHER ────────────────────────
+    // Owner, on the first fog bar: "see you can still see my bar behind
+    // it". He could, though the plate was already faded: the fog was solid
+    // up to the tank's rim and thinner above it, and the tank's rim was the
+    // bar's old top edge — so the bar's outline was still there, drawn in
+    // fog. A change along the line where the bar used to end IS the bar.
+    //
+    // So in "bar" the tank is TRANSLATED up by `barLift` (moved, never
+    // resized — Bar.qml's own rule for this item, and for its reason: the
+    // field is fitted to the tank's shape). Its rim, and the rolling top
+    // the swirl throws up from it, now sit that far above the old edge,
+    // and the old edge is inside solid fog with nothing changing along it.
+    readonly property int barLift: airBar ? 38 : 0
+    // ── THE EDGE MELTS · owner 2026-11-28, looking at the open top ───────
+    // "thats perfect how it rolls upwards like its real without hitting a
+    // celing but i still see the line from the bar itself so is theres a way
+    // to get rid of that so we only see the swirls itself so keep the bootom
+    // full of swirls and have it swil as it is now"
+    //
+    // The line he means is not the paint's — that one is gone. It is the top
+    // of the bar's own PLATE: the opaque card below ends in a straight edge,
+    // and fog is translucent, so the edge reads through every wisp that
+    // crosses it. Nothing done to the fluid can remove a line the fluid is
+    // not drawing.
+    //
+    // So the plate fades out toward its top, over `edgeMelt` px, and reaches
+    // nothing at the rim. Below that it is the card it was, at full
+    // strength, which is what keeps the foot of the bar a bar and the icons
+    // on a ground. The swirl is not touched by this at all: same field, same
+    // settings — it is only what stands BEHIND it that lets go.
+    //
+    // ⚠ THIS IS THE ONE CHANGE HERE THAT EDITS THE LAYERED LOOK, and it is
+    // his instruction that does it. It is therefore its own setting
+    // (`bar_edge_melt`, px), it is 0 = the plate exactly as it was by
+    // default, and it only takes effect while the top is open — a melted
+    // plate under a swirl that still stops at the rim would just be a bar
+    // with a missing top.
+    //
+    // A mask on the Pane's own layer, not a second set of gradients: the
+    // five layers inside it (fill, ground, GlassEdge's bleed and lip, seam)
+    // fade TOGETHER as one material, where fading each by hand would let
+    // them part company on the way out. The floor Rectangle above already
+    // runs clear at its top (its 09-07 gradient), so it needs nothing.
+    readonly property int edgeMelt: (airOpen && !airBar)
+        ? Math.max(0, Math.min(Theme.chromeH, Prefs.barEdgeMelt)) : 0
+    implicitHeight: Theme.chromeH + seam.airH + seam.barLift
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
     color: "transparent"
@@ -227,8 +331,15 @@ PanelWindow {
     //
     // `barFloor: true` restores the old bar in one word.
     Rectangle {
-        anchors.fill: parent
-        visible: seam.barFloor
+        // Pinned to the bar's own height, as are the three layers below —
+        // this was `anchors.fill: parent` while the window WAS the bar.
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.chromeH
+        // In "bar" there is no plate at all: the fog is the bar, and the
+        // owner's word for anything still showing under it was "my bar
+        // behind it". (Icons, Start, clock and tray are on `nyxus-bar`,
+        // above, and never needed this plate to exist.)
+        visible: seam.barFloor && !seam.airBar
         // ── THE FADE ────────────────────────────────────────────────────
         // Owner 2026-09-07: "can we make the top of the bar seem like it
         // fades away so its dark but gets lighter ... until it fades into the
@@ -274,7 +385,15 @@ PanelWindow {
     SkyBehind {
         id: skyBack
         z: -1
-        anchors.fill: parent
+        // Not in "bar": there the fog is the whole bar and NOTHING of the old
+        // one may stand behind it (owner, round 3: "you can still see my bar
+        // behind it"). This sky is a rectangle the size of the bar; wherever
+        // the fog's top dipped below the bar's old edge — every kick, with
+        // music — its straight top showed through as a line. With it gone,
+        // what is behind a thin place is simply the desktop.
+        visible: !seam.airBar
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.chromeH
         live: seam.skyLive
         paneScreenX: 0
         // ⚠ SAMPLED FROM WHERE THE BAR ACTUALLY IS, and the experiment that
@@ -295,18 +414,45 @@ PanelWindow {
 
     ShaderEffectSource {
         id: skyTex
-        anchors.fill: parent
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.chromeH
         sourceItem: skyBack
         live: true
         hideSource: false
         visible: false
         recursive: false
     }
+    // What the Pane is cut by while the edge is melted: clear at the rim,
+    // solid from `edgeMelt` px down. Eased, not linear — a straight ramp has
+    // a visible start, and a visible start is a line.
+    Item {
+        id: meltMask
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.chromeH
+        visible: false
+        layer.enabled: seam.edgeMelt > 0
+        Rectangle {
+            anchors.fill: parent
+            readonly property real m: Math.max(0.02, seam.edgeMelt / Theme.chromeH)
+            gradient: Gradient {
+                GradientStop { position: 0.00; color: Qt.rgba(1, 1, 1, 0.00) }
+                GradientStop { position: 0.25 * parent.m; color: Qt.rgba(1, 1, 1, 0.06) }
+                GradientStop { position: 0.55 * parent.m; color: Qt.rgba(1, 1, 1, 0.32) }
+                GradientStop { position: 0.80 * parent.m; color: Qt.rgba(1, 1, 1, 0.74) }
+                GradientStop { position: Math.min(1.0, parent.m); color: Qt.rgba(1, 1, 1, 1.00) }
+                GradientStop { position: 1.00; color: Qt.rgba(1, 1, 1, 1.00) }
+            }
+        }
+    }
     Pane {
-        visible: seam.seamGlass
-        layer.enabled: seam.edgeDissolve > 0
-        layer.effect: EdgeDissolve { fadePx: seam.edgeDissolve }
-        anchors.fill: parent
+        visible: seam.seamGlass && !seam.airBar
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.chromeH
+        // open-top fog keeps its own melt mask; otherwise the live eased top-edge dissolve (mock/bar-layered)
+        layer.enabled: seam.edgeMelt > 0 || seam.edgeDissolve > 0
+        layer.effect: seam.edgeMelt > 0 ? meltFx : dissolveFx
+        Component { id: meltFx; MultiEffect { maskEnabled: true; maskSource: meltMask } }
+        Component { id: dissolveFx; EdgeDissolve { fadePx: seam.edgeDissolve } }
         elevation: 0
         // ⚠ LOCAL, NOT THE TOKEN. Theme.panelMid is read by the clock, the
         // launcher, the emoji picker, the context menu and the widget chips;
@@ -425,11 +571,227 @@ PanelWindow {
         id: paint
         opaque: false
         clip: false
-        layer.enabled: seam.edgeDissolve > 0
+        // open-top: the fog thins itself, so no dissolve layer over this (it would also cut a tall item at the window top)
+        layer.enabled: seam.edgeDissolve > 0 && !seam.airOpen
         layer.effect: EdgeDissolve { fadePx: seam.edgeDissolve }
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        anchors.bottomMargin: -(Theme.paintH / 2)
-        height: Theme.paintH
+        anchors.bottomMargin: -(Theme.paintH / 2 - seam.barLift)
+        // The tank is `paintH`, as it has been since TRK-3396; `airH` is air
+        // added ABOVE it and declared as such (`headroom`), so the field is
+        // fitted to the tank and not to this number. At "off" both are 0
+        // and this is `height: Theme.paintH`.
+        height: Theme.paintH + seam.airH
+        headroom: seam.airH
+        // ── the open top (Swirl.qml § THE OPEN TOP carries the argument;
+        //    these are the values the concept page was shown at) ──────────
+        openTop: seam.airOpen ? 1 : 0
+        fogReach: seam.airBar ? 140 : 110
+        spongeDye: seam.airOpen ? 6 : 0
+        spongeVel: seam.airOpen ? 6 : 0
+        spongePx: 30
+        // Fog thins from the rim on, in a straight ramp: 13x faster at the
+        // top of the reach. The air above the rim is still.
+        airThin: seam.airOpen ? 12 : 0
+        airThinShape: 1.0
+        airDrag: seam.airOpen ? 30 : 0
+        airDragShape: 0.5
+        // The surface floats ABOVE the rim on purpose — weight ramps in over
+        // the first 40 px of air, not at the edge. Started at the rim it
+        // parked the fog's top exactly along the bar's edge, which is a
+        // soft ceiling in the one place a ceiling must not be.
+        weight: seam.airOpen ? 220 : 0
+        liftFrom: 0
+        liftTo: 40
+        heatGain: seam.airOpen ? 1.0 : 0
+        heatLoss: 1.2
+        lift: seam.airOpen ? 110 : 0
+        wind: seam.airOpen ? 26 : 0
+        windPx: 190
+        windSpeed: 0.08
+        advectSharp: seam.airOpen ? 1.0 : 0
+        fogEvap: seam.airOpen ? 1.2 : 0
+        // The power the evaporation threshold climbs by. At 1 (and worse, squared)
+        // the fog holds full density for most of the climb and then stops dead —
+        // a torn crust, which is a top edge by another name. Below 1 the threshold
+        // rises fast off the rim, so the bank loses itself gradually the whole way
+        // up and the last of it is wisps fading into the desktop.
+        fogEvapShape: 1.0
+        fogSoften: seam.airOpen ? 1.8 : 0
+        // ── living fog. The look is Swirl.qml's defaults (ICE); MAGMA is
+        //    smoke over embers, so it keeps more of the dye's own orange,
+        //    less of its darkness, and takes most of its light from the
+        //    seam below rather than from the key above. ───────────────────
+        fog: seam.airFog ? 1 : 0
+        //                  fog    bar·plum  bar·glacier  bar·magma  fog·magma
+        fogTint:     [ 0.35,  0.35,     0.20,        0.35,      0.90 ][seam.fogKind]
+        fogLadder:   [ 0.85,  0.85,     1.00,        0.85,      0.60 ][seam.fogKind]
+        fogKeyGain:  [ 2.40,  seam.mixn(1.05, 0.88), 0.28,  seam.mixn(1.05, 0.88), 1.80 ][seam.fogKind]
+        // music was lifting the whole bar: idle already matches ref 50 (mean 59 vs 55,
+        // saturation .557 vs .561) while music measured 119 / .358. The lift is the
+        // ambient and the glow rising together with musicMix.
+        fogAmbGain:  [ 1.30,  seam.mixn(0.34, 0.30), 0.70,  seam.mixn(0.34, 0.30), 2.20 ][seam.fogKind]
+        fogGlowGain: [ 0.50,  seam.mixn(0.20, 0.21), 0.40,  seam.mixn(0.20, 0.21), 2.00 ][seam.fogKind]
+        // The glow is shaped by the fog's own density, not by height (Swirl
+        // §fogGlowShape). Only the fog bar asks for it; every other host keeps
+        // the wash it has always had, so nothing else moves.
+        fogGlowShape:  seam.airBar ? 1.0 : 0
+        // …except along the foot, which stays lit whatever the density says:
+        // the strip Start, the clock and the tray stand on (owner 2026-11-28:
+        // "solid at the very bottom where the icons sit, real dark gaps and
+        // depth between the masses above it").
+        fogGlowFootPx: 0        // the base is dark plum, not a lit strip
+        fogGlowGamma:  1.0
+        // the lacy crust goes: the fog leans out of being over the whole upper
+        // half instead of being cut at a level and lit filament by filament
+        fogSoftTop:    seam.airBar ? 1.0 : 0
+        // RAINBOW SMOKE (refs 51-57): idle stays plum; with music the hue sweeps
+        // along the bar — magenta and red at one end, through orange and yellow,
+        // to green, cyan and blue at the other. Only the hue changes: the billows,
+        // the filaments and the lighting are still the fluid's.
+        fogRainbow:      0          // the rainbow pass is parked; this is the ref-50 coral/teal build
+        // Measured off 51: the hue runs 0.00 (red) across the left two thirds, only
+        // reaching 0.15 (yellow), then sweeps 0.42 -> 0.62 (green, cyan, blue) in the
+        // right third. That is a 0.62 span with a warm-biased ramp, not a full wheel.
+        fogRainbowSpan:  0.62
+        fogRainbowShift: 0.0
+        fogRainbowLean:  0.0
+        fogGlowPx:   [ 70,    70,       45,          70,        50   ][seam.fogKind]
+        // ── "bar·plum" LIT LIKE HIS CLOUD REFERENCES · owner 2026-11-28 ──
+        // "swirls more like this as well": heaped dark plum-violet cloud
+        // over a bright rose mist, lit from BELOW. So: a rose light at the
+        // foot that the billows' undersides catch (fogUnderlight), a dim
+        // indigo-violet light from above for their tops, a deep indigo room,
+        // softer and larger forms. The rose is kept to the FOOT (24 px): at
+        // 50 the whole bar went pink under music and the words drowned in it.
+        // A first step toward those pictures, not a match: the solver still
+        // makes swirls, not cumulus.
+        fogUnderlight: seam.fogKind === 1 ? 1.0 : 0
+        // ── "bar·plum" IS HEAPED CLOUD · owner 2026-11-28 ────────────────
+        // His verdict on the re-lit swirl: "a flat smeared pink band. I want
+        // puffy, billowing cloud masses with visible depth … Main body should
+        // be deep plum/aubergine and navy; the rose-pink glow should come
+        // from INSIDE the lower fog only." So the fluid keeps the bank and
+        // its motion, and its shape and light are swirl_view.frag § HEAPED
+        // CLOUD: aubergine body, navy haze behind, rose low and to the left.
+        // THE FOG IS THE SWIRL FLUID (owner 2026-11-28). The cumulus/puff
+        // texture no longer supplies the colour; the solver's own density is
+        // shaded as smoke, so the filaments and the curl are the real ones.
+        fogCloud: 0
+        // SOFT cloud (the heaped, cellular cut was rejected): plum-black sky,
+        // dark plum masses, a magenta-pink glow low in the fog — his two
+        // later reference pictures, measured.
+        fogCloudPx: 380
+        fogCloudBulge: 1.0
+        fogCloudBody: seam.mixc(Theme.violetBody, Theme.plumDeep)
+        fogCloudCool: Theme.iceTeal
+        fogCloudCoolMix: seam.fogKind === 1 ? seam.musicMix : 0
+        // ── "bar" WEARS THE LAYERED LOOK · owner 2026-11-28 ──────────────
+        // "if we can try to match the layed look that gives off a plum ish
+        // colors … i dont think we can measure it … because its created in
+        // layers." It can be measured once it is on a screen. Off his own
+        // capture of this bar: (43,14,32) at the top — H323, 11% lightness —
+        // down through (23,8,19) to a VIOLET foot, (19,13,28), H270.
+        // So the fog is lit the way the layers come out: a plum key from
+        // above (plumGlow), a violet glow rising from the screen edge, a
+        // plum-black room (plumHaze), and a body almost as dark as the
+        // plate it replaces. This cut measures (48,18,42) at the top and
+        // H296 at the foot. The first cut was three times lighter and pink.
+        fogAmb: [ Theme.lookMagma ? Theme.plumDeep : Theme.violet, seam.mixc(Theme.violetDeep, Theme.plumHaze), "#123a5e", seam.mixc(Theme.violetDeep, Theme.plumHaze), Theme.plumDeep ][seam.fogKind]
+        // ── "bar": the fog is the bar ───────────────────────────────────
+        // Solid, not see-through: the ITEM runs at 1.0 (below) and the light
+        // is cut by the same factor instead, so the fog is as dark as the
+        // bar it replaces — measured against today's bed, not judged by eye.
+        // Density by half-way to the channel max and with no contrast on it,
+        // because here the dark stops must be fog too.
+        fogBed: seam.airBar ? 0.92 : 0      // a continuous base; clouds rise out of it
+        // (raised with the exposure drop: at 0.72 exposure a thin bed simply is not
+        // there any more, and the left of the bar emptied)
+        // The body is the DARK stop of whichever ramp it wears; what the
+        // stirrers lay through it is the light.
+        fogBedColor: [ "#d8c4d2", Theme.paintPaleWine[3], "#274b7a", "#6b3320", "#d8c4d2" ][seam.fogKind]
+        ambientRoam: seam.airBar ? 1.0 : 0
+        fogBody: seam.airBar ? (seam.fogKind === 1 ? 0.6 : 0.8) : 0
+        fogFolds: seam.airBar ? (seam.fogKind === 2 ? 1.4 : 0.55) : 0   // soft depth inside, not flat ash
+        fogFoldGain: 0.6
+        fogBillow: seam.airBar ? (seam.fogKind === 1 ? 7.4 : 2.2) : 0
+        fogRelief: seam.airBar ? (seam.fogKind === 1 ? 1.25 : 1.0) : 0.9
+        // Colour belongs on the lit RIM, not in filled areas — the widgets put it on a
+        // thin glacier edge and keep ~90% of their surface near-black.
+        fogEdge: seam.airBar ? 3.6 : 1.2   // the bright thin edge, like the widget borders
+        // Fed to the tank's rim and no higher, on purpose. Feeding it ABOVE
+        // the rim was tried (to bury the bar's old edge, below) and it cost
+        // the thing the owner called perfect: the top stopped being what
+        // the swirl throws up and became the level the feed stops at —
+        // flat and smooth. The old edge is buried by `barLift` instead.
+        fogBedTop: -0.09
+        fogBedWobble: 0.16
+        fogEnds: seam.airBar ? 1 : 0
+        fogSigma: seam.airBar ? 6.2 : 3.6   // enough body to read at the lower exposure
+        fogContrast: 1.8
+        fogDark: 0               // density by LUMINANCE; channel-max veils the plate
+        fogFar: 0.3
+        fogGrain: seam.airBar ? 0.06 : 1.0   // no popcorn: the edge curls, it does not crust
+        fogShadow: seam.airBar ? (seam.fogKind === 1 ? 1.0 : 0.8) : 1.0
+        fogKey:  [ Theme.lookPeak, seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPale, seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPeak ][seam.fogKind]
+        // Lightning is blue-white whatever the fog is wearing — it is the
+        // one light in here that is not the look's. MAGMA's is its hot cream.
+        boltColor: Theme.lookMagma ? Theme.lookPeak : "#e6e2ff"
+        // 1.1 on the fog bar, down from the 1.6 it was first tried at: on fog
+        // this dark a full-strength strike at 1.6 washed 45% of the bar under
+        // 4.5:1 for one frame (measured, real QML). Lightning is meant to be
+        // seen; it is not meant to take the clock with it.
+        boltGain: seam.airBar ? 0.62 : 1.6
+        inlaySource: seam.airBar && Prefs.barFogInlay ? seam.fogInlay : null
+        inlayAmount: fogMusic.busy ? 1 : 0
+        // The view arrives by rising out of the body of the fog when the
+        // music starts and leaves by sinking back into it when it stops.
+        // 0.07 while it is up: a held line is sharp and clear (owner
+        // direction §1) with only the broad wisps crossing it (§4).
+        // A held line sits a little way INTO the band, so the front wisps
+        // and the two sheets cross it (owner: "placed inside the fog band
+        // with front wisps drifting across it"), and nothing darkens the fog
+        // round it ("it gets foggier, never darker").
+        // Back to front: the line starts deep behind the cloud and pushes forward
+        // through it as it brightens, is readable while it is sung with whole arms
+        // of smoke still drifting across, then the front fog closes over it again.
+        // (Rebalanced after the wisp went to the forms scale: the same numbers then
+        // buried a held line completely.)
+        inlayDepth: fogMusic.stage0 < 0 ? 0.20
+                  : 0.15 + 0.55 * Math.pow(Math.abs(2 * fogMusic.stage0 - 1), 1.3)
+        inlayClear: 0
+        footLift: seam.barLift
+        // each lyric line's ribbon of strands (master reference): teal where
+        // it starts, red where it ends
+        ribbonStage0: fogMusic.stage0
+        ribbonStage1: fogMusic.stage1
+        ribbonY: fogMusic.lineY
+        // THE LINE THROUGH THE WORDS IS GONE. Not recoloured — off. It was the
+        // lyric ribbon, a sheaf of strands running along the line, and at any
+        // colour it read as a streak struck through the text.
+        ribbonGain: 0
+        // neon: a bright core with a soft halo round it, so the script reads
+        // against the clouds (owner: "very readable")
+        inlayGlow: seam.airBar ? 1.55 : 1.3  // enough to read the smoke by
+        inlayLineX0: fogMusic.lyricX0 / Math.max(1, paint.width)
+        inlayLineX1: fogMusic.lyricX1 / Math.max(1, paint.width)
+        inlayErode: seam._viewGone
+        // "Fog: 2–3 parallax layers drifting past at different speeds": the
+        // body and two sheets in front of it.
+        fogSheets: seam.airBar && seam.fogKind !== 1 ? 0.70 : 0
+        calmSource: seam.islands.length > 0 ? calmMask : null
+        // MAGMA's notes are its own two lights; ICE keeps the copper-orange
+        // and pale ice the notes have today.
+        // "tinted to the fog colour … no static big white text"; notes
+        // "tinted to the palette (no orange)". One pale tint of the fog's
+        // own hue for the line, and the look's two lights for the notes.
+        //                 fog        bar·plum   bar·glacier  bar·magma  fog·magma
+        inlayColor: [ "#eef6ff", Theme.lookPeak, "#c8e8f8",   Theme.lookPeak, "#ffdcb8" ][seam.fogKind]
+        // the two ends of the one gradient everything in the fog glows in
+        // (swirl_view.frag § ITS LIGHT): low and high. In "bar·plum" they are
+        // the treble clef's, warm orange-cream below and teal-mint above.
+        inlayWarm:  [ "#f29ccf", Theme.iceCyan, "#a9dcf7",   Theme.iceCyan, "#ffb070" ][seam.fogKind]
+        inlayCool:  [ "#a9dcf7", Theme.iceCyan, "#cbbcff",   Theme.iceCyan, "#ffd8a8" ][seam.fogKind]
+        fogGlow: [ Theme.lookPale, seam.mixc(Theme.plumGlow, Theme.plum), "#274b7a", seam.mixc(Theme.plumGlow, Theme.plum), Theme.lookPale ][seam.fogKind]
         // Owner 2026-09-10: swirls on the bar when music is not playing;
         // spectrum FlipPlate is the face when it is. `visible` stays on so
         // the solver keeps a field ready; opacity follows Bus.barMusicUp
@@ -669,7 +1031,7 @@ PanelWindow {
         // string the ladder resolves to 0, which is what puts the display on
         // the colour branch. Both halves have to agree or the rung wins.
         shadowGlow: seam.occluder ? 18 * (1.0 + 1.15 * Beat.kick) : -1
-        ramp: PaintMood.ramp
+        ramp: PaintMood.ramp     // his live bar's own ramp: plum/periwinkle, not pale wine
         sweepLo: 0
         sweepHi: 1.0
         // TRK-3703 — 1.35 is `Swirl`'s default and therefore what the power
@@ -705,9 +1067,18 @@ PanelWindow {
         // `seamGlass` now providing a real card, the paint no longer has to BE
         // the background, so it can be what it was always described as: the
         // living seam, not the floor.
-        opacity: Bus.barMusicUp ? 0
+        // "open" (today's paint, top open) runs at 0.40, not 0.45: with the
+        // top band no longer dimmed there is paint where there was plate, and
+        // at 0.45 the bed under the icons measured brighter than today's
+        // (mean 45.6 against 40.5; white text 7.5:1 against 8.8:1 at the dim
+        // end — real QML, the Shelf's veil on, 11 frames). 0.40 puts it back.
+        // "fog" needs no such trim: it measured level with today at 0.45.
+        // "bar" is always 1.0, music or not: it is the bar's body, and
+        // standing it down for the analyser would leave no bar at all.
+        opacity: seam.airBar ? 1.0 : Bus.barMusicUp ? 0
                : (Theme.lookMagma ? 0.85
-                  : (seam.occluder ? 1.00 : 0.45))
+                  : (seam.occluder ? 1.00
+                     : (seam.airOpen && !seam.airFog ? 0.40 : 0.45)))
         Behavior on opacity {
             NumberAnimation {
                 duration: Theme.durCeremony
@@ -811,9 +1182,16 @@ PanelWindow {
         // under the 24 that got the sigil brightness lift refused. If he
         // wants it lower still, `opacity` is the lever and it costs motion
         // and detail roughly in proportion.
-        exposure: Theme.lookMagma ? 0.92 : (seam.occluder ? 1.30 : 1.15)
-        saturation: Theme.lookMagma ? 1.22 : (seam.occluder ? 1.45 : 1.22)
-        sheen: Theme.lookMagma ? 0.35 : (seam.occluder ? 0.12 : 0.18)
+        // DARKER AND RICHER (owner, against ref 50: it measures mean 55 with a black
+        // point of 0.9; ours measured 130 with a floor of 45). The fog is the whole
+        // image now, so the plate's darkness is not doing any of the work.
+        exposure: seam.airBar ? (Theme.lookMagma ? 0.24 : 0.28)
+                              : (Theme.lookMagma ? 0.92 : (seam.occluder ? 1.30 : 1.15))
+        // ref 50 measures 0.561 mean saturation against our 0.334: coral that is coral
+        // and teal that is teal, not pale mint.
+        saturation: seam.airBar ? 0.78
+                                : (Theme.lookMagma ? 1.22 : (seam.occluder ? 1.45 : 1.22))
+        sheen: seam.airBar ? 0.04 : (Theme.lookMagma ? 0.35 : (seam.occluder ? 0.12 : 0.18))
         // ── TRK-3396 · THE TOP EDGE FADES · owner 2026-08-28 ────────────
         // "almost like this, I tried to get it better as fading and darker."
         // The screenshots show why: the paint stops at a HARD HORIZONTAL LINE
@@ -1004,7 +1382,11 @@ PanelWindow {
         // music-dependent part is scaled, so when the audio stops the bar
         // returns to exactly its resting motion — there is no state to reset.
         audioKick: Beat.kick
-        audioDrive: 4.5
+        // 4.5 was set for a swirl that stands down while music plays. The fog
+        // bar does not stand down — it IS the bar — and at 4.5 each kick
+        // threw the roll off the bed and showed its flat top. The lightning
+        // carries the beat now; the fog only leans with it.
+        audioDrive: seam.airBar ? 3.5 : 4.5 // music stirs the fluid again
         // And a beat has to be SEEN, not only felt: a kick lays extra dye, so
         // transients puff new material in rather than only pushing the
         // existing field faster.
@@ -1047,6 +1429,166 @@ PanelWindow {
         contourColor: Theme.tokenAccentPrimary
         contourTintAmount: 0.85
         musicActive: Beat.hot
+    }
+
+    // ── LIGHTNING ON THE BEAT ────────────────────────────────────────────
+    // A flash behind the fog on each kick, somewhere along the bar, while
+    // music is playing and the bar is drawn as fog. `Beat.kick` is a level,
+    // so a strike is its RISE through a threshold, and no two are closer
+    // than 140 ms — a roll of kicks is a storm, not a strobe.
+    readonly property bool lightning: airFog && Prefs.barFogLightning
+    // ── THE COLOUR OF EACH STRIKE · owner 2026-11-28 ─────────────────────
+    // "the flashes … outline the swirls all different but to the actual
+    // beat of the music and how would it look with different colors
+    // flashes." Every strike already differs in where it lands, how far it
+    // reaches and how it re-strikes (Swirl.strike). This is its colour:
+    //   moon  one pale light, as first built
+    //   look  the look's own lights, one per beat of the bar while the
+    //         tempo tracker has the song (downbeat = the pale one, then
+    //         plum, violet, glacier); without a tempo, by how bright the
+    //         sound is at that moment (bass plum → treble glacier)
+    //   wide  round the whole wheel, a fifth of a turn each strike
+    // ⚠ `look` by tempo/brightness is argued, not yet heard against real
+    // music: the harness has no audio and never will.
+    readonly property var boltLights: Theme.lookMagma
+        ? [ Theme.lookPeak, Theme.lookHot, "#ffa500", "#ffd8a8" ]
+        : [ "#e6e2ff", Theme.plumGlow, "#9a6bff", "#7fd8ff" ]
+    property real _boltHue: Math.random()
+    function strikeColor() {
+        const how = Prefs.barFogBoltColors;
+        if (how === "wide") {
+            _boltHue = (_boltHue + 0.19 + 0.06 * Math.random()) % 1;
+            return Qt.hsla(_boltHue, 0.9, 0.68, 1);
+        }
+        if (how !== "look") return paint.boltColor;
+        if (Beat.locked) return boltLights[Beat.barPos & 3];
+        const sum = Beat.bass + Beat.mid + Beat.high;
+        const bright = sum > 0.001 ? (Beat.mid + 2 * Beat.high) / sum : 0;
+        return boltLights[bright < 0.45 ? 1 : (bright < 0.9 ? 2 : 3)];
+    }
+    property real _strikeX: 0.5
+    function strikeOnBeat(level) {
+        _strikeX = FM.strikeX(_strikeX, Math.random(), Math.random());
+        paint.strike(_strikeX, level, strikeColor());
+    }
+    // ── THE MUSIC VIEW, INSIDE THE FOG ───────────────────────────────────
+    // Whatever Item is put here (same window, the size of `paint`) is drawn
+    // standing in the fog bar rather than over it: Swirl.inlaySource.
+    // ⚠ Nothing in the shell sets this yet. The notes, words and columns are
+    // BarSpectrum's, and BarSpectrum lives in the Top-layer bar's window; a
+    // texture cannot cross windows, so they have to be DRAWN here (an
+    // instance in this window, its ground switched off) — handover/
+    // needs-Bar.qml.md. Until then they are laid over the fog as today.
+    property Item fogInlay: fogMusic
+    // ── TWO PALETTES · owner 2026-11-28 ──────────────────────────────────
+    // "Music mode uses that palette: fiery red/orange clouds mixed with
+    // teal/blue-green clouds … Idle (no music) stays my calm plum/rose fog.
+    // Transition smoothly between the two over a few seconds when music
+    // starts and stops." `musicMix` is 0 idle … 1 music, eased over 3.2 s;
+    // every colour of "bar·plum" that differs is mixed by it.
+    property real musicMix: fogMusic.active ? 1 : 0
+    Behavior on musicMix { NumberAnimation { duration: 3200; easing.type: Easing.InOutSine } }
+    function mixn(a, b) { return a + (b - a) * musicMix; }
+    function mixc(a, b) {
+        const x = Qt.color(a), y = Qt.color(b), t = musicMix;
+        return Qt.rgba(x.r + (y.r - x.r) * t, x.g + (y.g - x.g) * t, x.b + (y.b - x.b) * t, 1);
+    }
+    // The whole view told to go (music stopped): eased, and ONLY on the way
+    // out. On the way in each thing arrives by its own stage; a Behavior
+    // here held the first line of every song in its leaving stage.
+    property real _viewGone: 1
+    NumberAnimation { id: goneAnim; target: seam; property: "_viewGone"; to: 1; duration: 1400; easing.type: Easing.InOutQuad }
+    Connections {
+        target: fogMusic
+        function onActiveChanged() { if (fogMusic.active) { goneAnim.stop(); seam._viewGone = 0; } else goneAnim.restart(); }
+    }
+    // ── THE CONTROLS' GLASS ISLANDS · owner 2026-11-28 ───────────────────
+    // "NO tray capsule. Every icon (Start, each tray icon, clock) sits on
+    // its OWN small five-layer glass island, spaced apart, crisp, with the
+    // fog softened behind each one." The bar says where its controls are
+    // (Bus.barIslands); each gets a FogIsland here, over the fog and under
+    // the Top-layer bar that draws the control, and the Swirl is handed the
+    // same shapes so the fog goes quiet behind them (Swirl.calmSource).
+    // ⚠ Bar.qml does not publish them yet: handover/needs-Bar.qml.md § 8.
+    readonly property var islands: seam.airBar ? Bus.barIslands : []
+    Item {
+        id: islandLayer
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.chromeH
+        Repeater {
+            model: seam.islands
+            FogIsland {
+                x: modelData.x; y: modelData.y; width: modelData.w; height: modelData.h
+                opacity: modelData.o === undefined ? 1 : modelData.o
+                lit: modelData.lit === undefined ? 0 : modelData.lit
+            }
+        }
+    }
+    Item {
+        id: calmMask
+        width: paint.width; height: paint.height
+        Repeater {
+            model: seam.islands
+            Rectangle {
+                x: modelData.x - 7; y: seam.airH + seam.barLift + modelData.y - 7
+                width: modelData.w + 14; height: modelData.h + 14
+                radius: Math.min(Theme.r2, Math.round(Math.min(modelData.w, modelData.h) * 0.32)) + 7
+                color: Qt.rgba(modelData.o === undefined ? 1 : modelData.o, 0, 0, 1)
+            }
+        }
+    }
+    // One lyric line at a time and the rising notes (FogMusic.qml). In this
+    // window, because a texture cannot cross windows; hidden, because the
+    // Swirl takes it as `inlaySource` and draws the fog round it.
+    FogMusic {
+        id: fogMusic
+        width: paint.width; height: paint.height * 2        // two layers: FogMusic § geometry
+        barTop: seam.airH + seam.barLift
+        barH: Theme.chromeH
+        fontFamily: Theme.fUi       // LOCKED: owner's pick 2026-11-29 (Inter — the face the rest of the bar uses)
+        linePx: 40                    // a sans carries more ink than the script did
+        // the line starts clear of Start (which is always there) and stops short of the clock
+        lyricX0: 0.105 * width
+        lyricX1: 0.455 * width
+        active: seam.airBar && Prefs.barFogInlay && Beat.hot
+        lines: MediaSource.lyricLines
+        lyricsLoaded: MediaSource.lyricLoaded && Prefs.lyricsOnline
+        title: MediaSource.title
+        posBase: MediaSource._posBase
+        posBaseMs: MediaSource._posBaseMs
+        energy: Beat.energy
+        kick: Beat.kick
+    }
+    property double _lastStrike: 0
+    property bool _kickUp: false
+    property bool _pulseUp: false
+    Connections {
+        target: Beat
+        enabled: seam.lightning
+        function onKickChanged() {
+            const up = Beat.kick > 0.55;
+            if (up && !seam._kickUp && Beat.hot) {
+                const now = Date.now();
+                if (now - seam._lastStrike > 140) {
+                    seam._lastStrike = now;
+                    seam.strikeOnBeat(FM.strikeFromKick(Beat.kick, Beat.bass));
+                }
+            }
+            seam._kickUp = up;
+        }
+        // A transient that is not a kick (a snare, a hit of cymbal) is a
+        // flicker: small, so it lights a little of the cloud and not the bar.
+        function onPulseChanged() {
+            const up = Beat.pulse > 0.6;
+            if (up && !seam._pulseUp && Beat.hot && Beat.kick < 0.3) {
+                const now = Date.now();
+                if (now - seam._lastStrike > 110) {
+                    seam._lastStrike = now;
+                    seam.strikeOnBeat(FM.strikeFromTransient(Beat.pulse, Beat.high));
+                }
+            }
+            seam._pulseUp = up;
+        }
     }
 
     // The bar's tiles, in THIS window, above the paint they are lit by (owner 2026-11-30).
