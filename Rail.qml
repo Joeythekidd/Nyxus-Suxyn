@@ -31,12 +31,15 @@ Rectangle {
     color: "transparent"
 
     readonly property color _c: Theme.soften(Theme.sweepAt(rail.tone), rail.strength)
+    // the warm end: copper itself (a plum/copper mix reads dusky rose), a touch stronger than the run,
+    // the same lift the widget card dividers get (seam 0.30 -> copper 0.42)
+    readonly property color _warm: Theme.soften(Theme.copper, Math.min(0.45, rail.strength * 1.5))
 
     gradient: Gradient {
         orientation: rail.vertical ? Gradient.Vertical : Gradient.Horizontal
         GradientStop { position: 0.0; color: "transparent" }
         GradientStop { position: (1.0 - rail.waist) / 2; color: rail._c }
-        GradientStop { position: 1.0 - (1.0 - rail.waist) / 2; color: rail.copperEnd ? Theme.mix(rail._c, Theme.soften(Theme.copper, Math.min(0.5, rail.strength * 1.8)), 0.65) : rail._c }
+        GradientStop { position: 1.0 - (1.0 - rail.waist) / 2; color: rail.copperEnd ? rail._warm : rail._c }
         GradientStop { position: 1.0; color: "transparent" }
     }
 }
