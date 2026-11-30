@@ -24,6 +24,7 @@ Library
   covers <path> [<path> ...]        make missing cover images; returns {path: png}
   addfolder <dir> | rmfolder <dir>  library folders (scanned, never written to)
   forget <path>                     take a book off the shelf (the file is not touched)
+  add <path> [<path> ...]           put files on the shelf without opening them
   mark <path> <finished|unread|reading>
 Notes
   notes <path>                      bookmarks + highlights + notes as Markdown text
@@ -77,7 +78,7 @@ def _plain(err: str, what: str = "open") -> str:
     """Poppler's own words are for developers. Say it in a sentence."""
     low = (err or "").lower()
     if "password" in low or "encrypted" in low:
-        return "This PDF is protected with a password. Reader cannot open protected PDFs yet."
+        return "This PDF is protected with a password."
     if "timed out" in low:
         return "This document took too long to %s." % what
     if "permission denied" in low:
@@ -88,6 +89,12 @@ def _plain(err: str, what: str = "open") -> str:
             or "couldn't read" in low or "end of file" in low or "incorrect" in low:
         return "This file is damaged, or it is not a document Reader can open."
     return "This document could not be %s." % ("shown" if what == "show" else "opened")
+
+
+def _pw() -> list[str]:
+    """A protected PDF's password comes in the environment (never on our own command line)."""
+    pw = os.environ.get("READER_PW") or ""
+    return ["-upw", pw] if pw else []
 
 
 def kind_of(p: Path) -> str:
@@ -159,7 +166,7 @@ def _doc_dir(p: Path) -> Path:
 # ── PDF ─────────────────────────────────────────────────────────────────────────────────────────
 
 def _pdf_info(p: Path) -> dict:
-    rc, o, err = _run(["pdfinfo", "-f", "1", "-l", "999999", str(p)])
+    rc, o, err = _run(["pdfinfo"] + _pw() + ["-f", "1", "-l", "999999", str(p)])
     if rc != 0:
         low = (err or "").lower()
         return {"ok": False, "error": _plain(err), "password": "password" in low or "encrypted" in low}
@@ -195,7 +202,7 @@ def _pdf_info(p: Path) -> dict:
 
 
 def _pdf_outline(p: Path) -> list:
-    rc, o, _e = _run(["pdftohtml", "-f", "1", "-l", "1", "-i", "-q", "-stdout", "-xml", str(p)], timeout=30)
+    rc, o, _e = _run(["pdftohtml"] + _pw() + ["-f", "1", "-l", "1", "-i", "-q", "-stdout", "-xml", str(p)], timeout=30)
     items = []
     if rc == 0:
         depth = 0
@@ -211,12 +218,18 @@ def _pdf_outline(p: Path) -> list:
     return items
 
 
-def _tone(png: str, tone: str) -> None:
-    if tone not in ("night", "sepia"):
+def _tone(png: str, tone: str, rot: int = 0) -> None:
+    """Page tone (night / sepia) and rotation. poppler's pdftocairo has no rotate option."""
+    if tone not in ("night", "sepia") and not rot:
         return
     try:
         from PIL import Image, ImageOps
         im = Image.open(png).convert("RGB")
+        if rot:
+            im = im.rotate(-rot, expand=True)
+        if tone not in ("night", "sepia"):
+            im.save(png)
+            return
         if tone == "night":
             # invert the light, keep the hues (a "smart invert"): pictures stay recognisable
             inv = ImageOps.invert(im)
@@ -253,10 +266,7 @@ def _render_pages(p: Path, pages: list[int], dpi: int, rot: int, tone: str) -> t
     for run in runs:
         a, b = run[0], run[-1]
         prefix = str(d / f"tmp{a}")
-        cmd = ["pdftocairo", "-png", "-r", str(dpi), "-f", str(a), "-l", str(b)]
-        if rot:
-            cmd += ["-rotate", str(rot)]
-        cmd += [str(p), prefix]
+        cmd = ["pdftocairo", "-png"] + _pw() + ["-r", str(dpi), "-f", str(a), "-l", str(b), str(p), prefix]
         rc, _o, e = _run(cmd, timeout=90)
         if rc != 0:
             err = e
@@ -265,7 +275,7 @@ def _render_pages(p: Path, pages: list[int], dpi: int, rot: int, tone: str) -> t
             if not m:
                 continue
             n = int(m.group(1))
-            _tone(str(f), tone)
+            _tone(str(f), tone, rot)
             os.replace(f, d / f"p{n}.png")
     done = [n for n in pages if (d / f"p{n}.png").is_file()]
     return done, err
@@ -316,7 +326,7 @@ def cmd_thumbs(path: str, a: str, b: str, w: str) -> None:
     if missing:
         a2, b2 = missing[0], missing[-1]
         prefix = str(d / f"tmp{a2}")
-        _run(["pdftocairo", "-png", "-scale-to-x", str(width), "-scale-to-y", "-1",
+        _run(["pdftocairo", "-png"] + _pw() + ["-scale-to-x", str(width), "-scale-to-y", "-1",
               "-f", str(a2), "-l", str(b2), str(p), prefix], timeout=90)
         for f in d.glob(f"tmp{a2}-*.png"):
             m = re.search(r"-(\d+)\.png$", f.name)
@@ -332,7 +342,7 @@ def _words_dir(p: Path) -> Path:
     if (d / "done").is_file():
         return d
     d.mkdir(parents=True, exist_ok=True)
-    rc, o, _e = _run(["pdftotext", "-q", "-bbox-layout", str(p), "-"], timeout=180)
+    rc, o, _e = _run(["pdftotext", "-q"] + _pw() + ["-bbox-layout", str(p), "-"], timeout=180)
     if rc == 0:
         for pm in re.finditer(r'<page width="([\d.]+)" height="([\d.]+)">(.*?)</page>', o, re.S):
             pw, ph = float(pm.group(1)) or 1, float(pm.group(2)) or 1
@@ -1276,7 +1286,8 @@ def cmd_shelf() -> None:
                          "progress": float(st.get("progress") or (
                              (st.get("page", 1) / st["pages"]) if st.get("pages") and st.get("page", 1) > 1 else 0)),
                          "seen": float(st.get("seen") or 0), "added": float(st.get("added") or st.get("seen") or 0),
-                         "finished": bool(st.get("finished")), "missing": not p.is_file(), "opened": True,
+                         "finished": bool(st.get("finished")), "missing": not p.is_file(),
+                         "opened": float(st.get("seen") or 0) > 0,
                          "marks": len(st.get("marks") or []), "notes": len(st.get("highlights") or []),
                          "words": st.get("words", 0)}
     forgotten = {st.get("path") for st in raw["docs"].values() if isinstance(st, dict) and st.get("forgotten")}
@@ -1395,6 +1406,29 @@ def cmd_forget(path: str) -> None:
         raw["docs"][str(p)] = {"path": str(p), "forgotten": True, "seen": 0}
     _save(raw)
     out({"ok": True})
+
+
+def cmd_add(paths: list[str]) -> None:
+    """Put files on the shelf without opening them (a drop of several files)."""
+    raw = _load()
+    added = []
+    for path in paths[:200]:
+        p = Path(path).expanduser()
+        if not p.is_file() or not kind_of(p):
+            continue
+        key, st = _state_for(raw, p)
+        st.pop("forgotten", None)
+        st.setdefault("path", str(p.resolve()))
+        st.setdefault("added", time.time())
+        st.setdefault("seen", 0)
+        st.setdefault("kind", kind_of(p))
+        if not st.get("title"):
+            m = _quick_meta(p, {})
+            st["title"], st["author"], st["pages"] = m["title"], m["author"], m["pages"]
+        raw["docs"][key] = st
+        added.append(str(p.resolve()))
+    _save(raw)
+    out({"ok": True, "added": added})
 
 
 def cmd_mark(path: str, what: str) -> None:
@@ -1583,6 +1617,8 @@ if __name__ == "__main__":
             cmd_rmfolder(a[0])
         elif op == "forget" and a:
             cmd_forget(a[0])
+        elif op == "add" and a:
+            cmd_add(a)
         elif op == "mark" and len(a) >= 2:
             cmd_mark(a[0], a[1])
         elif op == "notes" and a:
