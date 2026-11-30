@@ -439,14 +439,15 @@ PanelWindow {
         visible: false
         layer.enabled: seam.edgeMelt > 0
         Rectangle {
+            id: meltR
             anchors.fill: parent
             readonly property real m: Math.max(0.02, seam.edgeMelt / Theme.chromeH)
             gradient: Gradient {
                 GradientStop { position: 0.00; color: Qt.rgba(1, 1, 1, 0.00) }
-                GradientStop { position: 0.25 * parent.m; color: Qt.rgba(1, 1, 1, 0.06) }
-                GradientStop { position: 0.55 * parent.m; color: Qt.rgba(1, 1, 1, 0.32) }
-                GradientStop { position: 0.80 * parent.m; color: Qt.rgba(1, 1, 1, 0.74) }
-                GradientStop { position: Math.min(1.0, parent.m); color: Qt.rgba(1, 1, 1, 1.00) }
+                GradientStop { position: 0.25 * meltR.m; color: Qt.rgba(1, 1, 1, 0.06) }
+                GradientStop { position: 0.55 * meltR.m; color: Qt.rgba(1, 1, 1, 0.32) }
+                GradientStop { position: 0.80 * meltR.m; color: Qt.rgba(1, 1, 1, 0.74) }
+                GradientStop { position: Math.min(1.0, meltR.m); color: Qt.rgba(1, 1, 1, 1.00) }
                 GradientStop { position: 1.00; color: Qt.rgba(1, 1, 1, 1.00) }
             }
         }
