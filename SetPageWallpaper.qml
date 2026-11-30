@@ -392,10 +392,6 @@ SetPage {
                     spacing: Theme.s3
                     SetChip { text: page.sourceLabel(page.shownPath); visible: page.shownPath !== "" }
                     SetChip {
-                        text: heroImg.implicitWidth + " × " + heroImg.implicitHeight
-                        visible: heroImg.status === Image.Ready && heroImg.implicitWidth > 0
-                    }
-                    SetChip {
                         text: page.previewing ? qsTr("Preview") : qsTr("In use")
                         tone: page.previewing ? "warn" : "ok"
                         visible: page.shownPath !== ""
