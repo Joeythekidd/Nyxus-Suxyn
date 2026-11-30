@@ -68,6 +68,7 @@ Item {
             paintW: Math.max(1, inlay.paintItem ? inlay.paintItem.width : inlay.width)
             paintH: Math.max(1, inlay.paintItem ? inlay.paintItem.height : 168)
             glyphName: inlay.glyphFor(modelData)
+            cool: slotTone
             tone: slotTone
             hot: isHot
             on: modelData.focused || modelData.running
@@ -88,6 +89,7 @@ Item {
         paintTex: tex
         paintW: Math.max(1, inlay.paintItem ? inlay.paintItem.width : inlay.width)
         paintH: Math.max(1, inlay.paintItem ? inlay.paintItem.height : 168)
+        cool: Theme.tealGlow
         tone: Theme.tealGlow
         hot: BarGeo.sigilLit
         on: BarGeo.sigilEngaged
