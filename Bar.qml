@@ -3389,7 +3389,7 @@ PanelWindow {
             // ends, which is the whole point of hit-testing centrally.
             entries = [
                 { label: qsTr("Shelf settings…"), cmd: ["nyxus-settings", "dock"] },
-                { label: qsTr("Change wallpaper…"), cmd: ["nyxus-wallpaper-studio"] },
+                { label: qsTr("Change wallpaper…"), action: function () { Bus.openSettings("wallpaper"); } },
                 { separator: true },
                 { label: qsTr("Task view"), action: function () { Bus.toggleTaskView(); } },
                 { label: qsTr("Settings…"), cmd: ["nyxus-settings"] },

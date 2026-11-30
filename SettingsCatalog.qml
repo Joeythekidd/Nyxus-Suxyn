@@ -45,7 +45,7 @@ Singleton {
           blurb: qsTr("Look, background, lock screen, fonts and the desktop"),
           glyph: "\uf1fc",
           sections: [
-              { title: "", keys: ["appearance", "screenlock"] },
+              { title: "", keys: ["appearance", "wallpaper", "screenlock"] },
               { title: qsTr("Text & pointer"), keys: ["fonts", "cursor"] },
               { title: qsTr("Desktop"), keys: ["widgets", "dock"] } ] },
         { id: "apps",     title: qsTr("Apps"),
@@ -362,6 +362,13 @@ Singleton {
                   + "brightness,backlight,vendor keys,hotkeys,msi,dell,asus,"
                   + "thinkpad,hp,lenovo,acer,laptop,capabilities,what can this "
                   + "machine do" },
+        // 2026-11-30: the real wallpaper page (replaces the retired Wallpaper Studio app).
+        { key: "wallpaper", title: qsTr("Wallpaper"),
+          blurb: qsTr("Pick, preview and set the desktop picture; slideshow and per-workspace pictures"),
+          glyph: "", cat: "personal", module: 1, page: "SetPageWallpaper.qml",
+          keywords: "wallpaper,background,desktop background,change wallpaper,set picture,desktop picture,image,photo,"
+                  + "slideshow,rotate,rotation,cycle,live wallpaper,starlight,per workspace,workspace wallpaper,"
+                  + "add wallpaper,my own picture,preview,thumbnail,gallery,fit,fill,lock screen wallpaper" },
         { key: "fonts", title: qsTr("Fonts & text size"),
           blurb: qsTr("System font family, interface text size, weight and rendering"),
           glyph: "", cat: "personal", module: 2, page: "SetPageFonts.qml",

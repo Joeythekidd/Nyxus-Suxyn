@@ -389,7 +389,7 @@ PanelWindow {
             { label: qsTr("Recents"),           icon: "clock", cmd: root.actCmd("recents") },
             { label: qsTr("Eject USB"),         icon: "usb",   cmd: root.actCmd("usb") },
             { separator: true },
-            { label: qsTr("Change wallpaper…"), icon: "img",   cmd: ["nyxus-wallpaper-studio"] },
+            { label: qsTr("Change wallpaper…"), icon: "img",   action: function () { Bus.openSettings("wallpaper"); } },
             // QML Settings — do not exec `nyxus-settings`. On this host PATH
             // finds ~/.local/bin/nyxus-settings (NYXUS Panel, stars + orbs).
             // Bus.openSettings is the one choke point (WIP-599 / TRK-923).

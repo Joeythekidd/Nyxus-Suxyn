@@ -256,6 +256,7 @@ SetPageFonts         1.0 SetPageFonts.qml
 SetPageCursor        1.0 SetPageCursor.qml
 SetPageScreenlock    1.0 SetPageScreenlock.qml
 SetPageBackground    1.0 SetPageBackground.qml
+SetPageWallpaper     1.0 SetPageWallpaper.qml
 SetPageApps          1.0 SetPageApps.qml
 SetPagePower         1.0 SetPagePower.qml
 SetPageStorage       1.0 SetPageStorage.qml
