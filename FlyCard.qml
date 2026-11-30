@@ -244,13 +244,13 @@ Item {
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: t.toggled() }
     }
-    // the slider bar (FxBar with its knob): drag, click, wheel, arrow keys.
+    // the slider bar (FxBar with its knob): drag, click, arrow keys (NOT wheel: the wheel scrolls the panel).
     // ONE-WAY: `value` is what the system says and is never written back from here. While the knob is
     // held the bar shows the pointer's own position (`held`), so the knob can not fight the hand.
     // LIVE: while it is held the position is also SENT (`moved`) as it changes, at most once per 60 ms
     // (`live`), so the sound and the backlight follow the hand during the drag, as they did before
-    // b746134; the last position is sent on release if the timer has not sent it yet. A click, a wheel
-    // step or an arrow key is a whole gesture of its own and is sent at once. (The bar before b746134
+    // b746134; the last position is sent on release if the timer has not sent it yet. A click
+    // or an arrow key is a whole gesture of its own and is sent at once. (The bar before b746134
     // sent on every pixel and drew `value` back from Sys, which made the knob chase itself; the one-way
     // display stays, only the sending is live.)
     component Bar: Item {
@@ -284,16 +284,13 @@ Item {
             color: Theme.text; border.width: 1; border.color: (bHov.hovered || b.dragging || b.activeFocus) ? Theme.accent : Theme.lookSeam }
         HoverHandler { id: bHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: function (pt) { b.moved(b.fromX(pt.position.x)); } }
-        DragHandler { id: bDrag; target: null
+        DragHandler { id: bDrag; target: null; yAxis.enabled: false
             onActiveChanged: {
                 if (active) { b.held = b.fromX(centroid.position.x); b.sent = -1; b.dragging = true; }
                 else if (b.dragging) { b.send(); b.dragging = false; b.sent = -1; }
             }
             onCentroidChanged: if (active) b.held = b.fromX(centroid.position.x) }
-        WheelHandler {
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: function (ev) { b.moved(b.clamp(b.value + (ev.angleDelta.y > 0 ? 0.02 : -0.02))); ev.accepted = true; }
-        }
+        // no WheelHandler: a wheel / trackpad scroll over a slider must scroll the panel, never move the slider
         activeFocusOnTab: true
         Keys.onLeftPressed:  b.moved(b.clamp(b.value - 0.02))
         Keys.onRightPressed: b.moved(b.clamp(b.value + 0.02))
@@ -348,7 +345,10 @@ Item {
         // the house hover (wash + 1 px sheen over Theme.durHover) and press dim, as every row and tile
         HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: r.taps && rHov.hovered; pressed: r.taps && rTap.pressed }
         HoverHandler { id: rHov; cursorShape: r.taps ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        TapHandler { id: rTap; enabled: r.taps; onTapped: r.tapped() }
+        // a tap that lands on the row's own control (the switch in the slot) belongs to that control, not to the row:
+        // both handlers fire for one click, so a switch row (Do Not Disturb) toggled twice and did nothing
+        TapHandler { id: rTap; enabled: r.taps
+            onTapped: function (pt) { if (slot.width > 0 && pt.position.x >= slot.x - Theme.s2) return; r.tapped(); } }
         TapHandler {
             acceptedButtons: Qt.RightButton
             onTapped: {
@@ -472,7 +472,7 @@ Item {
         width: col.width; height: 182
         readonly property real len: Number(fly.h("mpLenSec", 0))
         property real pos: 0
-        Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: np.visible && Sys.playerHasTrack
+        Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: np.visible && MediaSource.hasPlayer
             onTriggered: if (fly.host && fly.host.mpPosNow) np.pos = fly.host.mpPosNow() }
         SmoothRect { anchors.fill: parent; radius: Theme.r2
             color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash) }
@@ -480,7 +480,7 @@ Item {
             gradient: Gradient { orientation: Gradient.Vertical
                 GradientStop { position: 0; color: Theme.soften(Theme.accent, Theme.aFaint) }
                 GradientStop { position: 1; color: "transparent" } } }
-        MediaArt { x: Theme.s5; y: Theme.s5; width: 76; height: 76; art: fly.h("mpArt", ""); seed: Sys.playerTitle + Sys.playerArtist }
+        MediaArt { x: Theme.s5; y: Theme.s5; width: 76; height: 76; art: fly.h("mpArt", ""); seed: MediaSource.title + MediaSource.artist }
         Column { x: Theme.s5 + 76 + Theme.s5; y: Theme.s5; width: parent.width - x - Theme.s5; spacing: 1
             Row { spacing: Theme.s3; height: 16
                 // four bars that move with the song while it plays (the house "playing" mark)
@@ -488,37 +488,37 @@ Item {
                     Repeater { model: 4
                         delegate: Rectangle { required property int index
                             width: 2; radius: 1; anchors.bottom: parent.bottom
-                            height: Sys.playerPlaying ? 4 + Math.round(8 * Math.abs(Math.sin(np.pos * (1.3 + index * 0.7) + index))) : 3
-                            color: Sys.playerPlaying ? Theme.accent : Theme.textDim } } }
-                T { text: (fly.h("mpSource", "") || qsTr("Player")) + " · " + (Sys.playerPlaying ? qsTr("Playing") : qsTr("Paused"))
+                            height: MediaSource.playing ? 4 + Math.round(8 * Math.abs(Math.sin(np.pos * (1.3 + index * 0.7) + index))) : 3
+                            color: MediaSource.playing ? Theme.accent : Theme.textDim } } }
+                T { text: (fly.h("mpSource", "") || qsTr("Player")) + " · " + (MediaSource.playing ? qsTr("Playing") : qsTr("Paused"))
                     color: Theme.textDim; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; font.letterSpacing: 1.0
                     font.capitalization: Font.AllUppercase; lineHeight: 16; elide: Text.ElideRight } }
-            T { width: parent.width; text: Sys.playerTitle; elide: Text.ElideRight; font.weight: Font.Medium
+            T { width: parent.width; text: MediaSource.displayTitle; elide: Text.ElideRight; font.weight: Font.Medium
                 font.pixelSize: Theme.tBody + 1; lineHeight: 22 }
-            T { width: parent.width; text: Sys.playerArtist; elide: Text.ElideRight; color: Theme.textMuted; lineHeight: 18 }
+            T { width: parent.width; text: MediaSource.displaySubtitle; elide: Text.ElideRight; color: Theme.textMuted; lineHeight: 18 }
             T { visible: fly.h("mpAlbum", "") !== ""; width: parent.width; text: fly.h("mpAlbum", ""); elide: Text.ElideRight
                 color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 16 }
         }
         Bar { id: scrub; x: Theme.s5; y: 94; width: parent.width - 2 * Theme.s5
             value: np.len > 0 ? Math.min(1, np.pos / np.len) : 0
-            opacity: np.len > 0 ? 1 : 0.4
-            onMoved: function (v) { if (np.len > 0 && fly.host && fly.host.mpSeek) { np.pos = v * np.len; fly.host.mpSeek(v); } } }
+            opacity: MediaSource.canSeek ? 1 : 0.4
+            onMoved: function (v) { if (MediaSource.canSeek) { np.pos = v * np.len; MediaSource.seekFraction(v); } } }
         T { x: Theme.s5; y: 112; mono: true; text: fly.fmtTime(scrub.dragging ? scrub.shown * np.len : np.pos)
             color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 14 }
         T { x: parent.width - width - Theme.s5; y: 112; mono: true; text: np.len > 0 ? "-" + fly.fmtTime(np.len - np.pos) : "live"
             color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 14 }
         Row { x: Math.round((parent.width - width) / 2); y: 130; spacing: Theme.s6
-            TBtn { icon: "prev"; lit: Sys.playerCanGoPrevious; onTapped: Sys.playerPrevious() }
-            TBtn { big: true; icon: Sys.playerPlaying ? "pause" : "play"; onTapped: Sys.playerTogglePlaying() }
-            TBtn { icon: "next"; lit: Sys.playerCanGoNext; onTapped: Sys.playerNext() } }
+            TBtn { icon: "prev"; lit: MediaSource.canGoPrevious; onTapped: MediaSource.previous() }
+            TBtn { big: true; icon: MediaSource.playing ? "pause" : "play"; lit: MediaSource.canTogglePlaying; onTapped: MediaSource.togglePlaying() }
+            TBtn { icon: "next"; lit: MediaSource.canGoNext; onTapped: MediaSource.next() } }
         Link { x: Theme.s5; y: 144; text: qsTr("Open Media"); font.pixelSize: Theme.tCaption
             onTapped: { fly.collapse(); Bus.openMedia(); } }
         T { x: parent.width - width - Theme.s5; y: 144; text: fly.h("outputName", "") || ""; color: Theme.textDim
             font.pixelSize: Theme.tCaption; lineHeight: 28; visible: text !== "" }
         TapHandler { acceptedButtons: Qt.RightButton
             onTapped: Menu.openAtPointer([
-                { label: Sys.playerPlaying ? qsTr("Pause") : qsTr("Play"), action: function () { Sys.playerTogglePlaying(); } },
-                { label: qsTr("Open Media"), action: function () { fly.collapse(); Bus.openMedia(); } } ], null, Sys.playerTitle, 0, 0) }
+                { label: MediaSource.playing ? qsTr("Pause") : qsTr("Play"), action: function () { MediaSource.togglePlaying(); } },
+                { label: qsTr("Open Media"), action: function () { fly.collapse(); Bus.openMedia(); } } ], null, MediaSource.title, 0, 0) }
     }
     // the link card: what the Wi-Fi is doing now (throughput line) and how strong it is
     component LinkCard: Item {
@@ -649,7 +649,7 @@ Item {
                         onIconTapped: Sys.toggleMute() }
                     SliderLine { visible: fly.h("hasBacklight", false); icon: "bright"; value: fly.h("brightness", 0)
                         onMoved: function (v) { if (fly.host) fly.host.setBrightness(v); } }
-                    NowCard { visible: Sys.playerHasTrack }
+                    NowCard { visible: MediaSource.present }
                     // where the sound goes: the output in use; a tap opens every output (PLAY THROUGH,
                     // HEADPHONES) and what is playing, in place, as the Wi-Fi and Bluetooth rows open theirs
                     Row_ { id: outRow
