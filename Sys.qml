@@ -287,6 +287,57 @@ Singleton {
         }
     }
 
+    // ── notification HISTORY (the top drop-down's Notifications column) ──────
+    // `trackedNotifications` is the LIVE inbox: capped, aged out after a day, and
+    // emptied by Clear all in the flyout, so it cannot answer "what did I miss last
+    // week". Every arrival is also written here, newest FIRST, as plain data
+    // ({app, summary, body, ts, urgent}) — no Notification objects, no images — and
+    // mirrored to ~/.cache/nyxus/notif-history.json so a shell restart keeps it.
+    // Bounded: 400 entries and 30 days. Clearing the history never touches the
+    // flyout's inbox, and clearing the inbox never touches the history.
+    property var notifHistory: []
+    readonly property int historyCap: 400
+    readonly property real historyMaxAgeMs: 30 * 86400000
+    function _pruneHistory(list, now) {
+        var out = [];
+        for (var i = 0; i < list.length && out.length < sys.historyCap; i++) {
+            var e = list[i];
+            if (e && typeof e.ts === "number" && now - e.ts < sys.historyMaxAgeMs)
+                out.push(e);
+        }
+        return out;
+    }
+    function recordHistory(n) {
+        var e = { app: String(n.appName || ""), summary: String(n.summary || ""),
+                  body: String(n.body || "").slice(0, 600), ts: Date.now(),
+                  urgent: n.urgency === NotificationUrgency.Critical };
+        sys.notifHistory = sys._pruneHistory([e].concat(sys.notifHistory), e.ts);
+        historySave.restart();
+    }
+    function clearHistory() {
+        sys.notifHistory = [];
+        historySave.restart();
+    }
+    Timer { id: historySave; interval: 2000; repeat: false
+        onTriggered: historyFile.setText(JSON.stringify(sys._pruneHistory(sys.notifHistory, Date.now()))) }
+    FileView {
+        id: historyFile
+        path: Quickshell.env("HOME") + "/.cache/nyxus/notif-history.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                var d = JSON.parse(historyFile.text());
+                if (Array.isArray(d)) {
+                    var have = {};
+                    for (var h = 0; h < sys.notifHistory.length; h++) have[sys.notifHistory[h].ts + "|" + sys.notifHistory[h].summary] = true;
+                    d = d.filter(function (x) { return x && !have[x.ts + "|" + x.summary]; });
+                    var merged = sys.notifHistory.concat(d).sort(function (a, c) { return c.ts - a.ts; });
+                    sys.notifHistory = sys._pruneHistory(merged, Date.now());
+                }
+            } catch (e) { }
+        }
+    }
+
     NotificationServer {
         id: notifServer
         keepOnReload: false
@@ -297,6 +348,7 @@ Singleton {
         onNotification: function (n) {
             n.tracked = true;
             sys.recordArrival();
+            sys.recordHistory(n);
             // WIP-661. The bound lives HERE, on the only path that adds one,
             // and it runs before anything can return early — DND leaves below
             // without touching the list, so a silenced session would otherwise

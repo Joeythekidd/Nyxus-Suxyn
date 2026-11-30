@@ -1,35 +1,34 @@
-// Nyxus Suxyn — PULL-GLANCE: the live top drop-down. The edge, the sheet, and
-// the one live host that feeds DropGlance.qml the day at a glance.
+// Nyxus Suxyn — PULL-GLANCE: the live top drop-down, now the QUICK WORKSPACE.
+// The edge, the sheet, and the one live host that feeds DropGlance.qml.
 //
-// This is the GLANCE surface of the owner's §ruling (2026-11-29): pull down to
-// SEE your day — agenda, weather, now playing, a couple of peeks, the machine.
-// It holds NO toggles and launches NO apps; the side flyout keeps every control
-// and the Start menu keeps every launch. The two never repeat each other.
+// Owner-approved 2026-11-30: pulling the top edge down opens a place to WORK —
+// Scratch & Scripts (an editor with a Save and an explicit Run), Quick Files,
+// Clipboard history, Notification history, and a slim time/weather/now-playing
+// header. It holds NO toggles and launches NO apps of its own; the side flyout
+// keeps every control and Start keeps every launch.
 //
-// It REPLACES the control-centre PullDown.qml (six switches + two sliders),
-// which duplicated the flyout. The open/close machinery here is PullDown's,
-// proven in the fog-bar work: a 2 px edge strip across the middle third with a
-// lit grip, a hold-to-open, a move-away-to-close, Escape, a focus grab, and the
-// full-screen guard. The CONTENT is the new glance (DropGlance), and the data is
-// read from the singletons the rest of the shell already has, so the glance can
-// never disagree with the widgets or the flyout.
+// The open/close machinery is the proven one (PullDown's, fog-bar work): a 2 px
+// edge strip across the middle third with a lit grip, hold-to-open, move-away-
+// to-close, Escape, a focus grab, and the full-screen guard. New here: the sheet
+// stays open while the editor has the caret, a script runs, or the owner pinned
+// it (DropGlance.keepOpen / .pinned), so a move of the pointer never costs work.
 //
 // OPENS:  pointer held on the top edge · a click on the grip · `qs ipc call
-//         nyxus pulldown` (Super+N). CLOSES: Escape · a click outside · pointer
-//         away 0.6 s · flyout/Start/Task View/power opening · a window going
-//         full screen. COST AT REST: one 2 px strip, no timers, no polls (the
-//         body is not built until the first pull; the clock and the vitals probe
-//         run only while the sheet is open).
+//         nyxus pulldown` (Super+N). CLOSES: Escape · a click outside (unless
+//         pinned) · pointer away 0.6 s (unless typing/running/pinned) ·
+//         flyout/Start/Task View/power opening · a window going full screen.
+//         COST AT REST: one 2 px strip, no timers, no polls; the sheet is not
+//         built until the first pull and nothing refreshes while it is shut.
 //
-// ⚠ LIVE-WIRING NOTES FOR THE LEAD (mock not merged):
-//   · Vitals read Sys.cpuPercent / memPercent / gpuPercent / cpuTempC /
-//     uptimeText directly — Sys already keeps the 2 s CPU/RAM sampler, so the
-//     glance adds no second sampler and opens no Monitor window.
-//   · Agenda uses Reminders.upcoming(); if the owner wants true calendar EVENTS
-//     (calendar-io.py) rather than reminders/alarms, swap the source in
-//     `_buildAgenda()` — the host contract is unchanged.
-//   · Clipboard uses `cliphist list` head; confirm cliphist is the owner's
-//     clip store (the Settings clipboard page already assumes it).
+// DATA (every source is one the shell already has):
+//   scratch   ~/.local/share/nyxus/scratch/ (files), .draft.json (unsaved draft)
+//   run       sh -c: write the file, cd to its folder, `timeout 60 <interp> <file>`;
+//             interpreter from a FIXED table (bash/python3/node/lua), stdout and
+//             stderr collected separately, exit code + wall time shown inline
+//   files     ~/.local/share/recently-used.xbel (as Start's RECENT) + open via nyxus-open
+//   clipboard `nyxus-clipboard json|copy|copy-pin|pin|unpin|wipe` (as the Clipboard app)
+//   notices   Sys.notifHistory (new: Sys.qml keeps + persists the history)
+//   header    forecast.json cache · MediaSource · SystemClock
 //
 // © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
 pragma ComponentBehavior: Bound
@@ -38,6 +37,8 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
+import "ScratchSyntax.js" as Syn
+import "NyxOpen.js" as NyxOpen
 
 Scope {
     id: pd
@@ -82,105 +83,33 @@ Scope {
         function onPowerOpenChanged()    { if (Bus.powerOpen)    Bus.pullDownOpen = false; }
     }
 
-    // ══ the live host: everything DropGlance draws, read from the shell's
-    //    own singletons, built/refreshed only while the sheet is open ══════
+    // ══ the live host: everything DropGlance draws and does, read from the
+    //    shell's own singletons, built/refreshed only while the sheet is open ══
     SystemClock { id: clock; precision: SystemClock.Minutes; enabled: pd.open }
 
     QtObject {
         id: glanceHost
+        readonly property string home: Quickshell.env("HOME")
 
         // ── clock ──
         readonly property string clockTime: Qt.formatDateTime(clock.date, Prefs.timeFmt)
-        readonly property string clockDate: Qt.formatDateTime(clock.date, "dddd, d MMMM")
-
-        // ── agenda (Reminders.upcoming → the glance shape) ──
-        property var agenda: []
-        property int noticeCount: Sys.notifications && Sys.notifications.values ? Sys.notifications.values.length : 0
-        function _rel(ts) {
-            var now = Date.now(), d = new Date(ts), mins = Math.round((ts - now) / 60000);
-            if (mins <= 0) return qsTr("now");
-            if (mins < 60) return qsTr("in %1m").arg(mins);
-            var sameDay = (new Date()).toDateString() === d.toDateString();
-            if (sameDay) { var h = Math.round(mins / 60); return qsTr("in %1h").arg(h); }
-            var tmr = new Date(); tmr.setDate(tmr.getDate() + 1);
-            if (tmr.toDateString() === d.toDateString()) return qsTr("tomorrow");
-            return Qt.formatDate(d, "ddd");
-        }
-        function _when(ts) {
-            var d = new Date(ts), sameDay = (new Date()).toDateString() === d.toDateString();
-            return sameDay ? Qt.formatTime(d, Prefs.timeFmt)
-                           : Qt.formatDate(d, "ddd") + " " + Qt.formatTime(d, Prefs.timeFmt);
-        }
-        function _buildAgenda() {
-            var src = (typeof Reminders !== "undefined" && Reminders.upcoming) ? Reminders.upcoming(5) : [];
-            var out = [], now = Date.now();
-            for (var i = 0; i < src.length; i++) {
-                var it = src[i];
-                out.push({
-                    when: glanceHost._when(it.ts),
-                    rel: glanceHost._rel(it.ts),
-                    text: String(it.text || ""),
-                    kind: it.kind || "reminder",
-                    hot: (it.ts - now) <= 3600000      // within the hour
-                });
-            }
-            glanceHost.agenda = out;
-        }
-        readonly property var noticeTop: {
-            var v = Sys.notifications && Sys.notifications.values ? Sys.notifications.values : [], out = [];
-            for (var i = v.length - 1; i >= 0 && out.length < 2; i--)
-                out.push({ app: String(v[i].appName || qsTr("Notice")), text: String(v[i].summary || v[i].body || "") });
-            return out;
-        }
+        readonly property string clockDate: Qt.formatDateTime(clock.date, "ddd d MMM")
 
         // ── weather (forecast-io.py cache, flattened) ──
         property var fx: null
         readonly property bool wxHas: !!fx && fx.ok === true
         readonly property var _now: wxHas ? fx.now : ({})
-        readonly property string wxPlace: wxHas && fx.place ? fx.place : ""
         readonly property string wxTemp: wxHas ? (_now.temp + "°") : "—"
-        readonly property string wxCond: wxHas ? ((_now.text || "") + " · " + _now.temp + "°" + ((fx.units && fx.units.temp) || "")) : ""
-        readonly property string wxFeels: wxHas ? qsTr("Feels %1°").arg(_now.feels) : ""
+        readonly property string wxCond: wxHas ? String(_now.text || "") : ""
         readonly property string wxKind: wxHas ? (_now.kind || "clouds") : "clouds"
         readonly property bool wxDay: wxHas ? (_now.day !== false) : true
-        readonly property string wxHiLo: (wxHas && fx.days && fx.days.length) ? (fx.days[0].hi + "° / " + fx.days[0].lo + "°") : ""
-        function _hhmm(mins) {
-            if (mins < 0) return "—";
-            var d = new Date(); d.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
-            return Qt.formatTime(d, Prefs.timeFmt);
-        }
-        readonly property string wxSun: {
-            if (!wxHas || !fx.days || !fx.days.length) return "";
-            var nowMin = (new Date()).getHours() * 60 + (new Date()).getMinutes(), d0 = fx.days[0];
-            if (d0.sunrise >= 0 && nowMin < d0.sunrise) return qsTr("Sunrise %1").arg(_hhmm(d0.sunrise));
-            if (d0.sunset >= 0 && nowMin < d0.sunset) return qsTr("Sunset %1").arg(_hhmm(d0.sunset));
-            if (fx.days.length > 1 && fx.days[1].sunrise >= 0) return qsTr("Sunrise %1").arg(_hhmm(fx.days[1].sunrise));
-            return "";
-        }
-        readonly property var wxDays: {
-            if (!wxHas || !fx.days) return [];
-            var out = [], names = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-            for (var i = 0; i < fx.days.length && out.length < 4; i++) {
-                var d = fx.days[i], dt = d.date ? new Date(d.date) : new Date(Date.now() + i * 86400000);
-                out.push({ label: names[dt.getDay()], kind: d.kind || "clouds", day: true, hi: d.hi + "°", lo: d.lo + "°" });
-            }
-            return out;
-        }
-        // the live sky in the hero: the first screen's own sky, cropped
-        readonly property bool skyLive: true
-        readonly property real skyX: 0
-        readonly property real skyY: 0
-        readonly property int skyW: pd.screen ? pd.screen.width : 1920
-        readonly property int skyH: pd.screen ? pd.screen.height : 1080
+        readonly property string wxHiLo: (wxHas && fx.days && fx.days.length) ? ("H " + fx.days[0].hi + "°  L " + fx.days[0].lo + "°") : ""
 
         // ── now playing (MediaSource) ──
         property int _mpTick: 0
         readonly property bool mpHas: MediaSource.present
         readonly property string mpTitle: MediaSource.displayTitle || ""
         readonly property string mpSub: MediaSource.displaySubtitle || ""
-        readonly property string mpSource: MediaSource.sourceLabel || ""
-        readonly property string mpArt: MediaSource.artUrl || ""
-        readonly property string mpSeed: MediaSource.displayTitle || ""
         readonly property bool mpPlaying: MediaSource.playing
         readonly property real _mpPos: { glanceHost._mpTick; return MediaSource.positionSec(); }
         readonly property real mpFrac: MediaSource.lengthSec > 0 ? Math.max(0, Math.min(1, _mpPos / MediaSource.lengthSec)) : -1
@@ -192,31 +121,115 @@ Scope {
         }
         readonly property string mpTimes: MediaSource.lengthSec > 0 ? (_fmt(_mpPos) + " / " + _fmt(MediaSource.lengthSec)) : ""
 
-        // ── peeks ──
-        property string clipText: ""
-        property string noteLine: ""
+        // ── SCRATCH & SCRIPTS ────────────────────────────────────────────
+        readonly property string scratchDir: home + "/.local/share/nyxus/scratch"
+        property var scratchFiles: []
+        property string draftText: ""
+        property string draftPath: ""
+        property string draftLang: "sh"
+        property int loadSeq: 0
+        property string loadText: ""
+        property string loadPath: ""
+        property string loadLang: "sh"
+        property string saveStatus: ""
+        property bool runBusy: false
+        property string runOut: ""
+        property string runErr: ""
+        property int runExit: -1
+        property string runCmd: ""
+        property real runMs: 0
+        property real _runT0: 0
 
-        // ── machine (read straight from Sys, which already keeps a 2 s CPU/RAM
-        //    sampler — no second sampler, no Monitor window, no extra process) ──
-        readonly property string uptime: Sys.uptimeText || ""
-        readonly property var vitals: {
-            var out = [];
-            out.push({ label: "CPU", val: Sys.cpuPercent + "%" + (Sys.cpuTempC > 0 ? "  " + Sys.cpuTempC + "°C" : ""),
-                       v: Sys.cpuPercent / 100, tone: Sys.cpuPercent > 85 ? "hot" : "" });
-            if (Sys.hasGpu)
-                out.push({ label: "GPU", val: Sys.gpuPercent + "%", v: Sys.gpuPercent / 100, tone: "" });
-            out.push({ label: "RAM", val: Sys.memText.length > 0 ? Sys.memText : (Sys.memPercent + "%"),
-                       v: Sys.memPercent / 100, tone: Sys.memPercent > 90 ? "hot" : "" });
-            return out;
+        // "~/x" and bare names land somewhere sane; the owner can still type any absolute path
+        function _abs(p) {
+            var s = String(p || "").trim();
+            if (s === "") return "";
+            if (s === "~") return glanceHost.home;
+            if (s.slice(0, 2) === "~/") return glanceHost.home + s.slice(1);
+            if (s.charAt(0) !== "/") return glanceHost.scratchDir + "/" + s;
+            return s;
+        }
+        function newScratchPath(lang) {
+            return glanceHost.scratchDir + "/scratch-" + Qt.formatDateTime(new Date(), "yyyyMMdd-HHmm") + "." + Syn.ext(lang);
+        }
+        function setDraft(text, path, lang) {
+            glanceHost.draftText = text; glanceHost.draftPath = path; glanceHost.draftLang = lang;
+            draftSave.restart();
+        }
+        function _flashSave(msg) { glanceHost.saveStatus = msg; saveFlash.restart(); }
+        function saveFile(path, text) {
+            var p = glanceHost._abs(path);
+            if (p === "") return;
+            if (text.length > 120000) { glanceHost._flashSave(qsTr("Too large to save here")); return; }
+            saveProc.command = ["sh", "-c", 'mkdir -p "$(dirname "$P")" && printf %s "$T" > "$P"'];
+            saveProc.environment = ({ P: p, T: text });
+            saveProc.running = false;
+            saveProc.running = true;
+        }
+        // RUN is explicit: the Run button (or Ctrl+Enter) saves the file, then runs
+        // THAT file with the interpreter for its language — a fixed table, never
+        // anything parsed out of the text — under `timeout 60`, in the file's folder.
+        function runScript(path, text, lang) {
+            var p = glanceHost._abs(path), bin = Syn.runner(lang);
+            if (p === "" || bin === "" || glanceHost.runBusy) return;
+            if (text.length > 120000) { glanceHost._flashSave(qsTr("Too large to run here")); return; }
+            glanceHost.runOut = ""; glanceHost.runErr = ""; glanceHost.runExit = -1;
+            glanceHost.runCmd = bin + " " + p;
+            glanceHost._runT0 = Date.now();
+            glanceHost.runBusy = true;
+            runProc.command = ["sh", "-c", 'mkdir -p "$(dirname "$P")" && printf %s "$T" > "$P" && cd "$(dirname "$P")" && exec timeout 60 "$R" "$P"'];
+            runProc.environment = ({ P: p, T: text, R: bin });
+            runProc.running = true;
+        }
+        function stopRun() { runProc.running = false; }
+        function openScratch(path) {
+            scratchFile.path = "";
+            scratchFile.path = path;
+        }
+        function _ago(ts) {
+            var s = Math.max(0, Math.round(Date.now() / 1000 - ts));
+            if (s < 90) return qsTr("just now");
+            var m = Math.round(s / 60);
+            if (m < 60) return qsTr("%1 min ago").arg(m);
+            var h = Math.round(m / 60);
+            if (h < 24) return qsTr("%1 h ago").arg(h);
+            var d = Math.round(h / 24);
+            return d === 1 ? qsTr("yesterday") : qsTr("%1 days ago").arg(d);
         }
 
-        // refresh the pull-time snapshots (agenda, clipboard, weather, note)
+        // ── QUICK FILES ──
+        property var recentFiles: []
+        property var places: []
+        function openPath(p) {
+            var a = glanceHost._abs(p);
+            if (a === "") return;
+            Quickshell.execDetached(NyxOpen.open(a));
+            Bus.pullDownOpen = false;
+        }
+
+        // ── CLIPBOARD (nyxus-clipboard: cliphist + pins; the same tool the Clipboard app uses) ──
+        property var clipEntries: []
+        function _clipRun(args) {
+            clipAct.command = ["nyxus-clipboard"].concat(args);
+            clipAct.running = false;
+            clipAct.running = true;
+        }
+        function clipCopy(e) { glanceHost._clipRun(e.pinned ? ["copy-pin", e.pinKey] : ["copy", e.id]); }
+        function clipPin(e) { glanceHost._clipRun(e.pinned ? ["unpin", e.pinKey] : ["pin", e.id]); }
+        function clipWipe() { glanceHost._clipRun(["wipe"]); }
+
+        // ── NOTIFICATION HISTORY (Sys keeps it; see Sys.qml § notification HISTORY) ──
+        readonly property var notifHistory: Sys.notifHistory
+        function clearHistory() { Sys.clearHistory(); }
+
+        // pull-time refresh: nothing runs while the sheet is shut
         function refresh() {
-            glanceHost._buildAgenda();
             wxFile.reload();
-            clipProc.running = true;
-            noteFile.reload();
+            glanceHost.listScratch();
+            recentsProc.running = false; recentsProc.running = true;
+            clipList.running = false; clipList.running = true;
         }
+        function listScratch() { scratchLs.running = false; scratchLs.running = true; }
     }
 
     // weather cache (read-only view; the widgets own the fetcher)
@@ -229,23 +242,156 @@ Scope {
         onFileChanged: wxFile.reload()
         onLoaded: { try { glanceHost.fx = JSON.parse(wxFile.text()); } catch (e) {} }
     }
-    // scratch note first line (the widget's own note file)
+    // the unsaved draft survives a shut sheet and a shell restart
     FileView {
-        id: noteFile
-        path: Quickshell.env("HOME") + "/.local/share/nyxus/note.txt"
+        id: draftFile
+        path: glanceHost.scratchDir + "/.draft.json"
+        blockLoading: true
+        printErrors: false
+        onLoaded: {
+            try {
+                var d = JSON.parse(draftFile.text());
+                glanceHost.draftText = String(d.text || ""); glanceHost.draftPath = String(d.path || "");
+                glanceHost.draftLang = String(d.lang || "sh");
+            } catch (e) {}
+        }
+    }
+    Timer {
+        id: draftSave
+        interval: 1200
+        onTriggered: {
+            draftWrite.environment = ({ D: glanceHost.scratchDir,
+                J: JSON.stringify({ text: glanceHost.draftText.slice(0, 120000), path: glanceHost.draftPath, lang: glanceHost.draftLang }) });
+            draftWrite.running = false;
+            draftWrite.running = true;
+        }
+    }
+    Process {
+        id: draftWrite
+        command: ["sh", "-c", 'mkdir -p "$D" && printf %s "$J" > "$D/.draft.json"']
+    }
+    // opening a scratch file
+    FileView {
+        id: scratchFile
+        path: ""
         blockLoading: false
         printErrors: false
         onLoaded: {
-            var lines = String(noteFile.text()).split("\n");
-            for (var i = 0; i < lines.length; i++) { var s = lines[i].trim(); if (s) { glanceHost.noteLine = s; return; } }
-            glanceHost.noteLine = "";
+            glanceHost.loadText = String(scratchFile.text());
+            glanceHost.loadPath = scratchFile.path;
+            var l = Syn.langOfPath(scratchFile.path);
+            glanceHost.loadLang = l !== "" ? l : "txt";
+            glanceHost.loadSeq = glanceHost.loadSeq + 1;
         }
     }
-    // the last thing copied
+    Timer { id: saveFlash; interval: 3500; onTriggered: glanceHost.saveStatus = "" }
     Process {
-        id: clipProc
-        command: ["sh", "-c", "cliphist list 2>/dev/null | head -1 | cut -f2-"]
-        stdout: StdioCollector { onStreamFinished: glanceHost.clipText = String(text).trim(); }
+        id: saveProc
+        command: ["true"]
+        onExited: function (code) {
+            glanceHost._flashSave(code === 0 ? qsTr("saved %1").arg(Qt.formatTime(new Date(), "h:mm:ss")) : qsTr("save failed (%1)").arg(code));
+            glanceHost.listScratch();
+        }
+    }
+    Process {
+        id: runProc
+        command: ["true"]
+        stdout: StdioCollector {
+            onStreamFinished: { var t = String(text); glanceHost.runOut = t.length > 20000 ? t.slice(0, 20000) + "\n… (truncated)" : t; }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: { var t = String(text); glanceHost.runErr = t.length > 20000 ? t.slice(0, 20000) + "\n… (truncated)" : t; }
+        }
+        onExited: function (code) {
+            glanceHost.runExit = code;
+            glanceHost.runMs = Date.now() - glanceHost._runT0;
+            glanceHost.runBusy = false;
+            glanceHost.listScratch();
+        }
+    }
+    // the scratch folder, newest first
+    Process {
+        id: scratchLs
+        command: ["python3", "-c",
+            "import os,sys\n"
+            + "d=sys.argv[1]\n"
+            + "try: names=os.listdir(d)\n"
+            + "except Exception: sys.exit(0)\n"
+            + "rows=[]\n"
+            + "for n in names:\n"
+            + "    p=os.path.join(d,n)\n"
+            + "    if n.startswith('.') or not os.path.isfile(p): continue\n"
+            + "    rows.append((os.path.getmtime(p),n,p))\n"
+            + "rows.sort(reverse=True)\n"
+            + "for m,n,p in rows[:24]: print('%d\\t%s\\t%s' % (m,n,p))\n",
+            glanceHost.scratchDir]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var out = [], lines = String(text).split("\n");
+                for (var i = 0; i < lines.length; i++) {
+                    var q = lines[i].split("\t");
+                    if (q.length < 3) continue;
+                    out.push({ name: q[1], path: q[2], ago: glanceHost._ago(parseInt(q[0])) });
+                }
+                glanceHost.scratchFiles = out;
+            }
+        }
+    }
+    // recent files (the shared XDG list Start also reads) + the folders that exist
+    Process {
+        id: recentsProc
+        command: ["python3", "-c",
+            "import os,sys,urllib.parse\n"
+            + "import xml.etree.ElementTree as ET\n"
+            + "H=os.path.expanduser('~')\n"
+            + "for n in ('Documents','Downloads','Pictures','Music','Videos','Projects'):\n"
+            + "    if os.path.isdir(os.path.join(H,n)): print('#P\\t%s\\t%s' % (n, os.path.join(H,n)))\n"
+            + "try: root=ET.parse(os.path.join(H,'.local/share/recently-used.xbel')).getroot()\n"
+            + "except Exception: sys.exit(0)\n"
+            + "out=[]\n"
+            + "for b in root.iter('bookmark'):\n"
+            + "    h=b.get('href') or ''\n"
+            + "    if not h.startswith('file://'): continue\n"
+            + "    f=urllib.parse.unquote(h[7:])\n"
+            + "    if not os.path.isfile(f): continue\n"
+            + "    out.append((b.get('visited') or b.get('modified') or '', f))\n"
+            + "out.sort(reverse=True)\n"
+            + "seen=set()\n"
+            + "for _,f in out:\n"
+            + "    if f in seen: continue\n"
+            + "    seen.add(f)\n"
+            + "    print('%s\\t%s\\t%d\\t%s' % (os.path.basename(f), os.path.basename(os.path.dirname(f)), os.path.getmtime(f), f))\n"
+            + "    if len(seen)>=30: break\n"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var rec = [], pl = [], lines = String(text).split("\n");
+                for (var i = 0; i < lines.length; i++) {
+                    if (!lines[i].trim()) continue;
+                    var q = lines[i].split("\t");
+                    if (q[0] === "#P") { pl.push({ name: q[1], path: q[2] }); continue; }
+                    if (q.length < 4) continue;
+                    rec.push({ name: q[0], sub: q[1] + " · " + glanceHost._ago(parseInt(q[2])), path: q[3] });
+                }
+                glanceHost.recentFiles = rec;
+                glanceHost.places = [{ name: "Home", path: glanceHost.home }].concat(pl);
+            }
+        }
+    }
+    // clipboard history
+    Process {
+        id: clipList
+        command: ["nyxus-clipboard", "json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { glanceHost.clipEntries = (JSON.parse(String(text)).entries || []).slice(0, 60); }
+                catch (e) { glanceHost.clipEntries = []; }
+            }
+        }
+    }
+    Process {
+        id: clipAct
+        command: ["true"]
+        onExited: { clipList.running = false; clipList.running = true; }
     }
     // keep the song's progress moving while the sheet is open
     Timer {
@@ -301,7 +447,7 @@ Scope {
         WlrLayershell.namespace: "nyxus-pulldown"
         WlrLayershell.keyboardFocus: pd.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         mask: Region { item: catcher }
-        HyprlandFocusGrab { windows: [win]; active: pd.open; onCleared: Bus.pullDownOpen = false }
+        HyprlandFocusGrab { windows: [win]; active: pd.open; onCleared: if (!(body.item && body.item.pinned)) Bus.pullDownOpen = false }
         visible: pd.open || pd.t > 0.001
         implicitWidth: (body.item ? body.item.sheetW : 1258) + Theme.bloomPad * 2
         implicitHeight: (body.item ? body.item.sheetH : 320) + Theme.bloomPad
@@ -309,6 +455,7 @@ Scope {
         Shortcut { sequence: "Escape"; enabled: pd.open; onActivated: Bus.pullDownOpen = false }
 
         readonly property bool away: pd.open && pd._entered && !sheetHover.hovered && !holding.active
+                                     && !(body.item && body.item.keepOpen)
         onAwayChanged: win.away ? awayTimer.restart() : awayTimer.stop()
         Timer { id: awayTimer; interval: pd.awayMs; onTriggered: if (win.away) Bus.pullDownOpen = false }
 
