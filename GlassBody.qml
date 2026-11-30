@@ -34,6 +34,10 @@ Item {
     Rectangle {
         visible: !body.gloss
         anchors.fill: parent
+        // feathered top like the body gradient above: a flat tint is a hard line at the bar top
+        // (measured 0 -> 10.6 in one row on black, bar-live-fix 2026-11-30); the bar has no ceiling.
+        layer.enabled: visible
+        layer.effect: EdgeDissolve { fadePx: body.height * 0.45 }
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: Qt.rgba(0.125, 0.733, 0.929, 0.07) }

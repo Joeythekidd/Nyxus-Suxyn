@@ -311,8 +311,17 @@ ShellRoot {
     // surface down to `WlrLayer.Background`, so this seam sits above the sky
     // because it is on a HIGHER LAYER, not because it happens to map later.
     // The ordering it wanted is now a fact rather than a race.
+    // bar-live-fix 2026-11-30: since b0b62cd this window OWNS the bar's glass body and its icon tiles
+    // (Bar.qml's shelf and its own tiles stand down whenever `bar_inlay` is on and `bar_body` is not
+    // "legacy" - the same test is used here). So it must exist with Living paint OFF as well: gated on
+    // swirl_enabled alone, paint-off removed the seam and left the bar with no body and no app icons
+    // (live grab scratch/bar-live-fix/paintoff-BEFOREFIX.png). The paint inside it already hides on
+    // Prefs.swirlEnabled, and BarSeam drops its air region while paint is off.
     Variants {
-        model: (Prefs.swirlEnabled && !Prefs.arcadeMode) ? shellRoot.barSeamScreens : []
+        model: ((Prefs.swirlEnabled
+                 || (SettingsStore.stringValue("bar_inlay", "on") !== "off"
+                     && SettingsStore.stringValue("bar_body", "own") !== "legacy"))
+                && !Prefs.arcadeMode) ? shellRoot.barSeamScreens : []
         BarSeam {
             required property var modelData
             screen: modelData

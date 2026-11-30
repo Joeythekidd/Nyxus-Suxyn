@@ -95,7 +95,7 @@ PanelWindow {
     // 30 under the lid absorb. Cost follows this number almost exactly —
     // measured on the Radeon 780M, per solver step: 1.60 ms today, 2.30 at
     // 84, 2.75 at 126, 3.38 at 168 — which is why it is not simply "a lot".
-    readonly property int airH: airOpen ? 126 : 0
+    readonly property int airH: airOpen && Prefs.swirlEnabled ? 126 : 0   // paint off: no air, just the glass bar
     // ── "bar": THE WHOLE BODY STANDS 26 px HIGHER ────────────────────────
     // Owner, on the first fog bar: "see you can still see my bar behind
     // it". He could, though the plate was already faded: the fog was solid
@@ -108,7 +108,20 @@ PanelWindow {
     // field is fitted to the tank's shape). Its rim, and the rolling top
     // the swirl throws up from it, now sit that far above the old edge,
     // and the old edge is inside solid fog with nothing changing along it.
-    readonly property int barLift: airBar ? 38 : 0
+    readonly property int barLift: airBar && !fluidFog && Prefs.swirlEnabled ? 38 : 0   // fluid: the tank sits where the normal bar has it, so the glass stays the bar
+    // THE FOG IS THE SWIRL FLUID (owner 2026-11-28 final direction, re-confirmed 2026-11-30): in "bar"
+    // the fog keeps the Fog-bar design (no plate, edgeless top, inlay, lightning, alien tone, GlassBody
+    // under it) but is SHADED like Living fog - the fluid's own density field, lit and filamented -
+    // instead of the 11-28 section-B settings that flattened it into a washed, uniform bed
+    // (handover/FOGBAR-vs-LIVINGFOG.md). `bar_fog_body: cloud` brings the section-B look back in one word.
+    readonly property bool fluidFog: airBar && SettingsStore.stringValue("bar_fog_body", "fluid") !== "cloud"
+    // Owner 2026-11-30 on the live screen: "you can't see the bar - this is just swirls ... INSIDE the bar
+    // but with NO CEILING, so they flow up naturally and fade away". The fluid fills the tank whatever the
+    // feed, so the bar is kept by GLASS, not by starving the fluid: the body is drawn a second time OVER
+    // the paint at this opacity (glassVeil below). The swirls are then inside the glass - tinted and
+    // deepened by it - and what rises out of the open top passes the body's own transparent top fade, so
+    // there is no edge line. 0 = the swirls in front of the glass (the earlier look).
+    readonly property real fluidVeil: Math.max(0, Math.min(1, parseFloat(SettingsStore.stringValue("bar_fog_veil", "0.6"))))
     // ── THE EDGE MELTS · owner 2026-11-28, looking at the open top ───────
     // "thats perfect how it rolls upwards like its real without hitting a
     // celing but i still see the line from the bar itself so is theres a way
@@ -621,7 +634,7 @@ PanelWindow {
         liftTo: 40
         heatGain: seam.airOpen ? 1.0 : 0
         heatLoss: 1.2
-        lift: seam.airOpen ? 110 : 0
+        lift: seam.fluidFog ? 150 : (seam.airOpen ? 110 : 0)
         wind: seam.airOpen ? 26 : 0
         windPx: 190
         windSpeed: 0.08
@@ -642,12 +655,12 @@ PanelWindow {
         //                  fog    bar·plum  bar·glacier  bar·magma  fog·magma
         fogTint:     [ 0.35,  0.35,     0.20,        0.35,      0.90 ][seam.fogKind]
         fogLadder:   [ 0.85,  0.85,     1.00,        0.85,      0.60 ][seam.fogKind]
-        fogKeyGain:  [ 2.40,  seam.mixn(1.05, 0.88), 0.28,  seam.mixn(1.05, 0.88), 1.80 ][seam.fogKind]
+        fogKeyGain:  seam.fluidFog ? 1.50 : [ 2.40,  seam.mixn(1.05, 0.88), 0.28,  seam.mixn(1.05, 0.88), 1.80 ][seam.fogKind]
         // music was lifting the whole bar: idle already matches ref 50 (mean 59 vs 55,
         // saturation .557 vs .561) while music measured 119 / .358. The lift is the
         // ambient and the glow rising together with musicMix.
-        fogAmbGain:  [ 1.30,  seam.mixn(0.34, 0.30), 0.70,  seam.mixn(0.34, 0.30), 2.20 ][seam.fogKind]
-        fogGlowGain: [ 0.50,  seam.alienTone ? 0.42 : seam.mixn(0.20, 0.21), 0.40,  seam.mixn(0.20, 0.21), 2.00 ][seam.fogKind]
+        fogAmbGain:  seam.fluidFog ? 1.30 : [ 1.30,  seam.mixn(0.34, 0.30), 0.70,  seam.mixn(0.34, 0.30), 2.20 ][seam.fogKind]
+        fogGlowGain: seam.fluidFog ? 0.50 : [ 0.50,  seam.alienTone ? 0.42 : seam.mixn(0.20, 0.21), 0.40,  seam.mixn(0.20, 0.21), 2.00 ][seam.fogKind]
         // The glow is shaped by the fog's own density, not by height (Swirl
         // §fogGlowShape). Only the fog bar asks for it; every other host keeps
         // the wash it has always had, so nothing else moves.
@@ -682,7 +695,7 @@ PanelWindow {
         // 50 the whole bar went pink under music and the words drowned in it.
         // A first step toward those pictures, not a match: the solver still
         // makes swirls, not cumulus.
-        fogUnderlight: seam.fogKind === 1 ? 1.0 : 0
+        fogUnderlight: seam.fogKind === 1 && !seam.fluidFog ? 1.0 : 0
         // ── "bar·plum" IS HEAPED CLOUD · owner 2026-11-28 ────────────────
         // His verdict on the re-lit swirl: "a flat smeared pink band. I want
         // puffy, billowing cloud masses with visible depth … Main body should
@@ -720,21 +733,21 @@ PanelWindow {
         // bar it replaces — measured against today's bed, not judged by eye.
         // Density by half-way to the channel max and with no contrast on it,
         // because here the dark stops must be fog too.
-        fogBed: seam.airBar ? 0.92 : 0      // a continuous base; clouds rise out of it
+        fogBed: seam.airBar && !seam.fluidFog ? 0.92 : 0      // a continuous base; clouds rise out of it
         // (raised with the exposure drop: at 0.72 exposure a thin bed simply is not
         // there any more, and the left of the bar emptied)
         // The body is the DARK stop of whichever ramp it wears; what the
         // stirrers lay through it is the light.
         fogBedColor: [ "#d8c4d2", seam.alienTone ? "#8a46b0" : Theme.paintPaleWine[3], "#274b7a", "#6b3320", "#d8c4d2" ][seam.fogKind]
-        ambientRoam: seam.airBar ? 1.0 : 0
-        fogBody: seam.airBar ? (seam.fogKind === 1 ? 0.6 : 0.8) : 0
-        fogFolds: seam.airBar ? (seam.fogKind === 2 ? 1.4 : 0.55) : 0   // soft depth inside, not flat ash
+        ambientRoam: seam.airBar ? (seam.fluidFog ? 0.45 : 1.0) : 0
+        fogBody: seam.airBar && !seam.fluidFog ? (seam.fogKind === 1 ? 0.6 : 0.8) : 0
+        fogFolds: seam.airBar && !seam.fluidFog ? (seam.fogKind === 2 ? 1.4 : 0.55) : 0   // soft depth inside, not flat ash
         fogFoldGain: 0.6
-        fogBillow: seam.airBar ? (seam.fogKind === 1 ? 7.4 : 2.2) : 0
-        fogRelief: seam.airBar ? (seam.fogKind === 1 ? 1.25 : 1.0) : 0.9
+        fogBillow: seam.airBar && !seam.fluidFog ? (seam.fogKind === 1 ? 7.4 : 2.2) : 0
+        fogRelief: seam.airBar && !seam.fluidFog ? (seam.fogKind === 1 ? 1.25 : 1.0) : 0.9
         // Colour belongs on the lit RIM, not in filled areas — the widgets put it on a
         // thin glacier edge and keep ~90% of their surface near-black.
-        fogEdge: seam.airBar ? 3.6 : 1.2   // the bright thin edge, like the widget borders
+        fogEdge: seam.airBar && !seam.fluidFog ? 3.6 : 1.2   // the bright thin edge, like the widget borders
         // Fed to the tank's rim and no higher, on purpose. Feeding it ABOVE
         // the rim was tried (to bury the bar's old edge, below) and it cost
         // the thing the owner called perfect: the top stopped being what
@@ -743,12 +756,12 @@ PanelWindow {
         fogBedTop: -0.09
         fogBedWobble: 0.16
         fogEnds: seam.airBar ? 1 : 0
-        fogSigma: seam.airBar ? 6.2 : 3.6   // enough body to read at the lower exposure
+        fogSigma: seam.airBar ? (seam.fluidFog ? 2.0 : 6.2) : 3.6   // enough body to read at the lower exposure
         fogContrast: 1.8
         fogDark: 0               // density by LUMINANCE; channel-max veils the plate
         fogFar: 0.3
-        fogGrain: seam.airBar ? 0.06 : 1.0   // no popcorn: the edge curls, it does not crust
-        fogShadow: seam.airBar ? (seam.fogKind === 1 ? 1.0 : 0.8) : 1.0
+        fogGrain: seam.airBar && !seam.fluidFog ? 0.06 : 1.0   // no popcorn: the edge curls, it does not crust
+        fogShadow: seam.airBar && !seam.fluidFog ? (seam.fogKind === 1 ? 1.0 : 0.8) : 1.0
         fogKey:  [ Theme.lookPeak, seam.alienTone ? "#E69BF0" : seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPale, seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPeak ][seam.fogKind]
         // Lightning is blue-white whatever the fog is wearing — it is the
         // one light in here that is not the look's. MAGMA's is its hot cream.
@@ -1202,13 +1215,13 @@ PanelWindow {
         // DARKER AND RICHER (owner, against ref 50: it measures mean 55 with a black
         // point of 0.9; ours measured 130 with a floor of 45). The fog is the whole
         // image now, so the plate's darkness is not doing any of the work.
-        exposure: seam.airBar ? (Theme.lookMagma ? 0.80 : 0.98)   // was 0.28 after the 'widget proportions' round: that is what hid the rise
+        exposure: seam.airBar && !seam.fluidFog ? (Theme.lookMagma ? 0.80 : 0.98)   // was 0.28 after the 'widget proportions' round: that is what hid the rise
                               : (Theme.lookMagma ? 0.92 : (seam.occluder ? 1.30 : 1.15))
         // ref 50 measures 0.561 mean saturation against our 0.334: coral that is coral
         // and teal that is teal, not pale mint.
-        saturation: seam.airBar ? 1.10
+        saturation: seam.airBar && !seam.fluidFog ? 1.10
                                 : (Theme.lookMagma ? 1.22 : (seam.occluder ? 1.45 : 1.22))
-        sheen: seam.airBar ? 0.12 : (Theme.lookMagma ? 0.35 : (seam.occluder ? 0.12 : 0.18))
+        sheen: seam.airBar && !seam.fluidFog ? 0.12 : (Theme.lookMagma ? 0.35 : (seam.occluder ? 0.12 : 0.18))
         // ── TRK-3396 · THE TOP EDGE FADES · owner 2026-08-28 ────────────
         // "almost like this, I tried to get it better as fading and darker."
         // The screenshots show why: the paint stops at a HARD HORIZONTAL LINE
@@ -1403,7 +1416,7 @@ PanelWindow {
         // bar does not stand down — it IS the bar — and at 4.5 each kick
         // threw the roll off the bed and showed its flat top. The lightning
         // carries the beat now; the fog only leans with it.
-        audioDrive: seam.airBar ? 3.5 : 4.5 // music stirs the fluid again
+        audioDrive: seam.airBar && !seam.fluidFog ? 3.5 : 4.5 // music stirs the fluid again
         // And a beat has to be SEEN, not only felt: a kick lays extra dye, so
         // transients puff new material in rather than only pushing the
         // existing field faster.
@@ -1567,7 +1580,7 @@ PanelWindow {
         // the line starts clear of Start (which is always there) and stops short of the clock
         lyricX0: 0.105 * width
         lyricX1: 0.455 * width
-        active: seam.airBar && Prefs.barFogInlay && Beat.hot
+        active: seam.airBar && Prefs.barFogInlay && Prefs.swirlEnabled && Beat.hot
         lines: MediaSource.lyricLines
         lyricsLoaded: MediaSource.lyricLoaded && Prefs.lyricsOnline
         title: MediaSource.title
@@ -1606,6 +1619,15 @@ PanelWindow {
             }
             seam._pulseUp = up;
         }
+    }
+
+    GlassBody {
+        id: glassVeil
+        visible: seam.fluidFog && seam.ownBody && paint.visible && seam.fluidVeil > 0
+        opacity: seam.fluidVeil * (fogMusic.busy ? 0.5 : 1.0)   // lyrics live in the fog: ease off while one shows
+        Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.chromeH
     }
 
     GlassBody {
