@@ -85,6 +85,9 @@ PanelWindow {
     // chrome's violet, both already in the palette. `bar_fog_tone: glacier`
     // keeps the pale-ice dye instead. MAGMA is always ember.
     //   0 fog · 1 bar, plum · 2 bar, glacier · 3 bar, magma · 4 fog, magma
+    // `bar_fog_tone: alien` (default) = the plum fog painted in the Nyxus-Alien content palette:
+    // plum #AA50D0 body, lavender #E69BF0 light, teal #20BBED underglow. Same renderer as plum (kind 1).
+    readonly property bool alienTone: Prefs.barFogTone === "alien"
     readonly property int fogKind: airBar ? (Theme.lookMagma ? 3 : (Prefs.barFogTone === "glacier" ? 2 : 1))
                                           : (Theme.lookMagma ? 4 : 0)
     // 126 px. The fog is tuned to be gone by 110 (`fogReach`) and the last
@@ -173,6 +176,10 @@ PanelWindow {
     // the swirls were not showing THROUGH the background, they WERE the
     // background.
     property bool seamGlass: true
+    // The bar's own glass body lives HERE, in this window, under the paint and the tiles (GlassBody.qml).
+    // `bar_body` = legacy restores the old floor + Pane (and Bar.qml's shelf) in one word.
+    property int openFade: 170       // px of eased fade from the window top down (open-top only)
+    readonly property bool ownBody: SettingsStore.stringValue("bar_body", "own") !== "legacy"
     // TRK-3488 — the in-window sky the sheet refracts.
     property bool skyLive: true
 
@@ -339,7 +346,7 @@ PanelWindow {
         // owner's word for anything still showing under it was "my bar
         // behind it". (Icons, Start, clock and tray are on `nyxus-bar`,
         // above, and never needed this plate to exist.)
-        visible: seam.barFloor && !seam.airBar
+        visible: seam.barFloor && !seam.airBar && !seam.ownBody
         // ── THE FADE ────────────────────────────────────────────────────
         // Owner 2026-09-07: "can we make the top of the bar seem like it
         // fades away so its dark but gets lighter ... until it fades into the
@@ -445,7 +452,7 @@ PanelWindow {
         }
     }
     Pane {
-        visible: seam.seamGlass && !seam.airBar
+        visible: seam.seamGlass && !seam.airBar && !seam.ownBody
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
         // open-top fog keeps its own melt mask; otherwise the live eased top-edge dissolve (mock/bar-layered)
@@ -567,13 +574,21 @@ PanelWindow {
         }
     }
 
+    GlassBody {
+        id: glassBase
+        visible: seam.ownBody
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.chromeH
+    }
     Swirl {
         id: paint
         opaque: false
         clip: false
         // open-top: the fog thins itself, so no dissolve layer over this (it would also cut a tall item at the window top)
-        layer.enabled: seam.edgeDissolve > 0 && !seam.airOpen
-        layer.effect: EdgeDissolve { fadePx: seam.edgeDissolve }
+        // open-top: the solver thins the fog with height, but its top still had a defined edge (rendered 2026-11-30),
+        // so the same eased dissolve is laid over the TALL item: solid at the bar's body, nothing at the window top.
+        layer.enabled: seam.edgeDissolve > 0
+        layer.effect: EdgeDissolve { fadePx: seam.airOpen ? seam.openFade : seam.edgeDissolve }
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         anchors.bottomMargin: -(Theme.paintH / 2 - seam.barLift)
         // The tank is `paintH`, as it has been since TRK-3396; `airH` is air
@@ -696,7 +711,7 @@ PanelWindow {
         // plum-black room (plumHaze), and a body almost as dark as the
         // plate it replaces. This cut measures (48,18,42) at the top and
         // H296 at the foot. The first cut was three times lighter and pink.
-        fogAmb: [ Theme.lookMagma ? Theme.plumDeep : Theme.violet, seam.mixc(Theme.violetDeep, Theme.plumHaze), "#123a5e", seam.mixc(Theme.violetDeep, Theme.plumHaze), Theme.plumDeep ][seam.fogKind]
+        fogAmb: [ Theme.lookMagma ? Theme.plumDeep : Theme.violet, seam.alienTone ? "#3a1a55" : seam.mixc(Theme.violetDeep, Theme.plumHaze), "#123a5e", seam.mixc(Theme.violetDeep, Theme.plumHaze), Theme.plumDeep ][seam.fogKind]
         // ── "bar": the fog is the bar ───────────────────────────────────
         // Solid, not see-through: the ITEM runs at 1.0 (below) and the light
         // is cut by the same factor instead, so the fog is as dark as the
@@ -708,7 +723,7 @@ PanelWindow {
         // there any more, and the left of the bar emptied)
         // The body is the DARK stop of whichever ramp it wears; what the
         // stirrers lay through it is the light.
-        fogBedColor: [ "#d8c4d2", Theme.paintPaleWine[3], "#274b7a", "#6b3320", "#d8c4d2" ][seam.fogKind]
+        fogBedColor: [ "#d8c4d2", seam.alienTone ? "#8a46b0" : Theme.paintPaleWine[3], "#274b7a", "#6b3320", "#d8c4d2" ][seam.fogKind]
         ambientRoam: seam.airBar ? 1.0 : 0
         fogBody: seam.airBar ? (seam.fogKind === 1 ? 0.6 : 0.8) : 0
         fogFolds: seam.airBar ? (seam.fogKind === 2 ? 1.4 : 0.55) : 0   // soft depth inside, not flat ash
@@ -732,7 +747,7 @@ PanelWindow {
         fogFar: 0.3
         fogGrain: seam.airBar ? 0.06 : 1.0   // no popcorn: the edge curls, it does not crust
         fogShadow: seam.airBar ? (seam.fogKind === 1 ? 1.0 : 0.8) : 1.0
-        fogKey:  [ Theme.lookPeak, seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPale, seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPeak ][seam.fogKind]
+        fogKey:  [ Theme.lookPeak, seam.alienTone ? "#E69BF0" : seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPale, seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPeak ][seam.fogKind]
         // Lightning is blue-white whatever the fog is wearing — it is the
         // one light in here that is not the look's. MAGMA's is its hot cream.
         boltColor: Theme.lookMagma ? Theme.lookPeak : "#e6e2ff"
@@ -791,7 +806,7 @@ PanelWindow {
         // the treble clef's, warm orange-cream below and teal-mint above.
         inlayWarm:  [ "#f29ccf", Theme.iceCyan, "#a9dcf7",   Theme.iceCyan, "#ffb070" ][seam.fogKind]
         inlayCool:  [ "#a9dcf7", Theme.iceCyan, "#cbbcff",   Theme.iceCyan, "#ffd8a8" ][seam.fogKind]
-        fogGlow: [ Theme.lookPale, seam.mixc(Theme.plumGlow, Theme.plum), "#274b7a", seam.mixc(Theme.plumGlow, Theme.plum), Theme.lookPale ][seam.fogKind]
+        fogGlow: [ Theme.lookPale, seam.alienTone ? "#AA50D0" : seam.mixc(Theme.plumGlow, Theme.plum), "#274b7a", seam.mixc(Theme.plumGlow, Theme.plum), Theme.lookPale ][seam.fogKind]
         // Owner 2026-09-10: swirls on the bar when music is not playing;
         // spectrum FlipPlate is the face when it is. `visible` stays on so
         // the solver keeps a field ready; opacity follows Bus.barMusicUp
@@ -1589,6 +1604,14 @@ PanelWindow {
             }
             seam._pulseUp = up;
         }
+    }
+
+    GlassBody {
+        id: glassGloss
+        gloss: true
+        visible: seam.ownBody
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.chromeH
     }
 
     // The bar's tiles, in THIS window, above the paint they are lit by (owner 2026-11-30).

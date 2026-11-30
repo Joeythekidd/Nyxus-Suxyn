@@ -1076,7 +1076,7 @@ Singleton {
             // "off" is the shipped bar and the default does not move.
             property string bar_swirl_air: "off"
             property int bar_edge_melt: 0
-            property string bar_fog_tone: "plum"
+            property string bar_fog_tone: "alien"
             property bool bar_fog_lightning: true
             property string bar_fog_bolt_colors: "moon"
             property bool bar_fog_inlay: true

@@ -29,7 +29,9 @@ Item {
     }
     property Item paintItem: null
     readonly property string sigilKind: SettingsStore.stringValue("bar_sigil", "alien")
-    readonly property real seamH: Theme.chromeH
+    // bottom-anchored: the window grows UPWARD with the open-top fog, the bar does not, so y is measured from the bottom
+    readonly property real seamH: inlay.height
+    readonly property real paintY: inlay.paintItem ? inlay.paintItem.y : 0
     readonly property real tileCy: seamH - 55              // centre of the old gem: 28 px above the screen edge, 54 px box
     visible: BarGeo.on
     anchors.fill: parent
@@ -63,7 +65,7 @@ Item {
             x: BarGeo.rowX + tile.index * (Theme.dockSlot + Theme.s1) + (Theme.dockSlot - width) / 2
             y: inlay.tileCy - height / 2
             px: x
-            py: y
+            py: y - inlay.paintY
             paintTex: tex
             paintW: Math.max(1, inlay.paintItem ? inlay.paintItem.width : inlay.width)
             paintH: Math.max(1, inlay.paintItem ? inlay.paintItem.height : 168)

@@ -394,6 +394,7 @@ PanelWindow {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: 6
         z: 999
+        visible: !bar.seamOwnsBody
         color: Theme.lookMagma ? "#0a0404" : "#0d060d"
     }
 
@@ -421,8 +422,12 @@ PanelWindow {
     // The black fade that sat here painted the top of the bar as a slab.
     // Widget glass is panelMid + swell, not a coat of #000. Removed.
 
+    // The glass BODY is owned by BarSeam (GlassBody.qml, one window with the paint + tiles). This window no longer
+    // tints it with a second translucent layer. `bar_body` = legacy brings the old shelf back.
+    readonly property bool seamOwnsBody: bar.inlayOn && SettingsStore.stringValue("bar_body", "own") !== "legacy"
     Rectangle {
         id: shelf
+        visible: !bar.seamOwnsBody
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
         // Widget look on THIS window is GlassEdge + the glacier[4] seam.
@@ -442,7 +447,7 @@ PanelWindow {
         id: shelfDissolve
         anchors { left: parent.left; right: parent.right; bottom: shelf.top }
         height: bar.dissolveH
-        visible: bar.dissolveH > 0
+        visible: bar.dissolveH > 0 && !bar.seamOwnsBody
         readonly property real a: Theme.shelfTop.a
         gradient: Gradient {
             GradientStop { position: 0.0000; color: Theme.soften(Theme.shelfTop, 0) }
