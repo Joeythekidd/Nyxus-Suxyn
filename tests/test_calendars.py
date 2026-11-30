@@ -64,7 +64,7 @@ check("widget contract: every pre-existing event field is unchanged", not bad, b
 check("old top-level keys (ok, notices, events, categories) all kept", all(k in new for k in old))
 check("every old event lands in the default calendar", all(e["calendar"] == "my" and e["calName"] == "My calendar" for e in new["events"]))
 check("default calendar is listed even with no calendars.json", [c["id"] for c in new["calendars"]] == ["my"])
-check("prefs default to the old behaviour (Monday, by calendar)", new["prefs"]["weekStart"] == "mon" and new["prefs"]["colourBy"] == "calendar")
+check("prefs default to the old behaviour (Monday; colours automatic)", new["prefs"]["weekStart"] == "mon" and new["prefs"]["colourBy"] == "auto")
 
 # 2 ─ the calendars model ────────────────────────────────────────────────────
 r = io("cal-save", json.dumps({"name": "Work", "colour": "azure"}))
@@ -111,7 +111,7 @@ r = io("prefs", json.dumps({"weekStart": "sun", "colourBy": "category", "weekNum
 check("prefs saved + validated", r["ok"] and r["prefs"]["weekStart"] == "sun" and r["prefs"]["dayStartHour"] == 23 and "bogus" not in r["prefs"], r)
 r = io("prefs", json.dumps({"weekStart": "tuesday"}))
 check("an invalid pref value is dropped", r["prefs"]["weekStart"] == "sun", r)
-io("prefs", json.dumps({"weekStart": "mon", "colourBy": "calendar", "weekNums": False, "dayStartHour": 7}))
+io("prefs", json.dumps({"weekStart": "mon", "colourBy": "auto", "weekNums": False, "dayStartHour": 7}))
 
 # 4 ─ EXPORT ─────────────────────────────────────────────────────────────────
 out = os.path.join(HOME, "out")
@@ -255,6 +255,7 @@ cl = io("calendars")
 check("the deleted calendar is gone from the list", imp not in [c["id"] for c in cl["calendars"]])
 r = io("cal-delete", fam, "delete")
 check("delete a calendar WITH its events", r["ok"] and r["removed"] >= 5, r)
+check("…and reports the removed ids so their alerts can go too", len(r["removed_ids"]) == r["removed"] and all(r["removed_ids"]), r)
 items = json.load(open(AG))["items"]
 check("only that calendar's events were removed", len(items) == before - r["removed"] and not any(i.get("calendar") == fam for i in items))
 check("agenda.json backup exists before the destructive write", os.path.exists(AG + ".bak") or any(f.startswith("agenda.json.bak") for f in os.listdir(os.path.dirname(AG))))

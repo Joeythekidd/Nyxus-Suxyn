@@ -46,12 +46,12 @@ PALETTE = ("teal", "azure", "violet", "green", "plum", "indigo", "gold", "accent
 #: file cannot put nonsense in front of the UI.
 PREF_DEFAULTS = {
     "weekStart": "mon",        # mon | sun
-    "colourBy": "calendar",    # calendar | category
+    "colourBy": "auto",        # auto | calendar | category  (auto: by category until there are two calendars)
     "weekNums": False,
     "dayStartHour": 7,         # where the week/day grids open scrolled to
     "hideDone": False,
 }
-PREF_CHOICES = {"weekStart": ("mon", "sun"), "colourBy": ("calendar", "category")}
+PREF_CHOICES = {"weekStart": ("mon", "sun"), "colourBy": ("auto", "calendar", "category")}
 
 LAST_NOTE = ""
 
@@ -223,16 +223,17 @@ def delete(cid: str, mode: str, target: str, items: list[dict]) -> tuple[dict, l
     if cid not in cals:
         return {"ok": False, "error": "That calendar no longer exists."}, None
     tgt = target if target in cals and target != cid else DEFAULT_ID
-    out, moved, removed = [], 0, 0
+    out, moved, removed, removed_ids = [], 0, 0, []
     for it in items:
-        if it.get("kind", "event") != "reminder" and resolve(it, cals)["id"] == cid and str(it.get("calendar") or "") == cid:
+        if it.get("kind", "event") != "reminder" and str(it.get("calendar") or "") == cid:
             if mode == "delete":
                 removed += 1
+                removed_ids.append(it.get("id"))
                 continue
             it["calendar"] = tgt
             moved += 1
         out.append(it)
-    return {"ok": True, "moved": moved, "removed": removed, "target": tgt}, out
+    return {"ok": True, "moved": moved, "removed": removed, "removed_ids": removed_ids, "target": tgt}, out
 
 
 def forget(cid: str) -> str:

@@ -333,6 +333,9 @@ Files         1.0 Files.qml
 Store         1.0 Store.qml
 Reader        1.0 Reader.qml
 CalendarApp   1.0 CalendarApp.qml
+CalTimeGrid    1.0 CalTimeGrid.qml
+CalAgenda      1.0 CalAgenda.qml
+CalSheet       1.0 CalSheet.qml
 Viewer        1.0 Viewer.qml
 ViewerEditState 1.0 ViewerEditState.qml
 ViewerCrop     1.0 ViewerCrop.qml
