@@ -67,7 +67,7 @@ Singleton {
     readonly property bool highContrast: Prefs.highContrast
     // ICE glacier, never remapped. paintLayers.glacier becomes magma when
     // MAGMA is on; hairlines still read this.
-    readonly property var iceLayer: ["#4DE8FF", "#18366A", "#27175F", "#5A3AA0", "#3F86C2", "#F2B5FF", "#FAF6FF"]
+    readonly property var iceLayer: ["#33EEFF", "#123C80", "#2B0C80", "#6A2EC8", "#2E92E8", "#F7A2FF", "#FAF6FF"]
 
     // TRK-4193 · THE EMBER STATE LAYER, and why it had to exist.
     //
@@ -144,10 +144,10 @@ Singleton {
     // is live", not to repaint MAGMA in ICE's colours.
     readonly property var stateLayer: lookMagma ? emberLayer : iceLayer
     // Floor hub wears BOTH layers at once (ice/plum + magma). Never remapped.
-    readonly property color iceTeal: "#20BBED"
-    readonly property color icePlum: "#AA50D0"
-    readonly property color icePlumGlow: "#F0B4FF"
-    readonly property color iceCyan: "#4DE8FF"
+    readonly property color iceTeal: "#06C8FF"
+    readonly property color icePlum: "#B935EE"
+    readonly property color icePlumGlow: "#F7A2FF"
+    readonly property color iceCyan: "#33EEFF"
     readonly property color magmaEmber: "#ff7847"
     readonly property color magmaGold: "#f7a83b"
 
@@ -192,8 +192,8 @@ Singleton {
     //   this. It is a deliberately WINE ladder, not an ember lane, and the
     //   two only ever shared a hex by coincidence.
     readonly property color tealHaze:   lookMagma ? "#2a0a07" : "#012c3b"
-    readonly property color tealDeep:   lookMagma ? "#7a1e0c" : "#026282"
-    readonly property color tealBody:   lookMagma ? "#a33214" : "#0582ad"
+    readonly property color tealDeep:   lookMagma ? "#7a1e0c" : "#026f97"
+    readonly property color tealBody:   lookMagma ? "#a33214" : "#048fc5"
     // TRK-4191 · the primary accent was still wearing the OLD ladder.
     // Owner, after the planet ramp went in: "we need to add it to where you
     // see it a lot i think thats whats missing and why im not see a change
@@ -275,26 +275,26 @@ Singleton {
     // token, it overrides his own written spec, and he was asleep. His
     // standing rule applies -- "i dont wanna waste any time on something i
     // wont get" -- so it waits for him rather than guessing.
-    readonly property color teal:       lookMagma ? "#ff4500" : "#20BBED"
-    readonly property color tealGlow:   lookMagma ? "#ffa500" : "#8BE6FA"
+    readonly property color teal:       lookMagma ? "#ff4500" : "#06C8FF"
+    readonly property color tealGlow:   lookMagma ? "#ffa500" : "#6FF2FF"
 
     readonly property color azureHaze:  lookMagma ? "#3a0e0a" : "#000f1c"
     readonly property color azureDeep:  lookMagma ? "#58100f" : "#01203e"
     readonly property color azureBody:  lookMagma ? "#6d1a13" : "#03386b"
-    readonly property color azure:      lookMagma ? "#d0331f" : "#064f95"
-    readonly property color azureGlow:  lookMagma ? "#ff5b3a" : "#52a0ea"
+    readonly property color azure:      lookMagma ? "#d0331f" : "#0459c0"
+    readonly property color azureGlow:  lookMagma ? "#ff5b3a" : "#3fa6ff"
 
     readonly property color indigoHaze: lookMagma ? "#2a0a07" : "#060125"
     readonly property color indigoDeep: lookMagma ? "#58100f" : "#0e0153"
     readonly property color indigoBody: lookMagma ? "#6d1a13" : "#160280"
-    readonly property color indigo:     lookMagma ? "#a33214" : "#1e03ad"
-    readonly property color indigoGlow: lookMagma ? "#ff7847" : "#7a63f0"
+    readonly property color indigo:     lookMagma ? "#a33214" : "#2800d6"
+    readonly property color indigoGlow: lookMagma ? "#ff7847" : "#7a54ff"
 
     readonly property color violetHaze: lookMagma ? "#3a0e0a" : "#0f0415"
     readonly property color violetDeep: lookMagma ? "#58100f" : "#2A0C4A"
-    readonly property color violetBody: lookMagma ? "#6d1a13" : "#38134f"
-    readonly property color violet:     lookMagma ? "#a33214" : "#5F2EA8"
-    readonly property color violetGlow: lookMagma ? "#ff7847" : "#B07DE6"
+    readonly property color violetBody: lookMagma ? "#6d1a13" : "#420f66"
+    readonly property color violet:     lookMagma ? "#a33214" : "#6A1FD6"
+    readonly property color violetGlow: lookMagma ? "#ff7847" : "#BB63FF"
 
     readonly property color plumHaze:   lookMagma ? "#58100f" : "#1E0A2E"
     readonly property color plumDeep:   lookMagma ? "#7a1e0c" : "#630e3c"
@@ -309,11 +309,11 @@ Singleton {
     // disagree: a Quickshell panel edge against a GTK window edge. The
     // shift is 3/255 on green and 1/255 on blue; nobody would have caught
     // it by eye, which is exactly why it needed to be caught by a value.
-    readonly property color plumBody:   lookMagma ? "#050203" : "#8A3AC8"
-    readonly property color plum:       lookMagma ? "#ff7847" : "#AA50D0"
+    readonly property color plumBody:   lookMagma ? "#050203" : "#9A28E4"
+    readonly property color plum:       lookMagma ? "#ff7847" : "#B935EE"
     // TRK-4147 — was #f7a83b, the same value `tealGlow` and `goldGlow` both
     // returned. Peach keeps it in the signature lane while separating it.
-    readonly property color plumGlow:   lookMagma ? "#ffa07a" : "#F0B4FF"
+    readonly property color plumGlow:   lookMagma ? "#ffa07a" : "#F7A2FF"
 
     // ── TRK-4213 · THE NEBULA PALETTE, WHICH WAS NEVER ACTUALLY DEFINED ──
     // 428b23d added a 7-uniform nebula palette to starlight.frag and bound
@@ -362,14 +362,14 @@ Singleton {
     readonly property color skyDeepA:      lookMagma ? "#3a0e0a" : "#0e0153"
     readonly property color skyDeepB:      lookMagma ? "#1b1514" : "#026282"
 
-    readonly property color goldHaze:   lookMagma ? "#2a0a07" : "#251604"
-    readonly property color goldDeep:   lookMagma ? "#7a1e0c" : "#50310b"
-    readonly property color goldBody:   lookMagma ? "#a33214" : "#764a12"
+    readonly property color goldHaze:   lookMagma ? "#2a0a07" : "#2a1508"
+    readonly property color goldDeep:   lookMagma ? "#7a1e0c" : "#5e3414"
+    readonly property color goldBody:   lookMagma ? "#a33214" : "#8a4a24"
     // TRK-4147 — gold answering #ff7847 meant the gold family was not gold at
     // all, it was the signature orange wearing gold's name. The gold lane is
     // the top of the ember range, so it gets to actually be yellow.
-    readonly property color gold:       lookMagma ? "#e8a021" : "#9b621b"
-    readonly property color goldGlow:   lookMagma ? "#f5d76e" : "#d8a464"
+    readonly property color gold:       lookMagma ? "#e8a021" : "#c0632f"
+    readonly property color goldGlow:   lookMagma ? "#f5d76e" : "#e5986a"
 
     // ── ramps · light → dark, for gradient bodies ────────────────────
     readonly property var tealRamp:   [tealGlow, teal, tealDeep]
@@ -2861,8 +2861,8 @@ Singleton {
     // hotRung = instHotRung, textFaint = instFaint.
     readonly property color instShelf:     lookMagma ? "#0d0403" : "#03080a"   // the ground under the cards
     readonly property color instSeam:      lookMagma ? "#6a2a1f" : "#3F86C2"   // seam / rim
-    readonly property color instWarn:      lookMagma ? "#ff872e" : "#f47d2b"   // the orange warn rung
-    readonly property color instHotRung:   lookMagma ? "#f5d76e" : "#d84e22"   // the hot rung
+    readonly property color instWarn:      lookMagma ? "#ff872e" : "#e68a45"   // the orange warn rung
+    readonly property color instHotRung:   lookMagma ? "#f5d76e" : "#d96b3c"   // the hot rung
     readonly property color instGold:      lookMagma ? "#e8a021" : "#b07a2a"   // the gold rung
     readonly property color instPipHot:    "#d84e22"                           // a lit pip (one value, both looks)
     readonly property color instHot:       lookMagma ? "#ff5a36" : instHotRung // hot, beside the gold warn

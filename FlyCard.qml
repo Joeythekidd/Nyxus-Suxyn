@@ -155,6 +155,34 @@ Item {
         }
         return "check";
     }
+
+    // ── what a quick tile says about the thing it switches: the live detail, not just on / off ──
+    function btBatt() {
+        if (!Sys.btOn || !fly.btFirst || !fly.host || !fly.host.btBattery) return "";
+        return fly.host.btBattery(fly.btFirst);
+    }
+    function tileState(k) {
+        switch (k) {
+        case "wifi": return !Sys.wifiOn ? qsTr("Off") : (Sys.wifiName ? Sys.wifiName : qsTr("Not connected"));
+        case "bluetooth": return !Sys.btOn ? qsTr("Off") : (fly.btFirst ? Sys.btLabel(fly.btFirst) : qsTr("Nothing connected"));
+        case "dnd": return Sys.dnd ? (fly.notifCount > 0 ? qsTr("On · %1 held").arg(fly.notifCount) : qsTr("On · quiet")) : qsTr("Off");
+        case "mute": return Sys.muted ? qsTr("Muted") : qsTr("Sound on");
+        }
+        return fly.host ? fly.host.tileSub(k) : "";
+    }
+    function tileBadge(k) {
+        switch (k) {
+        case "wifi": return (Sys.wifiOn && fly.wifiNow) ? Sys.wifiPct(fly.wifiNow) + "%" : "";
+        case "bluetooth": return fly.btBatt();
+        case "dnd": return (!Sys.dnd && fly.notifCount > 0) ? String(fly.notifCount) : "";
+        case "mute": return Math.round(Sys.volume * 100) + "%";
+        }
+        return "";
+    }
+    function fmtTime(sec) {
+        var t = Math.max(0, Math.round(sec)), m = Math.floor(t / 60), r = t % 60;
+        return m + ":" + (r < 10 ? "0" : "") + r;
+    }
     readonly property string volIcon: Sys.muted ? "vol-muted" : Sys.volume < 0.34 ? "vol-low" : Sys.volume < 0.67 ? "vol-mid" : "vol-high"
 
     // ══ parts ═══════════════════════════════════════════════════════════════════════════════
@@ -385,6 +413,7 @@ Item {
         property string icon: ""
         property string label: ""
         property string state: ""
+        property string badge: ""             // a live figure top right (signal %, battery, held count)
         property bool on: false
         signal tapped()
         signal contextRequested()
@@ -396,6 +425,12 @@ Item {
         Behavior on color { ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
         HoverWash { anchors.fill: parent; radius: c.radius; hovered: cHov.hovered; pressed: cTap.pressed }
         Glyph { x: Theme.s4 + Theme.s2; y: Theme.s4 + Theme.s2; size: 20; name: c.icon }
+        SmoothRect { visible: c.badge !== ""; height: 18; width: bdg.implicitWidth + 12; radius: 9
+            x: parent.width - width - Theme.s4; y: Theme.s4 + 1
+            color: c.on ? Theme.soften(Theme.accent, Theme.aHover) : Theme.soften(Theme.text, Theme.aFaint)
+            border.width: 1; border.color: Theme.soften(c.on ? Theme.lookSeam : Theme.text, c.on ? Theme.aFocus : Theme.aWash)
+            T { id: bdg; anchors.centerIn: parent; text: c.badge; mono: true; lineHeight: 14
+                font.pixelSize: Theme.tCaption; color: c.on ? Theme.text : Theme.textMuted } }
         Column { x: Theme.s4; y: parent.height - height - Theme.s4; width: parent.width - 2 * Theme.s4
             T { width: parent.width; text: c.label; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                 font.pixelSize: Theme.tLabel; font.weight: Font.Medium; lineHeight: 15 }
@@ -411,6 +446,95 @@ Item {
         Keys.onMenuPressed: c.contextRequested()
         SmoothRect { anchors.fill: parent; radius: Theme.r2; visible: c.activeFocus; color: "transparent"
             border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
+    }
+
+
+    // a transport button: 36 px tile, glyph, the house hover
+    component TBtn: SmoothRect {
+        id: tb
+        property string icon: ""
+        property bool big: false
+        property bool lit: true
+        signal tapped()
+        width: big ? 44 : 36; height: big ? 44 : 36; radius: big ? width / 2 : Theme.r2
+        color: big ? Theme.soften(Theme.accent, tbHov.hovered ? Theme.gVeil : Theme.aHover) : "transparent"
+        border.width: big ? 1 : 0; border.color: Theme.soften(Theme.lookSeam, Theme.aFocus)
+        opacity: tb.lit ? 1 : 0.35
+        HoverWash { anchors.fill: parent; radius: tb.radius; hovered: tbHov.hovered && tb.lit; pressed: tbTap.pressed && tb.lit }
+        Glyph { anchors.centerIn: parent; name: tb.icon; size: tb.big ? 20 : 18 }
+        HoverHandler { id: tbHov; cursorShape: tb.lit ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        TapHandler { id: tbTap; enabled: tb.lit; onTapped: tb.tapped() }
+    }
+    // the now-playing face: art, source, title / artist / album, a scrubber with elapsed and remaining,
+    // and the transport (the same content as the Now Playing widget, as a control)
+    component NowCard: Item {
+        id: np
+        width: col.width; height: 182
+        readonly property real len: Number(fly.h("mpLenSec", 0))
+        property real pos: 0
+        Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: np.visible && Sys.playerHasTrack
+            onTriggered: if (fly.host && fly.host.mpPosNow) np.pos = fly.host.mpPosNow() }
+        SmoothRect { anchors.fill: parent; radius: Theme.r2
+            color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash) }
+        Rectangle { anchors.fill: parent; radius: Theme.r2; color: "transparent"; antialiasing: true
+            gradient: Gradient { orientation: Gradient.Vertical
+                GradientStop { position: 0; color: Theme.soften(Theme.accent, Theme.aFaint) }
+                GradientStop { position: 1; color: "transparent" } } }
+        MediaArt { x: Theme.s5; y: Theme.s5; width: 76; height: 76; art: fly.h("mpArt", ""); seed: Sys.playerTitle + Sys.playerArtist }
+        Column { x: Theme.s5 + 76 + Theme.s5; y: Theme.s5; width: parent.width - x - Theme.s5; spacing: 1
+            Row { spacing: Theme.s3; height: 16
+                // four bars that move with the song while it plays (the house "playing" mark)
+                Row { spacing: 2; height: 12; y: 2
+                    Repeater { model: 4
+                        delegate: Rectangle { required property int index
+                            width: 2; radius: 1; anchors.bottom: parent.bottom
+                            height: Sys.playerPlaying ? 4 + Math.round(8 * Math.abs(Math.sin(np.pos * (1.3 + index * 0.7) + index))) : 3
+                            color: Sys.playerPlaying ? Theme.accent : Theme.textDim } } }
+                T { text: (fly.h("mpSource", "") || qsTr("Player")) + " · " + (Sys.playerPlaying ? qsTr("Playing") : qsTr("Paused"))
+                    color: Theme.textDim; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; font.letterSpacing: 1.0
+                    font.capitalization: Font.AllUppercase; lineHeight: 16; elide: Text.ElideRight } }
+            T { width: parent.width; text: Sys.playerTitle; elide: Text.ElideRight; font.weight: Font.Medium
+                font.pixelSize: Theme.tBody + 1; lineHeight: 22 }
+            T { width: parent.width; text: Sys.playerArtist; elide: Text.ElideRight; color: Theme.textMuted; lineHeight: 18 }
+            T { visible: fly.h("mpAlbum", "") !== ""; width: parent.width; text: fly.h("mpAlbum", ""); elide: Text.ElideRight
+                color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 16 }
+        }
+        Bar { id: scrub; x: Theme.s5; y: 94; width: parent.width - 2 * Theme.s5
+            value: np.len > 0 ? Math.min(1, np.pos / np.len) : 0
+            opacity: np.len > 0 ? 1 : 0.4
+            onMoved: function (v) { if (np.len > 0 && fly.host && fly.host.mpSeek) { np.pos = v * np.len; fly.host.mpSeek(v); } } }
+        T { x: Theme.s5; y: 112; mono: true; text: fly.fmtTime(scrub.dragging ? scrub.shown * np.len : np.pos)
+            color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 14 }
+        T { x: parent.width - width - Theme.s5; y: 112; mono: true; text: np.len > 0 ? "-" + fly.fmtTime(np.len - np.pos) : "live"
+            color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 14 }
+        Row { x: Math.round((parent.width - width) / 2); y: 130; spacing: Theme.s6
+            TBtn { icon: "prev"; lit: Sys.playerCanGoPrevious; onTapped: Sys.playerPrevious() }
+            TBtn { big: true; icon: Sys.playerPlaying ? "pause" : "play"; onTapped: Sys.playerTogglePlaying() }
+            TBtn { icon: "next"; lit: Sys.playerCanGoNext; onTapped: Sys.playerNext() } }
+        Link { x: Theme.s5; y: 144; text: qsTr("Open Media"); font.pixelSize: Theme.tCaption
+            onTapped: { fly.collapse(); Bus.openMedia(); } }
+        T { x: parent.width - width - Theme.s5; y: 144; text: fly.h("outputName", "") || ""; color: Theme.textDim
+            font.pixelSize: Theme.tCaption; lineHeight: 28; visible: text !== "" }
+        TapHandler { acceptedButtons: Qt.RightButton
+            onTapped: Menu.openAtPointer([
+                { label: Sys.playerPlaying ? qsTr("Pause") : qsTr("Play"), action: function () { Sys.playerTogglePlaying(); } },
+                { label: qsTr("Open Media"), action: function () { fly.collapse(); Bus.openMedia(); } } ], null, Sys.playerTitle, 0, 0) }
+    }
+    // the link card: what the Wi-Fi is doing now (throughput line) and how strong it is
+    component LinkCard: Item {
+        id: lc
+        width: col.width; height: 84
+        readonly property var hist: Sys.histNet || []
+        SmoothRect { anchors.fill: parent; radius: Theme.r2
+            color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash) }
+        Column { x: Theme.s5; y: Theme.s4; width: 120; spacing: 0
+            T { text: qsTr("Throughput"); color: Theme.textDim; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
+                font.letterSpacing: 1.0; font.capitalization: Font.AllUppercase; lineHeight: 16 }
+            T { text: Sys.netText || "—"; mono: true; font.pixelSize: Theme.tBody + 3; lineHeight: 26 }
+            T { text: fly.wifiNow ? qsTr("Signal %1%").arg(Sys.wifiPct(fly.wifiNow)) : ""; color: Theme.textMuted
+                font.pixelSize: Theme.tCaption; lineHeight: 16 } }
+        SetSpark { x: 140; y: Theme.s4; width: parent.width - 140 - Theme.s5; height: parent.height - 2 * Theme.s4
+            values: lc.hist; lo: 0; hi: 100 }
     }
 
     // ══ the card ════════════════════════════════════════════════════════════════════════════
@@ -503,8 +627,8 @@ Item {
                             label: fly.host ? fly.host.tileLabel(qt.key) : qt.key
                             // Wi-Fi says its STATE here, as approved ("Connected"); the network's name is
                             // one section down, where there is room for it
-                            state: qt.key === "wifi" ? (!Sys.wifiOn ? qsTr("Off") : (Sys.wifiName ? qsTr("Connected") : qsTr("On")))
-                                 : (fly.host ? fly.host.tileSub(qt.key) : "")
+                            state: fly.tileState(qt.key)
+                            badge: fly.tileBadge(qt.key)
                             on: fly.host ? fly.host.tileActive(qt.key) : false
                             onTapped: if (fly.host && fly.host.tileEnabled(qt.key)) fly.host.tileTap(qt.key)
                             onContextRequested: Menu.openAtPointer(fly.tileMenu(qt.key), null, qt.label, 0, 0)
@@ -525,20 +649,7 @@ Item {
                         onIconTapped: Sys.toggleMute() }
                     SliderLine { visible: fly.h("hasBacklight", false); icon: "bright"; value: fly.h("brightness", 0)
                         onMoved: function (v) { if (fly.host) fly.host.setBrightness(v); } }
-                    Row_ { visible: Sys.playerHasTrack
-                        icon: Sys.playerPlaying ? "play" : "pause"; iconTaps: true   // the state, as approved; a tap flips it
-                        title: Sys.playerTitle; sub: Sys.playerArtist
-                        trailing: Sys.playerPlaying ? qsTr("Playing") : qsTr("Paused")
-                        onIconTapped: Sys.playerTogglePlaying()
-                        onTapped: { fly.collapse(); Bus.openMedia(); }
-                        menuRows: function () {
-                            var rows = [{ label: Sys.playerPlaying ? qsTr("Pause") : qsTr("Play"), action: function () { Sys.playerTogglePlaying(); } }];
-                            if (Sys.playerCanGoPrevious) rows.push({ label: qsTr("Previous"), action: function () { Sys.playerPrevious(); } });
-                            if (Sys.playerCanGoNext) rows.push({ label: qsTr("Next"), action: function () { Sys.playerNext(); } });
-                            rows.push({ separator: true });
-                            rows.push({ label: qsTr("Open Media"), action: function () { fly.collapse(); Bus.openMedia(); } });
-                            return rows;
-                        } }
+                    NowCard { visible: Sys.playerHasTrack }
                     // where the sound goes: the output in use; a tap opens every output (PLAY THROUGH,
                     // HEADPHONES) and what is playing, in place, as the Wi-Fi and Bluetooth rows open theirs
                     Row_ { id: outRow
@@ -601,6 +712,7 @@ Item {
                         sub: !Sys.wifiOn ? qsTr("Off") : (Sys.wifiName ? qsTr("Connected") : qsTr("Choose a network"))
                         onTapped: fly.opened = (fly.opened === "network" ? "" : "network")
                         Toggle { on: Sys.wifiOn; onToggled: Sys.toggleWifi() } }
+                    LinkCard { visible: Sys.wifiOn && Sys.wifiName !== "" && fly.opened !== "network" }
                     Column { visible: fly.opened === "network" && Sys.wifiOn; width: parent.width; spacing: Theme.s2
                         // what is happening right now, and the way out of it
                         Item { visible: Sys.wifiBusy || Sys.wifiNote.length > 0; width: parent.width; height: 28
@@ -715,7 +827,7 @@ Item {
                     Row_ { icon: Sys.btOn ? "bt" : "bt-off"
                         title: (Sys.btOn && fly.btFirst) ? Sys.btLabel(fly.btFirst) : "Bluetooth"
                         sub: !Sys.btOn ? qsTr("Off") : (fly.btConnected > 1 ? qsTr("%1 devices connected").arg(fly.btConnected)
-                                                        : fly.btConnected === 1 ? qsTr("Connected") : qsTr("On · nothing connected"))
+                                                        : fly.btConnected === 1 ? (fly.btBatt() !== "" ? qsTr("Connected · battery %1").arg(fly.btBatt()) : qsTr("Connected")) : qsTr("On · nothing connected"))
                         onTapped: fly.opened = (fly.opened === "bluetooth" ? "" : "bluetooth")
                         Toggle { on: Sys.btOn; onToggled: Sys.toggleBt() } }
                     Column { visible: fly.opened === "bluetooth" && Sys.btOn; width: parent.width; spacing: Theme.s2
@@ -761,7 +873,7 @@ Item {
                     onActionTapped: { if (fly.confirmStep("notif-clear-all")) Sys.clearNotifications(); } }
                 Column { width: parent.width; spacing: Theme.s4
                     Row_ { icon: "dnd"; title: qsTr("Do Not Disturb")
-                        sub: Sys.dnd ? qsTr("On · they wait here") : qsTr("Off")
+                        sub: Sys.dnd ? (fly.notifCount > 0 ? qsTr("On · %1 waiting here").arg(fly.notifCount) : qsTr("On · they wait here")) : qsTr("Off · %1 in the list").arg(fly.notifCount)
                         onTapped: Sys.dnd = !Sys.dnd
                         Toggle { on: Sys.dnd; onToggled: Sys.dnd = !Sys.dnd } }
                     Row_ { visible: fly.notifCount === 0; taps: false; title: qsTr("No new notifications") }
@@ -790,7 +902,13 @@ Item {
                                         color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash) }
                                     HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: ncHov.hovered; pressed: ncTap.pressed }
                                     HoverHandler { id: ncHov }
-                                    Column { id: ncCol; x: Theme.s5; y: Theme.s4; width: parent.width - 2 * Theme.s5; spacing: 2
+                                    SmoothRect { x: 0; y: Theme.s4; width: 3; height: Math.min(parent.height - 2 * Theme.s4, 56); radius: 1.5
+                                        color: Theme.soften(Theme.accent, Theme.aFocus) }
+                                    SmoothRect { id: ncDisc; x: Theme.s5; y: Theme.s4; width: 28; height: 28; radius: 14
+                                        color: Theme.soften(Theme.accent, Theme.aHover); border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aFocus)
+                                        T { anchors.centerIn: parent; lineHeight: 16; font.weight: Font.DemiBold; font.pixelSize: Theme.tLabel
+                                            text: String(nc.modelData.appName || ng.modelData.app || "?").charAt(0).toUpperCase() } }
+                                    Column { id: ncCol; x: Theme.s5 + 28 + Theme.s4; y: Theme.s4; width: parent.width - x - Theme.s5; spacing: 2
                                         Item { width: parent.width; height: 20
                                             T { width: parent.width - whenT.width - ncX.width - Theme.s5; elide: Text.ElideRight; lineHeight: 20
                                                 font.weight: Font.Medium

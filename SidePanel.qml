@@ -320,6 +320,13 @@ PanelWindow {
         }
         return out;
     }
+    // ── now-playing keys for the flyout's media card (read-only views of MediaSource; a press is one call) ──
+    readonly property string mpArt: MediaSource.artUrl
+    readonly property string mpAlbum: MediaSource.album || ""
+    readonly property string mpSource: MediaSource.sourceLabel
+    readonly property real mpLenSec: MediaSource.lengthSec
+    function mpPosNow() { return MediaSource.positionSec(); }
+    function mpSeek(f) { MediaSource.seekFraction(f); }
     function btBattery(d) {
         if (!d || !d.connected || d.batteryAvailable !== true) return "";
         var v = Number(d.battery);
