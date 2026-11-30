@@ -18,6 +18,10 @@ Rectangle {
     property bool vertical: false
     // Position on the signature sweep, 0 (teal, screen left) → 1 (plum, right).
     property real tone: 0.5
+    // Copper weave: a horizontal rail warms toward copper at its right end (teal/plum → copper, the
+    // sweep's warm finish). Upright rails (the bar's group separators) have no right end and stay as
+    // they were; any caller can opt out.
+    property bool copperEnd: !vertical
     property real strength: 0.26
     // How much of the run is at full strength before the ends fade out.
     property real waist: 0.62
@@ -32,7 +36,7 @@ Rectangle {
         orientation: rail.vertical ? Gradient.Vertical : Gradient.Horizontal
         GradientStop { position: 0.0; color: "transparent" }
         GradientStop { position: (1.0 - rail.waist) / 2; color: rail._c }
-        GradientStop { position: 1.0 - (1.0 - rail.waist) / 2; color: rail._c }
+        GradientStop { position: 1.0 - (1.0 - rail.waist) / 2; color: rail.copperEnd ? Theme.mix(rail._c, Theme.soften(Theme.copper, Math.min(0.5, rail.strength * 1.8)), 0.65) : rail._c }
         GradientStop { position: 1.0; color: "transparent" }
     }
 }

@@ -248,7 +248,7 @@ Scope {
     }
     readonly property var vitRings: {
         var r = [{ n: qsTr("CPU"), p: Sys.cpuPercent / 100, t: Sys.cpuTempC > 0 ? Sys.cpuTempC + "°C" : "" }];
-        if (Sys.hasGpu) r.push({ n: qsTr("GPU"), p: Sys.gpuPercent / 100, t: Sys.gpuTempC > 0 ? Sys.gpuTempC + "°C" : "" });
+        if (Sys.hasGpu) r.push({ n: qsTr("GPU"), p: Sys.gpuPercent / 100, t: Sys.gpuTempC > 0 ? Sys.gpuTempC + "°C" : "", warm: true });
         else r.push({ n: qsTr("RAM"), p: Sys.memPercent / 100, t: Sys.memTempC > 0 ? Sys.memTempC + "°C" : "" });
         return r;
     }
@@ -257,13 +257,13 @@ Scope {
         var m = [];
         if (Sys.hasGpu) m.push({ label: qsTr("RAM"), val: Sys.memText || (Sys.memPercent + "%"), v: Sys.memPercent / 100 });
         if (Sys.hasNet) m.push({ label: qsTr("NET"), val: Sys.netText, v: Sys.netPercent / 100 });
-        if (Sys.cpuFanRpm > 0) m.push({ label: qsTr("CPU fan"), val: Sys.cpuFanRpm + " rpm", v: Sys.fanBar(Sys.cpuFanRpm) });
-        if (Sys.gpuFanRpm > 0) m.push({ label: qsTr("GPU fan"), val: Sys.gpuFanRpm + " rpm", v: Sys.fanBar(Sys.gpuFanRpm) });
+        if (Sys.cpuFanRpm > 0) m.push({ label: qsTr("CPU fan"), val: Sys.cpuFanRpm + " rpm", v: Sys.fanBar(Sys.cpuFanRpm), warm: true });
+        if (Sys.gpuFanRpm > 0) m.push({ label: qsTr("GPU fan"), val: Sys.gpuFanRpm + " rpm", v: Sys.fanBar(Sys.gpuFanRpm), warm: true });
         if (Sys.hasBattery) m.push({ label: Sys.batteryChargingNow ? qsTr("CHG") : qsTr("BAT"), val: Sys.batteryPercent + "%", v: Sys.batteryPercent / 100 });
-        if (Sys.cpuTempC > 0) m.push({ label: qsTr("CPU temp"), val: Sys.cpuTempC + "°C", v: Sys.cpuTempC / 100 });
-        if (Sys.gpuTempC > 0) m.push({ label: qsTr("GPU temp"), val: Sys.gpuTempC + "°C", v: Sys.gpuTempC / 100 });
-        if (Sys.memTempC > 0) m.push({ label: qsTr("RAM temp"), val: Sys.memTempC + "°C", v: Sys.memTempC / 100 });
-        if (Sys.caseTempC > 0) m.push({ label: qsTr("Case"), val: Sys.caseTempC + "°C", v: Sys.caseTempC / 100 });
+        if (Sys.cpuTempC > 0) m.push({ label: qsTr("CPU temp"), val: Sys.cpuTempC + "°C", v: Sys.cpuTempC / 100, warm: true });
+        if (Sys.gpuTempC > 0) m.push({ label: qsTr("GPU temp"), val: Sys.gpuTempC + "°C", v: Sys.gpuTempC / 100, warm: true });
+        if (Sys.memTempC > 0) m.push({ label: qsTr("RAM temp"), val: Sys.memTempC + "°C", v: Sys.memTempC / 100, warm: true });
+        if (Sys.caseTempC > 0) m.push({ label: qsTr("Case"), val: Sys.caseTempC + "°C", v: Sys.caseTempC / 100, warm: true });
         return m;
     }
     // Sys keeps one CPU sample per vitals tick (2 s while this card is shown): the last 31 are 60 s.

@@ -289,6 +289,7 @@ Flickable {
     // meter groove with its fill (FxBar)
     component Groove: Item {
         id: b
+        property bool warm: false
         property real value: 0
         height: 8
         SmoothRect { anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.soften(Theme.void_, 0.9)
@@ -298,8 +299,8 @@ Flickable {
             width: Theme.px(Math.max(parent.height - 2 * Theme.hair, (parent.width - 2 * Theme.hair) * Math.max(0, Math.min(1, b.value))))
             height: parent.height - 2 * Theme.hair; radius: height / 2
             gradient: Gradient { orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Theme.lookLayer[3] }
-                GradientStop { position: 1; color: Theme.lookLayer[5] } }
+                GradientStop { position: 0; color: b.warm ? Theme.copperDeep : Theme.lookLayer[3] }
+                GradientStop { position: 1; color: b.warm ? Theme.copperGlow : Theme.lookLayer[5] } }
         }
     }
     // the Vitals line colour (arc + CPU trace): one look token. Magma's lookLayer[4] is a near-black rung
@@ -383,6 +384,7 @@ Flickable {
     // one MACHINE row: label, mono reading, the groove (the mockup's Meter)
     component Meter: Item {
         id: mt
+        property bool warm: false   // a heat reading (fan, temperature): the groove fills copper
         property string label: ""
         property string val: ""
         property real v: 0
@@ -390,7 +392,7 @@ Flickable {
         height: 28   // D4: was 40; the label row and the groove both lost their slack
         T { text: mt.label; color: Theme.textMuted; font.pixelSize: Theme.tLabel; lineHeight: 16; anchors { left: parent.left; top: parent.top } }
         T { text: mt.val; mono: true; font.pixelSize: Theme.tLabel; lineHeight: 16; anchors { right: parent.right; top: parent.top } }
-        Groove { height: 6; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.s1 } value: mt.v }
+        Groove { height: 6; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.s1 } value: mt.v; warm: mt.warm }
     }
     // a small text action inside a face: answers hover and press, takes the click so the card under
     // it does not also act
@@ -594,7 +596,10 @@ Flickable {
                 }
 
                 // the world clock: ClockApp's own zone list, so a zone added there shows up here
-                Rectangle { visible: cf.hasNew && cf.zones.length > 0; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { visible: cf.hasNew && cf.zones.length > 0; width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
                 Item {
                     visible: cf.hasNew && cf.zones.length > 0
                     width: parent.width; height: Theme.lhLabel
@@ -629,7 +634,10 @@ Flickable {
                     }
                 }
                 // alarms, timers and what is ringing
-                Rectangle { visible: cf.hasNew; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { visible: cf.hasNew; width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
                 Item {
                     visible: cf.hasNew
                     width: parent.width; height: Theme.lhLabel
@@ -803,6 +811,7 @@ Flickable {
                             height: rgw.dia
                             Ring {
                                 id: rgRing
+                                arc: rgw.modelData.warm === true ? Theme.copperGlow : col.vitalsLine   // GPU warms to copper; CPU keeps the look's line
                                 x: Math.max(0, col.mid(rgw.width, rgw.grpW)); y: 0
                                 width: rgw.dia; height: rgw.dia
                                 p: rgw.modelData.p
@@ -821,7 +830,10 @@ Flickable {
                         }
                     }
                 }
-                Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
 
                 // ── the live graphs ──
                 Item {
@@ -902,7 +914,10 @@ Flickable {
                 }
 
                 // ── who is using it: the top three by processor and by memory, same-named processes summed ──
-                Rectangle { visible: vf.hasView; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { visible: vf.hasView; width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
                 Label { visible: vf.hasView; text: qsTr("Top consumers") }
                 Row {
                     visible: vf.hasView
@@ -939,7 +954,10 @@ Flickable {
                 }
 
                 // ── the machine: a meter each for storage, fans and battery, two to a row (the band picks the colour) ──
-                Rectangle { visible: vf.hasView && vf.rowsList.length > 0; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { visible: vf.hasView && vf.rowsList.length > 0; width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
                 Label { visible: vf.hasView && vf.rowsList.length > 0; text: qsTr("Machine") }
                 Grid {
                     visible: vf.hasView && vf.rowsList.length > 0
@@ -963,8 +981,8 @@ Flickable {
                                     x: Theme.hair; y: Theme.hair; antialiasing: true; height: parent.height - 2 * Theme.hair; radius: height / 2
                                     width: Theme.px(Math.max(height, (parent.width - 2 * Theme.hair) * Math.max(0, Math.min(1, mr.it ? mr.it.v : 0))))
                                     gradient: Gradient { orientation: Gradient.Horizontal
-                                        GradientStop { position: 0; color: mr.it && mr.it.band > 0 ? Theme.soften(vf.bandColor(mr.it.band, Theme.text), 0.55) : Theme.lookLayer[3] }
-                                        GradientStop { position: 1; color: mr.it && mr.it.band > 0 ? vf.bandColor(mr.it.band, Theme.text) : Theme.lookLayer[5] } }
+                                        GradientStop { position: 0; color: mr.it && mr.it.band > 0 ? Theme.soften(vf.bandColor(mr.it.band, Theme.text), 0.55) : (mr.it && mr.it.warm ? Theme.copperDeep : Theme.lookLayer[3]) }
+                                        GradientStop { position: 1; color: mr.it && mr.it.band > 0 ? vf.bandColor(mr.it.band, Theme.text) : (mr.it && mr.it.warm ? Theme.copperGlow : Theme.lookLayer[5]) } }
                                 }
                             }
                         }
@@ -972,7 +990,10 @@ Flickable {
                 }
 
                 // ── the small facts: load, tasks, swap, VRAM, named temperatures, sound, Bluetooth ──
-                Rectangle { visible: vf.hasView && vf.statsList.length > 0; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { visible: vf.hasView && vf.statsList.length > 0; width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
                 // D3/D6: six facts on show, the rest one tap away on the header's own link. Every reading the
                 // card ever had is still here - the card just does not open at its tallest.
                 Item {
@@ -1014,7 +1035,7 @@ Flickable {
                         model: col.h("vitMeters", [])
                         delegate: Meter {
                             required property var modelData
-                            label: modelData.label; val: modelData.val; v: modelData.v
+                            label: modelData.label; val: modelData.val; v: modelData.v; warm: modelData.warm === true
                         }
                     }
                 }
@@ -2106,7 +2127,10 @@ Flickable {
                 }
 
                 // no details to show (a host with no forecast detail): the old sun line
-                Rectangle { visible: !wf.rich; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.lookSeam, 0.30) }
+                Rectangle { visible: !wf.rich; width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
                 T { visible: !wf.rich; text: col.h("wxSun", ""); color: Theme.textMuted; font.pixelSize: Theme.tLabel }
                 T { visible: wf.rich; text: qsTr("Open-Meteo · US National Weather Service"); font.pixelSize: Theme.tCaption
                     lineHeight: 14; color: Theme.textDim }

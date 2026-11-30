@@ -25,10 +25,10 @@ Item {
         anchors.fill: parent; radius: Theme.r2
         color: nav.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
         border.width: nav.current ? 1 : 0
-        border.color: Theme.soften(Theme.lookSeam, 0.8)
+        border.color: Theme.soften(Theme.copper, 0.7)
     }
     Rectangle { visible: nav.current; x: 0; anchors.verticalCenter: parent.verticalCenter
-        width: 4; height: 20; radius: 2; color: Theme.accent }
+        width: 4; height: 20; radius: 2; color: Theme.copper }
     HoverWash {
         anchors.fill: parent
         radius: Theme.r2

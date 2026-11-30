@@ -184,8 +184,8 @@ function build(s) {
     // ── the machine rows (a meter each; the band picks the colour) ──
     var rows = [];
     if (sys.diskText) rows.push({ label: "Storage", val: sys.diskText, v: clamp01((sys.diskPercent || 0) / 100), band: band(sys.diskPercent || 0, 75, 90) });
-    if (sys.cpuFanRpm > 0) rows.push({ label: "CPU fan", val: sys.cpuFanRpm + " rpm", v: sys.cpuFanBar, band: sys.cpuFanBand || 0 });
-    if (sys.gpuFanRpm > 0) rows.push({ label: "GPU fan", val: sys.gpuFanRpm + " rpm", v: sys.gpuFanBar, band: sys.gpuFanBand || 0 });
+    if (sys.cpuFanRpm > 0) rows.push({ label: "CPU fan", val: sys.cpuFanRpm + " rpm", v: sys.cpuFanBar, band: sys.cpuFanBand || 0, warm: true });
+    if (sys.gpuFanRpm > 0) rows.push({ label: "GPU fan", val: sys.gpuFanRpm + " rpm", v: sys.gpuFanBar, band: sys.gpuFanBand || 0, warm: true });
     if (sys.hasBattery) rows.push({ label: sys.batteryCharging ? "Charging" : "Battery", val: (sys.batteryText || (sys.batteryPercent + "%")).replace(" remaining", ""), v: clamp01(sys.batteryPercent / 100),
         band: sys.batteryCharging ? 0 : band(-sys.batteryPercent, -20, -10) });
 

@@ -41,7 +41,7 @@ Item {
         radius: 1.5
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        color: nav.icePip
+        color: Theme.copper
     }
 
     Rectangle {

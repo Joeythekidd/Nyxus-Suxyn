@@ -1915,6 +1915,14 @@ Singleton {
     readonly property color warn:      gold
     readonly property color danger:    "#ff2d55"   // errors ONLY, never focus
 
+    // ── copper (owner-approved weave, 2026-11-30) ────────────────────
+    // The one warm THIN accent of the ice look: rims of what is on, the warm end of a
+    // gradient or hairline, and heat (GPU, fans, temperatures, a filling disk). Teal and
+    // plum stay the structure. Never a fill, never text, never content or scene art.
+    readonly property color copper:     "#D96B3C"   // burnt copper: rims, pips, hairline ends
+    readonly property color copperGlow: "#F2955F"   // the lit end: slider/meter tips, the GPU arc, the power glyph
+    readonly property color copperDeep: "#7A3418"   // the cool start of a copper meter fill
+
     // Calendar category colours (Calendar app, step 3). Look-aware tokens in
     // place of the seven hex literals CalendarApp/calendar-io.py used to carry.
     // Glacier spreads across the cool palette; magma has only a warm palette to

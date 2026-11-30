@@ -227,7 +227,7 @@ Item {
         signal toggled()
         width: 40; height: 24; radius: 12
         color: t.on ? Theme.soften(Theme.accent, Theme.aBorder) : Theme.soften(Theme.text, Theme.aWash)
-        border.width: 1; border.color: t.on ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+        border.width: 1; border.color: t.on ? Theme.soften(Theme.copper, 0.85) : Theme.soften(Theme.text, Theme.aWash)
         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
         SmoothRect {
             width: 16; height: 16; radius: 8; y: 4
@@ -276,12 +276,12 @@ Item {
                 width: Math.round(Math.max(parent.height - 2, (parent.width - 2) * b.shown)); height: parent.height - 2; radius: height / 2
                 gradient: Gradient { orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: Theme.lookLayer[3] }
-                    GradientStop { position: 1; color: Theme.lookLayer[5] } }
+                    GradientStop { position: 1; color: Theme.copperGlow } }
             }
         }
         SmoothRect { width: 16; height: 16; radius: 8; y: 0
             x: Math.round(Math.min(b.width - width, Math.max(0, b.width * b.shown - width / 2)))
-            color: Theme.text; border.width: 1; border.color: (bHov.hovered || b.dragging || b.activeFocus) ? Theme.accent : Theme.lookSeam }
+            color: Theme.text; border.width: 1; border.color: (bHov.hovered || b.dragging || b.activeFocus) ? Theme.copperGlow : Theme.copper }
         HoverHandler { id: bHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: function (pt) { b.moved(b.fromX(pt.position.x)); } }
         DragHandler { id: bDrag; target: null; yAxis.enabled: false
@@ -421,7 +421,7 @@ Item {
         // the ground says the STATE (lit = the look's accent); hover and press are HoverWash's, the same on a
         // lit and an unlit tile: a wash and a 1 px sheen in over Theme.durHover, a dim while pressed
         color: c.on ? Theme.soften(Theme.accent, Theme.aHover) : Theme.soften(Theme.text, Theme.aFaint)
-        border.width: 1; border.color: c.on ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+        border.width: 1; border.color: c.on ? Theme.soften(Theme.copper, 0.80) : Theme.soften(Theme.text, Theme.aWash)
         Behavior on color { ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
         HoverWash { anchors.fill: parent; radius: c.radius; hovered: cHov.hovered; pressed: cTap.pressed }
         Glyph { x: Theme.s4 + Theme.s2; y: Theme.s4 + Theme.s2; size: 20; name: c.icon }
@@ -582,7 +582,7 @@ Item {
             HoverWash { anchors.fill: parent; radius: pw.radius; hovered: pwHov.hovered; pressed: pwTap.pressed }
             // the one accented control of the card (owner's polish: "only power accented"): its glyph in the
             // look's accent token, Theme.tealGlow (#ffa500 on Magma, #5cc6ea on Glacier); every other glyph textBase
-            Glyph { anchors.centerIn: parent; name: "shutdown"; color: Theme.tealGlow }
+            Glyph { anchors.centerIn: parent; name: "shutdown"; color: Theme.copperGlow }
             HoverHandler { id: pwHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { id: pwTap; onTapped: { fly.collapse(); Bus.togglePower(); } }
             activeFocusOnTab: true
@@ -596,7 +596,10 @@ Item {
             Glyph { x: Theme.s4 + 2; y: 6; name: "battery"
                 color: (Sys.batteryPercent <= 15 && !Sys.batteryCharging) ? Theme.danger : Theme.ok }
             T { x: 30; y: 6; width: 36; text: Sys.batteryPercent + "%"; font.pixelSize: Theme.tLabel; lineHeight: 16 } }
-        Rectangle { x: Theme.s8; y: 71; width: parent.width - 2 * Theme.s8; height: 1; color: Theme.soften(Theme.lookSeam, Theme.aHover) }
+        Rectangle { x: Theme.s8; y: 71; width: parent.width - 2 * Theme.s8; height: 1; gradient: Gradient { orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.5) }
+            GradientStop { position: 0.6; color: Theme.soften(Theme.accent, 0.4) }
+            GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.75) } } }
     }
 
     // ── the one scrolling column ──

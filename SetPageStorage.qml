@@ -497,6 +497,7 @@ SetPage {
                  : qsTr("%1 used of %2 · %3 free").arg(page.rootBits[1]).arg(page.rootBits[0]).arg(page.rootBits[2])
             valueText: page.rootPct >= 0 ? page.rootReading : ""
             meter: page.rootPct >= 0 ? page.rootPct / 100 : -1
+            meterWarm: true
         }
     }
 

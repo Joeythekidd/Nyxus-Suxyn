@@ -56,6 +56,8 @@ Item {
     property string chip: ""
     property string chipTone: "dim"
     property real meter: -1
+    // a fullness meter (a disk): past 60 % the fill warms to copper from the 60 % mark on
+    property bool meterWarm: false
     property bool chevron: navigates          // the arrow on the right; a row can navigate without one
     property alias lead: leadSlot.data
     signal activated()
@@ -190,8 +192,12 @@ Item {
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
         Rectangle { visible: row.meter >= 0; width: parent.width; height: 4; radius: 2
             color: Theme.soften(Theme.textDim, Theme.aRim)
-            Rectangle { width: parent.width * Math.max(0, Math.min(1, row.meter)); height: 4; radius: 2
-                color: Theme.soften(Theme.accent, 0.95) } }
+            Rectangle { id: rowMeterFill; width: parent.width * Math.max(0, Math.min(1, row.meter)); height: 4; radius: 2
+                readonly property bool hot: row.meterWarm && row.meter > 0.6
+                gradient: Gradient { orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Theme.soften(Theme.accent, 0.95) }
+                    GradientStop { position: rowMeterFill.hot ? 0.6 / Math.max(0.6, row.meter) : 1; color: Theme.soften(Theme.accent, 0.95) }
+                    GradientStop { position: 1; color: rowMeterFill.hot ? Theme.copperGlow : Theme.soften(Theme.accent, 0.95) } } } }
     }
     Row {
         id: tail
