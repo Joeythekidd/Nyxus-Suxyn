@@ -36,6 +36,26 @@ window asks first) / archive, copypath, extract <here|folder> on the WHOLE selec
 bookmark add|remove|rename / mount <dev|uri> / mimeset <app> <path> / apps <path> [all] /
 openwith <app> <path> [always 1] / unmount <path|uri> [removable 1]. Trash now covers other
 drives ($topdir/.Trash-uid). Every error is one plain sentence naming the file.
+
+2026-11-30 (app-files-1130, the full file manager):
+  list recent:/// | starred:///          Recent (recently-used.xbel) and Starred views
+  star add|remove <path>...              Starred (~/.local/share/nyxus/files-starred.json)
+  redo | undolist                        Ctrl+Shift+Z; every undo pushes its inverse to a redo list
+  renames <json [[path, new name], ...]> batch rename, all-or-nothing checks, one undo step
+  chmod <path> <octal>                   permissions (own files only), undoable
+  info <path>                            the preview pane: preview + dimensions / duration / contents
+  propsmulti <path>...                   Properties of a selection (count, total size, kinds)
+  checksum <path> md5|sha256             on demand, streamed
+  templates | newfrom <template> <dir>   New document from ~/Templates (never overwrites)
+  link <path>...                         make a symlink beside it ("name (link)")
+  compress <zip|tar.gz|tar.xz|tar.zst|7z> <name> <path>...   never overwrites
+  extract here|folder [policy] <archive>...  through the Archive app's archive-io.py when present
+  complete <text> <cwd>                  path-bar Tab completion
+  search <folder> <hidden> <query> [opts json]  type / modified / contents filters
+  prefs get | prefs set <json>           view mode, sort, zoom, panes (~/.config/nyxus/files-prefs.json)
+Copy/move progress lines now carry bytes, total and the current name. A move across drives is
+copy -> fsync -> VERIFY (same tree, same sizes, same bytes) -> remove only the verified source
+files, folders last with rmdir (a file that appeared meanwhile is never removed).
 """
 from __future__ import annotations
 
@@ -339,16 +359,48 @@ def places() -> dict:
     except OSError:
         pass
     rest.sort(key=lambda p: (p.name.lower(), p.name))
-    for entry in rest[:DISCOVERED_CAP]:
-        rows.append({"label": entry.name, "path": str(entry), "kind": "folder"})
-    rows.append({"label": "Trash", "path": "trash:///", "kind": "trash"})
+    # 2026-11-30: other top-level folders of the home are no longer mixed into PLACES (they
+    # crowded it); they come back as `folders` and the window offers them only as bookmarks.
+    folders = [{"label": e.name, "path": str(e), "kind": "folder"} for e in rest[:DISCOVERED_CAP]]
+    rows.append({"label": "Trash", "path": "trash:///", "kind": "trash", "count": _trash_count()})
     rows.append({"label": "Root", "path": "/", "kind": "root"})
-    # Bookmarks that the places list already shows are not repeated.
-    skip = set(seen)
+    # Bookmarks that the places list already shows are not repeated (the discovered
+    # folders are not shown any more, so they do not hide a bookmark).
+    skip = {os.path.realpath(r["path"]) for r in rows if r["path"].startswith("/")}
     devs = _mounts()
+    for d in devs:
+        if d.get("state") == "mounted" and d.get("path"):
+            d.update(_usage(d["path"]))
+    computer = {"label": "Computer", "path": "/", "kind": "root", "state": "mounted", "removable": False}
+    computer.update(_usage("/"))
+    home_use = _usage(str(HOME))
     return {"places": rows, "devices": [d for d in devs if d["kind"] != "network"],
             "network": [d for d in devs if d["kind"] == "network"],
-            "bookmarks": _bookmarks(skip)}
+            "bookmarks": _bookmarks(skip), "folders": folders, "computer": computer,
+            "home": home_use, "recentCount": len(_recent_list(cap=999)),
+            "starredCount": len([p for p in _starred_load() if os.path.lexists(p)]),
+            "templates": len(_templates())}
+
+
+def _usage(path: str) -> dict:
+    """{size, free, used fraction, freeText, sizeText} for the filesystem holding `path`."""
+    try:
+        du = shutil.disk_usage(path)
+    except OSError:
+        return {}
+    used = (du.total - du.free) / du.total if du.total else 0.0
+    return {"total": du.total, "free": du.free, "usedFrac": round(used, 4),
+            "freeText": _fmt_size(du.free) + " free", "sizeText": _fmt_size(du.total)}
+
+
+def _trash_count() -> int:
+    n = 0
+    for files, _info, _top in _trash_roots():
+        try:
+            n += sum(1 for _ in os.scandir(files))
+        except OSError:
+            pass
+    return n
 
 
 def _fmt_size(n: int) -> str:
@@ -447,9 +499,18 @@ def _rec(path: Path, name: str, st, is_dir: bool) -> dict:
         "mtimeText": time.strftime("%Y-%m-%d %H:%M", time.localtime(st.st_mtime)),
         "thumb": "",
     }
-    if kind in ("image", "video"):
+    if kind in ("image", "video", "pdf"):
         r["thumb"] = _fresh_thumb(str(path), int(st.st_mtime)) or ""
     return r
+
+
+def _dir_items(p: str) -> int:
+    """How many things a folder holds (hidden ones included), -1 if it cannot be read."""
+    try:
+        with os.scandir(p) as it:
+            return sum(1 for _ in it)
+    except OSError:
+        return -1
 
 
 def _list_dir(path: Path, hidden: bool) -> dict:
@@ -479,12 +540,22 @@ def _list_dir(path: Path, hidden: bool) -> dict:
         (folders if is_dir else files).append(rec)
     folders.sort(key=lambda r: r["name"].lower())
     files.sort(key=lambda r: r["name"].lower())
+    # Item counts in the Size column for folders (Nautilus does the same). Cheap scandirs,
+    # skipped for a folder with very many subfolders so a big listing stays fast.
+    if len(folders) <= 400:
+        for r in folders:
+            n = _dir_items(r["path"])
+            if n >= 0:
+                r["items"] = n
+                r["sizeText"] = "1 item" if n == 1 else f"{n} items"
+    stars = set(_starred_load())
+    for r in folders + files:
+        if r["path"] in stars:
+            r["starred"] = True
     free = ""
-    try:
-        du = shutil.disk_usage(path)
-        free = f"{du.free / (1024 ** 3):.1f} GiB free"
-    except OSError:
-        pass
+    use = _usage(str(path))
+    if use:
+        free = use["freeText"]
     return {
         "ok": True,
         "path": str(path),
@@ -494,8 +565,94 @@ def _list_dir(path: Path, hidden: bool) -> dict:
         "files": len(files),
         "hiddenCount": hidden_n,
         "free": free,
+        "usedFrac": use.get("usedFrac", -1) if use else -1,
         "writable": os.access(path, os.W_OK),
     }
+
+
+# ── Recent + Starred (virtual views) ────────────────────────────────────
+STARRED = DATA_HOME / "nyxus/files-starred.json"
+
+
+def _starred_load() -> list:
+    try:
+        j = json.loads(STARRED.read_text(encoding="utf-8"))
+        return [str(p) for p in j] if isinstance(j, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def cmd_star(action: str, paths: list) -> None:
+    import fcntl
+    STARRED.parent.mkdir(parents=True, exist_ok=True)
+    with open(STARRED.with_name(STARRED.name + ".lock"), "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        cur = _starred_load()
+        n = 0
+        for raw in paths:
+            p = os.path.abspath(raw)
+            if action == "add" and p not in cur and os.path.lexists(p):
+                cur.append(p)
+                n += 1
+            elif action == "remove" and p in cur:
+                cur.remove(p)
+                n += 1
+        tmp = STARRED.with_name(STARRED.name + f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(cur, indent=0), encoding="utf-8")
+        os.replace(tmp, STARRED)
+    what = _short([os.path.basename(p) for p in paths]) if paths else "Nothing"
+    out({"ok": True, "count": n,
+         "message": (f"Starred {what}" if action == "add" else f"Removed {what} from Starred") if n
+         else ("Already starred" if action == "add" else "Not starred")})
+
+
+def _recent_list(cap: int = 200) -> list:
+    """[(path, visited epoch)] from recently-used.xbel, newest first, files that still exist."""
+    import xml.etree.ElementTree as ET
+    f = DATA_HOME / "recently-used.xbel"
+    try:
+        root = ET.parse(f).getroot()
+    except (OSError, ET.ParseError):
+        return []
+    rows = {}
+    for bm in root.iter("bookmark"):
+        href = bm.get("href") or ""
+        if not href.startswith("file://"):
+            continue
+        p = urllib.parse.unquote(urllib.parse.urlparse(href).path)
+        when = bm.get("visited") or bm.get("modified") or bm.get("added") or ""
+        try:
+            import calendar
+            t = calendar.timegm(time.strptime(when[:19], "%Y-%m-%dT%H:%M:%S"))   # xbel times are UTC
+        except ValueError:
+            t = 0
+        if p not in rows or rows[p] < t:
+            rows[p] = t
+    res = [(p, t) for p, t in rows.items() if os.path.lexists(p)]
+    res.sort(key=lambda x: -x[1])
+    return res[:cap]
+
+
+def _virtual(path_key: str, label: str, paths: list, when: dict = None) -> dict:
+    entries = []
+    for p in paths:
+        try:
+            st = os.lstat(p)
+        except OSError:
+            continue
+        is_dir = stat.S_ISDIR(st.st_mode) or (stat.S_ISLNK(st.st_mode) and os.path.isdir(p))
+        r = _rec(Path(p), os.path.basename(p) or p, st, is_dir)
+        r["where"] = os.path.dirname(p).replace(str(HOME), "~", 1)
+        if when and p in when:
+            r["mtime"] = int(when[p])
+            r["mtimeText"] = time.strftime("%Y-%m-%d %H:%M", time.localtime(when[p]))
+        if path_key == "starred:///":
+            r["starred"] = True
+        entries.append(r)
+    return {"ok": True, "path": path_key, "label": label, "entries": entries,
+            "folders": sum(1 for e in entries if e["dir"]),
+            "files": sum(1 for e in entries if not e["dir"]),
+            "hiddenCount": 0, "free": "", "writable": False, "virtual": True}
 
 
 # ── trash (freedesktop spec: the home trash + one per other drive) ─────
@@ -632,6 +789,13 @@ def cmd_list(raw: str, hidden: bool) -> None:
     if raw in ("trash:///", "trash:"):
         out(_list_trash())
         return
+    if raw in ("recent:///", "recent:"):
+        rl = _recent_list()
+        out(_virtual("recent:///", "Recent", [p for p, _t in rl], {p: t for p, t in rl}))
+        return
+    if raw in ("starred:///", "starred:"):
+        out(_virtual("starred:///", "Starred", _starred_load()))
+        return
     p = Path(os.path.expanduser(raw or str(HOME))).resolve()
     out(_list_dir(p, hidden))
 
@@ -643,6 +807,7 @@ def cmd_mkdir(raw: str) -> None:
     except OSError as e:
         out({"ok": False, "error": plain(e, p.name)})
         return
+    journal_add({"t": "create", "paths": [str(p)]}, f"New folder “{p.name}”")
     out({"ok": True, "path": str(p)})
 
 
@@ -654,6 +819,7 @@ def cmd_touch(raw: str) -> None:
         out({"ok": False, "error": plain(e, p.name)})
         return
     os.close(fd)
+    journal_add({"t": "create", "paths": [str(p)]}, f"New file “{p.name}”")
     out({"ok": True, "path": str(p)})
 
 
@@ -760,7 +926,7 @@ def cmd_trash(paths: list[str]) -> None:
 
 
 def cmd_restore(paths: list[str]) -> None:
-    back, failed = 0, []
+    back, failed, restored = 0, [], []
     for raw in paths:
         p = Path(raw)
         root = _root_for(p)
@@ -783,9 +949,13 @@ def cmd_restore(paths: list[str]) -> None:
             except OSError:
                 pass
             back += 1
+            restored.append(str(dest))
         except OSError as e:
             failed.append(plain(e, p.name))
-    out({"ok": not failed, "count": back, "error": failed[0] if failed else ""})
+    if restored:
+        journal_add({"t": "restored", "paths": restored},
+                    f"Restored {_short([os.path.basename(x) for x in restored])}")
+    out({"ok": not failed, "count": back, "error": failed[0] if failed else "", "paths": restored})
 
 
 def cmd_emptytrash() -> None:
@@ -875,13 +1045,16 @@ class _Progress:
         self.index = 0
         self.last = 0.0
         self.base = 0
+        self.name = ""
+        self.phase = "copy"          # copy | verify
 
     def tick(self, cur: int, force: bool = False):
         now = time.monotonic()
         if force or now - self.last > 0.15:
             self.last = now
-            out({"progress": min(1.0, (self.base + cur) / self.total),
-                 "index": self.index, "count": self.count})
+            b = min(self.total, self.base + cur)
+            out({"progress": min(1.0, b / self.total), "bytes": b, "total": self.total,
+                 "index": self.index, "count": self.count, "name": self.name, "phase": self.phase})
 
 
 class _Cancelled(Exception):
@@ -907,20 +1080,27 @@ def _check_cancel() -> None:
         raise _Cancelled()
 
 
-def _copy_tree(src: Path, dst: Path, prog: _Progress) -> None:
+def _copy_tree(src: Path, dst: Path, prog: _Progress, man: list = None, rel: str = "") -> None:
+    """Copy src to dst (which must not exist). `man`, when given, records every
+    entry copied as (rel path, kind d|f|l, size) — the manifest a verified move
+    checks and then removes, and nothing else."""
     G = gio()
     flags = G.FileCopyFlags.NOFOLLOW_SYMLINKS | G.FileCopyFlags.ALL_METADATA
     _check_cancel()
     st = src.lstat()
     if stat.S_ISDIR(st.st_mode):
         dst.mkdir()
+        if man is not None:
+            man.append((rel, "d", 0))
         for ent in sorted(os.scandir(src), key=lambda e: e.name):
-            _copy_tree(Path(ent.path), dst / ent.name, prog)
+            _copy_tree(Path(ent.path), dst / ent.name, prog, man, (rel + "/" if rel else "") + ent.name)
         try:
             shutil.copystat(src, dst, follow_symlinks=False)
         except OSError:
             pass
         return
+    if man is not None:
+        man.append((rel, "l" if stat.S_ISLNK(st.st_mode) else "f", st.st_size))
     size = st.st_size if stat.S_ISREG(st.st_mode) else 0
 
     def tick(cur, tot, *_):
@@ -946,18 +1126,127 @@ def _same(a: Path, b: Path) -> bool:
         return str(a) == str(b)
 
 
+def _fsync_tree(p: Path) -> None:
+    """Push a finished copy to the disk before anything is removed (a USB stick
+    pulled right after a move must not lose the only copy)."""
+    try:
+        st = p.lstat()
+    except OSError:
+        return
+    targets = []
+    if stat.S_ISDIR(st.st_mode):
+        for root, dirs, files in os.walk(p):
+            targets += [os.path.join(root, f) for f in files]
+            targets.append(root)
+    elif stat.S_ISREG(st.st_mode):
+        targets = [str(p), str(p.parent)]
+    for t in targets:
+        try:
+            if os.path.islink(t):
+                continue
+            fd = os.open(t, os.O_RDONLY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        except OSError:
+            pass
+
+
+def _same_bytes(a: str, b: str, prog: _Progress) -> bool:
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        while True:
+            _check_cancel()
+            x = fa.read(1 << 20)
+            y = fb.read(1 << 20)
+            if x != y:
+                return False
+            if not x:
+                return True
+            prog.base += len(x)
+            prog.tick(0)
+
+
+def _verify_copy(src: Path, dst: Path, man: list, prog: _Progress) -> str:
+    """'' when every manifest entry exists in dst with the same kind, size and bytes
+    (and the source still has the size that was copied); otherwise why not."""
+    prog.phase = "verify"
+    prog.base = 0
+    prog.total = max(1, sum(sz for _r, k, sz in man if k == "f"))
+    for rel, kind, size in man:
+        s = src / rel if rel else src
+        d = dst / rel if rel else dst
+        try:
+            ss, ds = s.lstat(), d.lstat()
+        except OSError:
+            return f"“{rel or src.name}” is missing from the copy"
+        if kind == "d":
+            if not (stat.S_ISDIR(ss.st_mode) and stat.S_ISDIR(ds.st_mode)):
+                return f"“{rel or src.name}” changed while it was being moved"
+        elif kind == "l":
+            if not (stat.S_ISLNK(ds.st_mode) and os.readlink(s) == os.readlink(d)):
+                return f"the link “{rel or src.name}” did not copy exactly"
+        else:
+            if ss.st_size != size or ds.st_size != size:
+                return f"“{rel or src.name}” changed size while it was being moved"
+            if stat.S_ISREG(ss.st_mode) and not _same_bytes(str(s), str(d), prog):
+                return f"the copy of “{rel or src.name}” does not match the original"
+    return ""
+
+
+def _remove_verified(src: Path, man: list) -> int:
+    """Remove ONLY what the manifest lists (and was verified): files and links first,
+    then folders deepest-first with rmdir, which refuses a folder that is not empty.
+    Returns how many entries had to be left (something new appeared meanwhile)."""
+    left = 0
+    for rel, kind, _sz in man:
+        if kind == "d":
+            continue
+        try:
+            os.unlink(src / rel if rel else src)
+        except OSError:
+            left += 1
+    for rel, kind, _sz in sorted((m for m in man if m[1] == "d"), key=lambda m: -m[0].count("/") - len(m[0])):
+        try:
+            os.rmdir(src / rel if rel else src)
+        except OSError:
+            left += 1
+    return left
+
+
+def _stamp(p: Path) -> dict:
+    try:
+        st = p.stat()
+    except OSError:
+        return {}
+    is_dir = stat.S_ISDIR(st.st_mode)
+    d = {"mtime": int(st.st_mtime),
+         "mtimeText": time.strftime("%Y-%m-%d %H:%M", time.localtime(st.st_mtime))}
+    if is_dir:
+        n = _dir_items(str(p))
+        d["sizeText"] = ("1 item" if n == 1 else f"{n} items") if n >= 0 else "folder"
+    else:
+        d["size"] = st.st_size
+        d["sizeText"] = _fmt_size(st.st_size)
+    return d
+
+
 def cmd_conflicts(dest_raw: str, paths: list[str]) -> None:
     """Names that already exist in the destination (so the window can ask
-    Replace / Skip / Keep both). Copying a file into its own folder is not a clash:
-    that always makes "name (2)"."""
+    Replace / Skip / Keep both), with both sides' size and date so the choice is
+    informed. Copying a file into its own folder is not a clash: that always makes
+    "name (2)"."""
     dest_dir = Path(dest_raw)
     clashes = []
     for raw in paths:
         src = Path(raw)
         dst = dest_dir / src.name
         if os.path.lexists(dst) and not _same(src, dst):
+            a, b = _stamp(dst), _stamp(src)
             clashes.append({"name": src.name, "dir": dst.is_dir() and not dst.is_symlink(),
-                            "src": str(src)})
+                            "src": str(src), "dst": str(dst), "old": a, "new": b,
+                            "newer": (b.get("mtime", 0) > a.get("mtime", 0)),
+                            "srcDir": src.is_dir() and not src.is_symlink()})
     out({"ok": True, "clashes": clashes})
 
 
@@ -979,7 +1268,12 @@ def cmd_xfer(op: str, dest_raw: str, policy_raw: str, paths: list[str]) -> None:
     """Copy / move with a per-name policy {name: replace|skip|both}. Default is
     keep both ("name (2)"). Replace first moves the old item to the Trash, so
     nothing is lost. SIGTERM stops cleanly: the item being written is removed
-    again, finished items stay, and the last line says which is which."""
+    again, finished items stay, and the last line says which is which.
+
+    A move inside one drive is a rename. A move to another drive is
+    copy -> fsync -> verify (every file's bytes) -> remove ONLY the verified
+    source entries; if the copy does not match, the copy is removed and the
+    original stays. Every finished copy / move / replace is one undo step."""
     G = gio()
     signal.signal(signal.SIGTERM, _on_stop)
     signal.signal(signal.SIGINT, _on_stop)
@@ -1000,10 +1294,14 @@ def cmd_xfer(op: str, dest_raw: str, policy_raw: str, paths: list[str]) -> None:
     total = sum(_tree_size(s) for s in srcs)
     prog = _Progress(total, len(srcs))
     made, failed, moved, skipped, replaced, removed = [], [], [], [], [], []
+    replaced_undo = []                 # trash records of what Replace put in the Trash
+    left_behind = 0
     cancelled = False
-    done_names = []
     for i, src in enumerate(srcs):
         prog.index = i + 1
+        prog.name = src.name
+        prog.phase = "copy"
+        prog.tick(0, force=True)
         dst = None
         created = False
         try:
@@ -1037,39 +1335,48 @@ def cmd_xfer(op: str, dest_raw: str, policy_raw: str, paths: list[str]) -> None:
                     continue
                 except ValueError:
                     pass
-                n_ok, n_bad, _u = _trash_core([str(want)])
+                n_ok, n_bad, undo_items = _trash_core([str(want)])
                 if n_bad or os.path.lexists(want):
                     failed.append(f"The old “{src.name}” could not be moved to the Trash, so it was not replaced.")
                     continue
                 replaced.append(src.name)
+                replaced_undo += undo_items
                 dst = want
             else:
                 dst = _unique(dest_dir, src.name)
             created = True
             if op == "move":
+                renamed = False
                 try:
                     G.File.new_for_path(str(src)).move(
                         G.File.new_for_path(str(dst)),
                         G.FileCopyFlags.NOFOLLOW_SYMLINKS | G.FileCopyFlags.NO_FALLBACK_FOR_MOVE
                         | G.FileCopyFlags.ALL_METADATA, None, None, None)
-                    prog.base += _tree_size(dst)
+                    renamed = True
                 except _Cancelled:
                     raise
-                except Exception:
-                    # Different filesystem: copy, then remove the original
-                    # only once the copy finished without an error.
-                    _copy_tree(src, dst, prog)
-                    try:
-                        if src.is_dir() and not src.is_symlink():
-                            shutil.rmtree(src)
-                        else:
-                            os.unlink(src)
-                    except OSError as e2:
-                        failed.append(plain(e2, src.name) + " The copy was made; the original is still there.")
+                except Exception:  # noqa: BLE001 — another drive (or no rename): copy + verify
+                    renamed = False
+                if renamed:
+                    prog.base += _tree_size(dst)
+                else:
+                    man = []
+                    base0 = prog.base
+                    _copy_tree(src, dst, prog, man)
+                    _fsync_tree(dst)
+                    t0, b0 = prog.total, prog.base
+                    why = _verify_copy(src, dst, man, prog)
+                    prog.phase, prog.total, prog.base = "copy", t0, b0
+                    if why:
+                        _rm_made(dst)
+                        created = False
+                        prog.base = base0 + _tree_size(src)
+                        failed.append(f"Not moved: {why}. The original was kept and the copy removed.")
+                        continue
+                    left_behind += _remove_verified(src, man)
             else:
                 _copy_tree(src, dst, prog)
             made.append(str(dst))
-            done_names.append(src.name)
             created = False
             if op == "move":
                 moved.append([str(src), str(dst)])
@@ -1083,9 +1390,18 @@ def cmd_xfer(op: str, dest_raw: str, policy_raw: str, paths: list[str]) -> None:
                 removed.append(src.name)
             failed.append(plain(e, src.name))
         prog.tick(0, force=True)
-    if moved:
-        journal_add({"t": "move", "pairs": moved,
-                     "label": f"Moved {_short([os.path.basename(m[1]) for m in moved])}"})
+    # one undo step for the whole operation (and what Replace put in the Trash)
+    steps = []
+    if replaced_undo:
+        steps.append({"t": "trash", "items": replaced_undo})
+    if op == "move" and moved:
+        steps.append({"t": "move", "pairs": moved})
+    elif op == "copy" and made:
+        steps.append({"t": "copy", "made": made})
+    if steps:
+        names = [os.path.basename(m) for m in made] or [s.name for s in srcs]
+        lab = (f"Moved {_short(names)}" if op == "move" else f"Copied {_short(names)}")
+        journal_add(steps[0] if len(steps) == 1 else {"t": "multi", "steps": steps}, lab)
     verb = "moved" if op == "move" else "copied"
     n = len(srcs)
     bits = []
@@ -1104,13 +1420,16 @@ def cmd_xfer(op: str, dest_raw: str, policy_raw: str, paths: list[str]) -> None:
             bits.append(f"The unfinished “{removed[0]}” was removed.")
     if skipped:
         bits.append(f"Skipped {len(skipped)} that already existed.")
+    if left_behind:
+        bits.append(f"{left_behind} item{'s were' if left_behind != 1 else ' was'} left in the original "
+                    "place (new since the move started, in use, or not removable); nothing unverified was removed.")
     if replaced and not cancelled and not failed:
         bits.append(f"Replaced {len(replaced)}; the old {'one is' if len(replaced) == 1 else 'ones are'} in the Trash.")
     elif replaced:
         bits.append("The old version of what was replaced is in the Trash.")
     out({"ok": not failed and not cancelled, "done": True, "op": op, "made": made,
          "cancelled": cancelled, "skipped": skipped, "replaced": replaced, "removed": removed,
-         "error": failed[0] if failed else "", "failed": len(failed),
+         "error": failed[0] if failed else "", "failed": len(failed), "undoable": bool(steps),
          "summary": " ".join(bits)})
 
 
@@ -1230,6 +1549,10 @@ def _make_thumb(src: Path, kind: str) -> str:
     uri = src.as_uri()
     if kind == "video":
         argv = ["ffmpegthumbnailer", "-i", str(src), "-o", str(tmp), "-s", str(THUMB_PX), "-c", "png"]
+    elif kind == "pdf":
+        # first page -> png, then stamped like any other thumbnail below
+        argv = ["pdftoppm", "-f", "1", "-l", "1", "-scale-to", str(THUMB_PX), "-png", "-singlefile",
+                str(src), str(tmp)[:-4]]
     else:
         argv = ["magick", str(src) + "[0]", "-auto-orient", "-thumbnail",
                 f"{THUMB_PX}x{THUMB_PX}>", "-set", "Thumb::URI", uri,
@@ -1238,7 +1561,14 @@ def _make_thumb(src: Path, kind: str) -> str:
         r = subprocess.run(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
     except (OSError, subprocess.TimeoutExpired):
         r = None
-    if (r is None or r.returncode != 0 or not tmp.exists()) and kind != "video":
+    if kind == "pdf" and r is not None and r.returncode == 0 and tmp.exists():
+        try:
+            subprocess.run(["magick", str(tmp), "-set", "Thumb::URI", uri, "-set", "Thumb::MTime",
+                            str(int(st.st_mtime)), "png:" + str(tmp)], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=20)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    if (r is None or r.returncode != 0 or not tmp.exists()) and kind not in ("video", "pdf"):
         try:
             tmp.unlink()
         except OSError:
@@ -1271,7 +1601,7 @@ def cmd_thumbs(paths: list[str]) -> None:
     for raw in paths:
         p = Path(raw)
         k = _kind(p.name, False)
-        if k not in ("image", "video"):
+        if k not in ("image", "video", "pdf"):
             continue
         try:
             t = _make_thumb(p, k)
@@ -1739,14 +2069,40 @@ def _matcher(query: str):
     return lambda name: all(w in name.lower() for w in words)
 
 
+_SEARCH_KINDS = {"folder": {"folder"}, "image": {"image"}, "video": {"video"}, "audio": {"audio"},
+                 "doc": {"doc", "pdf", "text"}, "archive": {"archive"}, "code": {"code"}}
+
+
+def _content_hit(path: str, q: str) -> bool:
+    """Plain-text files up to 4 MiB whose text contains every word of the query."""
+    try:
+        if os.path.getsize(path) > 4 * 1024 * 1024:
+            return False
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError:
+        return False
+    if b"\x00" in data[:4096]:
+        return False
+    txt = data.decode("utf-8", errors="ignore").lower()
+    return all(w in txt for w in q.lower().split())
+
+
 def search_walk(root: Path, query: str, hidden: bool, cap: int = SEARCH_CAP,
-                seconds: float = SEARCH_SECONDS):
+                seconds: float = SEARCH_SECONDS, opts: dict = None):
     """Breadth-first walk under `root` (shallow results first). Yields
     ("hit", rec) and finally ("done", {count, capped, scanned, timeout}).
     Never follows symlinked folders; skips .cache, node_modules and .git
     everywhere, and other dot-folders unless `hidden`."""
     from collections import deque
-    match = _matcher(query)
+    opts = opts or {}
+    name_match = _matcher(query) if query.strip() else (lambda name: True)
+    kinds = _SEARCH_KINDS.get(str(opts.get("type") or "any"))
+    since = float(opts.get("since") or 0)
+    contents = bool(opts.get("contents")) and query.strip() and "*" not in query and "?" not in query
+
+    def match(name):           # the name test; kind / date / contents are checked below
+        return name_match(name) or contents
     t0 = time.monotonic()
     queue = deque([root])
     count = scanned = 0
@@ -1782,7 +2138,22 @@ def search_walk(root: Path, query: str, hidden: bool, cap: int = SEARCH_CAP,
                             is_dir = ent.is_dir(follow_symlinks=True)
                         except OSError:
                             pass
+                    ok = True
+                    if kinds is not None and _kind(name, is_dir) not in kinds:
+                        ok = False
+                    if ok and since and st.st_mtime < since:
+                        ok = False
+                    via = ""
+                    if ok and not name_match(name):
+                        ok = (not is_dir) and _content_hit(os.path.join(d, name), query)
+                        via = "contents"
+                    if not ok:
+                        if is_dir:
+                            queue.append(Path(d) / name)
+                        continue
                     rec = _rec(Path(d) / name, name, st, is_dir)
+                    if via:
+                        rec["via"] = via
                     rel = os.path.relpath(str(d), str(root))
                     rec["where"] = "" if rel == "." else rel
                     yield ("hit", rec)
@@ -1795,16 +2166,25 @@ def search_walk(root: Path, query: str, hidden: bool, cap: int = SEARCH_CAP,
     yield ("done", {"count": count, "capped": capped, "scanned": scanned, "timeout": timeout})
 
 
-def cmd_search(raw_root: str, hidden: bool, query: str) -> None:
+def cmd_search(raw_root: str, hidden: bool, query: str, opts_raw: str = "") -> None:
     """Streams {"hits": [...]} lines, then {"done": true, ...}. The window
-    cancels by killing this process; a closed pipe ends it quietly."""
+    cancels by killing this process; a closed pipe ends it quietly.
+    opts (json): {type: any|folder|image|video|audio|doc|archive|code,
+    since: epoch seconds (modified after), contents: bool}."""
     root = Path(os.path.expanduser(raw_root or str(HOME)))
-    if raw_root.startswith("trash:") or not root.is_dir():
+    try:
+        opts = json.loads(opts_raw) if opts_raw else {}
+    except ValueError:
+        opts = {}
+    if raw_root.startswith(("trash:", "recent:", "starred:")) or not root.is_dir():
         out({"ok": False, "done": True, "error": "Search works inside a folder", "count": 0})
+        return
+    if not query.strip() and (opts.get("type") in (None, "", "any")) and not opts.get("since"):
+        out({"ok": True, "done": True, "count": 0, "capped": False, "scanned": 0, "timeout": False})
         return
     batch, last = [], time.monotonic()
     try:
-        for kind, val in search_walk(root, query, hidden):
+        for kind, val in search_walk(root, query, hidden, opts=opts):
             if kind == "hit":
                 batch.append(val)
                 if len(batch) >= 25 or time.monotonic() - last > 0.2:
@@ -1818,45 +2198,60 @@ def cmd_search(raw_root: str, hidden: bool, query: str) -> None:
         os._exit(0)
 
 
-# ── undo journal (last 20: trash, rename, move) ───────────────────────
+# ── undo / redo journal (last 20 each) ────────────────────────────────
+# Every entry has an inverse, so an undo pushes the inverse onto the redo list and
+# a redo pushes its inverse back. Nothing here deletes for good: undoing a copy or
+# a "new folder" moves those items to the Trash.
 UNDO_MAX = 20
 STATE_HOME = Path(os.environ.get("XDG_STATE_HOME") or (HOME / ".local/state"))
 JOURNAL = STATE_HOME / "nyxus/files-undo.json"
+REDO = STATE_HOME / "nyxus/files-redo.json"
 
 
-def _journal_load() -> list:
+def _jload(f: Path) -> list:
     try:
-        j = json.loads(JOURNAL.read_text(encoding="utf-8"))
+        j = json.loads(f.read_text(encoding="utf-8"))
         return j if isinstance(j, list) else []
     except (OSError, ValueError):
         return []
 
 
-def _journal_save(items: list) -> None:
-    JOURNAL.parent.mkdir(parents=True, exist_ok=True)
-    tmp = JOURNAL.with_name(JOURNAL.name + f".{os.getpid()}.tmp")
+def _journal_load() -> list:
+    return _jload(JOURNAL)
+
+
+def _jsave(f: Path, items: list) -> None:
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f.name + f".{os.getpid()}.tmp")
     tmp.write_text(json.dumps(items[-UNDO_MAX:]), encoding="utf-8")
-    os.replace(tmp, JOURNAL)
+    os.replace(tmp, f)
 
 
 def _journal_edit(fn) -> object:
-    """Read-modify-write under an flock, so two helpers never lose an entry."""
+    """Read-modify-write of BOTH lists under one flock, so two helpers never lose an entry."""
     import fcntl
     JOURNAL.parent.mkdir(parents=True, exist_ok=True)
     with open(JOURNAL.with_name(JOURNAL.name + ".lock"), "w") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)
-        items = _journal_load()
-        res = fn(items)
-        _journal_save(items)
+        undo, redo = _jload(JOURNAL), _jload(REDO)
+        res = fn(undo, redo)
+        _jsave(JOURNAL, undo)
+        _jsave(REDO, redo)
         return res
 
 
-def journal_add(entry: dict) -> None:
-    """Remember one undoable action. Never lets a journal problem fail the
-    operation the user actually asked for."""
+def journal_add(entry: dict, label: str = None) -> None:
+    """Remember one undoable action (a new action clears the redo list). Never lets
+    a journal problem fail the operation the user actually asked for."""
     entry = dict(entry, ts=int(time.time()))
+    if label:
+        entry["label"] = label
+
+    def add(undo, redo):
+        undo.append(entry)
+        redo.clear()
     try:
-        _journal_edit(lambda items: items.append(entry))
+        _journal_edit(add)
     except OSError:
         pass
 
@@ -1882,10 +2277,21 @@ def _trash_lookup(orig: str) -> str:
     return best
 
 
-def _undo_one(e: dict) -> tuple[int, list]:
+def _trash_paths(paths: list) -> tuple:
+    """Trash `paths` (those that still exist) -> (done, failed, inverse entry)."""
+    live = [p for p in paths if os.path.lexists(p)]
+    gone = [f"{os.path.basename(p)} is gone" for p in paths if not os.path.lexists(p)]
+    done, failed, items = _trash_core(live)
+    return done, gone + failed, {"t": "trash", "items": items}
+
+
+def _undo_one(e: dict) -> tuple:
+    """Revert one entry -> (done, failed messages, inverse entry or None)."""
     done, failed = 0, []
     t = e.get("t")
+    lab = e.get("label", "")
     if t == "trash":
+        back = []
         for it in e.get("items", []):
             orig = it.get("orig", "")
             name = it.get("name") or _trash_lookup(orig)
@@ -1904,22 +2310,29 @@ def _undo_one(e: dict) -> tuple[int, list]:
                 except OSError:
                     pass
                 done += 1
+                back.append(str(dest))
             except OSError as ex:
-                failed.append(f"{os.path.basename(orig)}: {ex}")
-    elif t == "rename":
+                failed.append(plain(ex, os.path.basename(orig)))
+        return done, failed, ({"t": "restored", "paths": back, "label": lab} if back else None)
+    if t in ("restored", "copy", "create"):
+        paths = e.get("paths") or e.get("made") or []
+        done, failed, inv = _trash_paths(paths)
+        inv["label"] = lab
+        return done, failed, (inv if inv["items"] else None)
+    if t == "rename":
         old, new = Path(e["old"]), Path(e["new"])
         if not os.path.lexists(new):
-            failed.append(f"{new.name} is gone")
-        elif os.path.lexists(old):
-            failed.append(f"“{old.name}” is taken again")
-        else:
-            try:
-                os.rename(new, old)
-                done += 1
-            except OSError as ex:
-                failed.append(str(ex))
-    elif t == "move":
-        for src, dst in e.get("pairs", []):
+            return 0, [f"{new.name} is gone"], None
+        if os.path.lexists(old):
+            return 0, [f"“{old.name}” is taken again"], None
+        try:
+            os.rename(new, old)
+        except OSError as ex:
+            return 0, [plain(ex, new.name)], None
+        return 1, [], {"t": "rename", "old": str(new), "new": str(old), "label": lab}
+    if t in ("move", "renames"):
+        pairs_back = []
+        for src, dst in reversed(e.get("pairs", [])):
             s, d = Path(src), Path(dst)
             if not os.path.lexists(d):
                 failed.append(f"{d.name} is gone")
@@ -1927,36 +2340,76 @@ def _undo_one(e: dict) -> tuple[int, list]:
             try:
                 s.parent.mkdir(parents=True, exist_ok=True)
                 target = _unique(s.parent, s.name) if os.path.lexists(s) else s
-                shutil.move(str(d), str(target))
+                if t == "renames" and target.parent == d.parent:
+                    os.rename(d, target)
+                else:
+                    shutil.move(str(d), str(target))
                 done += 1
+                pairs_back.append([str(d), str(target)])
             except OSError as ex:
-                failed.append(f"{d.name}: {ex}")
-    else:
-        failed.append("unknown action")
-    return done, failed
+                failed.append(plain(ex, d.name))
+        return done, failed, ({"t": t, "pairs": pairs_back, "label": lab} if pairs_back else None)
+    if t == "chmod":
+        p = Path(e["path"])
+        try:
+            os.chmod(p, int(e["old"], 8))
+        except (OSError, ValueError) as ex:
+            return 0, [plain(ex, p.name)], None
+        return 1, [], {"t": "chmod", "path": str(p), "old": e["new"], "new": e["old"], "label": lab}
+    if t == "multi":
+        invs = []
+        for step in reversed(e.get("steps", [])):
+            d, f, inv = _undo_one(step)
+            done += d
+            failed += f
+            if inv:
+                invs.append(inv)
+        return done, failed, ({"t": "multi", "steps": invs, "label": lab} if invs else None)
+    return 0, ["That step cannot be undone"], None
 
 
-def cmd_undo() -> None:
-    """Revert the newest journal entry (Ctrl+Z). An entry that cannot be
-    reverted is dropped with a message, so Ctrl+Z never gets stuck on it."""
-    def pop(items):
-        return items.pop() if items else None
+def _step(src_list: str) -> None:
+    """Undo (src_list 'undo') or redo ('redo') the newest entry of that list."""
+    def pop(undo, redo):
+        lst = undo if src_list == "undo" else redo
+        return lst.pop() if lst else None
     try:
         e = _journal_edit(pop)
     except OSError as ex:
-        out({"ok": False, "error": str(ex)})
+        out({"ok": False, "error": plain(ex)})
         return
     if e is None:
-        out({"ok": False, "error": "Nothing to undo", "empty": True})
+        out({"ok": False, "empty": True,
+             "error": "Nothing to undo" if src_list == "undo" else "Nothing to redo"})
         return
-    done, failed = _undo_one(e)
-    out({"ok": not failed, "done": done, "label": e.get("label", ""),
-         "error": failed[0] if failed else "", "left": len(_journal_load())})
+    done, failed, inv = _undo_one(e)
+    if inv:
+        inv["ts"] = int(time.time())
+
+        def push(undo, redo):
+            (redo if src_list == "undo" else undo).append(inv)
+        try:
+            _journal_edit(push)
+        except OSError:
+            pass
+    u, r = _jload(JOURNAL), _jload(REDO)
+    out({"ok": not failed and done > 0, "done": done, "label": e.get("label", ""),
+         "error": failed[0] if failed else "", "left": len(u),
+         "nextUndo": u[-1].get("label", "") if u else "", "nextRedo": r[-1].get("label", "") if r else ""})
+
+
+def cmd_undo() -> None:
+    _step("undo")
+
+
+def cmd_redo() -> None:
+    _step("redo")
 
 
 def cmd_undolist() -> None:
-    items = _journal_load()
-    out({"ok": True, "items": [i.get("label", "") for i in reversed(items)]})
+    u, r = _jload(JOURNAL), _jload(REDO)
+    out({"ok": True, "items": [i.get("label", "") for i in reversed(u)],
+         "redo": [i.get("label", "") for i in reversed(r)]})
 
 
 # ── quick preview (Space) ──────────────────────────────────────────────
@@ -2009,12 +2462,15 @@ def _render_cached_fn(src: Path, st, fn, tag: str) -> str:
 
 
 def cmd_preview(raw: str) -> None:
+    out(_preview_dict(raw))
+
+
+def _preview_dict(raw: str) -> dict:
     p = Path(os.path.expanduser(raw))
     try:
         st = p.stat()
     except OSError as e:
-        out({"ok": False, "error": str(e)})
-        return
+        return {"ok": False, "kind": "none", "error": plain(e, p.name), "note": plain(e, p.name)}
     is_dir = stat.S_ISDIR(st.st_mode)
     r = {"ok": True, "kind": "none", "name": p.name or str(p), "src": "", "text": "", "note": "",
          "sizeText": "—" if is_dir else _fmt_size(int(st.st_size)),
@@ -2056,7 +2512,7 @@ def cmd_preview(raw: str) -> None:
                 head = fh.read(PREVIEW_TEXT_BYTES + 1)
         except OSError as e:
             head = None
-            r["note"] = str(e)
+            r["note"] = plain(e, p.name)
         if head is not None:
             if b"\x00" in head[:4096]:
                 r["note"] = "No preview for this kind of file"
@@ -2065,7 +2521,512 @@ def cmd_preview(raw: str) -> None:
                 r.update(kind="text", text=txt)
                 if len(head) > PREVIEW_TEXT_BYTES:
                     r["note"] = "Showing the first 24 KiB"
+    return r
+
+
+# ═══ 2026-11-30 · app-files-1130 · the full file manager ═══════════════
+AIO = Path(__file__).resolve().parent / "archive-io.py"     # the Archive app's helper (same tree)
+
+
+def _valid_name(name: str) -> str:
+    """'' if `name` can be a file name here, else why not (one sentence)."""
+    if not name or not name.strip():
+        return "A name cannot be empty."
+    if "/" in name or "\x00" in name:
+        return "A name cannot contain “/”."
+    if name in (".", ".."):
+        return "That name cannot be used."
+    if len(name.encode("utf-8")) > 255:
+        return "That name is too long."
+    return ""
+
+
+def cmd_renames(raw_json: str) -> None:
+    """Batch rename: [[path, new name], ...]. Every pair is checked first (valid
+    name, no two the same, nothing already there) and NOTHING is renamed unless all
+    of them pass, so a batch never half-happens because of a clash. One undo step."""
+    try:
+        pairs = json.loads(raw_json or "[]")
+    except ValueError:
+        out({"ok": False, "error": "The rename list could not be read."})
+        return
+    plan, targets, problems = [], set(), []
+    for item in pairs:
+        if not isinstance(item, list) or len(item) != 2:
+            continue
+        src, new = Path(str(item[0])), str(item[1]).strip()
+        if new == src.name:
+            continue
+        why = _valid_name(new)
+        if why:
+            problems.append(f"“{new}”: {why}")
+            continue
+        if not os.path.lexists(src):
+            problems.append(f"“{src.name}” is gone.")
+            continue
+        dst = src.parent / new
+        key = str(dst)
+        if key in targets:
+            problems.append(f"Two items would both be called “{new}”.")
+            continue
+        if os.path.lexists(dst) and not _same(src, dst):
+            problems.append(f"“{new}” already exists.")
+            continue
+        targets.add(key)
+        plan.append((src, dst))
+    if problems:
+        out({"ok": False, "error": problems[0] + (f" ({len(problems) - 1} more problem"
+                                                  f"{'s' if len(problems) > 2 else ''})" if len(problems) > 1 else ""),
+             "problems": problems[:20], "count": 0})
+        return
+    done = []
+    for src, dst in plan:
+        try:
+            if os.path.lexists(dst) and not _same(src, dst):        # appeared meanwhile: stop, never overwrite
+                raise FileExistsError(errno.EEXIST, "exists")
+            os.rename(src, dst)
+            done.append([str(src), str(dst)])
+        except OSError as e:
+            if done:
+                journal_add({"t": "renames", "pairs": done}, f"Renamed {len(done)} items")
+            out({"ok": False, "count": len(done), "error": plain(e, src.name)})
+            return
+    if done:
+        journal_add({"t": "renames", "pairs": done},
+                    f"Renamed {_short([Path(d[0]).name for d in done])}")
+    out({"ok": True, "count": len(done), "paths": [d[1] for d in done],
+         "message": "Nothing to rename" if not done else
+         (f"Renamed “{Path(done[0][0]).name}”" if len(done) == 1 else f"Renamed {len(done)} items")})
+
+
+def cmd_chmod(raw: str, octal: str) -> None:
+    """Change permissions of your own file or folder (never someone else's). Undoable."""
+    p = Path(raw)
+    try:
+        st = p.lstat()
+        new = int(octal, 8)
+    except (OSError, ValueError) as e:
+        out({"ok": False, "error": plain(e, p.name)})
+        return
+    if stat.S_ISLNK(st.st_mode):
+        out({"ok": False, "error": "A link has no permissions of its own; change the file it points to."})
+        return
+    if st.st_uid != os.getuid():
+        out({"ok": False, "error": f"“{p.name}” belongs to someone else, so its permissions cannot be changed here."})
+        return
+    if new & ~0o7777:
+        out({"ok": False, "error": "Those permissions are not valid."})
+        return
+    old = st.st_mode & 0o7777
+    if old == new:
+        out({"ok": True, "message": "Nothing changed", "mode": stat.filemode(st.st_mode), "octal": oct(old)[2:].zfill(4)})
+        return
+    try:
+        os.chmod(p, new)
+    except OSError as e:
+        out({"ok": False, "error": plain(e, p.name)})
+        return
+    journal_add({"t": "chmod", "path": str(p), "old": oct(old)[2:], "new": oct(new)[2:]},
+                f"Changed permissions of “{p.name}”")
+    st2 = p.lstat()
+    out({"ok": True, "mode": stat.filemode(st2.st_mode), "octal": oct(st2.st_mode & 0o7777)[2:].zfill(4),
+         "message": f"Permissions of “{p.name}” changed"})
+
+
+def _dims(p: Path) -> str:
+    try:
+        from PIL import Image  # noqa: PLC0415
+        with Image.open(p) as im:
+            return f"{im.width} × {im.height}"
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        r = subprocess.run(["magick", "identify", "-format", "%w × %h", str(p) + "[0]"],
+                           capture_output=True, text=True, timeout=8)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def _duration(p: Path) -> str:
+    secs = 0.0
+    if p.suffix.lower() == ".wav":
+        try:
+            import wave  # noqa: PLC0415
+            with wave.open(str(p)) as wf:
+                secs = wf.getnframes() / float(wf.getframerate() or 1)
+        except Exception:  # noqa: BLE001
+            secs = 0.0
+    if not secs and shutil.which("ffprobe"):
+        try:
+            r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                "-of", "csv=p=0", str(p)], capture_output=True, text=True, timeout=8)
+            secs = float((r.stdout or "0").strip() or 0)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            secs = 0.0
+    if not secs:
+        return ""
+    s = int(round(secs))
+    return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
+
+
+def _archive_peek(p: Path) -> dict:
+    if not AIO.exists():
+        return {}
+    try:
+        r = subprocess.run([sys.executable, "-I", str(AIO), "list", str(p)], capture_output=True,
+                           text=True, timeout=12, stdin=subprocess.DEVNULL)
+        j = json.loads((r.stdout or "").strip().splitlines()[-1])
+    except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
+        return {}
+    if not j.get("ok", True) and j.get("password"):
+        return {"locked": True}
+    rows = j.get("entries") or []
+    names = []
+    for row in rows[:14]:
+        if isinstance(row, dict):
+            nm = row.get("name") or row.get("path") or ""
+            names.append(nm + ("/" if row.get("dir") else ""))
+    return {"members": names, "memberCount": j.get("count", len(rows))}
+
+
+def cmd_info(raw: str) -> None:
+    """Everything the preview pane shows for one item."""
+    p = Path(raw)
+    try:
+        lst = p.lstat()
+    except OSError as e:
+        out({"ok": False, "error": plain(e, p.name)})
+        return
+    broken = stat.S_ISLNK(lst.st_mode) and not os.path.exists(p)
+    st = lst if broken else p.stat()
+    is_dir = stat.S_ISDIR(st.st_mode)
+    kind = _kind(p.name, is_dir)
+    fmt = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t))  # noqa: E731
+    try:
+        owner = pwd.getpwuid(st.st_uid).pw_name
+    except KeyError:
+        owner = str(st.st_uid)
+    r = {"ok": True, "path": raw, "name": p.name or raw, "dir": is_dir, "kind": kind,
+         "where": str(p.parent).replace(str(HOME), "~", 1),
+         "modified": fmt(st.st_mtime), "accessed": fmt(st.st_atime),
+         "mode": stat.filemode(st.st_mode), "octal": oct(st.st_mode & 0o7777)[2:].zfill(4),
+         "owner": owner, "link": os.readlink(p) if stat.S_ISLNK(lst.st_mode) else "", "broken": broken,
+         "mime": "inode/directory" if is_dir else ("inode/symlink" if broken else _mime(raw)),
+         "starred": os.path.abspath(raw) in set(_starred_load())}
+    if is_dir:
+        n = _dir_items(raw)
+        r["items"] = n
+        r["sizeText"] = ("1 item" if n == 1 else f"{n} items") if n >= 0 else ""
+        use = _usage(raw)
+        if use:
+            r.update({"usedFrac": use["usedFrac"], "freeText": use["freeText"], "diskText": use["sizeText"]})
+        out(r)
+        return
+    r["size"] = st.st_size
+    r["sizeText"] = _fmt_size(st.st_size) + (f" ({st.st_size:,} bytes)" if st.st_size >= 1024 else "")
+    if broken:
+        out(r)
+        return
+    if kind == "image":
+        r["dims"] = _dims(p)
+    if kind in ("audio", "video"):
+        r["duration"] = _duration(p)
+    if kind == "video":
+        try:
+            t = _make_thumb(p, "video")
+        except OSError:
+            t = ""
+        if t:
+            r["previewKind"], r["src"] = "image", t
+    if kind == "archive":
+        r.update(_archive_peek(p))
+    if "previewKind" not in r:
+        pv = _preview_dict(raw)
+        r["previewKind"] = pv.get("kind", "none")
+        r["src"] = pv.get("src", "")
+        r["text"] = (pv.get("text") or "")[:3000]
+        r["note"] = pv.get("note", "")
     out(r)
+
+
+def cmd_propsmulti(paths: list) -> None:
+    """Properties of a selection: how many, how big (measured, max 3 s), what kinds."""
+    total, files, dirs, partial = 0, 0, 0, False
+    kinds: dict = {}
+    deadline = time.monotonic() + 3.0
+    for raw in paths:
+        p = Path(raw)
+        try:
+            st = p.lstat()
+        except OSError:
+            continue
+        if stat.S_ISDIR(st.st_mode):
+            dirs += 1
+            kinds["folder"] = kinds.get("folder", 0) + 1
+            if not partial:
+                for root, ds, fs in os.walk(p):
+                    for f in fs:
+                        try:
+                            total += os.lstat(os.path.join(root, f)).st_size
+                        except OSError:
+                            pass
+                    if time.monotonic() > deadline:
+                        partial = True
+                        break
+        else:
+            files += 1
+            total += st.st_size
+            k = _kind(p.name, False)
+            kinds[k] = kinds.get(k, 0) + 1
+    parents = sorted({str(Path(x).parent) for x in paths})
+    out({"ok": True, "count": len(paths), "files": files, "folders": dirs,
+         "sizeText": ("≥ " if partial else "") + _fmt_size(total), "size": total,
+         "kinds": kinds, "where": parents[0].replace(str(HOME), "~", 1) if len(parents) == 1 else f"{len(parents)} folders"})
+
+
+def cmd_checksum(raw: str, algo: str) -> None:
+    algo = algo if algo in ("md5", "sha1", "sha256", "sha512") else "sha256"
+    h = hashlib.new(algo)
+    p = Path(raw)
+    try:
+        with open(p, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+    except OSError as e:
+        out({"ok": False, "error": plain(e, p.name)})
+        return
+    out({"ok": True, "algo": algo, "sum": h.hexdigest()})
+
+
+def _templates_dir() -> Path:
+    t = _xdg_user_dirs().get("XDG_TEMPLATES_DIR")
+    return t if t is not None and t != HOME else HOME / "Templates"
+
+
+def _templates() -> list:
+    d = _templates_dir()
+    try:
+        return sorted([e.path for e in os.scandir(d) if e.is_file() and not e.name.startswith(".")],
+                      key=lambda x: os.path.basename(x).lower())[:20]
+    except OSError:
+        return []
+
+
+def cmd_templates() -> None:
+    out({"ok": True, "dir": str(_templates_dir()),
+         "templates": [{"path": t, "name": os.path.basename(t), "kind": _kind(os.path.basename(t), False)}
+                       for t in _templates()]})
+
+
+def cmd_newfrom(tpl: str, dest_dir: str) -> None:
+    src, d = Path(tpl), Path(dest_dir)
+    if not src.is_file():
+        out({"ok": False, "error": "That template is not there any more."})
+        return
+    dst = _unique(d, src.name)
+    try:
+        fd = os.open(dst, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)   # claim the name: never overwrite
+        with os.fdopen(fd, "wb") as fo, open(src, "rb") as fi:
+            shutil.copyfileobj(fi, fo)
+        shutil.copymode(src, dst)
+    except OSError as e:
+        out({"ok": False, "error": plain(e, dst.name)})
+        return
+    journal_add({"t": "create", "paths": [str(dst)]}, f"New “{dst.name}”")
+    out({"ok": True, "path": str(dst)})
+
+
+def cmd_link(paths: list) -> None:
+    made, failed = [], []
+    for raw in paths:
+        p = Path(raw)
+        stem, ext = (p.name, "")
+        if not p.is_dir() and "." in p.name[1:]:
+            stem, ext = p.name.rsplit(".", 1)
+            ext = "." + ext
+        dst = _unique(p.parent, f"{stem} (link){ext}")
+        try:
+            os.symlink(p.name, dst)          # relative: the link survives moving the pair together
+            made.append(str(dst))
+        except OSError as e:
+            failed.append(plain(e, p.name))
+    if made:
+        journal_add({"t": "create", "paths": made}, f"Made {len(made)} link{'s' if len(made) != 1 else ''}")
+    out({"ok": not failed, "count": len(made), "paths": made, "error": failed[0] if failed else "",
+         "message": f"Link made: {os.path.basename(made[0])}" if len(made) == 1 else f"{len(made)} links made"})
+
+
+_FMT_EXT = {"zip": ".zip", "tar.gz": ".tar.gz", "tar.xz": ".tar.xz", "tar.zst": ".tar.zst", "7z": ".7z"}
+
+
+def cmd_formats() -> None:
+    fm = ["zip", "tar.gz", "tar.xz", "tar.zst"] if _archive_tool() else []
+    if shutil.which("7z") or shutil.which("7zz"):
+        fm.append("7z")
+    out({"ok": True, "formats": fm})
+
+
+def cmd_compress(fmt: str, name: str, paths: list) -> None:
+    """One archive of everything given, next to the first item. Never overwrites
+    (a free name is chosen); a failed archive is removed again. Undoable."""
+    srcs = [Path(x) for x in paths if x and os.path.lexists(x)]
+    if not srcs:
+        out({"ok": False, "error": "Nothing to put in an archive."})
+        return
+    ext = _FMT_EXT.get(fmt)
+    if not ext:
+        out({"ok": False, "error": "That archive format is not available."})
+        return
+    parent = srcs[0].parent
+    name = (name or "").strip()
+    if name.lower().endswith(ext):
+        name = name[:-len(ext)]
+    if not name:
+        name = srcs[0].name if len(srcs) == 1 else (parent.name + " files" if parent.name else "Archive")
+        if len(srcs) == 1 and not srcs[0].is_dir() and "." in name[1:]:
+            name = name.rsplit(".", 1)[0]
+    why = _valid_name(name + ext)
+    if why:
+        out({"ok": False, "error": why})
+        return
+    dest = _unique(parent, name + ext)
+    if fmt == "7z":
+        tool = shutil.which("7z") or shutil.which("7zz")
+        if not tool:
+            out({"ok": False, "error": "7z is not installed."})
+            return
+        argv = [tool, "a", "-y", "-bso0", "-bsp0", str(dest)] + [str(s) for s in srcs]
+    else:
+        tool = _archive_tool()
+        if not tool:
+            out({"ok": False, "error": "No archive tool is installed (bsdtar)."})
+            return
+        argv = [tool, "-a", "-cf", str(dest)]
+        for sp in srcs:
+            nm = sp.name if not sp.name.startswith("-") else "./" + sp.name
+            argv += ["-C", str(sp.parent), nm]
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=3600, stdin=subprocess.DEVNULL)
+        rc, err = r.returncode, r.stderr.lower()
+    except subprocess.TimeoutExpired:
+        rc, err = 1, "timeout"
+    if rc != 0:
+        _rm_made(dest)                    # only ever the file this call just created (name was free)
+        msg = ("No permission to read one of the files, so no archive was made." if "permission denied" in err
+               else "Not enough free space for the archive." if "no space" in err
+               else "The archive could not be made.")
+        out({"ok": False, "error": msg})
+        return
+    journal_add({"t": "create", "paths": [str(dest)]}, f"Compressed into “{dest.name}”")
+    out({"ok": True, "path": str(dest), "count": len(srcs),
+         "message": f"Archive made: {dest.name} ({len(srcs)} item{'s' if len(srcs) != 1 else ''})"})
+
+
+def _aio(args: list, timeout: int = 3600) -> dict:
+    try:
+        r = subprocess.run([sys.executable, "-I", str(AIO)] + args, capture_output=True, text=True,
+                           timeout=timeout, stdin=subprocess.DEVNULL)
+        return json.loads((r.stdout or "").strip().splitlines()[-1])
+    except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
+        return {"ok": False, "error": "The Archive helper did not answer."}
+
+
+def cmd_extract2(mode: str, policy: str, paths: list) -> None:
+    """Extract through the Archive app's helper (archive-io.py), which never overwrites:
+    'here' merges into the archive's folder with policy ask|both|skip (ask reports clashes,
+    writes nothing), 'folder' unpacks into a new folder named after the archive. Files never
+    passes 'replace' (archive-io's replace overwrites; Files only replaces via the Trash)."""
+    if not AIO.exists():
+        cmd_extract(mode, paths)            # the older bsdtar path (keeps existing files)
+        return
+    policy = policy if policy in ("ask", "both", "skip") else "ask"
+    made, tally, failed = [], {"new": 0, "skipped": 0, "renamed": 0}, []
+    for i, raw in enumerate(paths):
+        a = Path(raw)
+        if mode == "folder":
+            j = _aio(["extract", str(a), "fresh"])
+        else:
+            j = _aio(["extract", str(a), "into", str(a.parent), policy])
+        if j.get("clash"):
+            out({"ok": False, "clash": True, "archive": str(a), "names": j.get("names", []),
+                 "count": j.get("count", 0), "remaining": paths[i:], "done": made})
+            return
+        if j.get("password"):
+            failed.append(f"“{a.name}” is locked with a password. Open it in Archive to enter it.")
+            continue
+        if not j.get("ok"):
+            failed.append(j.get("error") or f"“{a.name}” could not be extracted.")
+            continue
+        for k in tally:
+            tally[k] += int(j.get(k) or 0)
+        if j.get("dest"):
+            made.append(j["dest"])
+    if mode == "folder" and made:
+        journal_add({"t": "create", "paths": made}, f"Extracted into {_short([os.path.basename(m) for m in made])}")
+    msg = f"Extracted {tally['new']} item{'s' if tally['new'] != 1 else ''}"
+    if tally["renamed"]:
+        msg += f"; {tally['renamed']} kept both (renamed)"
+    if tally["skipped"]:
+        msg += f"; {tally['skipped']} already there skipped"
+    out({"ok": not failed, "made": made, "message": msg + ".", "error": failed[0] if failed else "",
+         "password": any("password" in f for f in failed)})
+
+
+def cmd_complete(text: str, cwd: str) -> None:
+    t = os.path.expandvars(os.path.expanduser(text.strip()))
+    if not t.startswith("/"):
+        base = cwd if cwd and cwd.startswith("/") else str(HOME)
+        t = os.path.join(base, t)
+    d, pre = os.path.split(t)
+    try:
+        names = sorted([e.name + ("/" if e.is_dir() else "") for e in os.scandir(d or "/")
+                        if e.name.lower().startswith(pre.lower()) and (pre.startswith(".") or not e.name.startswith("."))],
+                       key=str.lower)[:40]
+    except OSError:
+        names = []
+    common = os.path.commonprefix(names) if names else ""
+    if len(names) > 1 and common.endswith("/"):
+        common = common[:-1]
+    shown = text.strip()
+    head = shown[:len(shown) - len(pre)] if pre and shown.endswith(pre) else (shown if shown.endswith("/") else shown + "/")
+    out({"ok": True, "dir": d, "matches": names, "completion": (head + common) if common else "",
+         "unique": len(names) == 1})
+
+
+PREFS = Path(os.environ.get("XDG_CONFIG_HOME") or (HOME / ".config")) / "nyxus/files-prefs.json"
+_PREF_KEYS = {"viewMode": ("list", "grid", "columns"), "sortKey": ("name", "date", "size", "type"),
+              "sortDesc": (True, False), "showHidden": (True, False), "zoom": (0, 1, 2, 3),
+              "previewPane": (True, False), "foldersFirst": (True, False)}
+
+
+def _prefs_load() -> dict:
+    try:
+        j = json.loads(PREFS.read_text(encoding="utf-8"))
+        return {k: v for k, v in j.items() if k in _PREF_KEYS and v in _PREF_KEYS[k]} if isinstance(j, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def cmd_prefs(action: str, raw: str) -> None:
+    cur = _prefs_load()
+    if action == "set":
+        try:
+            j = json.loads(raw or "{}")
+        except ValueError:
+            j = {}
+        for k, v in (j.items() if isinstance(j, dict) else []):
+            if k in _PREF_KEYS and v in _PREF_KEYS[k]:
+                cur[k] = v
+        try:
+            PREFS.parent.mkdir(parents=True, exist_ok=True)
+            tmp = PREFS.with_name(PREFS.name + f".{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(cur, indent=1), encoding="utf-8")
+            os.replace(tmp, PREFS)
+        except OSError as e:
+            out({"ok": False, "error": plain(e)})
+            return
+    out({"ok": True, "prefs": cur})
 
 
 def main() -> None:
@@ -2103,7 +3064,40 @@ def main() -> None:
         elif op == "copypath":
             cmd_copypath(rest)
         elif op == "extract":
+            if len(a) > 2 and a[2] in ("ask", "both", "skip"):
+                cmd_extract2(arg, a[2], a[3:])
+            else:
+                cmd_extract2(arg, "ask", a[2:])
+        elif op == "extract-old":
             cmd_extract(arg, a[2:])
+        elif op == "star":
+            cmd_star(arg, a[2:])
+        elif op == "redo":
+            cmd_redo()
+        elif op == "renames":
+            cmd_renames(arg)
+        elif op == "chmod":
+            cmd_chmod(arg, a[2] if len(a) > 2 else "")
+        elif op == "info":
+            cmd_info(arg)
+        elif op == "propsmulti":
+            cmd_propsmulti(rest)
+        elif op == "checksum":
+            cmd_checksum(arg, a[2] if len(a) > 2 else "sha256")
+        elif op == "templates":
+            cmd_templates()
+        elif op == "newfrom":
+            cmd_newfrom(arg, a[2] if len(a) > 2 else "")
+        elif op == "link":
+            cmd_link(rest)
+        elif op == "formats":
+            cmd_formats()
+        elif op == "compress":
+            cmd_compress(arg, a[2] if len(a) > 2 else "", a[3:])
+        elif op == "complete":
+            cmd_complete(arg, a[2] if len(a) > 2 else "")
+        elif op == "prefs":
+            cmd_prefs(arg or "get", a[2] if len(a) > 2 else "")
         elif op == "bookmark":
             cmd_bookmark(arg, a[2] if len(a) > 2 else "", a[3] if len(a) > 3 else "")
         elif op == "mount":
@@ -2129,7 +3123,7 @@ def main() -> None:
         elif op == "resolve":
             cmd_resolve(arg, a[2] if len(a) > 2 else "")
         elif op == "search":
-            cmd_search(arg, len(a) > 2 and a[2] == "1", " ".join(a[3:]))
+            cmd_search(arg, len(a) > 2 and a[2] == "1", a[3] if len(a) > 3 else "", a[4] if len(a) > 4 else "")
         elif op == "undo":
             cmd_undo()
         elif op == "undolist":
