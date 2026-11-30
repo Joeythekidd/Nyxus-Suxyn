@@ -23,8 +23,8 @@ Item {
     function _h(c) { var s = Qt.rgba(c.r, c.g, c.b, 1).toString(); return s.length === 9 ? "#" + s.substring(3) : s; }
 
     readonly property string _head: "M32 5 C46 5 53.8 16 53.8 29 C53.8 40 48 48 41 54.5 C38 57.4 35 59 32 59 C29 59 26 57.4 23 54.5 C16 48 10.2 40 10.2 29 C10.2 16 18 5 32 5 Z"
-    readonly property string _eyeR: "M49.5 30.1 C44.5 29.3 40 29.8 35.7 30.6 C34.6 34 34.4 38.5 34.7 42.3 C41 42.2 47.5 38 49.5 30.1 Z"
-    readonly property string _eyeL: "M14.5 30.1 C19.5 29.3 24 29.8 28.3 30.6 C29.4 34 29.6 38.5 29.3 42.3 C23 42.2 16.5 38 14.5 30.1 Z"
+    readonly property string _eyeR: "M49.5 30.1 C45 29.2 39.5 29.2 35.4 30.2 C33.8 30.7 33.6 33 33.8 36 C34 39.5 34.3 41.8 35.6 42.5 C42 42.8 47.6 38 49.5 30.1 Z"
+    readonly property string _eyeL: "M14.5 30.1 C19 29.2 24.5 29.2 28.6 30.2 C30.2 30.7 30.4 33 30.2 36 C30 39.5 29.7 41.8 28.4 42.5 C22 42.8 16.4 38 14.5 30.1 Z"
     readonly property string _moon: "M42 6.5 A26 26 0 1 0 57.5 42 A21 21 0 1 1 42 6.5 Z"
 
     readonly property string _grad: "<defs><linearGradient id='g' x1='0' y1='0' x2='0.35' y2='1'>"
