@@ -209,46 +209,90 @@ def _shift_months(d: datetime, months: int) -> datetime:
     return d.replace(year=y, month=m, day=day)
 
 
+def _gen(base: datetime, rep: str, interval: int, wk: list, k0: int):
+    """Occurrences of a rule in order, starting at step k0 (a fast-forward
+    the caller may use when it does not need to count from the beginning)."""
+    k = k0
+    if rep == "weekly" and wk:
+        mon = base - timedelta(days=base.weekday())
+        while True:
+            wstart = mon + timedelta(weeks=k * interval)
+            for wd in wk:
+                dt = wstart + timedelta(days=wd)
+                if dt >= base:
+                    yield dt
+            k += 1
+    while True:
+        if rep == "daily":
+            yield base + timedelta(days=k * interval)
+        elif rep == "weekly":
+            yield base + timedelta(weeks=k * interval)
+        elif rep == "monthly":
+            # From the ORIGINAL date each time (31 Jan -> 28 Feb -> 31 Mar).
+            yield _shift_months(base, k * interval)
+        elif rep == "yearly":
+            yield _shift_months(base, 12 * k * interval)
+        else:
+            return
+        k += 1
+
+
+def rule_of(item: dict) -> tuple:
+    """(repeat, interval, weekdays[0=Mon], count, until) with safe defaults."""
+    rep = (item.get("repeat") or "none").lower()
+    try:
+        interval = max(1, min(99, int(item.get("interval") or 1)))
+    except (TypeError, ValueError):
+        interval = 1
+    wk = []
+    for x in item.get("weekdays") or []:
+        try:
+            if 0 <= int(x) <= 6 and int(x) not in wk:
+                wk.append(int(x))
+        except (TypeError, ValueError):
+            pass
+    try:
+        count = max(0, int(item.get("count") or 0))
+    except (TypeError, ValueError):
+        count = 0
+    return rep, interval, sorted(wk), count, item.get("until") or ""
+
+
 def occurrences(item: dict, start: date, end: date) -> list[datetime]:
     """Every datetime `item` lands on within [start, end] inclusive.
 
     A non-repeating item yields at most one. A repeating one is expanded
-    lazily and CAPPED -- an unbounded `while` here would hang the UI the
-    first time somebody made a daily event and then scrolled to the year
-    3000, which is exactly the kind of thing a calendar gets asked to do."""
+    lazily and CAPPED. Rules: repeat none|daily|weekly|monthly|yearly, plus
+    the additive `interval` (every N), `weekdays` (weekly: [0..6], Monday=0),
+    `count` (stop after N occurrences) and `until` (last day, ISO)."""
     base = _parse(item.get("due"))
     if base is None:
         return []
-    rep = (item.get("repeat") or "none").lower()
+    rep, interval, wk, count, until = rule_of(item)
     if rep not in REPEATS or rep == "none":
         return [base] if start <= base.date() <= end else []
-
-    out, cur, guard, k = [], base, 0, 0
-    # Fast-forward to the window instead of stepping from the epoch.
-    if rep == "daily" and cur.date() < start:
-        cur += timedelta(days=(start - cur.date()).days)
-    while cur.date() <= end and guard < 4000:
-        guard += 1
-        if cur.date() >= start:
-            out.append(cur)
-        k += 1
-        if rep == "daily":
-            cur += timedelta(days=1)
-        elif rep == "weekly":
-            cur += timedelta(weeks=1)
-        elif rep == "monthly":
-            # From the ORIGINAL date each time. Stepping cur by one month
-            # compounds the clamp: 31 Jan -> 28 Feb -> 28 Mar (never 31 Mar).
-            cur = _shift_months(base, k)
-        elif rep == "yearly":
-            cur = _shift_months(base, 12 * k)
-        else:
-            break
     ex = set(item.get("exdates") or [])
-    until = item.get("until")
-    if ex or until:
-        out = [c for c in out if c.date().isoformat() not in ex
-               and (not until or c.date().isoformat() <= until)]
+    k0 = 0
+    if not count and base.date() < start:
+        # Fast-forward (one step short, so nothing in the window is skipped).
+        # Not when counting: the Nth occurrence has to be counted from the start.
+        days = (start - base.date()).days
+        k0 = max(0, {"daily": days // interval, "weekly": days // (7 * interval),
+                     "monthly": days // (31 * interval), "yearly": days // (366 * interval)}[rep] - 1)
+    out, n, guard = [], 0, 0
+    for cur in _gen(base, rep, interval, wk, k0):
+        guard += 1
+        if guard > 20000:
+            break
+        if count:
+            n += 1
+            if n > count:
+                break
+        day = cur.date()
+        if day > end or (until and day.isoformat() > until):
+            break
+        if day >= start and day.isoformat() not in ex:
+            out.append(cur)
     return out
 
 
