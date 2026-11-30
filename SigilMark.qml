@@ -23,8 +23,8 @@ Item {
     function _h(c) { var s = Qt.rgba(c.r, c.g, c.b, 1).toString(); return s.length === 9 ? "#" + s.substring(3) : s; }
 
     readonly property string _head: "M32 5 C46 5 53.8 16 53.8 29 C53.8 40 48 48 41 54.5 C38 57.4 35 59 32 59 C29 59 26 57.4 23 54.5 C16 48 10.2 40 10.2 29 C10.2 16 18 5 32 5 Z"
-    readonly property string _eyeR: "M49.5 30.1 C45 29.2 39.5 29.2 35.4 30.2 C33.8 30.7 33.6 33 33.8 36 C34 39.5 34.3 41.8 35.6 42.5 C42 42.8 47.6 38 49.5 30.1 Z"
-    readonly property string _eyeL: "M14.5 30.1 C19 29.2 24.5 29.2 28.6 30.2 C30.2 30.7 30.4 33 30.2 36 C30 39.5 29.7 41.8 28.4 42.5 C22 42.8 16.4 38 14.5 30.1 Z"
+    readonly property string _eyeR: "M 49.5 30.2 C 45 30 39.5 31.8 36.4 36.8 C 35.2 38.8 34.8 41 35 43.2 C 40.5 43.4 45.5 41.5 47.8 37.5 C 48.7 35.5 49.4 32.8 49.5 30.2 Z"
+    readonly property string _eyeL: "M14.5 30.2 C19 30 24.5 31.8 27.6 36.8 C28.8 38.8 29.2 41 29 43.2 C23.5 43.4 18.5 41.5 16.2 37.5 C15.3 35.5 14.6 32.8 14.5 30.2 Z"
     readonly property string _moon: "M42 6.5 A26 26 0 1 0 57.5 42 A21 21 0 1 1 42 6.5 Z"
 
     readonly property string _grad: "<defs><linearGradient id='g' x1='0' y1='0' x2='0.35' y2='1'>"
@@ -38,8 +38,6 @@ Item {
         var body = "";
         if (layer === "fill") {
             body = "<path d='" + shapes[0] + "' fill='url(#f)'/>";
-            for (var i = 1; i < shapes.length; i++)
-                body += "<path d='" + shapes[i] + "' fill='" + _h(cBot) + "' fill-opacity='0.30'/>";
         } else {
             for (var j = 0; j < shapes.length; j++)
                 body += "<path d='" + shapes[j] + "' fill='none' stroke='url(#g)' stroke-width='" + (j === 0 ? 2.1 : 1.7)
