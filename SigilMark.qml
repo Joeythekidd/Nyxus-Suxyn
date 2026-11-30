@@ -22,7 +22,7 @@ Item {
 
     function _h(c) { var s = Qt.rgba(c.r, c.g, c.b, 1).toString(); return s.length === 9 ? "#" + s.substring(3) : s; }
 
-    readonly property string _head: "M32 4 C45 4 54 13 54 25 C54 35 47.5 42.5 42 48.5 C39.5 51.5 38 57 32 57 C26 57 24.5 51.5 22 48.5 C16.5 42.5 10 35 10 25 C10 13 19 4 32 4 Z"
+    readonly property string _head: "M32 4 C45 4 54 13 54 25 C54 35 48 43 42 49 C38.5 52.5 36.5 57 32 57 C27.5 57 25.5 52.5 22 49 C16 43 10 35 10 25 C10 13 19 4 32 4 Z"
     readonly property string _eyeR: "M51 17.5 C43.5 17.5 35.5 24.5 33 36 C41 38.5 49 33.5 51.6 25.5 C52.4 22.5 52.4 19.2 51 17.5 Z"
     readonly property string _eyeL: "M13 17.5 C20.5 17.5 28.5 24.5 31 36 C23 38.5 15 33.5 12.4 25.5 C11.6 22.5 11.6 19.2 13 17.5 Z"
     readonly property string _moon: "M42 6.5 A26 26 0 1 0 57.5 42 A21 21 0 1 1 42 6.5 Z"
