@@ -187,6 +187,13 @@ PanelWindow {
     // or not (BarSpectrum § THE KEEP-OUT: a keep-out that changes under the
     // pointer makes the words jump). Same size, same places.
     readonly property string quietMode: SettingsStore.stringValue("bar_quiet", "quiet")
+
+    // ── the layered-glass inlay (mock/bar-layered 2026-11-30) ─────────────
+    // The tiles are drawn by BarSeam (BarInlay.qml), in the window that owns the paint. This window keeps
+    // every input, the captions, pips, wordmark, clock; it only publishes where its row is.
+    readonly property bool inlayOn: SettingsStore.stringValue("bar_inlay", "on") !== "off"
+    Binding { target: BarGeo; property: "on"; value: bar.inlayOn }
+    Binding { target: BarGeo; property: "reveal"; value: bar.reveal }
     readonly property bool quietOn: bar.quietMode === "quiet"
                                     || (bar.quietMode === "music" && bar.musicUp)
     readonly property bool _barMenuOpen: Menu.open && bar.screen
@@ -1318,8 +1325,12 @@ PanelWindow {
                 }
             }
 
+            Binding { target: BarGeo; property: "sigilX"; value: sigil.x }
+            Binding { target: BarGeo; property: "sigilLit"; value: sigil.lit }
+            Binding { target: BarGeo; property: "sigilEngaged"; value: Bus.launcherOpen }
             Sigil {
                 id: mark
+                visible: !bar.inlayOn
                 anchors.verticalCenter: parent.verticalCenter
                 lit: sigil.lit
                 engaged: Bus.launcherOpen
@@ -1382,6 +1393,7 @@ PanelWindow {
                 gain: 1.35
                 Sigil {
                     id: markMirror
+                    visible: !bar.inlayOn
                     anchors.left: parent.left
                     anchors.bottom: parent.bottom
                     lit: sigil.lit
@@ -1453,6 +1465,8 @@ PanelWindow {
             // magnification wave is a function of distance from this, so it lives
             // on the Row rather than in each slot.
             property int hoverIndex: -1
+            Binding { target: BarGeo; property: "rowX"; value: row.x }
+            Binding { target: BarGeo; property: "hover"; value: row.hoverIndex }
 
             function itemAtKey(k) {
                 for (var i = 0; i < children.length; i++)
@@ -1570,6 +1584,7 @@ PanelWindow {
                         width: bar.barIconPx + 12
                         height: bar.barIconPx + 12
                         CrystalGem {
+                            visible: !bar.inlayOn
                             anchors.fill: parent
                             hot: slot.hovered
                             on: slot.modelData.focused || slot.modelData.running

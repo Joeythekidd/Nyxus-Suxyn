@@ -468,3 +468,8 @@ ShotPinCard 1.0 ShotPinCard.qml
 ShotCountdownCard 1.0 ShotCountdownCard.qml
 NoteRender      1.0 NoteRender.qml
 NotesTasks      1.0 NotesTasks.qml
+singleton BarGeo 1.0 BarGeo.qml
+BarInlay 1.0 BarInlay.qml
+InlayTile 1.0 InlayTile.qml
+SigilMark 1.0 SigilMark.qml
+EdgeDissolve 1.0 EdgeDissolve.qml

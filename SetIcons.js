@@ -626,3 +626,22 @@ function discUrl(name, p) {
     _cache[ck] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
     return _cache[ck];
 }
+
+// ---- the ink glyph for the bar glass tiles (mock/bar-layered 2026-11-30) ---------------------------
+// A ring-less, ground-less house glyph on a transparent field at the DISC tier optical size, ONE ink, so the
+// bar tile and the Start disc are literally one drawing. Same glyphSvg + DISC_FIT as discUrl.
+var _etchCache = {};
+function glyphEtchUrl(name, color, faint) {
+    if (color === undefined || color === null || String(color) === "") return "";
+    var r = resolve(name), k = r.glyph, c = String(color), f = faint === undefined ? 0.35 : +faint;
+    var key = "etch|" + k + "|" + c + "|" + f;
+    if (_etchCache[key]) return _etchCache[key];
+    var fit = _fit("gen:" + k), sw = 2.7 / fit[0];
+    var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" width=\"64\" height=\"64\">"
+        + "<g transform=\"translate(" + n(32 + fit[1]) + " " + n(32 + fit[2]) + ") scale(" + n3(1.72 * fit[0])
+        + ") translate(-12 -12)\" fill=\"none\" stroke=\"" + c + "\" stroke-width=\"" + n3(sw)
+        + "\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
+        + glyphSvg(k, c, f, DISC_SLASH["gen:" + k]) + "</g></svg>";
+    _etchCache[key] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    return _etchCache[key];
+}

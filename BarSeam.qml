@@ -24,6 +24,14 @@ import QtQuick
 PanelWindow {
     id: seam
 
+    // -- TOP-EDGE DISSOLVE · owner 2026-11-29/30 (mock/bar-layered) ---------
+    // The floor gradient already thins out of the wallpaper; the glass Pane and the Swirl paint still cut
+    // HARD at chromeH, and that straight line is the edge the owner kept seeing. Both are now cut by one
+    // eased mask: clear at the rim, solid from `edgeDissolve` px down, so the bar thins into the desktop
+    // and the living swirl fades up through it. Eased, not linear (a ramp has a visible start; a visible
+    // start is a line). Setting `bar_dissolve` (px, 0 = off, default 34).
+    readonly property int edgeDissolve: Math.max(0, Math.min(60, parseInt(SettingsStore.stringValue("bar_dissolve", "34"))))
+
     anchors { left: true; right: true; bottom: true }
     implicitHeight: Theme.chromeH
     exclusionMode: ExclusionMode.Ignore
@@ -296,6 +304,8 @@ PanelWindow {
     }
     Pane {
         visible: seam.seamGlass
+        layer.enabled: seam.edgeDissolve > 0
+        layer.effect: EdgeDissolve { fadePx: seam.edgeDissolve }
         anchors.fill: parent
         elevation: 0
         // ⚠ LOCAL, NOT THE TOKEN. Theme.panelMid is read by the clock, the
@@ -415,6 +425,8 @@ PanelWindow {
         id: paint
         opaque: false
         clip: false
+        layer.enabled: seam.edgeDissolve > 0
+        layer.effect: EdgeDissolve { fadePx: seam.edgeDissolve }
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         anchors.bottomMargin: -(Theme.paintH / 2)
         height: Theme.paintH
@@ -1035,6 +1047,12 @@ PanelWindow {
         contourColor: Theme.tokenAccentPrimary
         contourTintAmount: 0.85
         musicActive: Beat.hot
+    }
+
+    // The bar's tiles, in THIS window, above the paint they are lit by (owner 2026-11-30).
+    BarInlay {
+        id: inlay
+        paintItem: paint
     }
 
     property double _lastDrop: 0
