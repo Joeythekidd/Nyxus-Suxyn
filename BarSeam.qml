@@ -1200,13 +1200,13 @@ PanelWindow {
         // DARKER AND RICHER (owner, against ref 50: it measures mean 55 with a black
         // point of 0.9; ours measured 130 with a floor of 45). The fog is the whole
         // image now, so the plate's darkness is not doing any of the work.
-        exposure: seam.airBar ? (Theme.lookMagma ? 0.24 : 0.28)
+        exposure: seam.airBar ? (Theme.lookMagma ? 0.80 : 0.98)   // was 0.28 after the 'widget proportions' round: that is what hid the rise
                               : (Theme.lookMagma ? 0.92 : (seam.occluder ? 1.30 : 1.15))
         // ref 50 measures 0.561 mean saturation against our 0.334: coral that is coral
         // and teal that is teal, not pale mint.
-        saturation: seam.airBar ? 0.78
+        saturation: seam.airBar ? 1.10
                                 : (Theme.lookMagma ? 1.22 : (seam.occluder ? 1.45 : 1.22))
-        sheen: seam.airBar ? 0.04 : (Theme.lookMagma ? 0.35 : (seam.occluder ? 0.12 : 0.18))
+        sheen: seam.airBar ? 0.12 : (Theme.lookMagma ? 0.35 : (seam.occluder ? 0.12 : 0.18))
         // ── TRK-3396 · THE TOP EDGE FADES · owner 2026-08-28 ────────────
         // "almost like this, I tried to get it better as fading and darker."
         // The screenshots show why: the paint stops at a HARD HORIZONTAL LINE
