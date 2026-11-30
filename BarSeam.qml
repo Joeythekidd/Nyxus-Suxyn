@@ -21,6 +21,7 @@ import Quickshell
 import Quickshell.Wayland
 import QtQuick
 import QtQuick.Effects
+import Quickshell.Io
 import "FogMusic.js" as FM
 
 PanelWindow {
@@ -1632,6 +1633,40 @@ PanelWindow {
             // USB 08-26: dropAt dy=-1.6 shot the seam up and down on
             // hover. Wake is a stroke, not a rocket — feed, don't dollop.
             paint.feedAt(nx, 0.32);
+        }
+    }
+
+    // Live diagnosis of the bar paint (bar-live-fix 2026-11-30). The harness has no layer shell, so the
+    // real window/solver values can only be read here: `qs ipc call barseam state`. `set` writes ONE
+    // property on the paint (or on the seam, prefix "seam.") for a live test; nothing is persisted and
+    // a shell restart restores the file values.
+    IpcHandler {
+        target: "barseam"
+        function state(): string {
+            const p = paint, w = seam;
+            const o = {
+                win: { w: w.width, h: w.height, visible: w.visible, airH: w.airH, barLift: w.barLift,
+                       airStyle: w.airStyle, fogKind: w.fogKind, ownBody: w.ownBody,
+                       edgeDissolve: w.edgeDissolve, openFade: w.openFade },
+                paint: { x: p.x, y: p.y, w: p.width, h: p.height, visible: p.visible, opacity: p.opacity,
+                         running: p.running, windowExposed: p.windowExposed, winVisible: p._winVisible,
+                         tier: p._tier, frozen: p._frozen, saving: p._saving, stimulus: p._stimulus,
+                         introAt: p._introAt, sfx: p._sfx, simW: p._simW, simH: p._simH,
+                         dyeW: p._dyeW, dyeH: p._dyeH, layer: p.layer.enabled, alwaysAlive: p.alwaysAlive,
+                         paintMode: p.paintMode, fog: p.fog, openTop: p.openTop, headroom: p.headroom,
+                         fogBed: p.fogBed, intensity: p.intensity },
+                glass: { visible: glassBase.visible, h: glassBase.height },
+                sys: { gpuClass: Sys.gpuClass, gpuStep: Sys.swirlGpuStep,
+                       hasBattery: Sys.hasBattery, charging: Sys.batteryCharging }
+            };
+            return JSON.stringify(o);
+        }
+        function set(prop: string, json: string): string {
+            try {
+                const v = JSON.parse(json);
+                if (prop.indexOf("seam.") === 0) seam[prop.slice(5)] = v; else paint[prop] = v;
+                return "ok " + prop + "=" + json;
+            } catch (e) { return "error " + e; }
         }
     }
 }
