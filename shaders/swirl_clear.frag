@@ -12,6 +12,11 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     float value;         // reference: pressure = 0.8
+#ifdef NYX_OPEN_TOP
+    // bar-fog-perf 2026-12-01: never read. Swirl.qml `_kickChain` writes a step counter into z so this
+    // pass is marked dirty on every solver step (the open-top chain steps by schedule, not by `live`).
+    vec4 texel;
+#endif
 };
 layout(binding = 1) uniform sampler2D uTexture;
 

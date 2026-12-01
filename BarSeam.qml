@@ -22,6 +22,7 @@ import Quickshell.Wayland
 import QtQuick
 import QtQuick.Effects
 import Quickshell.Io
+import Quickshell.Hyprland
 import "FogMusic.js" as FM
 
 PanelWindow {
@@ -166,6 +167,36 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
     color: "transparent"
+
+    // ── WHEN NOBODY CAN SEE THE BAR, THE FOG STOPS (bar-fog-perf 2026-12-01) ──
+    // The bar's fog never sleeps (`alwaysAlive`), so it has to be told when it is out of sight:
+    //   locked      the session lock is up (shell.qml passes Lock's own `locked`)
+    //   fullscreen  a TRUE-fullscreen window (Hyprland mode 2, not maximise = mode 1, which keeps
+    //               the bar) is the active window on this monitor: it covers Bottom and Top layers
+    //   stalled     the window stopped presenting frames (blanked output, VT switch, no frame
+    //               callbacks): Swirl.stallGate, which counts frames instead of guessing
+    // While any holds, the solver, the display pass and every layer that samples it are idle and
+    // the last frame stays; it carries on from there the moment the bar can be seen again.
+    property bool locked: false
+    readonly property var _hlMonitor: Hyprland.monitorFor(seam.screen)
+    readonly property var _topIpc: {
+        const t = Hyprland.activeToplevel;
+        return (t && t.lastIpcObject) ? t.lastIpcObject : null;
+    }
+    readonly property bool fullscreenOver: !!(seam._topIpc && seam._hlMonitor
+                                              && seam._topIpc.monitor === seam._hlMonitor.id
+                                              && (seam._topIpc.fullscreen & 2) !== 0)
+    Timer { id: fsRefresh; interval: 40; repeat: false; onTriggered: Hyprland.refreshToplevels() }
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            const n = event.name;
+            if (n === "fullscreen" || n === "openwindow" || n === "closewindow"
+                || n === "activewindowv2" || n === "workspacev2" || n === "monitorfocus")
+                fsRefresh.restart();
+        }
+    }
+    readonly property bool fogHeld: seam.locked || seam.fullscreenOver
     // TRK-4214: shell.log's BarSeam loops pointed at the shell.qml delegate
     // lines because this component wrote `onHdmiScreen` from `seam.screen`
     // during creation while `visible` was bound to that same flag. Eligibility
@@ -980,6 +1011,13 @@ PanelWindow {
         alwaysAlive: true
         batterySaver: false
         restOpacity: 1.0
+        // bar-fog-perf: out of sight = idle (see WHEN NOBODY CAN SEE THE BAR above)
+        hold: seam.fogHeld
+        stallGate: true
+        // bar-fog-perf: the resting rate. `bar_fog_idle_hz` (0 or >= 72 = always maxStepHz). Music, a
+        // strike, the bar's pointer (Bus.paint), the intro and the lyric view all put it back on 72 Hz.
+        idleStepHz: Math.max(0, parseInt(SettingsStore.stringValue("bar_fog_idle_hz", "48")) || 0)
+        busy: fogMusic.busy
         // TRK-3473 (owner, 08-30, on the clean reverted base): "the swirls
         // need to move smoother… when I hover over it to activate". The sim
         // was stepping at the 60 Hz reference on a 144 Hz panel — motion
@@ -1652,10 +1690,27 @@ PanelWindow {
         height: Theme.chromeH
     }
 
+    // ── THE TILES SEE THE PAINT THROUGH ITS OWN LAYER (bar-fog-perf 2026-12-01) ──
+    // BarInlay takes its own ShaderEffectSource on `paintItem`. Handed `paint`, that source rendered
+    // the paint's whole subtree a second time every step — the fog view, ~45 texture taps a pixel over
+    // 1920x294 — and because two renderers then shared the view's node, whichever one pulled the new
+    // dye second asked the window for one more frame: the seam drew ~150 frames a second for 72 steps.
+    // Measured in the fence: hiding the tiles alone took 8% of a core and 9% of the GPU off the bar.
+    // So BarInlay is handed this instead: a copy of the paint's OWN layer texture (paint.layer is on
+    // for the edge dissolve), the same pixels at the same size, drawn by a one-tap pass. The tiles see
+    // exactly what they saw. If the layer is ever off, BarInlay gets `paint` itself, as before.
+    Image { id: paintStub; visible: false }    // a texture provider for the moment the layer is off
+    ShaderEffect {
+        id: paintMirror
+        x: paint.x; y: paint.y
+        width: paint.width; height: paint.height
+        visible: false
+        property var source: paint.layer.enabled ? paint : paintStub
+    }
     // The bar's tiles, in THIS window, above the paint they are lit by (owner 2026-11-30).
     BarInlay {
         id: inlay
-        paintItem: paint
+        paintItem: paint.layer.enabled ? paintMirror : paint
     }
 
     property double _lastDrop: 0
@@ -1699,7 +1754,7 @@ PanelWindow {
         // the solver clock and every item under the paint: what is drawn, what is live, shader status
         function deep(): string {
             const p = paint;
-            const out = { time: p.time, prime: p._primeSteps, stepNow: p._stepNow, dt: p.dt, items: [] };
+            const out = { time: p.time, prime: p._primeSteps, stepNow: p._stepNow, steps: p._stepCount, dt: p.dt, items: [] };
             function walk(it, depth, path) {
                 if (!it || depth > 4) return;
                 const kids = it.children || [];
