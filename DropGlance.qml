@@ -466,12 +466,19 @@ Item {
     }
 
     // ══ HEADER · time, weather, now playing — one slim line ══════════════
-    RowLayout {
+    // Centred (owner 2026-12-01: \"make that center, not all to one side\"): time · weather · now playing
+    // sit in the middle of the sheet; PIN OPEN keeps the right edge. Whole pixels (pixel-perfect rule).
+    Item {
         id: hdr
         x: g.padX
         y: g.padTop
         width: g.sheetW - g.padX * 2
         height: g.hdrH
+    RowLayout {
+        id: hdrGroup
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(implicitWidth, hdr.width - 2 * (pinBtn.width + Theme.s7))
+        x: Math.round((hdr.width - width) / 2)
         spacing: Theme.s7
 
         // clock
@@ -548,9 +555,12 @@ Item {
             }
         }
 
-        Item { Layout.fillWidth: true }
+    }
 
         Mini {
+            id: pinBtn
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
             text: g.pinned ? qsTr("PINNED OPEN") : qsTr("PIN OPEN")
             on: g.pinned
             onClicked: g.pinned = !g.pinned
