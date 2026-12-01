@@ -107,11 +107,16 @@ Singleton {
     property string _nightApplied: ""
     property int _nightRestarts: 0
     property string _iccApplied: ""
-    onNightOnChanged: { applier._nightRestarts = 0; applier.applyNight(); }
-    onNightTempChanged: applier.applyNight()
-    onNightWhenChanged: applier.applyNight()
-    onNightStartChanged: applier.applyNight()
-    onNightEndChanged: applier.applyNight()
+    // Qt.callLater, not a direct call (2026-12-01): these handlers can run
+    // BEFORE the `_nightSpec` binding has re-evaluated, so applyNight() saw
+    // the old spec == the applied one and returned — the switch moved and
+    // nothing happened (the Alienware's ON-with-no-wlsunset). Deferred, the
+    // binding has settled; callLater also folds the five into one call.
+    onNightOnChanged: { applier._nightRestarts = 0; Qt.callLater(applier.applyNight); }
+    onNightTempChanged: Qt.callLater(applier.applyNight)
+    onNightWhenChanged: Qt.callLater(applier.applyNight)
+    onNightStartChanged: Qt.callLater(applier.applyNight)
+    onNightEndChanged: Qt.callLater(applier.applyNight)
     onIccOutputChanged: applier.applyIcc()
     onIccProfileChanged: applier.applyIcc()
     Component.onCompleted: Qt.callLater(function () {
