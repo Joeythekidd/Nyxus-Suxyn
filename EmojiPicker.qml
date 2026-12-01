@@ -42,6 +42,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import QtQuick
 import QtQuick.Layouts
+import "./appkit"
 
 PanelWindow {
     id: root
@@ -168,16 +169,54 @@ PanelWindow {
         // filename it is an invalid character. `--trim-newline` is the long
         // name. `--` then guarantees a glyph can never be read as an option,
         // which matters the day this table grows an entry starting with `-`.
+        root.pickKeep(glyph);
+        Bus.emojiOpen = false;
+    }
+    // Phase 10: copy and STAY open (Shift+Enter, Ctrl/Shift+click, or the menu) — picking
+    // several in a row is what a real emoji panel is for. Each pick replaces the clipboard.
+    function pickKeep(glyph): void {
+        if (!glyph || glyph.length === 0) return;
         Quickshell.execDetached(["wl-copy", "-n", "--", glyph]);
         Bus.emojiPicked(glyph);
-
         var next = [glyph];
         for (var i = 0; i < root.recents.length; i++)
             if (root.recents[i] !== glyph) next.push(root.recents[i]);
         root.recents = next.slice(0, root.recentMax);
         recentsWriter.running = true;
-
-        Bus.emojiOpen = false;
+        root.flash = glyph;
+        flashT.restart();
+    }
+    property string flash: ""
+    Timer { id: flashT; interval: 1100; onTriggered: root.flash = "" }
+    function copyText(s): void {
+        if (!s || s.length === 0) return;
+        Quickshell.execDetached(["wl-copy", "-n", "--", s]);
+    }
+    // "U+1F600 U+FE0F" — every code point, so a sequence (flags, skin tones, ZWJ) reads true.
+    function codePoints(glyph): string {
+        var out = [], s = String(glyph);
+        for (var i = 0; i < s.length; i++) {
+            var c = s.codePointAt(i);
+            if (c > 0xffff) i++;
+            out.push("U+" + c.toString(16).toUpperCase());
+        }
+        return out.join(" ");
+    }
+    function removeRecent(glyph): void {
+        root.recents = root.recents.filter(function (g) { return g !== glyph; });
+        recentsWriter.running = true;
+    }
+    function tileMenu(it, idx): void {
+        root.cursor = idx;
+        var rows = [
+            { label: qsTr("Copy"), icon: "clip", hint: "Enter", action: function () { root.pick(it.e); } },
+            { separator: true },
+            { label: qsTr("Copy name"), icon: "type", action: function () { root.copyText(it.n); } },
+            { label: qsTr("Copy code point"), icon: "code", action: function () { root.copyText(root.codePoints(it.e)); } }
+        ];
+        if (root.recents.indexOf(it.e) >= 0)
+            rows.push({ separator: true }, { label: qsTr("Remove from recents"), icon: "x", action: function () { root.removeRecent(it.e); } });
+        Menu.openAtPointer(rows, root.screen, it.n || it.e, 0, 0, "");
     }
 
     // The one way to set the search text. `query` is DERIVED from the field —
@@ -347,6 +386,25 @@ PanelWindow {
                         focus: true
                         onTextChanged: { root.query = text; root.cursor = 0; }
                         onAccepted: if (root.shown.length > 0) root.pick(root.shown[root.cursor].e)
+                        // Phase 10: right-click Cut / Copy / Paste / Select all, like every field in the shell
+                        FieldMenu { target: field }
+                        Keys.onPressed: function (ev) {
+                            if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && (ev.modifiers & Qt.ShiftModifier)) {
+                                if (root.shown.length > 0) root.pickKeep(root.shown[root.cursor].e);
+                                ev.accepted = true;
+                            } else if (ev.key === Qt.Key_Menu || (ev.key === Qt.Key_F10 && (ev.modifiers & Qt.ShiftModifier))) {
+                                if (root.shown.length > 0) root.tileMenu(root.shown[root.cursor], root.cursor);
+                                ev.accepted = true;
+                            } else if (ev.key === Qt.Key_Home && (ev.modifiers & Qt.ControlModifier)) {
+                                root.cursor = 0; root.move(0); ev.accepted = true;
+                            } else if (ev.key === Qt.Key_End && (ev.modifiers & Qt.ControlModifier)) {
+                                root.cursor = Math.max(0, root.shown.length - 1); root.move(0); ev.accepted = true;
+                            } else if (ev.key === Qt.Key_PageDown) {
+                                root.move(root.cols * 4); ev.accepted = true;
+                            } else if (ev.key === Qt.Key_PageUp) {
+                                root.move(-root.cols * 4); ev.accepted = true;
+                            }
+                        }
 
                         // Every key the surface answers, in one place. Escape
                         // is a Keys handler and not a `Shortcut` because the
@@ -437,9 +495,17 @@ PanelWindow {
                         font.family: Theme.fEmoji
                         font.pixelSize: Math.round(grid.cellWidth * 0.56)
                     }
-                    HoverHandler { id: cellHov }
+                    HoverHandler { id: cellHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
-                        onTapped: root.pick(cell.modelData.e)
+                        // Ctrl/Shift+click copies and keeps the picker open (Phase 10)
+                        onTapped: function (ep) {
+                            if (ep.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) { root.cursor = cell.index; root.pickKeep(cell.modelData.e); }
+                            else root.pick(cell.modelData.e);
+                        }
+                    }
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: root.tileMenu(cell.modelData, cell.index)
                     }
                 }
             }
@@ -457,8 +523,9 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
-                    text: root.shown.length > 0 ? root.shown[root.cursor].n
-                                                : "No emoji matches that"
+                    text: root.flash !== "" ? qsTr("Copied %1 · still open").arg(root.flash)
+                        : root.shown.length > 0 ? root.shown[root.cursor].n
+                                                : qsTr("No emoji matches that")
                     color: root.shown.length > 0 ? Theme.textMuted : Theme.textDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
@@ -466,7 +533,7 @@ PanelWindow {
                 }
                 Text {
                     renderType: Theme.textCrisp
-                    text: qsTr("Enter copies  ·  Esc closes")
+                    text: qsTr("Enter copies  ·  Shift+Enter keeps open  ·  Esc closes")
                     color: Theme.textDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
