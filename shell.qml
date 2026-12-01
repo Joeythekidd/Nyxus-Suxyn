@@ -744,6 +744,14 @@ ShellRoot {
         // Owner 2026-11-27. `barHold` keeps the quiet bar's icons on show
         // until it is called again, and answers with the state it left.
         function barHold(): string { Bus.barHeld = !Bus.barHeld; return Bus.barHeld ? "held" : "released"; }
+        // Night Light, the same path as the flyout tile (SettingsStore.setValue ->
+        // HyprApply). on | off | toggle; returns the new state. For a keybind or a test.
+        function nightlight(state: string): string {
+            var on = SettingsStore.boolValue("display_nightlight", false);
+            var want = state === "on" ? true : state === "off" ? false : !on;
+            SettingsStore.setValue("display_nightlight", want);
+            return want ? "on" : "off";
+        }
         // `pulldown` drops / lifts the quick sheet at the top edge (PullDown.qml)
         // and answers with the state it left.
         function pulldown(): string { Bus.togglePullDown(); return Bus.pullDownOpen ? "open" : "closed"; }
