@@ -143,17 +143,43 @@ PanelWindow {
         // probe says it is unavailable.
         { id: "hibernate", label: qsTr("Hibernate"), icon: "hibernate", danger: true,
           cmd: ["nyxus-hibernate", "now"] },
+        // Phase 10: Log out goes through HyprCompat (see run()): a raw `hyprctl dispatch exit` is the 0.56 form
+        // and does nothing in the 0.57 Lua session, where the dispatcher is `hl.dsp.exit()`. `cmd` stays the
+        // 0.56 form for readers and tests; run() swaps in HyprCompat.dispatchArgv("exit") at press time.
         { id: "logout",   label: qsTr("Log out"),   icon: "logout", danger: true,
           cmd: ["hyprctl", "dispatch", "exit"] },
         { id: "restart",  label: qsTr("Restart"),   icon: "refresh", danger: true,
           cmd: ["systemctl", "reboot"] },
         { id: "shutdown", label: qsTr("Shut down"), icon: "power", danger: true,
-          cmd: ["systemctl", "poweroff"] }
+          cmd: ["systemctl", "poweroff"] },
+        // Phase 10: Windows' Shift+Restart. Shift+click Restart (or Shift+R) restarts straight into the
+        // computer's UEFI firmware settings. No tile of its own: it rides the Restart tile, and it is only
+        // offered on an EFI machine (fwOk). Asks twice like Restart.
+        { id: "firmware", label: qsTr("Restart to firmware settings"), icon: "refresh", danger: true, hidden: true,
+          cmd: ["systemctl", "reboot", "--firmware-setup"] }
     ]
+    // The keyboard letters of every OS shutdown dialog (Phase 10). Same press as a click: a danger
+    // action arms on the first press and runs on a second one.
+    readonly property var accel: ({ "L": "lock", "S": "sleep", "H": "hibernate", "O": "logout", "R": "restart", "U": "shutdown" })
+    // "L LOCK · S SLEEP · …" for the tiles on screen, in their order
+    readonly property string accelLine: {
+        var out = [];
+        for (var i = 0; i < root.shown.length; i++)
+            for (var k in root.accel)
+                if (root.accel[k] === root.shown[i].id) out.push(k + " " + String(root.shown[i].label).toUpperCase());
+        return out.join(" · ");
+    }
+    property bool fwOk: false
+    Process {
+        id: fwProbe
+        running: false
+        command: ["sh", "-c", "[ -d /sys/firmware/efi ] && echo yes || echo no"]
+        stdout: StdioCollector { onStreamFinished: root.fwOk = String(this.text).trim() === "yes" }
+    }
 
     // What is on screen: every action but an unavailable Hibernate (hidden, not grey).
     readonly property var shown: root.actions.filter(function (a) {
-        return a.id !== "hibernate" || root.hibAvailable;
+        return !a.hidden && (a.id !== "hibernate" || root.hibAvailable);
     })
     function actionById(id) {
         for (var i = 0; i < root.actions.length; i++)
@@ -244,7 +270,7 @@ PanelWindow {
         var a = root.actionById(id);
         // Not on screen (an unavailable Hibernate) = nothing to run. The CLI
         // would refuse anyway (`now` re-checks).
-        if (!a || root.shownIndex(a.id) < 0)
+        if (!a || (root.shownIndex(a.id) < 0 && !(a.id === "firmware" && root.fwOk)))
             return;
         if (MenuModel.needsConfirm(a)) {
             var r = MenuModel.confirmStep(root.pendingId, root.pendingAt, a.id, Date.now(), MenuModel.dblMs(Qt.styleHints));
@@ -257,7 +283,7 @@ PanelWindow {
         }
         root.disarm();
         Bus.powerOpen = false;
-        Quickshell.execDetached(a.cmd);
+        Quickshell.execDetached(a.id === "logout" ? HyprCompat.dispatchArgv("exit") : a.cmd);
     }
 
     onVisibleChanged: {
@@ -268,6 +294,8 @@ PanelWindow {
         root.kbId = "lock";
         if (!hibProbe.running)
             hibProbe.running = true;
+        if (!fwProbe.running)
+            fwProbe.running = true;
     }
 
     // ── the submersion ───────────────────────────────────────────────
@@ -298,7 +326,8 @@ PanelWindow {
     // action ID too, so a tile appearing does not move it onto another action.
     property string kbId: "lock"
     // moving the highlight off the armed tile (keys or pointer) ends the question
-    onKbIdChanged: if (root.pendingId !== "" && root.pendingId !== root.kbId) root.disarm()
+    onKbIdChanged: if (root.pendingId !== "" && root.pendingId !== root.kbId
+                       && !(root.pendingId === "firmware" && root.kbId === "restart")) root.disarm()
     onShownChanged: if (root.shownIndex(root.kbId) < 0) root.kbId = "lock"
     function kbStep(dir) {
         var n = root.shown.length;
@@ -334,6 +363,18 @@ PanelWindow {
         Keys.onEnterPressed: function (event) { root.keyRun(event); }
         Keys.onSpacePressed: function (event) { root.keyRun(event); }
         Keys.onPressed: function (event) {
+            var letter = String(event.text || "").toUpperCase();
+            if (!event.isAutoRepeat && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                    && root.accel[letter] !== undefined) {
+                var id = root.accel[letter];
+                if (id === "restart" && (event.modifiers & Qt.ShiftModifier) && root.fwOk) id = "firmware";
+                if (root.shownIndex(id) >= 0 || id === "firmware") {
+                    root.kbId = id === "firmware" ? "restart" : id;
+                    root.run(id);
+                }
+                event.accepted = true;
+                return;
+            }
             if (event.key === Qt.Key_Home && root.shown.length) {
                 root.kbId = root.shown[0].id;
                 event.accepted = true;
@@ -540,7 +581,7 @@ PanelWindow {
 
                 readonly property string aid: act.modelData.id
                 readonly property bool kbOn: root.kbId === act.aid && Bus.powerOpen
-                readonly property bool armed: root.pendingId === act.aid
+                readonly property bool armed: root.pendingId === act.aid || (act.aid === "restart" && root.pendingId === "firmware")
                 readonly property bool dimmed: root.pendingId !== "" && !act.armed
                 readonly property bool restIce:
                     act.modelData.id === "lock" || act.modelData.id === "sleep"
@@ -597,7 +638,9 @@ PanelWindow {
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.r2
-                        color: Theme.soften(Theme.paintLayers.glacier[5], 0.10)
+                        // Qt.color: paintLayers holds hex STRINGS and soften() reads .r/.g/.b (GAPS D-1), so the
+                        // hover wash was a black 10 % instead of the pale glacier one it was written to be.
+                        color: Theme.soften(Qt.color(Theme.paintLayers.glacier[5]), 0.10)
                         visible: (hov.hovered || tap.pressed) && !act.armed
                     }
                     // armed: the tile is washed in the danger colour (a warning, not an invitation)
@@ -736,7 +779,9 @@ PanelWindow {
                 }
                 TapHandler {
                     id: tap
-                    onTapped: root.run(act.aid)
+                    onTapped: function (ep) {
+                        root.run(act.aid === "restart" && (ep.modifiers & Qt.ShiftModifier) && root.fwOk ? "firmware" : act.aid);
+                    }
                 }
             }
         }
@@ -747,7 +792,8 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: sea.bottom
         anchors.topMargin: 118
-        text: root.pendingId !== "" ? qsTr("ESC TO CANCEL") : qsTr("ESC OR CLICK ANYWHERE TO CLOSE")
+        text: root.pendingId !== "" ? qsTr("ESC TO CANCEL")
+            : root.accelLine + (root.fwOk ? qsTr(" · SHIFT+R FIRMWARE") : "") + qsTr("  ·  ESC OR CLICK ANYWHERE TO CLOSE")
         font.family: Theme.fUi
         font.pixelSize: Theme.tMicro
         font.weight: Font.Medium
