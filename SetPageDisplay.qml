@@ -520,7 +520,8 @@ SetPage {
         page.pendingMonitor = m.name;
         page.countdown = 15;
         revert.restart();
-        actor.command = ["hyprctl", "keyword", "monitor", s];
+        // Phase 10: through HyprCompat — `hyprctl keyword monitor` is gone in 0.57 (hl.monitor{} there).
+        actor.command = HyprCompat.batchCommand("keyword monitor " + s);
         actor.running = true;
     }
 
@@ -566,7 +567,7 @@ SetPage {
             var batch = page.previousSpecs.map(function (s) {
                 return "keyword monitor " + s;
             }).join(" ; ");
-            actor.command = ["hyprctl", "--batch", batch];
+            actor.command = HyprCompat.batchCommand(batch);   // 0.56 keywords or 0.57 hl.monitor (Phase 10)
             actor.running = true;
         }
         page.pendingMonitor = "";
