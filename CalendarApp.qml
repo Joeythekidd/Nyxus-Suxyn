@@ -745,7 +745,7 @@ AppWindow {
     function previewQuick() {
         var t = win.quickText.trim(), mine = t;
         if (!t.length) return;
-        win.job(["quick", t, win.selIso], function (j) {
+        win.job(["quick", t, win.selIso, "", JSON.stringify({ ap: win.use12h })], function (j) {
             if (win.quickText.trim() !== mine) return;
             win.quickOk = !!(j && j.ok);
             win.quickPreview = j ? (j.ok ? j.summary : (j.error || "")) : "";
@@ -754,7 +754,7 @@ AppWindow {
     function commitQuick() {
         var t = win.quickText.trim();
         if (!t.length) return;
-        var extra = { calendar: win.newEventCalendar() };
+        var extra = { calendar: win.newEventCalendar(), ap: win.use12h };
         if (win.prefs.defaultAlert >= 0) extra.alerts = [win.prefs.defaultAlert];
         win.job(["quick", t, win.selIso, "save", JSON.stringify(extra)], function (j) {
             if (j && j.ok) {
@@ -3316,13 +3316,13 @@ AppWindow {
             columnSpacing: Theme.s5
             rowSpacing: Theme.s3
             Repeater {
-                model: [["← → ↑ ↓", qsTr("Previous / next day, week")], ["PgUp PgDn", qsTr("Previous / next month (Shift: year)")],
+                model: [["← → ↑ ↓", qsTr("Previous / next day, week")], ["PgUp PgDn", qsTr("Month back / on (Shift: year)")],
                         ["T  Home", qsTr("Today")], ["D W M Y A", qsTr("Day, Week, Month, Year, Agenda")],
-                        ["N  Enter", qsTr("New event / open the chosen one")], ["Q", qsTr("Quick add in plain words")],
+                        ["N  Enter", qsTr("New event / open chosen")], ["Q", qsTr("Quick add in plain words")],
                         ["Tab", qsTr("Walk the day's events")], ["Del", qsTr("Delete the chosen event")],
                         ["Ctrl+D", qsTr("Duplicate the chosen event")], ["Ctrl+Z", qsTr("Undo the last change")],
                         ["/  Ctrl+F", qsTr("Search all events")], ["Ctrl+I / E", qsTr("Import / export .ics")],
-                        ["Menu", qsTr("The chosen day's or event's menu")], ["Ctrl+Enter", qsTr("Save in the editor")],
+                        ["Menu", qsTr("Menu for the day or event")], ["Ctrl+Enter", qsTr("Save in the editor")],
                         ["Esc", qsTr("Close the editor or a sheet")], ["?", qsTr("This list")]]
                 delegate: RowLayout {
                     required property var modelData

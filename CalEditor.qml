@@ -357,6 +357,28 @@ FocusScope {
                             Item { Layout.preferredWidth: 52; implicitHeight: 1 }
                             AppGhost { icon: "check"; mark: ed.app.edDone ? qsTr("Done") : qsTr("Mark done"); on: ed.app.edDone; onTapped: ed.app.edDone = !ed.app.edDone }
                         }
+                        // where, and anything else to remember (the left column has the room)
+                        Item { implicitHeight: Theme.s2; visible: ed.isEvent }
+                        SetField {
+                            id: locField
+                            Layout.fillWidth: true
+                            visible: ed.isEvent
+                            placeholder: qsTr("Location")
+                            text: ed.app.edLocation
+                            FieldMenu { target: parent.inputItem }
+                            onEdited: function (t) { ed.app.edLocation = t; }
+                            Connections { target: ed.app; function onDlgChanged() { if (ed.app.dlg) locField.text = ed.app.edLocation; } }
+                        }
+                        SetField {
+                            id: notesField
+                            Layout.fillWidth: true
+                            visible: ed.isEvent
+                            placeholder: qsTr("Notes")
+                            text: ed.app.edNotes
+                            FieldMenu { target: parent.inputItem }
+                            onEdited: function (t) { ed.app.edNotes = t; }
+                            Connections { target: ed.app; function onDlgChanged() { if (ed.app.dlg) notesField.text = ed.app.edNotes; } }
+                        }
                     }
 
                     // ═══ RIGHT: where it lives, how it tells you ═══
@@ -421,25 +443,6 @@ FocusScope {
                                 mark: ed.app.edAlerts.length ? qsTr("Add") : qsTr("Add an alert")
                                 onTapped: ed.app.openAlertMenu()
                             }
-                        }
-                        SetField {
-                            id: locField
-                            Layout.fillWidth: true
-                            Layout.topMargin: Theme.s2
-                            placeholder: qsTr("Location")
-                            text: ed.app.edLocation
-                            FieldMenu { target: parent.inputItem }
-                            onEdited: function (t) { ed.app.edLocation = t; }
-                            Connections { target: ed.app; function onDlgChanged() { if (ed.app.dlg) locField.text = ed.app.edLocation; } }
-                        }
-                        SetField {
-                            id: notesField
-                            Layout.fillWidth: true
-                            placeholder: qsTr("Notes")
-                            text: ed.app.edNotes
-                            FieldMenu { target: parent.inputItem }
-                            onEdited: function (t) { ed.app.edNotes = t; }
-                            Connections { target: ed.app; function onDlgChanged() { if (ed.app.dlg) notesField.text = ed.app.edNotes; } }
                         }
                     }
                 }

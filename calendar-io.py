@@ -966,7 +966,14 @@ def quick_payload(r: dict) -> dict:
     return p
 
 
-def quick_summary(r: dict) -> str:
+def _clock(hm: tuple, ap: bool) -> str:
+    h, m = hm
+    if not ap:
+        return "%02d:%02d" % (h, m)
+    return "%d:%02d %s" % (h % 12 or 12, m, "AM" if h < 12 else "PM")
+
+
+def quick_summary(r: dict, ap: bool = False) -> str:
     d = r["date"]
     bits = [f"{d.strftime('%a')} {d.day} {d.strftime('%b')}" + ("" if d.year == date.today().year else f" {d.year}")]
     if r["endDate"] and r["endDate"] != d and r["allDay"]:
@@ -975,7 +982,7 @@ def quick_summary(r: dict) -> str:
     if r["allDay"]:
         bits.append("all day")
     else:
-        bits.append("%02d:%02d – %02d:%02d" % (r["start"] + r["end"]))
+        bits.append(_clock(r["start"], ap) + " – " + _clock(r["end"], ap))
     if r["repeat"] != "none":
         bits.append(rule_text({"due": datetime.combine(d, time(9, 0)).isoformat(), "repeat": r["repeat"],
                                "interval": r["interval"], "weekdays": r["weekdays"]}).lower())
@@ -998,20 +1005,22 @@ def cmd_quick(text: str, day: str = "", commit: str = "", extra: str = "{}") -> 
     except ValueError:
         base = date.today()
     r = parse_quick(text, base)
+    try:
+        ex = json.loads(extra or "{}")
+    except (ValueError, TypeError):
+        ex = {}
+    ex = ex if isinstance(ex, dict) else {}
+    ap = bool(ex.pop("ap", False))              # the window's clock: 12-hour when it shows AM/PM
     if not r["title"]:
         return _out({"ok": False, "error": "Type what it is, then when (e.g. Lunch with Sam tomorrow 12:30)."})
     p = quick_payload(r)
     if commit == "save":
-        try:
-            ex = json.loads(extra or "{}")
-        except (ValueError, TypeError):
-            ex = {}
-        for k, v in (ex if isinstance(ex, dict) else {}).items():
+        for k, v in ex.items():
             p.setdefault(k, v)
         res = save_event(p)
-        res["summary"] = quick_summary(r)
+        res["summary"] = quick_summary(r, ap)
         return _out(res)
-    _out({"ok": True, "payload": p, "summary": quick_summary(r), "title": r["title"]})
+    _out({"ok": True, "payload": p, "summary": quick_summary(r, ap), "title": r["title"]})
 
 
 # ── migration ────────────────────────────────────────────────────────
