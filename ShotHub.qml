@@ -103,7 +103,7 @@ AppWindow {
         return g;
     }
 
-    function io() { return hub.home + "/.config/quickshell/screenshot-io.py"; }
+    function io() { return Quickshell.shellPath("screenshot-io.py"); }   // the running tree, wherever it is installed
     function refresh() { recProc.running = false; recProc.running = true; }
     onOpenChanged: if (open) hub.refresh()
 
@@ -274,17 +274,57 @@ AppWindow {
     function shotEntries(s) {
         return [
             { label: qsTr("Annotate"), icon: "pen", hint: "Enter", action: function () { hub.annotateRequested(s.path); } },
-            { label: qsTr("Open in Viewer"), icon: "img", action: function () { hub.viewerRequested(s.path); } },
+            { label: qsTr("Open in Photos"), icon: "img", hint: "Space", action: function () { hub.viewerRequested(s.path); } },
             { separator: true },
-            { label: qsTr("Copy image"), icon: "copy", action: function () { hub.copyShot(s); } },
-            { label: qsTr("Copy path"), icon: "clip", action: function () { hub.copyPath(s); } },
+            { label: qsTr("Copy image"), icon: "copy", hint: "Ctrl+C", action: function () { hub.copyShot(s); } },
+            { label: qsTr("Copy path"), icon: "clip", hint: "Ctrl+Shift+C", action: function () { hub.copyPath(s); } },
             { label: qsTr("Pin to screen"), icon: "shot-pin", action: function () { hub.pinRequested(s.path); } },
             { label: qsTr("Share to folder"), icon: "share", action: function () { hub.shareShot(s); } },
             { label: qsTr("Show in Files"), icon: "folder", action: function () { hub.reveal(s.path); } },
+            { label: qsTr("Set as wallpaper"), icon: "img", action: function () { Quickshell.execDetached(["nyxus-context-menu.sh", "act", "wallpaper", s.path]); hub.status = qsTr("Wallpaper set"); } },
             { separator: true },
-            { label: qsTr("Move to Trash"), icon: "trash", danger: true, confirm: false, why: "asks-itself", action: function () { hub.askTrash = s.path; } }
+            { label: qsTr("Move to Trash"), icon: "trash", hint: "Del", danger: true, confirm: false, why: "asks-itself", action: function () { hub.askTrash = s.path; } }
         ];
     }
+
+    // ── Phase 10: the keyboard, everywhere in the hub ─────────────────
+    // Capture page: R region · W window · S screen · L last region · T copy text · C colour.
+    // Recents: arrows move (three across), Home/End, Enter annotates, Space opens in Photos, Ctrl+C copies the
+    // image, Ctrl+Shift+C the path, Delete asks to trash, Menu / Shift+F10 the shot's menu. Ctrl+1..3 pages.
+    function moveSel(d) {
+        var v = hub.view;
+        if (!v.length) return;
+        var i = -1;
+        for (var k = 0; k < v.length; k++) if (v[k].path === hub.selPath) { i = k; break; }
+        i = i < 0 ? 0 : Math.max(0, Math.min(v.length - 1, i + d));
+        hub.selPath = v[i].path;
+    }
+    function onKey(ev) {
+        var k = ev.key, ctrl = ev.modifiers & Qt.ControlModifier, shift = ev.modifiers & Qt.ShiftModifier;
+        if (ctrl && k >= Qt.Key_1 && k <= Qt.Key_3) { hub.page = ["capture", "recents", "options"][k - Qt.Key_1]; return true; }
+        if (hub.page === "capture" && !ctrl && !hub.busy) {
+            var m = { "R": "region", "W": "window", "S": "fullscreen", "L": "lastregion", "T": "text", "C": "eyedrop" }[String(ev.text || "").toUpperCase()];
+            if (m) { hub.shoot(m); return true; }
+        }
+        if (hub.page !== "recents") return false;
+        var s = hub.selShot;
+        if (k === Qt.Key_Right) { hub.moveSel(1); return true; }
+        if (k === Qt.Key_Left) { hub.moveSel(-1); return true; }
+        if (k === Qt.Key_Down) { hub.moveSel(3); return true; }
+        if (k === Qt.Key_Up) { hub.moveSel(-3); return true; }
+        if (k === Qt.Key_Home) { hub.moveSel(-1e6); return true; }
+        if (k === Qt.Key_End) { hub.moveSel(1e6); return true; }
+        if (!s) return false;
+        if (k === Qt.Key_Return || k === Qt.Key_Enter) { hub.annotateRequested(s.path); return true; }
+        if (k === Qt.Key_Space) { hub.viewerRequested(s.path); return true; }
+        if (ctrl && shift && k === Qt.Key_C) { hub.copyPath(s); return true; }
+        if (ctrl && k === Qt.Key_C) { hub.copyShot(s); return true; }
+        if (k === Qt.Key_Delete) { hub.askTrash = s.path; return true; }
+        if (k === Qt.Key_Menu || (k === Qt.Key_F10 && shift)) { Menu.openAtPointer(hub.shotEntries(s), null, s.name, 0, 0); return true; }
+        return false;
+    }
+    function takeKeys() { keyHost.forceActiveFocus(); }
+    function fileUri(p) { return "file://" + encodeURI(String(p)).replace(/#/g, "%23").replace(/\?/g, "%3F"); }
 
     // ══════════════════════════════════════════════════════════════
     component ModeTile: Item {
@@ -405,7 +445,20 @@ AppWindow {
             renderType: Theme.textCrisp
         }
         HoverHandler { id: cHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: cTap; onTapped: hub.selPath = cell.s.path; onDoubleTapped: hub.annotateRequested(cell.s.path) }
+        TapHandler { id: cTap; onTapped: { hub.selPath = cell.s.path; hub.takeKeys(); } onDoubleTapped: hub.annotateRequested(cell.s.path) }
+        // drag the picture OUT — into a chat, a browser, Files, the desktop (text/uri-list), Phase 10
+        Item {
+            id: cDrag
+            width: 1; height: 1
+            Drag.dragType: Drag.Automatic
+            Drag.supportedActions: Qt.CopyAction
+            Drag.proposedAction: Qt.CopyAction
+            Drag.active: cDragH.active
+            Drag.imageSource: "file://" + cell.s.path
+            Drag.mimeData: ({ "text/uri-list": hub.fileUri(cell.s.path) + "\r\n" })
+            Drag.onDragFinished: { cDrag.x = 0; cDrag.y = 0; }
+        }
+        DragHandler { id: cDragH; target: cDrag; dragThreshold: 10; onActiveChanged: if (active) hub.selPath = cell.s.path }
         TapHandler {
             acceptedButtons: Qt.RightButton
             onTapped: { hub.selPath = cell.s.path; Menu.openAtPointer(hub.shotEntries(cell.s), null, cell.s.name, 0, 0); }
@@ -413,8 +466,11 @@ AppWindow {
     }
 
     ColumnLayout {
+        id: keyHost
         anchors.fill: parent
         spacing: Theme.s4
+        focus: true
+        Keys.onPressed: function (ev) { ev.accepted = hub.onKey(ev); }
 
         Item {
             Layout.fillWidth: true
