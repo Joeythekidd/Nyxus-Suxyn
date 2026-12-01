@@ -282,12 +282,14 @@ ColumnLayout {
                     color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                 }
                 RowLayout {
+                    Layout.fillWidth: false
                     Layout.preferredWidth: 120
+                    Layout.maximumWidth: 120
+                    layoutDirection: Qt.RightToLeft
                     spacing: Theme.s2
-                    Item { Layout.fillWidth: true }
-                    SetButton { visible: row.js !== ""; small: true; busy: row.js === "working"; ghost: row.js === "queued"; text: row.js === "queued" ? qsTr("Queued") : qsTr("Working…") }
-                    AppGhost { visible: row.js === "" && !!row.modelData.desktop; compact: true; icon: "play"; onTapped: ip.s.launch(row.modelData) }
                     AppGhost { visible: row.js === ""; compact: true; icon: "trash"; onTapped: ip.s.request(row.modelData, "remove") }
+                    AppGhost { visible: row.js === "" && !!row.modelData.desktop; compact: true; icon: "play"; onTapped: ip.s.launch(row.modelData) }
+                    SetButton { visible: row.js !== ""; small: true; busy: row.js === "working"; ghost: row.js === "queued"; text: row.js === "queued" ? qsTr("Queued") : qsTr("Working…") }
                 }
             }
             HoverHandler { id: rh }

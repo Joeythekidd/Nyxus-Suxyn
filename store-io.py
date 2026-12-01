@@ -1679,7 +1679,7 @@ def _autoupdate() -> dict:
     RESULT lines of its log (one per run). The Store works WITH it: it shows
     it and links to Settings > Updates; it never edits the schedule."""
     if MOCK:
-        return dict(_fix().get("autoupdate") or {"present": False})
+        return dict(_fix().get("autoupdate") or {"present": False}, ok=True)
     out = _timer_info()
     if not out.get("present"):
         return out
@@ -1881,8 +1881,8 @@ def cmd_news() -> None:
 
 # ── sources, schedule, upkeep ──
 def _timer_info() -> dict:
-    out = {"present": False}
-    t = _run(["systemctl", "show", "nyxus-autoupdate.timer", "-p", "ActiveState,UnitFileState,NextElapseUSecRealtime,LastTriggerUSec",
+    out = {"present": False, "ok": True}
+    t = _run(["systemctl", "show", "nyxus-autoupdate.timer", "-p", "LoadState,ActiveState,UnitFileState,NextElapseUSecRealtime,LastTriggerUSec",
               "--timestamp=unix"], 6)
     s = _run(["systemctl", "show", "nyxus-autoupdate.service", "-p", "Result,ExecMainStatus,ExecMainExitTimestamp,ActiveState",
               "--timestamp=unix"], 6)
@@ -1890,7 +1890,11 @@ def _timer_info() -> dict:
     for line in (t + s).splitlines():
         k, _, v = line.partition("=")
         kv[k] = v.strip()
-    if not kv.get("ActiveState") and not kv.get("Result"):
+    if not kv.get("LoadState") and not kv.get("ActiveState"):
+        # systemctl answered nothing: that is "could not check", not "none"
+        out["unknown"] = True
+        return out
+    if kv.get("LoadState") == "not-found":
         return out
 
     def ts(v):

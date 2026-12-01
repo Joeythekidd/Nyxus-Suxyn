@@ -231,7 +231,8 @@ Flickable {
                     spacing: Theme.s2
                     Text {
                         renderType: Theme.textCrisp; Layout.fillWidth: true
-                        text: !so.au || !so.au.present ? qsTr("Not set up on this computer.")
+                        text: so.au && so.au.unknown ? qsTr("Could not read the timer (systemctl gave no answer).")
+                              : !so.au || !so.au.present ? qsTr("Not set up on this computer (nyxus-autoupdate.timer is not installed).")
                               : (so.au.enabled === "enabled" ? qsTr("Daily at %1 (nyxus-autoupdate.timer)").arg(so.s.calTime(so.au)) : qsTr("Switched off"))
                         color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; wrapMode: Text.WordWrap
                     }

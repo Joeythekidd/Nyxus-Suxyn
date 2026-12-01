@@ -48,7 +48,7 @@ RowLayout {
         text: busyText
     }
     SetButton {
-        visible: act.js === "" && act.inst && act.desk.length > 0
+        visible: act.js === "" && act.inst && act.desk.length > 0 && (act.full || act.upd === null)
         small: act.compact
         primary: !act.upd
         icon: "play"
@@ -56,7 +56,7 @@ RowLayout {
         onClicked: act.store.launch(act.app)
     }
     SetButton {
-        visible: act.js === "" && act.inst && act.upd !== null && (act.full || act.desk.length === 0 || act.upd !== null)
+        visible: act.js === "" && act.inst && act.upd !== null
         small: act.compact
         primary: true
         icon: "refresh"

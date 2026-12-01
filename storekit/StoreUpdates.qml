@@ -65,6 +65,7 @@ ColumnLayout {
         if (up.openId.length && up.notes[u.id] === undefined) {
             var m = Object.assign({}, up.notes); m[u.id] = null; up.notes = m;
             up.s.runJson(["changelog", u.source === "flatpak" ? "flatpak" : u.source, u.id], function (j) {
+                if (!up) return;
                 var n = Object.assign({}, up.notes); n[u.id] = j || {}; up.notes = n;
             });
         }
@@ -105,7 +106,9 @@ ColumnLayout {
                     SetGlyph { name: "clock"; size: 14; color: up.au && up.au.enabled === "enabled" ? Theme.accent : Theme.textDim }
                     Text {
                         renderType: Theme.textCrisp
-                        text: !up.au || !up.au.present ? qsTr("This computer has no automatic updates.")
+                        text: up.au && up.au.unknown ? qsTr("Could not read the automatic-update timer (systemctl gave no answer).")
+                              : !up.au || !up.au.ok && !up.au.present ? qsTr("Reading the automatic-update timer…")
+                              : !up.au.present ? qsTr("This computer has no automatic updates (nyxus-autoupdate.timer is not installed).")
                               : up.au.enabled === "enabled"
                                 ? qsTr("Automatic updates every day at %1 · next run %2").arg(up.s.calTime(up.au)).arg(up.au.next ? up.s.fmtIn(up.au.next) : "")
                                 : qsTr("Automatic updates are switched off.")

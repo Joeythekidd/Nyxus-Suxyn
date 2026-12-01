@@ -31,6 +31,7 @@ Flickable {
             (function (a) {
                 if (home.heroShots[a.id] !== undefined) return;
                 home.s.runJson(["shots", a.source === "flatpak" ? "flatpak" : "pacman", (a.pkgs || [a.id])[0]], function (j) {
+                    if (!home) return;                     // the page was closed meanwhile
                     var m = Object.assign({}, home.heroShots);
                     m[a.id] = (j && j.shots) || [];
                     home.heroShots = m;
@@ -272,8 +273,9 @@ Flickable {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: home.au && home.au.present
-                                      ? (home.au.enabled === "enabled" ? qsTr("Automatic updates: daily") : qsTr("Automatic updates are off"))
-                                      : qsTr("No automatic updates")
+                                      ? (home.au.enabled === "enabled" ? qsTr("Automatic updates: daily at %1").arg(home.s.calTime(home.au)) : qsTr("Automatic updates are off"))
+                                      : home.au && home.au.unknown ? qsTr("Could not read the update timer")
+                                      : home.au && home.au.ok ? qsTr("No automatic updates") : qsTr("Reading the update timer…")
                                 color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
@@ -445,7 +447,7 @@ Flickable {
         AppCap { label: qsTr("Browse by category") }
         GridLayout {
             Layout.fillWidth: true
-            columns: Math.max(3, Math.floor(home.innerW / 150))
+            columns: Math.max(3, Math.floor(home.innerW / 220))
             columnSpacing: Theme.s4
             rowSpacing: Theme.s4
             Repeater {

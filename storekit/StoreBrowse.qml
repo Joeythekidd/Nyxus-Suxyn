@@ -32,7 +32,7 @@ ColumnLayout {
         br.more = [];
         br.moreLoading = true;
         br.s.runJson(["search", term], function (j) {
-            if (br.moreFor !== term) return;
+            if (!br || br.moreFor !== term) return;      // closed, or another shelf since
             br.moreLoading = false;
             var out = [];
             if (j) out = (j.pacman || []).slice(0, 18).concat((j.flatpak || []).slice(0, 8)).concat((j.aur || []).slice(0, 6));

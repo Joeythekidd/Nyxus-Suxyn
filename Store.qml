@@ -381,13 +381,17 @@ AppWindow {
     function setQuery(q, quiet) {
         q = String(q || "");
         if (win.query === q) return;
+        var wasSearch = win.page === "search";
+        // the back stack remembers where you were BEFORE the search, so it is
+        // saved before the query changes
+        if (q.trim().length && !wasSearch && !quiet) win.pushNav();
         win.query = q;
         if (header.field && header.field.text !== q) header.field.text = q;
         if (q.trim().length) {
-            if (win.page !== "search") { if (!quiet) win.pushNav(); win.page = "search"; }
+            if (!wasSearch) win.page = "search";
             win.detailApp = null;
             srchDebounce.restart();
-        } else if (win.page === "search" && !quiet) {
+        } else if (wasSearch && !quiet) {
             win.back();
         }
     }
@@ -783,7 +787,7 @@ AppWindow {
         return a === "install" || a === "local" ? qsTr("Installing %1").arg(job.name)
              : a === "remove" ? qsTr("Removing %1").arg(job.name)
              : a === "update" ? qsTr("Updating %1").arg(job.name)
-             : a === "upgrade" ? qsTr("Updating %1").arg(job.name)
+             : a === "upgrade" ? (job.source === "all" ? qsTr("Installing all updates") : qsTr("Updating %1").arg(job.name))
              : a === "cache" ? qsTr("Cleaning the package cache")
              : a === "orphans" ? qsTr("Removing unneeded packages")
              : a === "rollback" ? qsTr("Undoing the last update")
@@ -825,7 +829,8 @@ AppWindow {
         var a = job.action, t = win.testMode ? " " + qsTr("(test mode: nothing was really changed)") : "";
         return (a === "install" || a === "local" ? qsTr("%1 is installed.").arg(job.name)
               : a === "remove" ? qsTr("%1 is removed.").arg(job.name)
-              : a === "update" || a === "upgrade" ? qsTr("%1: up to date.").arg(job.name)
+              : a === "upgrade" ? (job.source === "all" ? qsTr("All updates are installed.") : qsTr("Updated: %1.").arg(job.name))
+              : a === "update" ? qsTr("%1 is up to date.").arg(job.name)
               : a === "cache" ? qsTr("The package cache is cleaned up.")
               : a === "orphans" ? qsTr("Unneeded packages removed.")
               : a === "rollback" ? qsTr("The last update is undone. Restart to finish.")
@@ -950,6 +955,10 @@ AppWindow {
     function pvScroll(y) { win.pvScrollY = -1; win.pvScrollY = y; return String(y); }
     function showShot(i) { win.lightboxAt = i; return String(i); }
     function showTxLog(on) { win.txExpanded = on !== false; return String(win.txExpanded); }
+    function state() {
+        return JSON.stringify({ page: win.page, detail: win.detailApp ? win.detailApp.id : "", src: win.detailSource, query: win.query, nav: win.navStack.length,
+                                updChecking: win.updChecking, queue: win.txQueue.length, tx: win.txCur ? win.txCur.id : "", status: win.status });
+    }
     function openApp(id) { var a = win.appIndex[id]; if (!a) return "unknown " + id; win.openDetail(a); return id; }
     // harness / IPC: press a key by name
     function pressKey(name) {
