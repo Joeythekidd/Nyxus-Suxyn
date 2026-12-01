@@ -185,7 +185,7 @@ Item {
                     required property int index
                     Layout.columnSpan: 2
                     Layout.fillWidth: true
-                    implicitHeight: 20
+                    implicitHeight: 18
                     Text {
                         renderType: Theme.textCrisp
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
