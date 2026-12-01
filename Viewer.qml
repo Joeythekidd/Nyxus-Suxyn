@@ -117,6 +117,9 @@ AppWindow {
     readonly property bool isVideo: win.videoPath(win.current)
     readonly property bool curFav: !!win.pinfo.fav
     property alias photosLib: plib
+    readonly property var videoRef: videoItem
+    readonly property var showRef: show
+    readonly property var libraryView: library
     PhotosLib {
         id: plib
         onOpened: function (paths, index) { win.openList(paths, index, "view"); }
@@ -1203,10 +1206,11 @@ AppWindow {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
+                    if (!String(this.text).trim().length) return;       // a conversion superseded by a newer one
                     var j = JSON.parse(String(this.text));
                     if (String(j.path || "") !== win.current) return;   // an older picture finished late
                     win.converting = false;
-                    if (j.ok) win.shown = win.fileUrl(j.src);
+                    if (j.ok) { win.loadError = ""; win.shown = win.fileUrl(j.src); }
                     else win.loadError = j.error || qsTr("This picture could not be opened.");
                 } catch (e) {
                     win.converting = false;
@@ -1222,6 +1226,7 @@ AppWindow {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
+                    if (!String(this.text).trim().length) return;
                     var j = JSON.parse(String(this.text));
                     if (String(j.path || "") !== win.cmpPath) return;
                     win.cmpConverting = false;
@@ -1402,6 +1407,7 @@ AppWindow {
 
             Item {
                 id: stage
+                z: 2                  // its floating controls also cover B (a compare's split pane)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredWidth: 100
@@ -1821,340 +1827,351 @@ AppWindow {
                     anchors.fill: parent
                     visible: win.isVideo && win.mode === "view"
                     source: win.isVideo ? win.current : ""
+                    lib: plib
                     active: win.isVideo && win.open && !win.libraryOn && !show.running
                     chrome: win.chromeShown
                     footRoom: stripCap.visible ? stripCap.height + Theme.s4 : 0
                     onDoubleTapped: win.goFullscreen(!win.fullscreen)
                 }
 
-                // ═════════ the floating controls (they fade when the pointer rests on the picture) ═════════
-                // the title: back to the library (or out of an edit / compare), when and where
-                PhotosGlass {
-                    id: titleCap
+                // the controls float over A AND B (a compare's split): one layer the width of both panes
+                Item {
+                    id: chromeArea
                     z: 20
-                    x: Theme.s4; y: Theme.s4
-                    height: 52
-                    width: Math.min(stage.width * 0.52, titleRow.implicitWidth + Theme.s2 + Theme.s5)
-                    opacity: win.chromeShown || titleHov.hovered ? 1 : 0
-                    visible: opacity > 0.01 && (win.current.length > 0 || win.files.length > 0)
-                    Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-                    HoverHandler { id: titleHov }
-                    RowLayout {
-                        id: titleRow
-                        anchors.left: parent.left
-                        anchors.leftMargin: Theme.s2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, titleCap.width - Theme.s2 - Theme.s5)
-                        spacing: Theme.s3
-                        PhotosBtn {
-                            icon: "chevl"
-                            mark: win.editing ? qsTr("Cancel") : (win.comparing ? qsTr("Done") : qsTr("Library"))
-                            tip: win.editing || win.comparing ? qsTr("Back to the picture (Esc)") : qsTr("Back to the library (Esc)")
-                            onTapped: (win.editing || win.comparing) ? win.setMode("view") : win.backToLibrary()
-                        }
-                        ColumnLayout {
-                            spacing: 0
-                            Layout.fillWidth: true
-                            Layout.maximumWidth: 420
-                            Text {
+                    width: stage.width + (paneB.visible ? paneB.width + viewRow.spacing : 0)
+                    height: stage.height
+                    // ═════════ the floating controls (they fade when the pointer rests on the picture) ═════════
+                    // the title: back to the library (or out of an edit / compare), when and where
+                    PhotosGlass {
+                        id: titleCap
+                        z: 20
+                        x: Theme.s4; y: Theme.s4
+                        height: 52
+                        width: Math.min(stage.width * 0.52, titleRow.implicitWidth + Theme.s2 + Theme.s5)
+                        opacity: win.chromeShown || titleHov.hovered ? 1 : 0
+                        visible: opacity > 0.01 && (win.current.length > 0 || win.files.length > 0)
+                        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
+                        HoverHandler { id: titleHov }
+                        RowLayout {
+                            id: titleRow
+                            anchors.left: parent.left
+                            anchors.leftMargin: Theme.s2
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, titleCap.width - Theme.s2 - Theme.s5)
+                            spacing: Theme.s3
+                            PhotosBtn {
+                                icon: "chevl"
+                                mark: win.editing ? qsTr("Cancel") : (win.comparing ? qsTr("Done") : qsTr("Library"))
+                                tip: win.editing || win.comparing ? qsTr("Back to the picture (Esc)") : qsTr("Back to the library (Esc)")
+                                onTapped: (win.editing || win.comparing) ? win.setMode("view") : win.backToLibrary()
+                            }
+                            ColumnLayout {
+                                spacing: 0
                                 Layout.fillWidth: true
-                                elide: Text.ElideRight
-                                text: win.titleLine
-                                color: Theme.text
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tBody + 1
-                                font.weight: Font.DemiBold
-                                renderType: Theme.textCrisp
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                elide: Text.ElideMiddle
-                                text: win.subLine
-                                color: Theme.textMuted
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption + 1
-                                renderType: Theme.textCrisp
-                            }
-                        }
-                    }
-                }
-                // the verbs
-                PhotosGlass {
-                    id: verbCap
-                    z: 20
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: Theme.s4
-                    height: 52
-                    width: verbRow.implicitWidth + 2 * Theme.s3
-                    opacity: win.chromeShown || verbHov.hovered ? 1 : 0
-                    visible: opacity > 0.01 && win.current.length > 0
-                    Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-                    HoverHandler { id: verbHov }
-                    RowLayout {
-                        id: verbRow
-                        anchors.centerIn: parent
-                        spacing: 2
-                        // ── VIEW ──
-                        PhotosBtn { visible: win.mode === "view" && !!win.pinfo.indexed; icon: "heart"; warm: true; on: win.curFav
-                                    tip: win.curFav ? qsTr("Remove from Favourites (.)") : qsTr("Add to Favourites (.)"); onTapped: win.toggleFav() }
-                        PhotosBtn { visible: win.mode !== "edit"; icon: "info"; on: win.infoOn; tip: qsTr("Info (I)"); onTapped: { win.infoOn = !win.infoOn; win.persist(); } }
-                        PhotosBtn { visible: win.mode === "view" && !win.isVideo; icon: "rot-l"; tip: qsTr("Turn left (L)"); onTapped: win.rotate(270) }
-                        PhotosBtn { visible: win.mode === "view" && !win.isVideo; icon: "rot-r"; tip: qsTr("Turn right (R)"); onTapped: win.rotate(90) }
-                        PhotosBtn { visible: win.mode === "view" && !win.isVideo; icon: "pen"; mark: qsTr("Edit"); tip: qsTr("Edit (E)"); onTapped: win.setMode("edit") }
-                        PhotosBtn { visible: win.mode === "view" && !win.isVideo && win.files.length > 1; icon: "compare"; tip: qsTr("Compare (C)"); onTapped: win.setMode("compare") }
-                        PhotosBtn { visible: win.mode === "view" && win.files.length > 1; icon: "play"; tip: qsTr("Slideshow (Space)"); onTapped: win.startShow(win.files, win.index) }
-                        PhotosBtn { visible: win.mode === "view"; icon: "copy"; tip: qsTr("Copy (Ctrl+C)"); onTapped: win.isVideo ? plib.share([win.current]) : win.copyCurrent() }
-                        PhotosBtn { visible: win.mode === "view"; icon: "trash"; tip: qsTr("Move to Recently Deleted (Del)"); onTapped: win.askDelete() }
-                        // ── EDIT ──
-                        PhotosBtn {
-                            visible: win.editing
-                            icon: "eye"
-                            on: win.peek
-                            tip: qsTr("Hold to see the original (\\)")
-                            onPressedChanged2: function (down) { win.peek = down; }
-                        }
-                        PhotosBtn { visible: win.editing && win.editDirty; icon: "undo"; mark: qsTr("Revert"); tip: qsTr("Back to the original (Ctrl+Z)"); onTapped: win.resetEdit() }
-                        PhotosBtn { visible: win.editing; mark: qsTr("Save as…"); tip: qsTr("Name, format, size (Ctrl+Shift+S)"); onTapped: win.saveSheetOn = true }
-                        PhotosBtn {
-                            visible: win.editing
-                            primary: win.editDirty && !win.editBusy
-                            icon: "save"
-                            mark: win.editBusy ? qsTr("Saving…") : qsTr("Save a copy")
-                            tip: qsTr("A new picture beside the original (Ctrl+S)")
-                            onTapped: if (win.editDirty && !win.editBusy) win.saveEdit("copy", "")
-                        }
-                        // ── COMPARE ──
-                        PhotosBtn { visible: win.comparing; mark: qsTr("Split"); on: win.cmpMode === "split"; onTapped: win.cmpMode = "split" }
-                        PhotosBtn { visible: win.comparing; mark: qsTr("Swipe"); on: win.cmpMode === "swipe"; onTapped: win.cmpMode = "swipe" }
-                        PhotosBtn { visible: win.comparing; mark: qsTr("Difference"); on: win.cmpMode === "diff"; tip: qsTr("D cycles the three"); onTapped: win.cmpMode = "diff" }
-                        PhotosBtn { visible: win.comparing; icon: "swap"; tip: qsTr("Swap A and B (X)"); onTapped: win.swapAB() }
-                        PhotosBtn { visible: win.comparing; mark: qsTr("Link"); on: win.cmpSync; tip: qsTr("Zoom and pan together"); onTapped: win.cmpSync = !win.cmpSync }
-                        PhotosBtn { visible: win.comparing; icon: "chevl"; tip: qsTr("Another B ([)"); onTapped: win.stepB(-1) }
-                        PhotosBtn { visible: win.comparing; icon: "chev"; tip: qsTr("Another B (])"); onTapped: win.stepB(1) }
-                        AppDiv { visible: win.mode === "view" }
-                        PhotosBtn { id: moreCapBtn; visible: win.mode === "view"; icon: "more"; tip: qsTr("More"); onTapped: win.openMore(moreCapBtn) }
-                        PhotosBtn { visible: win.mode === "view"; icon: "screen"; on: win.fullscreen; tip: qsTr("Full screen (F)"); onTapped: win.goFullscreen(!win.fullscreen) }
-                    }
-                }
-                // previous / next, at the edges
-                PhotosGlass {
-                    z: 19
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.s4
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 48; height: 48
-                    opacity: (win.chromeShown || prevHov.hovered) && win.mode === "view" && win.files.length > 1 ? 1 : 0
-                    visible: opacity > 0.01
-                    Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-                    HoverHandler { id: prevHov }
-                    PhotosBtn { anchors.centerIn: parent; icon: "chevl"; size: 44; tip: qsTr("Previous (←)"); onTapped: win.step(-1) }
-                }
-                PhotosGlass {
-                    z: 19
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.s4
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 48; height: 48
-                    opacity: (win.chromeShown || nextHov.hovered) && win.mode === "view" && win.files.length > 1 ? 1 : 0
-                    visible: opacity > 0.01
-                    Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-                    HoverHandler { id: nextHov }
-                    PhotosBtn { anchors.centerIn: parent; icon: "chev"; size: 44; tip: qsTr("Next (→)"); onTapped: win.step(1) }
-                }
-                // the filmstrip
-                PhotosGlass {
-                    id: stripCap
-                    z: 20
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: Theme.s4
-                    height: 72
-                    width: Math.min(stage.width - 2 * Theme.s4 - (zoomCap.visible ? 2 * (zoomCap.width + Theme.s3) : 0),
-                                    win.files.length * 58 + 2 * Theme.s3)
-                    radius: Theme.r3 + 4
-                    opacity: (win.chromeShown || stripHov.hovered) ? 1 : 0
-                    visible: opacity > 0.01 && win.stripOn && !win.editing && win.files.length > 1
-                    Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-                    HoverHandler { id: stripHov }
-                    ListView {
-                        id: strip
-                        anchors.fill: parent
-                        anchors.margins: Theme.s3
-                        clip: true
-                        orientation: ListView.Horizontal
-                        spacing: 6
-                        model: win.files
-                        cacheBuffer: 600
-                        boundsBehavior: Flickable.StopAtBounds
-                        highlightRangeMode: ListView.ApplyRange
-                        preferredHighlightBegin: width / 2 - 26
-                        preferredHighlightEnd: width / 2 + 26
-                        currentIndex: win.index
-                        delegate: Item {
-                            id: stripItem
-                            required property var modelData
-                            required property int index
-                            width: 52; height: 52
-                            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                            readonly property bool current: index === win.index
-                            readonly property bool isB: win.comparing && String(modelData) === win.cmpPath
-                            readonly property bool picked: win.picks.indexOf(String(modelData)) >= 0
-                            readonly property string thumb: plib.thumbs[String(modelData)] || ""
-                            Component.onCompleted: if (!stripItem.thumb.length) plib.need(String(stripItem.modelData))
-                            PhotosTile {
-                                anchors.fill: parent
-                                src: stripItem.thumb
-                                radius: Theme.r1 + 2
-                                video: win.videoPath(stripItem.modelData)
-                                showMarks: false
-                                hovered: stripTileHov.hovered && !stripItem.current
-                            }
-                            SetGlyph {
-                                visible: win.videoPath(stripItem.modelData)
-                                anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 3
-                                name: "play"; size: 12; color: Theme.text
-                            }
-                            SmoothRect {
-                                anchors.fill: parent
-                                anchors.margins: -2
-                                visible: stripItem.current || stripItem.isB
-                                radius: Theme.r1 + 4
-                                color: "transparent"
-                                border.width: 2
-                                border.color: Theme.accent
-                            }
-                            Rectangle {
-                                visible: win.comparing && (stripItem.current || stripItem.isB)
-                                x: 3; y: 3
-                                width: 16; height: 16; radius: 8
-                                color: Theme.soften(Theme.void_, 0.85)
-                                border.width: Theme.hair
-                                border.color: Theme.accent
+                                Layout.maximumWidth: 420
                                 Text {
-                                    anchors.centerIn: parent
-                                    text: stripItem.current ? "A" : "B"
-                                    color: Theme.accent
-                                    font.family: Theme.fNum
-                                    font.pixelSize: Theme.tMicro + 1
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: win.titleLine
+                                    color: Theme.text
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tBody + 1
                                     font.weight: Font.DemiBold
                                     renderType: Theme.textCrisp
                                 }
-                            }
-                            Rectangle {
-                                visible: stripItem.picked
-                                x: parent.width - 19; y: 3
-                                width: 16; height: 16; radius: 8
-                                color: Theme.accent
-                                SetGlyph { anchors.centerIn: parent; name: "check"; size: 12; color: Theme.void_ }
-                            }
-                            HoverHandler { id: stripTileHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler {
-                                acceptedButtons: Qt.LeftButton
-                                acceptedModifiers: Qt.NoModifier
-                                onTapped: { win.go(stripItem.index); win.takeKeys(); }
-                            }
-                            // Ctrl+click ticks a picture (batch verbs appear above); Shift+click makes it B in a compare
-                            TapHandler {
-                                acceptedButtons: Qt.LeftButton
-                                acceptedModifiers: Qt.ControlModifier
-                                onTapped: { win.togglePick(String(stripItem.modelData)); win.takeKeys(); }
-                            }
-                            TapHandler {
-                                acceptedButtons: Qt.LeftButton
-                                acceptedModifiers: Qt.ShiftModifier
-                                onTapped: { win.compareWith(String(stripItem.modelData)); win.takeKeys(); }
-                            }
-                            TapHandler {
-                                acceptedButtons: Qt.RightButton
-                                onTapped: function (eventPoint) {
-                                    win.openFileContext(stripItem, stripItem.modelData, eventPoint.position, win.baseName(stripItem.modelData));
+                                Text {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideMiddle
+                                    text: win.subLine
+                                    color: Theme.textMuted
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tCaption + 1
+                                    renderType: Theme.textCrisp
                                 }
                             }
                         }
-                        MouseArea {
+                    }
+                    // the verbs
+                    PhotosGlass {
+                        id: verbCap
+                        z: 20
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: Theme.s4
+                        height: 52
+                        width: verbRow.implicitWidth + 2 * Theme.s3
+                        opacity: win.chromeShown || verbHov.hovered ? 1 : 0
+                        visible: opacity > 0.01 && win.current.length > 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
+                        HoverHandler { id: verbHov }
+                        RowLayout {
+                            id: verbRow
+                            anchors.centerIn: parent
+                            spacing: 2
+                            // ── VIEW ──
+                            PhotosBtn { visible: win.mode === "view" && !!win.pinfo.indexed; icon: "heart"; warm: true; on: win.curFav
+                                        tip: win.curFav ? qsTr("Remove from Favourites (.)") : qsTr("Add to Favourites (.)"); onTapped: win.toggleFav() }
+                            PhotosBtn { visible: win.mode !== "edit"; icon: "info"; on: win.infoOn; tip: qsTr("Info (I)"); onTapped: { win.infoOn = !win.infoOn; win.persist(); } }
+                            PhotosBtn { visible: win.mode === "view" && !win.isVideo; icon: "rot-l"; tip: qsTr("Turn left (L)"); onTapped: win.rotate(270) }
+                            PhotosBtn { visible: win.mode === "view" && !win.isVideo; icon: "rot-r"; tip: qsTr("Turn right (R)"); onTapped: win.rotate(90) }
+                            PhotosBtn { visible: win.mode === "view" && !win.isVideo; icon: "pen"; mark: qsTr("Edit"); tip: qsTr("Edit (E)"); onTapped: win.setMode("edit") }
+                            PhotosBtn { visible: win.mode === "view" && !win.isVideo && win.files.length > 1; icon: "compare"; tip: qsTr("Compare (C)"); onTapped: win.setMode("compare") }
+                            PhotosBtn { visible: win.mode === "view" && win.files.length > 1; icon: "play"; tip: qsTr("Slideshow (Space)"); onTapped: win.startShow(win.files, win.index) }
+                            PhotosBtn { visible: win.mode === "view"; icon: "copy"; tip: qsTr("Copy (Ctrl+C)"); onTapped: win.isVideo ? plib.share([win.current]) : win.copyCurrent() }
+                            PhotosBtn { visible: win.mode === "view"; icon: "trash"; tip: qsTr("Move to Recently Deleted (Del)"); onTapped: win.askDelete() }
+                            // ── EDIT ──
+                            PhotosBtn {
+                                visible: win.editing
+                                icon: "eye"
+                                on: win.peek
+                                tip: qsTr("Hold to see the original (\\)")
+                                onPressedChanged2: function (down) { win.peek = down; }
+                            }
+                            PhotosBtn { visible: win.editing && win.editDirty; icon: "undo"; mark: qsTr("Revert"); tip: qsTr("Back to the original (Ctrl+Z)"); onTapped: win.resetEdit() }
+                            PhotosBtn { visible: win.editing; mark: qsTr("Save as…"); tip: qsTr("Name, format, size (Ctrl+Shift+S)"); onTapped: win.saveSheetOn = true }
+                            PhotosBtn {
+                                visible: win.editing
+                                primary: win.editDirty && !win.editBusy
+                                icon: "save"
+                                mark: win.editBusy ? qsTr("Saving…") : qsTr("Save a copy")
+                                tip: qsTr("A new picture beside the original (Ctrl+S)")
+                                onTapped: if (win.editDirty && !win.editBusy) win.saveEdit("copy", "")
+                            }
+                            // ── COMPARE ──
+                            PhotosBtn { visible: win.comparing; mark: qsTr("Split"); on: win.cmpMode === "split"; onTapped: win.cmpMode = "split" }
+                            PhotosBtn { visible: win.comparing; mark: qsTr("Swipe"); on: win.cmpMode === "swipe"; onTapped: win.cmpMode = "swipe" }
+                            PhotosBtn { visible: win.comparing; mark: qsTr("Difference"); on: win.cmpMode === "diff"; tip: qsTr("D cycles the three"); onTapped: win.cmpMode = "diff" }
+                            PhotosBtn { visible: win.comparing; icon: "swap"; tip: qsTr("Swap A and B (X)"); onTapped: win.swapAB() }
+                            PhotosBtn { visible: win.comparing; mark: qsTr("Link"); on: win.cmpSync; tip: qsTr("Zoom and pan together"); onTapped: win.cmpSync = !win.cmpSync }
+                            PhotosBtn { visible: win.comparing; icon: "chevl"; tip: qsTr("Another B ([)"); onTapped: win.stepB(-1) }
+                            PhotosBtn { visible: win.comparing; icon: "chev"; tip: qsTr("Another B (])"); onTapped: win.stepB(1) }
+                            AppDiv { visible: win.mode === "view" }
+                            PhotosBtn { id: moreCapBtn; visible: win.mode === "view"; icon: "more"; tip: qsTr("More"); onTapped: win.openMore(moreCapBtn) }
+                            PhotosBtn { visible: win.mode === "view"; icon: "screen"; on: win.fullscreen; tip: qsTr("Full screen (F)"); onTapped: win.goFullscreen(!win.fullscreen) }
+                        }
+                    }
+                    // previous / next, at the edges
+                    PhotosGlass {
+                        z: 19
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.s4
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 48; height: 48
+                        opacity: (win.chromeShown || prevHov.hovered) && win.mode === "view" && win.files.length > 1 ? 1 : 0
+                        visible: opacity > 0.01
+                        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
+                        HoverHandler { id: prevHov }
+                        PhotosBtn { anchors.centerIn: parent; icon: "chevl"; size: 44; tip: qsTr("Previous (←)"); onTapped: win.step(-1) }
+                    }
+                    PhotosGlass {
+                        z: 19
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.s4
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 48; height: 48
+                        opacity: (win.chromeShown || nextHov.hovered) && win.mode === "view" && win.files.length > 1 ? 1 : 0
+                        visible: opacity > 0.01
+                        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
+                        HoverHandler { id: nextHov }
+                        PhotosBtn { anchors.centerIn: parent; icon: "chev"; size: 44; tip: qsTr("Next (→)"); onTapped: win.step(1) }
+                    }
+                    // the filmstrip
+                    PhotosGlass {
+                        id: stripCap
+                        z: 20
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: Theme.s4
+                        height: 72
+                        width: Math.min(chromeArea.width - 2 * Theme.s4 - (zoomCap.visible ? 2 * (zoomCap.width + Theme.s3) : 0),
+                                        win.files.length * 58 + 2 * Theme.s3)
+                        radius: Theme.r3 + 4
+                        opacity: (win.chromeShown || stripHov.hovered) ? 1 : 0
+                        visible: opacity > 0.01 && win.stripOn && !win.editing && win.files.length > 1
+                        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
+                        HoverHandler { id: stripHov }
+                        ListView {
+                            id: strip
                             anchors.fill: parent
-                            acceptedButtons: Qt.NoButton
-                            onWheel: function (w) {
-                                var d = w.angleDelta.y !== 0 ? w.angleDelta.y : w.angleDelta.x;
-                                strip.contentX = Math.max(0, Math.min(Math.max(0, strip.contentWidth - strip.width), strip.contentX - d));
+                            anchors.margins: Theme.s3
+                            clip: true
+                            orientation: ListView.Horizontal
+                            spacing: 6
+                            model: win.files
+                            cacheBuffer: 600
+                            boundsBehavior: Flickable.StopAtBounds
+                            highlightRangeMode: ListView.ApplyRange
+                            preferredHighlightBegin: width / 2 - 26
+                            preferredHighlightEnd: width / 2 + 26
+                            currentIndex: win.index
+                            Component.onCompleted: Qt.callLater(function () { strip.positionViewAtIndex(win.index, ListView.Center); })
+                            onCountChanged: Qt.callLater(function () { strip.positionViewAtIndex(win.index, ListView.Center); })
+                            Connections { target: win; function onIndexChanged() { strip.positionViewAtIndex(win.index, ListView.Center); } }
+                            delegate: Item {
+                                id: stripItem
+                                required property var modelData
+                                required property int index
+                                width: 52; height: 52
+                                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                                readonly property bool current: index === win.index
+                                readonly property bool isB: win.comparing && String(modelData) === win.cmpPath
+                                readonly property bool picked: win.picks.indexOf(String(modelData)) >= 0
+                                readonly property string thumb: plib.thumbs[String(modelData)] || ""
+                                Component.onCompleted: if (!stripItem.thumb.length) plib.need(String(stripItem.modelData))
+                                PhotosTile {
+                                    anchors.fill: parent
+                                    src: stripItem.thumb
+                                    radius: Theme.r1 + 2
+                                    video: win.videoPath(stripItem.modelData)
+                                    showMarks: false
+                                    hovered: stripTileHov.hovered && !stripItem.current
+                                }
+                                SetGlyph {
+                                    visible: win.videoPath(stripItem.modelData)
+                                    anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 3
+                                    name: "play"; size: 12; color: Theme.text
+                                }
+                                SmoothRect {
+                                    anchors.fill: parent
+                                    anchors.margins: -2
+                                    visible: stripItem.current || stripItem.isB
+                                    radius: Theme.r1 + 4
+                                    color: "transparent"
+                                    border.width: 2
+                                    border.color: Theme.accent
+                                }
+                                Rectangle {
+                                    visible: win.comparing && (stripItem.current || stripItem.isB)
+                                    x: 3; y: 3
+                                    width: 16; height: 16; radius: 8
+                                    color: Theme.soften(Theme.void_, 0.85)
+                                    border.width: Theme.hair
+                                    border.color: Theme.accent
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: stripItem.current ? "A" : "B"
+                                        color: Theme.accent
+                                        font.family: Theme.fNum
+                                        font.pixelSize: Theme.tMicro + 1
+                                        font.weight: Font.DemiBold
+                                        renderType: Theme.textCrisp
+                                    }
+                                }
+                                Rectangle {
+                                    visible: stripItem.picked
+                                    x: parent.width - 19; y: 3
+                                    width: 16; height: 16; radius: 8
+                                    color: Theme.accent
+                                    SetGlyph { anchors.centerIn: parent; name: "check"; size: 12; color: Theme.void_ }
+                                }
+                                HoverHandler { id: stripTileHov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler {
+                                    acceptedButtons: Qt.LeftButton
+                                    acceptedModifiers: Qt.NoModifier
+                                    onTapped: { win.go(stripItem.index); win.takeKeys(); }
+                                }
+                                // Ctrl+click ticks a picture (batch verbs appear above); Shift+click makes it B in a compare
+                                TapHandler {
+                                    acceptedButtons: Qt.LeftButton
+                                    acceptedModifiers: Qt.ControlModifier
+                                    onTapped: { win.togglePick(String(stripItem.modelData)); win.takeKeys(); }
+                                }
+                                TapHandler {
+                                    acceptedButtons: Qt.LeftButton
+                                    acceptedModifiers: Qt.ShiftModifier
+                                    onTapped: { win.compareWith(String(stripItem.modelData)); win.takeKeys(); }
+                                }
+                                TapHandler {
+                                    acceptedButtons: Qt.RightButton
+                                    onTapped: function (eventPoint) {
+                                        win.openFileContext(stripItem, stripItem.modelData, eventPoint.position, win.baseName(stripItem.modelData));
+                                    }
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.NoButton
+                                onWheel: function (w) {
+                                    var d = w.angleDelta.y !== 0 ? w.angleDelta.y : w.angleDelta.x;
+                                    strip.contentX = Math.max(0, Math.min(Math.max(0, strip.contentWidth - strip.width), strip.contentX - d));
+                                }
                             }
                         }
                     }
-                }
-                // zoom
-                PhotosGlass {
-                    id: zoomCap
-                    z: 20
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.margins: Theme.s4
-                    height: 44
-                    width: zoomRow.implicitWidth + 2 * Theme.s2
-                    opacity: (win.chromeShown || zoomHov.hovered) ? 1 : 0
-                    visible: opacity > 0.01 && win.mode !== "edit" && !win.isVideo && win.current.length > 0 && win.loadError.length === 0
-                    Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-                    HoverHandler { id: zoomHov }
-                    Row {
-                        id: zoomRow
-                        anchors.centerIn: parent
-                        spacing: 0
-                        PhotosBtn { icon: "minus"; size: 34; tip: qsTr("Zoom out (−)"); onTapped: win.zoomStep(-1) }
-                        PhotosBtn { id: zoomPct; mark: Math.round(win.curScale * 100) + "%"; size: 34; on: win.zoom !== "fit"; tip: qsTr("Zoom presets"); onTapped: win.openZoom(zoomPct) }
-                        PhotosBtn { icon: "plus"; size: 34; tip: qsTr("Zoom in (+)"); onTapped: win.zoomStep(1) }
-                        PhotosBtn { icon: "zoom"; size: 34; on: win.zoom === "fit"; tip: win.zoom === "fit" ? qsTr("Actual size (1)") : qsTr("Whole picture (0)"); onTapped: win.toggleFit() }
+                    // zoom
+                    PhotosGlass {
+                        id: zoomCap
+                        z: 20
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: Theme.s4
+                        height: 44
+                        width: zoomRow.implicitWidth + 2 * Theme.s2
+                        opacity: (win.chromeShown || zoomHov.hovered) ? 1 : 0
+                        visible: opacity > 0.01 && win.mode !== "edit" && !win.isVideo && win.current.length > 0 && win.loadError.length === 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
+                        HoverHandler { id: zoomHov }
+                        Row {
+                            id: zoomRow
+                            anchors.centerIn: parent
+                            spacing: 0
+                            PhotosBtn { icon: "minus"; size: 34; tip: qsTr("Zoom out (−)"); onTapped: win.zoomStep(-1) }
+                            PhotosBtn { id: zoomPct; mark: Math.round(win.curScale * 100) + "%"; size: 34; on: win.zoom !== "fit"; tip: qsTr("Zoom presets"); onTapped: win.openZoom(zoomPct) }
+                            PhotosBtn { icon: "plus"; size: 34; tip: qsTr("Zoom in (+)"); onTapped: win.zoomStep(1) }
+                            PhotosBtn { icon: "zoom"; size: 34; on: win.zoom === "fit"; tip: win.zoom === "fit" ? qsTr("Actual size (1)") : qsTr("Whole picture (0)"); onTapped: win.toggleFit() }
+                        }
+                    }
+                    // pictures ticked in the filmstrip
+                    PhotosGlass {
+                        z: 21
+                        visible: win.picks.length > 0 && !win.editing
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: stripCap.visible ? stripCap.top : parent.bottom
+                        anchors.bottomMargin: Theme.s3
+                        height: 48
+                        width: picksRow.implicitWidth + 2 * Theme.s4
+                        RowLayout {
+                            id: picksRow
+                            anchors.centerIn: parent
+                            spacing: Theme.s2
+                            Text {
+                                Layout.leftMargin: Theme.s2
+                                text: qsTr("%1 ticked").arg(win.picks.length)
+                                color: Theme.text
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tBody
+                                font.weight: Font.DemiBold
+                                renderType: Theme.textCrisp
+                            }
+                            PhotosBtn {
+                                visible: win.picks.length === 2
+                                icon: "compare"
+                                tip: qsTr("Compare the two")
+                                onTapped: {
+                                    var p = win.picks.slice();
+                                    win.picks = [];
+                                    if (p[0] !== win.current) win.go(win.files.indexOf(p[0]));
+                                    win.compareWith(p[1] === win.current ? p[0] : p[1]);
+                                }
+                            }
+                            PhotosBtn {
+                                id: copiesBtn
+                                icon: "layers"
+                                mark: qsTr("Copies…")
+                                tip: qsTr("Resized, PNG, WebP or black-and-white copies")
+                                onTapped: {
+                                    var gp = copiesBtn.mapToItem(null, 0, 0);
+                                    Menu.openAtPointer(win.batchEntries(), null, qsTr("%1 pictures").arg(win.picks.length), win.x + gp.x, win.y + gp.y);
+                                }
+                            }
+                            PhotosBtn { icon: "play"; tip: qsTr("Slideshow of these"); onTapped: win.startShow(win.picks.slice(), 0) }
+                            PhotosBtn { icon: "code"; tip: qsTr("Copy their paths"); onTapped: { Quickshell.execDetached(["wl-copy", win.picks.join("\n")]); win.say(qsTr("Paths copied")); } }
+                            PhotosBtn { icon: "trash"; tip: qsTr("Move to Recently Deleted"); onTapped: win.askManyTrash = true }
+                            PhotosBtn { icon: "x"; tip: qsTr("Untick (Esc)"); onTapped: win.picks = [] }
+                        }
                     }
                 }
-                // pictures ticked in the filmstrip
-                PhotosGlass {
-                    z: 21
-                    visible: win.picks.length > 0 && !win.editing
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: stripCap.visible ? stripCap.top : parent.bottom
-                    anchors.bottomMargin: Theme.s3
-                    height: 48
-                    width: picksRow.implicitWidth + 2 * Theme.s4
-                    RowLayout {
-                        id: picksRow
-                        anchors.centerIn: parent
-                        spacing: Theme.s2
-                        Text {
-                            Layout.leftMargin: Theme.s2
-                            text: qsTr("%1 ticked").arg(win.picks.length)
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tBody
-                            font.weight: Font.DemiBold
-                            renderType: Theme.textCrisp
-                        }
-                        PhotosBtn {
-                            visible: win.picks.length === 2
-                            icon: "compare"
-                            tip: qsTr("Compare the two")
-                            onTapped: {
-                                var p = win.picks.slice();
-                                win.picks = [];
-                                if (p[0] !== win.current) win.go(win.files.indexOf(p[0]));
-                                win.compareWith(p[1] === win.current ? p[0] : p[1]);
-                            }
-                        }
-                        PhotosBtn {
-                            id: copiesBtn
-                            icon: "layers"
-                            mark: qsTr("Copies…")
-                            tip: qsTr("Resized, PNG, WebP or black-and-white copies")
-                            onTapped: {
-                                var gp = copiesBtn.mapToItem(null, 0, 0);
-                                Menu.openAtPointer(win.batchEntries(), null, qsTr("%1 pictures").arg(win.picks.length), win.x + gp.x, win.y + gp.y);
-                            }
-                        }
-                        PhotosBtn { icon: "play"; tip: qsTr("Slideshow of these"); onTapped: win.startShow(win.picks.slice(), 0) }
-                        PhotosBtn { icon: "code"; tip: qsTr("Copy their paths"); onTapped: { Quickshell.execDetached(["wl-copy", win.picks.join("\n")]); win.say(qsTr("Paths copied")); } }
-                        PhotosBtn { icon: "trash"; tip: qsTr("Move to Recently Deleted"); onTapped: win.askManyTrash = true }
-                        PhotosBtn { icon: "x"; tip: qsTr("Untick (Esc)"); onTapped: win.picks = [] }
-                    }
-                }
-            }
+}
 
             // B, beside A (split)
             ViewerPane {
@@ -2164,6 +2181,7 @@ AppWindow {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 100
                 tag: "B"
+                chipY: 52 + Theme.s6
                 name: win.cmpName
                 sub: (win.cmpInfo.width ? win.cmpInfo.width + "×" + win.cmpInfo.height : "")
                 source: win.cmpShown

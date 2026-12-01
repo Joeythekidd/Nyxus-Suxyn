@@ -108,6 +108,7 @@ Item {
         spacing: 3
         SetGlyph { name: "play"; size: 12; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
         Text {
+            visible: t.duration > 0
             text: t.clock(t.duration)
             color: Theme.text
             font.family: Theme.fNum

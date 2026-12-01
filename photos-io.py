@@ -1299,6 +1299,28 @@ def cmd_share(args):
         out({"ok": False, "error": str(e)})
 
 
+def cmd_poster(args):
+    """a clip's first frame at full size (cached), shown while the clip is paused at its start or has ended"""
+    p = Path(args[0])
+    try:
+        st = p.stat()
+    except OSError:
+        out({"ok": False, "path": args[0]}); return
+    d = CACHE / "posters"
+    d.mkdir(parents=True, exist_ok=True)
+    dst = d / (hashlib.sha1(f"{p}|{st.st_mtime_ns}|{st.st_size}".encode()).hexdigest()[:24] + ".jpg")
+    if not dst.exists():
+        tmp = dst.with_suffix(".part.jpg")
+        for ss in ("0.4", "0"):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", ss, "-i", str(p), "-frames:v", "1", "-q:v", "3", str(tmp)],
+                           capture_output=True, timeout=60)
+            if tmp.exists():
+                break
+        if tmp.exists():
+            os.replace(tmp, dst)
+    out({"ok": dst.exists(), "path": args[0], "poster": str(dst) if dst.exists() else ""})
+
+
 def cmd_prep(args):
     """something Qt can draw for a full-size picture (the original, or viewer-io's cached conversion)"""
     _viewer_io().cmd_prep(args[0])

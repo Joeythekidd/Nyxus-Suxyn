@@ -82,6 +82,7 @@ Item {
 
     visible: show.running
     focus: show.running
+    clip: true
     Rectangle { anchors.fill: parent; color: Theme.void_ }       // true black, content colour
 
     PhotosShowLayer { id: a; anchors.fill: parent; transition: show.transition; every: show.every; onReady: show.reveal(a) }
@@ -100,6 +101,7 @@ Item {
     Timer { id: idleTimer; interval: 2200; onTriggered: show.idle = true }
 
     MouseArea {
+        z: 5
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: show.idle ? Qt.BlankCursor : Qt.ArrowCursor
@@ -111,6 +113,7 @@ Item {
 
     // ── the controls ──
     PhotosGlass {
+        z: 10
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Theme.s7
@@ -155,6 +158,7 @@ Item {
     }
     // the picture's name, top left, with the controls
     Text {
+        z: 10
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.margins: Theme.s6

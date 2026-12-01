@@ -12,6 +12,8 @@ Item {
     id: v
 
     property string source: ""          // a path
+    property var lib: null              // PhotosLib, for the poster frame
+    property string poster: ""
     property bool active: true          // false: stop (the viewer moved on)
     property bool chrome: true          // the transport is shown (the viewer's controls are)
     property bool autoPlay: true
@@ -26,6 +28,7 @@ Item {
     readonly property real pos: player.position / 1000
     readonly property string error: player.errorString
     readonly property bool hasVideo: player.hasVideo
+    readonly property int status: player.mediaStatus
     readonly property size natural: player.metaData && player.metaData.value(MediaMetaData.Resolution) ? player.metaData.value(MediaMetaData.Resolution) : Qt.size(0, 0)
     signal ended()
 
@@ -55,10 +58,18 @@ Item {
         return false;
     }
 
-    onActiveChanged: if (!v.active) player.stop()
+    onActiveChanged: {
+        if (!v.active) player.stop();
+        else if (v.source.length && v.autoPlay && !v.playing) player.play();
+    }
     onSourceChanged: {
         player.stop();
+        v.poster = "";
         player.source = v.source.length ? "file://" + encodeURI(v.source).replace(/#/g, "%23").replace(/\?/g, "%3F") : "";
+        if (v.source.length && v.lib) {
+            var want = v.source;
+            v.lib.call(["poster", want], function (j) { if (j && j.ok && want === v.source) v.poster = j.poster; });
+        }
         if (v.source.length && v.autoPlay && v.active) player.play();
     }
 
@@ -70,6 +81,15 @@ Item {
         playbackRate: v.rate
         loops: v.loop ? MediaPlayer.Infinite : 1
         onMediaStatusChanged: if (player.mediaStatus === MediaPlayer.EndOfMedia) v.ended()
+    }
+    // the first frame, full size, while the clip is at its start (not yet played) or has ended
+    Image {
+        anchors.fill: parent
+        visible: v.poster.length > 0 && (!v.playing && (player.position < 60 || player.mediaStatus === MediaPlayer.EndOfMedia))
+        source: v.poster.length ? "file://" + v.poster : ""
+        fillMode: Image.PreserveAspectFit
+        asynchronous: true
+        smooth: true
     }
     VideoOutput {
         id: out

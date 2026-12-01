@@ -19,6 +19,7 @@ Item {
     property real level: 1
     property bool showWell: true
     property bool chipRight: false
+    property real chipY: Theme.s4               // below the floating controls in Photos
 
     property alias flick: flick
     readonly property real imgW: pic.implicitWidth
@@ -129,7 +130,7 @@ Item {
     Rectangle {
         visible: pane.name.length > 0
         x: pane.chipRight ? pane.width - width - Theme.s4 : Theme.s4
-        y: Theme.s4
+        y: pane.chipY
         width: Math.min(pane.width - 2 * Theme.s4, chipRow.implicitWidth + 2 * Theme.s4)
         height: chipRow.implicitHeight + 2 * Theme.s2
         radius: Theme.r1
