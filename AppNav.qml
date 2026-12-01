@@ -36,6 +36,26 @@ Item {
 
     readonly property bool hot: hh.hovered && !n.current && n.cap.length === 0
 
+    // ── Phase 10: the rail from the keyboard ─────────────────────────────
+    // Tab reaches every entry (not the section caps), Enter / Space opens it, Up / Down walk to the
+    // previous / next entry of the same rail, and the focus ring shows where you are. Apps that drive their
+    // rail themselves (focusRing) are unchanged.
+    readonly property bool isAppNav: true
+    activeFocusOnTab: n.cap.length === 0 && n.enabled && n.visible
+    function _step(fwd) {
+        var it = n.nextItemInFocusChain(fwd), guard = 0;
+        while (it && it !== n && guard++ < 64) {
+            if (it.isAppNav === true && it.parent === n.parent) { it.forceActiveFocus(Qt.TabFocusReason); return true; }
+            it = it.nextItemInFocusChain(fwd);
+        }
+        return false;
+    }
+    Keys.onReturnPressed: function (e) { if (n.cap.length === 0) { n.tapped(); e.accepted = true; } else e.accepted = false; }
+    Keys.onEnterPressed: function (e) { if (n.cap.length === 0) { n.tapped(); e.accepted = true; } else e.accepted = false; }
+    Keys.onSpacePressed: function (e) { if (n.cap.length === 0) { n.tapped(); e.accepted = true; } else e.accepted = false; }
+    Keys.onUpPressed: function (e) { e.accepted = n._step(false); }
+    Keys.onDownPressed: function (e) { e.accepted = n._step(true); }
+
     Layout.fillWidth: true
     implicitWidth: 200
     implicitHeight: n.cap.length > 0 ? 32 : Theme.gramRowCompact + 4
@@ -110,7 +130,7 @@ Item {
         SmoothRect {
             anchors.fill: parent
             radius: Theme.r2
-            visible: n.focusRing
+            visible: n.focusRing || n.activeFocus
             color: "transparent"
             border.width: 2
             border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
