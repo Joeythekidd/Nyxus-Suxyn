@@ -85,7 +85,7 @@ SetPage {
         heading: qsTr("Alerts")
         tone: page.tone
         SetRow {
-            icon: "gauge"
+            icon: "chip"
             title: qsTr("Processor busy")
             sub: qsTr("Alert when total CPU use stays above this")
             SetSlider {
@@ -96,7 +96,7 @@ SetPage {
             }
         }
         SetRow {
-            icon: "gauge"
+            icon: "layers"
             title: qsTr("Memory in use")
             sub: qsTr("Alert above this share of memory")
             SetSlider {
@@ -107,7 +107,7 @@ SetPage {
             }
         }
         SetRow {
-            icon: "gauge"
+            icon: "layers"
             title: qsTr("Swap in use")
             sub: qsTr("Alert above this share of swap")
             SetSlider {
@@ -118,7 +118,7 @@ SetPage {
             }
         }
         SetRow {
-            icon: "gauge"
+            icon: "disk"
             title: qsTr("Disk full")
             sub: qsTr("Any mounted filesystem")
             SetSlider {
@@ -129,7 +129,7 @@ SetPage {
             }
         }
         SetRow {
-            icon: "gauge"
+            icon: "temp"
             title: qsTr("Temperature")
             sub: qsTr("Hottest sensor")
             SetSlider {
@@ -140,7 +140,7 @@ SetPage {
             }
         }
         SetRow {
-            icon: "gauge"
+            icon: "battery"
             title: qsTr("Battery low")
             sub: qsTr("While discharging")
             SetSlider {
@@ -151,7 +151,7 @@ SetPage {
             }
         }
         SetRow {
-            icon: "gauge"
+            icon: "clock"
             title: qsTr("Hold for")
             sub: qsTr("How long a reading must stay past its limit before it counts")
             SetSlider {
