@@ -192,7 +192,9 @@ Item {
                     visible: c.h > 0
                     anchors.centerIn: parent
                     width: Math.min(parent.width, parent.height) - 2; height: width; radius: 6
-                    color: Theme.soften(Theme.tokenAccentPrimary, 0.10 + 0.42 * Math.min(1, c.h / Math.max(1, mm.heatMax)))
+                    // how busy a day is = heat: the copper ramp (deep -> lit), never a cool tone
+                    readonly property real t: Math.min(1, c.h / Math.max(1, mm.heatMax))
+                    color: Theme.soften(Qt.tint(Theme.copperDeep, Theme.soften(Theme.copperGlow, t)), 0.30 + 0.45 * t)
                 }
                 Rectangle {
                     anchors.centerIn: parent

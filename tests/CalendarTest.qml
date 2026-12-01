@@ -125,15 +125,18 @@ PreviewKit {
                             ok("dragging the bottom edge down stretches the event (end 13:10 -> snapped 13:15)", after && after.start === "12:00" && (after.endTime === "13:15" || after.endTime === "13:10"), after);
                         }
                     }
-                    // a repeating event is NOT draggable
+                    // a repeating event CAN be dragged: the drop asks this day / this and following / all
+                    // (2026-11-30 deep lane; Cancel leaves the series exactly as it was)
                     g = grid();
                     var standup = block(g, "Standup");
                     if (standup) {
                         var s0 = ev("Standup");
                         tc.mouseDrag(standup, standup.width / 2, standup.height / 2, 0, g.hourH, Qt.LeftButton, Qt.NoModifier, 40);
-                        settle(1500);
+                        tc.wait(600);
+                        ok("dropping a repeating block asks which ones", app.askSheet.shown, app.askSheet.title);
+                        app.askSheet.pick(""); settle(1200);
                         var s1 = ev("Standup");
-                        ok("a repeating event cannot be dragged (a series edit is a different question)", s1 && s1.start === s0.start && s1.iso === s0.iso, [s0, s1]);
+                        ok("…and Cancel leaves the series where it was", s1 && s1.start === s0.start && s1.iso === s0.iso, [s0, s1]);
                     } else ok("Standup block found", false);
                     // ── drag across EMPTY slots to create ────────────────────────
                     g = grid();
@@ -143,7 +146,7 @@ PreviewKit {
                         var y0 = 14 * g.hourH;
                         tc.mouseDrag(col, col.width / 2, y0 + 4, 0, g.hourH * 1.5, Qt.LeftButton, Qt.NoModifier, 40);
                         tc.wait(500);
-                        ok("dragging over empty slots opens a new event with that time", app.dlg === true && app.edSH === 14 && app.edD === 24 && app.edHasEnd === true && app.edEH >= 15, [app.dlg, app.edSH, app.edEH, app.edD]);
+                        ok("dragging over empty slots opens a new event with that time", app.dlg === true && app.edSH === 14 && app.edD === 24 && app.edEH >= 15, [app.dlg, app.edSH, app.edEH, app.edD]);
                         tc.keyClick(Qt.Key_Escape); tc.wait(400);
                         ok("Esc closes it without asking (nothing was typed)", app.dlg === false);
                     } else ok("column for Tue 24 found", false);

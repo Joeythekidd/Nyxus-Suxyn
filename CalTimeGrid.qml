@@ -615,20 +615,21 @@ Item {
                 y: Math.round(tg.nowMin * tg.hourH / 60)
                 width: tg.colW; height: 0
                 z: 40
+                // NOW is the one live, moving thing on the grid: copper (warm/active), the system's accent for it
                 Rectangle {
                     x: 0; y: -1; width: parent.width; height: 2
-                    color: Theme.text
+                    color: Theme.copper
                 }
                 Rectangle {
                     x: -4; y: -4; width: 8; height: 8; radius: 4
-                    color: Theme.text
+                    color: Theme.copperGlow
                 }
                 // the time, in the gutter, on the line
                 Rectangle {
                     x: -tg.colW * Math.max(0, tg.todayIdx) - tg.gutterW + Theme.s2
                     y: -9
                     width: tg.gutterW - Theme.s4 - Theme.s2 + 2; height: 18; radius: 5
-                    color: Theme.text
+                    color: Theme.copper
                     Text {
                         anchors.centerIn: parent
                         renderType: Theme.textCrisp

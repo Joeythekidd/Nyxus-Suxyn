@@ -9,7 +9,6 @@ PreviewKit {
     id: kit
     name: "Calendar deep test"
     sceneW: 400; sceneH: 200
-    StandInWindow {}
     CalendarApp {
         id: app
         open: true
