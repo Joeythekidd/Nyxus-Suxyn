@@ -234,7 +234,8 @@ ColumnLayout {
                             text: row.modelData.name
                             color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             elide: Text.ElideRight
-                            Layout.maximumWidth: 280
+                            Layout.maximumWidth: 260
+                            Layout.minimumWidth: 0
                         }
                         Text {
                             renderType: Theme.textCrisp
@@ -242,7 +243,9 @@ ColumnLayout {
                             text: row.modelData.id
                             color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                             elide: Text.ElideRight
-                            Layout.maximumWidth: 200
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            Layout.preferredWidth: 1
                         }
                         StoreChip { visible: ip.s.updateIndex[row.modelData.id] !== undefined; text: qsTr("Update"); tone: Theme.copper }
                         StoreChip { visible: row.modelData.orphan === true; text: qsTr("Unneeded"); tone: Theme.warn }
