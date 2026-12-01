@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-// The Viewer's keyboard sheet: every key, grouped, on the same card and veil as AppSheet. Press ? to open
+// Photos' keyboard sheet: every key, grouped, on the same card and veil as AppSheet. Press ? to open
 // it, Esc or a click outside to put it away.
 FocusScope {
     id: sh
@@ -12,22 +12,37 @@ FocusScope {
     signal cancelled()
 
     readonly property var groups: [
+        { cap: qsTr("Library"), rows: [
+            [qsTr("Move between pictures"), "← → ↑ ↓"], [qsTr("Open / enlarge"), "Enter  double-click"],
+            [qsTr("Select more"), "Ctrl-click  Shift-click  Shift ←→"], [qsTr("Select all / none"), "Ctrl A  Esc"],
+            [qsTr("Years · Months · Days · All"), "Ctrl 1 2 3 4"], [qsTr("Bigger / smaller tiles"), "+ −  Ctrl-wheel"],
+            [qsTr("Search"), "Ctrl F  /"], [qsTr("Favourite"), "F  ."], [qsTr("New album from the selection"), "Ctrl N"],
+            [qsTr("Hide / unhide"), "Ctrl H"], [qsTr("Import"), "Ctrl I"], [qsTr("Look for new pictures"), "F5"],
+            [qsTr("Sidebar"), "Ctrl B"], [qsTr("Move to Recently Deleted"), "Del"] ] },
         { cap: qsTr("Look"), rows: [
-            [qsTr("Next / previous picture"), "← →"], [qsTr("First / last"), "Home End"],
-            [qsTr("Zoom in / out"), "+ −"], [qsTr("Whole picture / actual size"), "0  1"],
-            [qsTr("Pan"), "↑ ↓  drag"], [qsTr("Full screen"), "F  F11"],
-            [qsTr("Slideshow"), "Space"], [qsTr("Information"), "I"], [qsTr("Filmstrip"), "T"] ] },
+            [qsTr("Next / previous"), "← →"], [qsTr("First / last"), "Home End"],
+            [qsTr("Zoom in / out"), "+ −  wheel"], [qsTr("Whole picture / actual size"), "0  1  Enter  click"],
+            [qsTr("Pan"), "↑ ↓  drag"], [qsTr("Full screen"), "F  F11  double-click"],
+            [qsTr("Slideshow"), "Space"], [qsTr("Information"), "I"], [qsTr("Filmstrip"), "T"],
+            [qsTr("Favourite"), "."], [qsTr("Back to the library"), "Esc  Backspace"] ] },
+        { cap: qsTr("Clips"), rows: [
+            [qsTr("Play / pause"), "Space  K  click"], [qsTr("Back / forward 10 s"), "J  L"],
+            [qsTr("A frame back / on"), ",  ."], [qsTr("Volume / mute"), "↑ ↓  M"] ] },
+        { cap: qsTr("Slideshow"), rows: [
+            [qsTr("Pause"), "Space  click"], [qsTr("Previous / next"), "← →  wheel"],
+            [qsTr("Shuffle / transition"), "S  T"], [qsTr("Stop"), "Esc  double-click"] ] },
         { cap: qsTr("Turn and mirror"), rows: [
             [qsTr("Turn right / left"), "R  L"], [qsTr("Mirror across / down"), "H  V"] ] },
         { cap: qsTr("Edit"), rows: [
-            [qsTr("Edit this picture"), "E"], [qsTr("Save a copy"), "Ctrl S"],
-            [qsTr("Save as…"), "Ctrl Shift S"], [qsTr("Back to the original"), "Esc"] ] },
+            [qsTr("Edit this picture"), "E"], [qsTr("See the original while held"), "\\"],
+            [qsTr("Revert"), "Ctrl Z"], [qsTr("Save a copy"), "Ctrl S"],
+            [qsTr("Save as…"), "Ctrl Shift S"], [qsTr("Leave without saving"), "Esc"] ] },
         { cap: qsTr("Compare"), rows: [
-            [qsTr("Compare with another"), "C"], [qsTr("Choose the second picture"), "[ ]"],
+            [qsTr("Compare with another"), "C  Shift-click"], [qsTr("Choose the second picture"), "[ ]"],
             [qsTr("Swap the two"), "X"], [qsTr("Split / swipe / difference"), "D"] ] },
         { cap: qsTr("File"), rows: [
-            [qsTr("Open…"), "Ctrl O"], [qsTr("Copy the picture"), "Ctrl C"],
-            [qsTr("Show in Files"), "Ctrl R"], [qsTr("Move to the Trash"), "Del"] ] }
+            [qsTr("Open a file…"), "Ctrl O"], [qsTr("Copy the picture"), "Ctrl C"],
+            [qsTr("Show in Files"), "Ctrl R"], [qsTr("Move to Recently Deleted"), "Del"] ] }
     ]
 
     anchors.fill: parent
@@ -63,7 +78,7 @@ FocusScope {
         anchors.centerIn: parent
         anchors.verticalCenterOffset: (1 - sh._p) * Theme.openRisePx
         opacity: sh._p
-        width: Math.min(parent.width - 2 * Theme.s8, 760)
+        width: Math.min(parent.width - 2 * Theme.s8, 1000)
         height: Math.min(parent.height - 2 * Theme.s8, grid.implicitHeight + 2 * Theme.s6 + head.height + Theme.s5)
         StartSlab {
             anchors.fill: parent
@@ -96,7 +111,7 @@ FocusScope {
             GridLayout {
                 id: grid
                 width: parent.width
-                columns: width > 560 ? 2 : 1
+                columns: width > 880 ? 3 : (width > 560 ? 2 : 1)
                 columnSpacing: Theme.s8
                 rowSpacing: Theme.s5
                 Repeater {

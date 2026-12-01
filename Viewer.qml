@@ -1912,10 +1912,10 @@ AppWindow {
                             PhotosBtn { visible: win.mode === "view" && !!win.pinfo.indexed; icon: "heart"; warm: true; on: win.curFav
                                         tip: win.curFav ? qsTr("Remove from Favourites (.)") : qsTr("Add to Favourites (.)"); onTapped: win.toggleFav() }
                             PhotosBtn { visible: win.mode !== "edit"; icon: "info"; on: win.infoOn; tip: qsTr("Info (I)"); onTapped: { win.infoOn = !win.infoOn; win.persist(); } }
-                            PhotosBtn { visible: win.mode === "view" && !win.isVideo; icon: "rot-l"; tip: qsTr("Turn left (L)"); onTapped: win.rotate(270) }
-                            PhotosBtn { visible: win.mode === "view" && !win.isVideo; icon: "rot-r"; tip: qsTr("Turn right (R)"); onTapped: win.rotate(90) }
-                            PhotosBtn { visible: win.mode === "view" && !win.isVideo; icon: "pen"; mark: qsTr("Edit"); tip: qsTr("Edit (E)"); onTapped: win.setMode("edit") }
-                            PhotosBtn { visible: win.mode === "view" && !win.isVideo && win.files.length > 1; icon: "compare"; tip: qsTr("Compare (C)"); onTapped: win.setMode("compare") }
+                            PhotosBtn { visible: win.mode === "view" && !win.isVideo && win.loadError.length === 0; icon: "rot-l"; tip: qsTr("Turn left (L)"); onTapped: win.rotate(270) }
+                            PhotosBtn { visible: win.mode === "view" && !win.isVideo && win.loadError.length === 0; icon: "rot-r"; tip: qsTr("Turn right (R)"); onTapped: win.rotate(90) }
+                            PhotosBtn { visible: win.mode === "view" && !win.isVideo && win.loadError.length === 0; icon: "pen"; mark: qsTr("Edit"); tip: qsTr("Edit (E)"); onTapped: win.setMode("edit") }
+                            PhotosBtn { visible: win.mode === "view" && !win.isVideo && win.loadError.length === 0 && win.files.length > 1; icon: "compare"; tip: qsTr("Compare (C)"); onTapped: win.setMode("compare") }
                             PhotosBtn { visible: win.mode === "view" && win.files.length > 1; icon: "play"; tip: qsTr("Slideshow (Space)"); onTapped: win.startShow(win.files, win.index) }
                             PhotosBtn { visible: win.mode === "view"; icon: "copy"; tip: qsTr("Copy (Ctrl+C)"); onTapped: win.isVideo ? plib.share([win.current]) : win.copyCurrent() }
                             PhotosBtn { visible: win.mode === "view"; icon: "trash"; tip: qsTr("Move to Recently Deleted (Del)"); onTapped: win.askDelete() }

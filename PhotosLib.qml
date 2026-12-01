@@ -454,6 +454,21 @@ Item {
     function describe(path, text) { lib.call(["describe", path, text], function () { lib.notice(qsTr("Caption saved")); }); }
     function link(copy, orig) { lib.call(["link", copy, orig], function () { lib.refreshCounts(); }); }
     function loadConfig() { lib.call(["config"], function (j) { if (j && j.ok) lib.config = j; }); }
+    // the view (Years / Months / Days / All) and the tile size are remembered between sessions
+    property bool _prefsIn: false
+    Component.onCompleted: lib.call(["config"], function (j) {
+        if (j && j.ok) {
+            lib.config = j;
+            var c = j.config || {};
+            if (["years", "months", "days", "all"].indexOf(c.zoom) >= 0) lib.zoom = c.zoom;
+            if (c.tile >= 80 && c.tile <= 320) lib.tile = c.tile;
+        }
+        lib._prefsIn = true;
+        if (lib.loaded && lib.timeline && lib.zoom !== "days") lib.reload();
+    })
+    onZoomChanged: if (lib._prefsIn) lib.call(["config", "set", "zoom", lib.zoom], null)
+    onTileChanged: if (lib._prefsIn) prefT.restart()
+    Timer { id: prefT; interval: 400; onTriggered: lib.call(["config", "set", "tile", String(lib.tile)], null) }
     function addRoot() {
         lib.call(["pickdir", qsTr("Add a folder to the library")], function (d) {
             if (!d || !d.ok || !d.path) return;
