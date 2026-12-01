@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
+import "./appkit"
 
 AppWindow {
     id: win
@@ -34,6 +35,21 @@ AppWindow {
     property string toast: ""
     property string backdropUrl: ""
     property bool artPulse: false
+
+    // Phase 10: right-click a card: open it, copy what identifies it
+    function copyText(s) { Quickshell.execDetached(["wl-copy", "-n", "--", String(s)]); }
+    function cardMenu(c) {
+        if (!c) return;
+        var id = [c.name, c.set_name, c.number ? "#" + c.number : ""].filter(function (x) { return !!x; }).join(" · ");
+        var rows = [
+            { label: qsTr("Open"), icon: "eye", hint: "Enter", action: function () { win.selectedCard = c; } },
+            { separator: true },
+            { label: qsTr("Copy name"), icon: "copy", action: function () { win.copyText(c.name || ""); } },
+            { label: qsTr("Copy name, set and number"), icon: "clip", action: function () { win.copyText(id); } }
+        ];
+        if (c.raw_market) rows.push({ label: qsTr("Copy market price (%1)").arg(win.money(c.raw_market)), icon: "card", action: function () { win.copyText(win.money(c.raw_market)); } });
+        Menu.openAtPointer(rows, null, c.name || qsTr("Card"), 0, 0);
+    }
 
     function money(v) {
         if (v === null || v === undefined || v === "")
@@ -493,6 +509,8 @@ AppWindow {
                         width: 196
                         height: 346
                         onActivated: win.selectedCard = modelData
+                        // Phase 10: the card's own menu
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.cardMenu(wallTile.modelData) }
                         onHoveredChanged: win.hoverArt(modelData.image_url || modelData.image_hires || "", hovered)
                         chase: !!(modelData.printing && String(modelData.printing).indexOf("Illustration") >= 0)
                         amber: !!(modelData.graded)
@@ -724,6 +742,7 @@ AppWindow {
                         TextInput {
                             renderType: Theme.textCrisp
                             id: searchIn
+                            FieldMenu { target: searchIn }   // Phase 10: Cut / Copy / Paste / Select all
                             anchors.fill: parent
                             anchors.leftMargin: 16
                             anchors.rightMargin: 16

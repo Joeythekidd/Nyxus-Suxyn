@@ -1001,6 +1001,18 @@ AppWindow {
         }
     }
 
+    // Phase 10: right-click on any figure: copy the value, or the whole "label: value" line
+    function copyText(s) { Quickshell.execDetached(["wl-copy", "-n", "--", String(s)]); }
+    function copyMenu(label, value) {
+        var v = String(value || "").trim(), l = String(label || "").trim();
+        if (v === "—" || v === "-" || v === "–") v = "";      // no reading yet: nothing to copy
+        if (!v.length) return;
+        var rows = [];
+        if (v.length) rows.push({ label: qsTr("Copy value"), icon: "copy", action: function () { win.copyText(v); } });
+        if (l.length && v.length) rows.push({ label: qsTr("Copy “%1: %2”").arg(l).arg(v.length > 24 ? v.slice(0, 24) + "…" : v), icon: "clip", action: function () { win.copyText(l + ": " + v); } });
+        Menu.openAtPointer(rows, null, l || qsTr("Hardware"), 0, 0);
+    }
+
     component TabChip: AppNav {
         id: chip
         property string tid: ""
@@ -1101,6 +1113,8 @@ AppWindow {
         property bool strong: false
         Layout.fillWidth: true
         spacing: Theme.s4
+        // Phase 10: every figure can be copied (right-click)
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(statLine.label, win.n(statLine.value)) }
         Text {
             renderType: Theme.textCrisp
             text: statLine.label
@@ -1142,6 +1156,7 @@ AppWindow {
         property int valueW: 70
         Layout.fillWidth: true
         spacing: Theme.s3
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(meterRow.label, meterRow.value) }
         Text {
             renderType: Theme.textCrisp
             Layout.preferredWidth: meterRow.labelW
@@ -2626,6 +2641,7 @@ AppWindow {
                             TextInput {
                                 renderType: Theme.textCrisp
                                 id: nameField
+                                FieldMenu { target: nameField }   // Phase 10: Cut / Copy / Paste / Select all
                                 anchors.fill: parent
                                 anchors.margins: 8
                                 color: Theme.text
@@ -2657,6 +2673,7 @@ AppWindow {
                             TextInput {
                                 renderType: Theme.textCrisp
                                 id: descField
+                                FieldMenu { target: descField }   // Phase 10: Cut / Copy / Paste / Select all
                                 anchors.fill: parent
                                 anchors.margins: 8
                                 color: Theme.text
@@ -3312,6 +3329,7 @@ AppWindow {
                         TextInput {
                             renderType: Theme.textCrisp
                             id: filtField
+                            FieldMenu { target: filtField }   // Phase 10: Cut / Copy / Paste / Select all
                             anchors.fill: parent
                             anchors.margins: 8
                             color: Theme.text
