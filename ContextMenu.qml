@@ -354,6 +354,39 @@ PanelWindow {
     // things get different glyphs (LAYOUT_GRAMMAR 9c rule 4).
     readonly property string ctxScript: "nyxus-context-menu.sh"
 
+    // ── Phase 10: the desktop's clipboard, through files-io.py (the Files app's own engine) ──
+    // Copy puts text/uri-list on the clipboard, Cut puts x-special/gnome-copied-files "cut" (what every file
+    // manager reads as a move). Paste is a copy, or for a cut a VERIFIED move (rename on one drive, copy ->
+    // verify -> remove across drives), never overwriting ("name (2)"), one Ctrl+Z step in Files; a cut that
+    // finished empties the clipboard. It used to go through the desktop program's --paste, which the MSI's
+    // installed desktop does not have, so Paste there did nothing.
+    readonly property string filesIo: Quickshell.shellPath("files-io.py")
+    readonly property string desktopDir: (Quickshell.env("XDG_DESKTOP_DIR") || (Quickshell.env("HOME") + "/Desktop"))
+    function clipCmd(op, path) { return ["python3", root.filesIo, "clipset", op, path]; }
+    function pasteToDesktop() {
+        pasteProc.running = false;
+        pasteProc.command = ["sh", "-c", 'mkdir -p "$1" && exec python3 "$2" pasteto "$1"', "sh", root.desktopDir, root.filesIo];
+        pasteProc.running = true;
+    }
+    Process {
+        id: pasteProc
+        command: ["true"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var lines = String(this.text).trim().split("\n"), r = null;
+                for (var i = lines.length - 1; i >= 0 && !r; i--) {
+                    try { var j = JSON.parse(lines[i]); if (j.done) r = j; } catch (e) { }
+                }
+                if (!r) return;
+                var n = (r.made || []).length;
+                Quickshell.execDetached(["notify-send", "-a", "Desktop",
+                    r.ok ? (r.op === "move" ? qsTr("Moved to the desktop") : qsTr("Pasted to the desktop")) : qsTr("Paste"),
+                    r.ok ? (n === 1 ? qsTr("1 item") : qsTr("%1 items").arg(n)) + (r.summary ? " — " + r.summary : "") : (r.summary || r.error || qsTr("Nothing was pasted"))]);
+                Quickshell.execDetached(root.actCmd("refresh"));
+            }
+        }
+    }
+
     function actCmd(action, arg) {
         return arg === undefined ? [root.ctxScript, "act", action]
                                  : [root.ctxScript, "act", action, arg];
@@ -379,7 +412,7 @@ PanelWindow {
             { label: qsTr("New text file"),     icon: "note",  cmd: root.actCmd("new-text-file") },
             // Paste whatever files are on the clipboard (Files' Copy/Cut, or the icon
             // menu's "Copy file") onto the desktop. Never overwrites: "name (2)".
-            { label: qsTr("Paste"),             icon: "edit-paste-symbolic", cmd: ["nyxus-desktop", "--paste"] },
+            { label: qsTr("Paste"),             icon: "edit-paste-symbolic", hint: "Ctrl+V", action: function () { root.pasteToDesktop(); } },
             { label: qsTr("Add app to desktop…"), icon: "list-add-symbolic", action: function () {
                 Bus.launcherOpen = true;
             } },
@@ -469,8 +502,9 @@ PanelWindow {
             { label: "Open in terminal",       icon: "utilities-terminal-symbolic",  cmd: root.actCmd("open-terminal", path) },
             { label: "Open as root",           icon: "dialog-password-symbolic",     cmd: root.actCmd("open-root", path) },
             { separator: true },
+            { label: qsTr("Cut"),              icon: "cut",   hint: "Ctrl+X", cmd: root.clipCmd("cut", path) },
+            { label: qsTr("Copy"),             icon: "copy",  hint: "Ctrl+C", cmd: root.clipCmd("copy", path) },
             { label: "Copy path",              icon: "code",  cmd: root.actCmd("copy-path", path) },
-            { label: "Copy file",              icon: "card",  cmd: root.actCmd("copy-file", path) },
             { label: "Previous versions",      icon: "log",   cmd: root.actCmd("prev-versions", path) },
             { separator: true }
         ];
