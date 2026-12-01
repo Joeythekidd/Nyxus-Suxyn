@@ -332,6 +332,11 @@ Media         1.0 Media.qml
 Files         1.0 Files.qml
 Store         1.0 Store.qml
 Reader        1.0 Reader.qml
+ReaderPdf     1.0 ReaderPdf.qml
+ReaderFlow    1.0 ReaderFlow.qml
+ReaderSide    1.0 ReaderSide.qml
+ReaderShelf   1.0 ReaderShelf.qml
+ReaderLook    1.0 ReaderLook.qml
 CalendarApp   1.0 CalendarApp.qml
 CalTimeGrid    1.0 CalTimeGrid.qml
 CalAgenda      1.0 CalAgenda.qml

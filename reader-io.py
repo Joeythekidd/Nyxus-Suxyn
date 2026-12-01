@@ -378,7 +378,7 @@ def cmd_words(path: str, page: str) -> None:
 
 
 def _norm(s: str) -> str:
-    return re.sub(r"\s+", " ", s.replace(" ", " ").replace(" ", " ")).strip()
+    return re.sub(r"\s+", " ", s.replace("\u00a0", " ").replace("\u2029", " ")).strip()
 
 
 def _pdf_find(p: Path, q: str, case: bool) -> list:
@@ -580,7 +580,7 @@ class _Clean(HTMLParser):
         path, w, h = info
         self.o.append('<img src="%s" width="%d" height="%d"/>' % (
             htmlmod.escape(Path(path).as_uri(), quote=True), w, h))
-        self.plain.append("￼")
+        self.plain.append("\ufffc")
 
 
 def _img_size(path: Path) -> tuple[int, int]:
@@ -853,7 +853,7 @@ def _txt_paras(block: str) -> str:
 def _plain_of(html_s: str) -> str:
     t = re.sub(r"<br/?>", "\n", html_s)
     t = re.sub(r"</(p|h\d|li|blockquote|pre|tr)>", "\n", t)
-    t = re.sub(r"<img[^>]*>", "￼", t)
+    t = re.sub(r"<img[^>]*>", "\ufffc", t)
     t = re.sub(r"<[^>]+>", "", t)
     return re.sub(r"\n+", "\n", htmlmod.unescape(t)).strip("\n")
 
