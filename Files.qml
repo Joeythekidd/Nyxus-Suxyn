@@ -3760,6 +3760,17 @@ AppWindow {
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         smooth: true
+                        // Click the picture (or PDF page) to see it full size in its own app (pictures:
+                        // Photos, with zoom and the arrow keys); quick look closes behind it.
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            onTapped: {
+                                if (!iv.d || !iv.d.path) return;
+                                var p = iv.d.path;
+                                if (iv.big) win.closePreview();
+                                win.runOp(["open", p], null);
+                            }
+                        }
                     }
                     Text {
                         visible: iv.pk === "text"
@@ -4400,7 +4411,7 @@ AppWindow {
                     spacing: Theme.s3
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("Space or Esc closes  ·  arrow keys step to the next file  ·  Enter opens")
+                        text: qsTr("Click the picture to see it full size  ·  arrow keys step to the next file  ·  Enter opens  ·  Space or Esc closes")
                         color: Theme.textDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
