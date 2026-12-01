@@ -2867,6 +2867,14 @@ def cmd_formats() -> None:
     out({"ok": True, "formats": fm})
 
 
+def _aio_multicreate() -> bool:
+    """True when archive-io.py is the version with `create <dest> <fmt> <paths…>` (older ones lack it)."""
+    try:
+        return AIO.exists() and "create <dest> <fmt>" in AIO.read_text(errors="replace")
+    except OSError:
+        return False
+
+
 def cmd_compress(fmt: str, name: str, paths: list) -> None:
     """One archive of everything given, next to the first item. Never overwrites
     (a free name is chosen); a failed archive is removed again. Undoable."""
@@ -2889,6 +2897,17 @@ def cmd_compress(fmt: str, name: str, paths: list) -> None:
     why = _valid_name(name + ext)
     if why:
         out({"ok": False, "error": why})
+        return
+    if _aio_multicreate():
+        # the Archive engine's multi-item verb: never overwrites (picks a free name), also makes 7z / tar.bz2
+        j = _aio(["create", str(parent / name), fmt] + [str(s) for s in srcs])
+        if not j.get("ok"):
+            out({"ok": False, "error": j.get("error") or "The archive could not be made."})
+            return
+        parts = j.get("parts") or [j.get("path")]
+        journal_add({"t": "create", "paths": [str(q) for q in parts]}, f"Compressed into “{Path(parts[0]).name}”")
+        out({"ok": True, "path": parts[0], "count": j.get("count", len(srcs)),
+             "message": j.get("message") or f"Archive made: {Path(parts[0]).name}"})
         return
     dest = _unique(parent, name + ext)
     if fmt == "7z":

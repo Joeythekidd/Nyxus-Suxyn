@@ -182,7 +182,7 @@ PanelWindow {
         { name: qsTr("Bass"),           icon: "surge-xt",                 exec: "nyxus-bass", req: "/usr/bin/Surge XT", cat: "media", keys: "surge synth 808 bass sub" },
         { name: qsTr("Studio"),         icon: "ardour",                   exec: "ardour9",                cat: "media", keys: "ardour daw mashup arrange bounce" },
         { name: qsTr("Video"),          icon: "mpv",                      exec: "nyxus-video", req: "mpv", cat: "media"  },
-        { name: qsTr("Viewer"),         icon: "nyxus-viewer"   ,          exec: "@viewer",                cat: "media"  },
+        { name: qsTr("Photos"),         icon: "nyxus-viewer"   ,          exec: "@viewer",                cat: "media"  },
         { name: qsTr("Reader"),         icon: "nyxus-reader"   ,          exec: "@reader",                cat: "media"  },
         { name: qsTr("Screenshot"),     icon: "nyxus-screenshot"     ,    exec: "@screenshot",            cat: "media"  },
         // Wallpaper Studio folded 2026-08-12 (WIP-490) — Settings' picker
@@ -1702,11 +1702,17 @@ PanelWindow {
             Bus.launcherOpen = false;
             Quickshell.execDetached(["sh", "-c", root.showInFilesScript, "sh", root.appDeskId(app)]);
         } });
-        // Only OPENS the Store (Installed list). Nothing is removed from here;
+        // Only OPENS the Store (on this app). Nothing is removed from here;
         // the Store asks before it removes anything.
         rows.push({ label: qsTr("Uninstall…"), action: function () {
             Bus.launcherOpen = false;
-            Quickshell.execDetached(["qs", "ipc", "call", "store", "at", "installed"]);
+            // Open the Store on THIS app: its catalog id is the desktop id minus ".desktop" (lowercased);
+            // the Store answers "unknown app" for one it does not list, and then we search by name instead.
+            var sid = root.appDeskId(app).toLowerCase();
+            Quickshell.execDetached(["sh", "-c",
+                'r=$(qs ipc call store at "app:$1" 2>/dev/null); '
+                + 'case "$r" in *unknown*|"") exec qs ipc call store at "search:$2";; esac',
+                "sh", sid, String(app.name || sid)]);
         } });
         // At the pointer: this layer surface has no global x/y to add.
         Menu.openAtPointer(rows, root.screen, app.name || qsTr("App"), gp.x, gp.y);

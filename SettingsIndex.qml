@@ -376,7 +376,7 @@ Singleton {
           label: qsTranslate("SetPageApps", "Everyday"), sub: "" },
         { key: "apps", kind: "section",
           label: qsTranslate("SetPageApps", "Photos & media"),
-          sub: qsTranslate("SetPageApps", "Music opens Media. Photos open Viewer — the glass gallery. The bar popup is unchanged.") },
+          sub: qsTranslate("SetPageApps", "Music opens Media. Photos open in Photos — the glass gallery. The bar popup is unchanged.") },
         { key: "apps", kind: "section",
           label: qsTranslate("SetPageApps", "Documents"), sub: "" },
         { key: "apps", kind: "control",

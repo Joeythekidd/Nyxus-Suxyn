@@ -136,7 +136,8 @@ Item {
         onActiveFocusChanged: {
             if (!input.activeFocus) {
                 Qt.callLater(function () {
-                    if (input.activeFocus) return;
+                    // the row holding this field can be gone by the time this runs (page change)
+                    if (!input || !field || input.activeFocus) return;
                     if (field.Window.active) { field._away = false; input.cursorPosition = 0; }
                     else field._away = true;
                 });
@@ -150,7 +151,7 @@ Item {
             // release delivered back to back have both ended by the time a deferred call runs).
             if (inPtr.active || fieldPtr.active) return;
             Qt.callLater(function () {
-                if (input.activeFocus && !inPtr.active && !fieldPtr.active) input.cursorPosition = input.text.length;
+                if (input && input.activeFocus && !inPtr.active && !fieldPtr.active) input.cursorPosition = input.text.length;
             });
         }
         // a press on the text itself (passive: selection, drag and the input's own caret placement are untouched)

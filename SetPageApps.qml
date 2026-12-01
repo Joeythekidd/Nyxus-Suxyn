@@ -235,7 +235,7 @@ SetPage {
         heading: qsTr("Photos & media")
         visible: page.media.length > 0
         tone: page.tone
-        note: qsTr("Music opens in Media and photos open in Viewer. The bar popup is unchanged.")
+        note: qsTr("Music opens in Media and photos open in Photos. The bar popup is unchanged.")
 
         Repeater {
             model: page.media
