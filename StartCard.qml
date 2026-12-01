@@ -30,6 +30,7 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import "./appkit"
 
 Item {
     id: start
@@ -278,8 +279,8 @@ Item {
     function kbContext(sec, idx) {
         var it = kbItemFor(sec, idx);
         if (!it) return false;
-        if (sec === "recent") { var r = start.recent[idx]; if (r) launcher.openFileContext(it, r.path, Qt.point(it.width / 2, it.height / 2), r.name); return true; }
-        if (sec === "places") { var p = start.folders[idx]; if (p) launcher.openFileContext(it, p.path, Qt.point(it.width / 2, it.height / 2), p.name); return true; }
+        if (sec === "recent") { var r = start.recent[idx]; if (r) launcher.openFileContext(it, r.path, Qt.point(it.width / 2, it.height / 2), r.name, false, true); return true; }
+        if (sec === "places") { var p = start.folders[idx]; if (p) launcher.openFileContext(it, p.path, Qt.point(it.width / 2, it.height / 2), p.name, true, false); return true; }
         return sec === "more" || sec === "back" || sec === "foot";
     }
     // Rows that fit in the scrolling views, for Page Up / Page Down.
@@ -700,6 +701,9 @@ Item {
                         lineHeightMode: Text.FixedHeight; lineHeight: start.hero ? start.lhHead : Theme.lhBody
                         renderType: Theme.textCrisp
                     }
+                    // Phase 10: the search box gets the shell's standard right-click (Cut / Copy / Paste /
+                    // Select all) over the whole box, like every other text field.
+                    FieldMenu { target: dSearch }
                     TextInput {
                         id: dSearch
                         x: search.textX; width: parent.width - search.textX - Theme.s6
@@ -829,7 +833,7 @@ Item {
                                         HoverHandler { id: rcHov; cursorShape: Qt.PointingHandCursor }
                                         TapHandler { id: rcTap; acceptedButtons: Qt.LeftButton; onTapped: launcher.openPath(rc.modelData.path) }
                                         TapHandler { acceptedButtons: Qt.RightButton
-                                            onTapped: function (ep) { launcher.openFileContext(rc, rc.modelData.path, ep.position, rc.modelData.name); } }
+                                            onTapped: function (ep) { launcher.openFileContext(rc, rc.modelData.path, ep.position, rc.modelData.name, false, true); } }
                                     }
                                 }
                                 // empty state: the column stays, and says why it is empty
@@ -867,7 +871,7 @@ Item {
                                         HoverHandler { id: plHov; cursorShape: Qt.PointingHandCursor }
                                         TapHandler { id: plTap; acceptedButtons: Qt.LeftButton; onTapped: start.openPlace(pl.modelData.path) }
                                         TapHandler { acceptedButtons: Qt.RightButton
-                                            onTapped: function (ep) { launcher.openFileContext(pl, pl.modelData.path, ep.position, pl.modelData.name); } }
+                                            onTapped: function (ep) { launcher.openFileContext(pl, pl.modelData.path, ep.position, pl.modelData.name, true, false); } }
                                     }
                                 }
                             }

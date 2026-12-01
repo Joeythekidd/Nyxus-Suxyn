@@ -1634,17 +1634,62 @@ PanelWindow {
                 return true;
         return false;
     }
-    function fileContextEntries(path) {
+    // Phase 10: a file or folder in Start gets the menu a real OS gives it. Open with and Properties
+    // open the Files app's own sheets (Files IPC `sheet apps|props`), so there is one picker and one
+    // properties view in the system, not a second, thinner copy here.
+    function isImagePath(path) { return /\.(png|jpe?g|webp|gif|bmp|tiff?|avif|heic|svg)$/i.test(String(path || "")); }
+    function filesSheet(kind, path) {
+        Bus.launcherOpen = false;
+        Quickshell.execDetached(["sh", "-c",
+            'qs ipc call files at "$(dirname -- "$2")" >/dev/null 2>&1; exec qs ipc call files sheet "$1" "$2"',
+            "sh", kind, String(path)]);
+    }
+    // Windows' "Remove from list": drops the entry from ~/.local/share/recently-used.xbel (the file GTK and
+    // our apps write) — the file itself is not touched. Only the matching <bookmark> block is cut out of the
+    // text, so nothing else in that file is rewritten; the write is atomic.
+    function forgetRecent(path) {
+        Quickshell.execDetached(["python3", "-c",
+            "import os,re,sys,tempfile,urllib.parse\n"
+            + "import xml.etree.ElementTree as ET\n"
+            + "p=os.path.expanduser('~/.local/share/recently-used.xbel'); f=sys.argv[1]\n"
+            + "raw=open(p,encoding='utf-8').read()\n"
+            + "hs=[b.get('href') for b in ET.fromstring(raw.encode('utf-8')).iter('bookmark') if (b.get('href') or '').startswith('file://') and urllib.parse.unquote(b.get('href')[7:])==f]\n"
+            + "new=raw\n"
+            + "for h in hs: new=re.sub(r'[ \\t]*<bookmark href=\"'+re.escape(h)+r'\".*?</bookmark>[ \\t]*\\n?','',new,flags=re.S)\n"
+            + "if new!=raw:\n"
+            + "    fd,tmp=tempfile.mkstemp(dir=os.path.dirname(p)); os.write(fd,new.encode('utf-8')); os.close(fd)\n"
+            + "    os.chmod(tmp,os.stat(p).st_mode & 0o777); os.replace(tmp,p)\n",
+            String(path)]);
+        var keep = [];
+        for (var i = 0; i < root.recentFiles.length; i++)
+            if (root.recentFiles[i].path !== path) keep.push(root.recentFiles[i]);
+        root.recentFiles = keep;
+        forgetRefresh.restart();
+    }
+    Timer { id: forgetRefresh; interval: 700; onTriggered: { recentsProc.running = false; recentsProc.running = true; } }
+    function fileContextEntries(path, isDir, isRecent) {
         var rows = [
-            { label: qsTr("Open"), action: function () { root.openPath(path); } },
-            { label: qsTr("Open containing folder"), cmd: root.actCmd("open-folder", path) },
-            { label: qsTr("Copy path"), cmd: root.actCmd("copy-path", path) }
+            { label: qsTr("Open"), icon: isDir ? "folder" : "document-open-symbolic", action: function () { root.openPath(path); } },
+            { label: qsTr("Open with…"), icon: "apps", action: function () { root.filesSheet("apps", path); } }
         ];
+        if (isDir)
+            rows.push({ label: qsTr("Open in terminal"), icon: "utilities-terminal-symbolic", cmd: root.actCmd("open-terminal", path) });
+        else
+            rows.push({ label: qsTr("Open containing folder"), icon: "system-file-manager-symbolic", cmd: root.actCmd("open-folder", path) });
+        rows.push({ separator: true },
+                  { label: qsTr("Copy"), icon: "copy", cmd: root.actCmd("copy-file", path) },
+                  { label: qsTr("Copy path"), icon: "code", cmd: root.actCmd("copy-path", path) });
+        if (!isDir && root.isImagePath(path))
+            rows.push({ label: qsTr("Set as wallpaper"), icon: "img", cmd: root.actCmd("wallpaper", path) });
         if (root.isArchivePath(path)) {
-            rows.push({ label: qsTr("Extract here"), cmd: root.actCmd("extract-here", path) });
-            rows.push({ label: qsTr("Extract to folder"), cmd: root.actCmd("extract-to", path) });
+            rows.push({ label: qsTr("Extract here"), icon: "dl", cmd: root.actCmd("extract-here", path) });
+            rows.push({ label: qsTr("Extract to folder"), icon: "box", cmd: root.actCmd("extract-to", path) });
         }
-        rows.push({ label: qsTr("Create archive"), cmd: root.actCmd("create-archive", path) });
+        rows.push({ label: qsTr("Create archive"), icon: "layers", cmd: root.actCmd("create-archive", path) });
+        rows.push({ separator: true });
+        if (isRecent)
+            rows.push({ label: qsTr("Remove from Recent"), icon: "x", action: function () { root.forgetRecent(path); } });
+        rows.push({ label: qsTr("Properties"), icon: "info", hint: "Alt+Enter", action: function () { root.filesSheet("props", path); } });
         return rows;
     }
     // Folder holding an app's .desktop file (or the apps folder when the app
@@ -1731,16 +1776,17 @@ PanelWindow {
             return;
         }
         if (app && app.kind === "file")
-            root.openFileContext(item, root.filePathFromExec(app.exec), pos, app.name);
+            root.openFileContext(item, root.filePathFromExec(app.exec), pos, app.name,
+                                 String(app.icon) !== "text-x-generic", String(app.icon) === "text-x-generic");
         else
             root.openAppContext(item, app, pos);
     }
-    function openFileContext(item, path, pos, title) {
+    function openFileContext(item, path, pos, title, isDir, isRecent) {
         if (!path || !item)
             return;
         var gp = item.mapToItem(null, pos.x, pos.y);
         gp = Qt.point(Math.round(gp.x), Math.round(gp.y));   // r2 polish: whole pixels
-        Menu.openAtPointer(root.fileContextEntries(path), root.screen,
+        Menu.openAtPointer(root.fileContextEntries(path, isDir === true, isRecent === true), root.screen,
                            title || path, gp.x, gp.y);
     }
     // POSIX single-quoting, so a query can never become shell syntax. The
