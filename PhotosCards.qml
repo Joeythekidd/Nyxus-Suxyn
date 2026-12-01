@@ -102,7 +102,7 @@ Item {
                         model: 3
                         delegate: PhotosTile {
                             required property int index
-                            width: parent.width
+                            width: art.width - Math.round(art.width * 0.66) - 2
                             height: (art.height - 8) / 3
                             src: cd.thumbAt(index + 1)
                             radius: Theme.r2

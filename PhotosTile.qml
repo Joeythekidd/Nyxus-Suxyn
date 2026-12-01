@@ -19,6 +19,7 @@ Item {
     property real radius: Theme.r2
     property bool contain: false
 
+    readonly property bool bad: t.src === "!" || img.status === Image.Error
     readonly property bool ready: img.status === Image.Ready
     readonly property real inset: t.selected ? 6 : 0
 
@@ -39,10 +40,26 @@ Item {
         border.width: Theme.hair
         border.color: Theme.soften(Theme.text, 0.06)
     }
+    // a file that cannot be previewed (damaged, or not really a picture)
+    Column {
+        visible: t.bad
+        anchors.centerIn: parent
+        spacing: Theme.s2
+        SetGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "warn"; size: Math.min(28, t.height * 0.3); color: Theme.textDim }
+        Text {
+            visible: t.width > 96 && t.height > 80
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: qsTr("No preview")
+            color: Theme.textDim
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tCaption
+            renderType: Theme.textCrisp
+        }
+    }
     Image {
         id: img
         visible: false
-        source: t.src.length ? "file://" + t.src : ""
+        source: t.src.length && t.src !== "!" ? "file://" + t.src : ""
         asynchronous: true
         cache: true
         smooth: true

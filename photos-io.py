@@ -102,24 +102,45 @@ def save_cfg(c: dict):
     os.replace(tmp, CFG)
 
 
+SCHEMA = 2
+
+
 def db() -> sqlite3.Connection:
+    """The index. The schema is set up ONCE per version (user_version): a reader never takes the write lock
+    to re-check it, so a list / count while the scan writes does not hit "database is locked"."""
     STATE.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(DB, timeout=20)
-    con.execute("PRAGMA journal_mode=WAL")
-    con.executescript("""
-    CREATE TABLE IF NOT EXISTS items(path TEXT PRIMARY KEY, mtime REAL, size INTEGER, w INTEGER, h INTEGER,
-        taken REAL, lat REAL, lon REAL, cam TEXT, kind TEXT, dur REAL, th TEXT, added REAL, descr TEXT DEFAULT '');
-    CREATE INDEX IF NOT EXISTS i_taken ON items(taken);
-    CREATE TABLE IF NOT EXISTS fav(path TEXT PRIMARY KEY);
-    CREATE TABLE IF NOT EXISTS hidden(path TEXT PRIMARY KEY);
-    CREATE TABLE IF NOT EXISTS albums(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, created REAL);
-    CREATE TABLE IF NOT EXISTS album_items(album INTEGER, path TEXT, added REAL, PRIMARY KEY(album, path));
-    CREATE TABLE IF NOT EXISTS edits(copy TEXT PRIMARY KEY, orig TEXT);
-    """)
-    cols = {r[1] for r in con.execute("PRAGMA table_info(items)")}
-    for col, decl in (("place", "TEXT DEFAULT ''"), ("country", "TEXT DEFAULT ''"), ("lens", "TEXT DEFAULT ''")):
-        if col not in cols:
-            con.execute(f"ALTER TABLE items ADD COLUMN {col} {decl}")
+    con = sqlite3.connect(DB, timeout=30)
+    con.execute("PRAGMA busy_timeout=30000")
+    if con.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA:
+        return con
+    for attempt in range(60):
+        try:
+            con.execute("PRAGMA journal_mode=WAL")
+            con.executescript("""
+            CREATE TABLE IF NOT EXISTS items(path TEXT PRIMARY KEY, mtime REAL, size INTEGER, w INTEGER, h INTEGER,
+                taken REAL, lat REAL, lon REAL, cam TEXT, kind TEXT, dur REAL, th TEXT, added REAL, descr TEXT DEFAULT '');
+            CREATE INDEX IF NOT EXISTS i_taken ON items(taken);
+            CREATE TABLE IF NOT EXISTS fav(path TEXT PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS hidden(path TEXT PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS albums(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, created REAL);
+            CREATE TABLE IF NOT EXISTS album_items(album INTEGER, path TEXT, added REAL, PRIMARY KEY(album, path));
+            CREATE TABLE IF NOT EXISTS edits(copy TEXT PRIMARY KEY, orig TEXT);
+            """)
+            cols = {r[1] for r in con.execute("PRAGMA table_info(items)")}
+            for col, decl in (("place", "TEXT DEFAULT ''"), ("country", "TEXT DEFAULT ''"), ("lens", "TEXT DEFAULT ''")):
+                if col not in cols:
+                    try:
+                        con.execute(f"ALTER TABLE items ADD COLUMN {col} {decl}")
+                    except sqlite3.OperationalError as e:
+                        if "duplicate column" not in str(e):
+                            raise
+            con.execute(f"PRAGMA user_version={SCHEMA}")
+            con.commit()
+            return con
+        except sqlite3.OperationalError as e:
+            if "locked" not in str(e) and "busy" not in str(e):
+                raise
+            time.sleep(0.1)
     return con
 
 
@@ -133,22 +154,28 @@ def thumb_file(name: str) -> str:
 
 # ── places (offline nearest town) ───────────────────────────────────────────
 _GRID = None
+_GRID_LOCK = __import__("threading").Lock()
 
 
 def _places_grid():
+    """the town table by 1-degree cell; built once, published whole (the scan geocodes from several threads)"""
     global _GRID
     if _GRID is not None:
         return _GRID
-    _GRID = {}
-    try:
-        for ln in PLACES_TSV.read_text(encoding="utf-8").splitlines():
-            if not ln or ln[0] == "#":
-                continue
-            name, region, country, la, lo, pop = ln.split("\t")
-            la, lo = float(la), float(lo)
-            _GRID.setdefault((math.floor(la), math.floor(lo)), []).append((name, region, country, la, lo, int(pop)))
-    except OSError:
-        pass
+    with _GRID_LOCK:
+        if _GRID is not None:
+            return _GRID
+        grid = {}
+        try:
+            for ln in PLACES_TSV.read_text(encoding="utf-8").splitlines():
+                if not ln or ln[0] == "#":
+                    continue
+                name, region, country, la, lo, pop = ln.split("\t")
+                la, lo = float(la), float(lo)
+                grid.setdefault((math.floor(la), math.floor(lo)), []).append((name, region, country, la, lo, int(pop)))
+        except OSError:
+            pass
+        _GRID = grid
     return _GRID
 
 
@@ -272,6 +299,7 @@ def probe_video(p: Path):
         taken = None
         ct = tags.get("com.apple.quicktime.creationdate") or tags.get("creation_time")
         if ct:
+            ct = ct.split(";")[0].strip()          # some muxers write the tag twice, joined by ";"
             try:
                 taken = datetime.fromisoformat(ct.replace("Z", "+00:00")).timestamp()
             except Exception:
@@ -459,6 +487,8 @@ def cmd_thumbs(args):
             if th:
                 out({"path": p, "th": thumb_file(th)})
                 done.append((th, p))
+            else:
+                out({"path": p, "th": "", "bad": 1})      # not readable: the tile says so instead of waiting
     if done:
         con = db()
         con.executemany("UPDATE items SET th=? WHERE path=?", done)
@@ -723,7 +753,7 @@ def cmd_albums(args):
     rows = con.execute("""SELECT a.id, a.name, a.created,
         (SELECT COUNT(*) FROM album_items i WHERE i.album=a.id),
         (SELECT group_concat(path, char(31)) FROM (SELECT ai.path FROM album_items ai JOIN items it ON it.path=ai.path
-            WHERE ai.album=a.id ORDER BY it.taken DESC LIMIT 4)),
+            WHERE ai.album=a.id ORDER BY (it.w > 0) DESC, it.taken DESC LIMIT 4)),
         (SELECT MIN(it.taken) FROM album_items ai JOIN items it ON it.path=ai.path WHERE ai.album=a.id),
         (SELECT MAX(it.taken) FROM album_items ai JOIN items it ON it.path=ai.path WHERE ai.album=a.id)
         FROM albums a ORDER BY a.name COLLATE NOCASE""").fetchall()
@@ -795,7 +825,7 @@ def cmd_link(args):
 def cmd_folders(args):
     con = db()
     d = {}
-    for p, th in con.execute("SELECT path, th FROM items WHERE path NOT IN (SELECT path FROM hidden) ORDER BY taken DESC"):
+    for p, th in con.execute("SELECT path, th FROM items WHERE path NOT IN (SELECT path FROM hidden) ORDER BY (w > 0) DESC, taken DESC"):
         f = os.path.dirname(p)
         e = d.setdefault(f, [0, [], []])
         e[0] += 1
@@ -1267,6 +1297,12 @@ def cmd_share(args):
         out({"ok": r.returncode == 0, "n": len(args)})
     except Exception as e:  # noqa: BLE001
         out({"ok": False, "error": str(e)})
+
+
+def cmd_prep(args):
+    """something Qt can draw for a full-size picture (the original, or viewer-io's cached conversion)"""
+    _viewer_io().cmd_prep(args[0])
+    sys.stdout.write("\n")
 
 
 def cmd_wallpaper(args):

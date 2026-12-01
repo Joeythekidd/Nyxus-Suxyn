@@ -732,7 +732,7 @@ Item {
             if (g.totalH <= 0) return out;
             for (var i = 0; i < g.rows.length; i++) {
                 var r = g.rows[i], label = "";
-                if (r.t === "h" && r.from !== undefined) label = String(new Date(g.lib.items[r.from][1] * 1000).getFullYear());
+                if (r.t === "h" && r.from !== undefined && g.lib.items[r.from]) label = String(new Date(g.lib.items[r.from][1] * 1000).getFullYear());
                 else if (r.t === "h" && r.big) label = r.title;
                 else if (r.t === "c" && r.cells.length && r.cells[0].k === "year") label = r.cells[0].yr.y;
                 if (label.length && label !== last) { out.push({ label: label, f: r.y / g.totalH }); last = label; }
@@ -789,7 +789,7 @@ Item {
                     var cy = scrubMa.mouseY / Math.max(1, scrub.height) * g.totalH, ri = g.rowAtY(cy);
                     for (var i = ri; i >= 0; i--) {
                         var r = g.rows[i];
-                        if (r && r.t === "r" && r.cells.length) return g.monthTitle(g.lib.items[r.cells[0].i][1]);
+                        if (r && r.t === "r" && r.cells.length && g.lib.items[r.cells[0].i]) return g.monthTitle(g.lib.items[r.cells[0].i][1]);
                         if (r && r.t === "h") return r.title;
                     }
                     return "";

@@ -20,7 +20,7 @@ Item {
         border.color: Theme.soften(Theme.lookSeam, 0.75)
     }
     // top sheen
-    SmoothRect {
+    Rectangle {
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
         anchors.margins: 1
         height: Math.min(parent.height / 2, 22)

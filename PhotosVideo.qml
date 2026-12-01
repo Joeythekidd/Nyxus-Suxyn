@@ -19,6 +19,8 @@ Item {
     property bool muted: false
     property bool loop: false
     property real rate: 1.0
+    property real footRoom: 0             // room the viewer's filmstrip takes under the transport
+    signal doubleTapped()
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property real dur: player.duration / 1000
     readonly property real pos: player.position / 1000
@@ -74,8 +76,13 @@ Item {
         anchors.fill: parent
         fillMode: VideoOutput.PreserveAspectFit
     }
-    // a click on the picture plays / pauses (a double click is the viewer's full screen)
-    TapHandler { onTapped: v.toggle() }
+    // a click on the picture plays / pauses (a double click is the viewer's full screen: the single click
+    // waits out the double-click interval so a double click does not also pause)
+    TapHandler {
+        onTapped: tapWait.restart()
+        onDoubleTapped: { tapWait.stop(); v.doubleTapped(); }
+    }
+    Timer { id: tapWait; interval: 260; onTriggered: v.toggle() }
 
     // the big play mark while paused
     Rectangle {
@@ -102,7 +109,7 @@ Item {
         visible: v.chrome && v.source.length > 0 && v.error.length === 0
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Theme.s5
+        anchors.bottomMargin: Theme.s5 + v.footRoom
         width: Math.min(parent.width - 2 * Theme.s5, 760)
         height: 52
         RowLayout {

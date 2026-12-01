@@ -46,11 +46,12 @@ Item {
     }
     // fit a box of world units (with a margin), never closer than a city
     function fitBox(x0, y0, x1, y1) {
-        var pad = 60;
-        var w = Math.max(80, x1 - x0) + pad * 2, h = Math.max(50, y1 - y0) + pad * 2;
-        map.zoom = Math.max(map.minZoom, Math.min(12, Math.min(map.stageW / w, map.height / h)));
+        // room for a pin (56 px tall, above its point) and its name all round, in SCREEN pixels
+        var padX = 70, padTop = 90, padBottom = 70;
+        var w = Math.max(80, x1 - x0), h = Math.max(50, y1 - y0);
+        map.zoom = Math.max(map.minZoom, Math.min(12, Math.min((map.stageW - 2 * padX) / w, (map.height - padTop - padBottom) / h)));
         map.ox = map.stageW / 2 - (x0 + x1) / 2 * map.zoom;
-        map.oy = map.height / 2 - (y0 + y1) / 2 * map.zoom;
+        map.oy = (map.height + padTop - padBottom) / 2 - (y0 + y1) / 2 * map.zoom;
         map.clampView();
     }
     function fitAll() {
@@ -124,6 +125,7 @@ Item {
                     strokeColor: Theme.soften(Theme.accent, 0.42)
                     strokeWidth: map.strokeW
                     joinStyle: ShapePath.RoundJoin
+                    fillRule: ShapePath.WindingFill
                     PathSvg { path: World.LAND }
                 }
             }

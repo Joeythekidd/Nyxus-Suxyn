@@ -94,7 +94,9 @@ Item {
                 }
             }
             property string _buf: ""
+            stderr: StdioCollector { id: errOut }
             onExited: function (code) {
+                if (code !== 0) console.warn("[Photos] " + job.command[2] + " stderr: " + String(errOut.text).trim().split("\n").slice(-2).join(" | "));
                 var j = null;
                 if (!job.line) {
                     try { j = JSON.parse(job._buf); } catch (e) { j = null; }
@@ -260,6 +262,7 @@ Item {
         lib._thumbBusy = true;
         lib.stream(["thumbs"].concat(paths), function (j) {
             if (j.path && j.th) { lib._got[j.path] = j.th; gotTimer.start(); }
+            else if (j.path && j.bad) { lib._got[j.path] = "!"; gotTimer.start(); }
         }, function () { lib._thumbBusy = false; if (lib._wantN > 0) wantTimer.restart(); });
     }
 

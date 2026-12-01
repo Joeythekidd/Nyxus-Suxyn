@@ -13,16 +13,17 @@ Item {
     signal tapped()
     signal pressedChanged2(bool down)
 
-    implicitWidth: b.mark.length ? Math.max(b.size, markText.implicitWidth + 2 * Theme.s4) : b.size
+    property bool primary: false          // the one verb of a bar (Save a copy): filled
+    implicitWidth: b.mark.length ? Math.max(b.size, face.implicitWidth + 2 * Theme.s4) : b.size
     implicitHeight: b.size
     width: implicitWidth
     height: implicitHeight
-    readonly property color ink: b.on ? (b.warm ? Theme.gold : Theme.accent) : Theme.text
+    readonly property color ink: b.primary ? Theme.void_ : (b.on ? (b.warm ? Theme.copperGlow : Theme.accent) : Theme.text)
 
     SmoothRect {
         anchors.fill: parent
         radius: height / 2
-        color: b.on ? Theme.soften(b.warm ? Theme.gold : Theme.accent, 0.18) : "transparent"
+        color: b.primary ? Theme.accent : (b.on ? Theme.soften(b.warm ? Theme.copper : Theme.accent, 0.2) : "transparent")
     }
     HoverWash {
         anchors.fill: parent
@@ -30,23 +31,27 @@ Item {
         hovered: hh.hovered
         pressed: tap.pressed
     }
-    SetGlyph {
-        visible: b.icon.length > 0 && !b.mark.length
+    Row {
+        id: face
         anchors.centerIn: parent
-        name: b.icon.length ? b.icon : "gear"
-        size: 18
-        color: b.ink
-    }
-    Text {
-        id: markText
-        visible: b.mark.length > 0
-        anchors.centerIn: parent
-        text: b.mark
-        color: b.ink
-        font.family: Theme.fUi
-        font.pixelSize: Theme.tBody
-        font.weight: Font.DemiBold
-        renderType: Theme.textCrisp
+        spacing: Theme.s2
+        SetGlyph {
+            visible: b.icon.length > 0
+            anchors.verticalCenter: parent.verticalCenter
+            name: b.icon.length ? b.icon : "gear"
+            size: 18
+            color: b.ink
+        }
+        Text {
+            visible: b.mark.length > 0
+            anchors.verticalCenter: parent.verticalCenter
+            text: b.mark
+            color: b.ink
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tBody
+            font.weight: Font.DemiBold
+            renderType: Theme.textCrisp
+        }
     }
     HoverHandler { id: hh; cursorShape: Qt.PointingHandCursor }
     TapHandler {
