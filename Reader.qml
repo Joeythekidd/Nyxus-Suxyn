@@ -560,8 +560,9 @@ AppWindow {
             h.rects = pdfView.rectsOf(h.page, r[0], r[1]);
             h.where = qsTr("Page %1").arg(h.page);
         } else {
-            var rr = flowView.selRange();
+            var sr = flowView.selRange(), rr = flowView.wordRange(sr[0], sr[1]);
             h.ch = flowView.ch; h.start = rr[0]; h.end = rr[1];
+            if (rr[2].trim().length) h.text = rr[2].trim();
             h.where = ((win.chapters[h.ch] || {}).title || "") + "  ·  " + Math.round(win.progress * 100) + "%";
         }
         win.highlights = win.highlights.concat([h]);

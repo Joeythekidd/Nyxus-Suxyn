@@ -349,6 +349,18 @@ Item {
         return te.getText(Math.max(0, o), Math.min(te.length, o + n)).replace(/[\u2029\u2028\ufffc\s]+/g, " ").trim();
     }
     function selRange() { return fv.selEdit ? [fv.selEdit.selectionStart, fv.selEdit.selectionEnd] : [-1, -1]; }
+    // a highlight covers whole words, as a reader's marker does: a drag that starts or ends inside a
+    // word takes the whole word
+    function wordRange(a, b) {
+        var te = fv.selEdit || (left.item ? left.item.edit : null);
+        if (!te || b <= a) return [a, b, ""];
+        var isW = function (i) { return /[\w\u00C0-\u024F'’-]/.test(te.getText(i, i + 1)); };
+        var g = 0;
+        while (a > 0 && isW(a - 1) && isW(a) && g++ < 60) a--;
+        g = 0;
+        while (b < te.length && isW(b) && isW(b - 1) && g++ < 60) b++;
+        return [a, b, te.getText(a, b).replace(/[\u2029\u2028]/g, "\n")];
+    }
 
     // ── the page ────────────────────────────────────────────────────────────────────────────────
     Rectangle { anchors.fill: parent; color: fv.th.bg }
