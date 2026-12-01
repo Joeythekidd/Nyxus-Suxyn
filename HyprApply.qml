@@ -231,6 +231,10 @@ Singleton {
     // would leave the pointer as an X, or invisible.
     readonly property string cursorTheme: SettingsStore.stringValue("cursor_theme", "")
     readonly property int    cursorSize:  SettingsStore.numberValue("cursor_size", 24)
+    // Phase 10: "Hide while typing" was a dead row ("this desktop cannot do it"). Hyprland CAN:
+    // cursor:hide_on_key_press hides the pointer on any key until the mouse moves. Off by default,
+    // which is Hyprland's own default, so nothing changes until the switch is turned on.
+    readonly property bool   cursorHideTyping: SettingsStore.boolValue("cursor_hide_typing", false)
 
     function _b(v) { return v ? "true" : "false"; }
 
@@ -281,6 +285,8 @@ Singleton {
         // page offers may reach the compositor.
         if (/^[012]$/.test(applier.vrr))
             k.push("keyword misc:vrr " + applier.vrr);
+
+        k.push("keyword cursor:hide_on_key_press " + applier._b(applier.cursorHideTyping));
 
 
         // ── THE FROST's compositor half (Frost.qml) ─────────────────────

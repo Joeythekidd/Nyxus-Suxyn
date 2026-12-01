@@ -18,9 +18,8 @@ pragma ComponentBehavior: Bound
 // and the env keywords); this page writes the store keys it watches, and does
 // the gsettings half itself.
 //
-// "Hide while typing" and "Enlarge on shake" are saved, not active: Hyprland
-// has no keyword for either, so they are presented cleanly disabled rather
-// than removed — see the note on that card.
+// "Hide while typing" is real (Phase 10): cursor:hide_on_key_press through
+// HyprApply. "Enlarge on shake" has no compositor option and stays disabled.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -222,14 +221,16 @@ SetPage {
 
     // ══ FINDING IT ═════════════════════════════════════════════════════
     SetCard {
-        heading: qsTr("If the pointer did not change")
+        heading: qsTr("While you work")
         tone: page.tone
-        note: qsTr("Saved for later. Nothing here can act on these two yet, so nothing changes on screen.")
 
+        // Phase 10: a real switch now — Hyprland's cursor:hide_on_key_press, applied by HyprApply.qml
+        // (one batch with the rest of the input keywords, at login and on every change).
         SetRow {
+            icon: "type"
             title: qsTr("Hide while typing")
-            available: false
-            unavailableReason: qsTr("Not available yet · this desktop cannot do it")
+            sub: qsTr("The pointer disappears when you type and comes back when the mouse moves")
+            SetSwitch { key: "cursor_hide_typing"; defaultValue: false; tone: page.tone }
         }
 
         SetRow {
