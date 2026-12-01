@@ -893,15 +893,21 @@ AppWindow {
         win.loadThumbs();
     }
 
-    property bool scannedOnce: false
+    // the library's background work runs only while Photos is open and shown: closing (or hiding) the window
+    // pauses the indexer where it is; opening it again carries on, and looks for new pictures (cheap: only
+    // folders that changed are read)
     onOpenChanged: {
-        if (!open) return;
+        if (!open) { plib.pause(); return; }
         Qt.callLater(win.takeKeys);
+        plib.resume();
         plib.reload();
-        if (!win.scannedOnce) { win.scannedOnce = true; plib.scan(); }      // new pictures since last time
+        if (!plib.scanning && Date.now() - plib.lastScan > 60000) plib.scan(false);
         if (win.libraryOn) Qt.callLater(library.focusGrid);
     }
-    onVisibleChanged: if (visible) Qt.callLater(win.takeKeys)
+    onVisibleChanged: {
+        if (visible) { Qt.callLater(win.takeKeys); if (win.open) plib.resume(); }
+        else plib.pause();
+    }
     onCurrentChanged: {
         win.poke();
         win.showCurrent();

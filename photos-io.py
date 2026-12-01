@@ -26,6 +26,7 @@ import math
 import os
 import shutil
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
@@ -55,6 +56,33 @@ PEOPLE_DB_CANDIDATES = [HOME / ".cache/vigil/create/photosdb/recovered.sqlite"]
 THUMB_EDGE = 320
 PLACES_TSV = HERE / "photos-places.tsv"
 SKIP_DIRS = {"meta", "thumbs", "cache", "@eaDir", "lost+found"}
+
+
+def _idle():
+    """Heavy work (the scan, thumbnails, faces, import, export) runs at the lowest CPU priority (nice 19) and
+    in the IDLE I/O class, so it only ever uses what the person is not using. Threads and the decoders it
+    starts (heif-dec, ffmpeg) inherit both. The window also starts these commands through nice / ionice."""
+    try:
+        os.nice(max(0, 19 - os.nice(0)))
+    except OSError:
+        pass
+    try:
+        import ctypes
+        import platform
+        nr = {"x86_64": 251, "aarch64": 30, "armv7l": 314, "i686": 289}.get(platform.machine())
+        if nr:
+            ctypes.CDLL(None, use_errno=True).syscall(nr, 1, 0, 3 << 13)   # ioprio_set(WHO_PROCESS, self, CLASS_IDLE)
+    except Exception:
+        pass
+
+
+def workers() -> int:
+    """worker threads for the heavy commands: 2 unless the person (config "workers") or PHOTOS_WORKERS says"""
+    try:
+        n = int(os.environ.get("PHOTOS_WORKERS") or cfg().get("workers") or 2)
+    except (TypeError, ValueError):
+        n = 2
+    return max(1, min(8, n))
 
 
 def out(o):
@@ -102,7 +130,7 @@ def save_cfg(c: dict):
     os.replace(tmp, CFG)
 
 
-SCHEMA = 2
+SCHEMA = 4
 
 
 def db() -> sqlite3.Connection:
@@ -111,6 +139,7 @@ def db() -> sqlite3.Connection:
     STATE.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(DB, timeout=30)
     con.execute("PRAGMA busy_timeout=30000")
+    con.execute("PRAGMA synchronous=NORMAL")        # WAL + NORMAL: safe, and far fewer disk flushes during a scan
     if con.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA:
         return con
     for attempt in range(60):
@@ -125,9 +154,11 @@ def db() -> sqlite3.Connection:
             CREATE TABLE IF NOT EXISTS albums(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, created REAL);
             CREATE TABLE IF NOT EXISTS album_items(album INTEGER, path TEXT, added REAL, PRIMARY KEY(album, path));
             CREATE TABLE IF NOT EXISTS edits(copy TEXT PRIMARY KEY, orig TEXT);
+            CREATE TABLE IF NOT EXISTS dirs(path TEXT PRIMARY KEY, mtime REAL, n INTEGER);
             """)
             cols = {r[1] for r in con.execute("PRAGMA table_info(items)")}
-            for col, decl in (("place", "TEXT DEFAULT ''"), ("country", "TEXT DEFAULT ''"), ("lens", "TEXT DEFAULT ''")):
+            for col, decl in (("place", "TEXT DEFAULT ''"), ("country", "TEXT DEFAULT ''"), ("lens", "TEXT DEFAULT ''"),
+                              ("probed", "INTEGER DEFAULT 1"), ("sig", "TEXT DEFAULT ''"), ("dupe", "TEXT DEFAULT ''")):
                 if col not in cols:
                     try:
                         con.execute(f"ALTER TABLE items ADD COLUMN {col} {decl}")
@@ -246,11 +277,40 @@ def parse_exif(ex):
     return taken, lat, lon, cam, lens, orient
 
 
+def _heif_boxes(head: bytes):
+    """-> (w, h) of the largest image-spatial-extent ('ispe') in the file's head (the full picture, not a tile or
+    the embedded thumbnail), turned by the 'irot' property; (0, 0) when there is none"""
+    best, rot = (0, 0), 0
+    i = head.find(b"ispe")
+    while i >= 4:
+        try:
+            w, h = struct.unpack(">II", head[i + 8:i + 16])
+            if w * h > best[0] * best[1]:
+                best = (w, h)
+        except struct.error:
+            break
+        i = head.find(b"ispe", i + 4)
+    j = head.find(b"irot")
+    if j >= 4 and j + 4 < len(head):
+        rot = head[j + 4] & 3
+    w, h = best
+    return (h, w) if rot in (1, 3) else (w, h)
+
+
 def heif_meta(p: Path):
-    """HEIC/AVIF without decoding: the size from heif-info, the EXIF block found in the file's head."""
+    """HEIC/AVIF without decoding: the size from the file's ispe / irot boxes (heif-info only when they are not in
+    the head), the EXIF block found in the file's head."""
     from PIL import Image
     w = h = 0
     try:
+        with open(p, "rb") as f:
+            head0 = f.read(1 << 18)
+        w, h = _heif_boxes(head0)
+    except OSError:
+        pass
+    try:
+        if w and h:
+            raise StopIteration
         r = subprocess.run(["heif-info", str(p)], capture_output=True, text=True, timeout=20)
         for ln in r.stdout.splitlines():
             ln = ln.strip()
@@ -258,6 +318,8 @@ def heif_meta(p: Path):
                 dims = ln.split()[1]
                 w, h = (int(x) for x in dims.split("x"))
                 break
+    except StopIteration:
+        pass
     except Exception:
         pass
     meta = (None, None, None, "", "", 1)
@@ -317,6 +379,86 @@ def probe_video(p: Path):
         return 0, 0, 0.0, None, None, None, ""
 
 
+_EPOCH_1904 = 2082844800
+
+
+def _mp4_children(data: bytes):
+    off = 0
+    while off + 8 <= len(data):
+        sz, typ = struct.unpack(">I4s", data[off:off + 8])
+        hl = 8
+        if sz == 1:
+            if off + 16 > len(data):
+                return
+            sz = struct.unpack(">Q", data[off + 8:off + 16])[0]
+            hl = 16
+        elif sz == 0:
+            sz = len(data) - off
+        if sz < hl:
+            return
+        yield typ, data[off + hl:off + sz]
+        off += sz
+
+
+def mp4_meta(p: Path):
+    """-> (w, h, duration s, taken|None) from an MP4 / MOV's own header boxes: the moov box is found by hopping
+    over the top-level boxes (a few small reads, wherever moov sits), then mvhd (time, length) and the video
+    track's tkhd (size, quarter-turn). None when it is not that kind of file."""
+    try:
+        with open(p, "rb") as f:
+            size = os.fstat(f.fileno()).st_size
+            off, moov = 0, None
+            for _ in range(64):
+                if off + 8 > size:
+                    break
+                f.seek(off)
+                hdr = f.read(16)
+                sz, typ = struct.unpack(">I4s", hdr[:8])
+                hl = 8
+                if sz == 1:
+                    sz, hl = struct.unpack(">Q", hdr[8:16])[0], 16
+                elif sz == 0:
+                    sz = size - off
+                if typ == b"moov":
+                    if sz > (48 << 20):
+                        return None
+                    f.seek(off + hl)
+                    moov = f.read(sz - hl)
+                    break
+                if sz < 8:
+                    break
+                off += sz
+        if not moov:
+            return None
+        w = h = 0
+        dur, taken = 0.0, None
+        for typ, body in _mp4_children(moov):
+            if typ == b"mvhd" and body:
+                if body[0] == 1:
+                    ct, _mt, ts, du = struct.unpack(">QQIQ", body[4:32])
+                else:
+                    ct, _mt, ts, du = struct.unpack(">IIII", body[4:20])
+                dur = du / ts if ts else 0.0
+                if ct > _EPOCH_1904:
+                    taken = ct - _EPOCH_1904
+            elif typ == b"trak":
+                for t2, b2 in _mp4_children(body):
+                    if t2 != b"tkhd" or not b2:
+                        continue
+                    base = 4 + (32 if b2[0] == 1 else 20) + 8 + 8      # version/flags, times+id+dur, reserved, layer..volume+res
+                    try:
+                        a, b, _u, c, d = struct.unpack(">iiiii", b2[base:base + 20])
+                        tw, th = struct.unpack(">II", b2[base + 36:base + 44])
+                    except struct.error:
+                        continue
+                    tw, th = tw >> 16, th >> 16
+                    if tw and th and not w:
+                        w, h = (th, tw) if (a == 0 and d == 0) else (tw, th)
+        return w, h, dur, taken
+    except (OSError, struct.error, ValueError):
+        return None
+
+
 def index_one(p: str, st: os.stat_result):
     pp = Path(p)
     ext = pp.suffix.lower()
@@ -325,9 +467,14 @@ def index_one(p: str, st: os.stat_result):
     taken = lat = lon = None
     cam = lens = ""
     dur = 0.0
+    probed = 1
     try:
         if kind == "video":
-            w, h, dur, taken, lat, lon, cam = probe_video(pp)
+            # the cheap header read now; ffprobe (place, camera, odd containers) only when the clip is opened
+            m = mp4_meta(pp) if ext in (".mp4", ".mov", ".m4v", ".3gp") else None
+            if m:
+                w, h, dur, taken = m
+            probed = 0
         elif ext in HEIF:
             w, h, (taken, lat, lon, cam, lens, o) = heif_meta(pp)
         else:
@@ -342,7 +489,7 @@ def index_one(p: str, st: os.stat_result):
     if taken is None:
         taken = st.st_mtime
     place, country = geocode(lat, lon) if lat is not None else ("", "")
-    return (p, st.st_mtime, st.st_size, w, h, taken, lat, lon, cam, kind, dur, "", place, country, lens)
+    return (p, st.st_mtime, st.st_size, w, h, taken, lat, lon, cam, kind, dur, "", place, country, lens, probed)
 
 
 def walk(roots, exclude=()):
@@ -358,56 +505,121 @@ def walk(roots, exclude=()):
                     yield os.path.join(dp, f)
 
 
-UPSERT = """INSERT INTO items(path,mtime,size,w,h,taken,lat,lon,cam,kind,dur,th,place,country,lens,added)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET mtime=excluded.mtime,
+UPSERT = """INSERT INTO items(path,mtime,size,w,h,taken,lat,lon,cam,kind,dur,th,place,country,lens,probed,added)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET mtime=excluded.mtime,
     size=excluded.size,w=excluded.w,h=excluded.h,taken=excluded.taken,lat=excluded.lat,lon=excluded.lon,
     cam=excluded.cam,kind=excluded.kind,dur=excluded.dur,th='',place=excluded.place,country=excluded.country,
-    lens=excluded.lens"""
+    lens=excluded.lens,probed=excluded.probed,sig='',dupe=''"""
 
 
-def _index_paths(con, todo, progress=True):
+def _index_paths(con, todo, progress=True, start=0, total=None):
+    """index `todo` [(path, stat)] with workers() threads, committing every 100 (so an interrupted scan keeps
+    what it did and the next one carries on), one progress line per commit"""
     n = 0
-    total = len(todo)
-    with ThreadPoolExecutor(max_workers=min(6, os.cpu_count() or 2)) as ex:
+    total = total if total is not None else len(todo)
+    con.execute("PRAGMA cache_size=-65536")          # 64 MiB: the index's pages stay in memory between commits
+    last = time.time()
+    with ThreadPoolExecutor(max_workers=workers()) as ex:
         for row, (_p, st) in zip(ex.map(lambda t: index_one(*t), todo), todo):
             # `added` = when the file arrived here (its inode change time), kept on re-index
             con.execute(UPSERT, row + (st.st_ctime,))
             n += 1
-            if n % 250 == 0:
+            # commits: the first 300 at once (the window shows them), then every 5000 or 15 s. Each commit
+            # rewrites the index pages it touched, so few large commits keep the disk writes low; a stopped scan
+            # loses at most one batch, which the next scan redoes.
+            if n == 300 or n % 5000 == 0 or time.time() - last > 15:
                 con.commit()
+                last = time.time()
                 if progress:
-                    out({"phase": "index", "done": n, "total": total})
+                    out({"phase": "committed", "done": start + n, "total": total})
+            if progress and n % 100 == 0:
+                out({"phase": "index", "done": start + n, "total": total})
     con.commit()
     return n
 
 
 def cmd_scan(args):
-    """Bring the index in line with the folders. Streams {"phase":..} lines, ends with {"ok":true,...}."""
+    """Bring the index in line with the folders, cheaply and resumably.
+    A folder whose modification time is what it was at the last finished scan has the same files (adding,
+    removing or renaming a file changes its folder's time), so only CHANGED folders have their files looked
+    at; unchanged files are never read again. New / changed files are indexed newest first, committed every
+    100, and a folder is marked done only when all of its files are in, so a scan that is stopped (the window
+    closed, the computer shut down) carries on where it was next time. `--full` looks at every file.
+    Streams {"phase": "walk"|"index", ...} lines, ends with {"ok": true, ...}."""
+    _idle()
+    full = "--full" in args
     c = cfg()
     con = db()
-    known = {r[0]: r[1] for r in con.execute("SELECT path, mtime FROM items")}
-    seen = set()
-    todo = []
     t0 = time.time()
-    for p in walk(c["roots"], set(c.get("exclude") or [])):
-        seen.add(p)
+    known_dirs = {r[0]: r[1] for r in con.execute("SELECT path, mtime FROM dirs")}
+    known = {}
+    for pth, mt in con.execute("SELECT path, mtime FROM items"):
+        known[pth] = mt
+    exclude = set(c.get("exclude") or [])
+    seen_dirs, changed, todo, gone = set(), [], [], []
+    ndirs = nfiles = 0
+    stack = [r for r in c["roots"] if os.path.isdir(r)]
+    while stack:
+        d = stack.pop()
         try:
-            st = os.stat(p)
+            dst = os.stat(d)
+            entries = list(os.scandir(d))
         except OSError:
             continue
-        if known.get(p) != st.st_mtime:
-            todo.append((p, st))
-        if len(seen) % 2000 == 0:
-            out({"phase": "walk", "found": len(seen)})
-    out({"phase": "index", "done": 0, "total": len(todo)})
-    added = _index_paths(con, todo)
-    gone = [p for p in known if p not in seen]
-    for p in gone:
-        con.execute("DELETE FROM items WHERE path=?", (p,))
+        seen_dirs.add(d)
+        ndirs += 1
+        unchanged = not full and known_dirs.get(d) == dst.st_mtime
+        here = set()
+        for e in entries:
+            name = e.name
+            if name.startswith("."):
+                continue
+            try:
+                if e.is_dir(follow_symlinks=False):
+                    if name not in SKIP_DIRS and e.path not in exclude:
+                        stack.append(e.path)
+                    continue
+            except OSError:
+                continue
+            ext = os.path.splitext(name)[1].lower()
+            if ext not in IMG and ext not in VID:
+                continue
+            nfiles += 1
+            if unchanged:
+                continue
+            here.add(e.path)
+            try:
+                st = e.stat()
+            except OSError:
+                continue
+            if known.get(e.path) != st.st_mtime:
+                todo.append((e.path, st))
+        if not unchanged:
+            changed.append((d, dst.st_mtime, len(here)))
+            prefix = d + "/"
+            for pth in [k for k in known if k.startswith(prefix) and "/" not in k[len(prefix):]]:
+                if pth not in here:
+                    gone.append(pth)
+        if ndirs % 50 == 0:
+            out({"phase": "walk", "dirs": ndirs, "found": nfiles})
+    # folders that are not there any more
+    for d in known_dirs:
+        if d not in seen_dirs:
+            prefix = d + "/"
+            gone += [k for k in known if k.startswith(prefix) and "/" not in k[len(prefix):]]
+            con.execute("DELETE FROM dirs WHERE path=?", (d,))
+    for pth in gone:
+        con.execute("DELETE FROM items WHERE path=?", (pth,))
+    con.commit()
+    todo.sort(key=lambda t: -t[1].st_mtime)                  # the newest first: the top of the timeline fills first
+    out({"phase": "index", "done": 0, "total": len(todo), "found": nfiles, "walkSecs": round(time.time() - t0, 2)})
+    added = _index_paths(con, todo, total=len(todo))
+    for d, mt, n in changed:
+        con.execute("INSERT OR REPLACE INTO dirs VALUES(?,?,?)", (d, mt, n))
     con.commit()
     total = con.execute("SELECT COUNT(*) FROM items").fetchone()[0]
-    out({"ok": True, "added": added, "removed": len(gone), "total": total, "roots": c["roots"],
-         "secs": round(time.time() - t0, 2)})
+    out({"ok": True, "added": added, "removed": len(gone), "total": total, "roots": c["roots"], "dirs": ndirs,
+         "changedDirs": len(changed), "secs": round(time.time() - t0, 2)})
 
 
 # ── thumbnails (lazy) ───────────────────────────────────────────────────────
@@ -481,8 +693,9 @@ def cmd_thumbs(args):
         kind = r[1] if r else ("video" if Path(p).suffix.lower() in VID else "photo")
         return p, make_thumb(p, mt, kind)
 
+    _idle()
     done = []
-    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as ex:
+    with ThreadPoolExecutor(max_workers=workers()) as ex:
         for p, th in ex.map(one, args):
             if th:
                 out({"path": p, "th": thumb_file(th)})
@@ -590,13 +803,16 @@ def search_clause(q: str):
     return " AND ".join(where) if where else "1", par
 
 
-ROW_SQL = """SELECT path,taken,w,h,kind,dur,th,(path IN (SELECT path FROM fav)),place,country,lat,lon,size FROM items"""
+ROW_SQL = """SELECT path,taken,w,h,kind,dur,th,(path IN (SELECT path FROM fav)),place,country,lat,lon,size,
+    CAST(strftime('%Y%m%d', taken, 'unixepoch', 'localtime') AS INTEGER) FROM items"""
 
 
 def _row(r):
-    # [path, taken, w, h, kind, dur, thumb, fav, place, country, lat, lon, size]
-    return [r[0], round(r[1] or 0), r[2] or 0, r[3] or 0, r[4], round(r[5] or 0, 1), thumb_file(r[6]),
-            int(r[7]), r[8] or "", r[9] or "", r[10], r[11], r[12] or 0]
+    # [path, taken, w, h, kind, dur, thumb NAME (the window adds the folder), fav, place, country, lat, lon, size,
+    #  local day YYYYMMDD]  -- the day is worked out here so the window's layout needs no date arithmetic
+    return [r[0], round(r[1] or 0), r[2] or 0, r[3] or 0, r[4], round(r[5] or 0, 1), r[6] or "",
+            int(r[7]), r[8] or "", r[9] or "", None if r[10] is None else round(r[10], 4),
+            None if r[11] is None else round(r[11], 4), r[12] or 0, r[13] or 0]
 
 
 def section_where(q: dict):
@@ -632,7 +848,7 @@ def section_where(q: dict):
         ps = _person_paths(int(q["person"])) or []
         w.append("path IN (%s)" % (",".join("?" * len(ps)) or "''")); par += ps
     elif sec == "dupes":
-        w.append("(size,w,h) IN (SELECT size,w,h FROM items GROUP BY size,w,h HAVING COUNT(*)>1)")
+        w.append("dupe != ''")          # verified by content (cmd_dupes), not just the same size
     elif sec == "paths":
         ps = q.get("paths", [])
         w.append("path IN (%s)" % (",".join("?" * len(ps)) or "''")); par += ps
@@ -653,12 +869,22 @@ def cmd_list(args):
     where, par = section_where(q)
     order = "taken ASC" if q.get("asc") else "taken DESC"
     if q.get("section") == "dupes":
-        order = "size DESC, w, h, taken"
+        order = "dupe, taken"
     if q.get("section") == "album" and q.get("asc") is None:
         order = "taken ASC"
     lim = int(q.get("limit", 500000))
     rows = con.execute(f"{ROW_SQL} WHERE {where} ORDER BY {order}, path LIMIT ?", par + [lim]).fetchall()
-    out({"ok": True, "total": len(rows), "items": [_row(r) for r in rows]})
+    if q.get("chunk"):
+        # streamed: a head line, then the rows a few thousand per line (the window parses one line per turn of its
+        # event loop, so even 60 000 pictures never freeze it), then an end line
+        n = max(500, int(q["chunk"]))
+        out({"head": True, "ok": True, "total": len(rows), "videos": sum(1 for r in rows if r[4] == "video"),
+             "thumbDir": str(THUMBS) + "/"})
+        for i in range(0, len(rows), n):
+            out({"items": [_row(r) for r in rows[i:i + n]]})
+        out({"end": True})
+        return
+    out({"ok": True, "total": len(rows), "thumbDir": str(THUMBS) + "/", "items": [_row(r) for r in rows]})
 
 
 def cmd_counts(args):
@@ -677,13 +903,53 @@ def cmd_counts(args):
          "recent": g(f"SELECT COUNT(*) FROM items WHERE added>=? AND {nh}", time.time() - 30 * 86400),
          "hidden": g("SELECT COUNT(*) FROM items WHERE path IN (SELECT path FROM hidden)"),
          "edited": g("SELECT COUNT(*) FROM items WHERE path IN (SELECT copy FROM edits)"),
-         "dupes": g("SELECT COUNT(*) FROM items WHERE (size,w,h) IN (SELECT size,w,h FROM items GROUP BY size,w,h HAVING COUNT(*)>1)"),
+         "dupes": g("SELECT COUNT(*) FROM items WHERE dupe != ''"),
          "albums": g("SELECT COUNT(*) FROM albums"),
          "trash": len(_trash_rows()),
          "size": g("SELECT COALESCE(SUM(size),0) FROM items"),
          "first": g("SELECT COALESCE(MIN(taken),0) FROM items"), "last": g("SELECT COALESCE(MAX(taken),0) FROM items"),
          "people": bool(pdb), "roots": cfg()["roots"],
          "cams": [r[0] for r in con.execute("SELECT cam FROM items WHERE cam!='' GROUP BY cam ORDER BY COUNT(*) DESC LIMIT 6")]})
+
+
+def _sig(p: str, size: int) -> str:
+    """a content signature for duplicate checks: the size, the first and the last 16 KiB"""
+    h = hashlib.sha1(str(size).encode())
+    with open(p, "rb") as f:
+        h.update(f.read(16384))
+        if size > 32768:
+            f.seek(-16384, os.SEEK_END)
+            h.update(f.read(16384))
+    return h.hexdigest()[:24]
+
+
+def cmd_dupes(args):
+    """Find TRUE duplicates, at idle priority: pictures with the same size and dimensions are only candidates;
+    each candidate's content signature (cached, re-read only when the file changes) decides. Run after a scan."""
+    _idle()
+    con = db()
+    cands = con.execute("""SELECT path, size, mtime, sig FROM items WHERE (size, w, h) IN
+        (SELECT size, w, h FROM items GROUP BY size, w, h HAVING COUNT(*) > 1)""").fetchall()
+    groups, done = {}, 0
+    for p, size, mt, sig in cands:
+        if not sig:
+            try:
+                sig = _sig(p, size)
+            except OSError:
+                continue
+            con.execute("UPDATE items SET sig=? WHERE path=?", (sig, p))
+            done += 1
+            if done % 500 == 0:
+                con.commit()
+        groups.setdefault(sig, []).append(p)
+    con.execute("UPDATE items SET dupe='' WHERE dupe != ''")
+    n = 0
+    for sig, ps in groups.items():
+        if len(ps) > 1:
+            con.executemany("UPDATE items SET dupe=? WHERE path=?", [(sig, x) for x in ps])
+            n += len(ps)
+    con.commit()
+    out({"ok": True, "candidates": len(cands), "read": done, "duplicates": n})
 
 
 def cmd_onthisday(args):
@@ -704,6 +970,15 @@ def cmd_onthisday(args):
 def cmd_info(args):
     con = db()
     p = args[0]
+    pr = con.execute("SELECT kind, probed, taken FROM items WHERE path=?", (p,)).fetchone()
+    if pr and pr[0] == "video" and not pr[1]:
+        # the clip is being shown: now (and only now) ffprobe it for its place, camera and exact size
+        w, h, dur, taken, lat, lon, cam = probe_video(Path(p))
+        place, country = geocode(lat, lon) if lat is not None else ("", "")
+        con.execute("""UPDATE items SET w=COALESCE(NULLIF(?,0),w), h=COALESCE(NULLIF(?,0),h), dur=COALESCE(NULLIF(?,0),dur),
+            taken=COALESCE(?,taken), lat=?, lon=?, cam=?, place=?, country=?, probed=1 WHERE path=?""",
+                    (w, h, dur, taken, lat, lon, cam, place, country, p))
+        con.commit()
     r = con.execute("SELECT w,h,taken,lat,lon,cam,kind,dur,descr,size,place,country,lens,added FROM items WHERE path=?",
                     (p,)).fetchone()
     albums = [{"id": a, "name": n} for a, n in con.execute(
@@ -990,6 +1265,7 @@ def _quick_sig(p: Path, size: int) -> str:
 def cmd_import(args):
     """import <src file|folder> [dest root]   copies (never moves) into <dest>/YYYY/YYYY-MM-DD by the date taken,
     skips what the library already has. Streams {"done","total","name"} lines, ends with {"ok":true,...}."""
+    _idle()
     c = cfg()
     src = Path(args[0])
     dest_root = Path(args[1]) if len(args) > 1 and args[1] else Path(c["import_dir"])
@@ -1073,6 +1349,7 @@ def cmd_sources(args):
 
 def cmd_export(args):
     """export <json {dest, mode: original|jpeg, edge}> <path>...   copies into dest; streams lines"""
+    _idle()
     o = json.loads(args[0])
     dest = Path(o.get("dest") or (HOME / "Pictures/Exports"))
     dest.mkdir(parents=True, exist_ok=True)
@@ -1255,6 +1532,7 @@ def cmd_people(args):
 
 def cmd_avatars(args):
     """make the missing face pictures, one line per person as each is ready"""
+    _idle()
     p = _people_db()
     if not p:
         out({"ok": True}); return
@@ -1313,6 +1591,7 @@ def cmd_share(args):
 
 def cmd_poster(args):
     """a clip's first frame at full size (cached), shown while the clip is paused at its start or has ended"""
+    _idle()
     p = Path(args[0])
     try:
         st = p.stat()

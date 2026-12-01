@@ -89,7 +89,7 @@ Item {
     }
     function trashIds(paths) {
         var ids = [];
-        for (var i = 0; i < paths.length; i++) { var it = lv.lib.itemOf(paths[i]); if (it && it[13]) ids.push(it[13]); }
+        for (var i = 0; i < paths.length; i++) { var it = lv.lib.itemOf(paths[i]); if (it && it[17]) ids.push(it[17]); }
         return ids;
     }
     function backgroundEntries() {
@@ -189,7 +189,7 @@ Item {
     function key(k, mods) {
         var ctrl = (mods & Qt.ControlModifier) !== 0, shift = (mods & Qt.ShiftModifier) !== 0;
         var sel = lv.lib.selected();
-        if (!sel.length && lv.grid && lv.grid.cursor >= 0 && lv.lib.items[lv.grid.cursor]) sel = [lv.lib.items[lv.grid.cursor][0]];
+        if (!sel.length && lv.grid && lv.grid.cursor >= 0 && lv.grid.items[lv.grid.cursor]) sel = [lv.grid.items[lv.grid.cursor][0]];
         if (ctrl && k >= Qt.Key_1 && k <= Qt.Key_4 && lv.lib.timeline) { lv.setZoom(["years", "months", "days", "all"][k - Qt.Key_1]); return true; }
         if (ctrl && k === Qt.Key_F || k === Qt.Key_Slash) { search.input.forceActiveFocus(); return true; }
         if (ctrl && k === Qt.Key_I) { lv.lib.pickAndImport(); return true; }
@@ -375,12 +375,12 @@ Item {
                     AppGhost {
                         visible: lv.lib.section === "trash" && lv.lib.items.length > 0
                         icon: "undo"; mark: qsTr("Put all back")
-                        onTapped: lv.lib.restore(lv.lib.items.map(function (x) { return x[13]; }))
+                        onTapped: lv.lib.restore(lv.lib.items.map(function (x) { return x[17]; }))
                     }
                     AppGhost {
                         visible: lv.lib.section === "trash" && lv.lib.items.length > 0
                         icon: "trash"; mark: qsTr("Delete all…")
-                        onTapped: lv.askPurge(lv.lib.items.map(function (x) { return x[13]; }))
+                        onTapped: lv.askPurge(lv.lib.items.map(function (x) { return x[17]; }))
                     }
                     Text {
                         visible: lv.lib.section === "trash"
@@ -576,40 +576,56 @@ Item {
                 }
             }
 
-            // ── work in progress: a scan, an import ──
+            // ── work in progress: a calm pill at the foot (a long scan, an import), never a card in the way ──
             PhotosGlass {
-                visible: lv.lib.scanning && lv.lib.scanTotal > 40 || lv.lib.importing
-                anchors.right: parent.right
+                id: workPill
+                readonly property bool importing: lv.lib.importing
+                readonly property real frac: importing ? (lv.lib.importTotal ? lv.lib.importDone / lv.lib.importTotal : 0)
+                                                       : (lv.lib.scanTotal ? lv.lib.scanDone / lv.lib.scanTotal : 0)
+                visible: lv.lib.scanShown || importing
+                anchors.left: parent.left
                 anchors.bottom: parent.bottom
-                anchors.margins: Theme.s4
+                anchors.leftMargin: Theme.s4
                 anchors.bottomMargin: selBar.visible ? 48 + Theme.s6 : Theme.s4
-                width: 280
-                height: 54
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: Theme.s4
-                    spacing: Theme.s2
+                height: 34
+                width: workRow.implicitWidth + 2 * Theme.s4
+                strength: 0.78
+                Row {
+                    id: workRow
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: -1
+                    spacing: Theme.s3
+                    // a slow breathing dot while working; still while paused
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 7; height: 7; radius: 3.5
+                        color: lv.lib.scanPaused ? Theme.textDim : Theme.accent
+                        SequentialAnimation on opacity {
+                            running: workPill.visible && !lv.lib.scanPaused
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 1; to: 0.35; duration: 1400; easing.type: Easing.InOutSine }
+                            NumberAnimation { from: 0.35; to: 1; duration: 1400; easing.type: Easing.InOutSine }
+                        }
+                    }
                     Text {
-                        Layout.fillWidth: true
-                        elide: Text.ElideMiddle
-                        text: lv.lib.importing ? qsTr("Importing %1 of %2 · %3").arg(lv.lib.importDone).arg(lv.lib.importTotal).arg(lv.lib.importName)
-                                              : qsTr("Reading the library · %1 of %2").arg(lv.lib.scanDone).arg(lv.lib.scanTotal)
-                        color: Theme.text
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: workPill.importing
+                              ? qsTr("Importing %1 of %2").arg(lv.num(lv.lib.importDone)).arg(lv.num(lv.lib.importTotal))
+                              : (lv.lib.scanPaused ? qsTr("Indexing paused · %1 of %2") : qsTr("Indexing %1 of %2"))
+                                    .arg(lv.num(lv.lib.scanDone)).arg(lv.num(lv.lib.scanTotal))
+                        color: Theme.textMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp
                     }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        height: 4; radius: 2
-                        color: Theme.soften(Theme.text, 0.1)
-                        Rectangle {
-                            height: parent.height; radius: 2
-                            width: parent.width * (lv.lib.importing ? (lv.lib.importTotal ? lv.lib.importDone / lv.lib.importTotal : 0)
-                                                                   : (lv.lib.scanTotal ? lv.lib.scanDone / lv.lib.scanTotal : 0))
-                            color: Theme.accent
-                        }
-                    }
+                }
+                // the progress, as a hairline along the pill's foot
+                Rectangle {
+                    anchors.left: parent.left; anchors.bottom: parent.bottom
+                    anchors.leftMargin: workPill.height / 2; anchors.bottomMargin: 4
+                    width: (parent.width - workPill.height) * workPill.frac
+                    height: 2; radius: 1
+                    color: Theme.soften(Theme.accent, 0.7)
                 }
             }
         }
@@ -630,6 +646,7 @@ Item {
         }
     }
 
+    function num(n) { return Number(n || 0).toLocaleString(Qt.locale(), "f", 0); }
     readonly property string subtitle: {
         var n = lv.lib.items.length, c = lv.lib.counts;
         if (lv.lib.section === "albums") return lv.lib.albums.length === 1 ? qsTr("1 album") : qsTr("%1 albums").arg(lv.lib.albums.length);
@@ -650,8 +667,7 @@ Item {
         return lv.countLine(n);
     }
     function countLine(n) {
-        var v = 0;
-        for (var i = 0; i < lv.lib.items.length; i++) if (lv.lib.items[i][4] === "video") v++;
+        var v = Math.min(n, lv.lib.listVideos);         // counted by photos-io.py, not by a loop over 60 000 items
         var p = n - v, a = [];
         if (p || !v) a.push(p === 1 ? qsTr("1 photo") : qsTr("%1 photos").arg(p));
         if (v) a.push(v === 1 ? qsTr("1 video") : qsTr("%1 videos").arg(v));

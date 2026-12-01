@@ -38,6 +38,7 @@ Item {
     property var trash: []
     property var onThisDay: []
     property var thumbs: ({})             // path -> thumbnail file, made on demand
+    property string thumbDir: ""          // where the thumbnails are (an item carries only the file's name)
     property var config: ({})
     property bool loading: false
     property bool loaded: false           // the first answer is in (until then the grid shows "Looking…")
@@ -85,10 +86,12 @@ Item {
             id: job
             property var done: null
             property var line: null
+            property bool raw: false             // hand each line over unparsed (the caller parses it later)
             property int seq: 0
             running: false
             stdout: SplitParser {
                 onRead: function (data) {
+                    if (job.raw) { job.line(data); return; }
                     if (!job.line) { job._buf += data + "\n"; return; }
                     try { job.line(JSON.parse(data)); } catch (e) { }
                 }
@@ -113,13 +116,21 @@ Item {
     }
     // call(args, done(json))             one JSON document back
     // stream(args, line(json), done())   one callback per line, then done
+    // the heavy commands run at the lowest CPU priority and in the idle I/O class (photos-io.py also lowers
+    // itself, so a command started any other way is just as polite)
+    readonly property var heavy: ["scan", "thumbs", "avatars", "import", "export", "poster", "dupes"]
+    function argv(args) {
+        var base = ["python3", lib.io()];
+        if (lib.heavy.indexOf(args[0]) >= 0) base = ["nice", "-n", "19", "ionice", "-c", "3"].concat(base);
+        return base.concat(args);
+    }
     function call(args, done) {
-        var p = jobC.createObject(lib, { command: ["python3", lib.io()].concat(args), done: done || null });
+        var p = jobC.createObject(lib, { command: lib.argv(args), done: done || null });
         p.running = true;
         return p;
     }
     function stream(args, line, done) {
-        var p = jobC.createObject(lib, { command: ["python3", lib.io()].concat(args), line: line, done: done || null });
+        var p = jobC.createObject(lib, { command: lib.argv(args), line: line, done: done || null });
         p.running = true;
         return p;
     }
@@ -142,13 +153,15 @@ Item {
         var seq = ++lib.listSeq;
         lib.loading = true;
         var q = lib.query_();
-        lib.call(["list", JSON.stringify(q)], function (j) {
-            if (seq !== lib.listSeq) return;
-            lib.loading = false;
-            lib.loaded = true;
-            lib.items = (j && j.items) ? j.items : [];
-            lib.pruneSel();
-        });
+        q.chunk = 4000;
+        lib._raw = [];
+        lib._chunks = [];
+        lib._rawDone = false;
+        lib._parseSeq = seq;
+        var p = jobC.createObject(lib, { command: lib.argv(["list", JSON.stringify(q)]), raw: true,
+            line: function (data) { if (seq === lib.listSeq) { lib._raw.push(data); parseT.start(); } },
+            done: function () { if (seq === lib.listSeq) { lib._rawDone = true; parseT.start(); } } });
+        p.running = true;
         if (lib.timeline && (lib.zoom === "years" || lib.zoom === "months")) {
             lib.call(["years", JSON.stringify(q)], function (j) {
                 if (seq !== lib.listSeq) return;
@@ -157,6 +170,38 @@ Item {
         }
         if (lib.section === "all" && !lib.query.length)
             lib.call(["onthisday"], function (j) { lib.onThisDay = (j && j.years) ? j.years : []; });
+    }
+    // the list arrives in lines of a few thousand pictures; ONE line is parsed per turn of the event loop
+    property var _raw: []
+    property var _chunks: []
+    property bool _rawDone: false
+    property int _parseSeq: 0
+    property int listVideos: 0
+    readonly property bool prof: (Quickshell.env("PHOTOS_PROFILE") || "") === "1"      // timing lines, off unless asked
+    Timer { id: parseT; interval: 0; onTriggered: lib._parseOne() }
+    function _parseOne() {
+        if (lib._parseSeq !== lib.listSeq) return;
+        if (lib._raw.length) {
+            var j = null, tp = Date.now();
+            try { j = JSON.parse(lib._raw.shift()); } catch (e) { j = null; }
+            if (lib.prof) console.log("[Photos] parse chunk " + (Date.now() - tp) + " ms");
+            if (j && j.items) lib._chunks.push(j.items);
+            else if (j && j.head) { if (j.thumbDir) lib.thumbDir = j.thumbDir; lib.listVideos = j.videos || 0; }
+            if (lib._raw.length || lib._rawDone) parseT.start();
+            return;
+        }
+        if (!lib._rawDone) return;
+        lib._rawDone = false;
+        var t1 = Date.now();
+        var all = lib._chunks.length === 1 ? lib._chunks[0] : Array.prototype.concat.apply([], lib._chunks);
+        var t2 = Date.now();
+        lib._chunks = [];
+        lib.loading = false;
+        lib.loaded = true;
+        lib.items = all;
+        var t3 = Date.now();
+        lib.pruneSel();
+        if (lib.prof) console.log("[Photos] concat " + (t2 - t1) + " ms, assign+bindings " + (t3 - t2) + " ms");
     }
     function refreshCounts() {
         lib.call(["counts"], function (j) { if (j && j.ok) lib.counts = j; });
@@ -170,12 +215,13 @@ Item {
             if (j && j.ok) { lib.places = j.places; lib.countries = j.countries; }
         });
     }
-    // Recently Deleted reuses the grid: each Trash entry as a library item, [13] its Trash id, [14] where it was
+    // Recently Deleted reuses the grid: each Trash entry as a library item, [17] its Trash id, [18] where it was
     function loadTrash() {
         lib.call(["trashlist"], function (j) {
             lib.loaded = true;
             lib.trash = (j && j.items) ? j.items : [];
-            lib.items = lib.trash.map(function (t) { return [t.stored, t.when, 0, 0, t.kind, 0, t.th, 0, "", "", null, null, 0, t.id, t.orig, t.ago]; });
+            lib.items = lib.trash.map(function (t) { return [t.stored, t.when, 0, 0, t.kind, 0, t.th, 0, "", "", null, null, 0, 0, 0, 0, 0, t.id, t.orig, t.ago]; });
+            lib.listVideos = lib.trash.filter(function (t) { return t.kind === "video"; }).length;
             lib.pruneSel();
         });
     }
@@ -194,19 +240,57 @@ Item {
             });
         });
     }
-    function scan() {
-        if (lib.scanning) return;
+    // ── the scan: incremental (photos-io.py skips unchanged folders), newest first, PAUSED while the window
+    // is closed or hidden (SIGSTOP / SIGCONT to the indexer), the grid refreshed progressively but calmly
+    // (when the first pictures are in, then every 20 s, then at the end) so a 60 000-picture first run never
+    // re-lays the grid hundreds of times ──
+    property var _scanJob: null
+    property bool scanPaused: false
+    property bool scanShown: false          // the indicator: only for a scan that takes a while
+    property real lastScan: 0
+    property bool _firstShown: false
+    function scan(full) {
+        if (lib.scanning) { if (lib.scanPaused) lib.resume(); return; }
         lib.scanning = true;
+        lib.scanPaused = false;
+        lib._firstShown = false;
         lib.scanDone = 0; lib.scanTotal = 0; lib.scanFound = 0;
-        lib.stream(["scan"], function (j) {
+        scanShowT.restart();
+        lib._scanJob = lib.stream(full ? ["scan", "--full"] : ["scan"], function (j) {
             if (j.phase === "walk") lib.scanFound = j.found;
-            else if (j.phase === "index") { lib.scanDone = j.done; lib.scanTotal = j.total; if (j.done > 0 && j.done % 1000 === 0) lib.reload(); }
-            else if (j.ok) {
+            else if (j.phase === "index") {
+                lib.scanDone = j.done; lib.scanTotal = j.total;
+                if (j.found !== undefined) lib.scanFound = j.found;
+            } else if (j.phase === "committed") {
+                // pictures are in the index: show the first ones at once, then refresh calmly
+                if (!lib._firstShown) { lib._firstShown = true; lib.reload(); }
+                if (!liveReloadT.running) liveReloadT.start();
+            } else if (j.ok) {
                 if (j.added || j.removed) lib.notice(j.added && j.removed ? qsTr("%1 new, %2 gone").arg(j.added).arg(j.removed)
                                                     : j.added ? qsTr("%1 new pictures").arg(j.added) : qsTr("%1 pictures are gone").arg(j.removed));
             }
-        }, function () { lib.scanning = false; lib.reload(); });
+        }, function () {
+            lib.scanning = false; lib.scanPaused = false; lib.scanShown = false; lib._scanJob = null;
+            lib.lastScan = Date.now();
+            liveReloadT.stop(); scanShowT.stop();
+            lib.reload();
+            // then, still in the background, which pictures are true duplicates (content, not just size)
+            lib.call(["dupes"], function (j) { if (j && j.ok) lib.refreshCounts(); });
+        });
     }
+    function pause() {
+        if (lib.scanning && !lib.scanPaused && lib._scanJob) { lib._scanJob.signal(19); lib.scanPaused = true; }   // SIGSTOP
+        lib.paused = true;
+    }
+    function resume() {
+        lib.paused = false;
+        if (lib.scanning && lib.scanPaused && lib._scanJob) { lib._scanJob.signal(18); lib.scanPaused = false; }    // SIGCONT
+        if (lib._wantN > 0) wantTimer.restart();
+    }
+    property bool paused: false             // the window is closed / hidden: no new background work starts
+    Timer { id: scanShowT; interval: 1500; onTriggered: if (lib.scanning && lib.scanTotal > 0) lib.scanShown = true }
+    Timer { id: liveReloadT; interval: 15000; onTriggered: if (lib.scanning && !lib.scanPaused) lib.reload() }
+    // ask the backend for the newest state without the reload's cost when it changes nothing
     function open(section, arg) {
         lib.section = section;
         lib.arg = arg || ({});
@@ -230,7 +314,8 @@ Item {
     property var _got: ({})
     function thumb(it) {
         var p = it[0];
-        return lib.thumbs[p] || it[6] || "";
+        var t = it[6];
+        return lib.thumbs[p] || (t ? (t.charAt(0) === "/" ? t : lib.thumbDir + t + ".jpg") : "");
     }
     function need(path) {
         if (!path || lib.thumbs[path] || lib._want[path]) return;
@@ -254,7 +339,7 @@ Item {
         }
     }
     function _flushWant() {
-        if (lib._thumbBusy || lib._wantN === 0) return;
+        if (lib._thumbBusy || lib._wantN === 0 || lib.paused) return;
         var paths = [];
         for (var k in lib._want) { if (lib._want[k] === true) { paths.push(k); lib._want[k] = 1; } if (paths.length >= 48) break; }
         if (!paths.length) { lib._wantN = 0; return; }

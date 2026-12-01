@@ -3,10 +3,14 @@ import QtQuick
 // One picture of the Photos grid. Drawing only: the grid's one mouse layer decides what a click does.
 // The picture is content colour (never tinted); the interface around it - the selection ring and tick,
 // the keyboard cursor, the favourite and video marks - takes Theme tokens.
+//
+// SCALE: a library of 60 000 pictures re-creates the visible tiles on every refresh, so a tile is only its
+// picture (a hidden Image + one ShaderEffect) and a placeholder; every mark is made by a Loader only when the
+// tile needs it (a clip, a favourite, a selection, the pointer, the keyboard, a file that cannot be read).
 Item {
     id: t
 
-    property string src: ""          // the thumbnail file (empty until it is made)
+    property string src: ""          // the thumbnail file (empty until it is made, "!" when it cannot be made)
     property real aspect: 1          // the picture's own w / h (for the placeholder only)
     property bool video: false
     property real duration: 0
@@ -31,30 +35,12 @@ Item {
     }
 
     // the well while the thumbnail is on its way (interface surface, not a picture)
-    SmoothRect {
+    Rectangle {
         anchors.fill: parent
         anchors.margins: t.inset
         radius: t.radius
         visible: !t.ready
         color: Theme.soften(Theme.text, 0.05)
-        border.width: Theme.hair
-        border.color: Theme.soften(Theme.text, 0.06)
-    }
-    // a file that cannot be previewed (damaged, or not really a picture)
-    Column {
-        visible: t.bad
-        anchors.centerIn: parent
-        spacing: Theme.s2
-        SetGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "warn"; size: Math.min(28, t.height * 0.3); color: Theme.textDim }
-        Text {
-            visible: t.width > 96 && t.height > 80
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: qsTr("No preview")
-            color: Theme.textDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            renderType: Theme.textCrisp
-        }
     }
     Image {
         id: img
@@ -71,9 +57,6 @@ Item {
         width: t.width - 2 * t.inset
         height: t.height - 2 * t.inset
         visible: t.ready
-        opacity: t.ready ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
-        Behavior on x { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
         property var source: img
         property size size: Qt.size(width, height)
         property real radius: t.radius
@@ -82,76 +65,108 @@ Item {
         property real fit: t.contain ? 1 : 0
         fragmentShader: Qt.resolvedUrl("shaders/photos_tile.frag.qsb")
     }
+
+    // ── made only when needed ──
+    Loader { anchors.fill: fx; active: t.hovered && !t.selected; sourceComponent: sheenC }
+    Loader { anchors.fill: fx; active: t.showMarks && (t.video || t.fav) && t.ready; sourceComponent: marksC }
+    Loader { anchors.fill: parent; active: t.bad; sourceComponent: badC }
+    Loader { anchors.fill: parent; active: t.selected || t.selecting || t.hovered; sourceComponent: pickC }
+    Loader { anchors.fill: parent; anchors.margins: -3; active: t.cursor; sourceComponent: cursorC }
+
     // hover sheen: a neutral lift, never a hue on the picture
-    SmoothRect {
-        anchors.fill: fx
-        radius: t.radius
-        color: Theme.soften(Theme.text, t.hovered && !t.selected ? 0.07 : 0)
-        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+    Component {
+        id: sheenC
+        SmoothRect { radius: t.radius; color: Theme.soften(Theme.text, 0.07) }
     }
-
-    // ── marks along the foot: video length, favourite ──
-    Rectangle {
-        visible: t.showMarks && (t.video || t.fav) && t.ready
-        anchors.left: fx.left; anchors.right: fx.right; anchors.bottom: fx.bottom
-        height: Math.min(34, fx.height * 0.45)
-        radius: t.radius
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "transparent" }
-            GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.62) }
+    // marks along the foot: video length, favourite
+    Component {
+        id: marksC
+        Item {
+            Rectangle {
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                height: Math.min(34, parent.height * 0.45)
+                radius: t.radius
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.62) }
+                }
+            }
+            Row {
+                visible: t.video
+                anchors.right: parent.right; anchors.bottom: parent.bottom
+                anchors.margins: Theme.s3
+                spacing: 3
+                SetGlyph { name: "play"; size: 12; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+                Text {
+                    visible: t.duration > 0
+                    text: t.clock(t.duration)
+                    color: Theme.text
+                    font.family: Theme.fNum
+                    font.pixelSize: Theme.tCaption
+                    font.weight: Font.DemiBold
+                    renderType: Theme.textCrisp
+                }
+            }
+            SetGlyph {
+                visible: t.fav
+                anchors.left: parent.left; anchors.bottom: parent.bottom
+                anchors.margins: Theme.s3
+                name: "heart"
+                size: 14
+                color: Theme.text
+            }
         }
     }
-    Row {
-        visible: t.showMarks && t.video
-        anchors.right: fx.right; anchors.bottom: fx.bottom
-        anchors.margins: Theme.s3
-        spacing: 3
-        SetGlyph { name: "play"; size: 12; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
-        Text {
-            visible: t.duration > 0
-            text: t.clock(t.duration)
-            color: Theme.text
-            font.family: Theme.fNum
-            font.pixelSize: Theme.tCaption
-            font.weight: Font.DemiBold
-            renderType: Theme.textCrisp
+    // a file that cannot be previewed (damaged, or not really a picture)
+    Component {
+        id: badC
+        Item {
+            Column {
+                anchors.centerIn: parent
+                spacing: Theme.s2
+                SetGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "warn"; size: Math.min(28, t.height * 0.3); color: Theme.textDim }
+                Text {
+                    visible: t.width > 96 && t.height > 80
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: qsTr("No preview")
+                    color: Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tCaption
+                    renderType: Theme.textCrisp
+                }
+            }
         }
     }
-    SetGlyph {
-        visible: t.showMarks && t.fav
-        anchors.left: fx.left; anchors.bottom: fx.bottom
-        anchors.margins: Theme.s3
-        name: "heart"
-        size: 14
-        color: Theme.text
+    // selection: a ring and a tick
+    Component {
+        id: pickC
+        Item {
+            SmoothRect {
+                anchors.fill: parent
+                visible: t.selected
+                radius: t.radius + 3
+                color: "transparent"
+                border.width: 2
+                border.color: Theme.accent
+            }
+            Rectangle {
+                x: parent.width - width - Theme.s3; y: Theme.s3
+                width: 20; height: 20; radius: 10
+                color: t.selected ? Theme.accent : Theme.soften(Theme.void_, 0.35)
+                border.width: t.selected ? 0 : 1.5
+                border.color: Theme.soften(Theme.text, 0.9)
+                SetGlyph { visible: t.selected; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.void_ }
+            }
+        }
     }
-
-    // ── selection: a ring and a tick ──
-    SmoothRect {
-        anchors.fill: parent
-        visible: t.selected
-        radius: t.radius + 3
-        color: "transparent"
-        border.width: 2
-        border.color: Theme.accent
-    }
-    Rectangle {
-        visible: t.selected || t.selecting || t.hovered
-        x: t.width - width - Theme.s3; y: Theme.s3
-        width: 20; height: 20; radius: 10
-        color: t.selected ? Theme.accent : Theme.soften(Theme.void_, 0.35)
-        border.width: t.selected ? 0 : 1.5
-        border.color: Theme.soften(Theme.text, 0.9)
-        SetGlyph { visible: t.selected; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.void_ }
-    }
-    // ── the keyboard's place ──
-    SmoothRect {
-        anchors.fill: parent
-        anchors.margins: -3
-        visible: t.cursor
-        radius: t.radius + 3
-        color: "transparent"
-        border.width: Theme.focusRingW
-        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+    // the keyboard's place
+    Component {
+        id: cursorC
+        SmoothRect {
+            radius: t.radius + 3
+            color: "transparent"
+            border.width: Theme.focusRingW
+            border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        }
     }
 }
