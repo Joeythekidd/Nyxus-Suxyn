@@ -1644,7 +1644,7 @@ Item {
         id: pClearFx
         width: root._simW; height: root._simH
         blending: false
-        fragmentShader: Qt.resolvedUrl("shaders/swirl_clear.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("shaders/swirl_clear" + root._sfx + ".frag.qsb")   // .open: non-finite guard
         property variant uTexture: (root._primed && root._pTail) ? root._pTail.out : divBuf
         property real value: root.pressureScale
     }

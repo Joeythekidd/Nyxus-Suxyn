@@ -325,6 +325,16 @@ void main() {
         acc += bed.rgb * (heat.y * smoothstep(top, top + 0.22, uv.y));
     }
     vec4 prev = texture(uTarget, duv);
+    // bar-live-fix 2026-11-30 · NON-FINITE GUARD (open top only). The solver's feedback textures
+    // are never cleared when they are created, and `_primed` counts animation ticks, not frames the
+    // GPU rendered - so on some starts the chain reads a buffer nothing ever wrote. On the MSI's
+    // NVIDIA that memory can hold NaN/Inf, and one NaN spreads through advection and the pressure
+    // solve and stays for the life of the process: the bar drew NO paint at all on 5 of 7 shell
+    // starts (solver stepping, view compiled, a forced bed changed not one pixel). Every field
+    // re-enters through here each step, so a non-finite (or half-float garbage) texel is reset to
+    // empty instead.
+    if (any(isnan(prev)) || any(isinf(prev)) || any(greaterThan(abs(prev), vec4(30000.0))))
+        prev = vec4(0.0);
     // Alpha is the reference's 1.0 unless this is the dye pass of a host
     // that asked for heat.
     //
