@@ -157,9 +157,7 @@ AppWindow {
         return out;
     }
 
-    function io() {
-        return (Quickshell.env("HOME") || "") + "/.config/quickshell/hardware-io.py";
-    }
+    function io() { return Quickshell.shellPath("hardware-io.py"); }  // the running tree, wherever it is installed
     function kick(proc) {
         proc.running = false;
         proc.running = true;
