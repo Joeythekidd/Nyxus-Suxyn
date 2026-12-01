@@ -602,12 +602,14 @@ SetPage {
     SetCard {
         heading: qsTr("Also on this machine")
         tone: page.tone
-        note: qsTr("Bigger pointer, and the keyboard and audio aids this desktop does not have yet.")
+        // Phase 10: one plain line says what is missing (the rows themselves stay hidden: grammar 9c, no
+        // disabled rows). Shake-to-find is real now and lives on the Mouse pointer page.
+        note: qsTr("Not available on this desktop yet: sticky, slow and bounce keys, and mono audio.")
 
         SetRow {
             icon: "cur"
-            title: qsTr("Pointer size")
-            sub: qsTr("Make the arrow bigger and easier to find")
+            title: qsTr("Pointer size and shake to find")
+            sub: qsTr("A bigger arrow, and a pointer that grows when you shake the mouse")
             navigates: true
             onActivated: Bus.openSettings("cursor")
         }
@@ -621,12 +623,12 @@ SetPage {
         SetRow {
             title: qsTr("Sticky keys, slow keys and bounce keys")
             available: false
-            unavailableReason: qsTr("Not available yet · Hyprland has no sticky, slow or bounce keys")
+            unavailableReason: qsTr("Not available on this desktop yet")
         }
         SetRow {
             title: qsTr("Mono audio")
             available: false
-            unavailableReason: qsTr("Not available yet · it needs a sound mixdown that is still being tested")
+            unavailableReason: qsTr("Not available on this desktop yet")
         }
     }
 
