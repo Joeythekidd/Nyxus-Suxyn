@@ -317,11 +317,14 @@ Item {
             }
         }
 
+        RowLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        spacing: Theme.s6
         MediaTracks {
             id: table
             Layout.fillWidth: true
-            Layout.fillHeight: !det.moreBy.length
-            Layout.preferredHeight: det.moreBy.length ? Math.min(det.rows.length, 9) * 40 + 40 : -1
+            Layout.fillHeight: true
             app: det.a
             rows: det.rows
             cols: det.cols
@@ -363,11 +366,46 @@ Item {
                 }
             }
         }
-        RowLayout {
-            visible: det.moreBy.length > 0
-            Layout.fillWidth: true
+        // An album page ends on the artist's other albums (Apple Music does the same).
+        ColumnLayout {
+            visible: det.moreBy.length > 0 && det.width > 760
+            Layout.preferredWidth: 230
+            Layout.maximumWidth: 230
+            Layout.fillHeight: true
+            spacing: Theme.s3
             AppCap { label: qsTr("More by %1").arg(det.coll ? det.coll.artist : "") }
-            Item { Layout.fillWidth: true }
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: Theme.s2
+                model: det.moreBy
+                delegate: Item {
+                    id: mb
+                    required property var modelData
+                    width: ListView.view.width
+                    height: 64
+                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: mbHov.hovered }
+                    MediaArt {
+                        id: mbArt
+                        x: Theme.s2; anchors.verticalCenter: parent.verticalCenter
+                        width: 52; height: 52
+                        art: mb.modelData.art || ""
+                        seed: mb.modelData.title + "\u2022" + mb.modelData.artist
+                        radius: Theme.r1
+                    }
+                    Column {
+                        anchors.left: mbArt.right; anchors.leftMargin: Theme.s4
+                        anchors.right: parent.right; anchors.rightMargin: Theme.s2
+                        anchors.verticalCenter: parent.verticalCenter
+                        Text { width: parent.width; text: mb.modelData.title; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                        Text { width: parent.width; text: (mb.modelData.year ? mb.modelData.year + "  ·  " : "") + (mb.modelData.count === 1 ? qsTr("1 song") : qsTr("%1 songs").arg(mb.modelData.count)); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                    }
+                    HoverHandler { id: mbHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: det.a.openCollection("album", mb.modelData); onDoubleTapped: det.a.playCollection("album", mb.modelData, false) }
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { var g = mb.mapToItem(null, ep.position.x, ep.position.y); det.a.collectionMenu("album", mb.modelData, g.x, g.y); } }
+                }
+            }
             Text {
                 text: qsTr("Go to artist")
                 color: goArtHov.hovered ? Theme.text : Theme.tealGlow; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
@@ -375,14 +413,6 @@ Item {
                 TapHandler { onTapped: det.a.openArtist(det.coll.artist) }
             }
         }
-        MediaGrid {
-            visible: det.moreBy.length > 0
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.minimumHeight: 150
-            app: det.a; kind: "album"; singleRow: true
-            tile: Math.round(Math.min(140, Math.max(96, height - 64)))
-            items: det.moreBy
         }
     }
 }
