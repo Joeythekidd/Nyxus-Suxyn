@@ -63,7 +63,7 @@ AppWindow {
 
     readonly property color iceHairline: Theme.tokenAccentHairline
     readonly property color iceFocus: Theme.tokenAccentInteractive
-    readonly property color magma: Theme.paintLayers.magma[5]
+    readonly property color magma: Theme.copper   // heat / warn accent (copper on the ice look)
 
     readonly property string tempUnit: SettingsStore.stringValue("app_hw_temp_unit", "Celsius")
     readonly property real warnTemp: SettingsStore.numberValue("app_hw_warn_temp", 85)
@@ -82,12 +82,14 @@ AppWindow {
 
     readonly property var tabs: {
         var t = [{ id: "Overview", label: qsTr("Overview") }];
+        t.push({ id: "Devices", label: qsTr("Devices") });
+        t.push({ id: "Drivers", label: qsTr("Drivers") });
         t.push({ id: "CPU", label: qsTr("CPU") });
         t.push({ id: "Graphics", label: qsTr("Graphics") });
         t.push({ id: "Memory", label: qsTr("Memory") });
         t.push({ id: "Storage", label: qsTr("Storage") });
-        if (win.hasTemps)
-            t.push({ id: "Thermal", label: qsTr("Thermal") });
+        if (win.hasTemps || (win.sens.chips || []).length > 0)
+            t.push({ id: "Thermal", label: qsTr("Sensors") });
         if (win.hasFans)
             t.push({ id: "Fans", label: qsTr("Fans") });
         t.push({ id: "Power", label: qsTr("Power") });
@@ -164,6 +166,8 @@ AppWindow {
     }
     function refresh() {
         win.kick(snap);
+        if (win.tab === "Thermal" && !sensSnap.running)
+            win.kick(sensSnap);
         if (win.tab === "Processes")
             win.kick(procSnap);
     }
@@ -595,7 +599,7 @@ AppWindow {
         if (name === "Glacier")
             return Theme.tealGlow;
         if (name === "Magma")
-            return win.magma;
+            return Theme.paintLayers.magma[5];   // the LED colour itself (content, see RGB_PALETTE)
         if (name === "Red")
             return Theme.danger;
         if (name === "Gold")
@@ -622,7 +626,10 @@ AppWindow {
             win.kick(rgbList);
             win.kick(profList);
             win.kick(procSnap);
+            win.kick(devSnap);
+            win.kick(sensSnap);
         } else {
+            win.propsOpen = false;
             HardwareCaps.unwatch();
             win.landed = false;
         }
@@ -642,6 +649,13 @@ AppWindow {
             win.tab = "Overview";
     }
     onTabChanged: {
+        Qt.callLater(win.railReveal);
+        if (win.tab === "Devices" && !win.devsLoaded)
+            win.kick(devSnap);
+        if (win.tab === "Drivers" && !win.drvLoaded)
+            win.kick(drvSnap);
+        if (win.tab === "Thermal")
+            win.kick(sensSnap);
         if (win.tab === "Processes")
             win.kick(procSnap);
         if (win.tab === "Profiles" && win.profiles.length === 0)
@@ -743,6 +757,14 @@ AppWindow {
                     win.profile = j.profile || "";
                     win.boost = (j.boost === true || j.boost === false) ? j.boost : null;
                     win.uptime = j.uptime || {};
+                    win.pushHist("cpu", win.cpu.pct);
+                    win.pushHist("mem", win.mem.pct);
+                    if (win.hot)
+                        win.pushHist("hot", win.hot.c);
+                    if (win.gpu && win.gpu.detected && win.hasValue(win.gpu.util))
+                        win.pushHist("gpu", win.gpu.util);
+                    if (win.batt && win.batt.present && win.hasValue(win.batt.pct))
+                        win.pushHist("batt", win.batt.pct);
                     if (j.rgb_binary === true && !(win.rgb && win.rgb.binary))
                         win.rgb = ({
                             backed: !!(win.rgb && win.rgb.backed),
@@ -999,6 +1021,885 @@ AppWindow {
         }
     }
 
+    // ══ DEEP (2026-12-01): every component · its driver · every sensor · search · report ══
+    // Device catalogue, drivers and the full sensor sweep come from hardware-io.py
+    // (devices / drivers / module NAME / sensors / report). All of it is read-only.
+    property var devs: []
+    property var memMods: ({})
+    property int problems: 0
+    property bool devsLoaded: false
+    property string devCat: ""            // "" every category · a category id · "problems"
+    property string devQuery: ""
+    property string devKey: ""            // selected row: "head:<cat>" or a device key
+    property var devFold: ({})            // category id -> true while collapsed
+    property bool propsOpen: false        // the device Properties sheet
+    property var drv: ({ modules: [], builtin: [], kernel: ({}), total_size: 0 })
+    property bool drvLoaded: false
+    property string drvQuery: ""
+    property string drvSort: "name"
+    property string drvShow: "loaded"     // loaded · hardware · builtin
+    property string drvSel: ""
+    property var modInfo: ({})
+    property var sens: ({ chips: [], zones: [], cooling: [] })
+    property bool sensLoaded: false
+    property var sensHist: ({})
+    property var sensLo: ({})
+    property var sensHi: ({})
+    property string sensKind: "all"
+    property string sensSel: ""
+    property var hist: ({ cpu: [], gpu: [], mem: [], hot: [], disk: [], batt: [] })
+    property string query: ""
+    readonly property bool searchOn: win.query.trim().length > 0
+    readonly property string view: win.searchOn ? "Search" : win.tab
+    property int searchSel: 0
+    property string lastReport: ""
+    readonly property string printerName: (win.inv && win.inv.printer) ? String(win.inv.printer) : ""
+    readonly property string homeDir: Quickshell.env("HOME") || ""
+    readonly property string exportDir: win.homeDir + "/Downloads"
+    readonly property color heat: Theme.copper
+    readonly property color heatGlow: Theme.copperGlow
+    readonly property var kern: (win.inv && win.inv.kernel) ? win.inv.kernel : (win.drv.kernel || ({}))
+
+    readonly property var cats: [
+        { id: "cpu", label: qsTr("Processors"), icon: "chip" },
+        { id: "display", label: qsTr("Display adapters"), icon: "display" },
+        { id: "monitor", label: qsTr("Monitors"), icon: "win" },
+        { id: "audio", label: qsTr("Sound"), icon: "sound" },
+        { id: "net", label: qsTr("Network adapters"), icon: "net" },
+        { id: "storage", label: qsTr("Storage"), icon: "disk" },
+        { id: "usb", label: qsTr("USB"), icon: "usb" },
+        { id: "input", label: qsTr("Input devices"), icon: "kb" },
+        { id: "camera", label: qsTr("Cameras"), icon: "cam" },
+        { id: "bluetooth", label: qsTr("Bluetooth"), icon: "bt" },
+        { id: "power", label: qsTr("Batteries & power"), icon: "battery" },
+        { id: "memory", label: qsTr("Memory modules"), icon: "layers" },
+        { id: "sensors", label: qsTr("Sensor chips"), icon: "temp" },
+        { id: "firmware", label: qsTr("Firmware & security"), icon: "shield" },
+        { id: "system", label: qsTr("System devices"), icon: "gear" }
+    ]
+    function pl(n, one, many) { return String(n) + " " + (Number(n) === 1 ? one : many); }
+    function catOf(id) {
+        for (var i = 0; i < win.cats.length; i++)
+            if (win.cats[i].id === id)
+                return win.cats[i];
+        return { id: id, label: String(id), icon: "chip" };
+    }
+    function devKeyOf(d) { return d ? (d.cat + "|" + d.bus + "|" + d.addr + "|" + d.name) : ""; }
+    function catCount(id, bad) {
+        var n = 0;
+        for (var i = 0; i < win.devs.length; i++)
+            if (win.devs[i].cat === id && (!bad || win.devs[i].problem))
+                n++;
+        return n;
+    }
+    function devHay(d) {
+        var h = [d.name, d.vendor, d.driver, d.module, d.ids, d.addr, d.kind, d.bus, win.catOf(d.cat).label];
+        for (var i = 0; i < (d.props || []).length; i++)
+            h.push(d.props[i][1]);
+        return h.join(" ").toLowerCase();
+    }
+    readonly property var devRows: {
+        var q = win.devQuery.trim().toLowerCase();
+        var rows = [];
+        for (var c = 0; c < win.cats.length; c++) {
+            var cat = win.cats[c];
+            if (win.devCat.length && win.devCat !== "problems" && win.devCat !== cat.id)
+                continue;
+            var list = [], bad = 0;
+            for (var i = 0; i < win.devs.length; i++) {
+                var d = win.devs[i];
+                if (d.cat !== cat.id)
+                    continue;
+                if (win.devCat === "problems" && !d.problem)
+                    continue;
+                if (q.length && win.devHay(d).indexOf(q) < 0)
+                    continue;
+                list.push(d);
+                if (d.problem)
+                    bad++;
+            }
+            if (!list.length)
+                continue;
+            var folded = !!win.devFold[cat.id] && !q.length;
+            rows.push({ head: true, cat: cat.id, label: cat.label, icon: cat.icon, n: list.length, bad: bad, folded: folded, key: "head:" + cat.id });
+            if (!folded)
+                for (var j = 0; j < list.length; j++)
+                    rows.push({ head: false, cat: cat.id, icon: cat.icon, d: list[j], key: win.devKeyOf(list[j]) });
+        }
+        return rows;
+    }
+    readonly property var selDev: {
+        if (!win.devKey.length || win.devKey.indexOf("head:") === 0)
+            return null;
+        for (var i = 0; i < win.devs.length; i++)
+            if (win.devKeyOf(win.devs[i]) === win.devKey)
+                return win.devs[i];
+        return null;
+    }
+    function rowIndex(rows, key) {
+        for (var i = 0; i < rows.length; i++)
+            if (rows[i].key === key)
+                return i;
+        return -1;
+    }
+    function moveDev(step) {
+        var rows = win.devRows;
+        if (!rows.length)
+            return;
+        var i = win.rowIndex(rows, win.devKey);
+        i = i < 0 ? (step > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, i + step));
+        win.devKey = rows[i].key;
+    }
+    function foldCat(id, on) {
+        var f = Object.assign({}, win.devFold);
+        if (on)
+            f[id] = true;
+        else
+            delete f[id];
+        win.devFold = f;
+    }
+    function devText(d) {
+        if (!d)
+            return "";
+        var t = [d.name + (d.vendor && d.name.indexOf(d.vendor) < 0 ? " — " + d.vendor : "")];
+        if (d.problem)
+            t.push("  ! " + d.problem);
+        for (var i = 0; i < (d.props || []).length; i++)
+            t.push("  " + d.props[i][0] + ": " + d.props[i][1]);
+        return t.join("\n");
+    }
+    function showDevices(cat) {
+        win.query = "";
+        win.devQuery = "";
+        win.devCat = cat || "";
+        win.tab = "Devices";
+        if (!win.devsLoaded)
+            win.kick(devSnap);
+        var rows = win.devRows;
+        for (var i = 0; i < rows.length; i++)
+            if (!rows[i].head) {
+                win.devKey = rows[i].key;
+                break;
+            }
+    }
+    function devMenu(d) {
+        if (!d)
+            return;
+        var rows = [
+            { label: qsTr("Properties"), icon: "info", hint: "Enter", action: function () { win.devKey = win.devKeyOf(d); win.openProps(); } },
+            { separator: true },
+            { label: qsTr("Copy name"), icon: "clip", action: function () { win.copyText(d.name); } },
+            { label: qsTr("Copy all properties"), icon: "clip", hint: "Ctrl+C", action: function () { win.copyText(win.devText(d)); } }
+        ];
+        if (d.ids)
+            rows.push({ label: qsTr("Copy hardware ID (%1)").arg(d.ids), icon: "clip", action: function () { win.copyText(d.ids); } });
+        if (d.driver)
+            rows.push({ label: qsTr("Copy driver name"), icon: "clip", action: function () { win.copyText(d.driver); } });
+        if (d.path)
+            rows.push({ label: qsTr("Copy device path"), icon: "clip", action: function () { win.copyText(d.path); } });
+        var mod = win.firstModule(d);
+        if (mod.length)
+            rows.push({ separator: true }, { label: qsTr("Show driver “%1”").arg(mod), icon: "code", action: function () { win.showDriver(mod); } });
+        rows.push({ label: qsTr("Other devices in %1").arg(win.catOf(d.cat).label), icon: "filter", action: function () { win.devCat = d.cat; win.devQuery = ""; } });
+        Menu.openAtPointer(rows, null, d.name, 0, 0);
+    }
+    function openDeviceAt(addr) {
+        for (var i = 0; i < win.devs.length; i++) {
+            var a = String(win.devs[i].addr);
+            if (a === addr || a.slice(-String(addr).length - 1) === ":" + addr || a.slice(5) === addr) {
+                win.query = "";
+                win.devCat = "";
+                win.devQuery = "";
+                win.foldCat(win.devs[i].cat, false);
+                win.tab = "Devices";
+                win.devKey = win.devKeyOf(win.devs[i]);
+                return;
+            }
+        }
+    }
+    function firstModule(d) {
+        var m = String((d && d.module) || "").split(",")[0].trim();
+        return (m.length && m !== "built-in") ? m : "";
+    }
+    function openProps() {
+        if (!win.selDev)
+            return;
+        win.propsOpen = true;
+        var m = win.firstModule(win.selDev);
+        if (m.length)
+            win.fetchModule(m);
+    }
+
+    // ── drivers ──────────────────────────────────────────────────────
+    readonly property var drvRows: {
+        var q = win.drvQuery.trim().toLowerCase();
+        var src = [];
+        var k = win.drv.kernel || {};
+        if (win.drvShow === "builtin") {
+            var b = win.drv.builtin || [];
+            for (var i = 0; i < b.length; i++)
+                src.push({ name: b[i].name, size: 0, refs: b[i].bound, used_by: [], devices: b[i].devices || [], drivers: [b[i].bus + ":" + b[i].name], builtin: true, bus: b[i].bus, version: "", taint: "" });
+        } else {
+            var m = win.drv.modules || [];
+            for (var j = 0; j < m.length; j++)
+                if (win.drvShow !== "hardware" || (m[j].devices && m[j].devices.length))
+                    src.push(m[j]);
+        }
+        var out = [];
+        for (var n = 0; n < src.length; n++) {
+            var r = src[n];
+            if (q.length) {
+                var hay = (r.name + " " + (r.devices || []).join(" ") + " " + (r.drivers || []).join(" ") + " " + (r.used_by || []).join(" ")).toLowerCase();
+                if (hay.indexOf(q) < 0)
+                    continue;
+            }
+            out.push(r);
+        }
+        var key = win.drvSort;
+        out.sort(function (a, b) {
+            if (key === "size")
+                return (b.size || 0) - (a.size || 0);
+            if (key === "refs")
+                return ((b.devices || []).length - (a.devices || []).length) || ((b.refs || 0) - (a.refs || 0));
+            return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
+        });
+        return out;
+    }
+    readonly property var selMod: {
+        var r = win.drvRows;
+        for (var i = 0; i < r.length; i++)
+            if (r[i].name === win.drvSel)
+                return r[i];
+        return null;
+    }
+    function moveMod(step) {
+        var r = win.drvRows;
+        if (!r.length)
+            return;
+        var i = -1;
+        for (var k = 0; k < r.length; k++)
+            if (r[k].name === win.drvSel)
+                i = k;
+        i = i < 0 ? (step > 0 ? 0 : r.length - 1) : Math.max(0, Math.min(r.length - 1, i + step));
+        win.drvSel = r[i].name;
+    }
+    function fetchModule(name) {
+        if (!name || win.modInfo.name === name)
+            return;
+        win.modInfo = ({ name: name, loading: true });
+        modSnap.command = ["python3", win.io(), "module", String(name)];
+        win.kick(modSnap);
+    }
+    onDrvSelChanged: if (win.drvSel.length && win.drvShow !== "builtin") win.fetchModule(win.drvSel)
+    function showDriver(name) {
+        win.query = "";
+        win.drvQuery = "";
+        win.drvShow = "loaded";
+        win.tab = "Drivers";
+        if (!win.drvLoaded)
+            win.kick(drvSnap);
+        win.drvSel = name;
+    }
+    function modText(m) {
+        if (!m)
+            return "";
+        var t = [m.name + (m.builtin ? "  (built into the kernel, " + m.bus + " bus)" : ("  " + Math.round((m.size || 0) / 1024) + " KB, used by " + (m.refs || 0)))];
+        if (m.devices && m.devices.length)
+            t.push("  drives: " + m.devices.join("; "));
+        var f = (win.modInfo && win.modInfo.name === m.name) ? (win.modInfo.fields || []) : [];
+        for (var i = 0; i < f.length; i++)
+            t.push("  " + f[i][0] + ": " + f[i][1]);
+        var p = (win.modInfo && win.modInfo.name === m.name) ? (win.modInfo.params || []) : [];
+        for (var j = 0; j < p.length; j++)
+            t.push("  param " + p[j][0] + " = " + p[j][1] + (p[j][2] ? "   (" + p[j][2] + ")" : ""));
+        return t.join("\n");
+    }
+    function modMenu(m) {
+        if (!m)
+            return;
+        var rows = [
+            { label: qsTr("Copy module name"), icon: "clip", action: function () { win.copyText(m.name); } },
+            { label: qsTr("Copy details"), icon: "clip", hint: "Ctrl+C", action: function () { win.drvSel = m.name; win.copyText(win.modText(m)); } }
+        ];
+        if (m.devices && m.devices.length)
+            rows.push({ separator: true }, { label: (m.devices.length === 1 ? qsTr("Show the device it drives") : qsTr("Show the %1 devices it drives").arg(m.devices.length)), icon: "box", action: function () { win.devCat = ""; win.devQuery = m.name; win.query = ""; win.tab = "Devices"; } });
+        if (m.used_by && m.used_by.length)
+            rows.push({ label: qsTr("Show modules that use it"), icon: "filter", action: function () { win.drvQuery = ""; win.drvSel = m.used_by[0]; } });
+        Menu.openAtPointer(rows, null, m.name, 0, 0);
+    }
+
+    // ── sensors ──────────────────────────────────────────────────────
+    function takeSensors(j) {
+        var h = Object.assign({}, win.sensHist), lo = Object.assign({}, win.sensLo), hi = Object.assign({}, win.sensHi);
+        var push = function (id, v) {
+            v = Number(v);
+            if (isNaN(v))
+                return;
+            var a = (h[id] || []).slice();
+            a.push(v);
+            if (a.length > 90)
+                a.shift();
+            h[id] = a;
+            lo[id] = lo[id] === undefined ? v : Math.min(lo[id], v);
+            hi[id] = hi[id] === undefined ? v : Math.max(hi[id], v);
+        };
+        for (var c = 0; c < (j.chips || []).length; c++)
+            for (var k = 0; k < j.chips[c].channels.length; k++)
+                push(j.chips[c].channels[k].id, j.chips[c].channels[k].value);
+        for (var z = 0; z < (j.zones || []).length; z++)
+            push("zone/" + j.zones[z].zone, j.zones[z].c);
+        for (var g = 0; g < (win.gpus || []).length; g++) {
+            var gp = win.gpus[g];
+            if (gp && gp.temp !== null && gp.temp !== undefined)
+                push("gpu/" + g + "/temp", gp.temp);
+            if (gp && gp.power !== null && gp.power !== undefined)
+                push("gpu/" + g + "/power", gp.power);
+        }
+        win.sensHist = h;
+        win.sensLo = lo;
+        win.sensHi = hi;
+        win.sens = j;
+        win.sensLoaded = true;
+    }
+    function resetMinMax() {
+        win.sensLo = ({});
+        win.sensHi = ({});
+        win.note = qsTr("Minimum and maximum readings reset");
+    }
+    function fmtSens(kind, v) {
+        v = Number(v);
+        if (isNaN(v))
+            return "—";
+        if (kind === "temp")
+            return win.toDisplay(v) + win.degSuffix();
+        if (kind === "fan")
+            return Math.round(v) + " RPM";
+        if (kind === "in")
+            return v.toFixed(v >= 10 ? 2 : 3) + " V";
+        if (kind === "curr")
+            return v.toFixed(2) + " A";
+        if (kind === "power")
+            return v.toFixed(v >= 10 ? 1 : 2) + " W";
+        if (kind === "energy")
+            return v >= 3600 ? (v / 3600000).toFixed(3) + " kWh" : v.toFixed(0) + " J";
+        if (kind === "freq")
+            return win.mhz(v);
+        if (kind === "humidity" || kind === "pwm" || kind === "util")
+            return Math.round(v) + " %";
+        return String(v);
+    }
+    readonly property var sensKinds: [
+        { value: "all", label: qsTr("All") }, { value: "temp", label: qsTr("Temperature") },
+        { value: "fan", label: qsTr("Fans") }, { value: "in", label: qsTr("Voltage") },
+        { value: "power", label: qsTr("Power") }, { value: "curr", label: qsTr("Current") }
+    ]
+    readonly property var sensRows: {
+        var rows = [], want = win.sensKind;
+        var keep = function (k) { return want === "all" || k === want || (want === "fan" && k === "pwm"); };
+        var chips = win.sens.chips || [];
+        for (var c = 0; c < chips.length; c++) {
+            var ch = chips[c], list = [];
+            for (var i = 0; i < ch.channels.length; i++)
+                if (keep(ch.channels[i].kind))
+                    list.push(ch.channels[i]);
+            if (!list.length)
+                continue;
+            rows.push({ head: true, key: "chip:" + ch.node, label: ch.chip, sub: ch.driver + " · " + ch.node, n: list.length });
+            for (var j = 0; j < list.length; j++)
+                rows.push({ head: false, key: list[j].id, chip: ch.chip, ch: list[j] });
+        }
+        var gp = win.gpus || [];
+        var glist = [];
+        for (var g = 0; g < gp.length; g++) {
+            var x = gp[g];
+            if (!x)
+                continue;
+            if (keep("temp") && x.temp !== null && x.temp !== undefined)
+                glist.push({ id: "gpu/" + g + "/temp", kind: "temp", label: (x.name || qsTr("GPU")) + " " + qsTr("temperature"), value: x.temp, crit: null, max: null });
+            if (keep("power") && x.power !== null && x.power !== undefined)
+                glist.push({ id: "gpu/" + g + "/power", kind: "power", label: (x.name || qsTr("GPU")) + " " + qsTr("power"), value: x.power, max: x.power_limit || null, crit: null });
+        }
+        if (glist.length) {
+            rows.push({ head: true, key: "chip:gpu", label: qsTr("Graphics card"), sub: qsTr("reported by the GPU driver"), n: glist.length });
+            for (var q = 0; q < glist.length; q++)
+                rows.push({ head: false, key: glist[q].id, chip: qsTr("GPU"), ch: glist[q] });
+        }
+        if (keep("temp") && (win.sens.zones || []).length) {
+            rows.push({ head: true, key: "chip:zones", label: qsTr("Thermal zones"), sub: qsTr("firmware zones and their trip points"), n: win.sens.zones.length });
+            for (var z = 0; z < win.sens.zones.length; z++) {
+                var zn = win.sens.zones[z];
+                var crit = null, trips = [];
+                for (var t = 0; t < (zn.trips || []).length; t++) {
+                    trips.push(zn.trips[t].type + " " + win.fmtSens("temp", zn.trips[t].c));
+                    if (zn.trips[t].type === "critical")
+                        crit = zn.trips[t].c;
+                }
+                rows.push({ head: false, key: "zone/" + zn.zone, chip: qsTr("Thermal zones"),
+                            ch: { id: "zone/" + zn.zone, kind: "temp", label: zn.type + " (" + zn.zone.replace("thermal_zone", "zone ") + ")", value: zn.c, crit: crit, max: null, note: trips.join(" · ") } });
+            }
+        }
+        if (want === "all" && (win.sens.cooling || []).length) {
+            rows.push({ head: true, key: "chip:cooling", label: qsTr("Cooling devices"), sub: qsTr("what the kernel can turn up when it gets hot"), n: win.sens.cooling.length });
+            for (var k2 = 0; k2 < win.sens.cooling.length; k2++) {
+                var cd = win.sens.cooling[k2];
+                rows.push({ head: false, key: "cool/" + cd.dev, chip: qsTr("Cooling devices"),
+                            ch: { id: "cool/" + cd.dev, kind: "cool", label: cd.type + " (" + cd.dev.replace("cooling_device", "#") + ")", value: cd.cur, max: cd.max, crit: null } });
+            }
+        }
+        return rows;
+    }
+    function sensWarn(ch) {
+        if (!ch)
+            return false;
+        if (ch.alarm)
+            return true;
+        if (ch.kind === "temp")
+            return Number(ch.value) >= win.warnTemp || (ch.crit !== null && ch.crit !== undefined && Number(ch.value) >= Number(ch.crit) - 5);
+        return false;
+    }
+    function sensLine(r) {
+        if (!r || r.head)
+            return r ? r.label : "";
+        var ch = r.ch;
+        var v = ch.kind === "cool" ? (ch.value + " / " + ch.max) : win.fmtSens(ch.kind, ch.value);
+        return r.chip + " · " + ch.label + ": " + v;
+    }
+    function moveSens(step) {
+        var r = win.sensRows, i = win.rowIndex(r, win.sensSel);
+        if (!r.length)
+            return;
+        i = i < 0 ? (step > 0 ? 0 : r.length - 1) : Math.max(0, Math.min(r.length - 1, i + step));
+        win.sensSel = r[i].key;
+    }
+    function sensMenu(r) {
+        if (!r)
+            return;
+        var rows = [];
+        if (!r.head)
+            rows.push({ label: qsTr("Copy reading"), icon: "clip", hint: "Ctrl+C", action: function () { win.copyText(win.sensLine(r)); } });
+        rows.push({ label: qsTr("Copy every reading on this page"), icon: "clip", action: function () {
+            var t = [];
+            for (var i = 0; i < win.sensRows.length; i++)
+                t.push((win.sensRows[i].head ? "" : "  ") + win.sensLine(win.sensRows[i]));
+            win.copyText(t.join("\n"));
+        } });
+        rows.push({ separator: true }, { label: qsTr("Reset minimum and maximum"), icon: "refresh", action: win.resetMinMax });
+        Menu.openAtPointer(rows, null, r.head ? r.label : r.ch.label, 0, 0);
+    }
+
+    // ── overview: live history for the tiles ────────────────────────
+    function pushHist(key, v) {
+        v = Number(v);
+        if (isNaN(v))
+            return;
+        var h = Object.assign({}, win.hist);
+        var a = (h[key] || []).slice();
+        a.push(v);
+        if (a.length > 90)
+            a.shift();
+        h[key] = a;
+        win.hist = h;
+    }
+    readonly property var displays: { var o = []; for (var i = 0; i < win.devs.length; i++) if (win.devs[i].cat === "display") o.push(win.devs[i]); return o; }
+    readonly property var monitors: { var o = []; for (var i = 0; i < win.devs.length; i++) if (win.devs[i].cat === "monitor") o.push(win.devs[i]); return o; }
+    function prop(d, k) {
+        for (var i = 0; d && i < (d.props || []).length; i++)
+            if (d.props[i][0] === k)
+                return d.props[i][1];
+        return "";
+    }
+    function shortGpu(n) {
+        return String(n || "").replace(/\[|\]/g, "").replace(/ Laptop GPU/, " Laptop").replace(/\s*\/\s*Max-Q.*$/, "").replace(/^.*?\b(GeForce|Iris|Radeon|Arc)\b/, "$1");
+    }
+    readonly property string memLine: {
+        var mm = (win.memMods && win.memMods.modules) ? win.memMods.modules : [];
+        var used = [], sz = 0;
+        for (var i = 0; i < mm.length; i++)
+            if (mm[i].size) {
+                used.push(mm[i]);
+                sz += mm[i].size;
+            }
+        if (!used.length)
+            return win.mem.total ? win.gib(win.mem.total) : "—";
+        var m = used[0];
+        var each = Math.round(m.size / 1073741824);
+        return qsTr("%1 GB %2-%3 · %4 × %5 GB · %6 of %7 slots").arg(Math.round(sz / 1073741824)).arg(m.type).arg(m.configured_speed || m.speed)
+               .arg(used.length).arg(each).arg(used.length).arg(win.memMods.slots || mm.length);
+    }
+    readonly property string diskLine: {
+        var ds = (win.inv && win.inv.storage) ? (win.inv.storage.disks || []) : [];
+        var o = [];
+        for (var i = 0; i < ds.length; i++)
+            o.push((ds[i].size >= 1e12 ? (ds[i].size / 1e12).toFixed(1) + " TB " : Math.round(ds[i].size / 1e9) + " GB ") + String(ds[i].tran || "").toUpperCase());
+        return o.join(" + ");
+    }
+    readonly property var facts: {
+        var fw = win.inv.firmware || {};
+        var cpu = win.inv.cpu || {};
+        var f = [];
+        f.push({ l: qsTr("Model"), v: win.boardLine, tab: "System" });
+        f.push({ l: qsTr("Processor"), v: cpu.model ? (cpu.model.replace(/\(R\)|\(TM\)/g, "") + " · " + cpu.cores + "C/" + cpu.threads + "T") : "", tab: "CPU" });
+        var g = [];
+        for (var i = 0; i < win.displays.length; i++)
+            g.push(win.shortGpu(win.displays[i].name));
+        f.push({ l: qsTr("Graphics"), v: g.join(" + "), tab: "Graphics" });
+        f.push({ l: qsTr("Memory"), v: win.memLine, tab: "Memory" });
+        f.push({ l: qsTr("Storage"), v: win.diskLine, tab: "Storage" });
+        var mo = [];
+        for (var k = 0; k < win.monitors.length; k++)
+            mo.push(win.monitors[k].name + " " + win.prop(win.monitors[k], "Native mode") + (win.prop(win.monitors[k], "Size") ? " · " + win.prop(win.monitors[k], "Size").replace(/^.*· /, "") : ""));
+        f.push({ l: qsTr("Display"), v: mo.join(" + "), tab: "Devices", cat: "monitor" });
+        if (win.batt.present)
+            f.push({ l: qsTr("Battery"), v: [win.hasValue(win.batt.health_pct) ? Math.round(win.batt.health_pct) + qsTr("% health") : "", Number(win.batt.cycle_count) > 0 ? win.batt.cycle_count + qsTr(" cycles") : "", win.hasValue(win.batt.design_wh) ? Math.round(win.batt.design_wh) + qsTr(" Wh design") : "", win.batt.technology || ""].filter(function (x) { return x.length; }).join(" · "), tab: "Power" });
+        f.push({ l: qsTr("System"), v: win.kern.os || "", tab: "System" });
+        f.push({ l: qsTr("Kernel"), v: (win.kern.running || fw.kernel || "") + (win.kern.pending ? qsTr(" · restart pending") : ""), tab: "Drivers" });
+        f.push({ l: qsTr("Firmware"), v: fw.bios_version ? (fw.bios_version + " · " + fw.bios_date) : "", tab: "System" });
+        f.push({ l: qsTr("Security"), v: fw.boot_mode ? (fw.boot_mode + " · " + qsTr("Secure Boot %1").arg(fw.secure_boot === true ? qsTr("on") : (fw.secure_boot === false ? qsTr("off") : "?")) + ((fw.tpm && fw.tpm.present) ? " · TPM " + fw.tpm.version + ".0" : "")) : "", tab: "Devices", cat: "firmware" });
+        return f;
+    }
+    readonly property var notices: {
+        var n = [];
+        if (win.kern.pending)
+            n.push({ level: 1, icon: "refresh", text: qsTr("Kernel %1 is installed but %2 is still running. Restart to finish the update.").arg(win.kern.pending).arg(win.kern.running), go: "Drivers" });
+        if (win.problems > 0)
+            n.push({ level: 1, icon: "warn", text: (win.problems === 1 ? qsTr("1 device has no driver in use.") : qsTr("%1 devices have no driver in use.").arg(win.problems)), go: "problems" });
+        var ms = (win.inv && win.inv.storage) ? (win.inv.storage.mounts || []) : [];
+        for (var i = 0; i < ms.length; i++)
+            if (Number(ms[i].pct) >= 90)
+                n.push({ level: 2, icon: "disk", text: qsTr("%1 is %2% full.").arg(ms[i].target).arg(Math.round(ms[i].pct)), go: "Storage" });
+            else if (Number(ms[i].pct) >= 80)
+                n.push({ level: 1, icon: "disk", text: qsTr("%1 is %2% full.").arg(ms[i].target).arg(Math.round(ms[i].pct)), go: "Storage" });
+        if (win.hotWarn)
+            n.push({ level: 2, icon: "temp", text: qsTr("%1 is at %2%3.").arg(win.hot.name).arg(win.toDisplay(win.hot.c)).arg(win.degSuffix()), go: "Thermal" });
+        if (win.batt.present && win.hasValue(win.batt.health_pct) && Number(win.batt.health_pct) < 80)
+            n.push({ level: 1, icon: "battery", text: qsTr("The battery holds %1% of its design capacity.").arg(win.batt.health_pct), go: "Power" });
+        var tf = win.kern.taint || [], info = [], bad = [];
+        for (var t = 0; t < tf.length; t++)
+            (("POE").indexOf(tf[t].flag) >= 0 ? info : bad).push(tf[t].what);
+        if (bad.length)
+            n.push({ level: 1, icon: "warn", text: qsTr("Kernel flagged: %1.").arg(bad.join(", ")), go: "Drivers" });
+        if (info.length)
+            n.push({ level: -1, icon: "info", text: qsTr("Third-party drivers are loaded (%1).").arg(info.join(", ")), go: "Drivers" });
+        var ds = (win.inv && win.inv.storage) ? (win.inv.storage.disks || []) : [];
+        for (var d = 0; d < ds.length; d++)
+            if (ds[d].smart && ds[d].smart.healthy === false)
+                n.push({ level: 2, icon: "disk", text: qsTr("Drive %1 reports a SMART failure.").arg(ds[d].model || ds[d].name), go: "Storage" });
+        for (var m = 0; m < win.missing.length; m++)
+            n.push({ level: -1, icon: "info", text: win.missing[m], go: "" });
+        return n;
+    }
+    function goNotice(nt) {
+        if (!nt || !nt.go)
+            return;
+        if (nt.go === "problems")
+            win.showDevices("problems");
+        else
+            win.tab = nt.go;
+    }
+
+    // ── global search (Ctrl+F) ───────────────────────────────────────
+    readonly property var hits: {
+        if (!win.searchOn)
+            return [];
+        var q = win.query.trim().toLowerCase(), out = [];
+        for (var t = 0; t < win.tabs.length; t++)
+            if (win.tabs[t].label.toLowerCase().indexOf(q) >= 0)
+                out.push({ kind: "tab", icon: "list", title: win.tabs[t].label, sub: qsTr("Page"), tab: win.tabs[t].id });
+        for (var f = 0; f < win.facts.length; f++)
+            if ((win.facts[f].l + " " + win.facts[f].v).toLowerCase().indexOf(q) >= 0 && win.facts[f].v)
+                out.push({ kind: "fact", icon: "info", title: win.facts[f].l + ": " + win.facts[f].v, sub: qsTr("This computer"), tab: win.facts[f].tab, cat: win.facts[f].cat || "" });
+        for (var i = 0; i < win.devs.length; i++) {
+            var d = win.devs[i];
+            if (win.devHay(d).indexOf(q) >= 0)
+                out.push({ kind: "dev", icon: win.catOf(d.cat).icon, title: d.name, sub: win.catOf(d.cat).label + (d.driver ? " · " + d.driver : "") + (d.problem ? " · " + qsTr("needs attention") : ""), key: win.devKeyOf(d) });
+        }
+        var mods = win.drv.modules || [];
+        for (var m = 0; m < mods.length; m++)
+            if ((mods[m].name + " " + (mods[m].devices || []).join(" ")).toLowerCase().indexOf(q) >= 0)
+                out.push({ kind: "mod", icon: "code", title: mods[m].name, sub: qsTr("Kernel module") + ((mods[m].devices || []).length ? " · " + mods[m].devices[0] : ""), key: mods[m].name });
+        var chips = win.sens.chips || [];
+        for (var c = 0; c < chips.length; c++)
+            for (var k = 0; k < chips[c].channels.length; k++) {
+                var ch = chips[c].channels[k];
+                if ((chips[c].chip + " " + ch.label).toLowerCase().indexOf(q) >= 0)
+                    out.push({ kind: "sens", icon: "temp", title: chips[c].chip + " · " + ch.label, sub: qsTr("Sensor") + " · " + win.fmtSens(ch.kind, ch.value), key: ch.id });
+            }
+        return out.slice(0, 250);
+    }
+    onDevQueryChanged: if (devField.text !== win.devQuery) devField.text = win.devQuery
+    onDrvQueryChanged: if (drvField.text !== win.drvQuery) drvField.text = win.drvQuery
+    onQueryChanged: {
+        win.searchSel = 0;
+        if (searchField.text !== win.query)
+            searchField.text = win.query;
+        if (win.searchOn) {
+            if (!win.drvLoaded)
+                win.kick(drvSnap);
+            if (!win.sensLoaded)
+                win.kick(sensSnap);
+            if (!win.devsLoaded)
+                win.kick(devSnap);
+        }
+    }
+    function openHit(h) {
+        if (!h)
+            return;
+        win.query = "";
+        if (h.kind === "dev") {
+            win.devCat = "";
+            win.devQuery = "";
+            win.tab = "Devices";
+            var key = h.key;
+            var d = null;
+            for (var i = 0; i < win.devs.length; i++)
+                if (win.devKeyOf(win.devs[i]) === key)
+                    d = win.devs[i];
+            if (d)
+                win.foldCat(d.cat, false);
+            win.devKey = key;
+        } else if (h.kind === "mod") {
+            win.showDriver(h.key);
+        } else if (h.kind === "sens") {
+            win.sensKind = "all";
+            win.tab = "Thermal";
+            win.sensSel = h.key;
+        } else if (h.cat) {
+            win.showDevices(h.cat);
+        } else if (h.tab) {
+            win.tab = h.tab;
+        }
+        Qt.callLater(win.focusContent);
+    }
+    function focusSearch() {
+        searchField.focusField();
+    }
+
+    // ── report: save, copy, print ───────────────────────────────────
+    function exportReport(fmt) {
+        if (repProc.running)
+            return;
+        repProc.command = ["python3", win.io(), "report", fmt, win.exportDir];
+        win.note = qsTr("Writing the report…");
+        win.kick(repProc);
+    }
+    function copyReport() {
+        if (repCopy.running)
+            return;
+        repCopy.command = ["sh", "-c", "python3 \"$1\" report txt - | wl-copy", "sh", win.io()];
+        win.note = qsTr("Collecting the report…");
+        win.kick(repCopy);
+    }
+    function printReport() {
+        if (!win.printerName.length || repPrint.running)
+            return;
+        win.note = qsTr("Sending the report to %1…").arg(win.printerName);
+        win.kick(repPrint);
+    }
+    function openPath(p) { if (p) Quickshell.execDetached(["xdg-open", String(p)]); }
+    function openInFiles(dir) {
+        if (!dir)
+            return;
+        Quickshell.execDetached(["qs", "ipc", "call", "files", "at", String(dir)]);
+    }
+    function dirOf(p) { return String(p).replace(/\/[^\/]*$/, ""); }
+    function fileUri(p) { return "file://" + encodeURI(String(p)); }
+    function exportMenu() {
+        var rows = [
+            { label: qsTr("Save report as text"), icon: "dl", hint: "Ctrl+S", action: function () { win.exportReport("txt"); } },
+            { label: qsTr("Save report as a web page"), icon: "globe", action: function () { win.exportReport("html"); } },
+            { label: qsTr("Save report as data (JSON)"), icon: "code", action: function () { win.exportReport("json"); } },
+            { separator: true },
+            { label: qsTr("Copy report"), icon: "clip", hint: "Ctrl+Shift+C", action: win.copyReport }
+        ];
+        if (win.printerName.length)
+            rows.push({ label: qsTr("Print report on %1").arg(win.printerName), icon: "printer", hint: "Ctrl+P", action: win.printReport });
+        rows.push({ separator: true });
+        if (win.lastReport.length)
+            rows.push({ label: qsTr("Open the last report"), icon: "document-open-symbolic", action: function () { win.openPath(win.lastReport); } });
+        rows.push({ label: qsTr("Show Downloads in Files"), icon: "system-file-manager-symbolic", action: function () { win.openInFiles(win.exportDir); } });
+        Menu.openAtPointer(rows, null, qsTr("Export"), 0, 0);
+    }
+    function reportMenu() {
+        if (!win.lastReport.length)
+            return;
+        Menu.openAtPointer([
+            { label: qsTr("Open"), icon: "document-open-symbolic", action: function () { win.openPath(win.lastReport); } },
+            { label: qsTr("Show in Files"), icon: "system-file-manager-symbolic", action: function () { win.openInFiles(win.dirOf(win.lastReport)); } },
+            { label: qsTr("Copy path"), icon: "clip", action: function () { win.copyText(win.lastReport); } }
+        ], null, String(win.lastReport).replace(/^.*\//, ""), 0, 0);
+    }
+
+    // ── navigation + keyboard ───────────────────────────────────────
+    function stepTab(d) {
+        var i = 0;
+        for (var k = 0; k < win.tabs.length; k++)
+            if (win.tabs[k].id === win.tab)
+                i = k;
+        win.query = "";
+        win.tab = win.tabs[(i + d + win.tabs.length) % win.tabs.length].id;
+    }
+    function tabAt(n) {
+        if (n >= 0 && n < win.tabs.length) {
+            win.query = "";
+            win.tab = win.tabs[n].id;
+        }
+    }
+    function focusContent() {
+        if (win.view === "Devices")
+            devList.forceActiveFocus();
+        else if (win.view === "Drivers")
+            modList.forceActiveFocus();
+        else if (win.view === "Thermal")
+            sensList.forceActiveFocus();
+        else if (win.view === "Search")
+            hitList.forceActiveFocus();
+    }
+    function rescan() {
+        win.kick(invSnap);
+        win.kick(devSnap);
+        if (win.drvLoaded)
+            win.kick(drvSnap);
+        win.note = qsTr("Re-scanning the hardware…");
+    }
+    onViewChanged: Qt.callLater(win.focusContent)
+    // keep the current page's rail entry in view (the rail scrolls when the window is short)
+    function railReveal() {
+        for (var i = 0; i < win.tabs.length; i++)
+            if (win.tabs[i].id === win.tab) {
+                var y = i * 40, h = tabFlick.height;
+                if (y < tabFlick.contentY) tabFlick.contentY = y;
+                else if (y + 40 > tabFlick.contentY + h) tabFlick.contentY = Math.min(tabFlick.contentHeight - h, y + 40 - h);
+            }
+    }
+
+    Shortcut { sequences: ["Ctrl+F"]; enabled: win.visible && !win.propsOpen; onActivated: win.focusSearch() }
+    Shortcut { sequences: ["F5", "Ctrl+R"]; enabled: win.visible; onActivated: { win.refresh(); if (win.tab === "Thermal") win.kick(sensSnap); if (win.tab === "Drivers") win.kick(drvSnap); if (win.tab === "Devices") win.kick(devSnap); } }
+    Shortcut { sequences: ["Ctrl+Shift+R"]; enabled: win.visible; onActivated: win.rescan() }
+    Shortcut { sequences: ["Ctrl+E"]; enabled: win.visible && !win.propsOpen; onActivated: win.exportMenu() }
+    Shortcut { sequences: ["Ctrl+S"]; enabled: win.visible && !win.propsOpen; onActivated: win.exportReport("txt") }
+    Shortcut { sequences: ["Ctrl+Shift+C"]; enabled: win.visible; onActivated: win.copyReport() }
+    Shortcut { sequences: ["Ctrl+P"]; enabled: win.visible && win.printerName.length > 0; onActivated: win.printReport() }
+    Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; enabled: win.visible && !win.propsOpen; onActivated: win.stepTab(1) }
+    Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; enabled: win.visible && !win.propsOpen; onActivated: win.stepTab(-1) }
+    Shortcut { sequence: "Ctrl+1"; enabled: win.visible; onActivated: win.tabAt(0) }
+    Shortcut { sequence: "Ctrl+2"; enabled: win.visible; onActivated: win.tabAt(1) }
+    Shortcut { sequence: "Ctrl+3"; enabled: win.visible; onActivated: win.tabAt(2) }
+    Shortcut { sequence: "Ctrl+4"; enabled: win.visible; onActivated: win.tabAt(3) }
+    Shortcut { sequence: "Ctrl+5"; enabled: win.visible; onActivated: win.tabAt(4) }
+    Shortcut { sequence: "Ctrl+6"; enabled: win.visible; onActivated: win.tabAt(5) }
+    Shortcut { sequence: "Ctrl+7"; enabled: win.visible; onActivated: win.tabAt(6) }
+    Shortcut { sequence: "Ctrl+8"; enabled: win.visible; onActivated: win.tabAt(7) }
+    Shortcut { sequence: "Ctrl+9"; enabled: win.visible; onActivated: win.tabAt(win.tabs.length - 1) }
+
+    // ── processes for the deep views ────────────────────────────────
+    Process {
+        id: devSnap
+        running: false
+        command: ["python3", win.io(), "devices"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j && j.ok !== false) {
+                        win.devs = j.devices || [];
+                        win.memMods = j.memory || {};
+                        win.problems = j.problems || 0;
+                        win.devsLoaded = true;
+                        if (win.note === qsTr("Re-scanning the hardware…"))
+                            win.note = qsTr("Found %1").arg(win.pl(win.devs.length, qsTr("device"), qsTr("devices")));
+                    }
+                } catch (e) { }
+            }
+        }
+    }
+    Process {
+        id: drvSnap
+        running: false
+        command: ["python3", win.io(), "drivers"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j && j.ok !== false) {
+                        win.drv = j;
+                        win.drvLoaded = true;
+                        if (!win.drvSel.length && win.drvRows.length)
+                            win.drvSel = win.drvRows[0].name;
+                    }
+                } catch (e) { }
+            }
+        }
+    }
+    Process {
+        id: modSnap
+        running: false
+        command: ["true"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j && j.name === win.modInfo.name)
+                        win.modInfo = j;
+                } catch (e) { }
+            }
+        }
+    }
+    Process {
+        id: sensSnap
+        running: false
+        command: ["python3", win.io(), "sensors"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j && j.ok !== false)
+                        win.takeSensors(j);
+                } catch (e) { }
+            }
+        }
+    }
+    Process {
+        id: repProc
+        running: false
+        command: ["true"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j.ok) {
+                        win.lastReport = j.path;
+                        win.note = qsTr("Report saved: %1").arg(String(j.path).replace(/^.*\//, ""));
+                    } else
+                        win.note = j.error || qsTr("The report could not be saved.");
+                } catch (e) {
+                    win.note = qsTr("The report could not be saved.");
+                }
+            }
+        }
+    }
+    Process {
+        id: repCopy
+        running: false
+        command: ["true"]
+        onExited: function (code) { win.note = code === 0 ? qsTr("Report copied") : qsTr("The report could not be copied."); }
+    }
+    Process {
+        id: repPrint
+        running: false
+        command: ["python3", win.io(), "report", "print"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    win.note = j.ok ? qsTr("Printing on %1").arg(j.printer) : (j.error || qsTr("Printing failed."));
+                } catch (e) {
+                    win.note = qsTr("Printing failed.");
+                }
+            }
+        }
+    }
+
+
     // Phase 10: right-click on any figure: copy the value, or the whole "label: value" line
     function copyText(s) { Quickshell.execDetached(["wl-copy", "-n", "--", String(s)]); }
     function copyMenu(label, value) {
@@ -1006,7 +1907,7 @@ AppWindow {
         if (v === "—" || v === "-" || v === "–") v = "";      // no reading yet: nothing to copy
         if (!v.length) return;
         var rows = [];
-        if (v.length) rows.push({ label: qsTr("Copy value"), icon: "copy", action: function () { win.copyText(v); } });
+        if (v.length) rows.push({ label: qsTr("Copy value"), icon: "clip", action: function () { win.copyText(v); } });
         if (l.length && v.length) rows.push({ label: qsTr("Copy “%1: %2”").arg(l).arg(v.length > 24 ? v.slice(0, 24) + "…" : v), icon: "clip", action: function () { win.copyText(l + ": " + v); } });
         Menu.openAtPointer(rows, null, l || qsTr("Hardware"), 0, 0);
     }
@@ -1017,9 +1918,10 @@ AppWindow {
         property string label2: ""
         label: chip.label2
         current: win.tab === chip.tid
-        icon: ({ Overview: "apps", CPU: "chip", Graphics: "display", Memory: "layers", Storage: "disk",
-                 Thermal: "temp", Fans: "wind", Power: "bolt", Network: "net", System: "gear", Profiles: "list" })[chip.tid] || "chip"
-        onTapped: win.tab = chip.tid
+        icon: ({ Overview: "apps", Devices: "box", Drivers: "code", CPU: "chip", Graphics: "display", Memory: "layers", Storage: "disk",
+                 Thermal: "temp", Fans: "wind", Power: "bolt", Network: "net", System: "gear", Profiles: "list", RGB: "brush",
+                 Processes: "task" })[chip.tid] || "chip"
+        onTapped: { win.query = ""; win.tab = chip.tid; }
     }
 
     component IceBtn: SetButton {
@@ -1252,13 +2154,458 @@ AppWindow {
         }
     }
 
+
+    // ── DEEP components ─────────────────────────────────────────────
+    // A live tile: the figure, a line under it, and the last three minutes as
+    // a sparkline. Tap opens the page it summarises; right-click copies.
+    component LiveTile: Item {
+        id: lt
+        property string kicker: ""
+        property string value: "—"
+        property string unit: ""
+        property string sub: ""
+        property var series: []
+        property real lo: 0
+        property real hi: 100
+        property real meter: -1
+        property bool warn: false
+        property string go: ""
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.preferredWidth: 1
+        HoverHandler { id: ltHov; cursorShape: lt.go.length ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        TapHandler { onTapped: if (lt.go.length) { win.query = ""; win.tab = lt.go; } }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(lt.kicker, lt.value + (lt.unit.length ? " " + lt.unit : "") + (lt.sub.length ? " · " + lt.sub : "")) }
+        SetEtch {
+            anchors.fill: parent
+            cut: Theme.instChamfer
+            edge: lt.warn ? win.heat : (ltHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft)
+            fill: ltHov.hovered ? FaceKit.instWash : FaceKit.a(Theme.void_, 0.34)
+        }
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Theme.s4
+            anchors.leftMargin: Theme.s5
+            spacing: Theme.s1
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                text: lt.kicker
+                color: FaceKit.instDim
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                font.weight: Theme.wStrong
+                font.letterSpacing: Theme.trackMicro
+                elide: Text.ElideRight
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s2
+                Text {
+                    renderType: Theme.textCrisp
+                    text: lt.value
+                    color: lt.warn ? win.heatGlow : Theme.text
+                    font.family: FaceKit.fTech
+                    font.pixelSize: Theme.instTRead + 2
+                    font.weight: Font.DemiBold
+                    font.features: ({ "tnum": 1 })
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.alignment: Qt.AlignBaseline
+                    visible: lt.unit.length > 0
+                    text: lt.unit
+                    color: FaceKit.instMuted
+                    font.family: Theme.fNum
+                    font.pixelSize: Theme.tCaption
+                }
+                Item { Layout.fillWidth: true }
+            }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                text: lt.sub
+                color: FaceKit.instMuted
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tMicro
+                elide: Text.ElideRight
+            }
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: 18
+                SetSpark {
+                    anchors.fill: parent
+                    visible: lt.series.length > 1
+                    values: lt.series
+                    lo: lt.lo
+                    hi: lt.hi
+                    hot: lt.warn
+                    on: lt.warn ? win.heat : FaceKit.instAcc
+                }
+                SetPips {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: Theme.instPipH
+                    visible: lt.series.length < 2 && lt.meter >= 0
+                    frac: Math.max(0, Math.min(1, lt.meter))
+                    hot: lt.warn
+                }
+            }
+        }
+    }
+
+    // One fact of the summary: label, value, a chevron when it leads somewhere.
+    component FactLine: Item {
+        id: fl
+        property string label: ""
+        property string value: ""
+        property string go: ""
+        property string cat: ""
+        Layout.fillWidth: true
+        implicitHeight: Math.max(22, flVal.implicitHeight + 4)
+        HoverHandler { id: flHov; cursorShape: fl.go.length ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        TapHandler { onTapped: { if (fl.cat.length) win.showDevices(fl.cat); else if (fl.go.length) { win.query = ""; win.tab = fl.go; } } }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(fl.label, fl.value) }
+        Rectangle {
+            anchors.fill: parent
+            anchors.leftMargin: -Theme.s2
+            anchors.rightMargin: -Theme.s2
+            radius: 4
+            color: flHov.hovered ? FaceKit.instWash : "transparent"
+        }
+        Text {
+            renderType: Theme.textCrisp
+            id: flLab
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.topMargin: 2
+            width: 92
+            text: fl.label
+            color: FaceKit.instDim
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tCaption
+            elide: Text.ElideRight
+        }
+        Text {
+            renderType: Theme.textCrisp
+            id: flVal
+            anchors.left: flLab.right
+            anchors.leftMargin: Theme.s3
+            anchors.right: flChev.left
+            anchors.rightMargin: Theme.s2
+            anchors.top: parent.top
+            anchors.topMargin: 2
+            text: win.n(fl.value)
+            color: Theme.text
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tCaption
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+        }
+        GlyphIcon {
+            id: flChev
+            anchors.right: parent.right
+            anchors.verticalCenter: flLab.verticalCenter
+            size: 12
+            name: "chev"
+            color: FaceKit.instDim
+            opacity: flHov.hovered && fl.go.length ? 1 : 0
+        }
+    }
+
+    // A category of the device catalogue (Overview › Components).
+    component CompRow: Item {
+        id: cr
+        property var cat: ({})
+        readonly property int n: win.catCount(cr.cat.id, false)
+        readonly property int bad: win.catCount(cr.cat.id, true)
+        Layout.fillWidth: true
+        implicitHeight: 26
+        visible: cr.n > 0
+        HoverHandler { id: crHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: win.showDevices(cr.cat.id) }
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: Menu.openAtPointer([
+                { label: qsTr("Show %1").arg(cr.cat.label), icon: "box", action: function () { win.showDevices(cr.cat.id); } },
+                { label: qsTr("Copy this list"), icon: "clip", action: function () {
+                    var t = [cr.cat.label + " (" + cr.n + ")"];
+                    for (var i = 0; i < win.devs.length; i++) if (win.devs[i].cat === cr.cat.id) t.push("  " + win.devs[i].name + (win.devs[i].driver ? "  [" + win.devs[i].driver + "]" : ""));
+                    win.copyText(t.join("\n"));
+                } }
+            ], null, cr.cat.label, 0, 0)
+        }
+        Rectangle {
+            anchors.fill: parent
+            anchors.leftMargin: -Theme.s2
+            anchors.rightMargin: -Theme.s2
+            radius: 4
+            color: crHov.hovered ? FaceKit.instWash : "transparent"
+        }
+        RowLayout {
+            anchors.fill: parent
+            spacing: Theme.s3
+            GlyphIcon {
+                size: 14
+                name: cr.cat.icon || "chip"
+                color: cr.bad > 0 ? win.heat : FaceKit.instAcc
+            }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                text: cr.cat.label || ""
+                color: Theme.text
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                elide: Text.ElideRight
+            }
+            Text {
+                renderType: Theme.textCrisp
+                visible: cr.bad > 0
+                text: win.pl(cr.bad, qsTr("needs attention"), qsTr("need attention"))
+                color: win.heatGlow
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tMicro
+            }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.minimumWidth: 22
+                horizontalAlignment: Text.AlignRight
+                text: String(cr.n)
+                color: FaceKit.instMuted
+                font.family: Theme.fNum
+                font.pixelSize: Theme.tCaption
+                font.features: ({ "tnum": 1 })
+            }
+        }
+    }
+
+    // A health notice: a glyph tinted by level, the sentence, a chevron if it leads somewhere.
+    component NoticeRow: Item {
+        id: nr
+        property var nt: ({})
+        Layout.fillWidth: true
+        implicitHeight: Math.max(24, nrText.implicitHeight + 8)
+        HoverHandler { id: nrHov; cursorShape: (nr.nt.go || "").length ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        TapHandler { onTapped: win.goNotice(nr.nt) }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: Menu.openAtPointer([{ label: qsTr("Copy"), icon: "clip", action: function () { win.copyText(nr.nt.text); } }], null, qsTr("Health"), 0, 0) }
+        Rectangle {
+            anchors.fill: parent
+            anchors.leftMargin: -Theme.s2
+            anchors.rightMargin: -Theme.s2
+            radius: 4
+            color: nrHov.hovered && (nr.nt.go || "").length ? FaceKit.instWash : "transparent"
+        }
+        GlyphIcon {
+            id: nrIcon
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.topMargin: 5
+            size: 14
+            name: nr.nt.icon || "info"
+            color: nr.nt.level === 2 ? Theme.danger : (nr.nt.level === 1 ? win.heat : (nr.nt.level === 0 ? Theme.ok : FaceKit.instDim))
+        }
+        Text {
+            renderType: Theme.textCrisp
+            id: nrText
+            anchors.left: nrIcon.right
+            anchors.leftMargin: Theme.s3
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.topMargin: 4
+            text: nr.nt.text || ""
+            color: nr.nt.level >= 1 ? Theme.text : FaceKit.instMuted
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tCaption
+            wrapMode: Text.Wrap
+        }
+    }
+
+    // A selectable list row used by Devices, Drivers, Sensors and Search.
+    component ListLine: Item {
+        id: ll
+        property string icon: ""
+        property string title: ""
+        property string sub: ""
+        property string value: ""
+        property string badge: ""
+        property bool head: false
+        property bool folded: false
+        property bool selected: false
+        property bool warn: false
+        property int indent: 0
+        signal clicked(int mods)
+        signal doubleClicked()
+        signal menu()
+        height: ll.head ? 30 : (ll.sub.length ? 40 : 28)
+        HoverHandler { id: llHov }
+        TapHandler { onTapped: ll.clicked(point.modifiers); onDoubleTapped: ll.doubleClicked() }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: ll.menu() }
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: 1
+            anchors.bottomMargin: 1
+            radius: 5
+            color: ll.selected ? FaceKit.instWashHot : (llHov.hovered ? FaceKit.instWash : "transparent")
+            border.width: ll.selected && ll.ListView.view && ll.ListView.view.activeFocus ? 1 : 0
+            border.color: win.iceFocus
+        }
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: Theme.s3 + ll.indent
+            anchors.rightMargin: Theme.s4
+            spacing: Theme.s3
+            GlyphIcon {
+                visible: ll.head
+                size: 10
+                name: ll.folded ? "chev" : "chevd"
+                color: FaceKit.instDim
+            }
+            GlyphIcon {
+                visible: ll.icon.length > 0
+                size: 14
+                name: ll.icon.length ? ll.icon : "chip"
+                color: ll.warn ? win.heat : (ll.head ? FaceKit.instAcc : FaceKit.instMuted)
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    text: ll.title
+                    color: ll.head ? FaceKit.instDim : Theme.text
+                    font.family: ll.head ? Theme.fUi : Theme.fUi
+                    font.pixelSize: ll.head ? Theme.tCaption : Theme.tLabel
+                    font.weight: ll.head ? Theme.wStrong : Font.Normal
+                    font.letterSpacing: ll.head ? Theme.trackMicro : 0
+                    elide: Text.ElideRight
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    visible: ll.sub.length > 0
+                    text: ll.sub
+                    color: FaceKit.instMuted
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tMicro
+                    elide: Text.ElideRight
+                }
+            }
+            Text {
+                renderType: Theme.textCrisp
+                visible: ll.badge.length > 0
+                text: ll.badge
+                color: win.heatGlow
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tMicro
+                font.weight: Theme.wStrong
+            }
+            Text {
+                renderType: Theme.textCrisp
+                visible: ll.value.length > 0
+                text: ll.value
+                color: ll.warn ? win.heatGlow : FaceKit.instMuted
+                font.family: Theme.fNum
+                font.pixelSize: Theme.tCaption
+                font.features: ({ "tnum": 1 })
+            }
+        }
+    }
+
+    // A property row in a detail pane: label column, value that wraps, right-click copies.
+    component PropLine: Item {
+        id: pl
+        property string label: ""
+        property string value: ""
+        property bool warn: false
+        Layout.fillWidth: true
+        implicitHeight: Math.max(20, plVal.implicitHeight + 4)
+        HoverHandler { id: plHov }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(pl.label, pl.value) }
+        TapHandler { onDoubleTapped: win.copyText(pl.value) }
+        Rectangle {
+            anchors.fill: parent
+            anchors.leftMargin: -Theme.s2
+            anchors.rightMargin: -Theme.s2
+            radius: 3
+            color: plHov.hovered ? FaceKit.instWash : "transparent"
+        }
+        Text {
+            renderType: Theme.textCrisp
+            id: plLab
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.topMargin: 2
+            width: Math.min(150, parent.width * 0.36)
+            text: pl.label
+            color: FaceKit.instDim
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tCaption
+            elide: Text.ElideRight
+        }
+        Text {
+            renderType: Theme.textCrisp
+            id: plVal
+            anchors.left: plLab.right
+            anchors.leftMargin: Theme.s3
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.topMargin: 2
+            text: win.n(pl.value)
+            color: pl.warn ? win.heatGlow : Theme.text
+            font.family: Theme.fNum
+            font.pixelSize: Theme.tCaption
+            wrapMode: Text.WrapAnywhere
+        }
+    }
+
+    // Page header used by the deep pages: title, a live line, trailing controls.
+    component PageHead: RowLayout {
+        id: ph
+        property string title: ""
+        property string line: ""
+        default property alias trailing: phTail.data
+        Layout.fillWidth: true
+        spacing: Theme.s4
+        ColumnLayout {
+            spacing: 0
+            Layout.fillWidth: true
+            Text {
+                renderType: Theme.textCrisp
+                text: ph.title
+                color: Theme.text
+                font.family: Theme.fUiTitle
+                font.pixelSize: Theme.tDisplay
+                font.weight: Font.DemiBold
+            }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                visible: ph.line.length > 0
+                text: ph.line
+                color: FaceKit.instMuted
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                elide: Text.ElideRight
+            }
+        }
+        RowLayout {
+            id: phTail
+            spacing: Theme.s3
+        }
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: 0
 
         Item {
-            Layout.preferredWidth: 188
-            Layout.maximumWidth: 188
+            Layout.preferredWidth: 196
+            Layout.maximumWidth: 196
             Layout.fillHeight: true
             ColumnLayout {
                 anchors.fill: parent
@@ -1283,21 +2630,27 @@ AppWindow {
                         level: win.anyFailed ? 1 : ((win.anyPending || HardwareCaps.busy) ? 1 : 0)
                     }
                 }
-                Text {
-                    renderType: Theme.textCrisp
+                AppField {
+                    id: searchField
                     Layout.fillWidth: true
-                    text: win.boardLine.length ? win.boardLine : qsTr("This machine")
-                    color: FaceKit.text
-                    font.family: FaceKit.fTech
-                    font.pixelSize: Theme.instTTitle
-                    font.weight: Font.Bold
-                    elide: Text.ElideRight
-                    wrapMode: Text.NoWrap
+                    Layout.topMargin: Theme.s2
+                    Layout.bottomMargin: Theme.s2
+                    hint: qsTr("Search  (Ctrl+F)")
+                    onEdited: function (t) { win.query = t; }
+                    input.Keys.onEscapePressed: function (e) {
+                        if (searchField.text.length) { searchField.text = ""; win.query = ""; }
+                        else win.focusContent();
+                        e.accepted = true;
+                    }
+                    input.Keys.onDownPressed: function (e) { if (win.searchOn) { hitList.forceActiveFocus(); win.searchSel = Math.min(win.hits.length - 1, 0); } e.accepted = true; }
+                    input.Keys.onReturnPressed: function (e) { if (win.searchOn && win.hits.length) win.openHit(win.hits[0]); e.accepted = true; }
                 }
-                Flickable {
+                Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.topMargin: Theme.s2
+                Flickable {
+                    id: tabFlick
+                    anchors.fill: parent
                     clip: true
                     contentWidth: width
                     contentHeight: tabCol.implicitHeight
@@ -1305,14 +2658,79 @@ AppWindow {
                     ColumnLayout {
                         id: tabCol
                         width: parent.width
-                        spacing: Theme.s2
+                        spacing: 0
                         Repeater {
                             model: win.tabs
                             TabChip {
                                 required property var modelData
+                                required property int index
                                 tid: modelData.id
                                 label2: modelData.label
+                                count: modelData.id === "Devices" && win.problems > 0 ? String(win.problems)
+                                     : (modelData.id === "Drivers" && win.kern.pending ? "!" : "")
                             }
+                        }
+                    }
+                }
+                ScrollRail { flick: tabFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.rightMargin: -Theme.s4 }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.s2
+                    spacing: Theme.s2
+                    IceBtn {
+                        Layout.fillWidth: true
+                        primary: true
+                        text: repProc.running || repCopy.running ? qsTr("Working…") : qsTr("Export report")
+                        onTapped: win.exportMenu()
+                    }
+                    IceBtn {
+                        text: qsTr("Copy")
+                        onTapped: win.copyReport()
+                    }
+                }
+                // The last saved report: open it, drag it into a chat or a mail, right-click for more.
+                Item {
+                    id: lastRep
+                    Layout.fillWidth: true
+                    implicitHeight: 30
+                    visible: win.lastReport.length > 0
+                    HoverHandler { id: lrHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onDoubleTapped: win.openPath(win.lastReport) }
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.reportMenu() }
+                    Item {
+                        id: lrDrag
+                        width: 1
+                        height: 1
+                        Drag.dragType: Drag.Automatic
+                        Drag.supportedActions: Qt.CopyAction
+                        Drag.proposedAction: Qt.CopyAction
+                        Drag.active: lrDragH.active
+                        Drag.mimeData: ({ "text/uri-list": win.fileUri(win.lastReport) + "\r\n", "text/plain": win.lastReport })
+                        Drag.onDragFinished: { lrDrag.x = 0; lrDrag.y = 0; }
+                    }
+                    DragHandler { id: lrDragH; target: lrDrag; dragThreshold: 8 }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 5
+                        color: lrHov.hovered ? FaceKit.instWashHot : FaceKit.instWash
+                        border.width: 1
+                        border.color: FaceKit.instLineSoft
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.s3
+                        anchors.rightMargin: Theme.s3
+                        spacing: Theme.s3
+                        GlyphIcon { size: 13; name: "note"; color: FaceKit.instAcc }
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            text: String(win.lastReport).replace(/^.*\//, "")
+                            color: Theme.text
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tMicro
+                            elide: Text.ElideMiddle
                         }
                     }
                 }
@@ -1327,7 +2745,7 @@ AppWindow {
                     wrapMode: Text.WordWrap
                     elide: Text.ElideRight
                     clip: true
-                    maximumLineCount: 4
+                    maximumLineCount: 3
                 }
             }
         }
@@ -1337,195 +2755,216 @@ AppWindow {
             Layout.fillHeight: true
 
             // ── OVERVIEW ──────────────────────────────────────────────
+            // msinfo32's System Summary + Device Manager at a glance + a health check,
+            // under six live tiles. Fills the window at 1180×740 without scrolling.
             ColumnLayout {
                 anchors.fill: parent
-                visible: win.tab === "Overview"
+                visible: win.view === "Overview"
                 spacing: Theme.s4
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.s4
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: qsTr("Overview")
-                        color: Theme.text
-                        font.family: Theme.fUiTitle
-                        font.pixelSize: Theme.tDisplay
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                        clip: true
-                    }
-                    Item { Layout.fillWidth: true }
-                    Text {
-                        renderType: Theme.textCrisp
-                        visible: !!(win.uptime && win.uptime.text)
-                        text: qsTr("up %1").arg((win.uptime && win.uptime.text) ? win.uptime.text : "")
-                        color: FaceKit.instDim
-                        font.family: Theme.fNum
-                        font.pixelSize: Theme.tCaption
-                        font.features: ({ "tnum": 1 })
-                    }
+                PageHead {
+                    title: qsTr("Overview")
+                    line: win.invLoaded ? win.boardLine + " · " + win.pl(win.devs.length, qsTr("device"), qsTr("devices")) + ((win.uptime && win.uptime.text) ? qsTr(" · up %1").arg(win.uptime.text) : "")
+                                        : qsTr("Reading this machine…")
                     IceBtn {
                         text: win.invLoaded ? qsTr("Re-scan") : qsTr("Scanning…")
-                        onTapped: win.kick(invSnap)
+                        onTapped: win.rescan()
                     }
                 }
-                GridLayout {
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredHeight: 2
-                    columns: win.gridColumns(3, 220, width)
-                    rowSpacing: Theme.s4
-                    columnSpacing: Theme.s4
-                    AppCard {
-                        Layout.fillHeight: true
+                    Layout.preferredHeight: 112
+                    Layout.maximumHeight: 112
+                    spacing: Theme.s3
+                    LiveTile {
                         kicker: qsTr("PROCESSOR")
-                        value: win.cpu.pct !== undefined && win.cpu.pct !== null ? Number(win.cpu.pct).toFixed(0) : "—"
-                        unit: win.cpu.pct !== undefined && win.cpu.pct !== null ? "%" : ""
-                        telemetry: win.cpu.freq ? win.mhz(win.cpu.freq.avg) : ""
-                        pipKind: (Number(win.cpu.pct) >= 85) ? "magma" : "ice"
-                        live: Number(win.cpu.pct) >= 85
-                        fill: (Number(win.cpu.pct) || 0) / 100
+                        value: win.hasValue(win.cpu.pct) ? Number(win.cpu.pct).toFixed(0) : "—"
+                        unit: win.hasValue(win.cpu.pct) ? "%" : ""
+                        sub: win.cpu.freq ? qsTr("%1 average").arg(win.mhz(win.cpu.freq.avg)) : ""
+                        series: win.hist.cpu
+                        warn: Number(win.cpu.pct) >= 85
+                        go: "CPU"
                     }
-                    AppCard {
-                        Layout.fillHeight: true
+                    LiveTile {
                         kicker: qsTr("GRAPHICS")
-                        value: win.gpu && win.gpu.detected && win.gpu.util !== null && win.gpu.util !== undefined
-                               ? Number(win.gpu.util).toFixed(0) : "—"
-                        unit: win.gpu && win.gpu.detected && win.gpu.util !== null && win.gpu.util !== undefined ? "%" : ""
-                        telemetry: (win.gpus && win.gpus.length > 1) ? qsTr("%1 GPUs").arg(win.gpus.length)
-                                 : (win.gpu && win.gpu.vendor ? String(win.gpu.vendor).toUpperCase() : "")
-                        pipKind: win.gpu && win.gpu.detected ? "ice" : "off"
-                        fill: win.gpu && win.gpu.detected ? win.frac(win.gpu.util, 100) : -1
+                        value: win.gpu && win.gpu.detected && win.hasValue(win.gpu.util) ? Number(win.gpu.util).toFixed(0) : (win.gpu && win.gpu.detected ? qsTr("idle") : "—")
+                        unit: win.gpu && win.gpu.detected && win.hasValue(win.gpu.util) ? "%" : ""
+                        sub: win.displays.length ? win.shortGpu(win.displays[win.displays.length - 1].name) : ((win.gpus && win.gpus.length > 1) ? qsTr("%1 GPUs").arg(win.gpus.length) : "")
+                        series: win.hist.gpu
+                        go: "Graphics"
                     }
-                    AppCard {
-                        Layout.fillHeight: true
+                    LiveTile {
                         kicker: qsTr("MEMORY")
-                        value: win.mem.total ? win.gib(win.mem.used) : "—"
-                        telemetry: win.mem.total ? (qsTr("of %1").arg(win.gib(win.mem.total))) : ""
-                        pipKind: Number(win.mem.pct) >= 90 ? "magma" : "ice"
-                        fill: win.mem.total ? win.frac(win.mem.used, win.mem.total) : -1
+                        value: win.mem.total ? (Number(win.mem.used) / 1073741824).toFixed(1) : "—"
+                        unit: win.mem.total ? "GiB" : ""
+                        sub: win.mem.total ? qsTr("of %1 · %2% used").arg(win.gib(win.mem.total)).arg(Math.round(win.mem.pct)) : ""
+                        series: win.hist.mem
+                        warn: Number(win.mem.pct) >= 90
+                        go: "Memory"
                     }
-                    AppCard {
-                        Layout.fillHeight: true
+                    LiveTile {
+                        readonly property var root: win.mountByTarget("/")
                         kicker: qsTr("SYSTEM DISK")
-                        value: win.mountByTarget("/") ? String(win.mountByTarget("/").pct) : (win.invLoaded ? "—" : "…")
-                        unit: win.mountByTarget("/") ? "%" : ""
-                        telemetry: win.mountByTarget("/")
-                                   ? qsTr("%1 free").arg(win.gib(win.mountByTarget("/").avail)) : ""
-                        pipKind: win.mountByTarget("/") && win.mountByTarget("/").pct >= 90 ? "magma" : "ice"
-                        fill: win.mountByTarget("/") ? win.frac(win.mountByTarget("/").pct, 100) : -1
+                        value: root ? String(Math.round(root.pct)) : (win.invLoaded ? "—" : "…")
+                        unit: root ? "%" : ""
+                        sub: root ? qsTr("%1 free of %2").arg(win.gib(root.avail)).arg(win.gib(root.size)) : ""
+                        meter: root ? Number(root.pct) / 100 : -1
+                        warn: !!root && root.pct >= 90
+                        go: "Storage"
                     }
-                    AppCard {
-                        Layout.fillHeight: true
+                    LiveTile {
                         kicker: qsTr("HOTTEST")
                         value: win.hot ? String(win.toDisplay(win.hot.c)) : "—"
                         unit: win.hot ? win.degSuffix() : ""
-                        telemetry: win.hot ? String(win.hot.name) : qsTr("no sensors")
-                        pipKind: win.hotWarn ? "magma" : (win.hot ? "ice" : "off")
-                        live: win.hotWarn
-                        fill: win.hot ? win.tempFill(win.hot.c) : -1
+                        sub: win.hot ? String(win.hot.name) : qsTr("no sensors")
+                        series: win.hist.hot
+                        lo: 30
+                        hi: Math.max(win.warnTemp + 10, 60)
+                        warn: win.hotWarn
+                        go: "Thermal"
                     }
-                    AppCard {
-                        Layout.fillHeight: true
+                    LiveTile {
                         kicker: qsTr("BATTERY")
-                        value: win.batt.present
-                               ? (win.hasValue(win.batt.pct) ? String(win.batt.pct) : "—")
-                               : (win.batt.ac === true ? qsTr("AC") : "—")
+                        value: win.batt.present ? (win.hasValue(win.batt.pct) ? String(win.batt.pct) : "—") : (win.batt.ac === true ? qsTr("AC") : "—")
                         unit: win.batt.present && win.hasValue(win.batt.pct) ? "%" : ""
-                        telemetry: win.batt.present
-                                   ? (win.n(win.batt.status) + (win.hasValue(win.batt.health_pct) ? (" · " + win.batt.health_pct + qsTr("% health")) : ""))
-                                   : qsTr("no battery")
-                        pipKind: (win.batt.present && win.hasValue(win.batt.pct) && win.batt.pct <= 15) ? "magma" : (win.batt.present ? "ice" : "off")
-                        fill: win.batt.present ? win.frac(win.batt.pct, 100) : -1
+                        sub: win.batt.present ? (win.n(win.batt.status) + (win.hasValue(win.batt.power_w) && Number(win.batt.power_w) > 0 ? " · " + Number(win.batt.power_w).toFixed(1) + " W" : "")) : qsTr("no battery")
+                        series: win.hist.batt
+                        warn: !!(win.batt.present && win.hasValue(win.batt.pct) && win.batt.pct <= 15)
+                        go: "Power"
                     }
                 }
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.preferredHeight: 3
                     spacing: Theme.s4
                     Panel {
                         Layout.fillHeight: true
-                        Layout.preferredWidth: 1
                         Layout.fillWidth: true
-                        kicker: qsTr("MACHINE")
-                        StatLine { label: qsTr("Model"); value: win.boardLine; strong: true }
-                        StatLine { label: qsTr("CPU"); value: (win.inv.cpu && win.inv.cpu.model) ? win.inv.cpu.model : win.n("") }
-                        StatLine { label: qsTr("BIOS"); value: (win.inv.firmware ? (win.n(win.inv.firmware.bios_version) + (win.inv.firmware.bios_date ? (" · " + win.inv.firmware.bios_date) : "")) : "—") }
-                        StatLine { label: qsTr("Kernel"); value: win.inv.firmware ? win.n(win.inv.firmware.kernel) : "—" }
-                        StatLine { label: qsTr("Renders on"); value: (win.inv.gpu_caps && win.inv.gpu_caps.session_vendor) ? String(win.inv.gpu_caps.session_vendor).toUpperCase() : "—" }
-                        StatLine { label: qsTr("Uptime"); value: (win.uptime && win.uptime.text) ? win.uptime.text : "—" }
+                        Layout.preferredWidth: 5
+                        kicker: qsTr("THIS COMPUTER")
+                        trailing: win.invLoaded ? "" : qsTr("reading…")
+                        pipKind: win.invLoaded ? "ice" : "off"
+                        live: !win.invLoaded
+                        bodySpacing: 1
+                        Repeater {
+                            model: win.facts
+                            FactLine {
+                                required property var modelData
+                                label: modelData.l
+                                value: modelData.v
+                                go: modelData.tab || ""
+                                cat: modelData.cat || ""
+                            }
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.topMargin: Theme.s4
+                            visible: volRep.count > 0
+                            text: qsTr("VOLUMES")
+                            color: FaceKit.instDim
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tMicro
+                            font.weight: Theme.wStrong
+                            font.letterSpacing: Theme.trackMicro
+                        }
+                        Repeater {
+                            id: volRep
+                            model: (win.inv && win.inv.storage) ? (win.inv.storage.mounts || []) : []
+                            MeterRow {
+                                required property var modelData
+                                labelW: 92
+                                valueW: 150
+                                label: String(modelData.target)
+                                value: qsTr("%1 free · %2%").arg(win.gib(modelData.avail)).arg(Math.round(modelData.pct))
+                                fill: Number(modelData.pct) / 100
+                                warn: Number(modelData.pct) >= 90
+                            }
+                        }
                         Item { Layout.fillHeight: true }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.s2
+                            IceBtn {
+                                text: qsTr("Copy summary")
+                                onTapped: {
+                                    var t = [];
+                                    for (var i = 0; i < win.facts.length; i++)
+                                        if (win.facts[i].v)
+                                            t.push(win.facts[i].l + ": " + win.facts[i].v);
+                                    win.copyText(t.join("\n"));
+                                    win.note = qsTr("Summary copied");
+                                }
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
                     }
                     Panel {
                         Layout.fillHeight: true
-                        Layout.preferredWidth: 1
                         Layout.fillWidth: true
-                        kicker: qsTr("MEMORY")
-                        trailing: win.mem.total ? (win.mem.pct + "%") : ""
-                        StackBar {
-                            Layout.topMargin: Theme.s2
-                            segments: win.mem.total ? [
-                                { frac: win.frac(win.mem.used, win.mem.total), color: Theme.tokenAccentPrimary },
-                                { frac: win.frac(Math.min(win.mem.cached || 0, win.mem.available || 0), win.mem.total), color: Theme.soften(Theme.tokenAccentPrimary, 0.45) }
-                            ] : []
-                        }
-                        // QA 2026-11-20: mem.used is already MemTotal − MemAvailable (what
-                        // `free` calls used); subtracting cache again read 4.3 GiB for 10.5.
-                        StatLine { label: qsTr("In use"); value: win.mem.total ? win.gib(win.mem.used) : "—" }
-                        StatLine { label: qsTr("Cached"); value: win.mem.total ? win.gib(win.mem.cached) : "—" }
-                        StatLine { label: qsTr("Available"); value: win.mem.total ? win.gib(win.mem.available) : "—" }
-                        StatLine {
-                            label: qsTr("Swap")
-                            value: (win.mem.swap && win.mem.swap.total)
-                                   ? (win.gib(win.mem.swap.used) + " / " + win.gib(win.mem.swap.total))
-                                   : qsTr("none")
-                        }
-                        Item { Layout.fillHeight: true }
-                    }
-                    Panel {
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: 1
-                        Layout.fillWidth: true
-                        kicker: win.missing.length > 0 ? qsTr("WHAT THIS MACHINE LACKS") : qsTr("HEALTH")
+                        Layout.preferredWidth: 3
+                        kicker: qsTr("COMPONENTS")
+                        trailing: win.devsLoaded ? String(win.devs.length) : "…"
+                        pipKind: win.problems > 0 ? "amber" : (win.devsLoaded ? "ice" : "off")
+                        bodySpacing: 0
                         Flickable {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
                             contentWidth: width
-                            contentHeight: noteCol.implicitHeight
+                            contentHeight: compCol.implicitHeight
                             boundsBehavior: Flickable.StopAtBounds
                             ColumnLayout {
-                                id: noteCol
+                                id: compCol
                                 width: parent.width
-                                spacing: Theme.s2
-                                Text {
-                                    renderType: Theme.textCrisp
-                                    Layout.fillWidth: true
-                                    visible: win.missing.length === 0
-                                    text: qsTr("Every subsystem this build can read is reporting. Nothing is hidden.")
-                                    color: FaceKit.instMuted
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tCaption
-                                    wrapMode: Text.WordWrap
+                                spacing: 0
+                                Repeater {
+                                    model: win.cats
+                                    CompRow {
+                                        required property var modelData
+                                        cat: modelData
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Panel {
+                        Layout.fillHeight: true
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 4
+                        kicker: qsTr("HEALTH")
+                        trailing: {
+                            var w = 0;
+                            for (var i = 0; i < win.notices.length; i++)
+                                if (win.notices[i].level >= 1)
+                                    w++;
+                            return w ? qsTr("%1 to look at").arg(w) : qsTr("all clear");
+                        }
+                        pipKind: {
+                            var lv = -1;
+                            for (var i = 0; i < win.notices.length; i++)
+                                lv = Math.max(lv, win.notices[i].level);
+                            return lv >= 2 ? "magma" : (lv === 1 ? "amber" : "ice");
+                        }
+                        bodySpacing: Theme.s1
+                        Flickable {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            contentWidth: width
+                            contentHeight: healthCol.implicitHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            ColumnLayout {
+                                id: healthCol
+                                width: parent.width
+                                spacing: Theme.s1
+                                NoticeRow {
+                                    visible: win.notices.length === 0
+                                    nt: ({ level: 0, icon: "check", text: qsTr("Nothing needs attention. Every device has a driver, the disks have room and nothing is running hot."), go: "" })
                                 }
                                 Repeater {
-                                    model: win.missing
-                                    RowLayout {
-                                        id: missingRow
+                                    model: win.notices
+                                    NoticeRow {
                                         required property var modelData
-                                        Layout.fillWidth: true
-                                        spacing: Theme.s3
-                                        StatusPip { kind: "off"; Layout.alignment: Qt.AlignTop; Layout.topMargin: 3 }
-                                        Text {
-                                            renderType: Theme.textCrisp
-                                            Layout.fillWidth: true
-                                            text: String(missingRow.modelData)
-                                            color: FaceKit.instMuted
-                                            font.family: Theme.fUi
-                                            font.pixelSize: Theme.tCaption
-                                            wrapMode: Text.WordWrap
-                                        }
+                                        nt: modelData
                                     }
                                 }
                             }
@@ -1533,11 +2972,550 @@ AppWindow {
                     }
                 }
             }
-
+            // ── DEVICES ───────────────────────────────────────────────
+            // Device Manager: every device once, grouped by what it does, folding
+            // groups, problem devices flagged; the right pane is the selected
+            // device's full property sheet. Enter / double-click = Properties.
+            ColumnLayout {
+                anchors.fill: parent
+                visible: win.view === "Devices"
+                spacing: Theme.s4
+                PageHead {
+                    title: qsTr("Devices")
+                    line: !win.devsLoaded ? qsTr("Reading every device…")
+                          : win.pl(win.devs.length, qsTr("device"), qsTr("devices")) + (win.problems > 0 ? " · " + win.pl(win.problems, qsTr("needs attention"), qsTr("need attention")) : qsTr(" · every device has a driver"))
+                    AppSeg {
+                        small: true
+                        options: [{ value: "", label: qsTr("All") }, { value: "problems", label: qsTr("Need attention") }]
+                        value: win.devCat === "problems" ? "problems" : ""
+                        onSelected: function (v) { win.devCat = v; }
+                    }
+                    IceBtn {
+                        text: qsTr("Expand all")
+                        visible: Object.keys(win.devFold).length > 0
+                        onTapped: win.devFold = ({})
+                    }
+                    IceBtn {
+                        text: qsTr("Collapse all")
+                        visible: Object.keys(win.devFold).length === 0
+                        onTapped: { var f = {}; for (var i = 0; i < win.cats.length; i++) f[win.cats[i].id] = true; win.devFold = f; }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Theme.s4
+                    Item {
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 400
+                        Layout.minimumWidth: 300
+                        Layout.fillWidth: true
+                        SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: Theme.s3
+                            spacing: Theme.s2
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.s2
+                                AppField {
+                                    id: devField
+                                    Layout.fillWidth: true
+                                    hint: qsTr("Filter by name, vendor, driver or ID")
+                                    onEdited: function (t) { win.devQuery = t; }
+                                    input.Keys.onEscapePressed: function (e) { if (devField.text.length) { devField.text = ""; win.devQuery = ""; } else devList.forceActiveFocus(); e.accepted = true; }
+                                    input.Keys.onDownPressed: function (e) { devList.forceActiveFocus(); win.moveDev(1); e.accepted = true; }
+                                    input.Keys.onReturnPressed: function (e) { devList.forceActiveFocus(); if (!win.selDev) win.moveDev(1); e.accepted = true; }
+                                }
+                                Item {
+                                    visible: win.devCat.length > 0 && win.devCat !== "problems"
+                                    implicitWidth: catChip.implicitWidth + Theme.s6 + 14
+                                    implicitHeight: 26
+                                    HoverHandler { id: ccHov; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: win.devCat = "" }
+                                    Rectangle { anchors.fill: parent; radius: 13; color: ccHov.hovered ? FaceKit.instWashHot : FaceKit.instWash; border.width: 1; border.color: FaceKit.instLine }
+                                    Row {
+                                        anchors.centerIn: parent
+                                        spacing: Theme.s2
+                                        Text { renderType: Theme.textCrisp; id: catChip; text: win.catOf(win.devCat).label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; anchors.verticalCenter: parent.verticalCenter }
+                                        GlyphIcon { size: 10; name: "x"; color: FaceKit.instMuted; anchors.verticalCenter: parent.verticalCenter }
+                                    }
+                                }
+                            }
+                            ListView {
+                                id: devList
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                focus: true
+                                activeFocusOnTab: true
+                                boundsBehavior: Flickable.StopAtBounds
+                                model: win.devRows
+                                currentIndex: win.rowIndex(win.devRows, win.devKey)
+                                highlightFollowsCurrentItem: false
+                                onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                                Keys.onPressed: function (ev) {
+                                    var ctrl = ev.modifiers & Qt.ControlModifier, shift = ev.modifiers & Qt.ShiftModifier;
+                                    var r = win.devRows[win.rowIndex(win.devRows, win.devKey)];
+                                    var page = Math.max(1, Math.floor(devList.height / 36));
+                                    if (ev.key === Qt.Key_Down) win.moveDev(1);
+                                    else if (ev.key === Qt.Key_Up) win.moveDev(-1);
+                                    else if (ev.key === Qt.Key_PageDown) win.moveDev(page);
+                                    else if (ev.key === Qt.Key_PageUp) win.moveDev(-page);
+                                    else if (ev.key === Qt.Key_Home) win.moveDev(-100000);
+                                    else if (ev.key === Qt.Key_End) win.moveDev(100000);
+                                    else if (ev.key === Qt.Key_Left && r) { if (r.head) win.foldCat(r.cat, true); else win.devKey = "head:" + r.cat; }
+                                    else if (ev.key === Qt.Key_Right && r && r.head) win.foldCat(r.cat, false);
+                                    else if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Space) && r) { if (r.head) win.foldCat(r.cat, !r.folded); else win.openProps(); }
+                                    else if ((ev.key === Qt.Key_Menu || (ev.key === Qt.Key_F10 && shift)) && r && !r.head) win.devMenu(r.d);
+                                    else if (ctrl && ev.key === Qt.Key_C && r && !r.head) { win.copyText(win.devText(r.d)); win.note = qsTr("Copied %1").arg(r.d.name); }
+                                    else if (ev.text.length === 1 && !ctrl && ev.text.trim().length) {
+                                        var ch = ev.text.toLowerCase(), rows = win.devRows, start = win.rowIndex(rows, win.devKey) + 1;
+                                        for (var k = 0; k < rows.length; k++) {
+                                            var rr = rows[(start + k) % rows.length];
+                                            if (!rr.head && rr.d.name.toLowerCase().indexOf(ch) === 0) { win.devKey = rr.key; break; }
+                                        }
+                                    } else return;
+                                    ev.accepted = true;
+                                }
+                                delegate: ListLine {
+                                    id: dl
+                                    required property var modelData
+                                    required property int index
+                                    width: devList.width - Theme.s4
+                                    head: modelData.head
+                                    folded: modelData.head && modelData.folded
+                                    icon: modelData.head ? modelData.icon : ""
+                                    indent: modelData.head ? 0 : 20
+                                    title: modelData.head ? modelData.label.toUpperCase() : modelData.d.name
+                                    sub: modelData.head ? "" : ([modelData.d.vendor && modelData.d.name.indexOf(modelData.d.vendor) < 0 ? modelData.d.vendor : "", modelData.d.kind, modelData.d.driver ? qsTr("driver %1").arg(modelData.d.driver) : (modelData.d.problem ? qsTr("no driver") : "")].filter(function (x) { return x && x.length; }).join(" · "))
+                                    value: modelData.head ? String(modelData.n) : modelData.d.addr
+                                    badge: modelData.head ? (modelData.bad ? win.pl(modelData.bad, qsTr("needs attention"), qsTr("need attention")) : "") : (modelData.d.problem ? qsTr("needs attention") : "")
+                                    warn: modelData.head ? modelData.bad > 0 : !!modelData.d.problem
+                                    selected: win.devKey === modelData.key
+                                    onClicked: function (mods) { devList.forceActiveFocus(); win.devKey = modelData.key; if (modelData.head) win.foldCat(modelData.cat, !modelData.folded); }
+                                    onDoubleClicked: { if (!modelData.head) { win.devKey = modelData.key; win.openProps(); } }
+                                    onMenu: { win.devKey = modelData.key; if (!modelData.head) win.devMenu(modelData.d); else Menu.openAtPointer([
+                                        { label: modelData.folded ? qsTr("Expand") : qsTr("Collapse"), icon: "chevd", action: function () { win.foldCat(modelData.cat, !modelData.folded); } },
+                                        { label: qsTr("Show only %1").arg(modelData.label), icon: "filter", action: function () { win.devCat = modelData.cat; } }
+                                    ], null, modelData.label, 0, 0); }
+                                    // drag a device out as text (its full property sheet) — into a chat, a note, a bug report
+                                    Item {
+                                        id: devDrag
+                                        width: 1
+                                        height: 1
+                                        Drag.dragType: Drag.Automatic
+                                        Drag.supportedActions: Qt.CopyAction
+                                        Drag.proposedAction: Qt.CopyAction
+                                        Drag.active: devDragH.active
+                                        Drag.mimeData: ({ "text/plain": dl.modelData.head ? dl.modelData.label : win.devText(dl.modelData.d) })
+                                        Drag.onDragFinished: { devDrag.x = 0; devDrag.y = 0; }
+                                    }
+                                    DragHandler { id: devDragH; target: devDrag; dragThreshold: 12; enabled: !dl.modelData.head }
+                                }
+                            }
+                        }
+                        ScrollRail { flick: devList; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: 44; anchors.bottomMargin: Theme.s3 }
+                        Text {
+                            renderType: Theme.textCrisp
+                            anchors.centerIn: parent
+                            width: parent.width - Theme.s8
+                            visible: win.devsLoaded && win.devRows.length === 0
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            text: win.devCat === "problems" && !win.devQuery.length ? qsTr("Every device has a driver in use.") : qsTr("No device matches “%1”.").arg(win.devQuery)
+                            color: FaceKit.instMuted
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                        }
+                    }
+                    Panel {
+                        Layout.fillHeight: true
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 520
+                        kicker: win.selDev ? win.catOf(win.selDev.cat).label.toUpperCase() : qsTr("DETAILS")
+                        trailing: win.selDev ? (win.selDev.bus + (win.selDev.addr ? " · " + win.selDev.addr : "")) : ""
+                        pipKind: win.selDev ? (win.selDev.problem ? "amber" : "ice") : "off"
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            text: win.selDev ? win.selDev.name : (win.devKey.indexOf("head:") === 0 ? win.catOf(win.devKey.slice(5)).label : qsTr("Pick a device"))
+                            color: Theme.text
+                            font.family: FaceKit.fTech
+                            font.pixelSize: Theme.instTTitle
+                            font.weight: Font.Bold
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            visible: !!win.selDev && !!win.selDev.vendor
+                            text: win.selDev ? win.selDev.vendor + (win.selDev.kind ? " · " + win.selDev.kind : "") : ""
+                            color: FaceKit.instMuted
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            elide: Text.ElideRight
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                            visible: !!win.selDev && !!win.selDev.problem
+                            implicitHeight: probText.implicitHeight + Theme.s4
+                            Rectangle { anchors.fill: parent; radius: 6; color: Theme.soften(win.heat, 0.14); border.width: 1; border.color: Theme.soften(win.heat, 0.5) }
+                            Text {
+                                renderType: Theme.textCrisp
+                                id: probText
+                                anchors.fill: parent
+                                anchors.margins: Theme.s2
+                                anchors.leftMargin: Theme.s4
+                                text: win.selDev ? win.selDev.problem : ""
+                                color: win.heatGlow
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tCaption
+                                wrapMode: Text.Wrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+                        // a group header selected: what is in it
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            visible: !win.selDev && win.devKey.indexOf("head:") === 0
+                            spacing: 1
+                            Repeater {
+                                model: {
+                                    var o = [], c = win.devKey.slice(5);
+                                    for (var i = 0; i < win.devs.length; i++)
+                                        if (win.devs[i].cat === c)
+                                            o.push(win.devs[i]);
+                                    return o;
+                                }
+                                PropLine {
+                                    required property var modelData
+                                    label: modelData.kind || modelData.bus
+                                    value: modelData.name + (modelData.driver ? "  ·  " + modelData.driver : "")
+                                    warn: !!modelData.problem
+                                }
+                            }
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            visible: !!win.selDev
+                        Flickable {
+                            id: propFlick
+                            anchors.fill: parent
+                            clip: true
+                            contentWidth: width
+                            contentHeight: propCol.implicitHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            ColumnLayout {
+                                id: propCol
+                                width: parent.width - Theme.s4
+                                spacing: 1
+                                Repeater {
+                                    model: win.selDev ? win.selDev.props : []
+                                    PropLine {
+                                        required property var modelData
+                                        label: modelData[0]
+                                        value: String(modelData[1])
+                                        warn: modelData[0] === "Driver" && modelData[1] === "none"
+                                    }
+                                }
+                            }
+                        }
+                        ScrollRail { flick: propFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+                        }
+                        Item { Layout.fillHeight: true; visible: !win.selDev }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: !!win.selDev
+                            spacing: Theme.s2
+                            IceBtn { text: qsTr("Properties"); primary: true; onTapped: win.openProps() }
+                            IceBtn { text: qsTr("Copy all"); onTapped: { win.copyText(win.devText(win.selDev)); win.note = qsTr("Copied %1").arg(win.selDev.name); } }
+                            IceBtn {
+                                visible: win.selDev ? win.firstModule(win.selDev).length > 0 : false
+                                text: qsTr("Show driver")
+                                onTapped: win.showDriver(win.firstModule(win.selDev))
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+                    }
+                }
+            }
+            // ── DRIVERS ───────────────────────────────────────────────
+            // Every loaded kernel module and every built-in driver: what it drives,
+            // its size, who uses it, its version and its live parameters. The
+            // kernel line says whether a restart is pending and why it is tainted.
+            ColumnLayout {
+                anchors.fill: parent
+                visible: win.view === "Drivers"
+                spacing: Theme.s4
+                PageHead {
+                    title: qsTr("Drivers")
+                    line: !win.drvLoaded ? qsTr("Reading the kernel's drivers…")
+                          : win.pl((win.drv.modules || []).length, qsTr("module loaded"), qsTr("modules loaded")) + " · " + ((win.drv.total_size || 0) / 1e6).toFixed(1) + " MB · "
+                            + win.pl((win.drv.builtin || []).length, qsTr("built-in driver in use"), qsTr("built-in drivers in use"))
+                    AppSeg {
+                        small: true
+                        options: [{ value: "loaded", label: qsTr("Modules") }, { value: "hardware", label: qsTr("Driving hardware") }, { value: "builtin", label: qsTr("Built-in") }]
+                        value: win.drvShow
+                        onSelected: function (v) { win.drvShow = v; win.drvSel = ""; }
+                    }
+                }
+                // kernel strip: running kernel, restart pending, taint
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s3
+                    ChipTag { text: qsTr("Kernel %1").arg(win.kern.running || "—"); on: true }
+                    ChipTag {
+                        visible: !!win.kern.pending
+                        text: qsTr("Restart to use %1").arg(win.kern.pending || "")
+                        accent: true
+                    }
+                    Repeater {
+                        model: win.kern.taint || []
+                        ChipTag {
+                            required property var modelData
+                            text: modelData.flag + " · " + modelData.what
+                            on: ("POE").indexOf(modelData.flag) < 0
+                        }
+                    }
+                    ChipTag { visible: (win.kern.taint || []).length === 0 && win.drvLoaded; text: qsTr("Kernel not tainted"); on: true }
+                    Item { Layout.fillWidth: true }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Theme.s4
+                    Item {
+                        Layout.fillHeight: true
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 420
+                        Layout.minimumWidth: 300
+                        SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: Theme.s3
+                            spacing: Theme.s2
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.s2
+                                AppField {
+                                    id: drvField
+                                    Layout.fillWidth: true
+                                    hint: qsTr("Filter modules or the devices they drive")
+                                    onEdited: function (t) { win.drvQuery = t; }
+                                    input.Keys.onEscapePressed: function (e) { if (drvField.text.length) { drvField.text = ""; win.drvQuery = ""; } else modList.forceActiveFocus(); e.accepted = true; }
+                                    input.Keys.onDownPressed: function (e) { modList.forceActiveFocus(); win.moveMod(1); e.accepted = true; }
+                                    input.Keys.onReturnPressed: function (e) { modList.forceActiveFocus(); if (!win.selMod) win.moveMod(1); e.accepted = true; }
+                                }
+                                AppSeg {
+                                    small: true
+                                    options: [{ value: "name", label: qsTr("A–Z") }, { value: "size", label: qsTr("Size") }, { value: "refs", label: qsTr("Use") }]
+                                    value: win.drvSort
+                                    onSelected: function (v) { win.drvSort = v; }
+                                }
+                            }
+                            ListView {
+                                id: modList
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                activeFocusOnTab: true
+                                boundsBehavior: Flickable.StopAtBounds
+                                model: win.drvRows
+                                currentIndex: {
+                                    for (var i = 0; i < win.drvRows.length; i++)
+                                        if (win.drvRows[i].name === win.drvSel)
+                                            return i;
+                                    return -1;
+                                }
+                                highlightFollowsCurrentItem: false
+                                onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                                Keys.onPressed: function (ev) {
+                                    var ctrl = ev.modifiers & Qt.ControlModifier, shift = ev.modifiers & Qt.ShiftModifier;
+                                    var page = Math.max(1, Math.floor(modList.height / 40));
+                                    if (ev.key === Qt.Key_Down) win.moveMod(1);
+                                    else if (ev.key === Qt.Key_Up) win.moveMod(-1);
+                                    else if (ev.key === Qt.Key_PageDown) win.moveMod(page);
+                                    else if (ev.key === Qt.Key_PageUp) win.moveMod(-page);
+                                    else if (ev.key === Qt.Key_Home) win.moveMod(-100000);
+                                    else if (ev.key === Qt.Key_End) win.moveMod(100000);
+                                    else if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && win.selMod && (win.selMod.devices || []).length) { win.devCat = ""; win.devQuery = win.selMod.name; win.tab = "Devices"; }
+                                    else if ((ev.key === Qt.Key_Menu || (ev.key === Qt.Key_F10 && shift)) && win.selMod) win.modMenu(win.selMod);
+                                    else if (ctrl && ev.key === Qt.Key_C && win.selMod) { win.copyText(win.modText(win.selMod)); win.note = qsTr("Copied %1").arg(win.selMod.name); }
+                                    else if (ev.text.length === 1 && !ctrl && ev.text.trim().length) {
+                                        var ch = ev.text.toLowerCase(), rows = win.drvRows, start = modList.currentIndex + 1;
+                                        for (var k = 0; k < rows.length; k++) {
+                                            var rr = rows[(start + k) % rows.length];
+                                            if (rr.name.toLowerCase().indexOf(ch) === 0) { win.drvSel = rr.name; break; }
+                                        }
+                                    } else return;
+                                    ev.accepted = true;
+                                }
+                                delegate: ListLine {
+                                    required property var modelData
+                                    width: modList.width - Theme.s4
+                                    icon: modelData.builtin ? "chip" : ((modelData.devices || []).length ? "box" : "code")
+                                    title: modelData.name
+                                    sub: (modelData.devices || []).length ? modelData.devices.slice(0, 2).join(" · ") + (modelData.devices.length > 2 ? qsTr(" +%1").arg(modelData.devices.length - 2) : "")
+                                         : (modelData.builtin ? qsTr("built-in · %1 bus · %2").arg(modelData.bus).arg(win.pl(modelData.refs, qsTr("device"), qsTr("devices")))
+                                            : ((modelData.used_by || []).length ? qsTr("used by %1").arg(modelData.used_by.slice(0, 3).join(", ")) : ""))
+                                    value: modelData.builtin ? "" : (Math.round((modelData.size || 0) / 1024) + " KB")
+                                    badge: modelData.taint ? modelData.taint : ""
+                                    selected: win.drvSel === modelData.name
+                                    onClicked: function (mods) { modList.forceActiveFocus(); win.drvSel = modelData.name; }
+                                    onDoubleClicked: { if ((modelData.devices || []).length) { win.devCat = ""; win.devQuery = modelData.name; win.tab = "Devices"; } }
+                                    onMenu: { win.drvSel = modelData.name; win.modMenu(modelData); }
+                                }
+                            }
+                        }
+                        ScrollRail { flick: modList; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: 44; anchors.bottomMargin: Theme.s3 }
+                        Text {
+                            renderType: Theme.textCrisp
+                            anchors.centerIn: parent
+                            width: parent.width - Theme.s8
+                            visible: win.drvLoaded && win.drvRows.length === 0
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            text: qsTr("No driver matches “%1”.").arg(win.drvQuery)
+                            color: FaceKit.instMuted
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                        }
+                    }
+                    Panel {
+                        Layout.fillHeight: true
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 500
+                        kicker: win.selMod ? (win.selMod.builtin ? qsTr("BUILT-IN DRIVER") : qsTr("KERNEL MODULE")) : qsTr("DETAILS")
+                        trailing: (win.modInfo && win.modInfo.source && win.selMod && win.modInfo.name === win.selMod.name) ? qsTr("from %1").arg(win.modInfo.source) : ""
+                        pipKind: win.selMod ? "ice" : "off"
+                        live: !!(win.modInfo && win.modInfo.loading)
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            text: win.selMod ? win.selMod.name : qsTr("Pick a driver")
+                            color: Theme.text
+                            font.family: FaceKit.fTech
+                            font.pixelSize: Theme.instTTitle
+                            font.weight: Font.Bold
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            readonly property string desc: {
+                                var f = (win.modInfo && win.selMod && win.modInfo.name === win.selMod.name) ? (win.modInfo.fields || []) : [];
+                                for (var i = 0; i < f.length; i++)
+                                    if (f[i][0] === "description")
+                                        return f[i][1];
+                                return "";
+                            }
+                            visible: desc.length > 0
+                            text: desc
+                            color: FaceKit.instMuted
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            wrapMode: Text.Wrap
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Flickable {
+                                id: modFlick
+                                anchors.fill: parent
+                                clip: true
+                                contentWidth: width
+                                contentHeight: modCol.implicitHeight
+                                boundsBehavior: Flickable.StopAtBounds
+                                ColumnLayout {
+                                    id: modCol
+                                    width: parent.width - Theme.s4
+                                    spacing: 1
+                                    PropLine { visible: !!win.selMod && !win.selMod.builtin; label: qsTr("Size"); value: win.selMod ? Math.round((win.selMod.size || 0) / 1024) + " KB" : "" }
+                                    PropLine { visible: !!win.selMod && win.selMod.builtin === true; label: qsTr("Bus"); value: win.selMod ? String(win.selMod.bus || "") : "" }
+                                    PropLine { visible: !!win.selMod && !win.selMod.builtin; label: qsTr("State"); value: win.selMod ? String(win.selMod.state || "") : "" }
+                                    PropLine { visible: !!win.selMod && (win.selMod.devices || []).length > 0; label: qsTr("Drives"); value: win.selMod ? (win.selMod.devices || []).join("\n") : "" }
+                                    PropLine { visible: !!win.selMod && (win.selMod.drivers || []).length > 0; label: qsTr("Registers drivers"); value: win.selMod ? (win.selMod.drivers || []).join(", ") : "" }
+                                    PropLine { visible: !!win.selMod && (win.selMod.used_by || []).length > 0; label: qsTr("Used by"); value: win.selMod ? (win.selMod.used_by || []).join(", ") : "" }
+                                    Repeater {
+                                        model: (win.modInfo && win.selMod && win.modInfo.name === win.selMod.name) ? (win.modInfo.fields || []).filter(function (f) { return f[0] !== "description"; }) : []
+                                        PropLine {
+                                            required property var modelData
+                                            label: String(modelData[0]).charAt(0).toUpperCase() + String(modelData[0]).slice(1)
+                                            value: String(modelData[1])
+                                        }
+                                    }
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.fillWidth: true
+                                        Layout.topMargin: Theme.s3
+                                        visible: !!(win.modInfo && win.modInfo.note && win.selMod && win.modInfo.name === win.selMod.name)
+                                        text: win.modInfo.note || ""
+                                        color: FaceKit.instMuted
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tMicro
+                                        wrapMode: Text.Wrap
+                                    }
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.topMargin: Theme.s4
+                                        visible: paramRep.count > 0
+                                        text: qsTr("PARAMETERS (%1)").arg(paramRep.count)
+                                        color: FaceKit.instDim
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tCaption
+                                        font.weight: Theme.wStrong
+                                        font.letterSpacing: Theme.trackMicro
+                                    }
+                                    Repeater {
+                                        id: paramRep
+                                        model: (win.modInfo && win.selMod && win.modInfo.name === win.selMod.name) ? (win.modInfo.params || []) : []
+                                        ColumnLayout {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            spacing: 0
+                                            PropLine { label: String(modelData[0]); value: String(modelData[1]) }
+                                            Text {
+                                                renderType: Theme.textCrisp
+                                                Layout.fillWidth: true
+                                                Layout.leftMargin: Theme.s3
+                                                visible: String(modelData[2]).length > 0
+                                                text: String(modelData[2])
+                                                color: FaceKit.instDim
+                                                font.family: Theme.fUi
+                                                font.pixelSize: Theme.tMicro
+                                                wrapMode: Text.Wrap
+                                                maximumLineCount: 3
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            ScrollRail { flick: modFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: !!win.selMod
+                            spacing: Theme.s2
+                            IceBtn { text: qsTr("Copy details"); onTapped: { win.copyText(win.modText(win.selMod)); win.note = qsTr("Copied %1").arg(win.selMod.name); } }
+                            IceBtn {
+                                visible: !!win.selMod && (win.selMod.devices || []).length > 0
+                                text: qsTr("Show devices")
+                                onTapped: { win.devCat = ""; win.devQuery = win.selMod.name; win.tab = "Devices"; }
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+                    }
+                }
+            }
             // ── CPU ────────────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent
-                visible: win.tab === "CPU"
+                visible: win.view === "CPU"
                 spacing: Theme.s4
                 RowLayout {
                     Layout.fillWidth: true
@@ -1719,7 +3697,7 @@ AppWindow {
             // ── GRAPHICS ───────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent
-                visible: win.tab === "Graphics"
+                visible: win.view === "Graphics"
                 spacing: Theme.s4
                 RowLayout {
                     Layout.fillWidth: true
@@ -1839,7 +3817,7 @@ AppWindow {
             // ── MEMORY ─────────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent
-                visible: win.tab === "Memory"
+                visible: win.view === "Memory"
                 spacing: Theme.s4
                 RowLayout {
                     Layout.fillWidth: true
@@ -2000,7 +3978,7 @@ AppWindow {
             // ── STORAGE ────────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent
-                visible: win.tab === "Storage"
+                visible: win.view === "Storage"
                 spacing: Theme.s4
                 RowLayout {
                     Layout.fillWidth: true
@@ -2089,7 +4067,7 @@ AppWindow {
             // ── NETWORK ────────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent
-                visible: win.tab === "Network"
+                visible: win.view === "Network"
                 spacing: Theme.s4
                 RowLayout {
                     Layout.fillWidth: true
@@ -2190,7 +4168,7 @@ AppWindow {
             // ── SYSTEM ─────────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent
-                visible: win.tab === "System"
+                visible: win.view === "System"
                 spacing: Theme.s4
                 RowLayout {
                     Layout.fillWidth: true
@@ -2321,6 +4299,14 @@ AppWindow {
                                         required property var modelData
                                         Layout.fillWidth: true
                                         spacing: Theme.s3
+                                        TapHandler { onDoubleTapped: win.openDeviceAt(pciRow.modelData.slot) }
+                                        TapHandler {
+                                            acceptedButtons: Qt.RightButton
+                                            onTapped: Menu.openAtPointer([
+                                                { label: qsTr("Open in Devices"), icon: "box", hint: qsTr("Double-click"), action: function () { win.openDeviceAt(pciRow.modelData.slot); } },
+                                                { label: qsTr("Copy"), icon: "clip", action: function () { win.copyText(pciRow.modelData.slot + "  " + pciRow.modelData.device + "  (" + pciRow.modelData.cls + ")"); } }
+                                            ], null, String(pciRow.modelData.device), 0, 0)
+                                        }
                                         Text {
                                             renderType: Theme.textCrisp
                                             Layout.preferredWidth: 62
@@ -2427,7 +4413,7 @@ AppWindow {
             // ── FANS ──────────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent
-                visible: win.tab === "Fans"
+                visible: win.view === "Fans"
                 spacing: Theme.s4
                 RowLayout {
                     Layout.fillWidth: true
@@ -2514,68 +4500,333 @@ AppWindow {
                 }
             }
 
-            // ── THERMAL ───────────────────────────────────────────────
+            // ── SENSORS (tab id "Thermal" kept: Settings › Hardware "Opens on" uses it) ──
+            // Every hwmon channel — temperature, fan, voltage, current, power, energy —
+            // plus the GPU, the firmware thermal zones with their trip points and the
+            // kernel's cooling devices. Each row: a three-minute trace, the reading,
+            // the lowest and highest seen since this window opened, and the limit.
             ColumnLayout {
                 anchors.fill: parent
-                visible: win.tab === "Thermal"
+                visible: win.view === "Thermal"
                 spacing: Theme.s4
-                Text {
-                    renderType: Theme.textCrisp
-                    Layout.fillWidth: true
-                    text: qsTr("Thermal")
-                    color: Theme.text
-                    font.family: Theme.fUiTitle
-                    font.pixelSize: Theme.tDisplay
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                    clip: true
+                PageHead {
+                    title: qsTr("Sensors")
+                    line: !win.sensLoaded ? qsTr("Reading every sensor…")
+                          : qsTr("%1 chips · %2 readings · warn above %3%4 · updates every %5 s")
+                                .arg((win.sens.chips || []).length).arg(win.sensRows.filter(function (r) { return !r.head; }).length)
+                                .arg(win.toDisplay(win.warnTemp)).arg(win.degSuffix()).arg(Math.round(win.pollMs / 1000))
+                    AppSeg {
+                        small: true
+                        options: win.sensKinds
+                        value: win.sensKind
+                        onSelected: function (v) { win.sensKind = v; }
+                    }
+                    IceBtn { text: qsTr("Reset min/max"); onTapped: win.resetMinMax() }
                 }
-                Text {
-                    renderType: Theme.textCrisp
-                    Layout.fillWidth: true
-                    text: qsTr("Warn above %1%2 · magma pip on the hottest if it crosses.")
-                          .arg(win.toDisplay(win.warnTemp)).arg(win.degSuffix())
-                    color: FaceKit.instMuted
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    elide: Text.ElideRight
-                    clip: true
-                }
-                Flickable {
+                Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    clip: true
-                    contentWidth: width
-                    contentHeight: thermGrid.implicitHeight
-                    boundsBehavior: Flickable.StopAtBounds
-                    GridLayout {
-                        id: thermGrid
-                        width: parent.width
-                        columns: win.gridColumns(3, 220, width)
-                        rowSpacing: Theme.s4
-                        columnSpacing: Theme.s4
+                    SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+                    // column header
+                    RowLayout {
+                        id: sensHead
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: Theme.s3
+                        anchors.leftMargin: Theme.s5
+                        anchors.rightMargin: Theme.s7
+                        height: 22
+                        spacing: Theme.s4
                         Repeater {
-                            model: win.temps
-                            AppCard {
+                            model: [{ t: qsTr("SENSOR"), w: -1 }, { t: qsTr("LAST 3 MIN"), w: 150 }, { t: qsTr("NOW"), w: 92 }, { t: qsTr("MIN"), w: 78 }, { t: qsTr("MAX"), w: 78 }, { t: qsTr("LIMIT"), w: 84 }]
+                            Text {
                                 required property var modelData
-                                Layout.fillWidth: true
-                                kicker: String(modelData.name || qsTr("sensor"))
-                                value: String(win.toDisplay(modelData.c))
-                                unit: win.degSuffix()
-                                telemetry: modelData.crit ? (qsTr("crit %1").arg(win.toDisplay(modelData.crit))) : ""
-                                pipKind: Number(modelData.c) >= win.warnTemp ? "magma" : "ice"
-                                live: Number(modelData.c) >= win.warnTemp
-                                fill: win.tempFill(modelData.c)
+                                renderType: Theme.textCrisp
+                                Layout.fillWidth: modelData.w < 0
+                                Layout.preferredWidth: modelData.w < 0 ? -1 : modelData.w
+                                horizontalAlignment: modelData.w < 0 || modelData.w === 150 ? Text.AlignLeft : Text.AlignRight
+                                text: modelData.t
+                                color: FaceKit.instDim
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tMicro
+                                font.weight: Theme.wStrong
+                                font.letterSpacing: Theme.trackMicro
                             }
                         }
                     }
+                    ListView {
+                        id: sensList
+                        anchors.fill: parent
+                        anchors.topMargin: sensHead.height + Theme.s4
+                        anchors.margins: Theme.s3
+                        clip: true
+                        activeFocusOnTab: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: win.sensRows
+                        currentIndex: win.rowIndex(win.sensRows, win.sensSel)
+                        highlightFollowsCurrentItem: false
+                        onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                        Keys.onPressed: function (ev) {
+                            var ctrl = ev.modifiers & Qt.ControlModifier, shift = ev.modifiers & Qt.ShiftModifier;
+                            var r = win.sensRows[win.rowIndex(win.sensRows, win.sensSel)];
+                            var page = Math.max(1, Math.floor(sensList.height / 30));
+                            if (ev.key === Qt.Key_Down) win.moveSens(1);
+                            else if (ev.key === Qt.Key_Up) win.moveSens(-1);
+                            else if (ev.key === Qt.Key_PageDown) win.moveSens(page);
+                            else if (ev.key === Qt.Key_PageUp) win.moveSens(-page);
+                            else if (ev.key === Qt.Key_Home) win.moveSens(-100000);
+                            else if (ev.key === Qt.Key_End) win.moveSens(100000);
+                            else if ((ev.key === Qt.Key_Menu || (ev.key === Qt.Key_F10 && shift)) && r) win.sensMenu(r);
+                            else if (ctrl && ev.key === Qt.Key_C && r) { win.copyText(win.sensLine(r)); win.note = qsTr("Reading copied"); }
+                            else return;
+                            ev.accepted = true;
+                        }
+                        delegate: Item {
+                            id: sr
+                            required property var modelData
+                            readonly property var ch: modelData.head ? null : modelData.ch
+                            readonly property bool hot: !modelData.head && win.sensWarn(sr.ch)
+                            width: sensList.width - Theme.s4
+                            height: modelData.head ? 32 : 28
+                            HoverHandler { id: srHov }
+                            TapHandler { onTapped: { sensList.forceActiveFocus(); win.sensSel = sr.modelData.key; } }
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win.sensSel = sr.modelData.key; win.sensMenu(sr.modelData); } }
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.topMargin: 1
+                                anchors.bottomMargin: 1
+                                radius: 5
+                                visible: !sr.modelData.head
+                                color: win.sensSel === sr.modelData.key ? FaceKit.instWashHot : (srHov.hovered ? FaceKit.instWash : "transparent")
+                                border.width: win.sensSel === sr.modelData.key && sensList.activeFocus ? 1 : 0
+                                border.color: win.iceFocus
+                            }
+                            // chip / group header
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: Theme.s2
+                                anchors.topMargin: Theme.s3
+                                visible: sr.modelData.head
+                                spacing: Theme.s3
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    text: sr.modelData.head ? String(sr.modelData.label).toUpperCase() : ""
+                                    color: FaceKit.instAcc
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tCaption
+                                    font.weight: Theme.wStrong
+                                    font.letterSpacing: Theme.trackMicro
+                                }
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    Layout.fillWidth: true
+                                    text: sr.modelData.head ? sr.modelData.sub : ""
+                                    color: FaceKit.instDim
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tMicro
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            // a reading
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: Theme.s4
+                                anchors.rightMargin: Theme.s3
+                                visible: !sr.modelData.head
+                                spacing: Theme.s4
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.fillWidth: true
+                                        text: sr.ch ? sr.ch.label : ""
+                                        color: Theme.text
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tLabel
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.fillWidth: true
+                                        visible: !!(sr.ch && sr.ch.note)
+                                        text: sr.ch && sr.ch.note ? sr.ch.note : ""
+                                        color: FaceKit.instDim
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tMicro
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                                Item {
+                                    Layout.preferredWidth: 150
+                                    Layout.fillHeight: true
+                                    Layout.topMargin: 4
+                                    Layout.bottomMargin: 4
+                                    SetSpark {
+                                        anchors.fill: parent
+                                        readonly property var series: sr.ch ? (win.sensHist[sr.ch.id] || []) : []
+                                        visible: series.length > 1
+                                        values: series
+                                        hot: sr.hot
+                                        lineWidth: 1.2
+                                        on: sr.hot ? win.heat : FaceKit.instAcc
+                                    }
+                                    SetPips {
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        height: 6
+                                        visible: !!sr.ch && sr.ch.kind === "cool"
+                                        frac: sr.ch && sr.ch.max ? Number(sr.ch.value) / Number(sr.ch.max) : 0
+                                    }
+                                }
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    Layout.preferredWidth: 92
+                                    horizontalAlignment: Text.AlignRight
+                                    text: !sr.ch ? "" : (sr.ch.kind === "cool" ? (sr.ch.value + " / " + sr.ch.max) : win.fmtSens(sr.ch.kind, sr.ch.value))
+                                    color: sr.hot ? win.heatGlow : Theme.text
+                                    font.family: Theme.fNum
+                                    font.pixelSize: Theme.tLabel
+                                    font.weight: Theme.wStrong
+                                    font.features: ({ "tnum": 1 })
+                                }
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    Layout.preferredWidth: 78
+                                    horizontalAlignment: Text.AlignRight
+                                    text: sr.ch && sr.ch.kind !== "cool" && win.sensLo[sr.ch.id] !== undefined ? win.fmtSens(sr.ch.kind, win.sensLo[sr.ch.id]) : "—"
+                                    color: FaceKit.instMuted
+                                    font.family: Theme.fNum
+                                    font.pixelSize: Theme.tCaption
+                                    font.features: ({ "tnum": 1 })
+                                }
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    Layout.preferredWidth: 78
+                                    horizontalAlignment: Text.AlignRight
+                                    text: sr.ch && sr.ch.kind !== "cool" && win.sensHi[sr.ch.id] !== undefined ? win.fmtSens(sr.ch.kind, win.sensHi[sr.ch.id]) : "—"
+                                    color: FaceKit.instMuted
+                                    font.family: Theme.fNum
+                                    font.pixelSize: Theme.tCaption
+                                    font.features: ({ "tnum": 1 })
+                                }
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    Layout.preferredWidth: 84
+                                    horizontalAlignment: Text.AlignRight
+                                    text: {
+                                        if (!sr.ch || sr.ch.kind === "cool")
+                                            return "";
+                                        if (sr.ch.crit !== null && sr.ch.crit !== undefined)
+                                            return qsTr("crit %1").arg(win.fmtSens(sr.ch.kind, sr.ch.crit));
+                                        if (sr.ch.max !== null && sr.ch.max !== undefined)
+                                            return qsTr("max %1").arg(win.fmtSens(sr.ch.kind, sr.ch.max));
+                                        return "—";
+                                    }
+                                    color: FaceKit.instDim
+                                    font.family: Theme.fNum
+                                    font.pixelSize: Theme.tMicro
+                                    font.features: ({ "tnum": 1 })
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+                    }
+                    ScrollRail { flick: sensList; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: sensHead.height + Theme.s4 }
+                    Text {
+                        renderType: Theme.textCrisp
+                        anchors.centerIn: parent
+                        visible: win.sensLoaded && win.sensRows.length === 0
+                        text: qsTr("No %1 sensors on this machine.").arg(win.sensKind === "in" ? qsTr("voltage") : (win.sensKind === "curr" ? qsTr("current") : (win.sensKind === "power" ? qsTr("power") : win.sensKind)))
+                        color: FaceKit.instMuted
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption
+                    }
                 }
             }
-
+            // ── SEARCH (Ctrl+F from anywhere) ─────────────────────────
+            // One search over everything the app knows: pages, the summary,
+            // every device and its properties, every driver, every sensor.
+            ColumnLayout {
+                anchors.fill: parent
+                visible: win.view === "Search"
+                spacing: Theme.s4
+                PageHead {
+                    title: qsTr("Search")
+                    line: win.hits.length ? qsTr("%1 for “%2”").arg(win.pl(win.hits.length, qsTr("match"), qsTr("matches"))).arg(win.query.trim()) : qsTr("Nothing matches “%1”").arg(win.query.trim())
+                    IceBtn { text: qsTr("Clear"); onTapped: { win.query = ""; } }
+                }
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+                    ListView {
+                        id: hitList
+                        anchors.fill: parent
+                        anchors.margins: Theme.s3
+                        clip: true
+                        activeFocusOnTab: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: win.hits
+                        currentIndex: win.searchSel
+                        highlightFollowsCurrentItem: false
+                        onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                        Keys.onPressed: function (ev) {
+                            var n = win.hits.length;
+                            if (ev.key === Qt.Key_Down) win.searchSel = Math.min(n - 1, win.searchSel + 1);
+                            else if (ev.key === Qt.Key_Up) { if (win.searchSel <= 0) win.focusSearch(); else win.searchSel--; }
+                            else if (ev.key === Qt.Key_PageDown) win.searchSel = Math.min(n - 1, win.searchSel + 10);
+                            else if (ev.key === Qt.Key_PageUp) win.searchSel = Math.max(0, win.searchSel - 10);
+                            else if (ev.key === Qt.Key_Home) win.searchSel = 0;
+                            else if (ev.key === Qt.Key_End) win.searchSel = n - 1;
+                            else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) win.openHit(win.hits[win.searchSel]);
+                            else if (ev.key === Qt.Key_Escape) { win.query = ""; }
+                            else if ((ev.modifiers & Qt.ControlModifier) && ev.key === Qt.Key_C && win.hits[win.searchSel]) win.copyText(win.hits[win.searchSel].title);
+                            else return;
+                            ev.accepted = true;
+                        }
+                        delegate: ListLine {
+                            required property var modelData
+                            required property int index
+                            width: hitList.width - Theme.s4
+                            icon: modelData.icon || "search"
+                            title: modelData.title
+                            sub: modelData.sub
+                            value: modelData.kind === "dev" ? qsTr("Device") : (modelData.kind === "mod" ? qsTr("Driver") : (modelData.kind === "sens" ? qsTr("Sensor") : ""))
+                            warn: modelData.kind === "dev" && String(modelData.sub).indexOf(qsTr("needs attention")) >= 0
+                            selected: win.searchSel === index
+                            onClicked: function (mods) { hitList.forceActiveFocus(); win.searchSel = index; }
+                            onDoubleClicked: win.openHit(modelData)
+                            onMenu: {
+                                win.searchSel = index;
+                                Menu.openAtPointer([
+                                    { label: qsTr("Open"), icon: "chev", hint: "Enter", action: function () { win.openHit(modelData); } },
+                                    { label: qsTr("Copy"), icon: "clip", hint: "Ctrl+C", action: function () { win.copyText(modelData.title); } }
+                                ], null, modelData.title, 0, 0);
+                            }
+                        }
+                    }
+                    ScrollRail { flick: hitList; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+                    Text {
+                        renderType: Theme.textCrisp
+                        anchors.centerIn: parent
+                        width: parent.width - Theme.s10
+                        visible: win.hits.length === 0
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        text: qsTr("Try a device, a vendor, a driver, a sensor or a part number — for example “camera”, “nvme”, “DDR5” or “coretemp”.")
+                        color: FaceKit.instMuted
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption
+                    }
+                }
+            }
             // ── PROFILES ──────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent
-                visible: win.tab === "Profiles"
+                visible: win.view === "Profiles"
                 spacing: Theme.s4
                 Text {
                     renderType: Theme.textCrisp
@@ -2801,7 +5052,7 @@ AppWindow {
             // ── RGB ───────────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent
-                visible: win.tab === "RGB"
+                visible: win.view === "RGB"
                 spacing: Theme.s4
                 Text {
                     renderType: Theme.textCrisp
@@ -2943,7 +5194,7 @@ AppWindow {
             // ── POWER ─────────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent
-                visible: win.tab === "Power"
+                visible: win.view === "Power"
                 spacing: Theme.s4
                 Text {
                     renderType: Theme.textCrisp
@@ -3283,7 +5534,7 @@ AppWindow {
             // ── PROCESSES ─────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent
-                visible: win.tab === "Processes"
+                visible: win.view === "Processes"
                 spacing: Theme.s3
                 RowLayout {
                     Layout.fillWidth: true
@@ -3517,6 +5768,183 @@ AppWindow {
                     font.pixelSize: Theme.tMicro
                     elide: Text.ElideRight
                     clip: true
+                }
+            }
+        }
+    }
+
+    // ── Device Properties sheet (Enter / double-click on a device) ────────
+    // Device Manager's Properties: the device on the left, its driver on the
+    // right — module description, version, licence, file, parameters.
+    Item {
+        id: propsSheet
+        anchors.fill: parent
+        visible: win.propsOpen && !!win.selDev
+        z: 50
+        onVisibleChanged: if (visible) psFocus.forceActiveFocus()
+        Rectangle {
+            anchors.fill: parent
+            color: FaceKit.a(Theme.void_, 0.86)
+            TapHandler { onTapped: win.propsOpen = false }
+        }
+        Item {
+            id: psFocus
+            focus: true
+            Keys.onEscapePressed: function (e) { win.propsOpen = false; win.focusContent(); e.accepted = true; }
+            Keys.onPressed: function (e) {
+                if ((e.modifiers & Qt.ControlModifier) && e.key === Qt.Key_C) { win.copyText(win.devText(win.selDev)); win.note = qsTr("Copied %1").arg(win.selDev.name); e.accepted = true; }
+            }
+        }
+        Item {
+            id: psCard
+            anchors.centerIn: parent
+            width: Math.min(parent.width - Theme.s10 * 2, 900)
+            height: Math.min(parent.height - Theme.s10 * 2, 560)
+            TapHandler { }   // swallow taps so the scrim does not close it
+            SetEtch { anchors.fill: parent; cut: Theme.instChamfer * 2; edge: FaceKit.instLine; fill: FaceKit.a(Theme.void_, 0.94) }
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: Theme.s7
+                spacing: Theme.s4
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s4
+                    GlyphIcon { size: 22; name: win.selDev ? win.catOf(win.selDev.cat).icon : "chip"; color: win.selDev && win.selDev.problem ? win.heat : FaceKit.instAcc }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            text: win.selDev ? win.selDev.name : ""
+                            color: Theme.text
+                            font.family: Theme.fUiTitle
+                            font.pixelSize: Theme.tTitle
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            text: win.selDev ? [win.catOf(win.selDev.cat).label, win.selDev.vendor, win.selDev.bus + (win.selDev.addr ? " " + win.selDev.addr : "")].filter(function (x) { return x && x.length; }).join(" · ") : ""
+                            color: FaceKit.instMuted
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            elide: Text.ElideRight
+                        }
+                    }
+                    SetPill {
+                        text: win.selDev && win.selDev.problem ? qsTr("needs attention") : qsTr("working")
+                        level: win.selDev && win.selDev.problem ? 1 : 0
+                    }
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    visible: !!win.selDev && !!win.selDev.problem
+                    text: win.selDev ? win.selDev.problem : ""
+                    color: win.heatGlow
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tCaption
+                    wrapMode: Text.Wrap
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Theme.s6
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 1
+                        spacing: Theme.s2
+                        AppCap { label: qsTr("Device") }
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Flickable {
+                                id: psDevFlick
+                                anchors.fill: parent
+                                clip: true
+                                contentWidth: width
+                                contentHeight: psDevCol.implicitHeight
+                                boundsBehavior: Flickable.StopAtBounds
+                                ColumnLayout {
+                                    id: psDevCol
+                                    width: parent.width - Theme.s4
+                                    spacing: 1
+                                    Repeater {
+                                        model: win.selDev ? win.selDev.props : []
+                                        PropLine { required property var modelData; label: modelData[0]; value: String(modelData[1]) }
+                                    }
+                                }
+                            }
+                            ScrollRail { flick: psDevFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 1
+                        spacing: Theme.s2
+                        readonly property string mod: win.selDev ? win.firstModule(win.selDev) : ""
+                        AppCap { label: qsTr("Driver") }
+                        PropLine { label: qsTr("Driver"); value: win.selDev ? (win.selDev.driver || qsTr("none")) : ""; warn: !!win.selDev && !win.selDev.driver }
+                        PropLine { label: qsTr("Kernel module"); value: win.selDev ? (win.selDev.module || "—") : "" }
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Flickable {
+                                id: psDrvFlick
+                                anchors.fill: parent
+                                clip: true
+                                contentWidth: width
+                                contentHeight: psDrvCol.implicitHeight
+                                boundsBehavior: Flickable.StopAtBounds
+                                ColumnLayout {
+                                    id: psDrvCol
+                                    width: parent.width - Theme.s4
+                                    spacing: 1
+                                    Repeater {
+                                        model: (win.selDev && win.modInfo && win.modInfo.name === win.firstModule(win.selDev)) ? (win.modInfo.fields || []) : []
+                                        PropLine {
+                                            required property var modelData
+                                            label: String(modelData[0]).charAt(0).toUpperCase() + String(modelData[0]).slice(1)
+                                            value: String(modelData[1])
+                                        }
+                                    }
+                                    PropLine {
+                                        visible: !!(win.selDev && win.modInfo && win.modInfo.name === win.firstModule(win.selDev) && (win.modInfo.params || []).length)
+                                        label: qsTr("Parameters")
+                                        value: (win.modInfo && win.modInfo.params) ? win.modInfo.params.map(function (p) { return p[0] + " = " + p[1]; }).join("\n") : ""
+                                    }
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.fillWidth: true
+                                        visible: !!win.selDev && win.firstModule(win.selDev).length === 0
+                                        text: win.selDev && win.selDev.module === "built-in" ? qsTr("This driver is built into the kernel, so there is no module file to describe.")
+                                              : qsTr("No kernel driver is attached to this device.")
+                                        color: FaceKit.instMuted
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tCaption
+                                        wrapMode: Text.Wrap
+                                    }
+                                }
+                            }
+                            ScrollRail { flick: psDrvFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+                        }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s3
+                    IceBtn { text: qsTr("Copy all"); onTapped: { win.copyText(win.devText(win.selDev)); win.note = qsTr("Copied %1").arg(win.selDev.name); } }
+                    IceBtn {
+                        visible: !!win.selDev && win.firstModule(win.selDev).length > 0
+                        text: qsTr("Open in Drivers")
+                        onTapped: { var m = win.firstModule(win.selDev); win.propsOpen = false; win.showDriver(m); }
+                    }
+                    Item { Layout.fillWidth: true }
+                    IceBtn { text: qsTr("Close"); primary: true; onTapped: { win.propsOpen = false; win.focusContent(); } }
                 }
             }
         }

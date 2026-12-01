@@ -2000,7 +2000,12 @@ def _kernel_state() -> dict:
             installed.append(d.name)
     raw = _read_int(Path("/proc/sys/kernel/tainted")) or 0
     flags = [{"bit": i, "flag": f, "what": w} for i, (f, w) in enumerate(_TAINT) if raw >> i & 1]
-    return {"running": rel, "module_tree": tree, "other_kernels": installed,
+    osr = {}
+    for line in _read(Path("/etc/os-release")).splitlines():
+        k, _, v = line.partition("=")
+        osr[k] = v.strip().strip('"')
+    return {"os": osr.get("PRETTY_NAME") or osr.get("NAME", ""), "os_id": osr.get("ID", ""),
+            "running": rel, "module_tree": tree, "other_kernels": installed,
             "pending": (installed[-1] if (installed and not tree) else ""),
             "tainted": raw, "taint": flags, "cmdline": _read(Path("/proc/cmdline"))}
 
@@ -2064,20 +2069,27 @@ def _module_info(name: str) -> dict:
         if r and r.returncode == 0:
             seen = {}
             for line in (r.stdout or "").splitlines():
+                if line[:1] in (" ", "\t"):
+                    continue      # continuation of a multi-line value (signature bytes)
                 k, _, v = line.partition(":")
                 k, v = k.strip(), v.strip()
                 if k == "parm":
                     pk, _, pv = v.partition(":")
                     pdesc[pk.strip()] = pv.strip()
                     continue
-                if k in ("alias", "sig_key", "signature", "sig_hashalgo", "signer", "srcversion", "intree", "retpoline", "name", "import_ns"):
-                    if k in ("signer", "intree"):
-                        info["fields"].append([k, v])
+                if k in ("alias", "sig_key", "signature", "sig_hashalgo", "sig_id", "srcversion", "retpoline", "name", "import_ns"):
                     seen[k] = seen.get(k, 0) + 1
                     continue
-                info["fields"].append([k, v])
+                label = {"filename": "file", "license": "licence", "depends": "depends on", "intree": "part of the kernel",
+                         "vermagic": "built for", "signer": "signed by", "softdep": "soft dependencies",
+                         "firmware": "firmware file"}.get(k, k)
+                if k == "intree":
+                    v = "yes" if v == "Y" else "no (third-party)"
+                if k == "depends":
+                    v = ", ".join(x for x in v.split(",") if x) or "nothing"
+                info["fields"].append([label, v])
             if seen.get("alias"):
-                info["fields"].append(["aliases", str(seen["alias"])])
+                info["fields"].append(["hardware it matches", "%d device IDs" % seen["alias"]])
     if (sm / "version").exists():
         info["fields"].append(["loaded version", _read(sm / "version")])
     if (sm / "srcversion").exists():
@@ -2158,6 +2170,24 @@ def _sensors_all() -> dict:
                                   "alarm": False, "mode": _read(hw / ("pwm%s_enable" % m.group(1)))})
         if chans:
             chips.append({"chip": nm, "node": hw.name, "driver": drv or nm, "channels": chans})
+    ec = Path("/sys/devices/platform/msi-ec")
+    if ec.is_dir():
+        chans = []
+        for part, who in (("cpu", "CPU"), ("gpu", "GPU")):
+            t = _read_int(ec / part / "realtime_temperature")
+            if t is not None:
+                chans.append({"id": "msi-ec/%s-temp" % part, "kind": "temp", "unit": "°C", "label": who + " (embedded controller)",
+                              "value": float(t), "min": None, "max": None, "crit": None, "lcrit": None, "lowest": None, "highest": None, "alarm": False})
+            f = _read_int(ec / part / "realtime_fan_speed")
+            if f is not None:
+                chans.append({"id": "msi-ec/%s-fan" % part, "kind": "pwm", "unit": "%", "label": who + " fan speed",
+                              "value": float(f), "min": None, "max": None, "crit": None, "lcrit": None, "lowest": None, "highest": None, "alarm": False})
+        if chans:
+            sub = " · ".join(x for x in ("fans " + _read(ec / "fan_mode") if _read(ec / "fan_mode") else "",
+                                         "shift " + _read(ec / "shift_mode") if _read(ec / "shift_mode") else "",
+                                         "cooler boost " + _read(ec / "cooler_boost") if _read(ec / "cooler_boost") else "",
+                                         "EC " + _read(ec / "fw_version") if _read(ec / "fw_version") else "") if x)
+            chips.append({"chip": "msi-ec", "node": "embedded controller", "driver": "msi-ec" + (" · " + sub if sub else ""), "channels": chans})
     zones = []
     for z in sorted(Path("/sys/class/thermal").glob("thermal_zone*"), key=lambda p: int(re.sub(r"\D", "", p.name) or 0)):
         t = _read_int(z / "temp")
