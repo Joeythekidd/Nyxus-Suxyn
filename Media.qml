@@ -235,11 +235,13 @@ AppWindow {
     property var curTable: null
     property bool ownDrag: false
     property string query: ""
-    property string pageBeforeSearch: "home"
+    // Esc / clearing the field goes back to exactly where the search began
+    // (a playlist page included), not to Home.
+    property var beforeSearch: ({ page: "home", detail: {} })
     function setQuery(t) {
-        if (t.length && win.page !== "search") { win.pageBeforeSearch = win.page === "detail" ? "home" : win.page; win._set("search", {}); }
+        if (t.length && win.page !== "search") { win.beforeSearch = { page: win.page, detail: win.detail }; win._set("search", {}); }
         win.query = t;
-        if (!t.length && win.page === "search") win._set(win.pageBeforeSearch, {});
+        if (!t.length && win.page === "search") win._set(win.beforeSearch.page, win.beforeSearch.detail);
     }
     property string songsSort: SettingsStore.stringValue("app_media_songs_sort", "title")
     property bool songsDesc: SettingsStore.boolValue("app_media_songs_desc", false)

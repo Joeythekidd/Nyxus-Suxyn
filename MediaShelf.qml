@@ -22,6 +22,9 @@ Item {
         for (i = 0; i < mx.length; i++) out.push(Object.assign({ _kind: "mix" }, mx[i]));
         return out;
     }
+    // Arriving on a grid page puts the keyboard on the grid (arrows move, Enter opens).
+    onPgChanged: Qt.callLater(function () { if (shelf.visible && shelfGrid) shelfGrid.takeFocus(); })
+    Component.onCompleted: Qt.callLater(function () { if (shelfGrid) shelfGrid.takeFocus(); })
     readonly property var allPaths: {
         var out = [];
         for (var i = 0; i < shelf.items.length; i++) out = out.concat(shelf.items[i].paths || []);
@@ -54,16 +57,17 @@ Item {
                 }
             }
             Item { Layout.fillWidth: true }
-            AppGhost { visible: shelf.pg === "playlists"; icon: "plus"; mark: qsTr("New playlist")
+            AppGhost { compact: true; visible: shelf.pg === "playlists"; icon: "plus"; mark: qsTr("New playlist")
                        onTapped: shelf.app.sheetsRef().askName(qsTr("New playlist"), qsTr("New Playlist"), function (nm) { shelf.app.plCreate(nm, [], true); }) }
-            AppGhost { visible: shelf.pg === "playlists"; icon: "filter"; mark: qsTr("New smart playlist"); onTapped: shelf.app.sheetsRef().editSmart(null) }
-            AppGhost { visible: shelf.pg === "playlists"; icon: "list"; mark: qsTr("Import…"); onTapped: shelf.app.plImport() }
-            AppGhost { visible: shelf.pg !== "playlists" && shelf.allPaths.length > 0; icon: "play"; mark: qsTr("Play all")
+            AppGhost { compact: true; visible: shelf.pg === "playlists"; icon: "filter"; mark: qsTr("New smart playlist"); onTapped: shelf.app.sheetsRef().editSmart(null) }
+            AppGhost { compact: true; visible: shelf.pg === "playlists"; icon: "list"; mark: qsTr("Import…"); onTapped: shelf.app.plImport() }
+            AppGhost { compact: true; visible: shelf.pg !== "playlists" && shelf.allPaths.length > 0; icon: "play"; mark: qsTr("Play all")
                        onTapped: shelf.app.playPaths(shelf.allPaths, 0, false, "") }
-            AppGhost { visible: shelf.pg !== "playlists" && shelf.allPaths.length > 0; icon: "swap"; mark: qsTr("Shuffle")
+            AppGhost { compact: true; visible: shelf.pg !== "playlists" && shelf.allPaths.length > 0; icon: "swap"; mark: qsTr("Shuffle")
                        onTapped: shelf.app.playPaths(shelf.allPaths, 0, true, "") }
         }
         MediaGrid {
+            id: shelfGrid
             Layout.fillWidth: true
             Layout.fillHeight: true
             app: shelf.app

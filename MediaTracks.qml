@@ -56,7 +56,7 @@ Item {
             if (tbl.fixedW[k] !== undefined) fixed += tbl.fixedW[k];
             else flex += (tbl.flexW[k] || 1);
         }
-        var pad = Theme.s4, gap = Theme.s3;
+        var pad = Theme.s4, gap = Theme.s5;
         var avail = Math.max(120, lv.width - 2 * pad - gap * Math.max(0, tbl.cols.length - 1) - fixed);
         var out = {}, x = pad;
         for (i = 0; i < tbl.cols.length; i++) {
@@ -328,13 +328,14 @@ Item {
                 Row {
                     anchors.centerIn: parent
                     visible: row.playing && !rowHov.hovered
+                    height: 14
                     spacing: 2
                     Repeater {
                         model: 3
                         Rectangle {
                             id: bar
                             required property int index
-                            anchors.bottom: parent.bottom
+                            y: 14 - height
                             width: 3; radius: 1
                             color: Theme.copperGlow
                             height: 4

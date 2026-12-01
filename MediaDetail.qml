@@ -38,8 +38,11 @@ Item {
     // local sort per page (library lists and collections other than playlists)
     property string sortKey: ""
     property bool sortDesc: false
-    onKindChanged: { det.sortKey = ""; det.sortDesc = false; }
-    onKeyChanged: { det.sortKey = ""; det.sortDesc = false; }
+    // Arriving on a list page puts the keyboard on the song table (↑↓ Enter Delete).
+    function focusTable() { Qt.callLater(function () { if (det.visible && table) table.takeFocus(); }); }
+    onKindChanged: { det.sortKey = ""; det.sortDesc = false; det.focusTable(); }
+    onKeyChanged: { det.sortKey = ""; det.sortDesc = false; det.focusTable(); }
+    Component.onCompleted: det.focusTable()
     function requestSort(k) {
         if (det.kind === "songs") { det.a.setSongsSort(k); return; }
         if (det.sortKey === k) det.sortDesc = !det.sortDesc;
@@ -113,7 +116,7 @@ Item {
         if (!det.coll) return base;
         if (det.kind === "album") return [det.coll.artist || qsTr("Unknown artist"), det.coll.year || "", det.coll.genre || "", base].filter(function (x) { return x !== "" && x !== 0; }).join("  ·  ");
         if (det.kind === "artist") return [det.coll.genre, qsTr("%1 albums").arg(det.coll.albumCount), base, det.coll.plays ? qsTr("%1 plays").arg(det.coll.plays) : ""].filter(function (x) { return !!x; }).join("  ·  ");
-        if (det.kind === "genre") return qsTr("%1 artists").arg(det.coll.artistCount) + "  ·  " + base;
+        if (det.kind === "genre") return (det.coll.artistCount === 1 ? qsTr("1 artist") : qsTr("%1 artists").arg(det.coll.artistCount)) + "  ·  " + base;
         return base;
     }
     readonly property string blurb: {
@@ -133,6 +136,13 @@ Item {
         if (det.coll) return ML.arts(det.coll.art)[0] || "";
         for (var i = 0; i < Math.min(det.rows.length, 30); i++) if (det.rows[i].art) return det.rows[i].art;
         return "";
+    }
+    // An album page ends on the artist's other albums (Apple Music does the same).
+    readonly property var moreBy: {
+        if (det.kind !== "album" || !det.coll || !det.coll.artist) return [];
+        var me = det.a.albumKey(det.coll);
+        return (det.a.lib.albums || []).filter(function (x) { return x.artist === det.coll.artist && det.a.albumKey(x) !== me; })
+                                       .sort(function (x, y) { return (y.year || 0) - (x.year || 0); });
     }
     readonly property bool isCollection: det.pg === "detail"
     readonly property bool collage: det.coll !== null && typeof det.coll.art !== "string" && ML.arts(det.coll.art).length >= 4
@@ -310,7 +320,8 @@ Item {
         MediaTracks {
             id: table
             Layout.fillWidth: true
-            Layout.fillHeight: true
+            Layout.fillHeight: !det.moreBy.length
+            Layout.preferredHeight: det.moreBy.length ? Math.min(det.rows.length, 9) * 40 + 40 : -1
             app: det.a
             rows: det.rows
             cols: det.cols
@@ -323,14 +334,18 @@ Item {
             onSortRequested: function (k) { det.requestSort(k); }
             emptyTitle: det.kind === "queue" ? qsTr("Up Next is empty") : det.kind === "loved" ? qsTr("No loved songs yet")
                       : det.kind === "history" ? qsTr("Nothing played yet") : det.kind === "playlist" ? qsTr("This playlist is empty")
-                      : det.kind === "smart" ? qsTr("No song matches these rules yet") : qsTr("No songs here")
+                      : det.kind === "smart" ? qsTr("No song matches these rules yet")
+                      : !det.a.tracks.length ? qsTr("Your library is empty") : qsTr("No songs here")
             emptyBody: det.kind === "queue" ? qsTr("Play an album or playlist, or use Play next / Add to Up Next from any song's menu.")
                      : det.kind === "loved" ? qsTr("Press the heart on any song, or L while it plays.")
                      : det.kind === "playlist" ? qsTr("Drag songs onto this playlist in the rail, or use Add to playlist from any song's menu.")
-                     : det.kind === "smart" ? qsTr("The playlist fills itself as soon as songs match.") : ""
-            emptyAction: det.kind === "queue" && det.a.tracks.length ? qsTr("Shuffle the library") : (det.kind === "smart" ? qsTr("Edit rules") : "")
+                     : det.kind === "smart" ? qsTr("The playlist fills itself as soon as songs match.")
+                     : !det.a.tracks.length ? qsTr("Media lists the music in ~/Music and any folder you add. Drop music files on this window to play them now.") : ""
+            emptyAction: det.kind === "queue" && det.a.tracks.length ? qsTr("Shuffle the library") : (det.kind === "smart" ? qsTr("Edit rules")
+                       : (!det.a.tracks.length && det.kind !== "playlist" && det.kind !== "queue" ? qsTr("Add a music folder…") : ""))
             onEmptyActivated: {
-                if (det.kind === "queue") det.a.playPaths(det.a.tracks.map(function (t) { return t.path; }), 0, true, "");
+                if (!det.a.tracks.length && det.kind !== "queue" && det.kind !== "smart") det.a.addLibraryFolder();
+                else if (det.kind === "queue") det.a.playPaths(det.a.tracks.map(function (t) { return t.path; }), 0, true, "");
                 else if (det.kind === "smart") det.a.sheetsRef().editSmart(det.coll);
             }
             // queue + playlist pages take dropped music themselves
@@ -347,6 +362,27 @@ Item {
                     else det.a.addPaths(ps, false);
                 }
             }
+        }
+        RowLayout {
+            visible: det.moreBy.length > 0
+            Layout.fillWidth: true
+            AppCap { label: qsTr("More by %1").arg(det.coll ? det.coll.artist : "") }
+            Item { Layout.fillWidth: true }
+            Text {
+                text: qsTr("Go to artist")
+                color: goArtHov.hovered ? Theme.text : Theme.tealGlow; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                HoverHandler { id: goArtHov; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: det.a.openArtist(det.coll.artist) }
+            }
+        }
+        MediaGrid {
+            visible: det.moreBy.length > 0
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 150
+            app: det.a; kind: "album"; singleRow: true
+            tile: Math.round(Math.min(140, Math.max(96, height - 64)))
+            items: det.moreBy
         }
     }
 }

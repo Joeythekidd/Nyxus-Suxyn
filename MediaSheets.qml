@@ -34,7 +34,18 @@ FocusScope {
         sh.nameCb = cb;
         nameField.text = init || "";
         sh.which = "name";
-        Qt.callLater(function () { nameField.inputItem.forceActiveFocus(); nameField.inputItem.selectAll(); });
+        nameField.inputItem.forceActiveFocus();
+        selectSoon.target = nameField;
+        selectSoon.restart();
+    }
+    // The field takes focus a frame later and puts the cursor at the end on
+    // focus-in; selecting after that means typing REPLACES the suggested name
+    // (found by the harness: "New Playlist" + typing gave "New PlaylistTest List").
+    Timer {
+        id: selectSoon
+        property var target: null
+        interval: 60
+        onTriggered: if (selectSoon.target) { selectSoon.target.inputItem.forceActiveFocus(); selectSoon.target.inputItem.selectAll(); }
     }
     function acceptName() {
         var t = nameField.text.trim();
@@ -94,7 +105,9 @@ FocusScope {
         smartName.text = sh.draft.name;
         smartLimit.text = sh.draft.limit ? String(sh.draft.limit) : "";
         sh.which = "smart";
-        Qt.callLater(function () { smartName.inputItem.forceActiveFocus(); smartName.inputItem.selectAll(); });
+        smartName.inputItem.forceActiveFocus();
+        selectSoon.target = smartName;
+        selectSoon.restart();
     }
     function setRule(i, patch) {
         var d = JSON.parse(JSON.stringify(sh.draft));

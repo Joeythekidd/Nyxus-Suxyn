@@ -169,8 +169,11 @@ Item {
                     case "next":
                         return p("M 3.6 3.6 L 3.6 12.4 L 10.4 8 Z");
                     case "note":
-                        return p("M 6.2 9.4 a 2.1 1.7 0 1 0 0.02 0 Z "
-                               + "M 12.4 8.0 a 1.7 1.4 0 1 0 0.02 0 Z");
+                        // app/media 2026-11-30: built by hand, because p() also scaled the
+                        // arc FLAGS ("0 1 0" -> "0 2.5 0" at size 40), which is not a valid
+                        // path, so the note heads vanished at every size but 16.
+                        return "M " + (6.2 * u) + " " + (9.4 * u) + " a " + (2.1 * u) + " " + (1.7 * u) + " 0 1 0 " + (0.02 * u) + " 0 Z "
+                             + "M " + (12.4 * u) + " " + (8.0 * u) + " a " + (1.7 * u) + " " + (1.4 * u) + " 0 1 0 " + (0.02 * u) + " 0 Z";
                     case "heart-fill":
                         return p("M 8 13.2 C 3.1 9.8 1.8 7.6 1.8 5.7 C 1.8 3.9 3.2 2.6 4.9 2.6 C 6.3 2.6 7.4 3.4 8 4.6 "
                                + "C 8.6 3.4 9.7 2.6 11.1 2.6 C 12.8 2.6 14.2 3.9 14.2 5.7 C 14.2 7.6 12.9 9.8 8 13.2 Z");

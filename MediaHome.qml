@@ -37,10 +37,23 @@ Item {
         for (var k = 0; k < g.length; k++) if (ML.matchText(g[k].name, home.q)) out.push(Object.assign({ _kind: "genre" }, g[k]));
         return out.slice(0, 24);
     }
-    readonly property var best: home.artistHits.length && ML.fold(home.artistHits[0].name).indexOf(ML.fold(home.q.trim())) === 0
-                                ? { kind: "artist", it: home.artistHits[0] }
-                                : (home.albumHits.length ? { kind: "album", it: home.albumHits[0] }
-                                : (home.artistHits.length ? { kind: "artist", it: home.artistHits[0] } : null))
+    // Best match: the name itself matching beats a match through another field
+    // (an album found only because its ARTIST matched is not the best answer).
+    function score(name) {
+        var n = ML.fold(name), q = ML.fold(home.q.trim());
+        if (!q.length) return 0;
+        if (n === q) return 4;
+        if (n.indexOf(q) === 0) return 3;
+        var words = n.split(/[^a-z0-9]+/);
+        for (var i = 0; i < words.length; i++) if (words[i].indexOf(q) === 0) return 2;
+        return n.indexOf(q) >= 0 ? 1.5 : 1;
+    }
+    readonly property var best: {
+        var top = null, s = 0, i;
+        for (i = 0; i < home.artistHits.length; i++) { var sa = home.score(home.artistHits[i].name) + 0.1; if (sa > s) { s = sa; top = { kind: "artist", it: home.artistHits[i] }; } }
+        for (i = 0; i < home.albumHits.length; i++) { var sb = home.score(home.albumHits[i].title); if (sb > s) { s = sb; top = { kind: "album", it: home.albumHits[i] }; } }
+        return top;
+    }
 
     readonly property string greeting: {
         var h = new Date(home.a.nowTs * 1000).getHours();

@@ -34,6 +34,7 @@ Item {
             id: cardCol
             x: Theme.s5; y: Theme.s5
             width: card.width - 2 * Theme.s5
+            height: card.height - 2 * Theme.s5
             spacing: Theme.s3
             RowLayout {
                 Layout.fillWidth: true
@@ -299,8 +300,9 @@ Item {
                         }
                         Text { text: qsTr("no pause between songs"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                     }
-                    Text { text: qsTr("Speed"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                    Text { Layout.columnSpan: 2; text: qsTr("Speed"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                     AppSeg {
+                        Layout.columnSpan: 2
                         small: true
                         readonly property real cur: tone.a.viaIpc ? Number(tone.a.ipc.speed || 1) : Number(tone.a.prefs.speed || 1)
                         options: [{ value: 0.75, label: "0.75×" }, { value: 1, label: "1×" }, { value: 1.25, label: "1.25×" }, { value: 1.5, label: "1.5×" }, { value: 2, label: "2×" }]

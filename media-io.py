@@ -1047,6 +1047,8 @@ def _track(path: str, rec: dict, genre: str) -> dict:
         "format": rec.get("format") or Path(path).suffix.lower().lstrip("."),
         "added": int(rec.get("added") or rec.get("mtime") or 0),
         "size": int(rec.get("size") or 0),
+        "rate": int(rec.get("rate") or 0),
+        "bits": int(rec.get("bits") or 0),
     }
 
 

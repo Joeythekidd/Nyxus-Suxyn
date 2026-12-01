@@ -62,14 +62,6 @@ AppWindow {
                     renderType: Theme.textCrisp
                 }
                 Item {
-                    visible: !!mini.a.curTrack && !mini.a.curTrack.stream
-                    implicitWidth: 30; implicitHeight: 30
-                    readonly property bool on: mini.a.curTrack ? mini.a.lovedOf(mini.a.curTrack) : false
-                    MediaGlyph { anchors.centerIn: parent; name: parent.on ? "heart-fill" : "heart"; size: 16; color: parent.on ? Theme.copper : Theme.textMuted }
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: mini.a.love([mini.a.curPath], !parent.on) }
-                }
-                Item {
                     implicitWidth: 30; implicitHeight: 30
                     MediaGlyph { anchors.centerIn: parent; name: mini.a.muted ? "mute" : "vol"; size: 16; color: mini.a.muted ? Theme.copperGlow : Theme.textMuted }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }

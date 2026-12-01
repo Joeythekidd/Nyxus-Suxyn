@@ -360,36 +360,58 @@ Item {
                 }
             }
         }
-        AppCap { label: qsTr("Possible duplicates"); visible: (src.a.care.dups || []).length > 0 }
-        ListView {
+        // what needs a look, each row one click from fixing it (Get info)
+        RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            model: src.a.care.dups || []
-            delegate: Item {
-                id: du
-                required property var modelData
-                width: ListView.view.width
-                height: 44
-                HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: duHov.hovered }
-                Text { x: Theme.s3; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.6; elide: Text.ElideRight
-                       text: du.modelData.title + (du.modelData.artist ? "  —  " + du.modelData.artist : ""); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
-                Text { anchors.right: btns.left; anchors.rightMargin: Theme.s4; anchors.verticalCenter: parent.verticalCenter
-                       text: qsTr("%1 copies").arg(du.modelData.n); color: Theme.copperGlow; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
-                Row {
-                    id: btns
-                    anchors.right: parent.right; anchors.rightMargin: Theme.s3
-                    anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.s5
+            Repeater {
+                model: [
+                    { cap: qsTr("Possible duplicates"), kind: "dups", none: qsTr("No duplicate titles.") },
+                    { cap: qsTr("Without cover art"), kind: "noart", none: qsTr("Every song has a cover.") },
+                    { cap: qsTr("Missing artist or album"), kind: "untagged", none: qsTr("Every song is tagged.") }
+                ]
+                delegate: ColumnLayout {
+                    id: col
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
                     spacing: Theme.s2
-                    AppGhost { compact: true; icon: "search"; mark: qsTr("Show them"); onTapped: src.a.showPaths(du.modelData.paths || [], du.modelData.title) }
+                    readonly property var rows: col.modelData.kind === "dups" ? (src.a.care.dups || [])
+                        : src.a.tracks.filter(function (t) { return col.modelData.kind === "noart" ? !t.art : !(t.artist && t.album); }).slice(0, 200)
+                    AppCap { label: col.modelData.cap + " · " + col.rows.length }
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        model: col.rows
+                        delegate: Item {
+                            id: cr
+                            required property var modelData
+                            width: ListView.view.width
+                            height: 40
+                            readonly property bool dup: col.modelData.kind === "dups"
+                            HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: crHov.hovered }
+                            Column {
+                                x: Theme.s3; anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - 2 * Theme.s3
+                                Text { width: parent.width; text: cr.modelData.title + (cr.dup ? "  ×" + cr.modelData.n : ""); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                                Text { width: parent.width; text: cr.dup ? (cr.modelData.artist || "") : (cr.modelData.path || ""); color: Theme.textDim; font.family: cr.dup ? Theme.fUi : Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideMiddle; renderType: Theme.textCrisp }
+                            }
+                            HoverHandler { id: crHov; cursorShape: Qt.PointingHandCursor }
+                            TapHandler {
+                                onTapped: cr.dup ? src.a.showPaths(cr.modelData.paths || [], cr.modelData.title) : src.a.sheetsRef().showInfo(cr.modelData.path)
+                            }
+                        }
+                        Text {
+                            visible: col.rows.length === 0
+                            anchors.centerIn: parent
+                            text: col.modelData.none
+                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
+                        }
+                    }
                 }
-                HoverHandler { id: duHov }
-            }
-            Text {
-                visible: (src.a.care.dups || []).length === 0 && src.a.care.total !== undefined
-                anchors.centerIn: parent
-                text: qsTr("No duplicate titles. Everything looks tidy.")
-                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
             }
         }
     }
