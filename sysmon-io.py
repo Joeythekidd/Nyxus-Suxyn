@@ -638,8 +638,15 @@ def _gpu() -> dict:
                         "clockReason": reason(6, "clocks.sm"),
                     }
             except (OSError, subprocess.SubprocessError):
-                return {"present": False, "reason": "nvidia-smi failed or timed out"}
-        return {"present": False, "reason": "nvidia-smi unavailable"}
+                pass
+        # The card is there (the driver is loaded) but gave no reading: keep it
+        # on the page with the reason instead of making the GPU disappear.
+        why = "nvidia-smi is not installed" if not smi else "nvidia-smi gave no reading"
+        return {"present": True, "vendor": "nvidia", "name": "NVIDIA GPU", "asleep": False, "slot": slot,
+                "unreadable": True, "utilPct": None, "utilReason": why,
+                "memUsedMb": None, "memUsedReason": why, "memTotalMb": None, "memTotalReason": why,
+                "tempC": None, "tempReason": why, "powerW": None, "powerReason": why,
+                "powerLimitW": None, "powerLimitReason": why, "clockMhz": None, "clockReason": why}
     for p in sorted(Path("/sys/class/drm").glob("card*/device/gpu_busy_percent")):
         try:
             util = int(p.read_text().strip())
@@ -1116,6 +1123,7 @@ def _snapshot(want_procs: bool, cap: int = 160) -> dict:
     return {
         "ok": True,
         "host": os.uname().nodename,
+        "user": _uname(os.getuid()),
         "kernel": os.uname().release,
         "uptime": uptime_text,
         "uptimeSecs": uptime_secs,
@@ -1769,6 +1777,7 @@ def _conns() -> dict:
     tbl = _net_table()
     owner = {}
     own_seen = 0
+    readable = []
     try:
         for n in os.listdir("/proc"):
             if not n.isdigit():
@@ -1778,6 +1787,7 @@ def _conns() -> dict:
             except OSError:
                 continue
             own_seen += 1
+            readable.append(int(n))
             name = None
             for fd in fds:
                 try:
@@ -1807,7 +1817,7 @@ def _conns() -> dict:
     for r in rows:
         if r["pid"] is not None:
             by_pid[str(r["pid"])] = by_pid.get(str(r["pid"]), 0) + 1
-    return {"ok": True, "rows": rows[:700], "total": len(rows), "byPid": by_pid,
+    return {"ok": True, "rows": rows[:700], "total": len(rows), "byPid": by_pid, "readable": readable,
             "visibleProcs": own_seen,
             "ownerNote": "Owners are shown for your own processes; other users' sockets stay unattributed."}
 
@@ -2299,6 +2309,16 @@ def _export_history(outdir: str) -> dict:
 def main() -> int:
     argv = sys.argv[1:]
     cmd = argv[0] if argv else "snapshot"
+
+    # Preview-harness hook ONLY: the fenced render harness has no D-Bus (so no
+    # systemctl) and no compositor config, so it replays a reading recorded on
+    # the real machine. Never set on a live desktop.
+    replay = os.environ.get("SYSMON_REPLAY_DIR") or ""
+    if replay and cmd in ("services", "session"):
+        f = Path(replay) / f"{cmd}.json"
+        if f.exists():
+            sys.stdout.write(f.read_text())
+            return 0
 
     if cmd in ("kill", "signal"):  # `kill PID [SIG]` keeps the old IPC contract
         out = _signal(argv[1] if len(argv) > 1 else "",

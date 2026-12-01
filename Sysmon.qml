@@ -70,7 +70,7 @@ AppWindow {
     property var procs: []
     property bool landed: false
     property bool everLoaded: false
-    readonly property string me: Quickshell.env("USER") || ""
+    property string me: Quickshell.env("USER") || ""
     readonly property string homeDir: Quickshell.env("HOME") || ""
 
     // ── on-demand sections (only fetched while their page shows) ──────
@@ -94,7 +94,8 @@ AppWindow {
         return raw.length ? raw.split(",") : ["name", "pid", "user", "state", "cpu", "mem", "disk", "net", "gpu"];
     }
     property var colW: ({})
-    property var collapsed: ({ "2": true })      // kthreadd's ~200 kernel threads start folded
+    property var collapsed: ({})
+    property bool kFolded: false                  // kthreadd's ~200 kernel threads start folded (once)
     property int selPid: 0
     property string actMsg: ""
     property string actVerb: ""
@@ -108,6 +109,8 @@ AppWindow {
     readonly property var conns: win.net.conns || ({})
     readonly property var hottest: win.temps.hottest || null
     readonly property var devList: (win.disk.devices || [])
+    // zram is compressed RAM, not a disk: it lives on the Memory page.
+    readonly property var diskCards: win.devList.filter(function (d) { return String(d.name).indexOf("zram") !== 0; })
     readonly property var fsList: (win.disk.fs || [])
     readonly property var ifaceList: (win.net.ifaces || [])
     readonly property var cores: (win.cpu.cores || [])
@@ -171,8 +174,9 @@ AppWindow {
     readonly property color cIce: Theme.tokenAccentPrimary
     readonly property color cPlum: Theme.plum
     readonly property color cLav: Theme.plumGlow
-    readonly property color cWarm: Theme.gold
-    readonly property color cWarmGlow: Theme.goldGlow
+    readonly property color cWarm: Theme.copper
+    readonly property color cWarmGlow: Theme.copperGlow
+    readonly property color cWarmDeep: Theme.copperDeep
     readonly property color cHot: Theme.danger
     readonly property color cOk: Theme.ok
     readonly property color accentHair: Theme.tokenAccentHairline
@@ -445,6 +449,7 @@ AppWindow {
     }
     function ingest(j) {
         win.host = j.host || win.host;
+        if (j.user) win.me = j.user;
         win.kernel = j.kernel || win.kernel;
         win.uptime = j.uptime || "";
         win.uptimeSecs = Number(j.uptimeSecs) || 0;
@@ -464,8 +469,19 @@ AppWindow {
         win.cpuInfo = j.cpuInfo || ({});
         win.diskInfo = j.diskInfo || ({});
         win.reasons = j.reasons || ({});
-        if (j.procs !== undefined && j.procs !== null)
+        if (j.procs !== undefined && j.procs !== null) {
             win.procs = j.procs;
+            if (!win.kFolded && win.procView === "tree") {
+                for (var q = 0; q < j.procs.length; q++)
+                    if (j.procs[q].name === "kthreadd") {
+                        var cf = Object.assign({}, win.collapsed);
+                        cf[String(j.procs[q].pid)] = true;
+                        win.collapsed = cf;
+                        win.kFolded = true;
+                        break;
+                    }
+            }
+        }
 
         if (!win.everLoaded)
             win.seedFromSys();
@@ -683,6 +699,18 @@ AppWindow {
         return out;
     }
     readonly property var netByPid: (win.connData && win.connData.byPid) ? win.connData.byPid : ({})
+    readonly property var netReadable: {
+        var m = {}, a = (win.connData && win.connData.readable) ? win.connData.readable : [];
+        for (var i = 0; i < a.length; i++) m[String(a[i])] = true;
+        return m;
+    }
+    // Open sockets of a process; 0 when we could read its fds and found none;
+    // -1 (shown "—") when the kernel would not let us look (another user's).
+    function netCount(pid) {
+        var n = win.netByPid[String(pid)];
+        if (n !== undefined) return Number(n);
+        return win.netReadable[String(pid)] ? 0 : -1;
+    }
 
     // ── process table ─────────────────────────────────────────────────
     readonly property var colDefs: [
@@ -753,7 +781,7 @@ AppWindow {
         if (k === "pid") return p.pid || 0;
         if (k === "mem") return p.rssKb || 0;
         if (k === "disk") return (win.hasNum(p.rBps) || win.hasNum(p.wBps)) ? (Number(p.rBps) || 0) + (Number(p.wBps) || 0) : -1;
-        if (k === "net") { var nc = win.netByPid[String(p.pid)]; return nc === undefined ? -1 : nc; }
+        if (k === "net") return win.netCount(p.pid);
         if (k === "gpu") { var g = win.gpuByPid[String(p.pid)]; return g ? g.pct : -1; }
         if (k === "threads") return p.threads || 0;
         if (k === "nice") return p.nice || 0;
@@ -829,7 +857,7 @@ AppWindow {
     function _procRow(e) {
         var p = e.p;
         var c = Number(p.cpu), rb = Number(p.rBps), wb = Number(p.wBps);
-        var g = win.gpuByPid[String(p.pid)], nc = win.netByPid[String(p.pid)];
+        var g = win.gpuByPid[String(p.pid)];
         return {
             pid: Number(p.pid) || 0, ppid: Number(p.ppid) || 0, name: String(p.name || ""), cmd: String(p.cmd || ""),
             user: String(p.user || ""), state: String(p.state || ""),
@@ -839,7 +867,7 @@ AppWindow {
             wBps: (p.wBps === null || p.wBps === undefined || isNaN(wb)) ? -1 : wb,
             threads: Number(p.threads) || 0, nice: Number(p.nice) || 0,
             cpuSecs: Number(p.cpuSecs) || 0, startEpoch: Number(p.startEpoch) || 0,
-            gpu: g ? Number(g.pct) : -1, net: nc === undefined ? -1 : Number(nc),
+            gpu: g ? Number(g.pct) : -1, net: win.netCount(p.pid),
             depth: e.depth, kids: e.kids, folded: !!win.collapsed[String(p.pid)]
         };
     }
@@ -1274,6 +1302,17 @@ AppWindow {
             })
         }
     }
+    readonly property string desktopName: Quickshell.env("XDG_CURRENT_DESKTOP") || "Hyprland"
+    // dex (the session's autostart runner) honours OnlyShowIn / NotShowIn, so
+    // an entry for GNOME only never starts here even when it is switched on.
+    function startsHere(r) {
+        var me = win.desktopName.split(":");
+        var only = String(r.onlyShowIn || "").split(";").filter(function (x) { return x.length; });
+        var not = String(r.notShowIn || "").split(";").filter(function (x) { return x.length; });
+        if (only.length && !only.some(function (x) { return me.indexOf(x) >= 0; })) return false;
+        if (not.some(function (x) { return me.indexOf(x) >= 0; })) return false;
+        return true;
+    }
     function setStartup(row, on) {
         toggleProc.what = row.name;
         toggleProc.command = ["python3", win.io(), "startup-toggle", row.file, on ? "on" : "off"];
@@ -1394,8 +1433,22 @@ AppWindow {
         function pause(on: string): string { win.paused = on === "1" || on === "true"; return String(win.paused); }
     }
 
+    // Read-only probes for the interaction test and IPC (no side effects).
+    readonly property bool askShown: ask.shown
+    readonly property string askTitle: ask.title
+    readonly property bool affShown: affSheet.shown
+    readonly property bool alertSheetShown: alertSheet.shown
+    readonly property int rowCount: procModel.count
+    function rowPid(i) { return i >= 0 && i < procModel.count ? procModel.get(i).pid : 0; }
+    function answerAsk(id) { ask.pick(id); }
+    function focusTable() { procList.forceActiveFocus(); }
+    readonly property bool tableFocused: procList.activeFocus
+    readonly property bool searchFocused: filtField.editing
+
     // Harness scripting hook (Run.qml in the pv tree calls it; unused live).
+    property real pvHover: -1          // render-only: crosshair at this fraction of each chart
     function pvAct(k, v) {
+        if (k === "hover") { win.pvHover = Number(v); return "hover " + v; }
         if (k === "tab") win.tab = v;
         else if (k === "range") SettingsStore.setValue("app_mon_graph_span", Number(v));
         else if (k === "view") win.procView = v;
@@ -1556,7 +1609,7 @@ AppWindow {
         property string emptyText: qsTr("gathering…")
         implicitHeight: 120
         clip: false
-        readonly property int axisW: ch.axis ? 44 : 0
+        readonly property int axisW: ch.axis ? 58 : 0
         readonly property int axisH: ch.axis ? 14 : 0
         readonly property real spanMs: win.rangeSecs * 1000
         readonly property var g: (ch.visible && plot.width > 4 && plot.height > 4 && win.histRev >= 0) ? ch.build() : null
@@ -1624,9 +1677,10 @@ AppWindow {
         }
         function col(i) { return i < ch.series.length ? ch.series[i].color : "transparent"; }
         // hover
+        readonly property real hoverX: hov.hovered ? hov.point.position.x : (win.pvHover >= 0 && ch.axis ? win.pvHover * plot.width : -1)
         readonly property int hoverIdx: {
-            if (!hov.hovered || !ch.g || !win.hist.t.length) return -1;
-            var T = win.hist.t, t = ch.g.t0 + hov.point.position.x / Math.max(1, plot.width) * ch.spanMs;
+            if (ch.hoverX < 0 || !ch.g || !win.hist.t.length) return -1;
+            var T = win.hist.t, t = ch.g.t0 + ch.hoverX / Math.max(1, plot.width) * ch.spanMs;
             var lo = 0, hi = T.length - 1;
             while (lo < hi) { var mid = (lo + hi) >> 1; if (T[mid] < t) lo = mid + 1; else hi = mid; }
             if (lo > 0 && Math.abs(T[lo - 1] - t) < Math.abs(T[lo] - t)) lo--;
@@ -2432,7 +2486,7 @@ AppWindow {
                 Text {
                     Layout.fillWidth: true
                     text: win.paused ? qsTr("Updates paused · Ctrl+P resumes")
-                          : win.everLoaded ? qsTr("every %1 s · %2 samples").arg(win.refreshSecs).arg(win.hist.t.length) : ""
+                          : win.everLoaded ? qsTr("every %1 s · %2 samples · %3 kept").arg(win.refreshSecs).arg(win.histRev >= 0 ? win.hist.t.length : 0).arg(win.agoText(Math.round(win.histKeepMs / 1000))) : ""
                     color: win.paused ? win.cWarmGlow : FaceKit.instDim
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tMicro
@@ -2510,7 +2564,7 @@ AppWindow {
                         kicker: qsTr("THERMAL")
                         value: win.hasNum(win.cpuTempC) ? win.cpuTempC.toFixed(0) : "—"
                         unit: "°C"
-                        sub: win.fanList.length ? qsTr("fans %1").arg(win.fanList.map(function (f) { return f.rpm; }).join(" · ")) : (win.hottest ? win.hottest.name : "—")
+                        sub: win.fanList.length ? qsTr("fans %1 rpm").arg(win.fanList.filter(function (f) { return f.rpm > 0; }).map(function (f) { return f.rpm; }).join(" · ") || "0") : (win.hottest ? win.hottest.name : "—")
                         tid: "Thermal"
                         level: win.hasNum(win.cpuTempC) && win.cpuTempC >= win.tempAlert ? 2 : (win.hasNum(win.cpuTempC) && win.cpuTempC >= 75 ? 1 : 0)
                         series: [{ key: "cpuT", color: win.cWarmGlow, label: qsTr("CPU") }]
@@ -2626,8 +2680,19 @@ AppWindow {
                         title: qsTr("ALERTS")
                         note: win.alerts.length ? qsTr("%1 active").arg(win.alerts.length) : qsTr("all clear")
                         noteColor: win.anyHot ? win.cHot : win.alerts.length ? win.cWarmGlow : win.cOk
-                        trailing: [ Btn { mark: qsTr("Rules"); icon: "sliders"; onTapped: alertSheet.shown = true } ]
+                        trailing: [ Btn { mark: qsTr("Rules"); icon: "gear"; onTapped: alertSheet.shown = true } ]
+                        Text {
+                            visible: win.alertLog.length === 0
+                            Layout.fillWidth: true
+                            text: qsTr("No alerts this session. Monitor watches CPU above %1%, memory above %2%, disks above %3% full, temperatures above %4 °C and a low battery, each held for %5 s.")
+                                  .arg(win.cpuAlert).arg(win.memAlert).arg(win.diskAlert).arg(win.tempAlert).arg(win.alertHold)
+                            wrapMode: Text.WordWrap
+                            color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            renderType: Theme.textCrisp
+                        }
+                        Item { visible: win.alertLog.length === 0; Layout.fillHeight: true }
                         ListView {
+                            visible: win.alertLog.length > 0
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
@@ -2651,15 +2716,6 @@ AppWindow {
                                 HoverHandler { id: alHov; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: win.tab = al.modelData.tab }
                             }
-                        }
-                        Text {
-                            visible: win.alertLog.length === 0
-                            Layout.fillWidth: true
-                            text: qsTr("No alerts this session. Monitor watches CPU above %1%, memory above %2%, disks above %3% full, temperatures above %4 °C and a low battery, each held for %5 s.")
-                                  .arg(win.cpuAlert).arg(win.memAlert).arg(win.diskAlert).arg(win.tempAlert).arg(win.alertHold)
-                            wrapMode: Text.WordWrap
-                            color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
-                            renderType: Theme.textCrisp
                         }
                     }
                     Panel {
@@ -2825,6 +2881,17 @@ AppWindow {
                                 height: 30
                                 readonly property bool on: win.selPid === pr.pid
                                 RowBg { anchors.fill: parent; on: pr.on; lit: prHov.hovered }
+                                // under the cells, so the tree's fold arrow keeps its own click
+                                MouseArea {
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.LeftButton
+                                    onClicked: {
+                                        win.selPid = pr.pid;
+                                        procList.forceActiveFocus();
+                                        if (win.detailPid) win.openDetail(pr.pid);
+                                    }
+                                    onDoubleClicked: win.openDetail(pr.pid)
+                                }
                                 Row {
                                     anchors.fill: parent
                                     spacing: 0
@@ -2854,6 +2921,7 @@ AppWindow {
                                                 font.pixelSize: Theme.tCaption
                                                 renderType: Theme.textCrisp
                                                 TapHandler { onTapped: win.toggleCollapse(pr.pid) }
+                                                readonly property int foldPid: pr.pid
                                             }
                                             CellText {
                                                 anchors.fill: parent
@@ -2873,10 +2941,6 @@ AppWindow {
                                     }
                                 }
                                 HoverHandler { id: prHov }
-                                TapHandler {
-                                    onTapped: { win.selPid = pr.pid; procList.forceActiveFocus(); if (win.detailPid) win.openDetail(pr.pid); }
-                                    onDoubleTapped: win.openDetail(pr.pid)
-                                }
                                 TapHandler {
                                     acceptedButtons: Qt.RightButton
                                     onTapped: { procList.forceActiveFocus(); win.openProcMenu(pr.pid); }
@@ -2980,7 +3044,7 @@ AppWindow {
                                     Item {
                                         Layout.fillWidth: true
                                         implicitHeight: 22
-                                        visible: dcol.d && dcol.d.ppid > 0
+                                        visible: !!(dcol.d && dcol.d.ppid > 0)
                                         RowBg { anchors.fill: parent; lit: parHov.hovered }
                                         CellText { anchors.fill: parent; anchors.leftMargin: 6; text: qsTr("Parent: %1 (%2)").arg(dcol.d ? dcol.d.ppidName || "?" : "").arg(dcol.d ? dcol.d.ppid : ""); color: win.cTeal }
                                         HoverHandler { id: parHov; cursorShape: Qt.PointingHandCursor }
@@ -3024,7 +3088,7 @@ AppWindow {
                                         }
                                     }
                                     Text {
-                                        visible: dcol.d && dcol.d.reasons && dcol.d.reasons.fds
+                                        visible: !!(dcol.d && dcol.d.reasons && dcol.d.reasons.fds)
                                         Layout.fillWidth: true
                                         text: dcol.d && dcol.d.reasons ? (dcol.d.reasons.fds || "") : ""
                                         wrapMode: Text.WordWrap
@@ -3033,14 +3097,15 @@ AppWindow {
                                     }
                                 }
                             }
-                            Flow {
+                            RowLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.s2
                                 Btn { mark: qsTr("End task"); primary: true; visible: win.detailPid > 1; onTapped: win.askAction("term") }
                                 Btn { mark: qsTr("Force quit"); visible: win.detailPid > 1; onTapped: win.askAction("kill") }
                                 Btn { mark: dcol.p && dcol.p.state === "T" ? qsTr("Resume") : qsTr("Pause"); visible: win.detailPid > 1; onTapped: win.askAction(dcol.p && dcol.p.state === "T" ? "cont" : "stop") }
-                                Btn { mark: qsTr("Open location"); visible: !!(dcol.d && dcol.d.exeDir); onTapped: win.openInFiles(dcol.d.exeDir) }
-                                Btn { mark: qsTr("More…"); onTapped: win.openProcMenu(win.detailPid) }
+                                Item { Layout.fillWidth: true }
+                                Btn { mark: ""; icon: "folder"; visible: !!(dcol.d && dcol.d.exeDir); onTapped: win.openInFiles(dcol.d.exeDir) }
+                                Btn { mark: ""; icon: "menu"; onTapped: win.openProcMenu(win.detailPid) }
                             }
                         }
                     }
@@ -3284,8 +3349,7 @@ AppWindow {
                 }
                 Flickable {
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredHeight: 5
+                    Layout.preferredHeight: Math.min(devGrid.implicitHeight, 410)
                     clip: true
                     contentWidth: width
                     contentHeight: devGrid.implicitHeight
@@ -3293,11 +3357,11 @@ AppWindow {
                     GridLayout {
                         id: devGrid
                         width: parent.width
-                        columns: win.devList.length > 1 ? 2 : 1
+                        columns: win.diskCards.length > 1 ? 2 : 1
                         rowSpacing: Theme.s3
                         columnSpacing: Theme.s3
                         Repeater {
-                            model: win.devList
+                            model: win.diskCards
                             Panel {
                                 id: dv
                                 required property var modelData
@@ -3334,7 +3398,6 @@ AppWindow {
                 Panel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.preferredHeight: 4
                     title: qsTr("FILESYSTEMS")
                     note: qsTr("double-click to open in Files")
                     RowLayout {
@@ -3383,7 +3446,7 @@ AppWindow {
                                 CellText { Layout.preferredWidth: 74; alignRight: true; mono: true; rightPadding: 6; text: win.hasNum(fr.modelData.inodePct) ? win.pct1(fr.modelData.inodePct) : qsTr("n/a"); dim: true }
                             }
                             HoverHandler { id: frHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onDoubleTapped: win.openInFiles(fr.modelData.mount) }
+                            MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onDoubleClicked: win.openInFiles(fr.modelData.mount) }
                             TapHandler {
                                 acceptedButtons: Qt.RightButton
                                 onTapped: Menu.openAtPointer([
@@ -3409,8 +3472,7 @@ AppWindow {
                 }
                 Flickable {
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredHeight: 5
+                    Layout.preferredHeight: Math.min(ifGrid.implicitHeight, 440)
                     clip: true
                     contentWidth: width
                     contentHeight: ifGrid.implicitHeight
@@ -3463,7 +3525,6 @@ AppWindow {
                 Panel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.preferredHeight: 4
                     title: qsTr("CONNECTIONS")
                     note: win.connData.total !== undefined ? qsTr("%1 sockets · owners shown for your own programs").arg(win.connData.total) : qsTr("reading…")
                     trailing: [
@@ -3505,7 +3566,7 @@ AppWindow {
                                 CellText { Layout.preferredWidth: 160; text: cr.modelData.proc ? cr.modelData.proc + "  " + cr.modelData.pid : qsTr("(other user)"); dim: !cr.modelData.proc }
                             }
                             HoverHandler { id: crHov; cursorShape: cr.modelData.pid ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                            TapHandler { onDoubleTapped: if (cr.modelData.pid) win.showProcess(cr.modelData.pid) }
+                            MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onDoubleClicked: if (cr.modelData.pid) win.showProcess(cr.modelData.pid) }
                             TapHandler {
                                 acceptedButtons: Qt.RightButton
                                 onTapped: Menu.openAtPointer([
@@ -3543,7 +3604,7 @@ AppWindow {
                             Layout.fillHeight: true
                             Layout.preferredWidth: 1
                             title: (gp.modelData.vendor === "nvidia" ? "NVIDIA · " : gp.modelData.vendor === "intel" ? "INTEL · " : "") + String(gp.modelData.name || "GPU").replace("NVIDIA ", "")
-                            note: gp.modelData.asleep ? qsTr("asleep — powered down, no work") : win.pct1(gp.modelData.utilPct)
+                            note: gp.modelData.asleep ? qsTr("asleep — powered down, no work") : gp.modelData.unreadable ? qsTr("no reading — %1").arg(gp.modelData.utilReason) : win.pct1(gp.modelData.utilPct)
                             noteColor: gp.modelData.asleep ? win.cLav : Theme.textDim
                             Chart {
                                 Layout.fillWidth: true
@@ -3614,7 +3675,7 @@ AppWindow {
                                 CellText { Layout.preferredWidth: 90; alignRight: true; mono: true; rightPadding: 6; dim: true; text: win.hasNum(gr.modelData.memMb) ? Math.round(gr.modelData.memMb) + " MiB" : "—" }
                             }
                             HoverHandler { id: grHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onDoubleTapped: win.showProcess(gr.modelData.pid) }
+                            MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onDoubleClicked: win.showProcess(gr.modelData.pid) }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.openProcMenu(gr.modelData.pid) }
                         }
                         Text {
@@ -3791,7 +3852,9 @@ AppWindow {
                                     .concat([{ key: "pkgW", color: win.cWarm, label: qsTr("CPU package"), fill: false }])
                             yMax: 0; floorMax: 10
                             fmt: function (v) { return Number(v).toFixed(1) + " W"; }
-                            emptyText: qsTr("no power readings yet")
+                            emptyText: win.bat && win.bat.status !== "Discharging" && !win.hasNum(win.power.packageW)
+                                       ? qsTr("No readable power draw right now: the battery is %1 (no current flowing) and the CPU energy counter is root-only.").arg(String(win.bat.status).toLowerCase())
+                                       : qsTr("gathering…")
                         }
                         InfoLine { label: qsTr("Adapter"); value: win.power.mains && win.power.mains.length ? win.power.mains.map(function (m) { return m.name + (m.online ? qsTr(" online") : qsTr(" offline")); }).join(", ") : "—" }
                         InfoLine { label: qsTr("Profile"); value: win.nn(win.power.profile); sub: win.power.platformProfile ? qsTr("firmware: %1").arg(win.power.platformProfile) : "" }
@@ -3810,14 +3873,14 @@ AppWindow {
                 PageHead {
                     title: qsTr("Startup")
                     showRange: false
-                    sub: qsTr("%1 apps start when you sign in · %2 started by the desktop").arg(win.startupApps.rows.filter(function (r) { return r.enabled; }).length).arg(win.session.rows.length)
+                    sub: qsTr("%1 apps start when you sign in · %2 started by the desktop").arg(win.startupApps.rows.filter(function (r) { return r.enabled && win.startsHere(r); }).length).arg(win.session.rows.length)
                 }
                 Panel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: 5
                     title: qsTr("APPS THAT START WHEN YOU SIGN IN")
-                    note: qsTr("switching one off writes your own copy; system files are never changed")
+                    note: qsTr("off = your own override · system files untouched")
                     trailing: [ Btn { mark: qsTr("Open folder"); icon: "folder"; onTapped: win.openInFiles(win.startupApps.userDir || (win.homeDir + "/.config/autostart")) } ]
                     ListView {
                         Layout.fillWidth: true
@@ -3842,8 +3905,10 @@ AppWindow {
                                     CellText { Layout.fillWidth: true; text: su.modelData.name; font.weight: Font.Medium; color: su.modelData.enabled ? Theme.text : FaceKit.instMuted }
                                     CellText { Layout.fillWidth: true; text: (su.modelData.comment ? su.modelData.comment + "  ·  " : "") + su.modelData.exec; dim: true; font.pixelSize: Theme.tMicro }
                                 }
-                                CellText { Layout.preferredWidth: 90; text: su.modelData.onlyShowIn ? qsTr("only %1").arg(su.modelData.onlyShowIn.replace(/;$/, "")) : su.modelData.scope === "user" ? qsTr("yours") : qsTr("system"); dim: true }
-                                CellText { Layout.preferredWidth: 70; text: su.modelData.enabled ? qsTr("On") : qsTr("Off"); color: su.modelData.enabled ? win.cTeal : FaceKit.instMuted; alignRight: true }
+                                CellText { Layout.preferredWidth: 150; text: !win.startsHere(su.modelData) ? qsTr("%1 only").arg(String(su.modelData.onlyShowIn || "").replace(/;$/, "").replace(/;/g, ", ") || qsTr("other desktops")) : su.modelData.scope === "user" ? qsTr("yours") : qsTr("system"); dim: true }
+                                CellText { Layout.preferredWidth: 110; alignRight: true
+                                    text: !su.modelData.enabled ? qsTr("Off") : win.startsHere(su.modelData) ? qsTr("On") : qsTr("not on %1").arg(win.desktopName)
+                                    color: su.modelData.enabled && win.startsHere(su.modelData) ? win.cTeal : FaceKit.instMuted }
                                 SetSwitch {
                                     checked: su.modelData.enabled
                                     onToggled: function (v) { win.setStartup(su.modelData, v); }
@@ -3906,8 +3971,8 @@ AppWindow {
                     Panel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 2
-                        title: qsTr("BACKGROUND SERVICES AT SIGN-IN")
-                        note: qsTr("user services · read-only")
+                        title: qsTr("USER SERVICES")
+                        note: qsTr("start at sign-in · read-only")
                         ListView {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -3925,7 +3990,7 @@ AppWindow {
                                     CellText { Layout.fillWidth: true; text: us.modelData.name.replace(/\.service$/, "") }
                                     CellText { text: us.modelData.active; color: us.modelData.active === "active" ? win.cTeal : us.modelData.active === "failed" ? win.cHot : FaceKit.instMuted }
                                 }
-                                TapHandler { onDoubleTapped: { win.tab = "Services"; win.svcQuery = us.modelData.name; } }
+                                MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onDoubleClicked: { win.tab = "Services"; win.svcQuery = us.modelData.name; } }
                             }
                         }
                     }
@@ -4024,7 +4089,7 @@ AppWindow {
                                     CellText { Layout.preferredWidth: 84; alignRight: true; mono: true; rightPadding: 6; text: win.hasNum(sv.modelData.memKb) ? win.sizeKb(sv.modelData.memKb) : "—" }
                                 }
                                 HoverHandler { id: svHov; cursorShape: sv.modelData.pid ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                                TapHandler { onDoubleTapped: if (sv.modelData.pid) win.showProcess(sv.modelData.pid) }
+                                MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onDoubleClicked: if (sv.modelData.pid) win.showProcess(sv.modelData.pid) }
                                 TapHandler {
                                     acceptedButtons: Qt.RightButton
                                     onTapped: Menu.openAtPointer([
