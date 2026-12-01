@@ -329,6 +329,18 @@ GlowingModal  1.0 GlowingModal.qml
 CardDetailModal 1.0 CardDetailModal.qml
 Calculator    1.0 Calculator.qml
 Media         1.0 Media.qml
+# app/media 2026-11-30 · the Media app's pages, table, grid, deck, sheets and mini player
+MediaTracks   1.0 MediaTracks.qml
+MediaGrid     1.0 MediaGrid.qml
+MediaShelf    1.0 MediaShelf.qml
+MediaHome     1.0 MediaHome.qml
+MediaDetail   1.0 MediaDetail.qml
+MediaNow      1.0 MediaNow.qml
+MediaTone     1.0 MediaTone.qml
+MediaSources  1.0 MediaSources.qml
+MediaSheets   1.0 MediaSheets.qml
+MediaDeck     1.0 MediaDeck.qml
+MediaMini     1.0 MediaMini.qml
 Files         1.0 Files.qml
 Store         1.0 Store.qml
 Reader        1.0 Reader.qml

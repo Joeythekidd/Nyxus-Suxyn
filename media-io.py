@@ -3071,9 +3071,21 @@ def cmd_ctl() -> None:
         return
     r = _mpv_ask(cmds)
     if r is None:
-        json.dump({"ok": False, "error": "Nothing is playing yet. Start a song first."}, sys.stdout)
+        # A setting the next session opens with is not an error when nothing
+        # plays: it is saved (above) and the player picks it up at start.
+        if op in ("speed", "device", "replaygain", "gapless", "volume", "shuffle"):
+            json.dump({"ok": True, "saved": True}, sys.stdout)
+        else:
+            json.dump({"ok": False, "error": "Nothing is playing yet. Start a song first."}, sys.stdout)
     else:
         json.dump({"ok": True}, sys.stdout)
+
+
+def cmd_prefs() -> None:
+    cfg = _load_cfg()
+    json.dump({"speed": _clampf(cfg.get("speed") or 1, 0.5, 2.0, 1.0), "device": cfg.get("device") or "auto",
+               "replaygain": cfg.get("replaygain") or "no", "gapless": cfg.get("gapless", True) is not False,
+               "volume": int(cfg.get("volume") or 80), "shuffle": bool(cfg.get("shuffle"))}, sys.stdout)
 
 
 def cmd_devices() -> None:
@@ -3253,5 +3265,7 @@ if __name__ == "__main__":
         cmd_ee_load()
     elif op == "ensure-bridge":
         cmd_ensure_bridge()
+    elif op == "prefs":
+        cmd_prefs()
     else:
         cmd_list()
