@@ -8,6 +8,7 @@ QtObject {
     property bool on: false          // the inlay is live (setting bar_inlay != off)
     property real reveal: 1
     property real rowX: 0            // Bar `row` x
+    property bool fogShown: true     // BarSeam: the fog is more than half faded in (music mode fades it out)
     property int hover: -1           // Bar `row.hoverIndex`
     property real sigilX: 20         // Start mark left edge
     property bool sigilLit: false

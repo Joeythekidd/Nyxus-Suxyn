@@ -25,6 +25,7 @@ Item {
     property bool on: false
     property real rv: 1
     property var paintTex: null
+    property real paintFade: 1              // the paint's own fade (music up), applied to layer 3 only
     property real paintW: 1920
     property real paintH: 168
     property real px: 0
@@ -66,10 +67,12 @@ Item {
         gradMidPos: 0.55
     }
 
-    // 3 · the real paint, through the glass
+    // 3 · the real paint, through the glass. It fades with the paint itself (`paintFade`, music mode): the shader
+    // multiplies its added light by qt_Opacity, so this scales it exactly and the glass is clear at 0.
     ShaderEffect {
         anchors.fill: parent
         visible: t.paintTex !== null && Prefs.swirlEnabled
+        opacity: t.paintFade
         fragmentShader: Qt.resolvedUrl("shaders/inlay_glow.frag.qsb")
         property var uPaint: t.paintTex
         property vector2d uSize: Qt.vector2d(width, height)

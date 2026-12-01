@@ -1411,7 +1411,7 @@ Item {
     // worth of stimulus. ─────────────────────────────────────────────
     FrameAnimation {
         id: frames
-        running: root.running
+        running: root.running && !root._vs
         onRunningChanged: if (!running) { root._acc = 0; root._stepNow = false; }
         onTriggered: {
             const ft = frameTime > 0 ? frameTime : 1 / 60;
@@ -1429,47 +1429,119 @@ Item {
                     return;
                 }
             }
-            if (!root._open) root._stepNow = true;
-            if (root._primeSteps < 2) root._primeSteps++;
-            root._stepCount++;
-            if (root._idleRateNow !== idle) root._idleRateNow = idle;
-            root._stallCheck();
             // reference: dt = min(elapsed, 1/30)
-            root.dt = Math.min(root._acc, 1 / 30);
+            const dt = Math.min(root._acc, 1 / 30);
             root._acc = 0;
-            root.time += root.dt;
-            root._pushClock();
-
-            // publish, then retire, the one-shot splats
-            if (root._dolPending) {
-                const d = root._dolPending;
-                const A = Qt.vector4d(d.x, d.y, d.s, Math.random() * 97.0);
-                const B = Qt.vector4d(root._splatRadius, d.dx, d.dy, root._dyeMul * d.s);
-                velSplat.dolA = A; velSplat.dolB = B; dyeSplat.dolA = A; dyeSplat.dolB = B;
-                root._dolPending = null;
-                root._dolLive = true;
-            } else if (root._dolLive) {
-                velSplat.dolA = root._zero; dyeSplat.dolA = root._zero;
-                root._dolLive = false;
-            }
-            if (root._plsPending) {
-                const p = root._plsPending;
-                const P = Qt.vector4d(p.x, p.y, root._dyeMul, root._splatRadius);
-                velSplat.pls = P; dyeSplat.pls = P;
-                root._plsPending = null;
-                root._plsLive = true;
-            } else if (root._plsLive) {
-                velSplat.pls = root._zero; dyeSplat.pls = root._zero;
-                root._plsLive = false;
-            }
-
-            root._pointerStep();
-            root._ambientStep();
-            root._introStep();
-            root._roamStep();
-            root._boltLive = (root._bolts[0] || root._bolts[1]) ? root._boltStep() : false;
-            if (root._open) root._kickChain();
+            root._doStep(dt, idle);
         }
+    }
+
+    // ── ONE SOLVER STEP (shared by both clocks) ─────────────────────────
+    // Exactly the body the FrameAnimation always ran on a step frame; only
+    // where `dt` comes from differs between the two clocks.
+    function _doStep(dt, idle) {
+        if (!root._open) root._stepNow = true;
+        if (root._primeSteps < 2) root._primeSteps++;
+        root._stepCount++;
+        if (root._idleRateNow !== idle) root._idleRateNow = idle;
+        root._stallCheck();
+        root.dt = dt;
+        root.time += root.dt;
+        root._pushClock();
+
+        // publish, then retire, the one-shot splats
+        if (root._dolPending) {
+            const d = root._dolPending;
+            const A = Qt.vector4d(d.x, d.y, d.s, Math.random() * 97.0);
+            const B = Qt.vector4d(root._splatRadius, d.dx, d.dy, root._dyeMul * d.s);
+            velSplat.dolA = A; velSplat.dolB = B; dyeSplat.dolA = A; dyeSplat.dolB = B;
+            root._dolPending = null;
+            root._dolLive = true;
+        } else if (root._dolLive) {
+            velSplat.dolA = root._zero; dyeSplat.dolA = root._zero;
+            root._dolLive = false;
+        }
+        if (root._plsPending) {
+            const p = root._plsPending;
+            const P = Qt.vector4d(p.x, p.y, root._dyeMul, root._splatRadius);
+            velSplat.pls = P; dyeSplat.pls = P;
+            root._plsPending = null;
+            root._plsLive = true;
+        } else if (root._plsLive) {
+            velSplat.pls = root._zero; dyeSplat.pls = root._zero;
+            root._plsLive = false;
+        }
+
+        root._pointerStep();
+        root._ambientStep();
+        root._introStep();
+        root._roamStep();
+        root._boltLive = (root._bolts[0] || root._bolts[1]) ? root._boltStep() : false;
+        if (root._open) root._kickChain();
+    }
+
+    // ── THE VSYNC CADENCE (aw-swirl-lag, owner 2026-12-01: "the swirls look like they're lagging") ──
+    // With more than one window on screen Qt advances animations from a timer of int(1000 / refresh) ms
+    // (6 ms at 144 and 165 Hz), not from the panel, so the FrameAnimation above stepped the solver ~83
+    // times a second on a clock that slides against the panel's frames: some steps were shown for one
+    // frame, some for two, some for three. That uneven cadence is the lag the eye sees, and every one of
+    // those ~166 ticks a second ran its JS. A host that opts in (`vsyncCadence`, the bar) is stepped by
+    // its window's PRESENTED frames instead: one step every N frames, N = max(1, round(panel Hz / rate)),
+    // so every step is on screen for exactly N frames (165 -> 2 = 82.5 Hz, 144 -> 2 = 72, 120 -> 2 = 60,
+    // 60 -> 1). The panel rate is measured from the swaps themselves (median frame interval), so it
+    // follows the real output. dt is N frame periods of real time (real elapsed time if frames stall),
+    // so the flow moves at the same speed per second as before. Between steps a swap does no work beyond
+    // a counter (and asks for the next frame if nothing else has).
+    property bool vsyncCadence: false
+    readonly property bool _vs: vsyncCadence && maxStepHz > 0 && _win !== null
+    readonly property bool _vsRun: _vs && running
+    property int _vsN: 2                 // frames per step (2 until the panel has been measured)
+    property real _vsPeriod: 0           // measured frame period, s
+    property int _vsCount: 0
+    property double _vsLastMs: 0
+    property double _vsStepMs: 0
+    property var _vsIv: []               // recent frame intervals, ms
+    on_VsRunChanged: {
+        root._vsCount = 0; root._vsLastMs = 0; root._vsStepMs = Date.now();
+        if (root._vsRun) { if (root._win) root._win.update(); }
+        else if (!root._open) root._stepNow = false;
+    }
+    Connections {
+        target: root._vsRun ? root._win : null
+        function onFrameSwapped() { root._vsFrame(); }
+    }
+    function _vsFrame() {
+        const now = Date.now();
+        if (_vsLastMs > 0) {
+            const iv = now - _vsLastMs;
+            if (iv > 0 && iv < 50) {
+                const a = _vsIv; a.push(iv); if (a.length > 24) a.shift();
+                if (a.length >= 12 && (_vsCount === 0 || a.length === 24)) {
+                    const srt = a.slice().sort(function (x, y) { return x - y; });
+                    const per = srt[srt.length >> 1] / 1000;
+                    if (Math.abs(per - _vsPeriod) > 0.0004) _vsPeriod = per;
+                }
+            }
+        }
+        _vsLastMs = now;
+        const idle = _idleRate && time - _lastPoke > 2.0;
+        const hz = idle ? idleStepHz : maxStepHz;
+        const fps = _vsPeriod > 0 ? 1 / _vsPeriod : 0;
+        const n = fps > 0 ? Math.max(1, Math.round(fps / hz)) : 2;
+        if (n !== _vsN) _vsN = n;
+        _vsCount++;
+        if (_vsCount < n) {
+            if (!_open && _stepNow) _stepNow = false;
+            if (_win) _win.update();          // keep the frame clock running when nothing else asks
+            return;
+        }
+        _vsCount = 0;
+        const real = (now - _vsStepMs) / 1000;
+        _vsStepMs = now;
+        const ideal = _vsPeriod > 0 ? n * _vsPeriod : real;
+        // even motion: N frame periods; after a stall (a frame took far longer) the real time, as before
+        const dt = Math.min(real > 1.5 * ideal ? real : ideal, 1 / 30);
+        _doStep(dt, idle);
     }
 
     // ── pointer → strokes ────────────────────────────────────────────

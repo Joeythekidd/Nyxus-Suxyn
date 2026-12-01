@@ -28,6 +28,9 @@ Item {
         return SetIcons.resolve(e.icon).known ? SetIcons.resolve(e.icon).glyph : "apps";
     }
     property Item paintItem: null
+    // 0..1: how much of the paint is on show (BarSeam fades it out while music is up). The tiles sample the paint
+    // through `tex`, a texture, which does not carry the paint item's opacity, so it is handed over here.
+    property real paintFade: 1
     readonly property string sigilKind: SettingsStore.stringValue("bar_sigil", "alien")
     // bottom-anchored: the window grows UPWARD with the open-top fog, the bar does not, so y is measured from the bottom
     readonly property real seamH: inlay.height
@@ -67,6 +70,7 @@ Item {
             px: x
             py: y - inlay.paintY
             paintTex: tex
+            paintFade: inlay.paintFade
             paintW: Math.max(1, inlay.paintItem ? inlay.paintItem.width : inlay.width)
             paintH: Math.max(1, inlay.paintItem ? inlay.paintItem.height : 168)
             glyphName: inlay.glyphFor(modelData)
@@ -89,6 +93,7 @@ Item {
         y: inlay.seamH - (16 + Theme.barHeight / 2) - height / 2
         px: x; py: y
         paintTex: tex
+        paintFade: inlay.paintFade
         paintW: Math.max(1, inlay.paintItem ? inlay.paintItem.width : inlay.width)
         paintH: Math.max(1, inlay.paintItem ? inlay.paintItem.height : 168)
         cool: Theme.tealGlow

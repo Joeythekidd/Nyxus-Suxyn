@@ -114,7 +114,9 @@ import "LyricPhrase.js" as LyricPhrase
 Item {
     id: root
     // true while the living-fog bar draws the lyrics itself (BarSeam: airBar && fog inlay && swirls)
+    // ...and only while the fog is actually on show (music mode fades it out: then these phrases are the line)
     readonly property bool fogOwnsLyrics: Prefs.barSwirlAir === "bar" && Prefs.barFogInlay && Prefs.swirlEnabled
+                                          && BarGeo.fogShown
 
     // ── TRK-4206 · THE JITTER, FOUND AND HELD ──────────────────────────────
     // Owner, standing complaint: the bar visualiser "flashes on and off really
@@ -1426,6 +1428,7 @@ Item {
                     anchors.fill: parent
                     text: note.text
                     font: note.font
+                    elide: note.elide
                     color: note.color
                     style: note.style
                     styleColor: note.styleColor
@@ -1459,14 +1462,26 @@ Item {
                         // the honest outcome is a phrase overhanging its
                         // run rather than a smear.
                         const room = root._widestFree();
+                        note.elide = Text.ElideNone;
+                        note.width = note.implicitWidth;
                         if (note.implicitWidth > room && room > 0) {
                             const shrunk = Math.max(
                                 15, Math.floor(sz * room / note.implicitWidth));
                             if (shrunk < sz)
                                 note.font.pixelSize = shrunk;
+                            note.width = note.implicitWidth;
                         }
-                        note.x0 = root._placeWord(px, note.implicitWidth);
+                        // Still wider than the widest free run at the 15 px floor (seen on the Alienware: a long
+                        // line ran across the tray): the phrase takes the run's width and ends in an ellipsis.
+                        // It never stands on a control (owner 2026-12-01).
+                        if (room > 0 && note.implicitWidth > room) {
+                            note.width = Math.floor(room);
+                            note.elide = Text.ElideRight;
+                        }
+                        note.x0 = root._placeWord(px, note.width);
                     } else {
+                        note.elide = Text.ElideNone;
+                        note.width = note.implicitWidth;
                         note.x0 = px;
                     }
                     note.x1 = note.x0 + drift;

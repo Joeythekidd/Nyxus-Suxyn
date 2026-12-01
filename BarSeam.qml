@@ -80,6 +80,13 @@ PanelWindow {
     // nothing on screen until the setting is.
     readonly property string airStyle: Prefs.barSwirlAir
     readonly property bool airBar: airStyle === "bar"
+    // The paint's opacity when the music is NOT up (the long note at the paint's `opacity` says why each value).
+    // Named once so the tiles fade WITH the paint: they see it through a texture, which carries none of the
+    // paint item's own opacity (shell-idle-cost / aw-swirl-lag 2026-12-01).
+    readonly property real paintRest: seam.airBar ? 1.0
+        : (Theme.lookMagma ? 0.85
+           : (seam.occluder ? 1.00
+              : (seam.airOpen && !seam.airFog ? 0.40 : 0.45)))
     readonly property bool airOpen: airStyle === "open" || airStyle === "fog" || airBar
     readonly property bool airFog: airStyle === "fog" || airBar
     // "bar" wears the bar's own plum by default ("can you match the bars
@@ -196,7 +203,11 @@ PanelWindow {
                 fsRefresh.restart();
         }
     }
-    readonly property bool fogHeld: seam.locked || seam.fullscreenOver
+    // music mode (owner pick 2026-12-01, option 2): while the analyser is up the paint fades out in every style;
+    // once it is fully out the solver stops stepping (no work for a fog nobody sees) and the moment the music
+    // goes down it runs again, so the fade back in is the living fog, not a frozen frame.
+    readonly property bool musicFaded: Bus.barMusicUp && paint.opacity <= 0.001
+    readonly property bool fogHeld: seam.locked || seam.fullscreenOver || seam.musicFaded
     // TRK-4214: shell.log's BarSeam loops pointed at the shell.qml delegate
     // lines because this component wrote `onHdmiScreen` from `seam.screen`
     // during creation while `visible` was bound to that same flag. Eligibility
@@ -1038,6 +1049,8 @@ PanelWindow {
         // the whole solver was tuned at, and above the rate the eye resolves
         // in a soft field, so the smoothness TRK-3473 bought is kept.
         maxStepHz: 72
+        // aw-swirl-lag: step on the panel's own frames, every N = round(panel Hz / 72) (Swirl § THE VSYNC CADENCE)
+        vsyncCadence: SettingsStore.stringValue("bar_fog_cadence", "vsync") !== "timer"
         // ── BLACK (BARSWIRL, owner order 2026-08-29) ────────────────────
         // "just black." Pinned to WIP-880's shadow treatment — the swirl is
         // pure black, #000000, read entirely as an OCCLUDER of the faint
@@ -1162,10 +1175,11 @@ PanelWindow {
         // "fog" needs no such trim: it measured level with today at 0.45.
         // "bar" is always 1.0, music or not: it is the bar's body, and
         // standing it down for the analyser would leave no bar at all.
-        opacity: seam.airBar ? 1.0 : Bus.barMusicUp ? 0
-               : (Theme.lookMagma ? 0.85
-                  : (seam.occluder ? 1.00
-                     : (seam.airOpen && !seam.airFog ? 0.40 : 0.45)))
+        // Music mode, owner pick 2026-12-01 (option 2): the analyser IS the bar while music plays, in every
+        // style, "bar" included (it used to stay at 1.0 there, so swirls and analyser ran together - "they
+        // aren't supposed to be"). The bar keeps its real body through it: GlassBody (`ownBody`) is under this,
+        // never faded. The fade is the same Behavior both ways.
+        opacity: Bus.barMusicUp ? 0 : seam.paintRest
         Behavior on opacity {
             NumberAnimation {
                 duration: Theme.durCeremony
@@ -1718,7 +1732,12 @@ PanelWindow {
     BarInlay {
         id: inlay
         paintItem: paint.layer.enabled ? paintMirror : paint
+        // the paint's own fade (music up: to 0 over durCeremony, and back), relative to its resting opacity, so
+        // the paint seen through the tiles fades on the same curve as the paint on the bar
+        paintFade: seam.paintRest > 0 ? Math.max(0, Math.min(1, paint.opacity / seam.paintRest)) : 1
     }
+    // the bar's other window (BarSpectrum) hands the lyrics to the fog only while the fog is actually on show
+    Binding { target: BarGeo; property: "fogShown"; value: Prefs.swirlEnabled && inlay.paintFade > 0.5 }
 
     property double _lastDrop: 0
     Connections {
