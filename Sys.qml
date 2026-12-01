@@ -318,6 +318,12 @@ Singleton {
         sys.notifHistory = [];
         historySave.restart();
     }
+    // Phase 10: one notice out of the history (the Quick Workspace's right-click "Remove from history").
+    // Matched by its arrival time + summary — the history keeps plain data, no ids.
+    function removeHistory(ts, summary) {
+        sys.notifHistory = sys.notifHistory.filter(function (e) { return !(e.ts === ts && e.summary === summary); });
+        historySave.restart();
+    }
     Timer { id: historySave; interval: 2000; repeat: false
         onTriggered: historyFile.setText(JSON.stringify(sys._pruneHistory(sys.notifHistory, Date.now()))) }
     FileView {

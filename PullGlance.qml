@@ -26,7 +26,7 @@
 //             interpreter from a FIXED table (bash/python3/node/lua), stdout and
 //             stderr collected separately, exit code + wall time shown inline
 //   files     ~/.local/share/recently-used.xbel (as Start's RECENT) + open via nyxus-open
-//   clipboard `nyxus-clipboard json|copy|copy-pin|pin|unpin|wipe` (as the Clipboard app)
+//   clipboard `nyxus-clipboard json|copy|copy-pin|pin|unpin|delete|wipe` (as the Clipboard app)
 //   notices   Sys.notifHistory (new: Sys.qml keeps + persists the history)
 //   header    forecast.json cache · MediaSource · SystemClock
 //
@@ -217,10 +217,36 @@ Scope {
         function clipCopy(e) { glanceHost._clipRun(e.pinned ? ["copy-pin", e.pinKey] : ["copy", e.id]); }
         function clipPin(e) { glanceHost._clipRun(e.pinned ? ["unpin", e.pinKey] : ["pin", e.id]); }
         function clipWipe() { glanceHost._clipRun(["wipe"]); }
+        // Phase 10: one entry out of the history (a pin is unpinned; a history entry is `cliphist delete`d)
+        function clipDelete(e) { glanceHost._clipRun(e.pinned ? ["unpin", e.pinKey] : ["delete", e.id]); }
 
         // ── NOTIFICATION HISTORY (Sys keeps it; see Sys.qml § notification HISTORY) ──
         readonly property var notifHistory: Sys.notifHistory
         function clearHistory() { Sys.clearHistory(); }
+        // Phase 10: per-notice actions for the history's right-click
+        function historyRemove(n) { Sys.removeHistory(n.ts, n.summary); }
+        function muteApp(app) { if (app) Sys.setAppNotifyRule(app, "allow", false); }
+        function notifySettings() { Bus.pullDownOpen = false; Bus.openSettings("notifications"); }
+
+        // ── file actions shared by Quick files and the scratch list (Phase 10) ──
+        // The same `act` verbs the desktop's and Start's menus use; Open with / Properties are the Files
+        // app's own sheets (one picker, one properties view in the system).
+        function fileAct(action, p) {
+            var a = glanceHost._abs(p);
+            if (a === "") return;
+            Quickshell.execDetached(["nyxus-context-menu.sh", "act", action, a]);
+            if (action === "open-folder" || action === "open-terminal") Bus.pullDownOpen = false;
+            if (action === "trash") trashRefresh.restart();
+        }
+        function filesSheet(kind, p) {
+            var a = glanceHost._abs(p);
+            if (a === "") return;
+            Bus.pullDownOpen = false;
+            Quickshell.execDetached(["sh", "-c",
+                'qs ipc call files at "$(dirname -- "$2")" >/dev/null 2>&1; exec qs ipc call files sheet "$1" "$2"',
+                "sh", kind, a]);
+        }
+        function copyText(s) { if (s !== undefined && String(s).length) Quickshell.execDetached(["wl-copy", "-n", "--", String(s)]); }
 
         // pull-time refresh: nothing runs while the sheet is shut
         function refresh() {
@@ -393,6 +419,8 @@ Scope {
         command: ["true"]
         onExited: { clipList.running = false; clipList.running = true; }
     }
+    // a scratch file moved to the Trash drops out of the list once `gio trash` has run
+    Timer { id: trashRefresh; interval: 600; onTriggered: glanceHost.listScratch() }
     // keep the song's progress moving while the sheet is open
     Timer {
         running: pd.open && MediaSource.playing
@@ -447,15 +475,18 @@ Scope {
         WlrLayershell.namespace: "nyxus-pulldown"
         WlrLayershell.keyboardFocus: pd.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         mask: Region { item: catcher }
-        HyprlandFocusGrab { windows: [win]; active: pd.open; onCleared: if (!(body.item && body.item.pinned)) Bus.pullDownOpen = false }
+        // Phase 10: the grab steps aside while a right-click menu is up (the menu is its own surface, so a click
+        // on one of its rows used to clear the grab and fold the sheet away before Pin / Delete could be seen).
+        HyprlandFocusGrab { windows: [win]; active: pd.open && !Menu.open
+            onCleared: if (!(body.item && body.item.pinned) && !Menu.open) Bus.pullDownOpen = false }
         visible: pd.open || pd.t > 0.001
         implicitWidth: (body.item ? body.item.sheetW : 1258) + Theme.bloomPad * 2
         implicitHeight: (body.item ? body.item.sheetH : 320) + Theme.bloomPad
 
-        Shortcut { sequence: "Escape"; enabled: pd.open; onActivated: Bus.pullDownOpen = false }
+        Shortcut { sequence: "Escape"; enabled: pd.open && !Menu.open; onActivated: Bus.pullDownOpen = false }
 
         readonly property bool away: pd.open && pd._entered && !sheetHover.hovered && !holding.active
-                                     && !(body.item && body.item.keepOpen)
+                                     && !(body.item && body.item.keepOpen) && !Menu.open
         onAwayChanged: win.away ? awayTimer.restart() : awayTimer.stop()
         Timer { id: awayTimer; interval: pd.awayMs; onTriggered: if (win.away) Bus.pullDownOpen = false }
 

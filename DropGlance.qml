@@ -36,6 +36,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import "ScratchSyntax.js" as Syn
 
 Item {
@@ -47,7 +48,7 @@ Item {
     // owner pinned it open — PullGlance reads this before its move-away close.
     property bool pinned: false
     readonly property bool keepOpen: g.pinned || ed.activeFocus || pathField.editing || filterField.editing
-                                     || (g.host ? g.host.runBusy === true : false)
+                                     || (g.host ? g.host.runBusy === true : false) || Menu.open
 
     // ── geometry ─────────────────────────────────────────────────────────
     readonly property int wScratch: 680
@@ -120,6 +121,97 @@ Item {
     }
     function save() { if (g.host && pathField.text.length > 0) { g.host.saveFile(pathField.text, ed.text); g.dirty = false; } }
     function run() { if (g.host && pathField.text.length > 0 && Syn.runner(g.lang) !== "") { g.host.runScript(pathField.text, ed.text, g.lang); g.dirty = false; } }
+
+    // ══ PHASE 10 · right-click menus + keyboard for every list on the sheet ══
+    // Every action goes through `host` (the sheet still starts no process of its own). Menus open at the
+    // pointer through the shell's one Menu; the host keeps the sheet down while a menu is up.
+    function fileUri(p) { return "file://" + encodeURI(String(p)).replace(/#/g, "%23").replace(/\?/g, "%3F"); }
+    function isImage(p) { return /\.(png|jpe?g|webp|gif|bmp|tiff?|avif|heic|svg)$/i.test(String(p || "")); }
+    function baseName(p) { var s = String(p || ""); return s.slice(s.lastIndexOf("/") + 1); }
+    function fileMenu(path, name) {
+        if (!g.host || !path) return;
+        var h = g.host, rows = [
+            { label: qsTr("Open"), icon: "document-open-symbolic", hint: "Enter", action: function () { h.openPath(path); } },
+            { label: qsTr("Open with…"), icon: "apps", action: function () { h.filesSheet("apps", path); } },
+            { label: qsTr("Open containing folder"), icon: "system-file-manager-symbolic", action: function () { h.fileAct("open-folder", path); } },
+            { separator: true },
+            { label: qsTr("Copy"), icon: "copy", action: function () { h.fileAct("copy-file", path); } },
+            { label: qsTr("Copy path"), icon: "code", action: function () { h.copyText(path); } }
+        ];
+        if (g.isImage(path)) rows.push({ label: qsTr("Set as wallpaper"), icon: "img", action: function () { h.fileAct("wallpaper", path); } });
+        rows.push({ separator: true }, { label: qsTr("Properties"), icon: "info", action: function () { h.filesSheet("props", path); } });
+        Menu.openAtPointer(rows, null, name || g.baseName(path), 0, 0);
+    }
+    function scratchMenu(f) {
+        if (!g.host || !f) return;
+        var h = g.host;
+        Menu.openAtPointer([
+            { label: qsTr("Open in the editor"), icon: "pen", hint: "Enter", action: function () { h.openScratch(f.path); } },
+            { label: qsTr("Open with…"), icon: "apps", action: function () { h.filesSheet("apps", f.path); } },
+            { label: qsTr("Show in Files"), icon: "system-file-manager-symbolic", action: function () { h.fileAct("open-folder", f.path); } },
+            { separator: true },
+            { label: qsTr("Copy path"), icon: "code", action: function () { h.copyText(f.path); } },
+            { separator: true },
+            { label: qsTr("Move to Trash"), icon: "trash", hint: "Del", danger: true, confirm: false, why: "trash-is-undoable",
+              action: function () { h.fileAct("trash", f.path); } }
+        ], null, f.name, 0, 0);
+    }
+    function clipMenu(e) {
+        if (!g.host || !e) return;
+        var h = g.host;
+        Menu.openAtPointer([
+            { label: qsTr("Copy"), icon: "clip", hint: "Enter", action: function () { h.clipCopy(e); } },
+            { label: e.pinned ? qsTr("Unpin") : qsTr("Pin"), icon: "star", hint: "P", action: function () { h.clipPin(e); } },
+            { separator: true },
+            { label: e.pinned ? qsTr("Remove pin") : qsTr("Delete from history"), icon: "trash", hint: "Del", danger: true,
+              action: function () { h.clipDelete(e); } }
+        ], null, g.clipLabel(e.text).slice(0, 48), 0, 0);
+    }
+    function noticeText(n) { return String(n.summary || "") + (n.body ? "\n" + String(n.body) : ""); }
+    function noticeMenu(n) {
+        if (!g.host || !n) return;
+        var h = g.host, rows = [
+            { label: g.openNotice === g.noticeKey(n) ? qsTr("Collapse") : qsTr("Show all of it"), icon: "eye", hint: "Enter",
+              action: function () { g.toggleNotice(n); } },
+            { label: qsTr("Copy text"), icon: "copy", action: function () { h.copyText(g.noticeText(n)); } },
+            { separator: true },
+            { label: qsTr("Remove from history"), icon: "x", hint: "Del", action: function () { h.historyRemove(n); } }
+        ];
+        if (n.app) rows.push({ label: qsTr("Mute %1").arg(n.app), icon: "bell", action: function () { h.muteApp(n.app); } });
+        rows.push({ separator: true }, { label: qsTr("Notification settings…"), icon: "gear", action: function () { h.notifySettings(); } });
+        Menu.openAtPointer(rows, null, n.app || qsTr("Notice"), 0, 0);
+    }
+    function editorMenu() {
+        var has = ed.selectedText.length > 0, rows = [];
+        if (ed.canUndo) rows.push({ label: qsTr("Undo"), icon: "undo", hint: "Ctrl+Z", action: function () { ed.undo(); } });
+        if (ed.canRedo) rows.push({ label: qsTr("Redo"), icon: "redo", hint: "Ctrl+Shift+Z", action: function () { ed.redo(); } });
+        if (rows.length) rows.push({ separator: true });
+        if (has) rows.push({ label: qsTr("Cut"), icon: "cut", hint: "Ctrl+X", action: function () { ed.cut(); } },
+                           { label: qsTr("Copy"), icon: "copy", hint: "Ctrl+C", action: function () { ed.copy(); } });
+        if (ed.canPaste) rows.push({ label: qsTr("Paste"), icon: "edit-paste-symbolic", hint: "Ctrl+V", action: function () { ed.paste(); } });
+        if (ed.text.length > 0) rows.push({ label: qsTr("Select all"), icon: "list", hint: "Ctrl+A", action: function () { ed.selectAll(); } });
+        rows.push({ separator: true },
+                  { label: qsTr("Save"), icon: "save", hint: "Ctrl+S", action: function () { g.save(); } });
+        if (Syn.runner(g.lang) !== "" && pathField.text.length > 0)
+            rows.push({ label: qsTr("Run"), icon: "play", hint: "Ctrl+Enter", action: function () { g.run(); } });
+        Menu.openAtPointer(rows, null, qsTr("Editor"), 0, 0);
+    }
+    // the notice opened to its full text, and the apps whose older notices are all shown
+    property string openNotice: ""
+    property var allApps: ({})
+    function noticeKey(n) { return n.ts + "|" + n.summary; }
+    function toggleNotice(n) { var k = g.noticeKey(n); g.openNotice = g.openNotice === k ? "" : k; }
+    function showAllFrom(app) { var a = Object.assign({}, g.allApps); a[app] = true; g.allApps = a; }
+    // a list's keys: Up/Down move, Enter acts, Delete removes, Menu / Shift+F10 opens the row's menu
+    function listKey(ev, list, onEnter, onDelete, onMenu, onUpOut) {
+        var k = ev.key, n = list.count;
+        if (k === Qt.Key_Up && list.currentIndex <= 0 && onUpOut) { onUpOut(); ev.accepted = true; return; }
+        if ((k === Qt.Key_Return || k === Qt.Key_Enter) && list.currentIndex >= 0 && onEnter) { onEnter(list.currentIndex); ev.accepted = true; return; }
+        if (k === Qt.Key_Delete && list.currentIndex >= 0 && onDelete) { onDelete(list.currentIndex); ev.accepted = true; return; }
+        if ((k === Qt.Key_Menu || (k === Qt.Key_F10 && (ev.modifiers & Qt.ShiftModifier))) && list.currentIndex >= 0 && onMenu) { onMenu(list.currentIndex); ev.accepted = true; return; }
+        if (k === Qt.Key_Home && n > 0) { list.currentIndex = 0; ev.accepted = true; return; }
+        if (k === Qt.Key_End && n > 0) { list.currentIndex = n - 1; ev.accepted = true; return; }
+    }
 
     // ── small shared parts ───────────────────────────────────────────────
     component Head: RowLayout {
@@ -216,9 +308,10 @@ Item {
         for (var k = 0; k < order.length; k++) {
             var items = by[order[k]];
             out.push({ kind: "head", app: order[k], count: items.length, ts: items[0].ts });
-            for (var j = 0; j < items.length && j < 8; j++)
+            var cap = g.allApps[order[k]] ? items.length : 8;
+            for (var j = 0; j < items.length && j < cap; j++)
                 out.push({ kind: "row", app: order[k], summary: items[j].summary, body: items[j].body, ts: items[j].ts, urgent: items[j].urgent === true });
-            if (items.length > 8) out.push({ kind: "more", app: order[k], count: items.length - 8 });
+            if (items.length > cap) out.push({ kind: "more", app: order[k], count: items.length - cap });
         }
         return out;
     }
@@ -551,16 +644,29 @@ Item {
                             boundsBehavior: Flickable.StopAtBounds
                             model: g.host && g.host.scratchFiles ? g.host.scratchFiles : []
                             ScrollRail { flick: scratchList }
+                            activeFocusOnTab: true
+                            currentIndex: -1
+                            Keys.onPressed: function (ev) {
+                                var m = scratchList.model;
+                                g.listKey(ev, scratchList,
+                                    function (i) { if (g.host) g.host.openScratch(m[i].path); },
+                                    function (i) { if (g.host) g.host.fileAct("trash", m[i].path); },
+                                    function (i) { g.scratchMenu(m[i]); }, null);
+                            }
                             delegate: Item {
                                 id: sf
                                 required property var modelData
                                 width: scratchList.width
                                 height: 32
+                                required property int index
                                 readonly property bool cur: sf.modelData.path === pathField.text
+                                readonly property bool kb: scratchList.activeFocus && scratchList.currentIndex === sf.index
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: 4
-                                    color: sf.cur ? Theme.soften(Theme.tokenAccentPrimary, 0.16) : (sfh.hovered ? Theme.soften(Theme.text, 0.08) : "transparent")
+                                    color: sf.cur ? Theme.soften(Theme.tokenAccentPrimary, 0.16) : (sfh.hovered || sf.kb ? Theme.soften(Theme.text, 0.08) : "transparent")
+                                    border.width: sf.kb ? 1 : 0
+                                    border.color: Theme.focusRing
                                 }
                                 Column {
                                     anchors.verticalCenter: parent.verticalCenter
@@ -583,8 +689,9 @@ Item {
                                         color: Theme.textDim
                                     }
                                 }
-                                HoverHandler { id: sfh }
-                                TapHandler { onTapped: if (g.host) g.host.openScratch(sf.modelData.path) }
+                                HoverHandler { id: sfh; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: { scratchList.currentIndex = sf.index; if (g.host) g.host.openScratch(sf.modelData.path); } }
+                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: { scratchList.currentIndex = sf.index; g.scratchMenu(sf.modelData); } }
                             }
                             Text {
                                 visible: scratchList.count === 0
@@ -692,10 +799,12 @@ Item {
                                     visible: ed.activeFocus
                                 }
                                 TextMetrics { id: tm; font: ed.font; text: "M" }
+                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: { ed.forceActiveFocus(); g.editorMenu(); } }
                                 Keys.onTabPressed: ed.insert(ed.cursorPosition, "    ")
                                 Keys.onPressed: function (ev) {
                                     if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && (ev.modifiers & Qt.ControlModifier)) { g.run(); ev.accepted = true; }
                                     else if (ev.key === Qt.Key_S && (ev.modifiers & Qt.ControlModifier)) { g.save(); ev.accepted = true; }
+                                    else if (ev.key === Qt.Key_Menu || (ev.key === Qt.Key_F10 && (ev.modifiers & Qt.ShiftModifier))) { g.editorMenu(); ev.accepted = true; }
                                 }
                                 onTextChanged: if (!g._loading) { g.dirty = true; g._stamp(); }
                                 onCursorRectangleChanged: {
@@ -826,6 +935,7 @@ Item {
                 id: filterField
                 Layout.fillWidth: true
                 hint: qsTr("Filter recent, or type a path")
+                input.Keys.onDownPressed: function (e) { if (fileList.count > 0) { fileList.currentIndex = 0; fileList.forceActiveFocus(); } e.accepted = true; }
                 onAccepted: {
                     var t = filterField.text.trim();
                     if (!g.host || t === "") return;
@@ -845,15 +955,28 @@ Item {
                     boundsBehavior: Flickable.StopAtBounds
                     model: g.fileRows()
                     ScrollRail { flick: fileList }
+                    activeFocusOnTab: true
+                    currentIndex: -1
+                    Keys.onPressed: function (ev) {
+                        var m = fileList.model;
+                        g.listKey(ev, fileList,
+                            function (i) { if (g.host) g.host.openPath(m[i].path); }, null,
+                            function (i) { g.fileMenu(m[i].path, m[i].name); },
+                            function () { fileList.currentIndex = -1; filterField.input.forceActiveFocus(); });
+                    }
                     delegate: Item {
                         id: fr
                         required property var modelData
+                        required property int index
+                        readonly property bool kb: fileList.activeFocus && fileList.currentIndex === fr.index
                         width: fileList.width
                         height: 38
                         Rectangle {
                             anchors.fill: parent
                             radius: 4
-                            color: frh.hovered ? Theme.soften(Theme.text, 0.08) : "transparent"
+                            color: frh.hovered || fr.kb ? Theme.soften(Theme.text, 0.08) : "transparent"
+                            border.width: fr.kb ? 1 : 0
+                            border.color: Theme.focusRing
                         }
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
@@ -878,8 +1001,31 @@ Item {
                                 color: Theme.textDim
                             }
                         }
-                        HoverHandler { id: frh }
-                        TapHandler { onTapped: if (g.host) g.host.openPath(fr.modelData.path) }
+                        HoverHandler { id: frh; cursorShape: Qt.PointingHandCursor }
+                        // dragged OUT to a browser, a chat, Files or the desktop: the file itself (text/uri-list)
+                        Item {
+                            id: frDrag
+                            width: 1; height: 1
+                            Drag.dragType: Drag.Automatic
+                            Drag.supportedActions: Qt.CopyAction
+                            Drag.proposedAction: Qt.CopyAction
+                            Drag.active: frMouse.drag.active
+                            Drag.imageSource: Quickshell.iconPath(g.isImage(fr.modelData.path) ? "image-x-generic" : "text-x-generic", true)
+                            Drag.mimeData: ({ "text/uri-list": g.fileUri(fr.modelData.path) + "\r\n" })
+                            Drag.onDragFinished: { frDrag.x = 0; frDrag.y = 0; }
+                        }
+                        MouseArea {
+                            id: frMouse
+                            anchors.fill: parent
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            drag.target: frDrag
+                            drag.threshold: 10
+                            onClicked: function (m) {
+                                fileList.currentIndex = fr.index;
+                                if (m.button === Qt.RightButton) g.fileMenu(fr.modelData.path, fr.modelData.name);
+                                else if (g.host) g.host.openPath(fr.modelData.path);
+                            }
+                        }
                     }
                     Text {
                         visible: fileList.count === 0
@@ -928,16 +1074,31 @@ Item {
                     boundsBehavior: Flickable.StopAtBounds
                     model: g.clipRows()
                     ScrollRail { flick: clipList }
+                    activeFocusOnTab: true
+                    currentIndex: -1
+                    Keys.onPressed: function (ev) {
+                        var m = clipList.model, i = clipList.currentIndex;
+                        if (ev.key === Qt.Key_P && i >= 0 && !(ev.modifiers & Qt.ControlModifier)) { if (g.host) g.host.clipPin(m[i]); ev.accepted = true; return; }
+                        g.listKey(ev, clipList,
+                            function (i) { if (g.host) g.host.clipCopy(m[i]); var it = clipList.itemAtIndex(i); if (it) it.blink(); },
+                            function (i) { if (g.host) g.host.clipDelete(m[i]); },
+                            function (i) { g.clipMenu(m[i]); }, null);
+                    }
                     delegate: Item {
                         id: cr
                         required property var modelData
+                        required property int index
                         property bool flash: false
+                        readonly property bool kb: clipList.activeFocus && clipList.currentIndex === cr.index
+                        function blink() { cr.flash = true; flashOff.restart(); }
                         width: clipList.width
                         height: 36
                         Rectangle {
                             anchors.fill: parent
                             radius: 4
-                            color: cr.flash ? Theme.soften(Theme.tokenAccentPrimary, 0.28) : (crh.hovered ? Theme.soften(Theme.text, 0.08) : "transparent")
+                            color: cr.flash ? Theme.soften(Theme.tokenAccentPrimary, 0.28) : (crh.hovered || cr.kb ? Theme.soften(Theme.text, 0.08) : "transparent")
+                            border.width: cr.kb ? 1 : 0
+                            border.color: Theme.focusRing
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                         }
                         Text {
@@ -951,10 +1112,11 @@ Item {
                             font.pixelSize: Theme.tLabel
                             color: cr.flash ? Theme.text : (cr.modelData.kind && cr.modelData.kind !== "text" ? Theme.textMuted : Theme.text)
                         }
-                        HoverHandler { id: crh }
+                        HoverHandler { id: crh; cursorShape: Qt.PointingHandCursor }
                         TapHandler {
-                            onTapped: { if (g.host) g.host.clipCopy(cr.modelData); cr.flash = true; flashOff.restart(); }
+                            onTapped: { clipList.currentIndex = cr.index; if (g.host) g.host.clipCopy(cr.modelData); cr.blink(); }
                         }
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: { clipList.currentIndex = cr.index; g.clipMenu(cr.modelData); } }
                         Timer { id: flashOff; interval: 700; onTriggered: cr.flash = false }
                         Mini {
                             id: pinBtn
@@ -982,7 +1144,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     renderType: Theme.textCrisp
-                    text: qsTr("Click to copy")
+                    text: qsTr("Click to copy · right-click for more")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     color: Theme.textDim
@@ -1020,11 +1182,29 @@ Item {
                     boundsBehavior: Flickable.StopAtBounds
                     model: g.noticeRows()
                     ScrollRail { flick: noteList }
+                    activeFocusOnTab: true
+                    currentIndex: -1
+                    Keys.onPressed: function (ev) {
+                        var m = noteList.model, d = ev.key === Qt.Key_Down ? 1 : ev.key === Qt.Key_Up ? -1 : 0;
+                        if (d !== 0) {          // step over the app headings
+                            var i = noteList.currentIndex + d;
+                            while (i >= 0 && i < m.length && m[i].kind === "head") i += d;
+                            if (i >= 0 && i < m.length) noteList.currentIndex = i;
+                            ev.accepted = true; return;
+                        }
+                        g.listKey(ev, noteList,
+                            function (i) { if (m[i].kind === "more") g.showAllFrom(m[i].app); else if (m[i].kind === "row") g.toggleNotice(m[i]); },
+                            function (i) { if (m[i].kind === "row" && g.host) g.host.historyRemove(m[i]); },
+                            function (i) { if (m[i].kind === "row") g.noticeMenu(m[i]); }, null);
+                    }
                     delegate: Item {
                         id: nr
                         required property var modelData
+                        required property int index
+                        readonly property bool opened: nr.modelData.kind === "row" && g.openNotice === g.noticeKey(nr.modelData)
+                        readonly property bool kb: noteList.activeFocus && noteList.currentIndex === nr.index
                         width: noteList.width
-                        height: nr.modelData.kind === "row" ? 44 : 24
+                        height: nr.modelData.kind === "row" ? (nr.opened ? Math.max(44, nBody.y + nBody.implicitHeight + 10) : 44) : 24
                         // app group heading
                         RowLayout {
                             visible: nr.modelData.kind === "head"
@@ -1057,7 +1237,9 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 4
-                                color: nrh.hovered ? Theme.soften(Theme.text, 0.06) : "transparent"
+                                color: nrh.hovered || nr.kb || nr.opened ? Theme.soften(Theme.text, 0.06) : "transparent"
+                                border.width: nr.kb ? 1 : 0
+                                border.color: Theme.focusRing
                             }
                             Rectangle {
                                 x: Theme.s2; y: 8; width: 3; height: parent.height - 16; radius: 1.5
@@ -1065,7 +1247,7 @@ Item {
                             }
                             Column {
                                 x: Theme.s5
-                                anchors.verticalCenter: parent.verticalCenter
+                                y: nr.opened ? 7 : Math.round((44 - implicitHeight) / 2)
                                 width: parent.width - Theme.s5 - Theme.s3 - 34
                                 Text {
                                     width: parent.width
@@ -1078,10 +1260,13 @@ Item {
                                     color: Theme.text
                                 }
                                 Text {
+                                    id: nBody
                                     width: parent.width
-                                    elide: Text.ElideRight
+                                    elide: nr.opened ? Text.ElideNone : Text.ElideRight
+                                    wrapMode: nr.opened ? Text.Wrap : Text.NoWrap
+                                    maximumLineCount: nr.opened ? 12 : 1
                                     renderType: Theme.textCrisp
-                                    text: String(nr.modelData.body || "").replace(/\s+/g, " ")
+                                    text: nr.opened ? String(nr.modelData.body || "") : String(nr.modelData.body || "").replace(/\s+/g, " ")
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tMicro + 1
                                     color: Theme.textMuted
@@ -1096,17 +1281,22 @@ Item {
                                 font.pixelSize: Theme.tMicro
                                 color: Theme.textDim
                             }
-                            HoverHandler { id: nrh }
+                            HoverHandler { id: nrh; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: { noteList.currentIndex = nr.index; g.toggleNotice(nr.modelData); } }
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: { noteList.currentIndex = nr.index; g.noticeMenu(nr.modelData); } }
                         }
                         Text {
                             visible: nr.modelData.kind === "more"
                             anchors.verticalCenter: parent.verticalCenter
                             x: Theme.s5
                             renderType: Theme.textCrisp
-                            text: qsTr("+ %1 older from %2").arg(nr.modelData.count || 0).arg(nr.modelData.app || "")
+                            text: qsTr("+ %1 older from %2 — show").arg(nr.modelData.count || 0).arg(nr.modelData.app || "")
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
-                            color: Theme.textDim
+                            font.underline: moreHov.hovered || nr.kb
+                            color: moreHov.hovered || nr.kb ? Theme.text : Theme.textDim
+                            HoverHandler { id: moreHov; enabled: nr.modelData.kind === "more"; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { enabled: nr.modelData.kind === "more"; onTapped: g.showAllFrom(nr.modelData.app) }
                         }
                     }
                     Text {
@@ -1125,7 +1315,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     renderType: Theme.textCrisp
-                    text: qsTr("Kept 30 days")
+                    text: qsTr("Kept 30 days · click to read")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     color: Theme.textDim
