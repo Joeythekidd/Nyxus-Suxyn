@@ -1014,9 +1014,14 @@ PanelWindow {
         // bar-fog-perf: out of sight = idle (see WHEN NOBODY CAN SEE THE BAR above)
         hold: seam.fogHeld
         stallGate: true
-        // bar-fog-perf: the resting rate. `bar_fog_idle_hz` (0 or >= 72 = always maxStepHz). Music, a
-        // strike, the bar's pointer (Bus.paint), the intro and the lyric view all put it back on 72 Hz.
-        idleStepHz: Math.max(0, parseInt(SettingsStore.stringValue("bar_fog_idle_hz", "48")) || 0)
+        // bar-fog-perf: the OPTIONAL resting rate, OFF by default (0 = always 72 Hz = the approved motion).
+        // Measured (3 seeds, lab): at 48 Hz the fog keeps its brightness, colour and detail but moves ~22%
+        // less (flow speed p50 46 -> 20 px/s) and rises ~5 px less, even with dye + current scaled per
+        // second and with the pressure solve at equal sweeps per second - the solver's look depends on its
+        // step. It saves ~12% of a core more. Rule 27: no feature degraded for heat, so it stays off unless
+        // the owner chooses it (`bar_fog_idle_hz`: 48). Music, a strike, the bar's pointer (Bus.paint),
+        // the intro and the lyric view always put it back on 72 Hz at once.
+        idleStepHz: Math.max(0, parseInt(SettingsStore.stringValue("bar_fog_idle_hz", "0")) || 0)
         busy: fogMusic.busy
         // TRK-3473 (owner, 08-30, on the clean reverted base): "the swirls
         // need to move smoother… when I hover over it to activate". The sim
