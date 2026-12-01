@@ -105,8 +105,9 @@ Singleton {
     // session, so the first pass must run even when the setting is off — that
     // is what stops a stale wlsunset outliving the switch that started it.
     property string _nightApplied: ""
+    property int _nightRestarts: 0
     property string _iccApplied: ""
-    onNightOnChanged: applier.applyNight()
+    onNightOnChanged: { applier._nightRestarts = 0; applier.applyNight(); }
     onNightTempChanged: applier.applyNight()
     onNightWhenChanged: applier.applyNight()
     onNightStartChanged: applier.applyNight()
@@ -128,6 +129,46 @@ Singleton {
                 var m = String(this.text).trim();
                 if (m !== "")
                     console.warn("HyprApply: night light — " + m);
+            }
+        }
+        // 2026-12-01 (Alienware: Night Light ON, no wlsunset): a change that
+        // lands while this script is still running is bailed out of in
+        // applyNight() and was never retried, so a quick off→on left the
+        // switch ON with nothing warming the screen. Re-check on finish:
+        // applyNight() is a no-op when the applied spec already matches.
+        onRunningChanged: if (!running) Qt.callLater(applier.applyNight)
+    }
+
+    // Watchdog while the warmth should be on: if wlsunset is gone (killed,
+    // crashed, an output reset), forget the applied spec and start it again —
+    // a real OS's night light does not silently switch itself off. One pgrep
+    // every 30 s, only while Night Light is on.
+    Timer {
+        id: nightWatch
+        interval: 30000
+        repeat: true
+        running: applier.nightOn
+        onTriggered: if (!night.running && !nightProbe.running) nightProbe.running = true
+    }
+    Process {
+        id: nightProbe
+        running: false
+        command: ["sh", "-c", "pgrep -x wlsunset >/dev/null && echo up || echo down"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (String(this.text).trim() !== "down") {
+                    applier._nightRestarts = 0;
+                    return;
+                }
+                // Three tries, then stop (a missing or broken wlsunset would
+                // otherwise log a line every 30 s for the whole session).
+                if (applier.nightOn && !night.running && applier._nightRestarts < 3) {
+                    applier._nightRestarts++;
+                    console.warn("HyprApply: night light — wlsunset was not running; starting it again ("
+                                 + applier._nightRestarts + "/3)");
+                    applier._nightApplied = "";
+                    applier.applyNight();
+                }
             }
         }
     }
@@ -175,13 +216,20 @@ Singleton {
           // setsid -f: Quickshell's Process kills its process group when
           // this script exits. `exec … &` was still in that group, so
           // Night Light said ON with no wlsunset (owner 2026-09-10).
+          // wlsunset's own output goes to a log file, not to this Process's
+          // pipe: holding the pipe kept it tied to the shell (a closed read
+          // end is a SIGPIPE on its next line, e.g. an output re-add).
+          + 'lg="${XDG_CACHE_HOME:-$HOME/.cache}/nyxus/wlsunset.log"; '
+          + 'mkdir -p "${lg%/*}"; : > "$lg"; '
           + 'if [ "$when" = "evening" ]; then '
-          + '  setsid -f wlsunset -T 6500 -t "$t" -S 06:00 -s 20:00; '
+          + '  setsid -f wlsunset -T 6500 -t "$t" -S 06:00 -s 20:00 </dev/null >>"$lg" 2>&1; '
           + 'elif [ "$when" = "custom" ]; then '
-          + '  setsid -f wlsunset -T 6500 -t "$t" -S "$5" -s "$4"; '
+          + '  setsid -f wlsunset -T 6500 -t "$t" -S "$5" -s "$4" </dev/null >>"$lg" 2>&1; '
           + 'else '
-          + '  setsid -f wlsunset -T "$((t + 100))" -t "$t" -S 00:00 -s 00:01; '
+          + '  setsid -f wlsunset -T "$((t + 100))" -t "$t" -S 00:00 -s 00:01 </dev/null >>"$lg" 2>&1; '
           + 'fi; '
+          + 'sleep 0.4; '
+          + 'pgrep -x wlsunset >/dev/null || { echo "wlsunset exited at start: $(tail -n 3 "$lg" | tr "\\n" " ")" >&2; exit 1; }; '
           + 'exit 0',
             "sh", applier.nightOn ? "true" : "false",
             String(Math.round(applier.nightTemp)), applier.nightWhen,
