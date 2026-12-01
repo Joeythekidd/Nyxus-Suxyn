@@ -3,6 +3,7 @@
 // Installed), sort (Name / Size / Installed first), and the arrow keys walk the
 // grid (GridView key navigation), Enter opens, Menu opens the tile's menu.
 import ".."
+import "../appkit"
 import QtQuick
 import QtQuick.Layouts
 
@@ -12,7 +13,34 @@ ColumnLayout {
     readonly property var s: br.store
     property string filter: "all"
     property string sort: "name"
+    property var more: []
+    property bool moreLoading: false
+    property string moreFor: ""
     spacing: Theme.s5
+
+    // "More in the repositories": a real backend search on the category's
+    // own term (catalog `search`), minus what the shelf already shows
+    readonly property var cat: {
+        if (!br.s || br.s.browseKind !== "category") return null;
+        for (var i = 0; i < br.s.categories.length; i++) if (br.s.categories[i].id === br.s.browseId) return br.s.categories[i];
+        return null;
+    }
+    function loadMore() {
+        var term = br.cat && br.cat.search ? br.cat.search : "";
+        if (!term.length || br.moreFor === term) return;
+        br.moreFor = term;
+        br.more = [];
+        br.moreLoading = true;
+        br.s.runJson(["search", term], function (j) {
+            if (br.moreFor !== term) return;
+            br.moreLoading = false;
+            var out = [];
+            if (j) out = (j.pacman || []).slice(0, 18).concat((j.flatpak || []).slice(0, 8)).concat((j.aur || []).slice(0, 6));
+            br.more = out;
+        });
+    }
+    onCatChanged: br.loadMore()
+    Component.onCompleted: br.loadMore()
 
     readonly property var coll: {
         if (!br.s || br.s.browseKind !== "collection") return null;
@@ -123,6 +151,69 @@ ColumnLayout {
             anchors.centerIn: parent
             text: br.filter === "installed" ? qsTr("Nothing here is installed yet.") : br.filter === "available" ? qsTr("Everything here is installed.") : qsTr("Nothing in this shelf.")
             color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+        }
+        footer: ColumnLayout {
+            width: grid.width - Theme.s5
+            spacing: Theme.s3
+            visible: br.cat !== null && (br.more.length > 0 || br.moreLoading)
+            height: visible ? implicitHeight + Theme.s6 : 0
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.s4
+                AppCap { label: br.cat ? qsTr("More for “%1” in the repositories and Flathub").arg(br.cat.search) : ""; Layout.fillWidth: true }
+                SetButton { small: true; ghost: true; icon: "search"; text: qsTr("Search all")
+                            onClicked: br.s.setQuery(br.cat.search) }
+            }
+            Text {
+                renderType: Theme.textCrisp
+                visible: br.moreLoading
+                text: qsTr("Searching the package lists…")
+                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: Theme.s4
+                rowSpacing: Theme.s3
+                Repeater {
+                    model: br.more
+                    delegate: Item {
+                        id: mr
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 52
+                        SmoothRect {
+                            anchors.fill: parent; radius: Theme.r2
+                            color: Theme.soften(Theme.void_, mh.hovered ? 0.44 : 0.24)
+                            border.width: Theme.hair
+                            border.color: mh.hovered ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                        }
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s4
+                            spacing: Theme.s4
+                            StoreIcon { size: 28; path: br.s.iconOf(mr.modelData); glyph: br.s.glyphFor(mr.modelData) }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                RowLayout {
+                                    spacing: Theme.s3
+                                    Text { renderType: Theme.textCrisp; text: mr.modelData.name; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                                           font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: 190 }
+                                    StoreChip { text: br.s.srcLabel(mr.modelData); tone: br.s.srcColor(mr.modelData) }
+                                }
+                                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: mr.modelData.summary || ""
+                                       color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                            }
+                            StoreAction { store: br.s; app: mr.modelData; useOverride: true; installedOverride: mr.modelData.installed === true }
+                        }
+                        HoverHandler { id: mh; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: br.s.openDetail(mr.modelData) }
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: br.s.appMenu(mr.modelData, "browse") }
+                    }
+                }
+            }
         }
         delegate: Item {
             id: cell

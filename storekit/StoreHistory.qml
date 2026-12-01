@@ -3,6 +3,7 @@
 // and period, type to find a package, right-click a row for its details or to
 // copy it, and undo the last system update.
 import ".."
+import "../appkit"
 import QtQuick
 import QtQuick.Layouts
 

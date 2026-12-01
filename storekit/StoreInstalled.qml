@@ -5,6 +5,7 @@
 // Shift+click select more, Ctrl+A all; Space toggles; Delete removes (after the
 // plan and a question); Enter opens details; double-click opens the app.
 import ".."
+import "../appkit"
 import QtQuick
 import QtQuick.Layouts
 
@@ -94,10 +95,10 @@ ColumnLayout {
         model: ip.s && ip.s.instLoaded ? [
             { label: qsTr("Apps"), value: String(ip.tally.apps), tappable: true, lit: ip.view === "apps" },
             { label: qsTr("Packages"), value: String(ip.tally.pkgs), tappable: true, lit: ip.view === "all" },
-            { label: qsTr("Added by you"), value: String(ip.tally.explicit), tappable: true, lit: ip.view === "explicit" },
-            { label: qsTr("Disk used"), value: ip.s.fmtBytes(ip.tally.bytes) },
-            { label: qsTr("From the AUR"), value: String(ip.tally.aur) },
-            { label: qsTr("Flatpak apps"), value: String(ip.tally.fp) },
+            { label: qsTr("By you"), value: String(ip.tally.explicit), tappable: true, lit: ip.view === "explicit" },
+            { label: qsTr("Disk"), value: ip.s.fmtBytes(ip.tally.bytes) },
+            { label: qsTr("AUR"), value: String(ip.tally.aur) },
+            { label: qsTr("Flatpak"), value: String(ip.tally.fp) },
             { label: qsTr("Unneeded"), value: String(ip.tally.orphans), level: ip.tally.orphans > 0 ? 1 : 0, tappable: true, lit: ip.view === "orphans" }
         ] : []
         onTapped: function (i) { ip.view = ["apps", "all", "explicit", "", "", "", "orphans"][i] || ip.view; }
@@ -222,9 +223,12 @@ ColumnLayout {
                 StoreIcon { size: 32; path: row.modelData.icon || ""; glyph: row.modelData.source === "flatpak" ? "layers" : (row.modelData.isApp ? "apps" : "box") }
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.minimumWidth: 0
                     spacing: 0
                     RowLayout {
                         spacing: Theme.s3
+                        Layout.fillWidth: true
                         Text {
                             renderType: Theme.textCrisp
                             text: row.modelData.name
@@ -258,7 +262,11 @@ ColumnLayout {
                     color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
                 }
-                StoreChip { text: ip.s.srcLabel(row.modelData); tone: ip.s.srcColor(row.modelData) }
+                Item {
+                    Layout.preferredWidth: 104
+                    Layout.preferredHeight: 20
+                    StoreChip { anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; text: ip.s.srcLabel(row.modelData); tone: ip.s.srcColor(row.modelData) }
+                }
                 Text {
                     renderType: Theme.textCrisp
                     Layout.preferredWidth: 64

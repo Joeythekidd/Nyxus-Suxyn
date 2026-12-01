@@ -400,7 +400,7 @@ def _apps_from_catalog(
                 "installedVia": via,
             }, inst, fp_inst))
         if apps:
-            cats.append({"id": c.get("id"), "name": c.get("name"), "icon": c.get("icon") or "", "apps": apps})
+            cats.append({"id": c.get("id"), "name": c.get("name"), "icon": c.get("icon") or "", "search": c.get("search") or "", "apps": apps})
     featured_ids = list(cat.get("featured") or [])
     featured = []
     for fid in featured_ids:
@@ -645,7 +645,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
     counter the backends print, or stays indeterminate)."""
     src = (source or "pacman").lower()
     act = (action or "install").lower()
-    if act not in ("install", "remove", "upgrade", "update", "orphans", "cache", "local", "rollback"):
+    if act not in ("install", "remove", "upgrade", "update", "orphans", "cache", "local", "rollback", "appstream"):
         raise ValueError(f"unknown action {action!r}")
     if act == "local":
         # a package file the user dropped on / opened with the Store
@@ -658,6 +658,12 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         if not files:
             raise ValueError("not a package file (.pkg.tar.zst or .flatpakref)")
         return ["pkexec", "pacman", "-U", "--needed", "--noconfirm", *files]
+    if act == "appstream":
+        # Flathub's app catalog (names, descriptions, screenshots): metadata
+        # only, nothing is installed
+        if not HAS_FLATPAK:
+            raise RuntimeError("Flatpak is not installed.")
+        return ["flatpak", "update", "--appstream", "--noninteractive"]
     if act == "rollback":
         # Undo the last system update: nyxus-update finds its own pre/post
         # snapshot pair and reverts between them (polkit, one prompt); it
@@ -665,7 +671,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         if not NYXUS_UPDATE:
             raise RuntimeError("Undo needs nyxus-update, which is not on this computer.")
         return [NYXUS_UPDATE, "--rollback", "--yes"]
-    if act not in ("upgrade", "cache"):
+    if act not in ("upgrade", "cache", "appstream"):
         pkgs = [p for p in pkgs if not _bad_pkg(p)]
         if not pkgs:
             raise ValueError("bad package")
@@ -717,7 +723,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
     if src in ("flatpak", "flathub"):
         if not HAS_FLATPAK:
             raise RuntimeError("Flatpak is not installed.")
-        return ["flatpak", "install", "-y", "flathub", *pkgs]
+        return ["flatpak", "install", "-y", "--noninteractive", "flathub", *pkgs]
     if os.access(PKG_HELPER, os.X_OK):
         return ["pkexec", PKG_HELPER, "install", *pkgs]
     return ["pkexec", "pacman", "-S", "--needed", "--noconfirm", *pkgs]
@@ -1046,7 +1052,33 @@ def _flatpak_search(words: list[str], fp_inst: dict[str, str]) -> tuple[list, st
                      "summary": cols[2].strip() if len(cols) > 2 else "",
                      "version": cols[3].strip() if len(cols) > 3 else "",
                      "installed": app in fp_inst, "installedVersion": fp_inst.get(app, "")})
+    if not rows and not _flathub_catalog():
+        # `flatpak search` reads the remote's AppStream data, which flatpak
+        # only downloads on an update; a fresh machine has none and finds
+        # nothing. The remote's cached summary (remote-ls --cached) has the
+        # id, name and description of every app, offline: search that.
+        for remote in [l.split("\t")[0].strip() for l in _run(["flatpak", "remotes", "--columns=name"], 8).splitlines() if l.strip()]:
+            txt = _run(["flatpak", "remote-ls", remote, "--app", "--cached", "--columns=application,name,description,version"], 15)
+            for line in txt.splitlines():
+                cols = line.split("\t")
+                if len(cols) < 2:
+                    continue
+                hay = " ".join(cols[:3]).lower()
+                if not all(w in hay for w in words):
+                    continue
+                app = cols[0].strip()
+                rows.append({"source": "flatpak", "repo": remote, "id": app, "name": cols[1].strip() or app, "pkgs": [app],
+                             "summary": cols[2].strip() if len(cols) > 2 else "", "version": cols[3].strip() if len(cols) > 3 else "",
+                             "installed": app in fp_inst, "installedVersion": fp_inst.get(app, ""), "namesOnly": True})
     return rows, ""
+
+
+def _flathub_catalog() -> bool:
+    """Is Flathub's AppStream catalog on disk (search, names, descriptions)?"""
+    if MOCK:
+        return bool(_fix().get("flathubCatalog", True))
+    return any(os.path.exists(p) for p in ("/var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz",
+                                           os.path.expanduser("~/.local/share/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz")))
 
 
 def _rank(row: dict, q: str) -> int:
@@ -1098,7 +1130,7 @@ def cmd_search(query: str, include_aur: bool, include_flatpak: bool) -> None:
                "pacman": pac[:SEARCH_LIMIT], "pacmanTotal": len(pac),
                "flatpak": fp[:SEARCH_LIMIT], "flatpakTotal": len(fp),
                "aur": aur[:SEARCH_LIMIT], "aurTotal": len(aur),
-               "flatpakOn": include_flatpak, "notes": notes,
+               "flatpakOn": include_flatpak, "notes": notes, "flathubCatalog": (not include_flatpak) or (not HAS_FLATPAK) or _flathub_catalog(),
                "helper": PKG_HELPER if os.access(PKG_HELPER, os.X_OK) else ""}, sys.stdout)
 
 
@@ -1195,7 +1227,7 @@ def _parse_blocks(text: str) -> list[dict]:
 
 
 def _parse_when(txt: str) -> int:
-    t = _re.sub(r"\s+[A-Z]{2,5}$", "", (txt or "").strip())
+    t = _re.sub(r"\s+([A-Z]{2,5}|[+-]\d{4})$", "", (txt or "").strip())
     for f in ("%a %d %b %Y %I:%M:%S %p", "%a %b %d %H:%M:%S %Y", "%Y-%m-%d %H:%M:%S", "%a %d %b %Y %H:%M:%S"):
         try:
             return int(_time.mktime(_time.strptime(t, f)))
@@ -1392,7 +1424,8 @@ def cmd_info(source: str, pkg: str) -> None:
             if m:
                 kv[m.group(1).strip()] = m.group(2).strip()
         head = (txt.splitlines() or [""])[0]
-        title, _, summ = head.partition(" - ")
+        # "Name - summary" only when Flathub's catalog is on disk; else the first line is "ID: …"
+        title, _, summ = ("", "", "") if _re.match(r"^\s*ID:", head) else head.partition(" - ")
         out = {"name": title.strip() or pkg, "version": kv.get("Version", ""), "repo": "flathub", "desc": summ.strip(),
                "licenses": [kv["License"]] if kv.get("License") else [],
                "downloadSize": _bytes(kv.get("Download Size", "") or kv.get("Download", "")),
@@ -1409,6 +1442,8 @@ def cmd_info(source: str, pkg: str) -> None:
                 if m and m.group(1).strip() == "Installed":
                     out["installedSize"] = _bytes(m.group(2))
     a = _as_for(pkg, src)
+    if not out.get("version") and (a.get("releases") or []):
+        out["version"] = a["releases"][0].get("version", "")
     out["appstream"] = a
     out["ok"] = True
     out["source"] = src
@@ -1463,6 +1498,16 @@ def cmd_preview(action: str, source: str, pkgs: list[str]) -> None:
     err = ""
     if MOCK:
         fx = (_fix().get("preview") or {}).get(action + ":" + pkgs[0]) or (_fix().get("preview") or {}).get(action) or {}
+        if not fx:
+            # a package the fixture never previewed (e.g. one "installed" by a simulated
+            # transaction): its own size from the fixture's package details
+            items = []
+            for p in pkgs:
+                i = (_fix().get("info") or {}).get(p) or {}
+                m = (_fix().get("repo_meta") or {}).get(p) or {}
+                items.append({"name": p, "version": i.get("version") or m.get("version", ""), "download": 0 if action == "remove" else (i.get("downloadSize") or m.get("dl", 0)),
+                              "installed": i.get("installedSize") or m.get("isize", 0), "repo": i.get("repo", "")})
+            fx = {"items": items, "count": len(items), "download": sum(x["download"] for x in items), "installed": sum(x["installed"] for x in items)}
         json.dump(dict({"ok": True, "items": [], "download": 0, "installed": 0, "count": len(pkgs)}, **fx), sys.stdout)
         return
     if src == "pacman" and action == "install":
@@ -1904,7 +1949,7 @@ def cmd_sources(include_aur: bool, include_flatpak: bool) -> None:
         pass
     du = shutil.disk_usage("/")
     json.dump({"ok": True, "mode": MODE, "repos": repos, "aurHelper": helper, "flatpakRemotes": remotes, "hasFlatpak": HAS_FLATPAK,
-               "appstream": any(os.path.exists(f) for f in _AS_FILES[:4]),
+               "appstream": any(os.path.exists(f) for f in _AS_FILES[:4]), "flathubCatalog": _flathub_catalog(),
                "orphans": _run(["pacman", "-Qdtq"], 15).split(), "cacheBytes": cache_b, "diskFree": du.free, "diskTotal": du.total,
                "autoupdate": _autoupdate(), "nyxusUpdate": bool(NYXUS_UPDATE), "lastChecked": _state().get("checked", 0), "paccache": bool(shutil.which("paccache"))}, sys.stdout)
 

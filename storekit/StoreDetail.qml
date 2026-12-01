@@ -10,6 +10,7 @@
 //           (each opens its own page); optional extras (each installable);
 //           what needs it
 import ".."
+import "../appkit"
 import QtQuick
 import QtQuick.Layouts
 
@@ -50,6 +51,7 @@ Flickable {
     focus: true
     Keys.onMenuPressed: dt.s.appMenu(dt.view, "detail")
     ScrollRail { flick: dt }
+    Connections { target: dt.s; function onPvScrollYChanged() { if (dt.s.pvScrollY >= 0) dt.contentY = Math.min(dt.s.pvScrollY, Math.max(0, dt.contentHeight - dt.height)); } }
 
     function kv(label, value, link) { return { label: label, value: String(value || ""), link: link || "" }; }
     readonly property var facts: {
@@ -80,15 +82,18 @@ Flickable {
     readonly property var stats: {
         if (!dt.a) return [];
         var i = dt.info, st = [];
-        st.push({ label: qsTr("Version"), value: String(i.version || dt.a.version || dt.a.availVersion || "") });
+        var own = dt.s.srcKind(dt.a) === dt.src || (dt.src === "pacman" && dt.s.srcKind(dt.a) === "nyxus");
+        st.push({ label: qsTr("Version"), value: String(i.version || (own ? (dt.a.version || dt.a.availVersion) : "") || "") });
         if (dt.upd) st.push({ label: qsTr("Update"), value: String(dt.upd.to || ""), level: 1 });
         if (i.downloadSize && !dt.inst) st.push({ label: qsTr("Download"), value: dt.s.fmtBytes(i.downloadSize) });
-        if (i.installedSize) st.push({ label: dt.inst ? qsTr("On disk") : qsTr("Installed size"), value: dt.s.fmtBytes(i.installedSize) });
+        if (i.installedSize) st.push({ label: dt.inst ? qsTr("On disk") : qsTr("Size"), value: dt.s.fmtBytes(i.installedSize) });
         if (dt.pv && dt.pv.count > 1) st.push({ label: dt.pv.action === "remove" ? qsTr("Removes") : qsTr("Adds"), value: String(dt.pv.count), unit: qsTr("packages") });
-        if (i.depends) st.push({ label: qsTr("Depends on"), value: String(i.depends.length) });
-        if (i.votes) st.push({ label: qsTr("AUR votes"), value: String(i.votes) });
-        if (i.popularity) st.push({ label: qsTr("Popularity"), value: Number(i.popularity).toFixed(2) });
-        if (dt.releases.length && dt.releases[0].ts) st.push({ label: qsTr("Released"), value: dt.s.fmtAgo(dt.releases[0].ts) });
+        if (i.depends) st.push({ label: qsTr("Needs"), value: String(i.depends.length) });
+        if (i.votes) st.push({ label: qsTr("Votes"), value: String(i.votes) });
+        if (i.popularity) st.push({ label: qsTr("Popular"), value: Number(i.popularity).toFixed(2) });
+        // the PACKAGE's date (AppStream release notes can trail the packaged version)
+        var built = i.buildDate || i.lastModified || 0;
+        if (built) st.push({ label: qsTr("Packaged"), value: Qt.formatDate(new Date(built * 1000), "d MMM yy") });
         return st;
     }
 

@@ -193,6 +193,7 @@ AppWindow {
     property var txOpen: null            // { desktop, source, id, name } after a successful install
     property bool txCancelAsked: false
     property bool txDockOpen: false
+    property bool txExpanded: false
     property int txDone: 0
     ListModel { id: txLines }
     property alias txLog: txLines
@@ -261,10 +262,17 @@ AppWindow {
     }
     function fmtIn(ts) {
         var d = Number(ts || 0) - Date.now() / 1000;
+        if (d < -60) return qsTr("catching up (was due %1)").arg(win.fmtTime(ts));
         if (d <= 60) return qsTr("in a minute");
         if (d < 3600) return qsTr("in %1 min").arg(Math.round(d / 60));
         var h = Math.floor(d / 3600), m = Math.round((d - h * 3600) / 60);
         return m > 0 ? qsTr("in %1 h %2 min").arg(h).arg(m) : qsTr("in %1 h").arg(h);
+    }
+    // the timer's own time of day (OnCalendar), not the randomised next elapse
+    function calTime(au) {
+        var m = /(\d{1,2}):(\d{2})/.exec(String((au && au.calendar) || ""));
+        if (m) return (m[1].length < 2 ? "0" : "") + m[1] + ":" + m[2];
+        return au && au.next ? win.fmtTime(au.next) : "";
     }
     function fmtDate(ts) { return ts > 0 ? Qt.formatDate(new Date(ts * 1000), "d MMM yyyy") : ""; }
     function fmtTime(ts) { return ts > 0 ? Qt.formatTime(new Date(ts * 1000), "HH:mm") : ""; }
@@ -504,14 +512,6 @@ AppWindow {
         win.loadDetail();
     }
     function detailSrcForIo() { return win.detailSource === "nyxus" ? "pacman" : win.detailSource; }
-    function detailInstalled() {
-        var a = win.detailApp;
-        if (!a) return false;
-        if (win.detailSource === win.srcKind(a)) return win.isInstalled(a) && !a.installedVia || !!a.installed || (win.detailInfo.installed === true);
-        for (var i = 0; i < (a.alt || []).length; i++)
-            if (a.alt[i].source === win.detailSource) return !!a.alt[i].installed || (win.detailInfo.installed === true);
-        return win.detailInfo.installed === true;
-    }
     function loadDetail() {
         var t = ++win.detailToken;
         var src = win.detailSrcForIo(), pkg = win.detailPkgs[0];
@@ -687,6 +687,13 @@ AppWindow {
                               action: "remove", source: ks[j], pkgs: by[ks[j]], glyph: "trash" });
         });
     }
+    function askFlathubCatalog() {
+        ask.show({
+            title: qsTr("Download Flathub's app catalog?"),
+            body: qsTr("Flatpak keeps Flathub's catalog of names, descriptions and screenshots only after it is downloaded once. Without it, Flathub search shows package names only. This downloads the catalog (about 10 MB); nothing is installed."),
+            choices: [{ id: "go", label: qsTr("Download") }], defaultId: "go", cancelLabel: qsTr("Not now")
+        }, function (id) { if (id === "go") win.enqueue({ id: "__appstream", name: qsTr("Flathub catalog"), action: "appstream", source: "flatpak", pkgs: [], glyph: "layers" }); });
+    }
     function askCleanCache() {
         var b = win.sources.cacheBytes || 0;
         ask.show({
@@ -712,7 +719,7 @@ AppWindow {
         ask.show({
             title: qsTr("Undo the last system update?"),
             body: qsTr("nyxus-update reverts exactly what its last update changed, between the snapshots it took before and after. Work you did since is kept. If that update has no snapshot pair, it says so and changes nothing. You will be asked for the administrator password."),
-            detail: last ? qsTr("Last update with snapshots: %1 (snapshots %2 and %3).").arg(win.fmtWhen(last.ts)).arg(last.snapshots[0]).arg(last.snapshots[1]) : "",
+            detail: last ? qsTr("Last automatic update: %1 (it left snapshots %2 and %3; sudo snapper -c root undochange %2..%3 also reverts it).").arg(win.fmtWhen(last.ts)).arg(last.snapshots[0]).arg(last.snapshots[1]) : "",
             warn: qsTr("Restart afterwards so the older versions are the ones running."),
             choices: [{ id: "go", label: qsTr("Undo update"), danger: true }], defaultId: "", cancelLabel: qsTr("Cancel")
         }, function (id) { if (id === "go") win.enqueue({ id: "__rollback", name: qsTr("Undo last update"), action: "rollback", source: "pacman", pkgs: [], glyph: "refresh" }); });
@@ -779,7 +786,8 @@ AppWindow {
              : a === "upgrade" ? qsTr("Updating %1").arg(job.name)
              : a === "cache" ? qsTr("Cleaning the package cache")
              : a === "orphans" ? qsTr("Removing unneeded packages")
-             : a === "rollback" ? qsTr("Undoing the last update") : job.name;
+             : a === "rollback" ? qsTr("Undoing the last update")
+             : a === "appstream" ? qsTr("Downloading Flathub's app catalog") : job.name;
     }
     function cancelTx() {
         if (!win.txCur) return;
@@ -820,7 +828,8 @@ AppWindow {
               : a === "update" || a === "upgrade" ? qsTr("%1: up to date.").arg(job.name)
               : a === "cache" ? qsTr("The package cache is cleaned up.")
               : a === "orphans" ? qsTr("Unneeded packages removed.")
-              : a === "rollback" ? qsTr("The last update is undone. Restart to finish.") : qsTr("Done.")) + t;
+              : a === "rollback" ? qsTr("The last update is undone. Restart to finish.")
+              : a === "appstream" ? qsTr("Flathub's app catalog is up to date.") : qsTr("Done.")) + t;
     }
     function logLine(s) {
         s = String(s || "").replace(/\s+$/, "");
@@ -833,6 +842,10 @@ AppWindow {
         win.txCur = null;
         if (win.txState === "running") { win.txState = win.txCancelAsked ? "cancelled" : "failed"; if (!win.txMsg.length) win.txMsg = qsTr("It stopped unexpectedly."); }
         win.status = win.txMsg;
+        // the window was closed while it worked: say so on the desktop
+        if (!win.open && job)
+            Quickshell.execDetached(["notify-send", "-a", "Store", "-i", "nyxus-store",
+                                     win.txState === "done" ? qsTr("Store: done") : qsTr("Store: not finished"), win.txMsg]);
         // everything a transaction touches is re-read
         win.loadCatalog();
         win.loadUpdates(false);
@@ -840,6 +853,7 @@ AppWindow {
         if (win.histLoaded) win.loadHistory();
         if (win.srcLoaded && job && (job.action === "cache" || job.action === "orphans")) win.loadSources();
         if (win.detailApp) win.loadDetail();
+        if (job && job.action === "appstream" && win.query.trim().length) win.runSearch();
         Qt.callLater(win.nextJob);
     }
     function launch(a) {
@@ -930,6 +944,13 @@ AppWindow {
         }
         return false;
     }
+    // harness / IPC hooks (PV_STEPS calls functions on the window)
+    function pvAnswer(id) { ask.pick(id); return ask.shown ? ask.title : "closed"; }
+    property real pvScrollY: -1
+    function pvScroll(y) { win.pvScrollY = -1; win.pvScrollY = y; return String(y); }
+    function showShot(i) { win.lightboxAt = i; return String(i); }
+    function showTxLog(on) { win.txExpanded = on !== false; return String(win.txExpanded); }
+    function openApp(id) { var a = win.appIndex[id]; if (!a) return "unknown " + id; win.openDetail(a); return id; }
     // harness / IPC: press a key by name
     function pressKey(name) {
         var map = { esc: Qt.Key_Escape, f5: Qt.Key_F5, back: Qt.Key_Backspace, left: Qt.Key_Left, right: Qt.Key_Right, slash: Qt.Key_Slash };

@@ -1,6 +1,7 @@
 // StoreLightbox — a screenshot at full size over the window. Left / Right (or
 // the side arrows, or the wheel) step through, Esc or a click outside closes.
 import ".."
+import "../appkit"
 import QtQuick
 import QtQuick.Layouts
 

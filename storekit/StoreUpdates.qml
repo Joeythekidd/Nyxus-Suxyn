@@ -9,6 +9,7 @@
 //     has no partial upgrades), AUR, Flatpak (each package on its own)
 //   each row opens to its description and release notes
 import ".."
+import "../appkit"
 import QtQuick
 import QtQuick.Layouts
 
@@ -71,7 +72,7 @@ ColumnLayout {
     function runLine(r) {
         if (!r) return "";
         var k = r.kind === "OK" ? (r.selfcheck === "failed" ? qsTr("Updated — self-check failed") : qsTr("Updated")) : r.kind === "SKIP" ? qsTr("Skipped") : r.kind === "DRY-RUN" ? qsTr("Test run") : r.kind;
-        return k + ": " + r.text.replace(/ — see .*$/, "").replace(/; undo with.*$/, "");
+        return k + ": " + r.text.replace(/\s*Self-check FAILED.*$/, "").replace(/ — see .*$/, "").replace(/; undo with.*$/, "");
     }
 
     AppStats {
@@ -79,10 +80,10 @@ ColumnLayout {
         model: up.s ? [
             { label: qsTr("Updates"), value: up.s.updChecking ? "…" : String(up.s.shownUpdates.length), lit: up.s.shownUpdates.length > 0 },
             { label: qsTr("Download"), value: up.s.fmtBytes(up.s.updDownload) || "0 B" },
-            { label: qsTr("Disk change"), value: (up.diskDelta >= 0 ? "+" : "−") + (up.s.fmtBytes(Math.abs(up.diskDelta)) || "0 B") },
-            { label: qsTr("Need a restart"), value: String(up.s.updRestart), level: up.s.updRestart > 0 ? 1 : 0 },
-            { label: qsTr("Last checked"), value: up.s.fmtAgo(up.s.updChecked) },
-            { label: qsTr("Last full update"), value: up.s.lastFullUpgrade ? up.s.fmtAgo(up.s.lastFullUpgrade) : "" }
+            { label: qsTr("Disk"), value: (up.diskDelta >= 0 ? "+" : "−") + (up.s.fmtBytes(Math.abs(up.diskDelta)) || "0 B") },
+            { label: qsTr("Restart"), value: String(up.s.updRestart), level: up.s.updRestart > 0 ? 1 : 0 },
+            { label: qsTr("Checked"), value: up.s.fmtAgo(up.s.updChecked) },
+            { label: qsTr("Full update"), value: up.s.lastFullUpgrade ? up.s.fmtAgo(up.s.lastFullUpgrade) : "" }
         ] : []
     }
 
@@ -106,7 +107,7 @@ ColumnLayout {
                         renderType: Theme.textCrisp
                         text: !up.au || !up.au.present ? qsTr("This computer has no automatic updates.")
                               : up.au.enabled === "enabled"
-                                ? qsTr("Automatic updates every day at %1 · next %2").arg(up.s.fmtTime(up.au.next) || (up.au.calendar || "")).arg(up.au.next ? up.s.fmtIn(up.au.next) : "")
+                                ? qsTr("Automatic updates every day at %1 · next run %2").arg(up.s.calTime(up.au)).arg(up.au.next ? up.s.fmtIn(up.au.next) : "")
                                 : qsTr("Automatic updates are switched off.")
                         color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                     }
@@ -252,6 +253,8 @@ ColumnLayout {
                     StoreIcon { size: 30; path: row.isG ? "" : (row.u.icon || up.s.iconOf(row.u)); glyph: row.isG ? "box" : (row.u.source === "flatpak" ? "layers" : "box") }
                     ColumnLayout {
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.minimumWidth: 0
                         spacing: 0
                         RowLayout {
                             spacing: Theme.s3
@@ -269,7 +272,7 @@ ColumnLayout {
                         renderType: Theme.textCrisp
                         text: row.isG ? "" : ((row.u.from || "?") + "  →  " + (row.u.to || "?"))
                         color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
-                        Layout.maximumWidth: 240; elide: Text.ElideMiddle
+                        Layout.preferredWidth: 230; horizontalAlignment: Text.AlignRight; elide: Text.ElideMiddle
                     }
                     Text {
                         renderType: Theme.textCrisp
@@ -277,7 +280,12 @@ ColumnLayout {
                         text: row.isG ? "" : up.s.fmtBytes(row.u.dlSize)
                         color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                     }
-                    StoreChip { text: row.isG ? "" : up.s.srcLabel(row.u); tone: row.isG ? Theme.accent : up.s.srcColor(row.u) }
+                    Item {
+                        Layout.preferredWidth: 96
+                        Layout.preferredHeight: 20
+                        StoreChip { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                    text: row.isG ? "" : up.s.srcLabel(row.u); tone: row.isG ? Theme.accent : up.s.srcColor(row.u) }
+                    }
                     SetButton {
                         visible: !row.isG && row.modelData.gid !== "pacman" && up.s.jobState(row.u) === ""
                         small: true; icon: "refresh"; text: qsTr("Update")

@@ -4,6 +4,7 @@
 //     nyxus-autoupdate.timer (next run, last result), installed apps
 //   collections · recommended for this computer · categories · Arch news
 import ".."
+import "../appkit"
 import QtQuick
 import QtQuick.Layouts
 
@@ -43,6 +44,7 @@ Flickable {
             onTriggered: home.heroAt = (home.heroAt + 1) % home.s.featured.length }
 
     ScrollRail { flick: home }
+    Connections { target: home.s; function onPvScrollYChanged() { if (home.s.pvScrollY >= 0) home.contentY = Math.min(home.s.pvScrollY, Math.max(0, home.contentHeight - home.height)); } }
 
     ColumnLayout {
         id: col
@@ -93,8 +95,9 @@ Flickable {
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
                             GradientStop { position: 0.0; color: Theme.soften(Theme.void_, 1.0) }
-                            GradientStop { position: 0.30; color: Theme.soften(Theme.void_, 0.55) }
-                            GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.0) }
+                            GradientStop { position: 0.18; color: Theme.soften(Theme.void_, 0.82) }
+                            GradientStop { position: 0.55; color: Theme.soften(Theme.void_, 0.25) }
+                            GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.05) }
                         }
                     }
                     StoreIcon {
@@ -158,8 +161,17 @@ Flickable {
                         SetButton { ghost: true; text: qsTr("Details"); icon: "info"; onClicked: home.s.openDetail(home.hero) }
                     }
                 }
-                // dots
+                // dots, on their own pill so they read over any screenshot
+                SmoothRect {
+                    anchors.fill: dots
+                    anchors.margins: -Theme.s3
+                    radius: Theme.rFull
+                    color: Theme.soften(Theme.void_, 0.72)
+                    border.width: Theme.hair
+                    border.color: Theme.soften(Theme.lookSeam, 0.5)
+                }
                 Row {
+                    id: dots
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.margins: Theme.s6
@@ -269,7 +281,8 @@ Flickable {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 visible: text.length > 0
-                                text: home.au && home.au.next ? qsTr("Next run %1 (%2)").arg(home.s.fmtIn(home.au.next)).arg(home.s.fmtTime(home.au.next)) : ""
+                                text: !(home.au && home.au.next) ? "" : home.au.next < Date.now() / 1000 ? qsTr("Next run: %1").arg(home.s.fmtIn(home.au.next))
+                                      : qsTr("Next run %1 (%2)").arg(home.s.fmtIn(home.au.next)).arg(home.s.fmtTime(home.au.next))
                                 color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
                             }

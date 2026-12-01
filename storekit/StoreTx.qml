@@ -6,6 +6,7 @@
 // install finishes, Open starts the new app.
 // Copper (Theme.copper / copperGlow / copperDeep) is the ACTIVE colour: it is only lit while a job runs.
 import ".."
+import "../appkit"
 import QtQuick
 import QtQuick.Layouts
 
@@ -13,7 +14,7 @@ Item {
     id: tx
     property var store: null
     readonly property var s: tx.store
-    property bool expanded: false
+    readonly property bool expanded: tx.s ? tx.s.txExpanded : false
     readonly property bool running: tx.s && tx.s.txCur !== null
     readonly property var job: tx.s ? tx.s.txCur : null
     readonly property var pr: tx.s ? tx.s.txProgress : ({})
@@ -159,7 +160,7 @@ Item {
                 ghost: true
                 icon: tx.expanded ? "chevd" : "list"
                 text: tx.expanded ? qsTr("Hide details") : qsTr("Details")
-                onClicked: tx.expanded = !tx.expanded
+                onClicked: tx.s.txExpanded = !tx.s.txExpanded
             }
             SetButton {
                 visible: tx.running
@@ -174,7 +175,7 @@ Item {
                 visible: !tx.running && tx.s && tx.s.txQueue.length === 0
                 icon: "x"
                 compact: true
-                onTapped: { tx.s.txDockOpen = false; tx.s.txState = ""; tx.expanded = false; }
+                onTapped: { tx.s.txDockOpen = false; tx.s.txState = ""; tx.s.txExpanded = false; }
             }
         }
 

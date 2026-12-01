@@ -4,6 +4,7 @@
 // match / name / popularity. Up / Down walk the results, Enter opens, Menu or
 // right-click opens the row's menu.
 import ".."
+import "../appkit"
 import QtQuick
 import QtQuick.Layouts
 
@@ -68,14 +69,14 @@ ColumnLayout {
         if (i >= 0 && i < sp.flat.length) { lv.currentIndex = i; lv.positionViewAtIndex(i, ListView.Contain); }
     }
 
+    AppCap {
+        Layout.fillWidth: true
+        label: sp.s && sp.s.searching ? qsTr("Searching every source for “%1”…").arg(sp.s.query.trim())
+                   : qsTr("%1 results for “%2”").arg(sp.hits).arg(sp.s ? sp.s.query.trim() : "")
+    }
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.s4
-        AppCap {
-            Layout.fillWidth: true
-            label: sp.s && sp.s.searching ? qsTr("Searching every source for “%1”…").arg(sp.s.query.trim())
-                   : qsTr("%1 results for “%2”").arg(sp.hits).arg(sp.s ? sp.s.query.trim() : "")
-        }
         AppSeg {
             small: true
             options: {
@@ -102,6 +103,22 @@ ColumnLayout {
         }
     }
 
+    // Flathub search without Flathub's catalog finds names only: offer it
+    Item {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 40
+        visible: sp.fresh && sp.r.flathubCatalog === false
+        SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Qt.color(Theme.iceLayer[5]), 0.08); border.width: Theme.hair; border.color: Theme.soften(Qt.color(Theme.iceLayer[5]), 0.45) }
+        RowLayout {
+            anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s4
+            spacing: Theme.s4
+            SetGlyph { name: "layers"; size: 14; color: Qt.color(Theme.iceLayer[5]) }
+            Text { renderType: Theme.textCrisp; Layout.fillWidth: true
+                   text: qsTr("Flathub results show package names only until Flathub's app catalog is downloaded.")
+                   color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight }
+            SetButton { small: true; icon: "dl"; text: qsTr("Download catalog"); onClicked: sp.s.askFlathubCatalog() }
+        }
+    }
     Repeater {
         model: sp.fresh ? (sp.r.notes || []) : []
         delegate: Text {
@@ -137,6 +154,7 @@ ColumnLayout {
             readonly property bool isCap: row.modelData.kind === "cap"
             readonly property var a: row.modelData.app
             readonly property bool cur: lv.currentIndex === row.index && lv.activeFocus
+            readonly property var st: sp ? sp.s : null
             width: lv.width - Theme.s5
             height: row.isCap ? 34 : 58
 
@@ -168,9 +186,11 @@ ColumnLayout {
                     anchors.leftMargin: Theme.s5
                     anchors.rightMargin: Theme.s5
                     spacing: Theme.s5
-                    StoreIcon { size: 34; path: row.isCap ? "" : sp.s.iconOf(row.a); glyph: row.isCap ? "box" : sp.s.glyphFor(row.a) }
+                    StoreIcon { size: 34; path: row.isCap || !row.st ? "" : row.st.iconOf(row.a); glyph: row.isCap || !row.st ? "box" : row.st.glyphFor(row.a) }
                     ColumnLayout {
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.minimumWidth: 0
                         spacing: 1
                         RowLayout {
                             spacing: Theme.s3
@@ -210,9 +230,9 @@ ColumnLayout {
                         text: row.isCap ? "" : qsTr("%1 votes").arg(row.a.votes)
                         color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                     }
-                    StoreChip { text: row.isCap ? "" : sp.s.srcLabel(row.a); tone: row.isCap ? Theme.accent : sp.s.srcColor(row.a) }
+                    StoreChip { text: row.isCap || !row.st ? "" : row.st.srcLabel(row.a); tone: row.isCap || !row.st ? Theme.accent : row.st.srcColor(row.a) }
                     StoreAction {
-                        store: sp.s
+                        store: row.st
                         app: row.isCap ? null : row.a
                         useOverride: !row.isCap && row.modelData.gid !== "catalog"
                         installedOverride: !row.isCap && row.a.installed === true

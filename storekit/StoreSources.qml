@@ -6,6 +6,7 @@
 //          packages (remove), disk space; automatic updates (the daily
 //          nyxus-autoupdate.timer, its runs, Settings ▸ Updates)
 import ".."
+import "../appkit"
 import QtQuick
 import QtQuick.Layouts
 
@@ -20,6 +21,7 @@ Flickable {
     contentHeight: body.implicitHeight + Theme.s8
     boundsBehavior: Flickable.StopAtBounds
     ScrollRail { flick: so }
+    Connections { target: so.s; function onPvScrollYChanged() { if (so.s.pvScrollY >= 0) so.contentY = Math.min(so.s.pvScrollY, Math.max(0, so.contentHeight - so.height)); } }
 
     RowLayout {
         id: body
@@ -51,6 +53,7 @@ Flickable {
                         SetGlyph { name: modelData.name === "nyxus" ? "shieldok" : "box"; size: 16; color: modelData.name === "nyxus" ? Theme.plum : Theme.accent }
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.preferredWidth: 1
                             spacing: 0
                             Text { renderType: Theme.textCrisp; text: modelData.name === "nyxus" ? qsTr("nyxus (signed Nyxus channel)") : modelData.name
                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
@@ -229,7 +232,7 @@ Flickable {
                     Text {
                         renderType: Theme.textCrisp; Layout.fillWidth: true
                         text: !so.au || !so.au.present ? qsTr("Not set up on this computer.")
-                              : (so.au.enabled === "enabled" ? qsTr("Daily at %1 (nyxus-autoupdate.timer)").arg(so.s.fmtTime(so.au.next) || so.au.calendar) : qsTr("Switched off"))
+                              : (so.au.enabled === "enabled" ? qsTr("Daily at %1 (nyxus-autoupdate.timer)").arg(so.s.calTime(so.au)) : qsTr("Switched off"))
                         color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; wrapMode: Text.WordWrap
                     }
                     Text {
@@ -245,11 +248,11 @@ Flickable {
                             Layout.fillWidth: true
                             spacing: Theme.s3
                             Rectangle { width: 6; height: 6; radius: 3
-                                        color: modelData.kind === "OK" ? (modelData.selfcheck === "failed" ? Theme.warn : Theme.ok) : modelData.kind === "SKIP" ? Theme.textDim : Theme.danger }
-                            Text { renderType: Theme.textCrisp; Layout.preferredWidth: 96; text: so.s.fmtWhen(modelData.ts)
+                                        color: modelData.kind === "OK" ? (modelData.selfcheck === "failed" ? Theme.warn : Theme.ok) : (modelData.kind === "SKIP" || modelData.kind === "DRY-RUN") ? Theme.textDim : Theme.danger }
+                            Text { renderType: Theme.textCrisp; Layout.preferredWidth: 84; text: Qt.formatDateTime(new Date(modelData.ts * 1000), "d MMM HH:mm")
                                    color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true
-                                   text: modelData.text.replace(/ — see .*$/, "").replace(/; undo with.*$/, "")
+                                   text: (modelData.selfcheck === "failed" ? qsTr("self-check failed · ") : "") + modelData.text.replace(/\s*Self-check FAILED.*$/, "").replace(/ — see .*$/, "").replace(/; undo with.*$/, "")
                                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                         }
                     }
