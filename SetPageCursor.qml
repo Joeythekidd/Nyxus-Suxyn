@@ -19,7 +19,7 @@ pragma ComponentBehavior: Bound
 // the gsettings half itself.
 //
 // "Hide while typing" is real (Phase 10): cursor:hide_on_key_press through
-// HyprApply. "Enlarge on shake" has no compositor option and stays disabled.
+// HyprApply. "Find the pointer by shaking it" is real too (PointerCursor + HyprApply).
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -233,10 +233,13 @@ SetPage {
             SetSwitch { key: "cursor_hide_typing"; defaultValue: false; tone: page.tone }
         }
 
+        // Phase 10: real now — PointerCursor watches for a shake (it only reads where the pointer is) and
+        // HyprApply draws the pointer 2.5x for a moment.
         SetRow {
-            title: qsTr("Enlarge on shake")
-            available: false
-            unavailableReason: qsTr("Not available yet · this desktop cannot do it")
+            icon: "cur"
+            title: qsTr("Find the pointer by shaking it")
+            sub: qsTr("Shake the mouse quickly left and right and the pointer grows for a moment")
+            SetSwitch { key: "cursor_shake_find"; defaultValue: false; tone: page.tone }
         }
 
         SetRow {

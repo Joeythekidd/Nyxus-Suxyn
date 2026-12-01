@@ -402,6 +402,27 @@ Singleton {
         }
     }
 
+    // ── Phase 10: find the pointer by shaking it ─────────────────────────
+    // PointerCursor says `shaken`; the pointer is drawn 2.5x (at most 128 px) for a moment, the way macOS
+    // does it, then goes back. The size change is `setcursor` (no keyword, the same call _applyCursor uses);
+    // a theme left at "system default" is taken from XCURSOR_THEME.
+    property bool _shakeBig: false
+    readonly property string _shakeTheme: applier.cursorTheme !== "" ? applier.cursorTheme : (Quickshell.env("XCURSOR_THEME") || "default")
+    Process { id: shakeProc; running: false }
+    function _setCursorSize(px) {
+        shakeProc.running = false;
+        shakeProc.command = HyprCompat.batchCommand("setcursor " + applier._shakeTheme + " " + Math.round(px));
+        shakeProc.running = true;
+    }
+    Timer { id: shakeBack; interval: 1300; onTriggered: { applier._shakeBig = false; applier._setCursorSize(applier.cursorSize); } }
+    Connections {
+        target: PointerCursor
+        function onShaken() {
+            if (!applier._shakeBig) { applier._shakeBig = true; applier._setCursorSize(Math.min(128, applier.cursorSize * 2.5)); }
+            shakeBack.restart();          // still shaking: stay big
+        }
+    }
+
     property string _lastBatch: ""
     property string _lastCursor: ""
 
