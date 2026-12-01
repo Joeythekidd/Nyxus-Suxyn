@@ -952,7 +952,7 @@ Scope {
     readonly property bool mpQueueKnown: {
         var s = root.mpIpc;
         if (!MediaSource.hasPlayer || s.alive !== true || s.idle === true || !(s.count > 0) || !(s.index >= 0)) return false;
-        return /mpv/i.test(MediaSource.sourceLabel) || (MediaSource.title.length > 0 && String(s.title || "") === MediaSource.title);
+        return /mpv|^Media$/i.test(MediaSource.sourceLabel) || (MediaSource.title.length > 0 && String(s.title || "") === MediaSource.title);
     }
     readonly property int mpQueueCount: root.mpQueueKnown ? root.mpIpc.count : 0
     readonly property int mpQueuePos: root.mpQueueKnown ? root.mpIpc.index + 1 : 0
