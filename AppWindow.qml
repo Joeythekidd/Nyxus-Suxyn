@@ -175,8 +175,10 @@ FloatingWindow {
             // rule used to enforce for every Nyxus window, which also stopped
             // snap and maximise at that size). The window can still be dragged,
             // snapped or maximised to the full screen once it is open.
-            const w = Math.min(Math.round(j.w), 1200);
-            const h = Math.min(Math.round(j.h), 800);
+            // An app whose own default is bigger than that (Cards 1280x820) keeps its default as the
+            // ceiling, or a reopen would shrink it below its first-open size.
+            const w = Math.min(Math.round(j.w), Math.max(1200, win.implicitWidth));
+            const h = Math.min(Math.round(j.h), Math.max(800, win.implicitHeight));
             if (w >= win.minimumSize.width && h >= win.minimumSize.height
                     && w <= 7680 && h <= 4320) {
                 win.implicitWidth = w;

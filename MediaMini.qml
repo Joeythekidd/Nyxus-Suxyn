@@ -13,8 +13,10 @@ AppWindow {
     id: mini
     property var app
     readonly property var a: mini.app
-    titleText: qsTr("Media")
-    subtitleText: mini.a && mini.a.shownTitle.length ? mini.a.shownTitle : qsTr("Mini player")
+    // Not "Media": the compositor size rule `title:^(Media)` is a PREFIX match and would force this
+    // 540x214 player to the full Media window size (1180x760). "Mini player" matches no size rule.
+    titleText: qsTr("Mini player")
+    subtitleText: mini.a && mini.a.shownTitle.length ? mini.a.shownTitle : qsTr("Media")
     iconName: "nyxus-media"
     sizeKey: "nyxus-media-mini"
     escCloses: false
