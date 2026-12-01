@@ -1505,14 +1505,22 @@ def _parse_uris(text: str) -> list[str]:
 
 def cmd_clipget() -> None:
     op, paths = _clip_read()
-    out({"ok": True, "op": op, "paths": paths})
+    # "known": the system clipboard was really read (an empty one counts). False = wl-paste missing or no
+    # compositor, so the caller must not read "no paths" as "the clipboard was emptied" and drop its own state.
+    out({"ok": True, "op": op, "paths": paths, "known": _CLIP_KNOWN})
+
+
+_CLIP_KNOWN = False
 
 
 def _clip_read() -> tuple:
+    global _CLIP_KNOWN
     types = ""
+    _CLIP_KNOWN = False
     try:
-        types = subprocess.run(["wl-paste", "--list-types"], capture_output=True,
-                               text=True, timeout=1.5).stdout
+        r = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, timeout=1.5)
+        types = r.stdout
+        _CLIP_KNOWN = r.returncode == 0 or "nothing is copied" in (r.stderr or "").lower()
     except (OSError, subprocess.TimeoutExpired):
         pass
     op, paths = "copy", []

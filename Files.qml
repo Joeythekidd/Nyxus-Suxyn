@@ -598,12 +598,24 @@ AppWindow {
         for (var j = 0; j < b.length; j++) if (!m[b[j]]) return false;
         return true;
     }
+    // Reconcile Files' own cut/copy memory with the real system clipboard. Another app may have consumed a
+    // cut (desktop / other file manager moved the files) or replaced the clipboard; then our memory is stale
+    // and must go, so Paste behaves like any OS: what the clipboard holds now, or "Nothing to paste".
+    // r = a clipget result; true when the clipboard still is Files' own copy/cut.
+    function reconcileClip(r) {
+        var paths = r.paths || [];
+        if (win.clipPaths.length === 0) return false;
+        if (r.known === false) return true;          // clipboard unreadable: keep our memory (offline fallback)
+        var ours = paths.length > 0 && win.sameSet(paths, win.clipPaths);
+        if (!ours) { win.clipPaths = []; win.clipOp = ""; }
+        return ours;
+    }
     function paste(dest) {
         if (!dest || dest.indexOf(":///") > 0) { win.say(qsTr("Open a folder to paste into")); return; }
         win.runOp(["clipget"], function (r) {
             var paths = r.paths || [];
             var op = r.op === "move" ? "move" : "copy";
-            var ours = win.clipPaths.length > 0 && (paths.length === 0 || win.sameSet(paths, win.clipPaths));
+            var ours = win.reconcileClip(r);
             if (ours) { paths = win.clipPaths; op = win.clipOp === "cut" ? "move" : "copy"; }
             if (!paths.length) { win.say(qsTr("Nothing to paste")); return; }
             if (ours && op === "move") { win.clipPaths = []; win.clipOp = ""; }
@@ -1307,6 +1319,7 @@ AppWindow {
     function openViewMenu(pn, item, pos) {
         win.focusPane(pn);
         win.runOp(["clipget"], function (r) {
+            win.reconcileClip(r);
             win.clipHas = ((r.paths || []).length > 0) || win.clipPaths.length > 0;
             win.runOp(["undolist"], function (u) {
                 win.undoLabel = (u.items || [])[0] || "";
@@ -1319,6 +1332,7 @@ AppWindow {
         if (!path || !item) return;
         win.focusPane(pn);
         win.runOp(["clipget"], function (r) {
+            win.reconcileClip(r);
             win.clipHas = ((r.paths || []).length > 0) || win.clipPaths.length > 0;
             win.openMenuAt(item, pos, win.fileContextEntries(pn, path, isDir), title || win.baseName(path));
         });
