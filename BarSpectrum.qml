@@ -113,6 +113,8 @@ import "LyricPhrase.js" as LyricPhrase
 
 Item {
     id: root
+    // true while the living-fog bar draws the lyrics itself (BarSeam: airBar && fog inlay && swirls)
+    readonly property bool fogOwnsLyrics: Prefs.barSwirlAir === "bar" && Prefs.barFogInlay && Prefs.swirlEnabled
 
     // ── TRK-4206 · THE JITTER, FOUND AND HELD ──────────────────────────────
     // Owner, standing complaint: the bar visualiser "flashes on and off really
@@ -1265,7 +1267,10 @@ Item {
         // see a repeat, and "no no no" has to fire three times. That is the
         // whole reason the other lane exposed a counter.
         function onLyricSeqChanged() {
-            if (!root.live || !Prefs.lyricsOnline)
+            // ONE lyric line on the bar (owner 2026-12-01: \"two different lyrics going on at once\"): when
+            // the living-fog bar is on, FogMusic.qml (BarSeam) owns the lyrics in the fog, so the
+            // spectrum phrases stand down; they come back with the classic bar.
+            if (!root.live || !Prefs.lyricsOnline || root.fogOwnsLyrics)
                 return;
             const w = MediaSource.lyricText;
             if (w === "")
