@@ -20,6 +20,8 @@ Item {
     property string emptyTitle: ""
     property string emptyText: ""
     property int coverRev: 0
+    property var stats: []
+    signal statTapped(int i)
     signal open(var b)
     signal context(var b, real gx, real gy)
     signal picked(int i)
@@ -133,11 +135,21 @@ Item {
             TapHandler { onDoubleTapped: if (sh.hero) sh.open(sh.hero) }
             TapHandler {
                 acceptedButtons: Qt.RightButton
+                gesturePolicy: TapHandler.ReleaseWithinBounds
                 onTapped: function (ep) {
                     var g = heroCard.mapToItem(null, ep.position.x, ep.position.y);
                     if (sh.hero) sh.context(sh.hero, g.x, g.y);
                 }
             }
+        }
+
+        // ── the reading at a glance ──
+        AppStats {
+            visible: heroCard.visible && sh.stats.length > 0
+            Layout.fillWidth: true
+            model: sh.stats
+            minTileW: 110
+            onTapped: function (i) { sh.statTapped(i); }
         }
 
         // ── the shelf: covers ──────────────────────────────────────────────────────────────
@@ -223,6 +235,7 @@ Item {
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
+                    gesturePolicy: TapHandler.ReleaseWithinBounds
                     onTapped: function (ep) {
                         sh.picked(tile.index);
                         var g = tile.mapToItem(null, ep.position.x, ep.position.y);
@@ -242,8 +255,10 @@ Item {
             // column heads
             RowLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: 56 + Theme.s4
-                Layout.rightMargin: Theme.s6
+                // the same geometry as a row: its inset, the 36 px cover and the gap after it, and the
+                // rail's gutter on the right
+                Layout.leftMargin: Theme.s3 + 36 + Theme.s4
+                Layout.rightMargin: Theme.s5 + Theme.s3
                 Layout.bottomMargin: Theme.s2
                 spacing: Theme.s4
                 AppCap { Layout.fillWidth: true; label: qsTr("Title") }
@@ -359,6 +374,7 @@ Item {
                     }
                     TapHandler {
                         acceptedButtons: Qt.RightButton
+                        gesturePolicy: TapHandler.ReleaseWithinBounds
                         onTapped: function (ep) {
                             sh.picked(lr.index);
                             var g = lr.mapToItem(null, ep.position.x, ep.position.y);

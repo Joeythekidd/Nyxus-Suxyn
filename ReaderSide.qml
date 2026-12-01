@@ -18,11 +18,11 @@ Item {
 
     readonly property bool isPdf: sd.rd ? sd.rd.isPdf : false
     readonly property var tabs: {
-        var t = [{ value: "toc", label: qsTr("Contents") }];
-        if (sd.isPdf) t.push({ value: "pages", label: qsTr("Pages") });
-        t.push({ value: "marks", label: qsTr("Marks") });
-        t.push({ value: "notes", label: qsTr("Notes") });
-        if (sd.rd && (sd.rd.findHits.length || sd.rd.findOn)) t.push({ value: "find", label: qsTr("Find") });
+        var t = [{ value: "toc", label: qsTr("Contents"), icon: "list" }];
+        if (sd.isPdf) t.push({ value: "pages", label: qsTr("Pages"), icon: "grid" });
+        t.push({ value: "marks", label: qsTr("Bookmarks"), icon: "star" });
+        t.push({ value: "notes", label: qsTr("Notes"), icon: "pen" });
+        if (sd.rd && (sd.rd.findHits.length || sd.rd.findOn)) t.push({ value: "find", label: qsTr("Find"), icon: "search" });
         return t;
     }
     property string noteFilter: ""
@@ -32,12 +32,46 @@ Item {
         anchors.rightMargin: Theme.s4
         spacing: Theme.s4
 
-        AppSeg {
+        // tabs: every tab a glyph, the open one also named (so five fit the rail)
+        Row {
+            id: tabRow
             Layout.fillWidth: true
-            small: true
-            options: sd.tabs
-            value: sd.tab
-            onSelected: function (v) { sd.tabPicked(v); }
+            Layout.preferredHeight: Theme.instBtnHSm
+            spacing: Theme.s2
+            readonly property real iconW: 34
+            readonly property real openW: Math.max(iconW, width - (sd.tabs.length - 1) * (iconW + spacing))
+            Repeater {
+                model: sd.tabs
+                delegate: SmoothRect {
+                    id: tb
+                    required property var modelData
+                    readonly property bool on: tb.modelData.value === sd.tab
+                    width: tb.on ? tabRow.openW : tabRow.iconW
+                    height: tabRow.height
+                    radius: Theme.r1
+                    color: tb.on ? Theme.soften(Theme.accent, 0.30) : Theme.soften(Theme.textDim, tbHov.hovered ? Theme.aRim : 0.08)
+                    border.width: 1
+                    border.color: tb.on ? Theme.soften(Theme.accent, 0.9) : Theme.soften(Theme.lookSeam, tbHov.hovered ? Theme.aFocus : 0.6)
+                    Behavior on width { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: Theme.s3
+                        NyxIcon { anchors.verticalCenter: parent.verticalCenter; name: tb.modelData.icon; size: 14; color: tb.on ? Theme.text : Theme.textMuted }
+                        Text {
+                            visible: tb.on
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: tb.modelData.label
+                            color: Theme.text
+                            font.family: Theme.fNum
+                            font.pixelSize: Theme.tLabel
+                            font.weight: Font.DemiBold
+                            renderType: Theme.textCrisp
+                        }
+                    }
+                    HoverHandler { id: tbHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: sd.tabPicked(tb.modelData.value) }
+                }
+            }
         }
 
         // ── Contents ───────────────────────────────────────────────────────────────────────
@@ -58,7 +92,8 @@ Item {
                 width: tocList.width - Theme.s5
                 indent: (modelData.depth || 0) * Theme.s5
                 title: modelData.title
-                trail: sd.isPdf ? String(modelData.page || "") : ""
+                trail: sd.isPdf ? String(modelData.page || "")
+                     : (sd.rd.totalChars > 0 && modelData.ch !== undefined ? Math.round((sd.rd.chStart[modelData.ch] || 0) / sd.rd.totalChars * 100) + "%" : "")
                 current: index === tocList.currentIndex
                 strong: (modelData.depth || 0) === 0
                 onTapped: sd.rd.goToc(modelData)
@@ -97,7 +132,7 @@ Item {
             model: sd.rd && visible ? sd.rd.pages : 0
             currentIndex: sd.rd ? sd.rd.page - 1 : 0
             onCurrentIndexChanged: if (visible) positionViewAtIndex(currentIndex, GridView.Contain)
-            onVisibleChanged: if (visible) Qt.callLater(function () { thumbs.positionViewAtIndex(thumbs.currentIndex, GridView.Center); })
+            onCountChanged: if (count > 0) Qt.callLater(function () { thumbs.positionViewAtIndex(thumbs.currentIndex, GridView.Center); })
             delegate: Item {
                 id: th
                 required property int index

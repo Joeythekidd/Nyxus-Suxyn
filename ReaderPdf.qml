@@ -506,7 +506,7 @@ Item {
                 Rectangle {
                     visible: !!(hl.modelData.note && hl.modelData.note.length) && hl.modelData.rects.length > 0
                     readonly property var d: pv.disp(hl.modelData.rects[0] || [0, 0, 0, 0])
-                    x: Math.max(2, d[0] * pg.width - 14); y: d[1] * pg.height
+                    x: Math.max(3, Math.min(10, d[0] * pg.width - 14)); y: d[1] * pg.height + d[3] * pg.height / 2 - 4
                     width: 8; height: 8; radius: 4
                     color: (Pal.marks[hl.modelData.color] || Pal.marks.yellow).fill
                     border.width: 1

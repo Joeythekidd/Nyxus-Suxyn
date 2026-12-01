@@ -66,8 +66,12 @@ Item {
     }
     readonly property real pageH: Math.max(160, fv.height - fv.topPad - fv.botPad)
 
+    // Qt's line-height % multiplies the face's own line height; the reader's "1.6" means 1.6 x the
+    // type size (as CSS does), so convert with the face's real metrics
+    FontMetrics { id: fm; font.family: fv.family; font.pixelSize: fv.fs }
+    readonly property int lhPct: Math.max(80, Math.round(fv.lineH * fv.fs / Math.max(1, fm.height) * 100))
     function styled(raw) {
-        var t = fv.th, f = fv.fs, lh = Math.round(fv.lineH * 100), para = fv.prefs.paraSpace !== false;
+        var t = fv.th, f = fv.fs, lh = fv.lhPct, para = fv.prefs.paraSpace !== false;
         var css = "p{margin-top:0px;margin-bottom:" + (para ? Math.round(f * 0.75) : 0) + "px;line-height:" + lh + "%;"
                 + (para ? "" : "text-indent:" + Math.round(f * 1.5) + "px;") + "}"
                 + "div{line-height:" + lh + "%;}"
@@ -660,6 +664,7 @@ Item {
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
+                    gesturePolicy: TapHandler.ReleaseWithinBounds
                     onTapped: function (ep) {
                         var pos = te.positionAt(ep.position.x, ep.position.y);
                         var g = te.mapToItem(null, ep.position.x, ep.position.y);

@@ -230,6 +230,7 @@ AppWindow {
             flowView.go(pos.ch || 0, pos.off || 0);
         }
         Qt.callLater(win.takeKeys);
+        Qt.callLater(win.syncGoto);
     }
     Process {
         id: infoProc
@@ -471,9 +472,10 @@ AppWindow {
         if (win.isPdf) win.goPage(m.page, false);
         else flowView.go(m.ch, 0, { anchor: m.anchorText || "" });
     }
-    function chapterShort(ch) {
-        var t = (win.chapters[ch] || {}).title || "";
-        return t.length > 18 ? t.substring(0, 17) + "…" : t;
+    function chapterShort(ch) { return ch === undefined || ch < 0 ? "" : qsTr("ch. %1").arg(ch + 1); }
+    function syncGoto() {
+        if (gotoField.editing) return;
+        gotoField.text = win.isPdf ? String(win.page) : Math.round(win.progress * 100) + "%";
     }
 
     // ══ BOOKMARKS ══════════════════════════════════════════════════════════════════════════════
@@ -802,6 +804,21 @@ AppWindow {
         });
         return out;
     }
+    readonly property var shelfStats: {
+        var hl = 0, mk = 0, wr = 0;
+        for (var i = 0; i < win.books.length; i++) {
+            var b = win.books[i];
+            hl += b.notes || 0; mk += b.marks || 0;
+            wr += (b.words || (b.pages || 0) * 280) * Math.min(1, b.progress || 0);
+        }
+        var fmt = wr >= 1e6 ? (wr / 1e6).toFixed(1) + "M" : wr >= 1000 ? Math.round(wr / 1000) + "k" : String(Math.round(wr));
+        return [{ label: qsTr("Books"), value: String(win.books.length), tappable: true },
+                { label: qsTr("Reading"), value: String(win.countIn("reading")), tappable: true, meter: win.books.length ? win.countIn("reading") / win.books.length : -1 },
+                { label: qsTr("Finished"), value: String(win.countIn("finished")), tappable: true, meter: win.books.length ? win.countIn("finished") / win.books.length : -1 },
+                { label: qsTr("Highlights"), value: String(hl), tappable: true },
+                { label: qsTr("Bookmarks"), value: String(mk), tappable: true },
+                { label: qsTr("Words read"), value: fmt, tappable: true }];
+    }
     readonly property var heroBook: {
         var best = null;
         for (var i = 0; i < win.books.length; i++) {
@@ -906,7 +923,8 @@ AppWindow {
         var r = win.books.filter(function (b) { return b.seen > 0 && !b.missing; }).sort(function (a, b) { return b.seen - a.seen; }).slice(0, 8);
         return r.map(function (b) { return { label: b.title, icon: b.kind === "pdf" ? "note" : "book", action: function () { win.openBook(b); } }; });
     }
-    function moreMenu(gx, gy) {
+    function moreMenu(gx, gy) { win.menuAt(gx, gy, qsTr("Reader"), win.moreRows()); }
+    function moreRows() {
         var rows = [
             { label: qsTr("Open…"), icon: "folder", hint: "Ctrl+O", action: function () { win.pick(); } },
             { label: qsTr("Open recent"), icon: "clock", items: win.recentRows(), enabled: win.recentRows().length > 0 },
@@ -935,7 +953,7 @@ AppWindow {
             rows.push({ label: qsTr("Add a folder to the library…"), icon: "plus", action: function () { win.addFolder(); } });
             rows.push({ label: qsTr("Refresh the library"), icon: "refresh", hint: "F5", action: function () { win.loadShelf(); } });
         }
-        win.menuAt(gx, gy, qsTr("Reader"), rows);
+        return rows;
     }
     function pageMenu(n, gx, gy, info) {
         var rows = [];
@@ -980,6 +998,39 @@ AppWindow {
         rows.push({ label: win.fullscreen ? qsTr("Leave full screen") : qsTr("Full screen"), icon: "display", hint: "F11", action: function () { win.goFullscreen(!win.fullscreen); } });
         rows.push({ label: qsTr("Properties"), icon: "info", hint: "Ctrl+I", action: function () { win.infoFor = null; win.sheet = "info"; } });
     }
+    function deskMenu(gx, gy) {
+        var rows = [];
+        if (win.isPdf) {
+            rows.push({ label: qsTr("Copy this page's text"), icon: "clip", action: function () { win.copyPageText(win.page); } });
+            rows.push({ label: win.isMarkedPage(win.page) ? qsTr("Remove bookmark") : qsTr("Bookmark this page"), icon: "star", hint: "Ctrl+B", action: function () { win.toggleMarkPage(win.page); } });
+            rows.push({ label: qsTr("Layout"), icon: "layers", items: [
+                { label: qsTr("Continuous"), check: win.pdfLayout === "scroll", action: function () { win.setPref("pdfLayout", "scroll"); } },
+                { label: qsTr("Single page"), check: win.pdfLayout === "single", action: function () { win.setPref("pdfLayout", "single"); } },
+                { label: qsTr("Two pages"), check: win.pdfLayout === "spread", action: function () { win.setPref("pdfLayout", "spread"); } }] });
+            rows.push({ label: qsTr("Zoom"), icon: "zoom", items: [
+                { label: qsTr("Fit width"), check: win.zoom === "width", action: function () { win.setZoom("width"); } },
+                { label: qsTr("Fit page"), check: win.zoom === "page", action: function () { win.setZoom("page"); } },
+                { label: qsTr("Actual size"), action: function () { win.setZoomMul(1 / Math.max(0.05, pdfView.fitWidthScale)); } }] });
+        } else {
+            rows.push({ label: win.markedHere ? qsTr("Remove bookmark") : qsTr("Bookmark this place"), icon: "star", hint: "Ctrl+B", action: function () { win.toggleMark(); } });
+        }
+        rows.push({ label: win.isPdf ? qsTr("Go to page…") : qsTr("Go to a place…"), icon: "search", hint: "Ctrl+G", action: function () { win.focusGoto(); } });
+        win.addCommonRows(rows);
+        win.menuAt(gx, gy, win.docTitle, rows);
+    }
+    function shelfMenu(gx, gy) {
+        var sorts = [["recent", qsTr("Recent")], ["title", qsTr("Title")], ["author", qsTr("Author")], ["progress", qsTr("Progress")], ["added", qsTr("Added")]];
+        win.menuAt(gx, gy, qsTr("Library"), [
+            { label: qsTr("Open…"), icon: "folder", hint: "Ctrl+O", action: function () { win.pick(); } },
+            { label: qsTr("Add a folder…"), icon: "plus", action: function () { win.addFolder(); } },
+            { separator: true },
+            { label: qsTr("View"), icon: "grid", items: [
+                { label: qsTr("Covers"), check: win.shelfView === "grid", action: function () { win.setPref("shelfView", "grid"); } },
+                { label: qsTr("List"), check: win.shelfView === "list", action: function () { win.setPref("shelfView", "list"); } }] },
+            { label: qsTr("Sort by"), icon: "filter", items: sorts.map(function (s) { return { label: s[1], check: win.shelfSort === s[0], action: function () { win.setPref("shelfSort", s[0]); } }; }) },
+            { label: qsTr("Refresh"), icon: "refresh", hint: "F5", action: function () { win.loadShelf(); } }
+        ]);
+    }
     function focusGoto() {
         if (win.mode !== "read") return;
         gotoField.focusField();
@@ -997,6 +1048,11 @@ AppWindow {
             gotoField.text = Math.round(win.progress * 100) + "%";
         }
         win.takeKeys();
+    }
+    function chapterAt(f) {
+        var target = f * win.totalChars;
+        for (var i = win.chapters.length - 1; i >= 0; i--) if ((win.chStart[i] || 0) <= target) return i;
+        return 0;
     }
     function goPercent(f) {
         f = Math.max(0, Math.min(1, f));
@@ -1036,7 +1092,7 @@ AppWindow {
             else win.moreMenu(stage.width / 2, stage.height / 3);
             return true;
         }
-        if (win.mode === "shelf") return win.shelfKey(key, mods);
+        if (win.mode === "shelf") return win.shelfKey(key, mods, text);
         // reading
         if (alt && key === Qt.Key_Left) { win.goBack(); return true; }
         if (alt && key === Qt.Key_Right) { win.goForward(); return true; }
@@ -1115,7 +1171,7 @@ AppWindow {
         }
         return false;
     }
-    function shelfKey(key, mods) {
+    function shelfKey(key, mods, text) {
         var n = win.booksShown.length, ctrl = (mods & Qt.ControlModifier) !== 0;
         var cols = shelf.columns;
         switch (key) {
@@ -1144,10 +1200,14 @@ AppWindow {
             if (win.shelfCur >= 0) { win.shelfCur = -1; return true; }
             return false;
         }
-        if (!ctrl && key >= Qt.Key_A && key <= Qt.Key_Z) {
-            // type to search the shelf
+        if (!ctrl && text && text.length === 1 && /[\w\d]/.test(text)) {
+            // type to search the shelf: the first letter starts the search
+            shelfSearch.text = text;
+            win.shelfQuery = text;
+            win.shelfCur = -1;
             shelfSearch.focusField();
-            return false;
+            shelfSearch.inputItem.cursorPosition = shelfSearch.text.length;
+            return true;
         }
         return false;
     }
@@ -1167,8 +1227,9 @@ AppWindow {
         } else win.persistNow();
     }
     onVisibleChanged: if (visible) Qt.callLater(win.takeKeys)
-    onPageChanged: { if (!gotoField.editing && win.isPdf) gotoField.text = String(win.page); win.persist(); }
-    onProgressChanged: if (!gotoField.editing && win.isBook) gotoField.text = Math.round(win.progress * 100) + "%"
+    onPageChanged: { win.syncGoto(); win.persist(); }
+    onProgressChanged: win.syncGoto()
+    onDocKindChanged: Qt.callLater(win.syncGoto)
 
     IpcHandler {
         target: "reader"
@@ -1199,7 +1260,9 @@ AppWindow {
             return win.onKey(map[name], m, "") ? "handled" : "not handled";
         }
         function menu(): string {
-            return "use the window: right-click the page, a book, a highlight, or the ⋯ button";
+            var r = win.moreRows(), out = [];
+            for (var i = 0; i < r.length; i++) if (r[i].enabled !== false) out.push(r[i].separator ? "|" : String(r[i].label) + (r[i].items ? " >" : ""));
+            return out.join(" / ");
         }
     }
 
@@ -1296,6 +1359,22 @@ AppWindow {
                 renderType: Theme.textCrisp
             }
             Tool { icon: "down"; tip: qsTr("Next page"); keys: "→"; onTapped: win.pageStep(1) }
+            AppDiv { visible: win.isBook }
+            Tool { visible: win.isBook; icon: "prev"; tip: qsTr("Previous chapter"); onTapped: { win.pushHistory(); flowView.go(Math.max(0, flowView.ch - 1), 0); } }
+            Tool { visible: win.isBook; icon: "next"; tip: qsTr("Next chapter"); onTapped: { win.pushHistory(); flowView.go(Math.min(win.chapters.length - 1, flowView.ch + 1), 0); } }
+            AppDiv { visible: win.isBook }
+            Tool { visible: win.isBook; mark: "A−"; tip: qsTr("Smaller text"); keys: "Ctrl+−"; onTapped: win.zoomStep(-1) }
+            Text {
+                visible: win.isBook
+                Layout.preferredWidth: 30
+                horizontalAlignment: Text.AlignHCenter
+                text: String(win.prefs.size || 19)
+                color: Theme.text
+                font.family: Theme.fNum
+                font.pixelSize: Theme.tLabel
+                renderType: Theme.textCrisp
+            }
+            Tool { visible: win.isBook; mark: "A+"; tip: qsTr("Larger text"); keys: "Ctrl+="; onTapped: win.zoomStep(1) }
             AppDiv { visible: win.isPdf }
             Tool { visible: win.isPdf; icon: "minus"; tip: qsTr("Zoom out"); keys: "Ctrl+−"; onTapped: win.zoomStep(-1) }
             Text {
@@ -1428,6 +1507,19 @@ AppWindow {
                 Layout.leftMargin: win.mode === "shelf" && !win.fullscreen ? Theme.s6 : (side.visible ? Theme.s4 : 0)
                 clip: true
 
+                // under everything on the stage: right-click on empty space, and the mouse's back / forward
+                // buttons (history first, then the page)
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.RightButton | Qt.BackButton | Qt.ForwardButton
+                    onClicked: function (e) {
+                        if (e.button === Qt.BackButton) { if (win.mode === "read") { if (win.canBack) win.goBack(); else win.pageStep(-1); } return; }
+                        if (e.button === Qt.ForwardButton) { if (win.mode === "read") { if (win.canFwd) win.goForward(); else win.pageStep(1); } return; }
+                        var g = mapToItem(null, e.x, e.y);
+                        if (win.mode === "shelf") win.shelfMenu(g.x, g.y);
+                        else win.deskMenu(g.x, g.y);
+                    }
+                }
                 ReaderShelf {
                     id: shelf
                     visible: win.mode === "shelf"
@@ -1438,6 +1530,8 @@ AppWindow {
                     hero: win.heroBook
                     showHero: win.shelfFilter === "all" && !win.shelfQuery.length
                     coverRev: win.coverRev
+                    stats: win.shelfStats
+                    onStatTapped: function (i) { var f = ["all", "reading", "finished", "notes", "notes", "reading"][i]; win.shelfFilter = f || "all"; win.shelfCur = -1; }
                     emptyTitle: win.books.length === 0 ? qsTr("Your library is empty") : qsTr("Nothing here")
                     emptyText: win.books.length === 0
                         ? qsTr("Open a PDF, EPUB, text or Markdown file, drop one on this window, or add a folder of books. Reader remembers where you stopped in each one.")
@@ -1657,7 +1751,7 @@ AppWindow {
                 snap: win.isPdf && win.pages > 1 ? 1 / (win.pages - 1) : 0.001
                 value: win.progress
                 format: function (v) {
-                    return win.isPdf ? qsTr("p. %1").arg(Math.round(1 + v * (win.pages - 1))) : Math.round(v * 100) + "%";
+                    return win.isPdf ? qsTr("p. %1").arg(Math.round(1 + v * (win.pages - 1))) : qsTr("ch. %1").arg(win.chapterAt(v) + 1);
                 }
                 onReleased: function (v) { win.pushHistory(); win.goPercent(v); }
             }

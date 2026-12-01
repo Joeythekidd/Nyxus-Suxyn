@@ -208,12 +208,21 @@ Item {
             }
             SetButton { small: true; ghost: true; icon: "plus"; onClicked: lk.rd.zoomStep(1) }
         }
-        Row2 {
+        AppCap { visible: lk.isPdf; label: qsTr("Rotate") }
+        RowLayout {
             visible: lk.isPdf
-            label: qsTr("Rotate")
-            SetButton { small: true; ghost: true; text: qsTr("Left"); onClicked: lk.rd.rotate(-90) }
-            SetButton { small: true; ghost: true; text: qsTr("Right"); onClicked: lk.rd.rotate(90) }
+            Layout.fillWidth: true
+            spacing: Theme.s3
+            SetButton { small: true; ghost: true; icon: "refresh"; text: qsTr("Left"); onClicked: lk.rd.rotate(-90) }
+            SetButton { small: true; ghost: true; icon: "refresh"; text: qsTr("Right"); onClicked: lk.rd.rotate(90) }
             Item { Layout.fillWidth: true }
+            Text {
+                text: lk.rd && lk.rd.rot ? lk.rd.rot + "°" : qsTr("Upright")
+                color: Theme.textMuted
+                font.family: Theme.fNum
+                font.pixelSize: Theme.tLabel
+                renderType: Theme.textCrisp
+            }
         }
 
         SetButton {
