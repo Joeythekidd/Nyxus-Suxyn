@@ -1637,7 +1637,9 @@ PanelWindow {
         // the line starts clear of Start (which is always there) and stops short of the clock
         lyricX0: 0.105 * width
         lyricX1: 0.455 * width
-        active: seam.airBar && Prefs.barFogInlay && Prefs.swirlEnabled && Beat.hot
+        // bar-fog-perf: and only while the fog is running - locked, true fullscreen or a blanked screen
+        // stop it with the fog instead of animating lyrics nobody can see
+        active: seam.airBar && Prefs.barFogInlay && Prefs.swirlEnabled && Beat.hot && paint.running
         lines: MediaSource.lyricLines
         lyricsLoaded: MediaSource.lyricLoaded && Prefs.lyricsOnline
         title: MediaSource.title
