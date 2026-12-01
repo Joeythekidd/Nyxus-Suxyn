@@ -17,8 +17,11 @@ object per line so the window can show progress):
   restore <trash path>...                Put Back from .trashinfo
   emptytrash                             the home Trash, for good
   transfer copy|move <dest dir> <path>...   Gio copy/move, "name (2)" on clash
-  clipset copy|cut <path>...             text/uri-list onto the clipboard
+  clipset copy|cut <path>...             copy: text/uri-list; cut: x-special/gnome-copied-files "cut" (any file manager)
   clipget                                {op, paths} from the clipboard
+  clipclear                              empty the clipboard (after a cut has been pasted)
+  pasteto <dir>                          paste the clipboard's files into <dir>: copy, or a verified move for a cut,
+                                         never overwrites ("name (2)"), one undo step; a finished cut empties the clipboard
   thumbs <path>...                       cached thumbnails (lazily made)
   props <path>                           size, dates, permissions, type
   apps <path>                            .desktop apps for the MIME type
@@ -1427,10 +1430,12 @@ def cmd_xfer(op: str, dest_raw: str, policy_raw: str, paths: list[str]) -> None:
         bits.append(f"Replaced {len(replaced)}; the old {'one is' if len(replaced) == 1 else 'ones are'} in the Trash.")
     elif replaced:
         bits.append("The old version of what was replaced is in the Trash.")
-    out({"ok": not failed and not cancelled, "done": True, "op": op, "made": made,
-         "cancelled": cancelled, "skipped": skipped, "replaced": replaced, "removed": removed,
-         "error": failed[0] if failed else "", "failed": len(failed), "undoable": bool(steps),
-         "summary": " ".join(bits)})
+    res = {"ok": not failed and not cancelled, "done": True, "op": op, "made": made,
+           "cancelled": cancelled, "skipped": skipped, "replaced": replaced, "removed": removed,
+           "error": failed[0] if failed else "", "failed": len(failed), "undoable": bool(steps),
+           "summary": " ".join(bits)}
+    out(res)
+    return res
 
 
 def cmd_transfer(op: str, dest_raw: str, paths: list[str]) -> None:
@@ -1439,14 +1444,50 @@ def cmd_transfer(op: str, dest_raw: str, paths: list[str]) -> None:
 
 # ── clipboard ──────────────────────────────────────────────────────────
 def cmd_clipset(op: str, paths: list[str]) -> None:
-    uris = "\r\n".join(Path(p).as_uri() for p in paths) + "\r\n"
+    """Copy -> text/uri-list (what browsers, chats and every file manager accept).
+    Cut -> x-special/gnome-copied-files "cut\n<uris>" (Phase 10): the format Nautilus, Thunar, Dolphin, this
+    Files app and the desktop all read as "move these when pasted". It used to be a plain uri-list for a cut
+    too, with the cut only remembered inside Files, so a cut pasted anywhere else became a copy."""
+    paths = [p for p in paths if p]
+    if not paths:
+        out({"ok": False, "error": "Nothing to copy."})
+        return
+    if op == "cut":
+        mime, data = "x-special/gnome-copied-files", "cut\n" + "\n".join(Path(p).absolute().as_uri() for p in paths)
+    else:
+        mime, data = "text/uri-list", "\r\n".join(Path(p).absolute().as_uri() for p in paths) + "\r\n"
     try:
-        subprocess.Popen(["wl-copy", "--type", "text/uri-list"], stdin=subprocess.PIPE,
+        subprocess.Popen(["wl-copy", "--type", mime], stdin=subprocess.PIPE,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         start_new_session=True).communicate(uris.encode(), timeout=3)
-        out({"ok": True, "op": op, "count": len(paths)})
+                         start_new_session=True).communicate(data.encode(), timeout=3)
+        out({"ok": True, "op": op, "count": len(paths), "type": mime})
     except (OSError, subprocess.TimeoutExpired) as e:
         out({"ok": False, "error": str(e)})
+
+
+def cmd_clipclear() -> None:
+    try:
+        subprocess.run(["wl-copy", "--clear"], timeout=3, capture_output=True)
+        out({"ok": True})
+    except (OSError, subprocess.TimeoutExpired) as e:
+        out({"ok": False, "error": str(e)})
+
+
+def cmd_pasteto(dest_raw: str) -> None:
+    """The clipboard's files into one folder (the desktop's Paste and Ctrl+V, Phase 10). Copy, or for a cut a
+    verified move (cmd_xfer: rename on one drive, copy -> verify -> remove across drives), never overwriting,
+    one undo step. Only a cut that finished completely empties the clipboard, so a half-done one can be retried."""
+    op, paths = _clip_read()
+    if not paths:
+        out({"ok": False, "done": True, "error": "There are no files on the clipboard.",
+             "summary": "There are no files on the clipboard."})
+        return
+    res = cmd_xfer(op, dest_raw, "{}", paths) or {}
+    if op == "move" and res.get("ok"):
+        try:
+            subprocess.run(["wl-copy", "--clear"], timeout=3, capture_output=True)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
 
 def _parse_uris(text: str) -> list[str]:
@@ -1463,6 +1504,11 @@ def _parse_uris(text: str) -> list[str]:
 
 
 def cmd_clipget() -> None:
+    op, paths = _clip_read()
+    out({"ok": True, "op": op, "paths": paths})
+
+
+def _clip_read() -> tuple:
     types = ""
     try:
         types = subprocess.run(["wl-paste", "--list-types"], capture_output=True,
@@ -1486,7 +1532,7 @@ def cmd_clipget() -> None:
         paths = [p for p in _parse_uris(text) if os.path.lexists(p)]
         if paths:
             break
-    out({"ok": True, "op": op, "paths": paths})
+    return op, paths
 
 
 # ── thumbnails (shared freedesktop cache, made lazily) ─────────────────
@@ -3127,6 +3173,10 @@ def main() -> None:
             cmd_clipset(arg, a[2:])
         elif op == "clipget":
             cmd_clipget()
+        elif op == "clipclear":
+            cmd_clipclear()
+        elif op == "pasteto":
+            cmd_pasteto(arg)
         elif op == "thumbs":
             cmd_thumbs(rest)
         elif op == "props":
