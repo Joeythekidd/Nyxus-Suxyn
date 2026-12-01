@@ -1,0 +1,519 @@
+#!/usr/bin/env python3
+"""media-mpris.py SOCK — the MPRIS face of the Media app's own player.
+
+WHY (app/media, 2026-11-30)
+  Media plays through a headless mpv on a private IPC socket. The bar's fog
+  lyrics and beat, the docked Media pop, the lock-screen strip, the flyout card
+  and the keyboard media keys all find players through MPRIS. mpv only speaks
+  MPRIS through the mpv-mpris plugin, which the Alienware has
+  (/etc/mpv/scripts/mpris.so) and the MSI does not -- so on the MSI none of
+  those surfaces could see or pause Media's music, and the app's own lyrics and
+  art (which come from MediaSource, i.e. MPRIS) were blank for its own songs.
+
+  This bridge is that plugin, written for Media: one process per player, on
+  the session bus as org.mpris.MediaPlayer2.nyxus_media, with the library's
+  own title / album / cover / rating for each song. It also keeps two records
+  Media needs and mpv cannot keep: finished listens (play counts, history)
+  and the session (the queue and position, so Media can resume it).
+
+  It starts with the player (media-io.py play) and exits when the player
+  does. Media's mpv is started with --load-scripts=no, so there is never a
+  second MPRIS copy of the same player.
+
+SAFETY
+  It sends mpv the same commands the Media window already sends. It writes
+  only Media's own files (session.json; play counts via `media-io.py played`).
+"""
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.parse import quote
+
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+SOCK = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / ".cache/nyxus/media.sock"
+CACHE = SOCK.parent
+PIDF = CACHE / "media-mpris.pid"
+IO = Path(__file__).resolve().with_name("media-io.py")
+DATA = Path.home() / ".local/share/nyxus/media"
+LIB = DATA / "library.json"
+STATS = DATA / "stats.json"
+SESSION = DATA / "session.json"
+CFG = Path.home() / ".config/nyxus/media.json"
+NAME = "org.mpris.MediaPlayer2.nyxus_media"
+OBJ = "/org/mpris/MediaPlayer2"
+ROOT_IF = "org.mpris.MediaPlayer2"
+PLAYER_IF = "org.mpris.MediaPlayer2.Player"
+NO_TRACK = "/org/mpris/MediaPlayer2/TrackList/NoTrack"
+VOL_MAX = 100
+
+XML = """
+<node>
+  <interface name="org.mpris.MediaPlayer2">
+    <method name="Raise"/>
+    <method name="Quit"/>
+    <property name="CanQuit" type="b" access="read"/>
+    <property name="CanRaise" type="b" access="read"/>
+    <property name="CanSetFullscreen" type="b" access="read"/>
+    <property name="Fullscreen" type="b" access="read"/>
+    <property name="HasTrackList" type="b" access="read"/>
+    <property name="Identity" type="s" access="read"/>
+    <property name="DesktopEntry" type="s" access="read"/>
+    <property name="SupportedUriSchemes" type="as" access="read"/>
+    <property name="SupportedMimeTypes" type="as" access="read"/>
+  </interface>
+  <interface name="org.mpris.MediaPlayer2.Player">
+    <method name="Next"/>
+    <method name="Previous"/>
+    <method name="Pause"/>
+    <method name="PlayPause"/>
+    <method name="Stop"/>
+    <method name="Play"/>
+    <method name="Seek"><arg direction="in" name="Offset" type="x"/></method>
+    <method name="SetPosition">
+      <arg direction="in" name="TrackId" type="o"/>
+      <arg direction="in" name="Position" type="x"/>
+    </method>
+    <method name="OpenUri"><arg direction="in" name="Uri" type="s"/></method>
+    <signal name="Seeked"><arg name="Position" type="x"/></signal>
+    <property name="PlaybackStatus" type="s" access="read"/>
+    <property name="LoopStatus" type="s" access="readwrite"/>
+    <property name="Rate" type="d" access="readwrite"/>
+    <property name="Shuffle" type="b" access="readwrite"/>
+    <property name="Metadata" type="a{sv}" access="read"/>
+    <property name="Volume" type="d" access="readwrite"/>
+    <property name="Position" type="x" access="read"/>
+    <property name="MinimumRate" type="d" access="read"/>
+    <property name="MaximumRate" type="d" access="read"/>
+    <property name="CanGoNext" type="b" access="read"/>
+    <property name="CanGoPrevious" type="b" access="read"/>
+    <property name="CanPlay" type="b" access="read"/>
+    <property name="CanPause" type="b" access="read"/>
+    <property name="CanSeek" type="b" access="read"/>
+    <property name="CanControl" type="b" access="read"/>
+  </interface>
+</node>
+"""
+
+# observe ids -> mpv property names
+OBS = {1: "pause", 2: "path", 3: "metadata", 4: "duration", 5: "playlist-pos",
+       6: "playlist-count", 7: "loop-file", 8: "loop-playlist", 9: "volume",
+       10: "idle-active", 11: "media-title", 12: "speed", 13: "playlist"}
+REQ_POS, REQ_SEEKED = 901, 902
+
+
+def _read_json(p: Path, default):
+    try:
+        v = json.loads(p.read_text())
+    except (OSError, ValueError):
+        return default
+    return v if isinstance(v, type(default)) else default
+
+
+class Bridge:
+    def __init__(self) -> None:
+        self.st: dict = {}
+        self.lib: dict = {}
+        self.lib_mtime = 0.0
+        self.stats: dict = {}
+        self.stats_mtime = 0.0
+        self.buf = b""
+        self.seeking = False
+        self.cur_path = ""
+        self.cur_pos = 0.0
+        self.cur_eof = False
+        self.last_session = 0.0
+        self.loop = GLib.MainLoop()
+        self.sock = socket.socket(socket.AF_UNIX)
+        for _ in range(60):
+            try:
+                self.sock.connect(str(SOCK))
+                break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            sys.exit(0)
+        self.sock.setblocking(False)
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        node = Gio.DBusNodeInfo.new_for_xml(XML)
+        self.ifaces = {i.name: i for i in node.interfaces}
+        for iname in (ROOT_IF, PLAYER_IF):
+            self.bus.register_object(OBJ, self.ifaces[iname], self.on_call, self.on_get, self.on_set)
+        r = self.bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                               "RequestName", GLib.Variant("(su)", (NAME, 4)), GLib.VariantType("(u)"),
+                               Gio.DBusCallFlags.NONE, -1, None)
+        if r.unpack()[0] not in (1, 4):      # 1 primary owner, 4 already ours
+            sys.exit(0)
+        for i, prop in OBS.items():
+            self.send(["observe_property", i, prop])
+        GLib.io_add_watch(self.sock.fileno(), GLib.PRIORITY_DEFAULT,
+                          GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.on_sock)
+        GLib.timeout_add_seconds(2, self.tick)
+
+    # ── mpv side ────────────────────────────────────────────────────────────
+    def send(self, cmd: list, rid: int | None = None) -> None:
+        msg = {"command": cmd}
+        if rid is not None:
+            msg["request_id"] = rid
+        try:
+            self.sock.sendall((json.dumps(msg) + "\n").encode())
+        except OSError:
+            self.quit()
+
+    def ask(self, prop: str):
+        """One synchronous read on a fresh connection (Position is pulled)."""
+        try:
+            s = socket.socket(socket.AF_UNIX)
+            s.settimeout(0.4)
+            s.connect(str(SOCK))
+            s.sendall((json.dumps({"command": ["get_property", prop], "request_id": 7}) + "\n").encode())
+            buf = b""
+            t0 = time.time()
+            while time.time() - t0 < 0.5:
+                chunk = s.recv(65536)
+                if not chunk:
+                    break
+                buf += chunk
+                for line in buf.split(b"\n"):
+                    try:
+                        m = json.loads(line)
+                    except ValueError:
+                        continue
+                    if m.get("request_id") == 7:
+                        s.close()
+                        return m.get("data") if m.get("error") == "success" else None
+            s.close()
+        except OSError:
+            return None
+        return None
+
+    def on_sock(self, fd, cond):
+        if cond & (GLib.IO_HUP | GLib.IO_ERR):
+            self.quit()
+            return False
+        try:
+            chunk = self.sock.recv(262144)
+        except BlockingIOError:
+            return True
+        except OSError:
+            self.quit()
+            return False
+        if not chunk:
+            self.quit()
+            return False
+        self.buf += chunk
+        while b"\n" in self.buf:
+            line, self.buf = self.buf.split(b"\n", 1)
+            try:
+                m = json.loads(line)
+            except ValueError:
+                continue
+            self.on_msg(m)
+        return True
+
+    def on_msg(self, m: dict) -> None:
+        ev = m.get("event")
+        if ev == "property-change":
+            name = m.get("name")
+            old = self.st.get(name)
+            self.st[name] = m.get("data")
+            if name == "path" and m.get("data") != old:
+                self.track_changed(old)
+            self.emit_for(name)
+        elif ev == "seek":
+            self.seeking = True
+        elif ev == "playback-restart" and self.seeking:
+            self.seeking = False
+            self.send(["get_property", "time-pos"], REQ_SEEKED)
+        elif ev == "end-file":
+            if m.get("reason") == "eof":
+                self.cur_eof = True
+        elif ev == "shutdown":
+            self.quit()
+        elif m.get("request_id") == REQ_POS:
+            if m.get("error") == "success" and m.get("data") is not None:
+                self.cur_pos = float(m["data"])
+        elif m.get("request_id") == REQ_SEEKED:
+            if m.get("error") == "success" and m.get("data") is not None:
+                self.cur_pos = float(m["data"])
+                self.bus.emit_signal(None, OBJ, PLAYER_IF, "Seeked",
+                                     GLib.Variant("(x)", (int(self.cur_pos * 1e6),)))
+
+    def tick(self) -> bool:
+        if self.st.get("path") and not self.st.get("pause"):
+            self.send(["get_property", "time-pos"], REQ_POS)
+            if time.time() - self.last_session > 10:
+                self.save_session()
+        return True
+
+    # ── records Media keeps ─────────────────────────────────────────────────
+    def finish(self, path: str) -> None:
+        if not path:
+            return
+        args = [sys.executable, "-I", str(IO), "played", path, f"{self.cur_pos:.1f}"]
+        if self.cur_eof:
+            args.append("eof")
+        try:
+            subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             stdin=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            pass
+
+    def track_changed(self, old: str | None) -> None:
+        if old and old == self.cur_path:
+            self.finish(old)
+        self.cur_path = str(self.st.get("path") or "")
+        self.cur_pos = 0.0
+        self.cur_eof = False
+        self.save_session()
+
+    def save_session(self) -> None:
+        pl = self.st.get("playlist") or []
+        paths = [str(e.get("filename") or "") for e in pl if isinstance(e, dict)]
+        if not paths:
+            return
+        self.last_session = time.time()
+        doc = {"paths": paths[:5000], "index": int(self.st.get("playlist-pos") or 0),
+               "pos": round(self.cur_pos, 1), "t": int(time.time())}
+        try:
+            DATA.mkdir(parents=True, exist_ok=True)
+            tmp = SESSION.with_name(f".session.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(doc))
+            tmp.replace(SESSION)
+        except OSError:
+            pass
+
+    # ── MPRIS side ──────────────────────────────────────────────────────────
+    def record(self, path: str) -> dict:
+        try:
+            mt = LIB.stat().st_mtime
+        except OSError:
+            mt = 0
+        if mt != self.lib_mtime:
+            self.lib = _read_json(LIB, {})
+            self.lib_mtime = mt
+        try:
+            smt = STATS.stat().st_mtime
+        except OSError:
+            smt = 0
+        if smt != self.stats_mtime:
+            self.stats = _read_json(STATS, {})
+            self.stats_mtime = smt
+        rec = dict(self.lib.get(path) or {})
+        s = self.stats.get(path) or {}
+        rec.update({k: v for k, v in (s.get("edit") or {}).items() if v})
+        rec["_rating"] = int(s.get("rating") or 0)
+        rec["_plays"] = int(s.get("plays") or 0)
+        rec["_loved"] = bool(s.get("loved"))
+        return rec
+
+    def metadata(self) -> dict:
+        path = str(self.st.get("path") or "")
+        if not path or self.st.get("idle-active"):
+            return {"mpris:trackid": GLib.Variant("o", NO_TRACK)}
+        rec = self.record(path)
+        md = self.st.get("metadata") or {}
+        low = {str(k).lower(): v for k, v in md.items()} if isinstance(md, dict) else {}
+        title = rec.get("title") or low.get("title") or low.get("icy-title") or self.st.get("media-title") or Path(path).stem
+        artist = rec.get("artist") or low.get("artist") or low.get("icy-name") or ""
+        album = rec.get("album") or low.get("album") or ""
+        idx = int(self.st.get("playlist-pos") or 0)
+        out = {
+            "mpris:trackid": GLib.Variant("o", f"/org/nyxus/media/track/{max(0, idx)}"),
+            "xesam:title": GLib.Variant("s", str(title)),
+            "xesam:url": GLib.Variant("s", path if "://" in path else "file://" + quote(path)),
+        }
+        if artist:
+            out["xesam:artist"] = GLib.Variant("as", [str(artist)])
+        if album:
+            out["xesam:album"] = GLib.Variant("s", str(album))
+        if rec.get("albumArtist"):
+            out["xesam:albumArtist"] = GLib.Variant("as", [str(rec["albumArtist"])])
+        if rec.get("genre"):
+            out["xesam:genre"] = GLib.Variant("as", [str(rec["genre"])])
+        if rec.get("track"):
+            out["xesam:trackNumber"] = GLib.Variant("i", int(rec["track"]))
+        if rec.get("disc"):
+            out["xesam:discNumber"] = GLib.Variant("i", int(rec["disc"]))
+        dur = self.st.get("duration") or rec.get("duration") or 0
+        if dur:
+            out["mpris:length"] = GLib.Variant("x", int(float(dur) * 1e6))
+        art = str(rec.get("art") or "")
+        if art and Path(art).is_file():
+            out["mpris:artUrl"] = GLib.Variant("s", "file://" + quote(art))
+        if rec.get("_rating"):
+            out["xesam:userRating"] = GLib.Variant("d", rec["_rating"] / 5.0)
+        out["xesam:useCount"] = GLib.Variant("i", rec.get("_plays") or 0)
+        return out
+
+    def status(self) -> str:
+        if not self.st.get("path") or self.st.get("idle-active"):
+            return "Stopped"
+        return "Paused" if self.st.get("pause") else "Playing"
+
+    def loop_status(self) -> str:
+        if self.st.get("loop-file") in ("inf", True, "yes"):
+            return "Track"
+        if self.st.get("loop-playlist") in ("inf", True, "yes", "force"):
+            return "Playlist"
+        return "None"
+
+    def prop(self, iface: str, name: str):
+        if iface == ROOT_IF:
+            return {
+                "CanQuit": GLib.Variant("b", True), "CanRaise": GLib.Variant("b", True),
+                "CanSetFullscreen": GLib.Variant("b", False), "Fullscreen": GLib.Variant("b", False),
+                "HasTrackList": GLib.Variant("b", False), "Identity": GLib.Variant("s", "Media"),
+                "DesktopEntry": GLib.Variant("s", "nyxus-media"),
+                "SupportedUriSchemes": GLib.Variant("as", ["file", "http", "https"]),
+                "SupportedMimeTypes": GLib.Variant("as", [
+                    "audio/mpeg", "audio/flac", "audio/x-flac", "audio/ogg", "audio/opus", "audio/mp4",
+                    "audio/aac", "audio/x-wav", "audio/x-aiff", "audio/x-ape", "audio/x-wavpack"]),
+            }.get(name)
+        idx = int(self.st.get("playlist-pos") or 0)
+        cnt = int(self.st.get("playlist-count") or 0)
+        loaded = bool(self.st.get("path")) and not self.st.get("idle-active")
+        loop_all = self.loop_status() == "Playlist"
+        if name == "Position":
+            v = self.ask("time-pos") if loaded else 0
+            return GLib.Variant("x", int(float(v or 0) * 1e6))
+        cfg = _read_json(CFG, {})
+        return {
+            "PlaybackStatus": GLib.Variant("s", self.status()),
+            "LoopStatus": GLib.Variant("s", self.loop_status()),
+            "Rate": GLib.Variant("d", float(self.st.get("speed") or 1.0)),
+            "Shuffle": GLib.Variant("b", bool(cfg.get("shuffle"))),
+            "Metadata": GLib.Variant("a{sv}", self.metadata()),
+            "Volume": GLib.Variant("d", float(self.st.get("volume") or 0) / 100.0),
+            "MinimumRate": GLib.Variant("d", 0.5), "MaximumRate": GLib.Variant("d", 2.0),
+            "CanGoNext": GLib.Variant("b", loaded and (idx + 1 < cnt or loop_all)),
+            "CanGoPrevious": GLib.Variant("b", loaded and (idx > 0 or loop_all)),
+            "CanPlay": GLib.Variant("b", cnt > 0), "CanPause": GLib.Variant("b", loaded),
+            "CanSeek": GLib.Variant("b", loaded and float(self.st.get("duration") or 0) > 0),
+            "CanControl": GLib.Variant("b", True),
+        }.get(name)
+
+    def on_get(self, conn, sender, path, iface, name):
+        return self.prop(iface, name)
+
+    def ctl(self, *args: str) -> None:
+        try:
+            subprocess.Popen([sys.executable, "-I", str(IO), "ctl", *args], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            pass
+
+    def on_set(self, conn, sender, path, iface, name, value):
+        v = value.unpack()
+        if name == "LoopStatus":
+            self.send(["set_property", "loop-file", "inf" if v == "Track" else "no"])
+            self.send(["set_property", "loop-playlist", "inf" if v == "Playlist" else "no"])
+        elif name == "Rate":
+            self.ctl("speed", f"{max(0.5, min(2.0, float(v))):g}")
+        elif name == "Shuffle":
+            self.ctl("shuffle", "on" if v else "off")
+        elif name == "Volume":
+            self.ctl("volume", str(int(round(max(0.0, min(1.0, float(v))) * VOL_MAX))))
+        return True
+
+    def on_call(self, conn, sender, path, iface, method, params, inv):
+        a = params.unpack() if params is not None else ()
+        if method == "Raise":
+            try:
+                subprocess.Popen(["qs", "ipc", "call", "media", "engage"], stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+            except OSError:
+                pass
+        elif method == "Quit":
+            self.send(["quit"])
+        elif method == "Next":
+            self.send(["playlist-next", "weak"])
+        elif method == "Previous":
+            # Like every desktop player: past 3 s, back to the start of this song.
+            pos = self.ask("time-pos") or 0
+            if float(pos) > 3:
+                self.send(["seek", 0, "absolute"])
+            else:
+                self.send(["playlist-prev", "weak"])
+        elif method == "Pause":
+            self.send(["set_property", "pause", True])
+        elif method == "Play":
+            self.send(["set_property", "pause", False])
+        elif method == "PlayPause":
+            self.send(["cycle", "pause"])
+        elif method == "Stop":
+            self.send(["stop"])
+        elif method == "Seek":
+            self.send(["seek", a[0] / 1e6, "relative"])
+        elif method == "SetPosition":
+            want = f"/org/nyxus/media/track/{int(self.st.get('playlist-pos') or 0)}"
+            if a[0] == want and a[1] >= 0:
+                self.send(["seek", a[1] / 1e6, "absolute"])
+        elif method == "OpenUri":
+            uri = str(a[0])
+            self.send(["loadfile", uri, "append-play"])
+        inv.return_value(None)
+
+    def emit_for(self, mpv_name: str) -> None:
+        names = {
+            "pause": ["PlaybackStatus", "CanPause"],
+            "idle-active": ["PlaybackStatus", "Metadata", "CanPause", "CanSeek", "CanGoNext", "CanGoPrevious"],
+            "path": ["Metadata", "PlaybackStatus", "CanSeek", "CanGoNext", "CanGoPrevious"],
+            "metadata": ["Metadata"], "media-title": ["Metadata"],
+            "duration": ["Metadata", "CanSeek"],
+            "playlist-pos": ["Metadata", "CanGoNext", "CanGoPrevious"],
+            "playlist-count": ["CanGoNext", "CanGoPrevious", "CanPlay"],
+            "loop-file": ["LoopStatus"], "loop-playlist": ["LoopStatus", "CanGoNext", "CanGoPrevious"],
+            "volume": ["Volume"], "speed": ["Rate"],
+        }.get(mpv_name)
+        if not names:
+            return
+        changed = {}
+        for n in names:
+            v = self.prop(PLAYER_IF, n)
+            if v is not None:
+                changed[n] = v
+        self.bus.emit_signal(None, OBJ, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+                             GLib.Variant("(sa{sv}as)", (PLAYER_IF, changed, [])))
+        if mpv_name == "pause" and self.st.get("pause"):
+            self.save_session()
+
+    def quit(self) -> None:
+        if self.loop.is_running():
+            self.finish(self.cur_path)
+            self.save_session()
+            self.loop.quit()
+
+    def run(self) -> None:
+        self.loop.run()
+
+
+def main() -> None:
+    CACHE.mkdir(parents=True, exist_ok=True)
+    lock = open(PIDF.with_suffix(".lock"), "a")
+    try:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return                                   # a bridge already runs
+    PIDF.write_text(str(os.getpid()))
+    try:
+        Bridge().run()
+    finally:
+        try:
+            if PIDF.read_text().strip() == str(os.getpid()):
+                PIDF.unlink()
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    main()
