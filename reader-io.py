@@ -191,9 +191,12 @@ def _pdf_info(p: Path) -> dict:
             title = v
         elif k == "Author":
             author = v
-        if k in ("Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate",
-                 "ModDate", "Page size", "PDF version", "Tagged", "Encrypted") and v:
-            meta.append({"k": k, "v": v})
+        label = {"Title": "Title", "Author": "Author", "Subject": "Subject", "Keywords": "Keywords",
+                 "Creator": "Made with", "Producer": "Produced by", "CreationDate": "Created",
+                 "ModDate": "Modified", "Page size": "Page size", "PDF version": "PDF version",
+                 "Tagged": "Tagged for accessibility", "Encrypted": "Protected"}.get(k)
+        if label and v and v != "(unspecified)":
+            meta.append({"k": label, "v": v})
     first = sizes.get(1) or [612.0, 792.0]
     sz = [sizes.get(i) or first for i in range(1, pages + 1)]
     uniform = all(s == first for s in sz)
@@ -1142,6 +1145,8 @@ def cmd_save(path: str, blob: str, *legacy) -> None:
     p = Path(path).expanduser()
     if not p.is_file():
         return out({"ok": False})
+    if blob == "-":
+        blob = sys.stdin.read()          # a long notes list does not fit in one argument (128 KB)
     raw = _load()
     key, st = _state_for(raw, p)
     try:

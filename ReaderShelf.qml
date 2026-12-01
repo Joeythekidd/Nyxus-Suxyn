@@ -261,7 +261,7 @@ Item {
                 Layout.rightMargin: Theme.s5 + Theme.s3
                 Layout.bottomMargin: Theme.s2
                 spacing: Theme.s4
-                AppCap { Layout.fillWidth: true; label: qsTr("Title") }
+                AppCap { Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Title") }
                 AppCap { Layout.preferredWidth: 56; label: qsTr("Type") }
                 AppCap { Layout.preferredWidth: 110; label: qsTr("Progress") }
                 AppCap { Layout.preferredWidth: 104; label: qsTr("Last read") }
@@ -303,6 +303,7 @@ Item {
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.preferredWidth: 1          // only this column flexes; its text never pushes the others
                             spacing: 2
                             Text {
                                 Layout.fillWidth: true
@@ -334,6 +335,8 @@ Item {
                         }
                         ColumnLayout {
                             Layout.preferredWidth: 110
+                            Layout.maximumWidth: 110
+                            Layout.fillWidth: false
                             spacing: 4
                             Text {
                                 text: sh.stateText(lr.modelData)

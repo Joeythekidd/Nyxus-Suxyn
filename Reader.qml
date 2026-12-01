@@ -276,22 +276,23 @@ AppWindow {
         return JSON.stringify(s);
     }
     function persist() { if (win.hasDoc) saveT.restart(); }
+    // the state goes to the helper on stdin: a book's notes can be larger than one argument may be
     function persistNow() {
         if (!win.hasDoc) return;
         saveT.stop();
-        Quickshell.execDetached(["python3", win.io(), "save", win.docPath, win.stateBlob()]);
+        saveProc.blob = win.stateBlob();
+        saveProc.command = ["python3", win.io(), "save", win.docPath, "-"];
+        saveProc.running = false;
+        saveProc.running = true;
     }
-    Timer {
-        id: saveT
-        interval: 900
-        onTriggered: {
-            if (!win.hasDoc) return;
-            saveProc.command = ["python3", win.io(), "save", win.docPath, win.stateBlob()];
-            saveProc.running = false;
-            saveProc.running = true;
-        }
+    Timer { id: saveT; interval: 900; onTriggered: win.persistNow() }
+    Process {
+        id: saveProc
+        property string blob: "{}"
+        stdinEnabled: true
+        onStarted: { saveProc.write(saveProc.blob); saveProc.stdinEnabled = false; }
+        onExited: saveProc.stdinEnabled = true
     }
-    Process { id: saveProc }
     function setPref(k, v) {
         var p = Object.assign({}, win.prefs);
         p[k] = v;
@@ -792,7 +793,8 @@ AppWindow {
         var out = win.books.filter(function (b) {
             if (!win.bookIn(b, f)) return false;
             if (!q.length) return true;
-            return (String(b.title) + " " + String(b.author) + " " + String(b.path)).toLowerCase().indexOf(q) >= 0;
+            // title, author and the file's own name (not the folders above it, which every book shares)
+            return (String(b.title) + " " + String(b.author) + " " + String(b.path).split("/").pop()).toLowerCase().indexOf(q) >= 0;
         });
         var s = win.shelfSort;
         out.sort(function (a, b) {
