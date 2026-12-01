@@ -294,6 +294,16 @@ Item {
         activeFocusOnTab: true
         Keys.onLeftPressed:  b.moved(b.clamp(b.value - 0.02))
         Keys.onRightPressed: b.moved(b.clamp(b.value + 0.02))
+        // Phase 10: the rest of a real slider's keys — Up/Down step like Left/Right, Page Up/Down
+        // move 10 %, Home/End go to 0 / 100 %.
+        Keys.onUpPressed:    b.moved(b.clamp(b.value + 0.02))
+        Keys.onDownPressed:  b.moved(b.clamp(b.value - 0.02))
+        Keys.onPressed: function (e) {
+            if (e.key === Qt.Key_PageUp) { b.moved(b.clamp(b.value + 0.10)); e.accepted = true; }
+            else if (e.key === Qt.Key_PageDown) { b.moved(b.clamp(b.value - 0.10)); e.accepted = true; }
+            else if (e.key === Qt.Key_Home) { b.moved(0); e.accepted = true; }
+            else if (e.key === Qt.Key_End) { b.moved(1); e.accepted = true; }
+        }
     }
     // a slider line of SOUND & LIGHT: glyph, bar, mono readout
     component SliderLine: Item {
