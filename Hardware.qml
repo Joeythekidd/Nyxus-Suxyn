@@ -551,6 +551,8 @@ AppWindow {
         win.kick(profAct);
         if (HardwareCaps.canSetGovernor && p.governor && win.govInList(p.governor))
             win.setGov(p.governor);
+        if (HardwareCaps.canSetEpp && p.epp)
+            win.setEpp(p.epp);
         if (HardwareCaps.canSetFan) {
             var fm = p.fan_mode && String(p.fan_mode).length ? String(p.fan_mode) : win.fanModeForPct(p.fan_pwm_pct);
             if (fm)
@@ -567,6 +569,9 @@ AppWindow {
         win.editGov = p.governor || "";
         win.editBoost = p.boost !== false;
         win.editFan = p.fan_mode && String(p.fan_mode).length ? String(p.fan_mode) : win.fanModeForPct(p.fan_pwm_pct);
+        win.editEpp = p.epp || "";
+        if (editEppChoice)
+            editEppChoice.value = win.editEpp;
         if (nameField)
             nameField.text = win.editName;
         if (descField)
@@ -591,6 +596,7 @@ AppWindow {
                 row.governor = win.editGov;
                 row.boost = win.editBoost;
                 row.fan_mode = win.editFan;
+                row.epp = win.editEpp;
                 row.fan_pwm_pct = win.editFan === "max" ? 100 : (win.editFan === "low" ? 50 : (win.editFan === "auto" ? -1 : 50));
             }
             next.push(row);
@@ -769,6 +775,12 @@ AppWindow {
                         win.pushHist("hot", win.hot.c);
                     if (win.gpu && win.gpu.detected && win.hasValue(win.gpu.util))
                         win.pushHist("gpu", win.gpu.util);
+                    for (var gi = 0; gi < win.gpus.length; gi++) {
+                        if (win.hasValue(win.gpus[gi].util))
+                            win.pushHist("gpu:" + win.gpus[gi].slot, win.gpus[gi].util);
+                        if (win.hasValue(win.gpus[gi].sclk_mhz))
+                            win.pushHist("clk:" + win.gpus[gi].slot, win.gpus[gi].sclk_mhz);
+                    }
                     if (win.batt && win.batt.present && win.hasValue(win.batt.pct))
                         win.pushHist("batt", win.batt.pct);
                     if (j.rgb_binary === true && !(win.rgb && win.rgb.binary))
@@ -1019,7 +1031,12 @@ AppWindow {
                 try {
                     var j = JSON.parse(String(this.text));
                     win.profiles = j.profiles || win.profiles;
-                    win.note = j.ok ? qsTr("Saved: %1").arg(win.editName) : (j.error || qsTr("Save failed."));
+                    if (j.ok && win.selectAfterSave >= 0) {
+                        win.loadEditor(Math.min(win.selectAfterSave, win.profiles.length - 1));
+                        win.selectAfterSave = -1;
+                        win.note = qsTr("Duplicated as %1").arg(win.editName);
+                    } else
+                        win.note = j.ok ? qsTr("Saved: %1").arg(win.editName) : (j.error || qsTr("Save failed."));
                 } catch (e) {
                     win.note = qsTr("Save failed.");
                 }
@@ -1083,6 +1100,186 @@ AppWindow {
         { id: "firmware", label: qsTr("Firmware & security"), icon: "shield" },
         { id: "system", label: qsTr("System devices"), icon: "gear" }
     ]
+    // ── friendly names: what a person calls a sensor, the raw id stays in the sub-line / tooltip / copy ──
+    readonly property var chipNames: ({ acpitz: qsTr("Chassis (ACPI)"), coretemp: qsTr("CPU"), k10temp: qsTr("CPU"), zenpower: qsTr("CPU"),
+        drivetemp: qsTr("Drive"), spd5118: qsTr("Memory module"), jc42: qsTr("Memory module"), ADP1: qsTr("AC adapter"), AC: qsTr("AC adapter"),
+        msi_wmi_platform: qsTr("MSI firmware (WMI)"), "msi-ec": qsTr("Embedded controller"), amdgpu: qsTr("Graphics (AMD)"),
+        nouveau: qsTr("Graphics (NVIDIA)"), i915: qsTr("Graphics (Intel)"), thinkpad: qsTr("ThinkPad firmware"), dell_smm: qsTr("Dell firmware"),
+        asus: qsTr("ASUS firmware"), x86_pkg_temp: qsTr("CPU package") })
+    function chipName(chip) {
+        var c = String(chip || "");
+        if (win.chipNames[c])
+            return win.chipNames[c];
+        if (/^(r8169|r8125|e1000|igc|igb|enp|eth|atlantic)/.test(c)) return qsTr("Ethernet adapter");
+        if (/^(iwlwifi|mt7|ath|rtw|brcm)/.test(c)) return qsTr("Wi-Fi adapter");
+        if (/^BAT/.test(c)) return qsTr("Battery");
+        if (/^nvme/.test(c)) return qsTr("SSD (NVMe)");
+        if (/^ucsi/.test(c)) return qsTr("USB-C port");
+        if (/^pch_/.test(c)) return qsTr("Chipset");
+        return c.replace(/_/g, " ");
+    }
+    function zoneName(t) {
+        var z = String(t || "");
+        var m = ({ acpitz: qsTr("Chassis (ACPI)"), x86_pkg_temp: qsTr("CPU package"), "INT3400 Thermal": qsTr("Intel platform thermal"),
+                   TCPU: qsTr("CPU (platform)"), TCPU_PCI: qsTr("CPU (PCI)"), B0D4: qsTr("CPU (platform)"), iwlwifi_1: qsTr("Wi-Fi adapter"),
+                   TMEM: qsTr("Memory"), TSKN: qsTr("Skin"), TAMB: qsTr("Ambient"), TPWR: qsTr("Power supply"), TVGA: qsTr("Graphics") })[z];
+        if (m) return m;
+        var sen = z.match(/^SEN(\d+)$/);
+        if (sen) return qsTr("Board sensor %1").arg(sen[1]);
+        return z;
+    }
+    function chanLabel(lab) {
+        var l = String(lab || "");
+        if (/^temp\d+(_input)?$/i.test(l) || /^Temperature \d+$/.test(l)) return qsTr("Temperature");
+        if (/^Package id \d+$/.test(l)) return qsTr("Package");
+        if (l === "Composite") return qsTr("Drive (composite)");
+        if (/^Sensor \d+$/.test(l)) return qsTr("Controller sensor %1").arg(l.replace(/^Sensor /, ""));
+        if (/^in\d+$|^Voltage \d+$/.test(l)) return qsTr("Voltage");
+        if (/^curr\d+$|^Current \d+$/.test(l)) return qsTr("Current");
+        return l;
+    }
+    function sensorName(full) {   // "chip/label" (snapshot) -> "Chassis (ACPI)", "CPU core 16", "SSD (NVMe)"
+        var t = String(full || ""), i = t.indexOf("/");
+        var chip = i < 0 ? t : t.slice(0, i), lab = i < 0 ? "" : t.slice(i + 1);
+        if (/^Core \d+/.test(lab)) return qsTr("CPU core %1").arg(lab.replace(/^Core /, ""));
+        if (/^Package id/.test(lab)) return qsTr("CPU package");
+        var ln = win.chanLabel(lab);
+        if (!ln.length || ln === qsTr("Temperature") || /_input$/.test(lab)) return win.chipName(chip);
+        return win.chipName(chip) + " · " + ln;
+    }
+
+    // ── fans: the REAL fans first; firmware readings that cannot be true, and dead channels, demoted ──
+    property bool fanShowAll: false
+    readonly property var ecState: (win.sens && win.sens.ec) ? win.sens.ec : null
+    readonly property var ecFans: {
+        var o = [], chips = win.sens.chips || [];
+        for (var c = 0; c < chips.length; c++)
+            if (chips[c].chip === "msi-ec")
+                for (var k = 0; k < chips[c].channels.length; k++) {
+                    var ch = chips[c].channels[k];
+                    if (ch.kind === "pwm")
+                        o.push({ id: ch.id, name: String(ch.label).replace(/ fan speed$/, qsTr(" fan")), pct: ch.value, rpm: null, src: qsTr("embedded controller") });
+                }
+        return o;
+    }
+    readonly property var hwFans: {
+        var o = [], chips = win.sens.chips || [], ec = win.ecFans.length > 0;
+        for (var c = 0; c < chips.length; c++)
+            for (var k = 0; k < chips[c].channels.length; k++) {
+                var ch = chips[c].channels[k];
+                if (ch.kind !== "fan")
+                    continue;
+                var hi = win.sensHi[ch.id];
+                var dead = Number(ch.value) === 0 && (hi === undefined || Number(hi) === 0);
+                var bogus = !dead && Number(ch.value) > 12000;   // no laptop fan spins this fast: a broken reading
+                o.push({ id: ch.id, chip: chips[c].chip, label: ch.label, rpm: ch.value, dead: dead, bogus: bogus });
+            }
+        return o;
+    }
+    readonly property var mainFans: {
+        if (win.ecFans.length)
+            return win.ecFans;
+        var o = [];
+        for (var i = 0; i < win.hwFans.length; i++) {
+            var f = win.hwFans[i];
+            if (!f.dead && !f.bogus)
+                o.push({ id: f.id, name: /^Fan \d+$/.test(f.label) ? f.label : String(f.label).replace(/_/g, " "), pct: null, rpm: f.rpm, src: win.chipName(f.chip) });
+        }
+        return o;
+    }
+    readonly property int fanHidden: win.hwFans.filter(function (f) { return f.dead; }).length
+    readonly property var tachFans: win.ecFans.length ? win.hwFans.filter(function (f) { return !f.dead && !f.bogus; }) : []
+
+    // ── profiles: what is in use, and whether the editor holds unsaved changes ──
+    property string editEpp: ""
+    property int selectAfterSave: -1
+    readonly property int profInUse: {
+        var g = HardwareCaps.governor ? HardwareCaps.governor.value : "";
+        for (var i = 0; i < win.profiles.length; i++) {
+            var p = win.profiles[i];
+            if (p.governor && p.governor === g && (win.boost === null || win.boost === undefined || (p.boost !== false) === win.boost)
+                    && (!p.epp || !HardwareCaps.epp || p.epp === HardwareCaps.epp.value))
+                return i;
+        }
+        return -1;
+    }
+    readonly property bool editDirty: {
+        if (win.profIdx < 0 || win.profIdx >= win.profiles.length)
+            return false;
+        var p = win.profiles[win.profIdx];
+        return (p.name || "") !== win.editName || (p.description || "") !== win.editDesc || (p.governor || "") !== win.editGov
+               || (p.boost !== false) !== win.editBoost || (p.epp || "") !== win.editEpp
+               || (HardwareCaps.canSetFan && (p.fan_mode || "") !== win.editFan);
+    }
+    function profLine(p) {
+        if (!p)
+            return "";
+        var b = [];
+        if (p.governor) b.push(qsTr("%1 governor").arg(p.governor));
+        b.push(p.boost !== false ? qsTr("boost on") : qsTr("boost off"));
+        if (p.epp) b.push(qsTr("EPP %1").arg(String(p.epp).replace(/_/g, " ")));
+        if (HardwareCaps.canSetFan && p.fan_mode) b.push(qsTr("fans %1").arg(win.fanLabel(p.fan_mode).toLowerCase()));
+        return b.join(" · ");
+    }
+    function dupProfile() {
+        if (win.profIdx < 0 || win.profIdx >= win.profiles.length)
+            return;
+        var next = win.profiles.slice();
+        var src = win.profiles[win.profIdx], row = {};
+        for (var k in src)
+            row[k] = src[k];
+        row.name = (win.editName || src.name || qsTr("Profile")) + qsTr(" copy");
+        row.description = win.editDesc;
+        row.governor = win.editGov;
+        row.boost = win.editBoost;
+        row.epp = win.editEpp;
+        next.push(row);
+        win.selectAfterSave = next.length - 1;
+        profSave.payload = JSON.stringify(next);
+        profSave.command = ["python3", win.io(), "profiles", "save", profSave.payload];
+        win.kick(profSave);
+    }
+    function askDeleteProfile(i) {
+        if (i < 0 || i >= win.profiles.length || win.profiles.length <= 1)
+            return;
+        var nm = win.profiles[i].name || qsTr("this profile");
+        ask.show({ title: qsTr("Delete “%1”?").arg(nm), body: qsTr("The profile is removed from the list. Nothing on the machine changes until you apply another profile."),
+                   choices: [{ id: "del", label: qsTr("Delete profile"), danger: true }], defaultId: "" }, function (id) {
+            if (id !== "del")
+                return;
+            profDel.want = nm;
+            win.kick(profDel);
+        });
+    }
+    function profMenu(i) {
+        var p = win.profiles[i];
+        if (!p)
+            return;
+        Menu.openAtPointer([
+            { label: qsTr("Apply now"), icon: "bolt", hint: qsTr("Double-click"), action: function () { win.applyProfile(p); } },
+            { label: qsTr("Edit"), icon: "pen", action: function () { win.loadEditor(i); } },
+            { label: qsTr("Duplicate"), icon: "clip", action: function () { win.loadEditor(i); win.dupProfile(); } },
+            { separator: true },
+            { label: qsTr("Delete…"), icon: "trash", danger: true, enabled: win.profiles.length > 1, action: function () { win.askDeleteProfile(i); } }
+        ], null, p.name, 0, 0);
+    }
+
+    // ── graphics ──
+    function gpuDevice(g) {
+        for (var i = 0; g && i < win.devs.length; i++)
+            if (win.devs[i].cat === "display" && win.devs[i].addr === g.slot)
+                return win.devs[i];
+        return null;
+    }
+    readonly property var gpuOutputs: {
+        var o = [];
+        for (var i = 0; i < win.devs.length; i++)
+            if (win.devs[i].cat === "display")
+                for (var k = 0; k < win.devs[i].props.length; k++)
+                    if (String(win.devs[i].props[k][0]).indexOf("Output ") === 0)
+                        o.push({ gpu: win.shortGpu(win.devs[i].name), name: String(win.devs[i].props[k][0]).slice(7), state: win.devs[i].props[k][1] });
+        return o;
+    }
     function pl(n, one, many) { return String(n) + " " + (Number(n) === 1 ? one : many); }
     function catOf(id) {
         for (var i = 0; i < win.cats.length; i++)
@@ -1400,7 +1597,7 @@ AppWindow {
         { value: "power", label: qsTr("Power") }, { value: "curr", label: qsTr("Current") }
     ]
     readonly property var sensRows: {
-        var rows = [], want = win.sensKind;
+        var rows = [], want = win.sensKind, seen = {};
         var keep = function (k) { return want === "all" || k === want || (want === "fan" && k === "pwm"); };
         var chips = win.sens.chips || [];
         for (var c = 0; c < chips.length; c++) {
@@ -1410,9 +1607,19 @@ AppWindow {
                     list.push(ch.channels[i]);
             if (!list.length)
                 continue;
-            rows.push({ head: true, key: "chip:" + ch.node, label: ch.chip, sub: ch.driver + " · " + ch.node, n: list.length });
-            for (var j = 0; j < list.length; j++)
-                rows.push({ head: false, key: list[j].id, chip: ch.chip, ch: list[j] });
+            var fname = win.chipName(ch.chip);
+            seen[fname] = (seen[fname] || 0) + 1;
+            var dup = 0;
+            for (var cc = 0; cc < chips.length; cc++)
+                if (win.chipName(chips[cc].chip) === fname)
+                    dup++;
+            rows.push({ head: true, key: "chip:" + ch.node, label: fname + (dup > 1 ? " " + seen[fname] : ""), sub: ch.chip + " · " + ch.driver + " · " + ch.node, n: list.length });
+            for (var j = 0; j < list.length; j++) {
+                var lc = Object.assign({}, list[j]);
+                lc.raw = /^(Temperature|Fan|Voltage|Current|Power|Energy|Frequency|Humidity) \d+$/.test(String(lc.label)) ? "" : lc.label;
+                lc.label = win.chanLabel(lc.label);
+                rows.push({ head: false, key: list[j].id, chip: fname, ch: lc });
+            }
         }
         var gp = win.gpus || [];
         var glist = [];
@@ -1441,7 +1648,7 @@ AppWindow {
                         crit = zn.trips[t].c;
                 }
                 rows.push({ head: false, key: "zone/" + zn.zone, chip: qsTr("Thermal zones"),
-                            ch: { id: "zone/" + zn.zone, kind: "temp", label: zn.type + " (" + zn.zone.replace("thermal_zone", "zone ") + ")", value: zn.c, crit: crit, max: null, note: trips.join(" · ") } });
+                            ch: { id: "zone/" + zn.zone, kind: "temp", label: win.zoneName(zn.type), raw: zn.type + " · " + zn.zone, value: zn.c, crit: crit, max: null, note: trips.join(" · ") } });
             }
         }
         if (want === "all" && (win.sens.cooling || []).length) {
@@ -1576,7 +1783,7 @@ AppWindow {
             else if (Number(ms[i].pct) >= 80)
                 n.push({ level: 1, icon: "disk", text: qsTr("%1 is %2% full.").arg(ms[i].target).arg(Math.round(ms[i].pct)), go: "Storage" });
         if (win.hotWarn)
-            n.push({ level: 2, icon: "temp", text: qsTr("%1 is at %2%3.").arg(win.hot.name).arg(win.toDisplay(win.hot.c)).arg(win.degSuffix()), go: "Thermal" });
+            n.push({ level: 2, icon: "temp", text: qsTr("%1 is at %2%3.").arg(win.sensorName(win.hot.name)).arg(win.toDisplay(win.hot.c)).arg(win.degSuffix()), go: "Thermal" });
         if (win.batt.present && win.hasValue(win.batt.health_pct) && Number(win.batt.health_pct) < 80)
             n.push({ level: 1, icon: "battery", text: qsTr("The battery holds %1% of its design capacity.").arg(win.batt.health_pct), go: "Power" });
         var tf = win.kern.taint || [], info = [], bad = [];
@@ -2176,10 +2383,12 @@ AppWindow {
         property real meter: -1
         property bool warn: false
         property string go: ""
+        property string tip: ""
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.preferredWidth: 1
         HoverHandler { id: ltHov; cursorShape: lt.go.length ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        SetTooltip { visible: ltHov.hovered && lt.tip.length > 0; side: "above"; text: lt.tip; x: Theme.s4; y: -height - 6; z: 100 }
         TapHandler { onTapped: if (lt.go.length) { win.query = ""; win.tab = lt.go; } }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(lt.kicker, lt.value + (lt.unit.length ? " " + lt.unit : "") + (lt.sub.length ? " · " + lt.sub : "")) }
         SetEtch {
@@ -2794,7 +3003,8 @@ AppWindow {
                         kicker: qsTr("GRAPHICS")
                         value: win.gpu && win.gpu.detected && win.hasValue(win.gpu.util) ? Number(win.gpu.util).toFixed(0) : (win.gpu && win.gpu.detected ? qsTr("idle") : "—")
                         unit: win.gpu && win.gpu.detected && win.hasValue(win.gpu.util) ? "%" : ""
-                        sub: win.displays.length ? win.shortGpu(win.displays[win.displays.length - 1].name) : ((win.gpus && win.gpus.length > 1) ? qsTr("%1 GPUs").arg(win.gpus.length) : "")
+                        sub: win.displays.length ? win.shortGpu(win.displays[win.displays.length - 1].name).replace(/^GeForce /, "") : ((win.gpus && win.gpus.length > 1) ? qsTr("%1 GPUs").arg(win.gpus.length) : "")
+                        tip: win.displays.length ? win.displays.map(function (d) { return d.name; }).join(" + ") : ""
                         series: win.hist.gpu
                         go: "Graphics"
                     }
@@ -2802,14 +3012,16 @@ AppWindow {
                         kicker: qsTr("MEMORY")
                         value: win.mem.total ? (Number(win.mem.used) / 1073741824).toFixed(1) : "—"
                         unit: win.mem.total ? "GiB" : ""
-                        sub: win.mem.total ? qsTr("of %1 · %2% used").arg(win.gib(win.mem.total)).arg(Math.round(win.mem.pct)) : ""
+                        sub: win.mem.total ? qsTr("%1% of %2").arg(Math.round(win.mem.pct)).arg(win.gib(win.mem.total)) : ""
+                        tip: sub
                         series: win.hist.mem
                         warn: Number(win.mem.pct) >= 90
                         go: "Memory"
                     }
                     LiveTile {
                         readonly property var root: win.mountByTarget("/")
-                        kicker: qsTr("SYSTEM DISK")
+                        kicker: qsTr("DISK /")
+                        tip: root ? qsTr("%1 · %2 · %3 free of %4").arg(root.src).arg(root.fstype).arg(win.gib(root.avail)).arg(win.gib(root.size)) : ""
                         value: root ? String(Math.round(root.pct)) : (win.invLoaded ? "—" : "…")
                         unit: root ? "%" : ""
                         sub: root ? qsTr("%1 free of %2").arg(win.gib(root.avail)).arg(win.gib(root.size)) : ""
@@ -2821,7 +3033,8 @@ AppWindow {
                         kicker: qsTr("HOTTEST")
                         value: win.hot ? String(win.toDisplay(win.hot.c)) : "—"
                         unit: win.hot ? win.degSuffix() : ""
-                        sub: win.hot ? String(win.hot.name) : qsTr("no sensors")
+                        sub: win.hot ? win.sensorName(win.hot.name) : qsTr("no sensors")
+                        tip: win.hot ? qsTr("Sensor %1").arg(win.hot.name) : ""
                         series: win.hist.hot
                         lo: 30
                         hi: Math.max(win.warnTemp + 10, 60)
@@ -3701,125 +3914,216 @@ AppWindow {
             }
 
             // ── GRAPHICS ───────────────────────────────────────────────
+            // One panel per GPU with only what is KNOWN. A discrete GPU the kernel has put to sleep
+            // is not woken to be measured: it says so, with what is known without waking it.
             ColumnLayout {
                 anchors.fill: parent
                 visible: win.view === "Graphics"
                 spacing: Theme.s4
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.s3
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: qsTr("Graphics")
-                        color: Theme.text
-                        font.family: Theme.fUiTitle
-                        font.pixelSize: Theme.tDisplay
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                        clip: true
-                    }
-                    Item { Layout.fillWidth: true }
-                    ChipTag {
-                        Layout.alignment: Qt.AlignVCenter
-                        visible: win.gpus && win.gpus.length > 0
-                        text: (win.gpus ? win.gpus.length : 0) + qsTr(" GPU(s)")
-                        on: true
-                    }
+                PageHead {
+                    title: qsTr("Graphics")
+                    line: (win.gpus || []).length ? win.pl(win.gpus.length, qsTr("GPU"), qsTr("GPUs")) + qsTr(" · the desktop renders on %1").arg((win.inv.gpu_caps && win.inv.gpu_caps.session_vendor) ? String(win.inv.gpu_caps.session_vendor).toUpperCase() : "—") : qsTr("No GPU found")
                 }
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.preferredHeight: 3
+                    Layout.preferredHeight: 5
                     spacing: Theme.s4
                     Repeater {
                         model: win.gpus || []
                         Panel {
                             id: gpuPanel
                             required property var modelData
+                            readonly property var g: gpuPanel.modelData
+                            readonly property bool asleep: gpuPanel.g.sleeping === true
                             Layout.fillHeight: true
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
-                            kicker: (win.hasValue(gpuPanel.modelData.vendor) ? String(gpuPanel.modelData.vendor).toUpperCase() : qsTr("GPU"))
-                                    + (gpuPanel.modelData.driver ? (" · " + gpuPanel.modelData.driver) : "")
-                            trailing: win.gpuRole(gpuPanel.modelData)
-                            pipKind: (win.gpuRole(gpuPanel.modelData) === qsTr("driving session")) ? "ice" : "off"
-                            StatLine { label: qsTr("Model"); value: win.n(gpuPanel.modelData.name); strong: true }
+                            kicker: (win.hasValue(gpuPanel.g.vendor) ? String(gpuPanel.g.vendor).toUpperCase() : qsTr("GPU")) + (gpuPanel.g.driver ? (" · " + gpuPanel.g.driver) : "")
+                            trailing: win.gpuRole(gpuPanel.g)
+                            pipKind: gpuPanel.asleep ? "off" : "ice"
+                            live: !gpuPanel.asleep && Number(gpuPanel.g.util) > 0
+                            Text {
+                                renderType: Theme.textCrisp
+                                Layout.fillWidth: true
+                                text: win.shortGpu(gpuPanel.g.name)
+                                color: Theme.text
+                                font.family: FaceKit.fTech
+                                font.pixelSize: Theme.instTTitle
+                                font.weight: Font.Bold
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.s3
+                                SetPill {
+                                    text: gpuPanel.asleep ? qsTr("Sleeping (power saving) — wakes on use") : (gpuPanel.g.pstate ? qsTr("Active · %1").arg(gpuPanel.g.pstate) : qsTr("Active"))
+                                    level: gpuPanel.asleep ? -1 : 0
+                                }
+                                Item { Layout.fillWidth: true }
+                            }
+                            // live figures (awake)
                             MeterRow {
-                                labelW: 46
-                                valueW: 54
-                                label: qsTr("Load")
-                                value: (gpuPanel.modelData.util !== null && gpuPanel.modelData.util !== undefined) ? (Number(gpuPanel.modelData.util).toFixed(0) + "%") : "—"
-                                fill: win.frac(gpuPanel.modelData.util, 100)
+                                visible: !gpuPanel.asleep && win.hasValue(gpuPanel.g.util)
+                                labelW: 70
+                                valueW: 60
+                                label: qsTr("Busy")
+                                value: win.hasValue(gpuPanel.g.util) ? Number(gpuPanel.g.util).toFixed(0) + "%" : ""
+                                fill: win.frac(gpuPanel.g.util, 100)
                             }
                             MeterRow {
-                                labelW: 46
-                                valueW: 110
+                                visible: !gpuPanel.asleep && !!gpuPanel.g.mem_total
+                                labelW: 70
+                                valueW: 120
                                 label: qsTr("VRAM")
-                                value: (gpuPanel.modelData.mem_total) ? (win.vramStr(gpuPanel.modelData.mem_used) + " / " + win.vramStr(gpuPanel.modelData.mem_total)) : "—"
-                                fill: win.frac(gpuPanel.modelData.mem_used, gpuPanel.modelData.mem_total)
+                                value: gpuPanel.g.mem_total ? (win.vramStr(gpuPanel.g.mem_used) + " / " + win.vramStr(gpuPanel.g.mem_total)) : ""
+                                fill: win.frac(gpuPanel.g.mem_used, gpuPanel.g.mem_total)
                             }
-                            StatLine {
-                                label: qsTr("Temp")
-                                value: (gpuPanel.modelData.temp !== null && gpuPanel.modelData.temp !== undefined) ? (String(win.toDisplay(gpuPanel.modelData.temp)) + win.degSuffix()) : "—"
+                            MeterRow {
+                                visible: win.hasValue(gpuPanel.g.sclk_mhz) && win.hasValue(gpuPanel.g.sclk_max_mhz)
+                                labelW: 70
+                                valueW: 120
+                                label: qsTr("Clock")
+                                value: win.mhz(gpuPanel.g.sclk_mhz) + " / " + win.mhz(gpuPanel.g.sclk_max_mhz)
+                                fill: win.frac(gpuPanel.g.sclk_mhz, gpuPanel.g.sclk_max_mhz)
                             }
-                            StatLine {
-                                label: qsTr("Power")
-                                value: (gpuPanel.modelData.power_draw !== null && gpuPanel.modelData.power_draw !== undefined) ? (Number(gpuPanel.modelData.power_draw).toFixed(1) + " W") : qsTr("not exposed")
-                            }
-                            StatLine { label: qsTr("Core clock"); value: win.mhz(gpuPanel.modelData.sclk_mhz) }
-                            StatLine {
-                                label: qsTr("Memory clock")
-                                value: (gpuPanel.modelData.mclk_mhz !== undefined && gpuPanel.modelData.mclk_mhz !== null) ? win.mhz(gpuPanel.modelData.mclk_mhz) : qsTr("not exposed")
-                            }
-                            StatLine {
-                                label: qsTr("P-state")
-                                value: gpuPanel.modelData.pstate ? String(gpuPanel.modelData.pstate) : qsTr("not reported")
-                            }
-                            StatLine {
-                                label: qsTr("PCI ID")
-                                value: (gpuPanel.modelData.vendor_id && gpuPanel.modelData.device_id) ? (gpuPanel.modelData.vendor_id + ":" + gpuPanel.modelData.device_id) : qsTr("not reported")
+                            Repeater {
+                                model: {
+                                    var g = gpuPanel.g, r = [];
+                                    if (!gpuPanel.asleep) {
+                                        if (win.hasValue(g.temp)) r.push([qsTr("Temperature"), win.toDisplay(g.temp) + win.degSuffix()]);
+                                        if (win.hasValue(g.power_draw)) r.push([qsTr("Power"), Number(g.power_draw).toFixed(1) + " W" + (win.hasValue(g.power_limit) ? " / " + Number(g.power_limit).toFixed(0) + " W" : "")]);
+                                        if (win.hasValue(g.sclk_mhz) && !win.hasValue(g.sclk_max_mhz)) r.push([qsTr("Core clock"), win.mhz(g.sclk_mhz)]);
+                                        if (win.hasValue(g.mclk_mhz)) r.push([qsTr("Memory clock"), win.mhz(g.mclk_mhz)]);
+                                    } else if (g.mem_total_seen) {
+                                        r.push([qsTr("VRAM"), win.vramStr(g.mem_total_seen) + qsTr(" (last seen awake)")]);
+                                    }
+                                    if (g.driver) r.push([qsTr("Driver"), g.driver + (g.driver_version ? " " + g.driver_version : "")]);
+                                    if (g.vbios) r.push([qsTr("Video BIOS"), g.vbios]);
+                                    if (g.link) r.push([qsTr("PCIe link"), g.link]);
+                                    if (g.dstate) r.push([qsTr("Power state"), g.dstate + (g.runtime ? " · " + (g.runtime === "suspended" ? qsTr("runtime suspended") : g.runtime) : "")]);
+                                    if (g.vendor_id && g.device_id) r.push([qsTr("PCI ID"), String(g.vendor_id).replace("0x", "") + ":" + String(g.device_id).replace("0x", "") + (g.slot ? " · " + g.slot : "")]);
+                                    return r;
+                                }
+                                StatLine { required property var modelData; label: modelData[0]; value: String(modelData[1]) }
                             }
                             Item { Layout.fillHeight: true }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.s2
+                                IceBtn {
+                                    text: qsTr("Show in Devices")
+                                    onTapped: win.openDeviceAt(gpuPanel.g.slot)
+                                }
+                                IceBtn {
+                                    visible: !!win.gpuDevice(gpuPanel.g) && win.firstModule(win.gpuDevice(gpuPanel.g)).length > 0
+                                    text: qsTr("Driver details")
+                                    onTapped: win.showDriver(win.firstModule(win.gpuDevice(gpuPanel.g)))
+                                }
+                                Item { Layout.fillWidth: true }
+                            }
                         }
                     }
                 }
-                Panel {
+                RowLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.preferredHeight: 2
-                    kicker: qsTr("CAPABILITIES")
-                    pipKind: win.invLoaded ? "ice" : "off"
-                    live: !win.invLoaded
-                    Flickable {
+                    Layout.preferredHeight: 4
+                    spacing: Theme.s4
+                    Panel {
+                        id: gpuAct
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        clip: true
-                        contentWidth: width
-                        contentHeight: capCol.implicitHeight
-                        boundsBehavior: Flickable.StopAtBounds
-                        ColumnLayout {
-                            id: capCol
-                            width: parent.width
-                            spacing: Theme.s2
-                            StatLine { label: qsTr("Renders on"); value: (win.inv.gpu_caps && win.inv.gpu_caps.session_vendor) ? String(win.inv.gpu_caps.session_vendor).toUpperCase() : "—"; strong: true }
-                            StatLine { label: qsTr("OpenGL renderer"); value: (win.inv.gpu_caps) ? win.n(win.inv.gpu_caps.gl_renderer) : "—" }
-                            StatLine { label: qsTr("OpenGL version"); value: (win.inv.gpu_caps) ? win.n(win.inv.gpu_caps.gl_version) : "—" }
-                            StatLine { label: qsTr("VA-API driver"); value: (win.inv.gpu_caps) ? win.n(win.inv.gpu_caps.vaapi_driver) : "—" }
-                            StatLine { label: qsTr("VA-API profiles"); value: (win.inv.gpu_caps && win.inv.gpu_caps.vaapi_profiles) ? String(win.inv.gpu_caps.vaapi_profiles) : "—" }
-                            Repeater {
-                                model: (win.inv.gpu_caps && win.inv.gpu_caps.vulkan) ? win.inv.gpu_caps.vulkan : []
-                                StatLine {
-                                    id: vkRow
-                                    required property var modelData
-                                    label: qsTr("Vulkan %1").arg(vkRow.modelData.type || "")
-                                    value: win.n(vkRow.modelData.name) + (win.hasValue(vkRow.modelData.api) ? (" · " + vkRow.modelData.api) : "")
+                        Layout.preferredWidth: 1
+                        kicker: qsTr("ACTIVITY · LAST 3 MINUTES")
+                        Repeater {
+                            model: win.gpus || []
+                            ColumnLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                spacing: 1
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.fillWidth: true
+                                        text: win.shortGpu(modelData.name) + (modelData.sleeping ? qsTr(" · sleeping") : "")
+                                        color: FaceKit.instDim
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tMicro
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        text: win.hasValue(modelData.util) ? Number(modelData.util).toFixed(0) + qsTr("% busy") : (modelData.sleeping ? qsTr("0% · asleep") : "")
+                                        color: Theme.text
+                                        font.family: Theme.fNum
+                                        font.pixelSize: Theme.tMicro
+                                        font.features: ({ "tnum": 1 })
+                                    }
+                                }
+                                SetSpark {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: 22
+                                    values: win.hist["gpu:" + modelData.slot] || []
+                                    lo: 0
+                                    hi: 100
+                                    visible: (win.hist["gpu:" + modelData.slot] || []).length > 1
+                                    on: FaceKit.instAcc
+                                }
+                            }
+                        }
+                    }
+                    Panel {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 1
+                        kicker: qsTr("APIS & OUTPUTS")
+                        pipKind: win.invLoaded ? "ice" : "off"
+                        live: !win.invLoaded
+                        Flickable {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            contentWidth: width
+                            contentHeight: capCol.implicitHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            ColumnLayout {
+                                id: capCol
+                                width: parent.width
+                                spacing: 1
+                                PropLine { visible: !!(win.inv.gpu_caps && win.inv.gpu_caps.gl_version); label: qsTr("OpenGL"); value: (win.inv.gpu_caps) ? String(win.inv.gpu_caps.gl_version || "").replace(/\(Compatibility Profile\) /, "") : "" }
+                                Repeater {
+                                    model: (win.inv.gpu_caps && win.inv.gpu_caps.vulkan) ? win.inv.gpu_caps.vulkan : []
+                                    PropLine {
+                                        required property var modelData
+                                        label: qsTr("Vulkan %1").arg(modelData.api || "")
+                                        value: win.shortGpu(modelData.name).replace(/\s*\(.*\)$/, "") + (modelData.driver ? " · " + modelData.driver : "")
+                                    }
+                                }
+                                PropLine { visible: !!(win.inv.gpu_caps && win.inv.gpu_caps.vaapi_driver); label: qsTr("Video decode"); value: (win.inv.gpu_caps && win.inv.gpu_caps.vaapi_driver) ? String(win.inv.gpu_caps.vaapi_driver).replace(/ for Intel\(R\) Gen Graphics/, "").replace(/ - .*$/, "").replace(/ \(\)$/, "") + (win.inv.gpu_caps.vaapi_profiles ? qsTr(" · %1 profiles").arg(win.inv.gpu_caps.vaapi_profiles) : "") : "" }
+                                Repeater {
+                                    model: win.gpuOutputs.filter(function (o) { return String(o.state).indexOf("connected") === 0; })
+                                    PropLine {
+                                        required property var modelData
+                                        label: modelData.name
+                                        value: qsTr("in use · %1").arg(modelData.gpu)
+                                    }
+                                }
+                                PropLine {
+                                    readonly property var idle: win.gpuOutputs.filter(function (o) { return String(o.state).indexOf("connected") !== 0; })
+                                    visible: idle.length > 0
+                                    label: qsTr("Free outputs")
+                                    value: idle.map(function (o) { return o.name; }).join(", ")
                                 }
                             }
                         }
                     }
                 }
             }
-
             // ── MEMORY ─────────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent
@@ -4473,51 +4777,49 @@ AppWindow {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
-                    visible: win.hasFans && !HardwareCaps.canSetFan
-                    text: HardwareCaps.pwm.length > 0
-                          ? qsTr("This machine's PWM is read-only — the firmware owns the fans. Readings only.")
-                          : qsTr("RPM only. This hardware does not expose fan control.")
+                    text: win.ecState
+                          ? qsTr("Speeds come from the embedded controller. Fan mode %1 · Cooler Boost %2 · Shift mode %3 · EC firmware %4.")
+                              .arg(win.ecState.fan_mode || "—").arg(win.ecState.cooler_boost || "—").arg(win.ecState.shift_mode || "—").arg(win.ecState.fw_version || "—")
+                          : (HardwareCaps.canSetFan ? qsTr("Automatic hands the fans back to the firmware. The other steps are the speeds this controller can actually tell apart — not a percentage dial.")
+                             : (HardwareCaps.pwm.length > 0 ? qsTr("This machine's PWM is read-only — the firmware owns the fans. Readings only.")
+                                : qsTr("RPM only. This hardware does not expose fan control.")))
                     color: FaceKit.instMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
-                    elide: Text.ElideRight
-                    clip: true
+                }
+                // the real fans — big
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 128
+                    Layout.maximumHeight: 128
+                    spacing: Theme.s4
+                    visible: win.mainFans.length > 0
+                    Repeater {
+                        model: win.mainFans
+                        LiveTile {
+                            required property var modelData
+                            kicker: String(modelData.name).toUpperCase()
+                            value: modelData.pct !== null ? String(Math.round(modelData.pct)) : String(Math.round(modelData.rpm))
+                            unit: modelData.pct !== null ? "%" : qsTr("rpm")
+                            sub: (modelData.rpm !== null && modelData.pct !== null ? Math.round(modelData.rpm) + qsTr(" rpm · ") : "")
+                                 + qsTr("from the %1").arg(modelData.src)
+                            series: win.sensHist[modelData.id] || []
+                            lo: 0
+                            hi: modelData.pct !== null ? 100 : Math.max(3000, (win.sensHi[modelData.id] || 0) * 1.1)
+                            warn: modelData.pct !== null && modelData.pct >= 95
+                            tip: modelData.id
+                        }
+                    }
                 }
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
-                    visible: HardwareCaps.canSetFan
-                    text: qsTr("Automatic hands the fans back to the firmware. The other steps are the speeds this controller can actually tell apart — not a percentage dial.")
-                    color: FaceKit.instMuted
+                    visible: win.sensLoaded && win.mainFans.length === 0
+                    text: qsTr("No fan on this machine reports a speed that can be trusted.")
+                    color: Theme.text
                     font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    wrapMode: Text.WordWrap
-                    elide: Text.ElideRight
-                    clip: true
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredHeight: 160
-                    Layout.maximumHeight: 170
-                    spacing: Theme.s4
-                    Repeater {
-                        model: win.fans
-                        AppCard {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            kicker: String(modelData.name || qsTr("Fan"))
-                            value: win.hasValue(modelData.rpm) ? String(modelData.rpm) : qsTr("not reported")
-                            unit: win.hasValue(modelData.rpm) ? qsTr("rpm") : ""
-                            telemetry: (modelData.min !== undefined && modelData.max !== undefined)
-                                       ? (modelData.min + " – " + modelData.max)
-                                       : ""
-                            pipKind: win.fanFill(modelData) >= 0.85 ? "magma" : "ice"
-                            fill: win.fanFill(modelData)
-                        }
-                    }
+                    font.pixelSize: Theme.tBody
                 }
                 Panel {
                     id: fanHist
@@ -4525,57 +4827,107 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 300
                     kicker: qsTr("SPEED HISTORY · LAST 3 MINUTES")
-                    trailing: win.sensLoaded ? "" : qsTr("reading…")
+                    trailing: win.sensLoaded ? qsTr("updates every %1 s").arg(Math.round(win.pollMs / 1000)) : qsTr("reading…")
                     pipKind: win.sensLoaded ? "ice" : "off"
-                    readonly property var rows: win.sensRows.filter(function (r) { return !r.head && (r.ch.kind === "fan" || r.ch.kind === "pwm" || (r.ch.kind === "cool" && /^fan/i.test(r.ch.label))); })
+                    readonly property var rows: {
+                        var o = [];
+                        for (var i = 0; i < win.mainFans.length; i++)
+                            o.push({ id: win.mainFans[i].id, name: win.mainFans[i].name, kind: win.mainFans[i].pct !== null ? "pwm" : "fan",
+                                     v: win.mainFans[i].pct !== null ? win.mainFans[i].pct : win.mainFans[i].rpm, dim: false });
+                        for (var t = 0; t < win.tachFans.length; t++)
+                            o.push({ id: win.tachFans[t].id, name: qsTr("Tachometer · %1").arg(win.tachFans[t].label), kind: "fan", v: win.tachFans[t].rpm, dim: false, small: true });
+                        if (win.fanShowAll)
+                            for (var k = 0; k < win.hwFans.length; k++)
+                                if (win.hwFans[k].bogus || win.hwFans[k].dead)
+                                    o.push({ id: win.hwFans[k].id, name: win.chipName(win.hwFans[k].chip) + " · " + win.hwFans[k].label, kind: "fan", v: win.hwFans[k].rpm, dim: true });
+                        return o;
+                    }
                     Repeater {
                         model: fanHist.rows
                         RowLayout {
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.maximumHeight: 46
+                            Layout.maximumHeight: modelData.dim ? 30 : (modelData.small ? 56 : 96)
                             spacing: Theme.s4
-                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.sensMenu(modelData) }
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: win.copyMenu(modelData.name, win.fmtSens(modelData.kind, modelData.v))
+                            }
                             Text {
                                 renderType: Theme.textCrisp
-                                Layout.preferredWidth: 170
-                                text: modelData.chip + " · " + modelData.ch.label
-                                color: FaceKit.instDim
+                                Layout.preferredWidth: 190
+                                text: modelData.name
+                                color: modelData.dim ? FaceKit.instDim : Theme.text
                                 font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
+                                font.pixelSize: modelData.dim ? Theme.tCaption : Theme.tLabel
                                 elide: Text.ElideRight
                             }
                             SetSpark {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                visible: (win.sensHist[modelData.ch.id] || []).length > 1
-                                values: win.sensHist[modelData.ch.id] || []
+                                visible: (win.sensHist[modelData.id] || []).length > 1
+                                values: win.sensHist[modelData.id] || []
                                 lo: 0
-                                on: FaceKit.instAcc
+                                hi: modelData.kind === "pwm" ? 100 : NaN
+                                on: modelData.dim ? FaceKit.instLine : FaceKit.instAcc
                             }
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.preferredWidth: 96
                                 horizontalAlignment: Text.AlignRight
-                                text: modelData.ch.kind === "cool" ? (modelData.ch.value + " / " + modelData.ch.max) : win.fmtSens(modelData.ch.kind, modelData.ch.value)
-                                color: Theme.text
+                                text: win.fmtSens(modelData.kind, modelData.v)
+                                color: modelData.dim ? FaceKit.instDim : Theme.text
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
-                                font.weight: Theme.wStrong
+                                font.weight: modelData.dim ? Font.Normal : Theme.wStrong
                                 font.features: ({ "tnum": 1 })
                             }
                         }
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        visible: win.sensLoaded && fanHist.rows.length === 0
-                        text: qsTr("No fan readings beyond the cards above.")
-                        color: FaceKit.instMuted
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                    }
                     Item { Layout.fillHeight: true }
+                }
+                // firmware readings that cannot be the real speed, and channels nothing is plugged into
+                Panel {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: fwCol.implicitHeight + 64
+                    Layout.maximumHeight: fwCol.implicitHeight + 64
+                    visible: win.hwFans.length > 0
+                    kicker: win.ecFans.length ? qsTr("FAN TACHOMETERS · FIRMWARE (%1)").arg(win.chipName(win.hwFans[0].chip)) : qsTr("OTHER FAN CHANNELS")
+                    pipKind: "off"
+                    ColumnLayout {
+                        id: fwCol
+                        Layout.fillWidth: true
+                        spacing: Theme.s2
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            text: win.ecFans.length
+                                  ? qsTr("Measured speeds from the firmware's tachometers — about 4,000 rpm in normal running, rising to about 8,600 rpm while Cooler Boost is on. The firmware does not say which physical fan each channel is, so they are numbered; the embedded controller's percentages above name them.")
+                                  : (win.hwFans.some(function (f) { return f.bogus; }) ? qsTr("Readings above 12,000 rpm are faults, not speeds — no laptop fan spins that fast.") : qsTr("Channels that read zero and never move have nothing plugged in."))
+                            color: FaceKit.instMuted
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            wrapMode: Text.WordWrap
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Theme.s3
+                            Repeater {
+                                model: win.hwFans.filter(function (f) { return !f.dead || win.fanShowAll; })
+                                ChipTag {
+                                    required property var modelData
+                                    text: modelData.label + " · " + (modelData.dead ? qsTr("not connected") : (modelData.bogus ? qsTr("fault (%1 rpm)").arg(Math.round(modelData.rpm)) : Math.round(modelData.rpm).toLocaleString(Qt.locale(), "f", 0) + " rpm"))
+                                    on: !modelData.dead && !modelData.bogus
+                                }
+                            }
+                        }
+                        IceBtn {
+                            visible: win.fanHidden > 0
+                            text: win.fanShowAll ? qsTr("Hide unconnected channels") : qsTr("Show all channels (%1 not connected)").arg(win.fanHidden)
+                            onTapped: win.fanShowAll = !win.fanShowAll
+                        }
+                    }
                 }
             }
 
@@ -4667,7 +5019,7 @@ AppWindow {
                             readonly property var ch: modelData.head ? null : modelData.ch
                             readonly property bool hot: !modelData.head && win.sensWarn(sr.ch)
                             width: sensList.width - Theme.s4
-                            height: modelData.head ? 32 : 28
+                            height: modelData.head ? 32 : ((modelData.ch && (modelData.ch.note || (modelData.ch.raw && modelData.ch.raw !== modelData.ch.label))) ? 36 : 28)
                             HoverHandler { id: srHov }
                             TapHandler { onTapped: { sensList.forceActiveFocus(); win.sensSel = sr.modelData.key; } }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win.sensSel = sr.modelData.key; win.sensMenu(sr.modelData); } }
@@ -4729,8 +5081,8 @@ AppWindow {
                                     Text {
                                         renderType: Theme.textCrisp
                                         Layout.fillWidth: true
-                                        visible: !!(sr.ch && sr.ch.note)
-                                        text: sr.ch && sr.ch.note ? sr.ch.note : ""
+                                        visible: !!(sr.ch && (sr.ch.note || (sr.ch.raw && sr.ch.raw !== sr.ch.label)))
+                                        text: sr.ch ? (sr.ch.note ? sr.ch.note : (sr.ch.raw && sr.ch.raw !== sr.ch.label ? sr.ch.raw : "")) : ""
                                         color: FaceKit.instDim
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tMicro
@@ -4903,231 +5255,290 @@ AppWindow {
                 }
             }
             // ── PROFILES ──────────────────────────────────────────────
-            ColumnLayout {
+            // Each card is a profile by NAME; the governor / boost / EPP it sets is the small line.
+            // Below, a real editor: name, description, governor, energy preference, boost, fans,
+            // Apply / Save / Duplicate / New / Delete (Delete asks in-page).
+            Flickable {
+                id: profFlick
                 anchors.fill: parent
                 visible: win.view === "Profiles"
+                clip: true
+                contentWidth: width
+                contentHeight: profCol.height
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: contentHeight > height + 1
+            ColumnLayout {
+                id: profCol
+                width: profFlick.width
+                height: Math.max(profFlick.height, implicitHeight)
                 spacing: Theme.s4
-                Text {
-                    renderType: Theme.textCrisp
-                    Layout.fillWidth: true
-                    text: qsTr("Profiles")
-                    color: Theme.text
-                    font.family: Theme.fUiTitle
-                    font.pixelSize: Theme.tDisplay
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                    clip: true
+                PageHead {
+                    title: qsTr("Profiles")
+                    line: win.profInUse >= 0 ? qsTr("In use: %1 · double-click a card to apply it").arg(win.profiles[win.profInUse].name)
+                                             : qsTr("The machine's current settings match no saved profile · double-click a card to apply it")
+                    IceBtn { text: qsTr("New profile"); onTapped: win.kick(profNew) }
                 }
                 GridLayout {
                     id: profileGrid
                     Layout.fillWidth: true
-                    columns: win.gridColumns(4, 220, width)
-                    rowSpacing: Theme.s4
-                    columnSpacing: Theme.s4
+                    columns: Math.max(1, Math.min(win.profiles.length, win.gridColumns(4, 140, width)))
+                    rowSpacing: Theme.s3
+                    columnSpacing: Theme.s3
                     Repeater {
                         model: win.profiles
-                        AppCard {
+                        Item {
+                            id: pcard
                             required property var modelData
                             required property int index
+                            readonly property bool sel: pcard.index === win.profIdx
+                            readonly property bool used: pcard.index === win.profInUse
                             Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            kicker: String(modelData.name || qsTr("Profile"))
-                            value: win.govShort(modelData.governor)
-                            telemetry: (modelData.governor ? modelData.governor + " · " : "") + (modelData.boost ? qsTr("boost on") : qsTr("boost off"))
-                                       + (HardwareCaps.canSetFan && modelData.fan_mode ? (" · " + win.fanLabel(modelData.fan_mode)) : "")
-                            pipKind: index === win.profIdx ? "ice" : "off"
-                            selected: index === win.profIdx
-                            onActivated: win.loadEditor(index)
+                            Layout.preferredHeight: Math.max(104, pcBody.implicitHeight + Theme.s4 * 2)
+                            HoverHandler { id: pcHov; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: win.loadEditor(pcard.index); onDoubleTapped: win.applyProfile(pcard.modelData) }
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win.loadEditor(pcard.index); win.profMenu(pcard.index); } }
+                            SetEtch {
+                                anchors.fill: parent
+                                cut: Theme.instChamfer
+                                edge: pcard.sel ? win.iceFocus : (pcHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft)
+                                fill: pcard.sel ? FaceKit.instWashHot : (pcHov.hovered ? FaceKit.instWash : FaceKit.a(Theme.void_, 0.34))
+                            }
+                            ColumnLayout {
+                                id: pcBody
+                                anchors.fill: parent
+                                anchors.margins: Theme.s4
+                                anchors.leftMargin: Theme.s5
+                                spacing: Theme.s1
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.s2
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.fillWidth: true
+                                        text: String(pcard.modelData.name || qsTr("Profile"))
+                                        color: Theme.text
+                                        font.family: FaceKit.fTech
+                                        font.pixelSize: Theme.instTRead
+                                        font.weight: Font.Bold
+                                        fontSizeMode: Text.HorizontalFit
+                                        minimumPixelSize: Theme.instTTitle
+                                        wrapMode: Text.WordWrap
+                                        maximumLineCount: 2
+                                    }
+                                    SetPill { visible: pcard.used; text: qsTr("in use"); level: 0 }
+                                }
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    Layout.fillWidth: true
+                                    text: String(pcard.modelData.description || "")
+                                    visible: text.length > 0
+                                    color: FaceKit.instMuted
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tCaption
+                                    wrapMode: Text.WordWrap
+                                    maximumLineCount: 3
+                                }
+                                Item { Layout.fillHeight: true }
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    Layout.fillWidth: true
+                                    text: win.profLine(pcard.modelData)
+                                    color: FaceKit.instDim
+                                    font.family: Theme.fNum
+                                    font.pixelSize: Theme.tMicro
+                                    wrapMode: Text.WordWrap
+                                    maximumLineCount: 2
+                                }
+                            }
                         }
                     }
                 }
-                RowLayout {
+                // ── the editor ──
+                Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: Theme.s4
-                    AppCard {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.preferredHeight: 118
-                        kicker: win.editName.length ? win.editName.toUpperCase() : qsTr("PROFILE")
-                        value: win.govShort(win.editGov)
-                        telemetry: win.editDesc
-                        pipKind: "ice"
-                    }
+                    Layout.minimumHeight: edCol.implicitHeight + Theme.s6 * 2
+                    SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
                     ColumnLayout {
-                        Layout.preferredWidth: 280
-                        Layout.maximumWidth: 280
-                        Layout.fillHeight: true
-                        spacing: Theme.s3
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 32
-                            radius: Theme.r1
-                            color: Theme.soften(Theme.void_, 0.62)
-                            border.width: 1
-                            border.color: Theme.soften(win.iceHairline, nameHov.hovered ? 0.85 : 0.45)
-                            TextInput {
-                                renderType: Theme.textCrisp
-                                id: nameField
-                                FieldMenu { target: nameField }   // Phase 10: Cut / Copy / Paste / Select all
-                                anchors.fill: parent
-                                anchors.margins: 8
-                                color: Theme.text
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tBody
-                                text: win.editName
-                                clip: true
-                                onTextChanged: win.editName = text
-                            }
-                            Text {
-                                renderType: Theme.textCrisp
-                                anchors.fill: nameField
-                                visible: nameField.text.length === 0 && !nameField.activeFocus
-                                text: qsTr("Name")
-                                color: FaceKit.instDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tBody
-                                enabled: false
-                            }
-                            HoverHandler { id: nameHov }
-                        }
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 32
-                            radius: Theme.r1
-                            color: Theme.soften(Theme.void_, 0.62)
-                            border.width: 1
-                            border.color: Theme.soften(win.iceHairline, descHov.hovered ? 0.85 : 0.45)
-                            TextInput {
-                                renderType: Theme.textCrisp
-                                id: descField
-                                FieldMenu { target: descField }   // Phase 10: Cut / Copy / Paste / Select all
-                                anchors.fill: parent
-                                anchors.margins: 8
-                                color: Theme.text
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tBody
-                                text: win.editDesc
-                                clip: true
-                                onTextChanged: win.editDesc = text
-                            }
-                            Text {
-                                renderType: Theme.textCrisp
-                                anchors.fill: descField
-                                visible: descField.text.length === 0 && !descField.activeFocus
-                                text: qsTr("Description")
-                                color: FaceKit.instDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tBody
-                                enabled: false
-                            }
-                            HoverHandler { id: descHov }
-                        }
+                        id: edCol
+                        anchors.fill: parent
+                        anchors.margins: Theme.s6
+                        spacing: Theme.s4
                         RowLayout {
                             Layout.fillWidth: true
+                            spacing: Theme.s3
                             Text {
                                 renderType: Theme.textCrisp
-                                text: qsTr("Governor")
+                                text: qsTr("EDIT PROFILE")
                                 color: FaceKit.instDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
-                                elide: Text.ElideRight
-                                clip: true
+                                font.weight: Theme.wStrong
+                                font.letterSpacing: Theme.trackMicro
                             }
+                            SetPill { visible: win.editDirty; text: qsTr("unsaved changes"); level: 1 }
                             Item { Layout.fillWidth: true }
-                            SetChoice {
-                                id: editGovChoice
-                                visible: HardwareCaps.hasGovernor
-                                value: win.editGov
-                                options: {
-                                    var out = [];
-                                    var ch = HardwareCaps.governor ? (HardwareCaps.governor.choices || []) : [];
-                                    for (var i = 0; i < ch.length; i++)
-                                        out.push({ value: ch[i], label: ch[i] });
-                                    return out;
+                            Text {
+                                renderType: Theme.textCrisp
+                                text: win.profiles.length ? qsTr("%1 of %2").arg(win.profIdx + 1).arg(win.profiles.length) : ""
+                                color: FaceKit.instDim
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tMicro
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            spacing: Theme.s8
+                            // left: identity
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.preferredWidth: 1
+                                spacing: Theme.s2
+                                AppCap { label: qsTr("Name") }
+                                AppField {
+                                    id: nameField
+                                    Layout.fillWidth: true
+                                    hint: qsTr("Profile name")
+                                    onEdited: function (t) { win.editName = t; }
                                 }
-                                onChosen: function (v) { win.editGov = v; }
-                            }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            visible: HardwareCaps.canSetFan
-                            Text {
-                                renderType: Theme.textCrisp
-                                text: qsTr("Fans")
-                                color: FaceKit.instDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                elide: Text.ElideRight
-                                clip: true
-                            }
-                            Item { Layout.fillWidth: true }
-                            SetChoice {
-                                id: editFanChoice
-                                value: win.editFan
-                                options: {
-                                    var out = [];
-                                    for (var i = 0; i < HardwareCaps.fanModes.length; i++) {
-                                        var m = HardwareCaps.fanModes[i];
-                                        out.push({ value: m.value, label: win.fanLabel(m.value) });
+                                AppCap { label: qsTr("Description"); Layout.topMargin: Theme.s3 }
+                                AppField {
+                                    id: descField
+                                    Layout.fillWidth: true
+                                    hint: qsTr("What it is for — e.g. quiet for calls")
+                                    onEdited: function (t) { win.editDesc = t; }
+                                }
+                                AppCap { label: qsTr("What applying it does"); Layout.topMargin: Theme.s3 }
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    Layout.fillWidth: true
+                                    text: {
+                                        var b = [];
+                                        if (HardwareCaps.canSetGovernor && win.editGov) b.push(qsTr("CPU governor → %1").arg(win.editGov));
+                                        if (HardwareCaps.canSetEpp && win.editEpp) b.push(qsTr("Energy preference → %1").arg(win.editEpp.replace(/_/g, " ")));
+                                        if (win.hasBoost) b.push(qsTr("Turbo boost → %1").arg(win.editBoost ? qsTr("on") : qsTr("off")));
+                                        if (HardwareCaps.canSetFan) b.push(qsTr("Fans → %1").arg(win.fanLabel(win.editFan)));
+                                        else if (win.ecState) b.push(qsTr("Fans stay with the embedded controller (%1)").arg(win.ecState.fan_mode));
+                                        if (win.hasPower) b.push(qsTr("Power mode follows the profile name"));
+                                        return b.length ? "• " + b.join("\n• ") : qsTr("Nothing this machine can change.");
                                     }
-                                    return out;
+                                    color: FaceKit.instMuted
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tCaption
+                                    wrapMode: Text.WordWrap
+                                    lineHeight: 1.25
                                 }
-                                onChosen: function (v) { win.editFan = v; }
+                                Item { Layout.fillHeight: true }
                             }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                renderType: Theme.textCrisp
-                                text: qsTr("CPU Boost")
-                                color: FaceKit.instDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                elide: Text.ElideRight
-                                clip: true
-                            }
-                            Item { Layout.fillWidth: true }
-                            SetSwitch {
-                                checked: win.editBoost
-                                enabled: win.hasBoost
-                                onToggled: function (v) { win.editBoost = v; }
+                            // right: what it sets
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.preferredWidth: 1
+                                spacing: Theme.s3
+                                AppCap { label: qsTr("CPU governor") }
+                                SetChoice {
+                                    id: editGovChoice
+                                    Layout.fillWidth: true
+                                    visible: HardwareCaps.hasGovernor
+                                    value: win.editGov
+                                    options: {
+                                        var out = [];
+                                        var ch = HardwareCaps.governor ? (HardwareCaps.governor.choices || []) : [];
+                                        for (var i = 0; i < ch.length; i++)
+                                            out.push({ value: ch[i], label: ch[i] });
+                                        return out;
+                                    }
+                                    onChosen: function (v) { win.editGov = v; }
+                                }
+                                AppCap { label: qsTr("Energy preference"); visible: HardwareCaps.hasEpp }
+                                SetChoice {
+                                    id: editEppChoice
+                                    Layout.fillWidth: true
+                                    visible: HardwareCaps.hasEpp
+                                    value: win.editEpp
+                                    options: {
+                                        var out = [{ value: "", label: qsTr("leave as is") }];
+                                        var ch = HardwareCaps.epp ? (HardwareCaps.epp.choices || []) : [];
+                                        for (var i = 0; i < ch.length; i++)
+                                            out.push({ value: ch[i], label: String(ch[i]).replace(/_/g, " ") });
+                                        return out;
+                                    }
+                                    onChosen: function (v) { win.editEpp = v; }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: Theme.s2
+                                    AppCap { label: qsTr("Turbo boost") }
+                                    Item { Layout.fillWidth: true }
+                                    SetSwitch {
+                                        checked: win.editBoost
+                                        enabled: win.hasBoost
+                                        onToggled: function (v) { win.editBoost = v; }
+                                    }
+                                }
+                                AppCap { label: qsTr("Fans"); visible: HardwareCaps.canSetFan }
+                                SetChoice {
+                                    id: editFanChoice
+                                    Layout.fillWidth: true
+                                    visible: HardwareCaps.canSetFan
+                                    value: win.editFan
+                                    options: {
+                                        var out = [];
+                                        for (var i = 0; i < HardwareCaps.fanModes.length; i++) {
+                                            var m = HardwareCaps.fanModes[i];
+                                            out.push({ value: m.value, label: win.fanLabel(m.value) });
+                                        }
+                                        return out;
+                                    }
+                                    onChosen: function (v) { win.editFan = v; }
+                                }
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    Layout.fillWidth: true
+                                    visible: !HardwareCaps.canSetFan
+                                    text: win.ecState ? qsTr("Fan speed is run by the embedded controller (mode %1); profiles do not change it on this machine.").arg(win.ecState.fan_mode)
+                                                      : qsTr("This machine does not let software set the fans.")
+                                    color: FaceKit.instDim
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tMicro
+                                    wrapMode: Text.WordWrap
+                                }
+                                Item { Layout.fillHeight: true }
                             }
                         }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Theme.s3
                             IceBtn {
-                                text: qsTr("Save")
-                                onTapped: win.saveEditor()
-                            }
-                            IceBtn {
                                 text: qsTr("Apply now")
                                 primary: true
                                 onTapped: {
+                                    if (win.editDirty)
+                                        win.saveEditor();
                                     if (win.profIdx >= 0 && win.profIdx < win.profiles.length)
-                                        win.applyProfile(win.profiles[win.profIdx]);
+                                        win.applyProfile({ name: win.editName, governor: win.editGov, boost: win.editBoost, epp: win.editEpp, fan_mode: win.editFan, fan_pwm_pct: win.profiles[win.profIdx].fan_pwm_pct });
                                 }
                             }
-                            IceBtn {
-                                text: qsTr("New")
-                                onTapped: win.kick(profNew)
-                            }
-                        }
-                        SetButton {
-                            text: qsTr("Delete profile")
-                            danger: true
-                            confirmText: qsTr("Delete %1").arg(win.editName || qsTr("profile"))
-                            enabled: win.profiles.length > 1
-                            onClicked: {
-                                profDel.want = win.editName;
-                                win.kick(profDel);
+                            IceBtn { text: qsTr("Save"); enabled: win.editDirty; onTapped: win.saveEditor() }
+                            IceBtn { text: qsTr("Revert"); visible: win.editDirty; onTapped: win.loadEditor(win.profIdx) }
+                            IceBtn { text: qsTr("Duplicate"); onTapped: win.dupProfile() }
+                            Item { Layout.fillWidth: true }
+                            SetButton {
+                                small: true
+                                ghost: true
+                                danger: true
+                                text: qsTr("Delete…")
+                                enabled: win.profiles.length > 1
+                                onClicked: win.askDeleteProfile(win.profIdx)
                             }
                         }
                     }
                 }
             }
-
+            }
             // ── RGB ───────────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent
@@ -5271,9 +5682,19 @@ AppWindow {
             }
 
             // ── POWER ─────────────────────────────────────────────────
-            ColumnLayout {
+            Flickable {
+                id: pwrFlick
                 anchors.fill: parent
                 visible: win.view === "Power"
+                clip: true
+                contentWidth: width
+                contentHeight: pwrCol.height
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: contentHeight > height + 1
+            ColumnLayout {
+                id: pwrCol
+                width: pwrFlick.width
+                height: Math.max(pwrFlick.height, implicitHeight)
                 spacing: Theme.s4
                 Text {
                     renderType: Theme.textCrisp
@@ -5496,7 +5917,7 @@ AppWindow {
                     AppCard {
                         kicker: qsTr("BOOST")
                         value: win.hasBoost ? (win.boost ? qsTr("ON") : qsTr("OFF")) : "—"
-                        telemetry: qsTr("turbo / precision boost")
+                        telemetry: qsTr("turbo")
                         pipKind: win.boost ? "ice" : "off"
                     }
                     AppCard {
@@ -5508,7 +5929,7 @@ AppWindow {
                         kicker: qsTr("PER-CORE FREQ")
                         value: win.cpu.freq ? String(win.cpu.freq.avg) : "—"
                         unit: win.cpu.freq ? qsTr("MHz") : ""
-                        telemetry: win.cpu.freq ? (qsTr("min %1 · max %2").arg(win.cpu.freq.min).arg(win.cpu.freq.max)) : ""
+                        telemetry: win.cpu.freq ? (Math.round(win.cpu.freq.min) + "–" + Math.round(win.cpu.freq.max)) : ""
                         pipKind: "ice"
                         fill: win.cpu.freq && win.cpu.freq.max ? Math.max(0, Math.min(1, Number(win.cpu.freq.avg) / Number(win.cpu.freq.max))) : -1
                     }
@@ -5521,10 +5942,12 @@ AppWindow {
                         fill: win.batt.present ? win.frac(win.batt.pct, 100) : -1
                     }
                     AppCard {
-                        kicker: qsTr("POWER PROFILE")
-                        value: win.powerLabel(win.profile)
-                        telemetry: win.host
-                        pipKind: win.profile.length ? "ice" : "off"
+                        kicker: win.profile.length ? qsTr("POWER PROFILE") : qsTr("NYXUS PROFILE")
+                        value: win.profile.length ? win.powerLabel(win.profile)
+                               : (win.profInUse >= 0 ? String(win.profiles[win.profInUse].name) : qsTr("Custom"))
+                        telemetry: win.profile.length ? qsTr("daemon") : qsTr("Nyxus")
+                        pipKind: "ice"
+                        onActivated: { win.query = ""; win.tab = "Profiles"; }
                     }
                 }
                 RowLayout {
@@ -5610,6 +6033,7 @@ AppWindow {
                 }
             }
 
+            }
             // ── PROCESSES ─────────────────────────────────────────────
             ColumnLayout {
                 anchors.fill: parent

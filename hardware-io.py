@@ -587,26 +587,66 @@ def _gpu_amd_temp(pciname: str) -> float | None:
     return _hwmon_temp(Path("/sys/class/drm") / pciname / "device")
 
 
+_GPU_CACHE = Path.home() / ".cache" / "nyxus" / "hardware-gpu.json"
+
+
+def _gpu_cache_load() -> dict:
+    try:
+        return json.loads(_GPU_CACHE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _gpu_cache_save(c: dict) -> None:
+    try:
+        _GPU_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = _GPU_CACHE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(c))
+        tmp.replace(_GPU_CACHE)
+    except OSError:
+        pass
+
+
+def _pci_name(slot: str) -> str:
+    """lspci's name for one slot, once (cached): the poll never runs lspci."""
+    r = _run(["lspci", "-mm", "-s", slot], timeout=3) if shutil.which("lspci") else None
+    m = re.findall(r'"([^"]*)"', (r.stdout if r else "") or "")
+    return (m[2] if len(m) > 2 else "").strip()
+
+
 def _gpus() -> list:
-    """Every GPU the machine actually has, in one list. On a hybrid laptop
-    that is two entries — the integrated amdgpu that draws /sys telemetry and
-    the discrete NVIDIA that answers nvidia-smi — and the page shows both
-    rather than pretending there is one."""
+    """Every GPU the machine actually has, in one list. On a hybrid laptop that is two
+    entries. A discrete GPU that the kernel has put to sleep (runtime PM "suspended",
+    D3cold) is NOT queried: nvidia-smi would wake it and keep it awake every poll.
+    It is reported as sleeping with what is known without waking it."""
     out = []
+    cache = _gpu_cache_load()
+    changed = False
+    now = time.time()
     for card in sorted(Path("/sys/class/drm").glob("card[0-9]")):
         dev = card / "device"
+        slot = os.path.basename(os.path.realpath(dev))
         driver = ""
         drv_link = dev / "driver"
         if drv_link.is_symlink():
             driver = os.path.basename(os.readlink(drv_link))
         vendor_id = _read(dev / "vendor")
         device_id = _read(dev / "device")
+        c = cache.setdefault(slot, {})
+        if not c.get("name"):
+            c["name"] = _pci_name(slot)
+            changed = True
+        cs, cw = _read(dev / "current_link_speed"), _read(dev / "current_link_width")
+        ms, mw = _read(dev / "max_link_speed"), _read(dev / "max_link_width")
+        link = ("%s ×%s" % (cs.replace(" PCIe", ""), cw)) if cs and cw and cw != "0" and "Unknown" not in cs else ""
+        if link and ms and (ms != cs or mw != cw):
+            link += "  (max %s ×%s)" % (ms.replace(" PCIe", ""), mw)
+        rt = _read(dev / "power" / "runtime_status")
         entry = {
-            "detected": True,
-            "card": card.name,
-            "driver": driver,
-            "vendor_id": vendor_id,
-            "device_id": device_id,
+            "detected": True, "card": card.name, "slot": slot, "driver": driver,
+            "vendor_id": vendor_id, "device_id": device_id, "name": c.get("name") or driver or "GPU",
+            "runtime": rt, "dstate": _read(dev / "power_state"), "link": link,
+            "sleeping": rt == "suspended",
         }
         if driver == "amdgpu":
             busy = _read_int(dev / "gpu_busy_percent")
@@ -620,7 +660,6 @@ def _gpus() -> list:
                         sclk = int(m.group(1))
             entry.update({
                 "vendor": "amd",
-                "name": "AMD Radeon (integrated)",
                 "util": float(busy) if busy is not None else None,
                 "mem_used": vram_used / (1024 * 1024) if vram_used is not None else None,
                 "mem_total": vram_total / (1024 * 1024) if vram_total is not None else None,
@@ -628,21 +667,55 @@ def _gpus() -> list:
                 "sclk_mhz": sclk,
                 "power_draw": None,
             })
-            out.append(entry)
+        elif driver in ("i915", "xe"):
+            # busy = the share of the last interval the GPU was NOT in RC6 (its idle state)
+            rc6p = None
+            for cand in (card / "gt" / "gt0" / "rc6_residency_ms", card / "power" / "rc6_residency_ms"):
+                if cand.exists():
+                    rc6p = cand
+                    break
+            util = None
+            rc6 = _read_int(rc6p) if rc6p else None
+            if rc6 is not None:
+                prev = c.get("rc6")
+                if prev and now > prev[0] and rc6 >= prev[1]:
+                    idle = (rc6 - prev[1]) / ((now - prev[0]) * 1000.0)
+                    util = round(max(0.0, min(1.0, 1.0 - idle)) * 100, 1)
+                c["rc6"] = [now, rc6]
+                changed = True
+            entry.update({"vendor": "intel", "util": util,
+                          "sclk_mhz": _read_int(card / "gt_act_freq_mhz"),
+                          "sclk_max_mhz": _read_int(card / "gt_max_freq_mhz") or _read_int(card / "gt_RP0_freq_mhz"),
+                          "sclk_min_mhz": _read_int(card / "gt_min_freq_mhz"),
+                          "temp": None, "power_draw": None})
         elif driver == "nvidia":
-            nv = _gpu_nvidia()
-            if nv:
-                nv["card"] = card.name
-                nv["vendor_id"] = vendor_id
-                nv["device_id"] = device_id
-                out.append(nv)
-            else:
-                entry.update({"vendor": "nvidia",
-                              "name": "NVIDIA (driver telemetry unavailable)"})
-                out.append(entry)
+            entry["vendor"] = "nvidia"
+            entry["driver_version"] = _read(Path("/sys/module/nvidia/version"))
+            info = ""
+            for f in Path("/proc/driver/nvidia/gpus").glob("*/information"):
+                if slot.lower() in str(f).lower():
+                    info = _read(f)
+            m = re.search(r"Video BIOS:\s*(\S+)", info)
+            if m:
+                entry["vbios"] = m.group(1)
+            m = re.search(r"Model:\s*(.+)", info)
+            if m:
+                entry["name"] = m.group(1).strip()
+            if not entry["sleeping"]:
+                nv = _gpu_nvidia()
+                if nv:
+                    entry.update({k: v for k, v in nv.items() if v is not None})
+                    if nv.get("mem_total"):
+                        c["mem_total"] = nv["mem_total"]
+                        changed = True
+                    c["name"] = nv.get("name") or c.get("name")
+            if entry.get("mem_total") is None and c.get("mem_total"):
+                entry["mem_total_seen"] = c["mem_total"]
         else:
-            entry.update({"vendor": "other", "name": driver or "GPU"})
-            out.append(entry)
+            entry.update({"vendor": "other"})
+        out.append(entry)
+    if changed:
+        _gpu_cache_save(cache)
     return out
 
 
@@ -2171,6 +2244,7 @@ def _sensors_all() -> dict:
         if chans:
             chips.append({"chip": nm, "node": hw.name, "driver": drv or nm, "channels": chans})
     ec = Path("/sys/devices/platform/msi-ec")
+    ec_state = None
     if ec.is_dir():
         chans = []
         for part, who in (("cpu", "CPU"), ("gpu", "GPU")):
@@ -2188,6 +2262,10 @@ def _sensors_all() -> dict:
                                          "cooler boost " + _read(ec / "cooler_boost") if _read(ec / "cooler_boost") else "",
                                          "EC " + _read(ec / "fw_version") if _read(ec / "fw_version") else "") if x)
             chips.append({"chip": "msi-ec", "node": "embedded controller", "driver": "msi-ec" + (" · " + sub if sub else ""), "channels": chans})
+        ec_state = {"fan_mode": _read(ec / "fan_mode"), "shift_mode": _read(ec / "shift_mode"),
+                    "cooler_boost": _read(ec / "cooler_boost"), "fw_version": _read(ec / "fw_version")}
+    else:
+        ec_state = None
     zones = []
     for z in sorted(Path("/sys/class/thermal").glob("thermal_zone*"), key=lambda p: int(re.sub(r"\D", "", p.name) or 0)):
         t = _read_int(z / "temp")
@@ -2203,7 +2281,7 @@ def _sensors_all() -> dict:
     cooling = []
     for c in sorted(Path("/sys/class/thermal").glob("cooling_device*"), key=lambda p: int(re.sub(r"\D", "", p.name) or 0)):
         cooling.append({"dev": c.name, "type": _read(c / "type"), "cur": _read_int(c / "cur_state"), "max": _read_int(c / "max_state")})
-    return {"ok": True, "t": time.time(), "chips": chips, "zones": zones, "cooling": cooling}
+    return {"ok": True, "t": time.time(), "chips": chips, "zones": zones, "cooling": cooling, "ec": ec_state}
 
 
 def _printer() -> dict:
