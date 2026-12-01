@@ -657,7 +657,7 @@ AppWindow {
         var cache = Number(m.cachedKb) || 0;
         var app = Math.max(0, total - free - buf - cache);
         return [
-            { key: qsTr("In use"), val: app / total * 100, color: win.cTeal, kb: app },
+            { key: qsTr("Programs"), val: app / total * 100, color: win.cTeal, kb: app },
             { key: qsTr("Cache"), val: cache / total * 100, color: win.cPlum, kb: cache },
             { key: qsTr("Buffers"), val: buf / total * 100, color: win.cLav, kb: buf },
             { key: qsTr("Free"), val: free / total * 100, color: Theme.soften(win.accentHair, 0.4), kb: free }
@@ -1554,6 +1554,7 @@ AppWindow {
         default property alias body: inner.data
         property alias trailing: trail.data
         Layout.fillWidth: true
+        clip: true
         implicitHeight: pnl.pad * 2 + head.height + Theme.s3 + inner.implicitHeight
         SmoothRect {
             anchors.fill: parent
@@ -1725,7 +1726,9 @@ AppWindow {
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp
-                width: Math.min(implicitWidth, plot.width - 8)
+                width: Math.min(implicitWidth, plot.width - 24)
+                wrapMode: Text.WordWrap
+                maximumLineCount: 4
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
             }
@@ -2360,7 +2363,7 @@ AppWindow {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
-            Text { text: st.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+            Text { text: st.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp; Layout.fillWidth: true }
             Text { visible: st.sub.length > 0; text: st.sub; color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight }
         }
         Btn { mark: "−"; onTapped: SettingsStore.setValue(st.key, Math.max(st.lo, st.val - st.step)) }
@@ -2619,6 +2622,7 @@ AppWindow {
                     Panel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 4
+                        id: tcPanel
                         title: qsTr("TOP CONSUMERS")
                         trailing: [
                             AppSeg {
@@ -2629,7 +2633,7 @@ AppWindow {
                             }
                         ]
                         Repeater {
-                            model: win.topRows
+                            model: win.topRows.slice(0, Math.max(1, Math.floor((tcPanel.height - 2 * Theme.s5 - 34) / 26)))
                             Item {
                                 id: tr
                                 required property var modelData
@@ -2722,18 +2726,30 @@ AppWindow {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 3
                         title: qsTr("SYSTEM")
-                        InfoLine { label: qsTr("Up for"); value: win.durText(win.uptimeSecs) }
-                        InfoLine { label: qsTr("Load 1·5·15"); value: win.load.length >= 3 ? win.load.map(function (x) { return Number(x).toFixed(2); }).join(" · ") : "—" }
-                        InfoLine { label: qsTr("Processes"); value: win.nproc !== null ? String(win.nproc) : "—"; sub: win.hasNum(win.cpu.threads) ? qsTr("%1 threads").arg(win.cpu.threads) : "" }
-                        InfoLine {
-                            label: qsTr("Battery")
-                            value: win.bat ? (win.pctInt(win.bat.pct) + " · " + win.bat.status) : (Sys.hasBattery ? Sys.batteryPercent + "%" : qsTr("none"))
-                            sub: win.hasNum(win.batWatts) ? win.batWatts.toFixed(1) + " W" : ""
+                        Flickable {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            contentWidth: width
+                            contentHeight: sysInfoCol.implicitHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            ColumnLayout {
+                                id: sysInfoCol
+                                width: parent.width
+                                spacing: Theme.s3
+                                InfoLine { label: qsTr("Up for"); value: win.durText(win.uptimeSecs) }
+                                InfoLine { label: qsTr("Load 1·5·15"); value: win.load.length >= 3 ? win.load.map(function (x) { return Number(x).toFixed(2); }).join(" · ") : "—" }
+                                InfoLine { label: qsTr("Processes"); value: win.nproc !== null ? String(win.nproc) : "—"; sub: win.hasNum(win.cpu.threads) ? qsTr("%1 threads").arg(win.cpu.threads) : "" }
+                                InfoLine {
+                                    label: qsTr("Battery")
+                                    value: win.bat ? (win.pctInt(win.bat.pct) + " · " + win.bat.status) : (Sys.hasBattery ? Sys.batteryPercent + "%" : qsTr("none"))
+                                    sub: win.hasNum(win.batWatts) ? win.batWatts.toFixed(1) + " W" : ""
+                                }
+                                InfoLine { label: qsTr("Power"); value: (win.power.onAc === true ? qsTr("on AC") : win.power.onAc === false ? qsTr("on battery") : "—") + (win.power.profile ? " · " + win.power.profile : ""); sub: win.hasNum(win.power.pl1W) ? qsTr("cap %1 W").arg(win.power.pl1W) : "" }
+                                InfoLine { label: qsTr("Swap"); value: win.mem.swapTotalKb > 0 ? (win.sizeKb(win.mem.swapUsedKb) + " / " + win.sizeKb(win.mem.swapTotalKb)) : qsTr("none") }
+                                InfoLine { label: qsTr("Kernel"); value: win.kernel }
+                            }
                         }
-                        InfoLine { label: qsTr("Power"); value: (win.power.onAc === true ? qsTr("on AC") : win.power.onAc === false ? qsTr("on battery") : "—") + (win.power.profile ? " · " + win.power.profile : ""); sub: win.hasNum(win.power.pl1W) ? qsTr("cap %1 W").arg(win.power.pl1W) : "" }
-                        InfoLine { label: qsTr("Swap"); value: win.mem.swapTotalKb > 0 ? (win.sizeKb(win.mem.swapUsedKb) + " / " + win.sizeKb(win.mem.swapTotalKb)) : qsTr("none") }
-                        InfoLine { label: qsTr("Kernel"); value: win.kernel }
-                        Item { Layout.fillHeight: true }
                     }
                 }
             }
@@ -3171,18 +3187,30 @@ AppWindow {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 3
                         title: qsTr("PROCESSOR")
-                        InfoLine { label: qsTr("Model"); value: win.cpuInfo.model || "—" }
-                        InfoLine { label: qsTr("Cores"); value: qsTr("%1 cores · %2 threads").arg(win.nn(win.cpuInfo.physical)).arg(win.ncpu) }
-                        InfoLine { label: qsTr("Speed"); value: win.hasNum(win.avgFreq) ? qsTr("%1 GHz avg").arg((win.avgFreq / 1000).toFixed(2)) : "—"; sub: win.hasNum(win.cpuInfo.maxMhz) ? qsTr("max %1 GHz").arg((win.cpuInfo.maxMhz / 1000).toFixed(1)) : "" }
-                        InfoLine { label: qsTr("Governor"); value: win.nn(win.cpuInfo.governor); sub: win.cpuInfo.epp ? String(win.cpuInfo.epp) : "" }
-                        InfoLine { label: qsTr("Power cap"); value: win.hasNum(win.power.pl1W) ? qsTr("%1 W (PL1)").arg(win.power.pl1W) : "—" }
-                        InfoLine { label: qsTr("Load 1·5·15"); value: win.load.length >= 3 ? win.load.map(function (x) { return Number(x).toFixed(2); }).join(" · ") : "—" }
-                        InfoLine { label: qsTr("Processes"); value: win.nproc !== null ? String(win.nproc) : "—"; sub: win.hasNum(win.cpu.threads) ? qsTr("%1 threads").arg(win.cpu.threads) : "" }
-                        InfoLine { label: qsTr("Switches"); value: win.hasNum(win.cpu.ctxtPerSec) ? win.kilo(win.cpu.ctxtPerSec) + "/s" : "—"; sub: win.hasNum(win.cpu.intrPerSec) ? qsTr("%1 irq/s").arg(win.kilo(win.cpu.intrPerSec)) : "" }
-                        InfoLine { label: qsTr("New processes"); value: win.hasNum(win.cpu.forkPerSec) ? win.kilo(win.cpu.forkPerSec) + "/s" : "—" }
-                        InfoLine { label: qsTr("Waiting (PSI)"); value: win.cpuPsi ? win.pct1(win.cpuPsi.some10) : "—"; sub: qsTr("time something waited for a CPU") }
-                        InfoLine { label: qsTr("Up for"); value: win.durText(win.uptimeSecs) }
-                        Item { Layout.fillHeight: true }
+                        Flickable {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            contentWidth: width
+                            contentHeight: cpuInfoCol.implicitHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            ColumnLayout {
+                                id: cpuInfoCol
+                                width: parent.width
+                                spacing: Theme.s3
+                                InfoLine { label: qsTr("Model"); value: win.cpuInfo.model || "—" }
+                                InfoLine { label: qsTr("Cores"); value: qsTr("%1 cores · %2 threads").arg(win.nn(win.cpuInfo.physical)).arg(win.ncpu) }
+                                InfoLine { label: qsTr("Speed"); value: win.hasNum(win.avgFreq) ? qsTr("%1 GHz avg").arg((win.avgFreq / 1000).toFixed(2)) : "—"; sub: win.hasNum(win.cpuInfo.maxMhz) ? qsTr("max %1 GHz").arg((win.cpuInfo.maxMhz / 1000).toFixed(1)) : "" }
+                                InfoLine { label: qsTr("Governor"); value: win.nn(win.cpuInfo.governor); sub: win.cpuInfo.epp ? String(win.cpuInfo.epp) : "" }
+                                InfoLine { label: qsTr("Power cap"); value: win.hasNum(win.power.pl1W) ? qsTr("%1 W (PL1)").arg(win.power.pl1W) : "—" }
+                                InfoLine { label: qsTr("Load 1·5·15"); value: win.load.length >= 3 ? win.load.map(function (x) { return Number(x).toFixed(2); }).join(" · ") : "—" }
+                                InfoLine { label: qsTr("Processes"); value: win.nproc !== null ? String(win.nproc) : "—"; sub: win.hasNum(win.cpu.threads) ? qsTr("%1 threads").arg(win.cpu.threads) : "" }
+                                InfoLine { label: qsTr("Switches"); value: win.hasNum(win.cpu.ctxtPerSec) ? win.kilo(win.cpu.ctxtPerSec) + "/s" : "—"; sub: win.hasNum(win.cpu.intrPerSec) ? qsTr("%1 irq/s").arg(win.kilo(win.cpu.intrPerSec)) : "" }
+                                InfoLine { label: qsTr("New processes"); value: win.hasNum(win.cpu.forkPerSec) ? win.kilo(win.cpu.forkPerSec) + "/s" : "—" }
+                                InfoLine { label: qsTr("Waiting (PSI)"); value: win.cpuPsi ? win.pct1(win.cpuPsi.some10) : "—"; sub: qsTr("time something waited for a CPU") }
+                                InfoLine { label: qsTr("Up for"); value: win.durText(win.uptimeSecs) }
+                            }
+                        }
                     }
                 }
                 Panel {
@@ -3190,7 +3218,7 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 5
                     title: win.perCore ? qsTr("LOGICAL PROCESSORS") : qsTr("LOAD AVERAGE")
-                    note: win.perCore ? qsTr("%1 threads · per-core view can be turned off in Settings › Monitor").arg(win.cores.length) : ""
+                    note: win.perCore ? qsTr("%1 threads").arg(win.cores.length) : ""
                     GridLayout {
                         visible: win.perCore
                         Layout.fillWidth: true
@@ -3610,6 +3638,7 @@ AppWindow {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 series: [{ key: "gu:" + gp.k, color: gp.modelData.vendor === "nvidia" ? win.cLav : win.cTeal, label: qsTr("Busy") }, { key: "gm:" + gp.k, color: win.cPlum, label: qsTr("Memory"), fill: false }]
+                                emptyText: gp.modelData.unreadable ? qsTr("No reading from this GPU — %1").arg(gp.modelData.utilReason) : qsTr("gathering…")
                             }
                             GridLayout {
                                 Layout.fillWidth: true
@@ -3728,7 +3757,7 @@ AppWindow {
                         Chart {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            series: win.fanList.slice(0, 4).map(function (f, i) { return { key: "fan:" + f.id, color: [win.cTeal, win.cPlum, win.cLav, win.cIce][i], label: f.label || qsTr("Fan %1").arg(String(f.id).replace("fan", "")), fill: i === 0 }; })
+                            series: win.fanList.slice(0, 4).map(function (f, i) { return { key: "fan:" + f.id, color: [win.cWarm, win.cWarmGlow, win.cWarmDeep, win.cLav][i], label: f.label || qsTr("Fan %1").arg(String(f.id).replace("fan", "")), fill: i === 0 }; })
                             yMax: 0; floorMax: 2000
                             fmt: function (v) { return Math.round(v) + " rpm"; }
                             emptyText: win.fans.reason || qsTr("gathering…")
@@ -3741,6 +3770,8 @@ AppWindow {
                                 value: modelData.rpm / Math.max(1, modelData.maxRpm || 9000)
                                 readout: modelData.rpm > 0 ? modelData.rpm + " rpm" : qsTr("stopped")
                                 labelW: 70
+                                useOverride: true
+                                overrideColor: modelData.maxRpm && modelData.rpm / modelData.maxRpm >= 0.9 ? win.cHot : win.cWarm
                             }
                         }
                     }
@@ -3880,7 +3911,7 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 5
                     title: qsTr("APPS THAT START WHEN YOU SIGN IN")
-                    note: qsTr("off = your own override · system files untouched")
+                    note: qsTr("off writes your own override")
                     trailing: [ Btn { mark: qsTr("Open folder"); icon: "folder"; onTapped: win.openInFiles(win.startupApps.userDir || (win.homeDir + "/.config/autostart")) } ]
                     ListView {
                         Layout.fillWidth: true
