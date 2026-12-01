@@ -132,7 +132,11 @@ Singleton {
             sound: it.sound || "",
             snoozeTs: it.snoozeTs || 0,
             created: it.created || store._createdOf(it),
-            ref: it.ref || ""
+            ref: it.ref || "",
+            // Phase 10 (Clock rebuild), timers only: `dur` = the whole length in ms (progress, Restart);
+            // `left` = ms remaining while PAUSED. A paused timer is `done` (so nothing fires it) with `left` > 0.
+            dur: it.dur || 0,
+            left: it.left || 0
         };
     }
 
@@ -293,14 +297,18 @@ Singleton {
         return out;
     }
 
-    function timerList() {
-        var out = [];
+    // RUNNING timers, soonest first (what the bar clock and the widget show). `withPaused` adds the
+    // paused ones (Phase 10: the Clock window lists both), after the running ones.
+    function timerList(withPaused) {
+        var out = [], paused = [];
         for (var i = 0; i < store.items.length; i++) {
             var it = store.items[i];
-            if (it && it.kind === "timer") out.push(it);
+            if (!it || it.kind !== "timer") continue;
+            if (it.done) { if (withPaused) paused.push(it); }
+            else out.push(it);
         }
         out.sort(function (a, b) { return a.ts - b.ts; });
-        return out;
+        return out.concat(paused);
     }
 
     // ── writing ──────────────────────────────────────────────────────
@@ -324,6 +332,8 @@ Singleton {
             days: x.days,
             sound: x.sound,
             ref: x.ref,
+            dur: x.dur,
+            left: x.left,
             created: Date.now()
         });
         var next = store.items.slice();
@@ -455,13 +465,47 @@ Singleton {
         return n;
     }
 
-    function startTimer(seconds, label) {
+    function startTimer(seconds, label, extra) {
         var sec = seconds > 0 ? Math.round(seconds) : 60;
+        var x = extra || {};
         return store.add(Date.now() + sec * 1000, (label && String(label).trim()) ? label : qsTr("Timer"),
-                         "timer", "none");
+                         "timer", "none", { dur: sec * 1000, sound: x.sound || "" });
     }
 
     function cancelTimer(id) { store.remove(id); }
+
+    // ── Phase 10: timers you can pause, resume, extend and restart ─────────
+    function _timer(id) { var it = store.get(id); return it && it.kind === "timer" ? it : null; }
+    function pauseTimer(id) {
+        var it = store._timer(id);
+        if (!it || it.done) return false;
+        return store.update(id, { done: true, left: Math.max(1000, it.ts - Date.now()) });
+    }
+    function resumeTimer(id) {
+        var it = store._timer(id);
+        if (!it || !it.done) return false;
+        return store.update(id, { done: false, ts: Date.now() + Math.max(1000, it.left || 0), left: 0 });
+    }
+    // add (or with a negative number take away) time; a paused timer keeps its pause
+    function addTimerTime(id, seconds) {
+        var it = store._timer(id);
+        if (!it) return false;
+        var ms = Math.round(seconds * 1000);
+        if (it.done)
+            return store.update(id, { left: Math.max(1000, (it.left || 0) + ms), dur: Math.max(1000, (it.dur || it.left || 0) + ms) });
+        var end = Math.max(Date.now() + 1000, it.ts + ms);
+        return store.update(id, { ts: end, dur: Math.max(1000, (it.dur || (it.ts - store._createdOf(it))) + ms) });
+    }
+    function restartTimer(id) {
+        var it = store._timer(id);
+        if (!it) return false;
+        var d = it.dur > 0 ? it.dur : Math.max(60000, it.ts - store._createdOf(it));
+        return store.update(id, { done: false, left: 0, ts: Date.now() + d, dur: d });
+    }
+    function renameTimer(id, label) {
+        var s = String(label || "").trim();
+        return s.length ? store.update(id, { text: s }) : false;
+    }
 
     function _unring(id) {
         var keep = [];
