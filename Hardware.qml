@@ -166,7 +166,7 @@ AppWindow {
     }
     function refresh() {
         win.kick(snap);
-        if (win.tab === "Thermal" && !sensSnap.running)
+        if ((win.tab === "Thermal" || win.tab === "Fans") && !sensSnap.running)
             win.kick(sensSnap);
         if (win.tab === "Processes")
             win.kick(procSnap);
@@ -450,6 +450,12 @@ AppWindow {
             return qsTr("Quiet");
         return String(mode || "—");
     }
+    // A governor in a word that fits a card; the full kernel name rides on the line below.
+    function govShort(g) {
+        var k = String(g || "");
+        return ({ performance: qsTr("Max"), powersave: qsTr("Saver"), schedutil: qsTr("Adaptive"), ondemand: qsTr("On demand"),
+                  conservative: qsTr("Gentle"), userspace: qsTr("Manual") })[k] || (k.length ? k : "—");
+    }
     function fanLabel(mode) {
         if (mode === "auto")
             return qsTr("Automatic");
@@ -654,7 +660,7 @@ AppWindow {
             win.kick(devSnap);
         if (win.tab === "Drivers" && !win.drvLoaded)
             win.kick(drvSnap);
-        if (win.tab === "Thermal")
+        if (win.tab === "Thermal" || win.tab === "Fans")
             win.kick(sensSnap);
         if (win.tab === "Processes")
             win.kick(procSnap);
@@ -4037,7 +4043,21 @@ AppWindow {
                                 label: qsTr("Wear")
                                 value: win.smartValue(diskPanel.modelData.smart, "wear_pct", "%")
                             }
+                            // the device catalogue's view of the same disk: firmware, queue, blocks, partitions
+                            Repeater {
+                                model: {
+                                    for (var i = 0; i < win.devs.length; i++)
+                                        if (win.devs[i].cat === "storage" && win.devs[i].addr === diskPanel.modelData.name)
+                                            return win.devs[i].props.filter(function (p) { return ["Model", "Capacity", "Vendor"].indexOf(p[0]) < 0; });
+                                    return [];
+                                }
+                                StatLine { required property var modelData; label: modelData[0]; value: String(modelData[1]) }
+                            }
                             Item { Layout.fillHeight: true }
+                            IceBtn {
+                                text: qsTr("Show in Devices")
+                                onTapped: win.openDeviceAt(diskPanel.modelData.name)
+                            }
                         }
                     }
                 }
@@ -4480,6 +4500,7 @@ AppWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: 160
+                    Layout.maximumHeight: 170
                     spacing: Theme.s4
                     Repeater {
                         model: win.fans
@@ -4497,6 +4518,64 @@ AppWindow {
                             fill: win.fanFill(modelData)
                         }
                     }
+                }
+                Panel {
+                    id: fanHist
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: 300
+                    kicker: qsTr("SPEED HISTORY · LAST 3 MINUTES")
+                    trailing: win.sensLoaded ? "" : qsTr("reading…")
+                    pipKind: win.sensLoaded ? "ice" : "off"
+                    readonly property var rows: win.sensRows.filter(function (r) { return !r.head && (r.ch.kind === "fan" || r.ch.kind === "pwm" || (r.ch.kind === "cool" && /^fan/i.test(r.ch.label))); })
+                    Repeater {
+                        model: fanHist.rows
+                        RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.maximumHeight: 46
+                            spacing: Theme.s4
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.sensMenu(modelData) }
+                            Text {
+                                renderType: Theme.textCrisp
+                                Layout.preferredWidth: 170
+                                text: modelData.chip + " · " + modelData.ch.label
+                                color: FaceKit.instDim
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tCaption
+                                elide: Text.ElideRight
+                            }
+                            SetSpark {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                visible: (win.sensHist[modelData.ch.id] || []).length > 1
+                                values: win.sensHist[modelData.ch.id] || []
+                                lo: 0
+                                on: FaceKit.instAcc
+                            }
+                            Text {
+                                renderType: Theme.textCrisp
+                                Layout.preferredWidth: 96
+                                horizontalAlignment: Text.AlignRight
+                                text: modelData.ch.kind === "cool" ? (modelData.ch.value + " / " + modelData.ch.max) : win.fmtSens(modelData.ch.kind, modelData.ch.value)
+                                color: Theme.text
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tLabel
+                                font.weight: Theme.wStrong
+                                font.features: ({ "tnum": 1 })
+                            }
+                        }
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        visible: win.sensLoaded && fanHist.rows.length === 0
+                        text: qsTr("No fan readings beyond the cards above.")
+                        color: FaceKit.instMuted
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption
+                    }
+                    Item { Layout.fillHeight: true }
                 }
             }
 
@@ -4853,8 +4932,8 @@ AppWindow {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             kicker: String(modelData.name || qsTr("Profile"))
-                            value: String(modelData.governor || "—")
-                            telemetry: (modelData.boost ? qsTr("boost on") : qsTr("boost off"))
+                            value: win.govShort(modelData.governor)
+                            telemetry: (modelData.governor ? modelData.governor + " · " : "") + (modelData.boost ? qsTr("boost on") : qsTr("boost off"))
                                        + (HardwareCaps.canSetFan && modelData.fan_mode ? (" · " + win.fanLabel(modelData.fan_mode)) : "")
                             pipKind: index === win.profIdx ? "ice" : "off"
                             selected: index === win.profIdx
@@ -4871,7 +4950,7 @@ AppWindow {
                         Layout.fillHeight: true
                         Layout.preferredHeight: 118
                         kicker: win.editName.length ? win.editName.toUpperCase() : qsTr("PROFILE")
-                        value: win.editGov.length ? win.editGov : "—"
+                        value: win.govShort(win.editGov)
                         telemetry: win.editDesc
                         pipKind: "ice"
                     }
