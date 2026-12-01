@@ -49,6 +49,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import QtQuick
+import "./appkit"
 import QtQuick.Layouts
 import "SetIcons.js" as SetIcons
 
@@ -747,6 +748,8 @@ FloatingWindow {
                         x: Theme.s4 + 2; anchors.verticalCenter: parent.verticalCenter
                         disc: "edit-find"; glyph: "search"; size: 18
                     }
+                    // Phase 10: right-click Cut / Copy / Paste / Select all over the whole search box
+                    FieldMenu { target: search }
                     TextInput {
                         renderType: Theme.textCrisp
                         id: search
