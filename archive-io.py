@@ -97,6 +97,9 @@ def say(obj: dict) -> None:
     sys.stdout.flush()
 
 
+STREAM = True        # long verbs stream progress lines; one-answer verbs (list, peek, stage, pick) do not
+
+
 class Progress:
     """Throttled progress lines (about 12 a second)."""
 
@@ -106,6 +109,8 @@ class Progress:
         self.last = 0.0
 
     def frac(self, f: float, name: str = "") -> None:
+        if not STREAM:
+            return
         now = time.monotonic()
         if now - self.last < 0.08 and f < 1:
             return
@@ -484,6 +489,8 @@ def read_table(p: Path, pw: str):
     first = volumes(p)[0]
     rc, entries, meta, text = _list_7z(first, pw)
     low = text.lower()
+    if rc != 0 and entries:
+        meta["_damaged"] = True
     if rc != 0 and not entries:
         if "wrong password" in low or "cannot open encrypted archive" in low or "enter password" in low \
                 or ("encrypted" in low and kind in ("7z", "rar", "zip")):
@@ -544,6 +551,8 @@ def cmd_list(path: str, full: bool = False) -> None:
         "count": len(entries), "files": len(files), "folders": len(entries) - len(files),
         "unpacked": sum(max(0, e["s"]) for e in files),
         "cwd": "",
+        "warning": "This archive looks damaged or cut off, so some files may be missing. Test shows which."
+                   if meta.get("_damaged") else "",
         "entries": _top_rows(entries),
         **({"all": entries} if full else {}),
     })
@@ -1634,7 +1643,7 @@ def cmd_formats() -> None:
 
 def _legacy(argv: list) -> list:
     """Old command forms -> new ones (Files / scripts written against the first Archive)."""
-    if len(argv) >= 3 and argv[0] == "extract" and argv[2] in ("fresh", "into"):
+    if len(argv) >= 3 and argv[0] == "extract" and not argv[1].startswith("-") and argv[2] in ("fresh", "into"):
         arch, mode = argv[1], argv[2]
         if mode == "fresh":
             return ["extract", arch, "--mode", "folder"] + [f for f in argv[3:] if f]
@@ -1680,8 +1689,10 @@ def _legacy(argv: list) -> list:
 
 
 def main(argv: list) -> int:
+    global STREAM
     argv = _legacy(argv)
     op = argv[0] if argv else "pick"
+    STREAM = op in ("extract", "test", "create", "add", "delete", "rename", "mkdir")
     rest = argv[1:]
     try:
         if op == "__cancel__":

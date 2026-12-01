@@ -86,6 +86,8 @@ AppWindow {
     property string dropHint: ""
     property bool dropOver: false
 
+    property alias askSheet: ask            // scripting / harness: answer a question sheet
+    readonly property bool loading: listProc.running
     readonly property bool hasArch: !!win.arch.path
     readonly property bool idle: win.busy.length === 0
     readonly property bool nested: win.stack.length > 0
@@ -99,6 +101,8 @@ AppWindow {
     readonly property bool roomy: win.width >= 900 || (!win.previewOn && win.width >= 760)
 
     // ── formatting ───────────────────────────────────────────────────────────────────────────
+    // a helper's answer is its LAST line (long jobs print progress lines first)
+    function lastJson(t) { var ls = String(t).trim().split("\n"); return JSON.parse(ls[ls.length - 1]); }
     function leaf(p) { var s = String(p || ""); var i = s.lastIndexOf("/"); return i < 0 ? s : s.substring(i + 1); }
     function parentOf(p) { var i = String(p).lastIndexOf("/"); return i < 0 ? "" : String(p).substring(0, i); }
     function sizeText(n) {
@@ -156,14 +160,13 @@ AppWindow {
     function factsOf(e) {
         var out = [];
         out.push({ label: qsTr("Size"), value: win.sizeText(win.sizeOf(e)) });
-        if (win.hasPacked && win.packedOf(e) >= 0) out.push({ label: qsTr("Packed"), value: win.sizeText(win.packedOf(e)) });
-        if (win.savedOf(e).length) out.push({ label: qsTr("Saved"), value: win.savedOf(e) });
+        if (win.hasPacked && win.packedOf(e) >= 0)
+            out.push({ label: qsTr("Packed"), value: win.sizeText(win.packedOf(e)) + (win.savedOf(e).length ? "  ·  " + qsTr("%1 saved").arg(win.savedOf(e)) : "") });
         if (e.t) out.push({ label: qsTr("Modified"), value: Qt.formatDateTime(new Date(e.t * 1000), "d MMM yyyy hh:mm") });
         if (e.d) out.push({ label: qsTr("Files inside"), value: String((win.agg[e.p] || {}).f || 0) });
         if (e.m) out.push({ label: qsTr("Method"), value: e.m });
         if (e.k) out.push({ label: qsTr("CRC"), value: e.k });
         if (e.e) out.push({ label: qsTr("Locked"), value: qsTr("Password"), warm: true });
-        out.push({ label: qsTr("Path"), value: "/" + e.p });
         return out;
     }
     function stackNames() {
@@ -269,7 +272,8 @@ AppWindow {
         { label: qsTr("Saved"), value: win.arch.unpacked > 0 ? String(Math.max(0, Math.round((1 - win.arch.bytes / win.arch.unpacked) * 100))) : "",
           unit: "%", meter: win.arch.unpacked > 0 ? Math.max(0, Math.min(1, 1 - win.arch.bytes / win.arch.unpacked)) : -1 },
         { label: win.arch.locked ? (win.arch.namesHidden ? qsTr("Locked · names hidden") : qsTr("Locked")) : qsTr("Format"),
-          value: String(win.arch.label || ""), unit: String(win.arch.method || "").split(" ")[0].split(":")[0],
+          value: String(win.arch.kind || "").split(".")[0].toUpperCase(),
+          unit: String(win.arch.kind || "").indexOf("tar.") === 0 ? String(win.arch.kind).substring(4) : "",
           level: win.arch.locked ? 1 : 0, lit: win.arch.locked === true }
     ]
 
@@ -365,6 +369,13 @@ AppWindow {
     // ── moving around ────────────────────────────────────────────────────────────────────────
     function go(dir, noHist) {
         if (!win.hasArch) return;
+        if (win.renaming.length) {
+            // leaving the folder ends the rename; let the field let go of the keys before its row goes
+            win.renaming = "";
+            win.takeKeys();
+            Qt.callLater(function () { win.go(dir, noHist); });
+            return;
+        }
         if (win.filter.length || win.flat) { win.filter = ""; filt.text = ""; win.flat = false; }
         if (dir === win.cwd) return;
         if (!noHist) { win.back = win.back.concat([win.cwd]); win.fwd = []; }
@@ -443,6 +454,7 @@ AppWindow {
             recentProc.command = ["python3", win.io(), "recent", "add", j.path];
             recentProc.running = false; recentProc.running = true;
         }
+        if (j.warning) win.say(j.warning, true, "");
         if (win.afterLoad) { var f = win.afterLoad; win.afterLoad = null; f(); }
         if (win.previewOn) win.refreshPreview();
     }
@@ -481,6 +493,7 @@ AppWindow {
         win.cancelling = false;
         win._opCb = cb;
         win.notice = "";
+        opProc.settled = false;
         opProc.command = ["python3", win.io()].concat(args);
         opProc.running = false;
         opProc.running = true;
@@ -726,12 +739,12 @@ AppWindow {
             if (j.intact)
                 ask.show({ title: qsTr("Everything checks out"),
                            body: qsTr("All %1 files in “%2” were read back and match their checksums.").arg(j.tested).arg(win.arch.name),
-                           choices: [{ id: "ok", label: qsTr("Done") }], defaultId: "ok", cancelLabel: qsTr("Close") }, function () {});
+                           choices: [], defaultId: "ok", cancelLabel: qsTr("Done") }, function () {});
             else
                 ask.show({ title: qsTr("This archive has problems"),
                            body: qsTr("Some of “%1” could not be read back correctly. Unpack what you can and get a fresh copy if you have one.").arg(win.arch.name),
                            detail: j.bad.map(function (b) { return (b.name ? b.name + "  —  " : "") + b.why; }).join("\n"),
-                           choices: [{ id: "ok", label: qsTr("Done") }], defaultId: "ok", cancelLabel: qsTr("Close") }, function () {});
+                           choices: [], defaultId: "ok", cancelLabel: qsTr("Done") }, function () {});
             win.say(j.intact ? qsTr("Tested: all %1 files are intact").arg(j.tested) : qsTr("Tested: problems found"), !j.intact, "");
         });
     }
@@ -743,10 +756,11 @@ AppWindow {
     function openMake(paths, from) {
         win.mkFrom = from || "";
         win.mkSources = paths || [];
+        if (win.mkFrom.length) win.mkFormat = win.arch.kind === "zip" ? "7z" : "zip";
         var first = win.mkFrom.length ? win.mkFrom : (win.mkSources.length ? win.mkSources[0] : "");
         mkName.text = win.mkFrom.length ? win.stemOf(win.leaf(win.mkFrom))
                       : win.mkSources.length === 1 ? win.leaf(win.mkSources[0]).replace(/\.[^.\/]+$/, "")
-                      : win.mkSources.length > 1 ? win.leaf(win.parentOf(win.mkSources[0])) || qsTr("Archive") : qsTr("Archive");
+                      : win.mkSources.length > 1 ? win.leaf(win.parentOf(win.mkSources[0])).replace(/^\.+/, "") || qsTr("Archive") : qsTr("Archive");
         win.mkDest = first.length ? win.parentOf(first) : (Quickshell.env("HOME") || "");
         mkPw.text = "";
         win.sheet = "make";
@@ -916,6 +930,9 @@ AppWindow {
     // ── keys ─────────────────────────────────────────────────────────────────────────────────
     function onKey(key, mods, text) {
         var ctrl = (mods & Qt.ControlModifier) !== 0, shift = (mods & Qt.ShiftModifier) !== 0, alt = (mods & Qt.AltModifier) !== 0;
+        if (!win.idle && key === Qt.Key_Escape) { win.cancelOp(); return true; }
+        // a key a text box did not use must not move the list (Backspace at the start of the search, …)
+        if (filt.editing || win.renaming.length) return false;
         if (alt) {
             if (key === Qt.Key_Up) { win.goUp(); return true; }
             if (key === Qt.Key_Left) { win.goBack(); return true; }
@@ -923,9 +940,6 @@ AppWindow {
             if (key === Qt.Key_Return || key === Qt.Key_Enter) { win.sheet = "props"; return true; }
             return false;
         }
-        if (!win.idle && key === Qt.Key_Escape) { win.cancelOp(); return true; }
-        // a key a text box did not use must not move the list (Backspace at the start of the search, …)
-        if (filt.editing || win.renaming.length) return false;
         if (ctrl) {
             switch (key) {
             case Qt.Key_O: win.pick(); return true;
@@ -1060,11 +1074,12 @@ AppWindow {
     Process {
         id: listProc
         running: false
+        stderr: StdioCollector { onStreamFinished: if (String(this.text).trim().length) console.warn("archive-io (listProc): " + String(this.text).trim().slice(-600)) }
         environment: ({ "NYXUS_ARCH_PW": win.pw })
         stdout: StdioCollector {
             onStreamFinished: {
                 var j;
-                try { j = JSON.parse(String(this.text)); } catch (e) { win.say(qsTr("This archive could not be read."), true, ""); return; }
+                try { j = win.lastJson(this.text); } catch (e) { win.say(qsTr("This archive could not be read."), true, ""); return; }
                 if (!j.ok) {
                     if (j.password) { win.askPassword(!!j.wrong, null); return; }
                     if (!win.hasArch) win.notice = "";
@@ -1079,43 +1094,51 @@ AppWindow {
         id: opProc
         running: false
         environment: ({ "NYXUS_ARCH_PW": win.pw, "NYXUS_ARCH_NEWPW": mkEnv.pass })
-        property var last: null
+        property bool settled: false
         stdout: SplitParser {
             onRead: function (line) {
                 var j;
                 try { j = JSON.parse(String(line)); } catch (e) { return; }
-                if (j.done) { opProc.last = j; return; }
+                if (j.done) { if (!opProc.settled) { opProc.settled = true; win.opFinished(j); } return; }
                 if (j.p !== undefined) { win.prog = j.p; if (j.f) win.progFile = j.f; }
             }
         }
-        onExited: function (code) {
-            var j = opProc.last || { ok: false, error: qsTr("That stopped unexpectedly.") };
-            opProc.last = null;
-            if (win.cancelling && !j.cancelled) j = { cancelled: true };
-            win.opFinished(j);
+        stderr: StdioCollector { onStreamFinished: if (String(this.text).trim().length) console.warn("archive-io: " + String(this.text).trim().slice(-600)) }
+        // the answer line normally settles the job; this is for a helper that died without one
+        onExited: function (code) { if (!opProc.settled) exitT.restart(); }
+    }
+    Timer {
+        id: exitT
+        interval: 400
+        onTriggered: {
+            if (opProc.settled) return;
+            opProc.settled = true;
+            win.opFinished(win.cancelling ? { cancelled: true } : { ok: false, error: qsTr("That stopped unexpectedly.") });
         }
     }
     Process {
         id: peekProc
         running: false
+        stderr: StdioCollector { onStreamFinished: if (String(this.text).trim().length) console.warn("archive-io (peekProc): " + String(this.text).trim().slice(-600)) }
         property string member: ""
         environment: ({ "NYXUS_ARCH_PW": win.pw })
         stdout: StdioCollector {
             onStreamFinished: {
                 win.peeking = false;
-                try { var j = JSON.parse(String(this.text)); j.member = j.member || peekProc.member; win.peek = j; } catch (e) { win.peek = ({ member: peekProc.member, error: qsTr("This file could not be read.") }); }
+                try { var j = win.lastJson(this.text); j.member = j.member || peekProc.member; win.peek = j; } catch (e) { win.peek = ({ member: peekProc.member, error: qsTr("This file could not be read.") }); }
             }
         }
     }
     Process {
         id: stageProc
         running: false
+        stderr: StdioCollector { onStreamFinished: if (String(this.text).trim().length) console.warn("archive-io (stageProc): " + String(this.text).trim().slice(-600)) }
         property string key: ""
         environment: ({ "NYXUS_ARCH_PW": win.pw })
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    var j = JSON.parse(String(this.text));
+                    var j = win.lastJson(this.text);
                     if (j.ok && stageProc.key === win.stageKeyNow()) { win.stagedUris = j.uris; win.stagedKey = stageProc.key; }
                 } catch (e) { }
             }
@@ -1124,23 +1147,25 @@ AppWindow {
     Process {
         id: useProc
         running: false
+        stderr: StdioCollector { onStreamFinished: if (String(this.text).trim().length) console.warn("archive-io (useProc): " + String(this.text).trim().slice(-600)) }
         property string why: ""
         property var members: []
         property string base: ""
         environment: ({ "NYXUS_ARCH_PW": win.pw })
         stdout: StdioCollector {
             onStreamFinished: {
-                try { win.usedMembers(JSON.parse(String(this.text))); } catch (e) { win.say(qsTr("That could not be unpacked."), true, ""); }
+                try { win.usedMembers(win.lastJson(this.text)); } catch (e) { win.say(qsTr("That could not be unpacked."), true, ""); }
             }
         }
     }
     Process {
         id: pickProc
         running: false
+        stderr: StdioCollector { onStreamFinished: if (String(this.text).trim().length) console.warn("archive-io (pickProc): " + String(this.text).trim().slice(-600)) }
         property string why: ""
         environment: ({ "NYXUS_ARCH_PW": "" })
         stdout: StdioCollector {
-            onStreamFinished: { try { win.picked_(JSON.parse(String(this.text))); } catch (e) { } }
+            onStreamFinished: { try { win.picked_(win.lastJson(this.text)); } catch (e) { } }
         }
     }
     Process {
@@ -1148,7 +1173,7 @@ AppWindow {
         running: false
         command: ["python3", win.io(), "recent"]
         stdout: StdioCollector {
-            onStreamFinished: { try { win.recent = JSON.parse(String(this.text)).recent || []; } catch (e) { } }
+            onStreamFinished: { try { win.recent = win.lastJson(this.text).recent || []; } catch (e) { } }
         }
     }
     Process {
@@ -1156,14 +1181,14 @@ AppWindow {
         running: false
         command: ["python3", win.io(), "places"]
         stdout: StdioCollector {
-            onStreamFinished: { try { win.places = JSON.parse(String(this.text)).places || []; } catch (e) { } }
+            onStreamFinished: { try { win.places = win.lastJson(this.text).places || []; } catch (e) { } }
         }
     }
     Process {
         id: statProc
         running: false
         stdout: StdioCollector {
-            onStreamFinished: { try { win.mkStat = JSON.parse(String(this.text)); } catch (e) { win.mkStat = ({}); } }
+            onStreamFinished: { try { win.mkStat = win.lastJson(this.text); } catch (e) { win.mkStat = ({}); } }
         }
     }
     Process {
@@ -1314,6 +1339,7 @@ AppWindow {
                     interactive: contentWidth > width
                     boundsBehavior: Flickable.StopAtBounds
                     onContentWidthChanged: contentX = Math.max(0, contentWidth - width)
+                    onWidthChanged: contentX = Math.max(0, contentWidth - width)
                     Row {
                         id: crumbRow
                         height: parent.height
@@ -1330,14 +1356,22 @@ AppWindow {
                                 Rectangle {
                                     anchors.verticalCenter: parent.verticalCenter
                                     height: 24
-                                    width: crumbText.implicitWidth + 2 * Theme.s3
+                                    width: (crumbText.visible ? crumbText.implicitWidth : 14) + 2 * Theme.s3
                                     radius: Theme.r1
                                     readonly property bool last: crumb.index === (win.flat || win.filter.length ? 0 : win.crumbs.length - 1)
                                     color: crumbHov.hovered && !last ? FaceKit.instWash : "transparent"
+                                    // the top of the archive is its box glyph (the title bar already names it)
+                                    NyxIcon {
+                                        anchors.centerIn: parent
+                                        visible: crumb.index === 0 && !win.flat && !win.filter.length && win.crumbs.length > 1
+                                        name: "box"; size: 14
+                                        color: crumbHov.hovered ? FaceKit.instLit : FaceKit.instMuted
+                                    }
                                     Text {
                                         id: crumbText
                                         renderType: Theme.textCrisp
                                         anchors.centerIn: parent
+                                        visible: !(crumb.index === 0 && !win.flat && !win.filter.length && win.crumbs.length > 1)
                                         text: crumb.modelData.name
                                         color: parent.last ? FaceKit.text : FaceKit.instDim
                                         font.family: Theme.fUi; font.pixelSize: Theme.instTCap
@@ -1353,19 +1387,14 @@ AppWindow {
                 trailing: [
                     SetField {
                         id: filt
-                        Layout.preferredWidth: win.roomy ? 180 : 132
+                        Layout.preferredWidth: win.roomy ? 150 : 118
                         placeholder: qsTr("Search the archive")
                         onEdited: function (t) { win.filter = t; win.picked = []; win.cur = -1; fl.contentY = 0; }
                         onAccepted: { win.takeKeys(); if (win.rows.length) win.pickRow(0, false); }
                         inputItem.Keys.onDownPressed: function (e) { win.takeKeys(); win.moveRow(1, false); e.accepted = true; }
                         inputItem.Keys.onEscapePressed: function (e) { filt.text = ""; win.filter = ""; win.takeKeys(); e.accepted = true; }
                     },
-                    AppSeg {
-                        small: true
-                        options: [{ value: false, label: qsTr("Folders") }, { value: true, label: qsTr("All files") }]
-                        value: win.flat
-                        onSelected: function (v) { win.flat = v; win.picked = []; win.cur = -1; fl.contentY = 0; }
-                    },
+                    AppGhost { compact: true; icon: "list"; on: win.flat; onTapped: { win.flat = !win.flat; win.picked = []; win.cur = -1; fl.contentY = 0; } },
                     AppDiv {},
                     AppGhost { compact: true; icon: "plus"; visible: win.canEdit; onTapped: win.pickAndAdd() },
                     AppGhost { compact: true; icon: "shieldok"; enabled: win.idle; onTapped: win.runTest() },
@@ -1607,7 +1636,7 @@ AppWindow {
                                             renderType: Theme.textCrisp
                                             Layout.preferredWidth: win.colSize
                                             horizontalAlignment: Text.AlignRight
-                                            text: row.modelData.d ? qsTr("%1 items").arg((win.byDir[row.modelData.p] || []).length) : win.sizeText(row.modelData.s)
+                                            text: row.modelData.d ? ((win.byDir[row.modelData.p] || []).length === 1 ? qsTr("1 item") : qsTr("%1 items").arg((win.byDir[row.modelData.p] || []).length)) : win.sizeText(row.modelData.s)
                                             color: FaceKit.instDim
                                             font.family: FaceKit.fNum; font.pixelSize: Theme.instTCap
                                             elide: Text.ElideRight
@@ -1800,7 +1829,17 @@ AppWindow {
                         color: Theme.soften(Theme.accent, 0.08)
                         border.width: 1
                         border.color: Theme.soften(Theme.accent, 0.8)
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: dropRow.implicitWidth + 2 * Theme.s6
+                            height: dropRow.implicitHeight + 2 * Theme.s4
+                            radius: height / 2
+                            color: Theme.soften(Theme.void_, 0.92)
+                            border.width: 1
+                            border.color: Theme.soften(Theme.accent, 0.8)
+                        }
                         Row {
+                            id: dropRow
                             anchors.centerIn: parent
                             spacing: Theme.s3
                             NyxIcon { anchors.verticalCenter: parent.verticalCenter; name: win.canEdit ? "plus" : "box"; size: 18; color: FaceKit.instLit }
@@ -1923,11 +1962,6 @@ AppWindow {
                     small: true; primary: true; icon: "dl"
                     onClicked: win.extractQuick()
                 }
-                SetButton {
-                    visible: win.idle && !win.hasArch
-                    text: qsTr("New archive…"); small: true; ghost: true; icon: "plus"
-                    onClicked: win.openMake([], "")
-                }
             }
         }
     }
@@ -1981,6 +2015,41 @@ AppWindow {
             onTapped: {
                 if (win.sortKey === hc.key) win.sortDesc = !win.sortDesc;
                 else { win.sortKey = hc.key; win.sortDesc = hc.key !== "name"; }
+            }
+        }
+    }
+
+    // opening a big compressed tar means reading all of it: say so while it happens
+    Rectangle {
+        anchors.fill: parent
+        z: 70
+        visible: win.loading && win.sheet === ""
+        color: Theme.soften(Theme.void_, win.hasArch ? 0.55 : 0.2)
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+        Rectangle {
+            anchors.centerIn: parent
+            width: loadRow.implicitWidth + 2 * Theme.s6
+            height: loadRow.implicitHeight + 2 * Theme.s4
+            radius: height / 2
+            color: Theme.soften(Theme.void_, 0.92)
+            border.width: 1
+            border.color: Theme.soften(Theme.accent, 0.6)
+            Row {
+                id: loadRow
+                anchors.centerIn: parent
+                spacing: Theme.s3
+                NyxIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "refresh"; size: 16; color: win.warm
+                    RotationAnimator on rotation { running: win.loading; from: 0; to: 360; duration: 1100; loops: Animation.Infinite }
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Reading “%1”…").arg(win.leaf(win.pendingOpen))
+                    color: FaceKit.text
+                    font.family: Theme.fUi; font.pixelSize: Theme.instTBody; font.weight: Font.DemiBold
+                }
             }
         }
     }
@@ -2153,7 +2222,7 @@ AppWindow {
     // Extract to…
     ArchiveCard {
         anchors.fill: parent
-        cardW: 520
+        cardW: 600
         shown: win.sheet === "extract"
         title: qsTr("Extract “%1”").arg(String(win.arch.name || ""))
         subtitle: win.exChosenOnly ? qsTr("%1 chosen items · %2").arg(win.chosen().length).arg(win.sizeText(win.chosenBytes()))
@@ -2272,11 +2341,11 @@ AppWindow {
                         [qsTr("Unpacked"), win.sizeText(a.unpacked)],
                         [qsTr("Saved"), a.unpacked > 0 ? Math.max(0, Math.round((1 - a.bytes / a.unpacked) * 100)) + "%" : "—"],
                         [qsTr("Contents"), qsTr("%1 files in %2 folders").arg(a.files).arg(a.folders)],
-                        [qsTr("Solid"), a.kind === "7z" ? (a.solid ? qsTr("Yes") : qsTr("No")) : "—"],
                         [qsTr("Locked"), a.locked ? (a.namesHidden ? qsTr("Yes, names hidden too") : qsTr("Yes")) : qsTr("No")],
                         [qsTr("Changeable"), win.canEdit ? qsTr("Yes") : win.readOnlyWhy],
                         [qsTr("Modified"), a.mtime ? Qt.formatDateTime(new Date(a.mtime * 1000), "d MMM yyyy hh:mm") : "—"]
                     ];
+                    if (a.kind === "7z") out.push([qsTr("Solid"), a.solid ? qsTr("Yes") : qsTr("No")]);
                     if (a.comment) out.push([qsTr("Comment"), a.comment]);
                     var ms = win.chosen();
                     if (ms.length === 1) {
@@ -2284,6 +2353,7 @@ AppWindow {
                             out.push(["", ""]);
                             var f = win.factsOf(win.all[i]);
                             for (var k = 0; k < f.length; k++) out.push([f[k].label, f[k].value]);
+                            out.push([qsTr("Path"), "/" + ms[0]]);
                             break;
                         }
                     }
