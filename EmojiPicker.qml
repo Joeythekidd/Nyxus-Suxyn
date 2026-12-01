@@ -73,8 +73,8 @@ PanelWindow {
 
     HyprlandFocusGrab {
         windows: [root]
-        active: Bus.emojiOpen
-        onCleared: Bus.emojiOpen = false
+        active: Bus.emojiOpen && !Menu.open      // Phase 10: steps aside while its right-click menu is up
+        onCleared: if (!Menu.open) Bus.emojiOpen = false
     }
 
     // ── state ────────────────────────────────────────────────────────────

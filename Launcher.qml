@@ -2238,10 +2238,13 @@ PanelWindow {
         }
     }
 
+    // Phase 10: the grab steps aside while a right-click menu is up. The menu is its own surface, so a
+    // click on one of its rows cleared the grab and shut Start under "Pin to Start" / "Move left" —
+    // Windows keeps Start open for those. Launching still closes Start (launch() / openPath() do it).
     HyprlandFocusGrab {
         windows: [root]
-        active: Bus.launcherOpen
-        onCleared: Bus.launcherOpen = false
+        active: Bus.launcherOpen && !Menu.open
+        onCleared: if (!Menu.open) Bus.launcherOpen = false
     }
     Shortcut {
         sequence: "Escape"
