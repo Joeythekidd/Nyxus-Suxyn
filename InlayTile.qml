@@ -33,12 +33,24 @@ Item {
     property int rad: 11
     property real lift: 0
     default property alias extra: slot.data
+    // Phase 10: with `bar_swirl_air` off (the default) or "open", the paint under the tiles is the plain bright
+    // swirl, not the dark fog the tiles were tuned on ("fog" / "bar"). Added as light at full strength through a
+    // translucent body, it bleached the tiles pale and the glyphs washed out (owner-visible on the Alienware sync
+    // check). In those modes the glass gets a dark under-floor and the paint is let through at about a third,
+    // so the tile reads as the same dark lit glass in every mode.
+    readonly property bool brightPaint: Prefs.barSwirlAir !== "fog" && Prefs.barSwirlAir !== "bar"
 
     width: size; height: size
     opacity: rv
     visible: rv > 0.004
     transform: Translate { y: Math.round((1 - t.rv) * 8) - t.lift }
 
+    // 0 · bright-paint modes only: the dark under-floor that keeps the glass from going milky
+    SmoothRect {
+        anchors.fill: parent; radius: t.rad
+        visible: t.brightPaint
+        color: Theme.soften(Theme.void_, 0.72)
+    }
     // 1 · floor + swell
     Pane { anchors.fill: parent; elevation: 1; bloomAtRest: false; fill: Theme.panelMid; radius: t.rad; focusLevel: t.hot ? 0.45 : 0 }
     CutRect {
@@ -63,7 +75,8 @@ Item {
         property vector2d uSize: Qt.vector2d(width, height)
         property vector4d uRect: Qt.vector4d(t.px / t.paintW, t.py / t.paintH, t.width / t.paintW, t.height / t.paintH)
         property vector3d uTone: Qt.vector3d(t.tone.r, t.tone.g, t.tone.b)
-        property real uStrength: t.hot ? 2.2 : (t.on ? 1.7 : 1.4)
+        property real uStrength: t.brightPaint ? (t.hot ? 0.80 : (t.on ? 0.62 : 0.48))
+                                               : (t.hot ? 2.2 : (t.on ? 1.7 : 1.4))
         property real uRadius: t.rad
         property real uHot: t.hot ? 1.0 : (t.on ? 0.6 : 0.0)
         Behavior on uStrength { NumberAnimation { duration: Theme.durQuick } }
@@ -118,7 +131,7 @@ Item {
         source: glyphLit; autoPaddingEnabled: false; paddingRect: Qt.rect(14, 14, 14, 14)
         blurEnabled: true; blurMax: 16; blur: 0.7
         brightness: 0.25
-        opacity: t.hot ? 0.80 : (t.on ? 0.60 : 0.40)
+        opacity: (t.hot ? 0.80 : (t.on ? 0.60 : 0.40)) * (t.brightPaint ? 1.25 : 1.0)
         Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
     }
     Item { id: slot; anchors.fill: parent }
