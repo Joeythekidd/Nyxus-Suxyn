@@ -995,6 +995,13 @@ Scope {
             height: Math.max(0, Math.ceil(column.inputBottom) - Math.floor(column.inputTop))
         }
 
+        // tell the bar's fog where the cards are (BarSeam, the widget column hole): one process, one singleton
+        Binding { target: BarGeo; property: "colScreen"; value: win.screen }
+        Binding { target: BarGeo; property: "colOn"; value: win.visible && column.inputBottom > column.inputTop + 1 }
+        Binding { target: BarGeo; property: "colW"; value: win.width }
+        Binding { target: BarGeo; property: "colRight"; value: win.margins.right }
+        Binding { target: BarGeo; property: "colBottom"
+                  value: win.screen ? win.screen.height - win.margins.top - column.inputBottom : 0 }
         WidgetColumn {
             id: column
             height: win.height

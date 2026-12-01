@@ -8,5 +8,11 @@ ShaderEffect {
     property real fadePx: 34
     property real uPx: fadePx
     property real uH: Math.max(1, height)
+    property real uW: Math.max(1, width)
+    // optional soft hole: (x0, x1, yBottom, fade) in this item's own px; off unless holeOn
+    property bool holeOn: false
+    property vector4d hole: Qt.vector4d(0, 0, 0, 0)
+    property vector4d uHole: hole
+    property real uHoleOn: holeOn ? 1 : 0
     fragmentShader: Qt.resolvedUrl("shaders/edge_dissolve.frag.qsb")
 }

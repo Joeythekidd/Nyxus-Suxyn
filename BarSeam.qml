@@ -155,6 +155,14 @@ PanelWindow {
     readonly property int edgeMelt: (airOpen && !airBar)
         ? Math.max(0, Math.min(Theme.chromeH, Prefs.barEdgeMelt)) : 0
     implicitHeight: Theme.chromeH + seam.airH + seam.barLift
+    // ── the widget column's cards, as a hole in the fog (BarGeo.col*, published by Widgets.qml) ──
+    // In the paint item's own px: left/right of the cards, their bottom edge, and a soft fade.
+    readonly property bool colHole: airOpen && BarGeo.colOn && BarGeo.colScreen === seam.screen
+    readonly property real colHoleFade: 28
+    readonly property vector4d colHoleRect: {
+        const r = seam.width - BarGeo.colRight, l = r - BarGeo.colW;
+        return Qt.vector4d(l - paint.x, r - paint.x, (seam.height - BarGeo.colBottom) - paint.y, seam.colHoleFade);
+    }
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
     color: "transparent"
@@ -602,8 +610,14 @@ PanelWindow {
         // open-top: the fog thins itself, so no dissolve layer over this (it would also cut a tall item at the window top)
         // open-top: the solver thins the fog with height, but its top still had a defined edge (rendered 2026-11-30),
         // so the same eased dissolve is laid over the TALL item: solid at the bar's body, nothing at the window top.
-        layer.enabled: seam.edgeDissolve > 0
-        layer.effect: EdgeDissolve { fadePx: seam.airOpen ? seam.openFade : seam.edgeDissolve }
+        // The widget column is a Bottom-layer window UNDER this one, so fog in the air would wash its bottom
+        // cards: the fog is cleared (soft-edged) where the cards are and returns below their bottom edge.
+        layer.enabled: seam.edgeDissolve > 0 || seam.colHole
+        layer.effect: EdgeDissolve {
+            fadePx: seam.edgeDissolve > 0 ? (seam.airOpen ? seam.openFade : seam.edgeDissolve) : 0
+            holeOn: seam.colHole
+            hole: seam.colHoleRect
+        }
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         anchors.bottomMargin: -(Theme.paintH / 2 - seam.barLift)
         // The tank is `paintH`, as it has been since TRK-3396; `airH` is air
@@ -1659,9 +1673,8 @@ PanelWindow {
     }
 
     // Live diagnosis of the bar paint (bar-live-fix 2026-11-30). The harness has no layer shell, so the
-    // real window/solver values can only be read here: `qs ipc call barseam state`. `set` writes ONE
-    // property on the paint (or on the seam, prefix "seam.") for a live test; nothing is persisted and
-    // a shell restart restores the file values.
+    // real window/solver values can only be read here: `qs ipc call barseam state` / `deep`.
+    // Read-only on purpose: there is no setter (nothing in the shell writes paint properties live).
     IpcHandler {
         target: "barseam"
         function state(): string {
@@ -1705,13 +1718,6 @@ PanelWindow {
             }
             walk(p, 0, "");
             return JSON.stringify(out);
-        }
-        function set(prop: string, json: string): string {
-            try {
-                const v = JSON.parse(json);
-                if (prop.indexOf("seam.") === 0) seam[prop.slice(5)] = v; else paint[prop] = v;
-                return "ok " + prop + "=" + json;
-            } catch (e) { return "error " + e; }
         }
     }
 }
