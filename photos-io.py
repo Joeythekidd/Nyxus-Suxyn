@@ -1101,10 +1101,22 @@ def cmd_export(args):
                     im = ImageOps.exif_transpose(Image.open(p))
                 exif = None
                 try:
-                    exif = Image.open(p).getexif()
-                    exif[0x0112] = 1
+                    if p.suffix.lower() in HEIF:
+                        # Pillow cannot open HEIC: carry its own EXIF block (date, place, camera) across
+                        with open(p, "rb") as f:
+                            head = f.read(1 << 20)
+                        for sig in (b"MM\x00\x2a", b"II\x2a\x00"):
+                            j = head.find(sig)
+                            if j >= 0:
+                                exif = Image.Exif()
+                                exif.load(head[j:])
+                                break
+                    else:
+                        exif = Image.open(p).getexif()
+                    if exif is not None:
+                        exif[0x0112] = 1          # the pixels are upright now
                 except Exception:
-                    pass
+                    exif = None
                 im = im.convert("RGB")
                 if edge:
                     im.thumbnail((edge, edge))
