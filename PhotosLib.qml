@@ -311,16 +311,19 @@ Item {
     Process {
         id: watcher
         running: lib.watchOn
-        command: ["nice", "-n", "19", "inotifywait", "-m", "-r", "-q", "--exclude", "/\\.",
+        command: ["nice", "-n", "19", "inotifywait", "-m", "-r", "-q",
                   "-e", "create,close_write,moved_to,moved_from,delete", "--format", "%e|%w%f"].concat(lib.watchRoots)
         stdout: SplitParser {
             onRead: function (data) {
                 var f = String(data).split("|").slice(1).join("|").toLowerCase();
+                // a hidden folder or file below a library folder (.thumbnails, .trash…) is not a picture
+                var rel = f; for (var i = 0; i < lib.watchRoots.length; i++) if (f.indexOf(lib.watchRoots[i].toLowerCase() + "/") === 0) rel = f.slice(lib.watchRoots[i].length);
+                if (rel.indexOf("/.") >= 0) return;
                 if (/\.(png|jpe?g|gif|bmp|webp|tiff?|avif|heic|heif|jxl|mp4|mov|m4v|mkv|webm|avi|3gp)$/.test(f) || f.charAt(f.length - 1) === "/" || String(data).indexOf("ISDIR") >= 0)
                     lib._changed();
             }
         }
-        onExited: function (code) { if (lib.watchOn) watchRestart.restart(); }
+        onExited: function (code) { console.warn("[Photos] watch ended (" + code + ")"); if (lib.watchOn) watchRestart.restart(); }
     }
     // the watch ended (a folder went away, too many watches): try again in a minute; the periodic rescan covers the gap
     Timer { id: watchRestart; interval: 60000; onTriggered: { if (lib.watchOn && !watcher.running) watcher.running = true; } }
