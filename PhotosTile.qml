@@ -22,6 +22,15 @@ Item {
     property bool showMarks: true
     property real radius: Theme.r2
     property bool contain: false
+    property string label: ""        // the file name, for the screen reader
+
+    Accessible.role: Accessible.Button
+    Accessible.name: (t.label.length ? t.label : (t.video ? qsTr("Video") : qsTr("Photo")))
+        + (t.video && t.label.length ? ", " + qsTr("video") + (t.duration > 0 ? " " + t.clock(t.duration) : "") : "")
+        + (t.fav ? ", " + qsTr("favourite") : "") + (t.selected ? ", " + qsTr("selected") : "")
+    Accessible.focusable: true
+    Accessible.selectable: true
+    Accessible.selected: t.selected
 
     readonly property bool bad: t.src === "!" || img.status === Image.Error
     readonly property bool ready: img.status === Image.Ready

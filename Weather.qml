@@ -383,7 +383,7 @@ AppWindow {
     readonly property var viewNames: ({ overview: qsTr("Overview"), hourly: qsTr("Hourly"), days: qsTr("10 days"), details: qsTr("Details"), rain: qsTr("Rain and radar") })
     readonly property bool typing: qField.inputItem.activeFocus
     property bool _menuTaken: false
-    function copyText(t) { Quickshell.execDetached(["wl-copy", "-n", "--", String(t)]); win.status = qsTr("Copied."); }
+    function copyText(t) { Run.copy(t, function () { win.status = qsTr("Copied."); }, function (why) { win.status = qsTr("Couldn't copy — %1").arg(why); }); }
     function nowText() {
         if (!win.has)
             return "";
@@ -1271,6 +1271,8 @@ AppWindow {
                                     id: wkRow
                                     required property var modelData
                                     required property int index
+                                    Accessible.role: Accessible.ListItem
+                                    Accessible.name: win.dayText(wkRow.modelData, wkRow.index)
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
                                     spacing: Theme.s4
@@ -1484,6 +1486,9 @@ AppWindow {
                                     id: dr
                                     required property var modelData
                                     required property int index
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: win.dayText(dr.modelData, dr.index)
+                                    Accessible.onPressAction: win.selDay = dr.index
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 44
                                     readonly property bool sel: dr.index === win.selDay

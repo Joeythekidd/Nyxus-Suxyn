@@ -14,6 +14,13 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from nyxus_safe import log_exc
+except Exception:
+    def log_exc(where, exc=None):
+        return ""
+
 LIB = Path.home() / ".local/share/nyxus/media/library.json"
 CFG = Path.home() / ".config/nyxus/media.json"
 MIX_DIR = Path.home() / ".local/share/nyxus/media/mixes"
@@ -836,7 +843,8 @@ def _itunes_artist_genre(name: str, timeout: float = 10.0) -> str:
     try:
         with urllib.request.urlopen(req, timeout=timeout) as fh:
             data = json.load(fh)
-    except Exception:
+    except Exception as e:
+        log_exc("media artist lookup (offline or bad reply)", e)
         return ""
     res = data.get("results") or []
     if not res:
@@ -1294,7 +1302,8 @@ def _probe(path: Path, timeout: float = 12.0) -> dict:
              "-show_streams", "-select_streams", "a:0", str(path)],
             capture_output=True, text=True, timeout=timeout)
         return json.loads(r.stdout or "{}") if r.returncode == 0 else {}
-    except (OSError, subprocess.TimeoutExpired, ValueError):
+    except (OSError, subprocess.TimeoutExpired, ValueError) as e:
+        log_exc("media ffprobe tags", e)
         return {}
 
 

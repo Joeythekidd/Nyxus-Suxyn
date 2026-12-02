@@ -870,7 +870,7 @@ AppWindow {
         var rows = [
             { label: qsTr("Open"), icon: "img", action: function () { Quickshell.execDetached(NyxOpen.open(full)); } },
             { label: qsTr("Show in Files"), icon: "folder", action: function () { Quickshell.execDetached(["qs", "ipc", "call", "files", "at", full.replace(/\/[^\/]*$/, "")]); } },
-            { label: qsTr("Copy picture"), icon: "copy", action: function () { Quickshell.execDetached(["sh", "-c", 'wl-copy -t "$(file --mime-type -b "$1")" < "$1"', "sh", full]); win.say(qsTr("Picture copied")); } }
+            { label: qsTr("Copy picture"), icon: "copy", action: function () { Run.cmd(["sh", "-c", 'wl-copy -t "$(file --mime-type -b "$1")" < "$1"', "sh", full], function () { win.say(qsTr("Picture copied")); }, function (why) { win.say(qsTr("Couldn't copy the picture — %1").arg(why)); }); } }
         ];
         if (!win.noteLocked) { rows.push({ separator: true }); rows.push({ label: qsTr("Remove from the note"), icon: "x", danger: true, confirm: false, why: "recoverable", action: function () { win.removePictureLine(line); } }); }
         Menu.openAtPointer(rows, null, qsTr("Picture"), 0, 0);
@@ -1658,6 +1658,13 @@ AppWindow {
                     readonly property bool current: !row.isCap && row.n.path === win.selectedPath
                     width: lv.width - Theme.s4
                     height: row.isCap ? 32 : 68
+                    Accessible.role: row.isCap ? Accessible.StaticText : Accessible.ListItem
+                    Accessible.name: row.isCap ? row.modelData.label
+                        : (row.n.locked ? row.n.name : (row.n.title || row.n.name)) + (row.n.locked ? ", " + qsTr("locked") : "")
+                    Accessible.selectable: !row.isCap
+                    Accessible.selected: row.current
+                    Accessible.focusable: !row.isCap
+                    Accessible.onPressAction: if (!row.isCap) win.select(row.n.path)
 
                     AppCap {
                         visible: row.isCap
