@@ -230,7 +230,7 @@ Flickable {
             }
         }
         if (slug === "sticky") {
-            e.push({ label: qsTr("Save now"), icon: "check", hint: "Ctrl+S",
+            e.push({ label: qsTr("Save now"), icon: "disk", hint: "Ctrl+S",
                      action: function () { var f = col.faceFor("sticky"); if (f) f.save(); else col.call("noteSaveNow"); } });
             e.push({ label: qsTr("Put this note on the desktop"), icon: "share",
                      action: function () { col.call("noteTearOff", col.h("notePage", 0)); } });

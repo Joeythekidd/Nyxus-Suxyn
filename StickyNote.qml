@@ -200,7 +200,7 @@ PanelWindow {
     }
     function noteMenu() {
         var e = [];
-        e.push({ label: qsTr("Save now"), icon: "check", hint: "Ctrl+S", action: function () { nw.save(); } });
+        e.push({ label: qsTr("Save now"), icon: "disk", hint: "Ctrl+S", action: function () { nw.save(); } });
         e.push({ label: qsTr("Colour"), icon: "brush", items: nw.colourRows() });
         e.push({ label: qsTr("Text size"), icon: "type", items: [
             { label: qsTr("Small"), check: nw.textSize === "s", action: function () { nw.call("deskSet", nw.name, { size: "s" }); } },
@@ -257,7 +257,8 @@ PanelWindow {
         HoverHandler { id: hov }
 
         // the paper: the widget cards' own glass, a wash of the note's colour, a stronger strip at the top
-        WidgetColumn.Glass { anchors.fill: parent; hovered: nw.carrying || nw.sizing }
+        // (floating over windows it gets the floating surfaces' floor, so what is under it does not read through)
+        WidgetColumn.Glass { anchors.fill: parent; hovered: nw.carrying || nw.sizing; floorOn: nw.onTop; floorAlpha: Theme.floorAlpha }
         Rectangle {
             visible: nw.tinted
             anchors.fill: parent; radius: Theme.r2
