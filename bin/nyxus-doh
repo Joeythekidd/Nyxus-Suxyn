@@ -67,9 +67,9 @@ cmd_set() {
   local mode="$1"
   case "${mode}" in off|cloudflare|quad9) ;; *) die "bad mode: ${mode}";; esac
   log "set mode -> ${mode}"
-  command -v pkexec >/dev/null || die "pkexec not found"
+  [[ -x /usr/bin/pkexec ]] || die "pkexec not found"
   if [[ "${mode}" == "off" ]]; then
-    pkexec sh -c "
+    /usr/bin/pkexec /usr/bin/sh -c "
       set -e
       systemctl disable --now dnscrypt-proxy 2>/dev/null || true
       rm -f '${NM_OV}'
@@ -82,7 +82,7 @@ cmd_set() {
       cloudflare) servers="['cloudflare', 'cloudflare-ipv6']" ;;
       quad9)      servers="['quad9-doh-ip4-port443-filter-pri', 'quad9-doh-ip6-port443-filter-pri']" ;;
     esac
-    pkexec sh -c "
+    /usr/bin/pkexec /usr/bin/sh -c "
       set -e
       # Drop immutability FIRST so subsequent resolv.conf write doesn't
       # die under set -e. Architect 2026-05-14.

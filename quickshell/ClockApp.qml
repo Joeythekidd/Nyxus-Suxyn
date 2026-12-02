@@ -90,8 +90,9 @@ AppWindow {
     property var laps: []               // [{n, lap, total}] newest first
     property double swNow: Date.now()
     // focus
-    property var focus: ({ work: 25, short: 5, long: 15, every: 4, rounds: 4, dnd: true, auto: true })
+    property var focus: ({ work: 25, short: 5, long: 15, every: 4, rounds: 4, dnd: true, auto: true, chime: true })
     property var focusLog: ({})         // { "2026-11-30": minutes }
+    property var focusSessions: ({})    // { "2026-12-02": [{ t: start ms, min, ok: finished }] }  (14 days)
     property var focusRun: null         // { phase: work|short|long, round, rounds, id, dndWas }
     // removal undo (one level, like a toast's Undo)
     property var undo: null             // { kind, text, data }
@@ -130,7 +131,7 @@ AppWindow {
     function persist() {
         saveProc.command = ["python3", win.io(), "save", JSON.stringify({
             zones: win.zones, labels: win.labels, presets: win.presets, focus: win.focus,
-            focusLog: win.focusLog, focusRun: win.focusRun, page: win.page })];
+            focusLog: win.focusLog, focusSessions: win.focusSessions, focusRun: win.focusRun, page: win.page })];
         saveProc.running = false;
         saveProc.running = true;
     }
@@ -434,6 +435,7 @@ AppWindow {
         for (var i = 0; i < win.timers.length; i++) if (win.timers[i].id === win.focusRun.id) return win.timers[i];
         return null;
     }
+    readonly property var sessionsToday: win.focusSessions[win.dayKey(win.now)] || []
     readonly property int todayFocus: win.focusLog[win.dayKey(win.now)] || 0
     readonly property var weekFocus: {
         var out = [];
@@ -448,7 +450,7 @@ AppWindow {
     function startPhase(phase, round) {
         var mins = win.phaseMinutes(phase);
         var label = phase === "work" ? qsTr("Focus · round %1 of %2").arg(round).arg(win.focus.rounds) : qsTr("%1 · %2 min").arg(win.phaseName(phase)).arg(mins);
-        var it = Reminders.startTimer(mins * 60, label);
+        var it = Reminders.startTimer(mins * 60, label, { sound: "_silent" });   // the chime below plays it, through DND
         var dndWas = win.focusRun ? win.focusRun.dndWas : Sys.dnd;
         win.focusRun = { phase: phase, round: round, rounds: win.focus.rounds, id: it ? it.id : "", dndWas: dndWas };
         if (win.focus.dnd) Sys.dnd = phase === "work" ? true : dndWas;
@@ -460,7 +462,7 @@ AppWindow {
         var ft = win.focusTimer;
         if (ft && !finished) {
             // count the minutes already worked in this block
-            if (win.focusRun.phase === "work") win.logFocus(((ft.dur || win.focus.work * 60000) - win.timerLeft(ft)) / 60000);
+            if (win.focusRun.phase === "work") win.logFocus(((ft.dur || win.focus.work * 60000) - win.timerLeft(ft)) / 60000, false);
             Reminders.cancelTimer(ft.id);
         }
         if (win.focus.dnd) Sys.dnd = !!win.focusRun.dndWas;
@@ -475,14 +477,19 @@ AppWindow {
         if (!win.focusRun) return;
         var r = win.focusRun, ft = win.focusTimer;
         if (ft) {
-            if (r.phase === "work") win.logFocus(((ft.dur || win.focus.work * 60000) - win.timerLeft(ft)) / 60000);
+            if (r.phase === "work") win.logFocus(((ft.dur || win.focus.work * 60000) - win.timerLeft(ft)) / 60000, false);
             Reminders.cancelTimer(ft.id);
         }
         win.advance(r);
     }
-    function logFocus(mins) {
+    function logFocus(mins, ok) {
         mins = Math.round(mins);
         if (mins <= 0) return;
+        var ss = Object.assign({}, win.focusSessions), sk = win.dayKey(new Date(win.nowMs));
+        ss[sk] = (ss[sk] || []).concat([{ t: Date.now() - mins * 60000, min: mins, ok: !!ok }]);
+        var sks = Object.keys(ss).sort();
+        while (sks.length > 14) delete ss[sks.shift()];
+        win.focusSessions = ss;
         var l = Object.assign({}, win.focusLog), k = win.dayKey(new Date(win.nowMs));
         l[k] = (l[k] || 0) + mins;
         var keys = Object.keys(l).sort();             // keep 90 days
@@ -504,12 +511,82 @@ AppWindow {
         function onFired(item) {
             if (!win.focusRun || !item || item.id !== win.focusRun.id) return;
             var r = win.focusRun;
-            if (r.phase === "work") win.logFocus(win.phaseMinutes("work"));
-            Reminders.dismiss(item.id);        // the toast says it; the banner does not need to
+            win.chime(r.phase === "work" ? "complete" : "bell");
+            if (r.phase === "work") win.logFocus(win.phaseMinutes("work"), true);
+            Reminders.dismiss(item.id);
             win.advance(r);
+            win.phaseToast(r);
         }
     }
-    function setFocus(k, v) { var f = Object.assign({}, win.focus); f[k] = v; win.focus = f; persistSoon.restart(); }
+    // The end-of-phase sound: ours, not the timer's (the timer is silent). It does NOT go through Do Not
+    // Disturb (a chime at the end of a focus block is the point, and DND is on for the whole block); the
+    // master "interface sounds" switch still wins. `focus.chime` is its switch (Settings > Date & time > Focus timer).
+    function chime(ev) {
+        if (!win.focus.chime) return;
+        console.info("[focus] chime " + ev);
+        Sys.playSound(ev);
+    }
+    // The focus settings live in the settings store (so Settings can show them); clock.json keeps the older copy.
+    readonly property var focusKeys: ["work", "short", "long", "every", "rounds", "dnd", "auto", "chime"]
+    function pullFocusCfg() {
+        if (!SettingsStore.loaded) return;
+        var f = Object.assign({}, win.focus), ch = false;
+        for (var i = 0; i < win.focusKeys.length; i++) {
+            var k = win.focusKeys[i], v = SettingsStore.value("focus_" + k, undefined);
+            if (v !== undefined && v !== null && v !== f[k]) { f[k] = v; ch = true; }
+        }
+        if (ch) win.focus = f;
+    }
+    Connections {
+        target: SettingsStore
+        function onDocChanged() { win.pullFocusCfg(); }
+    }
+    // One short toast for a phase change (after advance(): Do Not Disturb is back to what it was for a break;
+    // at the end of a block it is still on when the session goes straight on, which is the point of it).
+    function phaseToast(r) {
+        var nr = win.focusRun;
+        if (r.phase === "work") {
+            if (!nr) { Bus.announceWith(qsTr("Focus session complete"), qsTr("%1 focused today").arg(win.durWords(win.todayFocus * 60000)), "Focus", "complete", [], false, false); return; }
+            Bus.announceWith(nr.phase === "long" ? qsTr("Long break") : qsTr("Time for a break"),
+                qsTr("%1 min · block %2 of %3 done").arg(win.phaseMinutes(nr.phase)).arg(r.round).arg(r.rounds), "Focus", "bell",
+                [{ text: qsTr("Skip break"), invoke: function () { Bus.focusCommand("skip"); } }], false, false);
+        } else if (nr && nr.phase === "ready") {
+            Bus.announceWith(qsTr("Break over"), qsTr("Block %1 of %2 is ready when you are").arg(nr.round).arg(nr.rounds), "Focus", "bell",
+                [{ text: qsTr("Start"), invoke: function () { Bus.focusCommand("toggle"); } }], false, false);
+        } else if (nr) {
+            Bus.announceWith(qsTr("Back to focus"), qsTr("Block %1 of %2 · %3 min").arg(nr.round).arg(nr.rounds).arg(win.phaseMinutes("work")), "Focus", "bell", [], false, false);
+        }
+    }
+    function setFocus(k, v) {
+        var f = Object.assign({}, win.focus); f[k] = v; win.focus = f;
+        SettingsStore.setValue("focus_" + k, v);
+        persistSoon.restart();
+    }
+
+    // ── the quick control (flyout / Start): the same session, seen from outside ──────────────────
+    // Bus.focusInfo is what they show; Bus.focusCommand is what they ask.
+    function publishFocus() {
+        var r = win.focusRun, ft = win.focusTimer;
+        Bus.focusInfo = r ? { active: true, phase: r.phase, round: r.round, rounds: r.rounds,
+                              paused: !ft || ft.done, endsAt: (ft && !ft.done) ? ft.ts : 0,
+                              leftMs: ft ? (ft.done ? (ft.left || 0) : Math.max(0, ft.ts - Date.now())) : 0,
+                              today: win.todayFocus, work: win.focus.work }
+                          : { active: false, phase: "", round: 0, rounds: win.focus.rounds, paused: false, endsAt: 0,
+                              leftMs: 0, today: win.todayFocus, work: win.focus.work };
+    }
+    onFocusRunChanged: win.publishFocus()
+    onFocusTimerChanged: win.publishFocus()
+    onTodayFocusChanged: win.publishFocus()
+    onFocusChanged: win.publishFocus()
+    Connections {
+        target: Bus
+        function onFocusCommand(cmd) {
+            if (cmd === "toggle") { if (win.focusRun && !win.focusTimer) win.startPhase("work", win.focusRun.round); else win.focusToggle(); }
+            else if (cmd === "start") { if (!win.focusRun) win.focusStart(); }
+            else if (cmd === "skip") win.focusSkip();
+            else if (cmd === "stop") win.focusStop(false);
+        }
+    }
 
     // ══ rename sheet (cities and timers) ═══════════════════════════════════
     property bool rnOpen: false
@@ -630,6 +707,8 @@ AppWindow {
                     if (j.presets) win.presets = j.presets;
                     if (j.focus) win.focus = Object.assign({}, win.focus, j.focus);
                     if (j.focusLog) win.focusLog = j.focusLog;
+                    if (j.focusSessions) win.focusSessions = j.focusSessions;
+                    win.pullFocusCfg();
                     if (j.focusRun !== undefined) win.focusRun = j.focusRun;
                     if (j.page && !win.visible) win.page = j.page;
                     if (win.visible) win.refreshTimes();
@@ -1402,7 +1481,7 @@ AppWindow {
 
                     // the ring
                     Item {
-                        Layout.preferredWidth: Math.min(300, parent.height - 20)
+                        Layout.preferredWidth: Math.min(300, parent.height - 20, parent.width * 0.4)
                         Layout.fillHeight: true
                         Canvas {
                             id: ring
@@ -1462,21 +1541,46 @@ AppWindow {
                         Layout.fillHeight: true
                         spacing: Theme.s3
                         AppCap { label: qsTr("Session") }
-                        RowLayout { spacing: Theme.s4; Small { Layout.preferredWidth: 110; text: qsTr("Focus") } Stepper { wrap: false; from: 5; to: 120; step: 5; value: win.focus.work; unit: qsTr("min"); onChanged: function (v) { win.setFocus("work", v); } } }
-                        RowLayout { spacing: Theme.s4; Small { Layout.preferredWidth: 110; text: qsTr("Short break") } Stepper { wrap: false; from: 1; to: 30; value: win.focus.short; unit: qsTr("min"); onChanged: function (v) { win.setFocus("short", v); } } }
-                        RowLayout { spacing: Theme.s4; Small { Layout.preferredWidth: 110; text: qsTr("Long break") } Stepper { wrap: false; from: 5; to: 60; step: 5; value: win.focus.long; unit: qsTr("min"); onChanged: function (v) { win.setFocus("long", v); } } }
-                        RowLayout { spacing: Theme.s4; Small { Layout.preferredWidth: 110; text: qsTr("Rounds") } Stepper { wrap: false; from: 1; to: 12; value: win.focus.rounds; unit: qsTr("· long break every %1").arg(win.focus.every); onChanged: function (v) { win.setFocus("rounds", v); } } }
+                        RowLayout { spacing: Theme.s4; Small { Layout.preferredWidth: 96; text: qsTr("Focus") } Stepper { wrap: false; from: 5; to: 120; step: 5; value: win.focus.work; unit: qsTr("min"); onChanged: function (v) { win.setFocus("work", v); } } }
+                        RowLayout { spacing: Theme.s4; Small { Layout.preferredWidth: 96; text: qsTr("Short break") } Stepper { wrap: false; from: 1; to: 30; value: win.focus.short; unit: qsTr("min"); onChanged: function (v) { win.setFocus("short", v); } } }
+                        RowLayout { spacing: Theme.s4; Small { Layout.preferredWidth: 96; text: qsTr("Long break") } Stepper { wrap: false; from: 5; to: 60; step: 5; value: win.focus.long; unit: qsTr("min"); onChanged: function (v) { win.setFocus("long", v); } } }
+                        RowLayout { spacing: Theme.s4; Small { Layout.preferredWidth: 96; text: qsTr("Rounds") } Stepper { wrap: false; from: 1; to: 12; value: win.focus.rounds; unit: ""; onChanged: function (v) { win.setFocus("rounds", v); } } }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Theme.s4
-                            Small { Layout.fillWidth: true; text: qsTr("Do Not Disturb while focusing") }
+                            Small { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Do Not Disturb while focusing") }
                             SetSwitch { checked: win.focus.dnd; onToggled: function (v) { win.setFocus("dnd", v); } }
                         }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Theme.s4
-                            Small { Layout.fillWidth: true; text: qsTr("Start the next round after a break by itself") }
+                            Small { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Start the next round after a break by itself") }
                             SetSwitch { checked: win.focus.auto; onToggled: function (v) { win.setFocus("auto", v); } }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.s4
+                            Small { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Play a chime when a block ends") }
+                            SetSwitch { checked: win.focus.chime; onToggled: function (v) { win.setFocus("chime", v); } }
+                        }
+                        // TODAY: every block, newest last
+                        AppCap { id: todayCap; label: qsTr("Today · %1").arg(win.sessionsToday.length === 1 ? qsTr("1 block") : qsTr("%1 blocks").arg(win.sessionsToday.length)); Layout.topMargin: Theme.s3 }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Theme.s2
+                            Small { visible: win.sessionsToday.length === 0; text: qsTr("No focus yet today — start one with the ring.") }
+                            Repeater {
+                                model: win.sessionsToday
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    height: 24; width: sLab.implicitWidth + Theme.s5; radius: 4
+                                    color: Theme.soften(modelData.ok ? Theme.copperGlow : Theme.text, modelData.ok ? 0.16 : 0.07)
+                                    border.width: 1; border.color: Theme.soften(modelData.ok ? Theme.copperGlow : Theme.text, 0.30)
+                                    Text { id: sLab; anchors.centerIn: parent; renderType: Theme.textCrisp
+                                        text: CW.fmtTime(new Date(modelData.t).getHours(), new Date(modelData.t).getMinutes(), win.fmt) + " · " + modelData.min + " min" + (modelData.ok ? "" : " · " + qsTr("stopped early"))
+                                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                                }
+                            }
                         }
                         AppCap { label: qsTr("This week"); Layout.topMargin: Theme.s3 }
                         // seven days of focused minutes

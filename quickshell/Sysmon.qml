@@ -1055,7 +1055,7 @@ AppWindow {
                 if (kind.indexOf("nice:") === 0) {
                     if (nv < Number(p.nice || 0)) {
                         rootAct.verb = qsTr("Priority of %1").arg(lbl);
-                        rootAct.command = ["pkexec", "/usr/bin/renice", "-n", String(nv), "-p", pid];
+                        rootAct.command = ["/usr/bin/pkexec", "/usr/bin/renice", "-n", String(nv), "-p", pid];
                         win.kick(rootAct);
                     } else
                         win.doAction(["renice", pid, String(nv)], qsTr("Priority of %1 set to %2").arg(lbl).arg(win.niceWord(nv)));

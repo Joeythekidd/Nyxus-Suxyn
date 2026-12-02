@@ -46,7 +46,7 @@ listed above, a shell-injection vector in a helper, or a lock-screen
 weakness — please **do not** open a public issue with exploit details.
 
 Instead, open a
-[GitHub security advisory](https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn/security/advisories/new)
+[GitHub security advisory](https://github.com/Joeythekidd/Nyxus-Suxyn/security/advisories/new)
 (privately visible to the maintainer) or open an issue that says only that a
 security concern exists and asks for a private contact channel.
 

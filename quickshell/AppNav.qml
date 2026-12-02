@@ -34,6 +34,13 @@ Item {
     property bool focusRing: false
     signal tapped()
 
+    Accessible.role: n.cap.length > 0 ? Accessible.StaticText : Accessible.Button
+    Accessible.name: n.cap.length > 0 ? n.cap : (n.count.length > 0 ? n.label + ", " + n.count : n.label)
+    Accessible.focusable: n.cap.length === 0
+    Accessible.checkable: n.cap.length === 0
+    Accessible.checked: n.current
+    Accessible.onPressAction: n.tapped()
+
     readonly property bool hot: hh.hovered && !n.current && n.cap.length === 0
 
     // ── Phase 10: the rail from the keyboard ─────────────────────────────
@@ -132,8 +139,8 @@ Item {
             radius: Theme.r2
             visible: n.focusRing || n.activeFocus
             color: "transparent"
-            border.width: 2
-            border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+            border.width: Theme.focusW
+            border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
         }
         HoverHandler { id: hh; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: tap; onTapped: n.tapped() }

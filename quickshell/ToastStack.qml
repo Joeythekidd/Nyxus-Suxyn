@@ -260,6 +260,8 @@ Item {
                             return;
                         tc.iconSrc = r.iconSrc || "";
                         tc.actions = r.acts || [];
+                        tc.replyable = r.canReply === true;
+                        tc.replyHint = r.replyHint || "";
                         slot.defaultAct = r.defaultAct || null;
                     }
                 }
@@ -295,6 +297,10 @@ Item {
                         stack.closeKey(slot.key);
                     }
                     onCloseRequested: function (how) { stack.closeKey(slot.key); }
+                    onReplySent: function (text) {
+                        if (stack.host && stack.host.sendReply) stack.host.sendReply(slot.summary, slot.appName, text);
+                        stack.closeKey(slot.key);
+                    }
                     onActionTriggered: function (index) {
                         stack.invoke(tc.actions[index]);
                         stack.closeKey(slot.key);

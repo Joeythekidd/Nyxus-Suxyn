@@ -159,8 +159,8 @@ SetPage {
     Process {
         id: elevListProc
         running: false
-        command: ["env", page.execPath, "timeout", "-k", "5", "60",
-                  "pkexec", "snapper", "--no-headers", "-c", "root", "list",
+        command: ["env", page.rootPath, "timeout", "-k", "5", "60",
+                  "/usr/bin/pkexec", "snapper", "--no-headers", "-c", "root", "list",
                   "--columns", "number,date,description"]
         property string outText: ""
         onRunningChanged: if (running) outText = "";
@@ -184,8 +184,8 @@ SetPage {
         running: false
         // TRK-4300: bounded like HardwareCaps — a dismissed prompt no longer
         // leaves the button busy forever. 124 = timed out, 126/127 = cancelled.
-        command: ["env", page.execPath, "timeout", "-k", "5", "60",
-                  "pkexec", "snapper", "-c", "root", "create", "--description", "Settings"]
+        command: ["env", page.rootPath, "timeout", "-k", "5", "60",
+                  "/usr/bin/pkexec", "snapper", "-c", "root", "create", "--description", "Settings"]
         onExited: function (code) {
             page.lastOk = code === 0;
             page.lastNote = code === 0 ? qsTr("Snapshot taken.")
@@ -376,8 +376,8 @@ SetPage {
         page.rbDone = false;
         page.rbHead = "";
         page.rbDetail = "";
-        rbPreviewProc.command = ["env", page.execPath, "timeout", "-k", "5", "180",
-                                 "pkexec", "nyxus-undo", "preview", "--pair", pair, "--json"];
+        rbPreviewProc.command = ["env", page.rootPath, "timeout", "-k", "5", "180",
+                                 "/usr/bin/pkexec", "nyxus-undo", "preview", "--pair", pair, "--json"];
         rbPreviewProc.running = true;
     }
 
@@ -385,8 +385,8 @@ SetPage {
         if (rbApplyProc.running || !page.rbPlan)
             return;
         var pair = String(page.rbPlan.pre) + ".." + String(page.rbPlan.post);
-        rbApplyProc.command = ["env", page.execPath, "timeout", "-k", "5", "3900",
-                               "pkexec", "nyxus-undo", "apply", "--pair", pair,
+        rbApplyProc.command = ["env", page.rootPath, "timeout", "-k", "5", "3900",
+                               "/usr/bin/pkexec", "nyxus-undo", "apply", "--pair", pair,
                                "--confirm", "--json"];
         rbApplyProc.running = true;
     }
@@ -858,6 +858,8 @@ SetPage {
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
+    // Privileged calls: a root-owned-only PATH (never the caller's ~/.local/bin). S-1.
+    readonly property string rootPath: "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin"
 
     Process {
         id: bkProbe

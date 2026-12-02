@@ -26,6 +26,32 @@ Item {
     signal tappedWith(int modifiers)
     signal contextRequested()
 
+    // B7: a tappable row is a Tab stop (Enter / Space opens it, Up / Down walk to the neighbouring row,
+    // the Menu key opens its context menu), and a screen reader hears "title, sub" with the value as its description.
+    readonly property bool isAppRow: true
+    activeFocusOnTab: r.tappable && r.enabled && r.visible
+    Accessible.role: r.tappable ? Accessible.Button : Accessible.ListItem
+    Accessible.name: r.sub.length > 0 ? r.title + ", " + r.sub : r.title
+    Accessible.description: r.value
+    Accessible.focusable: r.tappable
+    Accessible.selectable: true
+    Accessible.selected: r.selected
+    Accessible.onPressAction: if (r.tappable) { r.tappedWith(0); r.tapped(); }
+    function _step(fwd) {
+        var it = r.nextItemInFocusChain(fwd), guard = 0;
+        while (it && it !== r && guard++ < 64) {
+            if (it.isAppRow === true && it.parent === r.parent) { it.forceActiveFocus(Qt.TabFocusReason); return true; }
+            it = it.nextItemInFocusChain(fwd);
+        }
+        return false;
+    }
+    Keys.onReturnPressed: function (e) { if (r.tappable) { r.tappedWith(0); r.tapped(); e.accepted = true; } else e.accepted = false; }
+    Keys.onEnterPressed: function (e) { if (r.tappable) { r.tappedWith(0); r.tapped(); e.accepted = true; } else e.accepted = false; }
+    Keys.onSpacePressed: function (e) { if (r.tappable) { r.tappedWith(0); r.tapped(); e.accepted = true; } else e.accepted = false; }
+    Keys.onMenuPressed: function (e) { if (r.tappable) { r.contextRequested(); e.accepted = true; } else e.accepted = false; }
+    Keys.onUpPressed: function (e) { e.accepted = r._step(false); }
+    Keys.onDownPressed: function (e) { e.accepted = r._step(true); }
+
     Layout.fillWidth: true
     implicitWidth: 320
     implicitHeight: sub.length > 0 ? Theme.instRowH - 8 : Theme.up4(Theme.instRowHMono + 8)
@@ -105,6 +131,14 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             spacing: Theme.s2
         }
+    }
+    Rectangle {
+        visible: r.activeFocus
+        anchors.fill: parent
+        anchors.margins: 1
+        color: "transparent"
+        border.width: Theme.focusW
+        border.color: Theme.soften(Theme.copper, Theme.focusA)     // copper weave: keyboard ring
     }
     HoverHandler { id: hh; cursorShape: r.tappable ? Qt.PointingHandCursor : Qt.ArrowCursor }
     TapHandler { enabled: r.tappable

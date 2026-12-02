@@ -264,12 +264,13 @@ Item {
         color: btn._armed ? Theme.soften(btn._dangerInk, 0.34)
              : btn._on ? Theme.soften(Theme.accent, Theme.aRim)
              : Theme.soften(Theme.textDim, Theme.aWash)
-        border.width: btn.activeFocus && !btn._off ? 2 : 1
+        border.width: btn.activeFocus && !btn._off ? Theme.focusW : 1
         // FOCUS is one ring for every button, danger too (round 2, KIT.md): focus is not danger.
         border.color: btn.activeFocus && !btn._off
-                      ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                      ? (btn.danger ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) : Theme.soften(Theme.copper, 0.9))     // copper weave: keyboard ring (danger stays as it was)
                     : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
                     : btn._on ? Theme.soften(Theme.accent, Theme.aFocus)
+                    : (btn._lit && !btn.danger) ? Theme.soften(Theme.copper, 0.5)     // copper weave: hover edge
                     : Theme.soften(Theme.lookSeam, Theme.aStrong)
 
         HoverWash {
@@ -348,6 +349,13 @@ Item {
     }
 
     activeFocusOnTab: btn.enabled
+    // B7: the visible label, else (icon-only) the title of the row it sits in
+    Accessible.role: Accessible.Button
+    Accessible.name: btn._label.length > 0 ? btn._label : Theme.a11yLabel(btn)
+    Accessible.focusable: true
+    Accessible.checkable: btn.checked
+    Accessible.checked: btn._on
+    Accessible.onPressAction: btn.press()
     Keys.onSpacePressed: btn.press()
     Keys.onReturnPressed: btn.press()
     Keys.onEnterPressed: btn.press()          // the keypad's Enter too (lane 1, KitTest)

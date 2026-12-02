@@ -11,6 +11,11 @@ QtObject {
     property bool fogShown: true     // BarSeam: the fog is more than half faded in (music mode fades it out)
     property real freeX0: 0          // Bar: the widest stretch of the bar with no chrome in it (scene x);
     property real freeX1: 0          //      the in-fog lyric line (FogMusic, BarSeam's window) sits there
+    property real flipAngle: 0       // Bar: the shared 0..180 turn of the bar's two faces (the analyser, in BarSeam, rides it)
+    property var keepOut: []         // Bar: chromeKeepOut, scene-x spans the analyser's lyric phrases keep clear of
+    property bool underRun: false    // Bar: its paint `line` is running (scrim/haze strength), for BarUnderlay
+    property var underHazes: []      // Bar: [[x, width]] of the haze behind each control, for BarUnderlay
+    property var underPools: []      // Bar: [[x, width, strength, tone]] of the open-menu Pools, for BarUnderlay
     property int hover: -1           // Bar `row.hoverIndex`
     property real sigilX: 20         // Start mark left edge
     property bool sigilLit: false

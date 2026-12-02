@@ -335,9 +335,23 @@ PanelWindow {
         var n = root._lookup(summary, appName);
         return {
             iconSrc: root.iconFor(n),
-            acts: (remId && remId.length) ? root.snoozeActs(remId) : root.actionsFor(n),
-            defaultAct: root.defaultFor(n)
+            acts: (remId && remId.indexOf("act:") === 0) ? Bus.toastActsFor(remId)
+                  : (remId && remId.length) ? root.snoozeActs(remId) : root.actionsFor(n),
+            defaultAct: root.defaultFor(n),
+            canReply: root.canReply(n),
+            replyHint: root.replyHint(n)
         };
+    }
+    // inline reply (audit E1): the sender said it takes one
+    function canReply(n) {
+        try { return !!(n && n.hasInlineReply); } catch (e) { return false; }
+    }
+    function replyHint(n) {
+        try { return n && n.hasInlineReply ? String(n.inlineReplyPlaceholder || "") : ""; } catch (e) { return ""; }
+    }
+    function sendReply(summary, appName, text) {
+        var n = root._lookup(summary, appName);
+        try { if (n && n.hasInlineReply) n.sendInlineReply(String(text)); } catch (e) { console.warn("[Toasts] inline reply failed: " + e); }
     }
 
     // EVERY notification toasts, not only Critical ones (owner, 2026-08-12).
@@ -353,13 +367,16 @@ PanelWindow {
         function onNotified(summary, body, appName) {
             var pt = Reminders.pendingToast;
             var rid = (pt && pt.summary === summary && pt.body === body) ? String(pt.id) : "";
+            // a card with buttons the shell itself supplied (Bus.announceWith): disk space, "what changed" …
+            var own = Bus.takeToastActs(summary, body);
+            if (own) rid = own.id;
             stack.push({
                 remId: rid,
                 summary: summary,
                 body: body,
                 appName: appName,
                 // An alarm/timer waits for a tap like a critical one.
-                urgency: rid.length ? "critical" : "normal",
+                urgency: (rid.length && !own) || (own && own.sticky) ? "critical" : "normal",
                 // the arrival wall-clock, captured with the signal
                 at: Date.now()
             });
@@ -385,6 +402,12 @@ PanelWindow {
                                     win: [Math.round(root.width), Math.round(root.height)], cards: cards });
         }
         function dismissNewest(): string { stack.dismissNewest(); return "dismissed"; }
+        // a toast out of nothing, to look at the card (and, with reply = 1, its Reply field)
+        function demo(summary: string, body: string, reply: int): string {
+            Sys.notified(summary, body, "Demo");
+            if (reply > 0) Qt.callLater(function () { var c = stack.cardAt(stack.count - 1); if (c) { c.replyable = true; c.replyHint = "Reply to Demo"; } });
+            return "pushed";
+        }
         function dismissAll(): string { stack.closeAllCards(); return "closed"; }
     }
 

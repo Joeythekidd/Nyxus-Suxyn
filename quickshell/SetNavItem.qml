@@ -109,6 +109,19 @@ Item {
         }
     }
 
+    // B7: keyboard + screen reader
+    activeFocusOnTab: nav.enabled && nav.visible
+    Accessible.role: Accessible.Button
+    Accessible.name: nav.title
+    Accessible.focusable: true
+    Accessible.onPressAction: nav.activated()
+    Keys.onReturnPressed: nav.activated()
+    Keys.onEnterPressed: nav.activated()
+    Keys.onSpacePressed: nav.activated()
+    SmoothRect {
+        anchors.fill: parent; radius: Theme.r2; visible: nav.activeFocus; color: "transparent"
+        border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
+    }
     HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: nav.activated() }
 }

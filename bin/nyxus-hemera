@@ -484,10 +484,10 @@ def _fetch_definitions() -> tuple[int, str]:
         return 127, f"{DEFS_DOWNLOADER} is not installed"
     cmd = [exe, "--stdout"]
     if os.geteuid() != 0:
-        pk = shutil.which("pkexec")
+        pk = "/usr/bin/pkexec" if os.access("/usr/bin/pkexec", os.X_OK) else None   # S-1: never a PATH lookup
         if not pk:
             return 126, "there is no way to ask for administrator approval"
-        cmd = [pk, exe, "--stdout"]
+        cmd = [pk, "/usr/bin/freshclam", "--stdout"]   # S-1: absolute system path under root
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, check=False,
                            timeout=DEFS_FETCH_TIMEOUT)

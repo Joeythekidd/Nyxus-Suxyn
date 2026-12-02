@@ -26,7 +26,7 @@ Pane {
             anchors.centerIn: parent
             text: poster.title
             color: poster.neon
-            font.pixelSize: 11
+            font.pixelSize: Theme.typePx(11)
             font.letterSpacing: 1.2
             width: parent.width - 8
             wrapMode: Text.WordWrap

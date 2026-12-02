@@ -24,6 +24,8 @@ SetPage {
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
+    // Privileged calls: a root-owned-only PATH (never the caller's ~/.local/bin). S-1.
+    readonly property string rootPath: "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin"
 
     title: qsTr("Security")
     blurb: qsTr("Lock the screen, see what the firmware reports and what may reach this computer.")
@@ -102,8 +104,8 @@ SetPage {
         page.applySpec = spec;
         page.lastNote = "";
         // TRK-3435: pkexec resolves the program through the caller's PATH.
-        secureApply.command = ["env", page.execPath,
-                               "pkexec", "nyxus-secure", "apply", spec];
+        secureApply.command = ["env", page.rootPath,
+                               "/usr/bin/pkexec", "nyxus-secure", "apply", spec];
         secureApply.running = true;
     }
 
@@ -325,8 +327,8 @@ SetPage {
     Process {
         id: secureApply
         running: false
-        command: ["env", page.execPath,   // TRK-3435
-                  "pkexec", "nyxus-secure", "apply", page.applySpec]
+        command: ["env", page.rootPath,   // TRK-3435
+                  "/usr/bin/pkexec", "nyxus-secure", "apply", page.applySpec]
         onExited: function (code) {
             page.lastOk = code === 0;
             page.lastNote = code === 0

@@ -401,10 +401,10 @@ def set_zone(zone: str) -> tuple[bool, str]:
         return False, "timedatectl is not installed"
     cmd = [exe, "set-timezone", zone]
     if os.geteuid() != 0:
-        pk = shutil.which("pkexec")
+        pk = "/usr/bin/pkexec" if os.access("/usr/bin/pkexec", os.X_OK) else None   # S-1: never a PATH lookup
         if not pk:
             return False, "there is no way to ask for administrator approval"
-        cmd = [pk, exe, "set-timezone", zone]
+        cmd = [pk, os.path.realpath(exe) if os.path.realpath(exe).startswith(("/usr/bin/", "/usr/sbin/", "/usr/local/")) else "/usr/bin/timedatectl", "set-timezone", zone]   # S-1: root runs a system path, never ~/.local/bin
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, check=False,
                            timeout=30)

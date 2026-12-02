@@ -129,6 +129,7 @@ def _nyx_integrity():
 _nyx_integrity()
 
 import logging
+import os
 import math
 import random
 import sqlite3
@@ -185,7 +186,12 @@ WIN_W, WIN_H = 1280, 800
 CONFIG_DIR = Path.home() / ".config" / "nyxus-stickies"
 CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH  = CONFIG_DIR / "notes.db"
-LOG_PATH = Path("/tmp/nyxus-stickies.log")
+_STATE_DIR = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "nyxus"
+try:
+    _STATE_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+except OSError:
+    pass
+LOG_PATH = _STATE_DIR / "stickies.log"   # S-17: per-user, not /tmp
 
 logging.basicConfig(
     level=logging.INFO,

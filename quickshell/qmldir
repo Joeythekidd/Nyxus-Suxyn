@@ -41,6 +41,8 @@ singleton BatteryWatch    1.0 BatteryWatch.qml
 singleton LinkWatch       1.0 LinkWatch.qml
 singleton RecordWatch     1.0 RecordWatch.qml
 singleton UpdateWatch     1.0 UpdateWatch.qml
+singleton UpdateReport    1.0 UpdateReport.qml
+singleton DiskGuardian    1.0 DiskGuardian.qml
 singleton HyprApply       1.0 HyprApply.qml
 # to-do S2 — re-applies the user's own Hyprland binds at start and after a reload.
 singleton UserBinds       1.0 UserBinds.qml
@@ -60,6 +62,7 @@ singleton MediaSource     1.0 MediaSource.qml
 Bar           1.0 Bar.qml
 BarSeam       1.0 BarSeam.qml
 BarSpectrum   1.0 BarSpectrum.qml
+BarUnderlay   1.0 BarUnderlay.qml
 BorderPulse   1.0 BorderPulse.qml
 ContextMenu   1.0 ContextMenu.qml
 SidePanel     1.0 SidePanel.qml
@@ -318,6 +321,7 @@ SkyForeground 1.0 SkyForeground.qml
 AppWindow     1.0 AppWindow.qml
 Notes         1.0 Notes.qml
 Calculator    1.0 Calculator.qml
+CalcDate      1.0 CalcDate.qml
 Media         1.0 Media.qml
 # app/media 2026-11-30 · the Media app's pages, table, grid, deck, sheets and mini player
 MediaTracks   1.0 MediaTracks.qml
@@ -380,6 +384,7 @@ Hardware      1.0 Hardware.qml
 Sysmon        1.0 Sysmon.qml
 SetPageNotes       1.0 SetPageNotes.qml
 SetPageCalculator  1.0 SetPageCalculator.qml
+SetPageOnline  1.0 SetPageOnline.qml
 SetPageStore       1.0 SetPageStore.qml
 SetPageMedia       1.0 SetPageMedia.qml
 SetPageWeather     1.0 SetPageWeather.qml

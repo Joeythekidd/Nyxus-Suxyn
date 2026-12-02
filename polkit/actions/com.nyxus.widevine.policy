@@ -6,7 +6,7 @@
      arguments and does not download. exec.path is the fixed binary. -->
 <policyconfig>
   <vendor>Nyxus Suxyn</vendor>
-  <vendor_url>https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn</vendor_url>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
   <icon_name>web-browser</icon_name>
 
   <action id="com.nyxus.widevine.install">

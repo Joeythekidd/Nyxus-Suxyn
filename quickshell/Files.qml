@@ -33,6 +33,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
+import "./appkit"
 
 AppWindow {
     id: win
@@ -770,15 +771,22 @@ AppWindow {
         var j = win.opQueue[0];
         win.opQueue = win.opQueue.slice(1);
         win.opCb = j.cb;
+        win.opVerb = String(j.args[0] || "");
         win.opBusy = true;
         opProc.command = ["python3", win.io()].concat(j.args);
         opProc.running = true;
     }
+    property string opVerb: ""
+    // Start's whole-home file index follows what changes here (it is rebuilt at most once a minute, in the background)
+    readonly property var indexVerbs: ["mkdir", "touch", "rename", "trash", "restore", "emptytrash", "transfer", "xfer", "delperm",
+                                       "archive", "extract", "renames", "newfrom", "link", "compress", "pasteto", "undo", "redo"]
     function opDone(text) {
         var t = String(text || "").trim();
         var lines = t.split("\n");
         var r = { "ok": false, "error": qsTr("That did not work. Please try again.") };
         try { r = JSON.parse(lines[lines.length - 1]); } catch (e) { }
+        if (r.ok && win.indexVerbs.indexOf(win.opVerb) >= 0)
+            Quickshell.execDetached(["python3", Quickshell.shellPath("startfind.py"), "ensure", "60"]);
         var cb = win.opCb;
         win.opCb = null;
         win.opBusy = false;
@@ -1024,6 +1032,7 @@ AppWindow {
             win.xferCount = j.count || win.xferCount;
         }
         if (j.done) {
+            DiskGuardian.checkSoon();          // a big copy is the usual way a disk fills: look again shortly
             win.xferActive = false;
             win.xferShow = false;
             win.xferCancelling = false;
@@ -1137,27 +1146,61 @@ AppWindow {
         win.sheetSeed = info.label || "";
         win.sheet = "prompt";
     }
+    // ── CONNECT TO SERVER (audit O1): address + user / password / domain, kept in the keyring on request ──
+    property string cnUser: ""
+    property string cnPass: ""
+    property string cnDomain: ""
+    property bool cnRemember: false
+    property bool cnBusy: false
+    property string cnNote: ""            // what the server asked, in its words ("Enter password for …")
+    property string cnErr: ""             // what went wrong, in ours
+    property string cnQuestion: ""        // e.g. an unknown SSH host key
+    property var cnChoices: []
+    property bool cnLogin: false          // the server asked for a login: the fields are shown as needed
     function askConnect() {
         win.sheetAction = "connect";
         win.sheetTitle = qsTr("Connect to server");
         win.sheetTarget = "";
         win.sheetSeed = "smb://";
+        win.cnUser = ""; win.cnPass = ""; win.cnDomain = ""; win.cnRemember = false;
+        win.cnBusy = false; win.cnNote = ""; win.cnErr = ""; win.cnQuestion = ""; win.cnChoices = []; win.cnLogin = false;
         win.sheet = "prompt";
+    }
+    function connectServer(address, hostkey) {
+        address = String(address || "").trim();
+        if (!address.length || win.cnBusy) return;
+        win.cnBusy = true; win.cnErr = ""; win.cnNote = ""; win.cnQuestion = "";
+        var spec = { uri: address, user: win.cnUser, password: win.cnPass, domain: win.cnDomain, remember: win.cnRemember };
+        if (hostkey !== undefined) spec.hostkey = hostkey;
+        win.runOp(["connect", JSON.stringify(spec)], function (r) {
+            win.cnBusy = false;
+            if (r && r.ok) {
+                win.cnPass = "";
+                win.closeSheet();
+                win.loadPlaces();
+                win.say(r.message || qsTr("Connected."));
+                if (r.path && r.path.length) win.go(r.path);
+                return;
+            }
+            if (r && r.needs === "login") {
+                var f = r.fields || {};
+                win.cnLogin = true;
+                win.cnNote = String(f.message || qsTr("This server asks you to sign in.")).replace(/\n/g, " ");
+                if (!win.cnUser.length && f.user) win.cnUser = f.user;
+                if (f.domain && !win.cnDomain.length) win.cnDomain = f.domain;
+                Qt.callLater(function () { (win.cnUser.length ? cnPassField : cnUserField).focusField(); });
+                return;
+            }
+            if (r && r.needs === "question") { win.cnQuestion = String(r.question || ""); win.cnChoices = r.choices || []; return; }
+            win.cnErr = (r && r.error) ? String(r.error) : qsTr("Could not connect.");
+            if (r && r.wrong) { win.cnLogin = true; win.cnPass = ""; Qt.callLater(function () { cnPassField.focusField(); }); }
+        });
     }
     function submitPrompt(name) {
         name = String(name || "").trim();
         if (!name.length) return;
         var act = win.sheetAction, target = win.sheetTarget;
-        if (act === "connect") {
-            win.closeSheet();
-            win.say(qsTr("Connecting to %1…").arg(name));
-            win.runOp(["mount", name], function (r) {
-                win.loadPlaces();
-                win.say(r.ok ? (r.message || qsTr("Connected.")) : (r.error || qsTr("Could not connect.")));
-                if (r.ok && r.path && r.path.length) win.go(r.path);
-            });
-            return;
-        }
+        if (act === "connect") { win.connectServer(name); return; }
         if (act === "relabel") {
             win.closeSheet();
             win.runOp(["bookmark", "rename", target, name], function (r) {
@@ -1447,6 +1490,14 @@ AppWindow {
     // ── context menus ────────────────────────────────────────────────
     // A file menu acts on the WHOLE selection when the clicked row is in it.
     function targets(pn, path) { return (pn.isSel(path) && pn.selPaths.length) ? pn.selPaths : [path]; }
+    // Print (the shared sheet): PDFs, pictures and text-like files
+    function printable(path) {
+        return /\.(pdf|png|jpe?g|gif|bmp|webp|tiff?|txt|text|md|markdown|log|csv|json|ini|conf|cfg|ya?ml|xml|html?|py|js|qml|sh|c|h|cpp|rs|go|java|css|toml|tsv|rst|tex|sql|lua|rb|php)$/i.test(String(path));
+    }
+    function printPath(path) {
+        if (!win.printable(path)) { win.say(qsTr("Files cannot print this kind of file yet. Open it in an app that can.")); return; }
+        prn.open({ kind: "file", path: path, title: win.baseName(path) });
+    }
     function fileContextEntries(pn, path, isDir) {
         var sel = win.targets(pn, path);
         var n = sel.length, many = n > 1;
@@ -1474,6 +1525,8 @@ AppWindow {
         }
         if (!isDir && !many) {
             rows.push({ label: qsTr("Open with…"), icon: "apps", action: function () { win.openWith(path); } });
+            if (win.printable(path) && !win.pickMode)
+                rows.push({ label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { win.printPath(path); } });
             if (ent && ent.kind === "image")
                 rows.push({ label: qsTr("Set as wallpaper"), icon: "img", action: function () { win.setWallpaper(path); } });
         }
@@ -1842,7 +1895,14 @@ AppWindow {
         case Qt.Key_H: if (ctrl) { win.toggleHidden(); return true; } break;
         case Qt.Key_D: if (ctrl && !pn.virtualView) { win.addBookmark(pn.currentPath); return true; } break;
         case Qt.Key_M: if (ctrl && pn.selPaths.length && !pn.inTrash) { win.makeLink(pn.selPaths); return true; } break;
-        case Qt.Key_P: if (alt) { win.togglePreviewPane(); return true; } break;
+        case Qt.Key_P:
+            if (alt) { win.togglePreviewPane(); return true; }
+            if (ctrl && !win.pickMode) {
+                if (pn.selPaths.length === 1 && win.printable(pn.selPaths[0])) { win.printPath(pn.selPaths[0]); return true; }
+                win.say(qsTr("Select one PDF, picture or text file to print."));
+                return true;
+            }
+            break;
         case Qt.Key_N:
             if (ctrl && shift) { win.askNew("mkdir"); return true; }
             if (ctrl && alt) { win.askNew("touch"); return true; }
@@ -1947,6 +2007,17 @@ AppWindow {
             else win.newTab(path.length ? path : win.homePath);
             return String(win.tabs.length);
         }
+        // Start's "Show all results in Files": the whole-home search for a name, in the search bar
+        function search(q: string): string {
+            Bus.filesOpen = true;
+            win.firstOpen();
+            if (win.ap) {
+                if (win.ap.currentPath.length === 0) win.ap.go(win.homePath);
+                win.ap.sScope = "home";
+                win.ap.searchFor(q);
+            }
+            return q;
+        }
         function dismiss(): string { Bus.filesOpen = false; return "hidden"; }
         // The full picker: spec is JSON { dir, kind: open|save|folder, multiple, name, title, accept,
         // filters: [{ name, globs }], filter, fallback }. The answer is written to outPath: the chosen
@@ -1962,6 +2033,10 @@ AppWindow {
             return r.indexOf("pick") === 0 ? "pick" : r;
         }
         // the asking app went away or took its request back
+        function printstate(): string { return prn.state(); }
+        function askconnect(): string { Bus.filesOpen = true; win.askConnect(); return win.sheet; }
+        function connectstate(): string { return JSON.stringify({ sheet: win.sheet, busy: win.cnBusy, note: win.cnNote, err: win.cnErr, login: win.cnLogin, user: win.cnUser, question: win.cnQuestion }); }
+        function printpath(p: string): string { win.printPath(p); return "printing"; }
         function pickcancel(outPath: string): string {
             if (!win.pickMode || (outPath.length && outPath !== win.pickOut)) return "no such dialog";
             win.finishPick(false);
@@ -4931,17 +5006,86 @@ AppWindow {
                         Keys.onReturnPressed: win.sheet === "compress" ? win.submitCompress(promptInput.text) : win.submitPrompt(promptInput.text)
                         Keys.onEnterPressed: win.sheet === "compress" ? win.submitCompress(promptInput.text) : win.submitPrompt(promptInput.text)
                         Keys.onEscapePressed: win.closeSheet()
+                        KeyNavigation.tab: win.sheetAction === "connect" ? cnUserField.inputItem : null
                     }
                 }
                 Text {
                     visible: win.sheet === "prompt" && win.sheetAction === "connect"
                     Layout.fillWidth: true
-                    text: qsTr("smb://, sftp://, ftp:// or dav:// address. A server that asks for a password is not supported here yet.")
+                    text: qsTr("smb://nas/photos, sftp://pi@raspberrypi/home/pi, ftp://host or davs://host/path. Leave the name and password empty to try the server without signing in; if it asks, the sign-in fields below are used.")
                     color: Theme.textDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
                     renderType: Theme.textCrisp
+                }
+                // what the server asked for, then the sign-in fields
+                Text {
+                    visible: win.sheet === "prompt" && win.sheetAction === "connect" && win.cnNote.length > 0
+                    Layout.fillWidth: true
+                    text: win.cnNote
+                    color: Theme.warn
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tBody
+                    wrapMode: Text.WordWrap
+                    renderType: Theme.textCrisp
+                }
+                ColumnLayout {
+                    visible: win.sheet === "prompt" && win.sheetAction === "connect"
+                    Layout.fillWidth: true
+                    spacing: Theme.s4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s4
+                        Text { Layout.preferredWidth: 88; text: qsTr("User name"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                        SetField { id: cnUserField; Layout.fillWidth: true; placeholder: qsTr("optional"); text: win.cnUser
+                            Component.onCompleted: { inputItem.KeyNavigation.tab = cnPassField.inputItem; inputItem.KeyNavigation.backtab = promptInput; }
+                            onEdited: function (t) { win.cnUser = t; } onAccepted: win.connectServer(promptInput.text) }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s4
+                        Text { Layout.preferredWidth: 88; text: qsTr("Password"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                        SetField { id: cnPassField; Layout.fillWidth: true; placeholder: qsTr("optional"); text: win.cnPass; invalid: win.cnErr.length > 0 && win.cnLogin
+                            Component.onCompleted: { inputItem.echoMode = TextInput.Password; inputItem.KeyNavigation.tab = cnDomainField.visible ? cnDomainField.inputItem : promptInput; inputItem.KeyNavigation.backtab = cnUserField.inputItem; }
+                            onEdited: function (t) { win.cnPass = t; } onAccepted: win.connectServer(promptInput.text) }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s4
+                        visible: /^smb:/i.test(promptInput.text.trim()) || win.cnDomain.length > 0
+                        Text { Layout.preferredWidth: 88; text: qsTr("Domain"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                        SetField { id: cnDomainField; Layout.fillWidth: true; placeholder: qsTr("WORKGROUP"); text: win.cnDomain
+                            Component.onCompleted: { inputItem.KeyNavigation.tab = promptInput; inputItem.KeyNavigation.backtab = cnPassField.inputItem; }
+                            onEdited: function (t) { win.cnDomain = t; } onAccepted: win.connectServer(promptInput.text) }
+                    }
+                    Check { label: qsTr("Remember this password in the keyring"); checked: win.cnRemember; onToggled: win.cnRemember = !win.cnRemember }
+                }
+                Text {
+                    visible: win.sheet === "prompt" && win.sheetAction === "connect" && win.cnErr.length > 0
+                    Layout.fillWidth: true
+                    text: win.cnErr
+                    color: Theme.danger
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tBody
+                    wrapMode: Text.WordWrap
+                    renderType: Theme.textCrisp
+                }
+                // an unknown server key (SSH): shown in the server's words, with its own choices
+                ColumnLayout {
+                    visible: win.sheet === "prompt" && win.sheetAction === "connect" && win.cnQuestion.length > 0
+                    Layout.fillWidth: true
+                    spacing: Theme.s4
+                    Text { Layout.fillWidth: true; text: win.cnQuestion; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.s4
+                        Repeater {
+                            model: win.cnChoices
+                            SetButton { required property string modelData; required property int index; text: modelData; small: true
+                                onClicked: win.connectServer(promptInput.text, index) }
+                        }
+                    }
                 }
                 RowLayout {
                     visible: win.sheet === "compress"
@@ -5418,6 +5562,8 @@ AppWindow {
                         text: win.sheetAction === "rename" || win.sheetAction === "relabel" ? qsTr("Rename")
                               : (win.sheetAction === "connect" ? qsTr("Connect") : qsTr("Create"))
                         onClicked: win.submitPrompt(promptInput.text)
+                        busy: win.sheetAction === "connect" && win.cnBusy
+                        busyText: qsTr("Connecting…")
                     }
                     SetButton { visible: win.sheet === "compress"; primary: true; text: qsTr("Compress"); onClicked: win.submitCompress(promptInput.text) }
                     SetButton {
@@ -5446,4 +5592,8 @@ AppWindow {
             }
         }
     }
+
+    PrintSheet { id: prn; anchors.fill: parent; z: 95
+        onPrinted: function (m) { win.say(m); body.forceActiveFocus(); }
+        onCancelled: body.forceActiveFocus() }
 }

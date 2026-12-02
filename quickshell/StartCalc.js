@@ -24,7 +24,13 @@ function fmt(v) {
     return s;
 }
 
-// ── arithmetic: + - * / ^ ( ) and sqrt(), pi ───────────────────────────────
+var FUNCS = {
+    sqrt: Math.sqrt, cbrt: Math.cbrt, abs: Math.abs, sin: Math.sin, cos: Math.cos, tan: Math.tan,
+    asin: Math.asin, acos: Math.acos, atan: Math.atan, ln: Math.log, log: Math.log10, log10: Math.log10,
+    log2: Math.log2, exp: Math.exp, round: Math.round, floor: Math.floor, ceil: Math.ceil
+};
+
+// ── arithmetic: + - * / ^ mod ( ) and sqrt(), sin(), ln(), pi, e ───────────────────────────────
 function tokens(src) {
     var out = [], i = 0, s = src;
     while (i < s.length) {
@@ -41,10 +47,23 @@ function tokens(src) {
             continue;
         }
         if ("+-*/^()".indexOf(c) >= 0) { out.push({ t: c }); i++; continue; }
-        if (c === "x" || c === "X" || c === "×") { out.push({ t: "*" }); i++; continue; }
+        if (c === "x" || c === "X" || c === "×") {
+            // "x" is a times sign only on its own ("3 x 4"); "xyz" is a word, so no answer
+            if (!/[a-z]/i.test(s.charAt(i + 1))) { out.push({ t: "*" }); i++; continue; }
+        }
         if (c === "÷") { out.push({ t: "/" }); i++; continue; }
-        if (s.substring(i, i + 4).toLowerCase() === "sqrt") { out.push({ t: "f" }); i += 4; continue; }
-        if (s.substring(i, i + 2).toLowerCase() === "pi") { out.push({ t: "n", v: Math.PI }); i += 2; continue; }
+        if (c === "√") { out.push({ t: "f", f: "sqrt" }); i++; continue; }
+        if (c === "π") { out.push({ t: "n", v: Math.PI }); i++; continue; }
+        if (/[a-z]/i.test(c)) {
+            var k = i;
+            while (k < s.length && /[a-z]/i.test(s.charAt(k))) k++;
+            var w = s.substring(i, k).toLowerCase();
+            if (w === "pi") { out.push({ t: "n", v: Math.PI }); i = k; continue; }
+            if (w === "e") { out.push({ t: "n", v: Math.E }); i = k; continue; }
+            if (w === "mod") { out.push({ t: "m" }); i = k; continue; }
+            if (FUNCS[w] !== undefined) { out.push({ t: "f", f: w }); i = k; continue; }
+            return null;
+        }
         return null;
     }
     return out;
@@ -61,7 +80,10 @@ function evaluate(src) {
         var t = peek(), v = 0;
         if (t === "n") { v = tk[p++].v; }
         else if (t === "(") { p++; v = expr(); if (peek() !== ")") bad = true; else p++; }
-        else if (t === "f") { p++; if (peek() !== "(") { bad = true; } else { p++; v = Math.sqrt(expr()); if (peek() !== ")") bad = true; else p++; } }
+        else if (t === "f") {
+            var fn = FUNCS[tk[p].f]; p++;
+            if (peek() === "n" || peek() === "-") { v = fn(primary()); } else if (peek() !== "(") { bad = true; } else { p++; v = fn(expr()); if (peek() !== ")") bad = true; else p++; }
+        }
         else if (t === "-") { p++; v = -primary(); }
         else if (t === "+") { p++; v = primary(); }
         else { bad = true; }
@@ -75,9 +97,9 @@ function evaluate(src) {
     }
     function term() {
         var v = power();
-        while (peek() === "*" || peek() === "/") {
+        while (peek() === "*" || peek() === "/" || peek() === "m") {
             var op = tk[p++].t, r = power();
-            v = op === "*" ? v * r : v / r;
+            v = op === "*" ? v * r : (op === "/" ? v / r : v % r);
         }
         return v;
     }
@@ -160,24 +182,71 @@ function convert(q) {
     return { line: fmt(v) + " " + show(f) + " =", text: txt + " " + show(t), copy: txt };
 }
 
+function num(x) { return Number(String(x).replace(/,/g, "")); }
+
 function answer(query) {
     var q = String(query || "").trim();
-    if (q.length < 3 || q.length > 80 || !/[0-9]/.test(q))
+    q = q.replace(/^(?:what(?:'s| is)\s+|calc(?:ulate)?\s+)/i, "").replace(/\s*=\s*\??$/, "").trim();
+    if (q.length < 3 || q.length > 80 || !/[0-9πe]/i.test(q))
         return null;
-    var pm = /^([0-9][0-9.,]*)\s*%\s*of\s*([0-9][0-9.,]*)$/i.exec(q);
+    var pm = /^([0-9][0-9.,]*)\s*(?:%|percent)\s*of\s*([0-9][0-9.,]*)$/i.exec(q);
     if (pm) {
-        var pv = Number(pm[1].replace(/,/g, "")) / 100 * Number(pm[2].replace(/,/g, ""));
+        var pv = num(pm[1]) / 100 * num(pm[2]);
         if (!isFinite(pv)) return null;
         return { line: pm[1] + "% of " + pm[2] + " =", text: fmt(pv), copy: fmt(pv) };
     }
+    // "20% off 80", "80 + 15%", "80 - 15%": a price with a percentage taken or added
+    pm = /^([0-9][0-9.,]*)\s*(?:%|percent)\s*off\s*([0-9][0-9.,]*)$/i.exec(q);
+    if (pm) { var a1 = num(pm[2]) * (1 - num(pm[1]) / 100);
+        return isFinite(a1) ? { line: pm[1] + "% off " + pm[2] + " =", text: fmt(a1), copy: fmt(a1) } : null; }
+    pm = /^([0-9][0-9.,]*)\s*([-+])\s*([0-9][0-9.,]*)\s*%$/.exec(q);
+    if (pm) { var a2 = num(pm[1]) * (1 + (pm[2] === "+" ? 1 : -1) * num(pm[3]) / 100);
+        return isFinite(a2) ? { line: pm[1] + " " + (pm[2] === "+" ? "+" : "−") + " " + pm[3] + "% =", text: fmt(a2), copy: fmt(a2) } : null; }
+    // "30 is what % of 120"
+    pm = /^([0-9][0-9.,]*)\s*(?:is\s+)?what\s*(?:%|percent)\s*of\s*([0-9][0-9.,]*)$/i.exec(q);
+    if (pm) { var a3 = num(pm[1]) / num(pm[2]) * 100;
+        return isFinite(a3) ? { line: pm[1] + " of " + pm[2] + " =", text: fmt(a3) + "%", copy: fmt(a3) } : null; }
     var cv = convert(q);
     if (cv) return cv;
     // a sum needs an operator between two things; a bare number or a word is not a sum
-    if (!/[0-9)]\s*[-+*\/^x×÷]\s*[-+(0-9.sp]/i.test(q) && !/sqrt\s*\(/i.test(q))
+    if (!/([0-9)πe]|pi)\s*([-+*\/^x×÷]|mod)\s*[-+(0-9.a-z√π]/i.test(q) && !/(^|[^a-z])(sqrt|cbrt|abs|sin|cos|tan|asin|acos|atan|ln|log|log2|log10|exp|round|floor|ceil)\s*(\(|[0-9])|^√/i.test(q))
         return null;
     var val = evaluate(q);
     if (val === null) return null;
-    var pretty = q.replace(/\s+/g, "").replace(/\*/g, " × ").replace(/\//g, " ÷ ")
-                  .replace(/\+/g, " + ").replace(/([0-9)])-/g, "$1 − ").replace(/\^/g, " ^ ");
+    var pretty = q.replace(/\s+/g, "").replace(/([a-z])([0-9])/g, "$1 $2").replace(/\*/g, " × ").replace(/([0-9)])\s*x\s*([0-9(])/gi, "$1 × $2").replace(/\//g, " ÷ ")
+                  .replace(/\+/g, " + ").replace(/([0-9)])-/g, "$1 − ").replace(/\^/g, " ^ ").replace(/mod/gi, " mod ");
     return { line: pretty + " =", text: fmt(val), copy: fmt(val) };
+}
+
+// "time in Tokyo", "what time is it in new york", "Paris time": the place named, or "" when it is not that kind of question.
+// The zone itself is looked up by clock-io.py `where` (the tz database; QML has none).
+function tzQuery(query) {
+    var q = String(query || "").trim().toLowerCase().replace(/[?.!]+$/, "");
+    if (q.length < 6 || q.length > 48) return "";
+    var m = /^(?:what(?:'s| is)?\s+)?(?:the\s+)?(?:current\s+|local\s+)?time\s+(?:is\s+it\s+)?(?:in|at|for)\s+([a-z][a-z .'_-]*)$/.exec(q)
+         || /^(?:what(?:'s| is)?\s+)?(?:the\s+)?time\s+([a-z][a-z .'_-]*)$/.exec(q)
+         || /^([a-z][a-z .'_-]*?)\s+(?:current\s+|local\s+)?time$/.exec(q);
+    if (!m) return "";
+    var place = m[1].trim().replace(/^the\s+/, "");
+    return place.length >= 2 ? place : "";
+}
+
+// the clock-io.py `where` answer -> the same shape answer() returns
+function tzAnswer(j, fmt, words) {
+    if (!j || !j.ok) return null;
+    var h = j.h, m = j.m;
+    var t = /ap/i.test(fmt || "") ? ((h % 12) === 0 ? 12 : h % 12) + ":" + (m < 10 ? "0" : "") + m + " " + (h < 12 ? "AM" : "PM")
+                                  : (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+    var d = Math.abs(j.diff), dh = Math.floor(d / 60), dm = d % 60;
+    var off = j.diff === 0 ? words.same : (dh + (dm ? ":" + (dm < 10 ? "0" : "") + dm : "") + " h " + (j.diff > 0 ? words.ahead : words.behind));
+    var day = j.day === 0 ? words.today : (j.day > 0 ? words.tomorrow : words.yesterday);
+    return { line: j.city + (j.abbr ? " · " + j.abbr : "") + " · " + day + " · " + off, text: t, copy: t + " " + j.city };
+}
+
+// "define serendipity", "meaning of x", "what does x mean", "x definition": a dictionary question. There is no
+// dictionary installed (no stardict / dict / wordnet), so Start says so instead of pretending to search for a word.
+function isDefineQuery(query) {
+    return /^(?:define|definition of|meaning of|what(?:'s| is| does)\s+(?:the\s+)?meaning of)\s+\S+/i.test(String(query || "").trim())
+        || /^what does\s+\S+.*\s+mean\??$/i.test(String(query || "").trim())
+        || /^\S+\s+(?:definition|meaning)$/i.test(String(query || "").trim());
 }

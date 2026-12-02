@@ -676,7 +676,7 @@ Item {
                                     radius: 4
                                     color: sf.cur ? Theme.soften(Theme.tokenAccentPrimary, 0.16) : (sfh.hovered || sf.kb ? Theme.soften(Theme.text, 0.08) : "transparent")
                                     border.width: sf.kb ? 1 : 0
-                                    border.color: Theme.focusRing
+                                    border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: keyboard row edge
                                 }
                                 Column {
                                     anchors.verticalCenter: parent.verticalCenter
@@ -688,7 +688,7 @@ Item {
                                         renderType: Theme.textCrisp
                                         text: sf.modelData.name
                                         font.family: g.monoFamily
-                                        font.pixelSize: 11
+                                        font.pixelSize: Theme.typePx(11)
                                         color: sf.cur ? Theme.text : Theme.textMuted
                                     }
                                     Text {
@@ -877,7 +877,7 @@ Item {
                             renderType: Theme.textCrisp
                             text: g.host && g.host.runCmd ? "$ " + g.host.runCmd : ""
                             font.family: g.monoFamily
-                            font.pixelSize: 11
+                            font.pixelSize: Theme.typePx(11)
                             color: Theme.textMuted
                         }
                     }
@@ -914,7 +914,7 @@ Item {
                                     renderType: Theme.textCrisp
                                     text: g.host ? g.host.runOut : ""
                                     font.family: g.monoFamily
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.typePx(11)
                                     color: Theme.text
                                 }
                                 Text {
@@ -924,7 +924,7 @@ Item {
                                     renderType: Theme.textCrisp
                                     text: g.host ? g.host.runErr : ""
                                     font.family: g.monoFamily
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.typePx(11)
                                     color: Theme.danger
                                 }
                             }
@@ -986,7 +986,7 @@ Item {
                             radius: 4
                             color: frh.hovered || fr.kb ? Theme.soften(Theme.text, 0.08) : "transparent"
                             border.width: fr.kb ? 1 : 0
-                            border.color: Theme.focusRing
+                            border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: keyboard row edge
                         }
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
@@ -1108,7 +1108,7 @@ Item {
                             radius: 4
                             color: cr.flash ? Theme.soften(Theme.tokenAccentPrimary, 0.28) : (crh.hovered || cr.kb ? Theme.soften(Theme.text, 0.08) : "transparent")
                             border.width: cr.kb ? 1 : 0
-                            border.color: Theme.focusRing
+                            border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: keyboard row edge
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                         }
                         Text {
@@ -1249,7 +1249,7 @@ Item {
                                 radius: 4
                                 color: nrh.hovered || nr.kb || nr.opened ? Theme.soften(Theme.text, 0.06) : "transparent"
                                 border.width: nr.kb ? 1 : 0
-                                border.color: Theme.focusRing
+                                border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: keyboard row edge
                             }
                             Rectangle {
                                 x: Theme.s2; y: 8; width: 3; height: parent.height - 16; radius: 1.5

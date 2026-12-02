@@ -27,7 +27,7 @@ Item {
             visible: nx.caption !== ""
             text: nx.caption
             anchors.verticalCenter: parent.verticalCenter
-            font.family: FaceKit.fNum; font.pixelSize: 12; color: FaceKit.instMuted
+            font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12); color: FaceKit.instMuted
         }
         Text {
             renderType: Theme.textCrisp
@@ -35,7 +35,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, nx.width - 16 - nx.caption.length * 8 - valueText.implicitWidth - 24)
             elide: Text.ElideRight
-            font.family: FaceKit.fNum; font.pixelSize: 12; font.weight: Font.DemiBold
+            font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12); font.weight: Font.DemiBold
             color: FaceKit.text
         }
     }
@@ -46,6 +46,6 @@ Item {
         height: 16
         verticalAlignment: Text.AlignVCenter
         text: nx.value
-        font.family: FaceKit.fNum; font.pixelSize: 12; color: FaceKit.instMuted
+        font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12); color: FaceKit.instMuted
     }
 }

@@ -42,7 +42,8 @@ pragma ComponentBehavior: Bound
 // 2. Esc closes the window — but only when the app did not use the key
 //    itself: the handler sits on the content FocusScope, so it only sees an
 //    Esc that nothing inside accepted (a sheet, a preview, a search box).
-//    `escCloses: false` opts an app out (Notes: an editor's Esc is not ours).
+//    `escCloses: false` opts an app out; Notes, Files, Calendar and Reader are out by default (audit M2: a working app's
+//    Esc is for cancelling and deselecting, never for losing the window).
 // 3. The window remembers its size per app in
 //    ~/.config/nyxus/winsize-<key>.json (written after a resize settles,
 //    read once at start). No polling: one debounced write per resize.
@@ -67,7 +68,11 @@ FloatingWindow {
 
     // ── apps step 5 ─────────────────────────────────────────────────
     property string helpSlug: win.helpSlugFor(win.iconName)
-    property bool escCloses: win.iconName !== "nyxus-notes"
+    // Esc closes a window only for viewers and utility windows. In a WORKING / DOCUMENT app an Esc that nothing
+    // used (cancel a field, deselect, close a sheet) must never throw away the window, as on Windows and macOS
+    // (audit M2): Notes, Files, Calendar and Reader keep their windows on Esc. Ctrl+W / Alt+F4 / the close button close them.
+    readonly property var escKeeps: ["nyxus-notes", "nyxus-files", "nyxus-calendar", "nyxus-reader"]
+    property bool escCloses: win.escKeeps.indexOf(win.iconName) < 0
     property string sizeKey: win.iconName.length ? win.iconName : win.titleText
     readonly property bool helpVisible: win.helpSlug.length > 0
     function helpSlugFor(icon) {
@@ -298,6 +303,10 @@ FloatingWindow {
 
     // ── chrome ───────────────────────────────────────────────────────
     ColumnLayout {
+        // B7: the window's own title is the QWindow title; the content pane says what app it is
+        Accessible.role: Accessible.Pane
+        Accessible.name: win.titleText
+        Accessible.description: win.subtitleText
         anchors.fill: parent
         anchors.margins: 1
         spacing: 0

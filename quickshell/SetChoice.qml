@@ -113,6 +113,13 @@ Item {
     // an empty value pill is not a control: no Tab stop, nothing to open (verifier round 2, F5.2); it is
     // drawn as the plain text of `emptyText` (below), not as a greyed pill
     activeFocusOnTab: choice._opts.length > 0
+    // B7: "<row title>, <current choice>"; the open list is a menu, each option a menu item
+    Accessible.role: choice.segmented ? Accessible.RadioButton : Accessible.ComboBox
+    Accessible.name: Theme.a11yLabel(choice)
+    Accessible.description: choice.currentLabel
+    Accessible.focusable: choice._opts.length > 0
+    Accessible.checkable: choice.segmented
+    Accessible.checked: choice.segmented
     opacity: choice.enabled ? 1.0 : 0.4
     // THE OPEN LIST IS OPERATED FROM THE KEYBOARD (lane 1, 2026-11-28, "no dead ends"): Space / Enter
     // opened the list, and then no key could move in it, pick from it or close it; only the pointer
@@ -236,7 +243,7 @@ Item {
                 color: seg.on ? Theme.soften(Theme.accent, 0.30)
                               : Theme.soften(Theme.textDim, seg.lit ? Theme.aRim : 0.08)
                 border.width: 1
-                border.color: seg.on ? Theme.soften(Theme.accent, 0.9)
+                border.color: seg.on ? Theme.soften(Theme.copper, 0.8)     // copper weave
                                      : Theme.soften(Theme.lookSeam, seg.lit ? Theme.aFocus : 0.6)
                 Text {
                     renderType: Theme.textCrisp
@@ -249,6 +256,11 @@ Item {
                     font.weight: seg.on ? Font.DemiBold : Font.Normal
                 }
                 HoverHandler { id: segHov; enabled: choice.enabled; cursorShape: Qt.PointingHandCursor }
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: seg.modelData.label
+                Accessible.checkable: true
+                Accessible.checked: seg.on
+                Accessible.onPressAction: choice.select(seg.modelData.value)
                 TapHandler { id: segTap; enabled: choice.enabled; onTapped: choice.select(seg.modelData.value) }
             }
         }
@@ -260,8 +272,8 @@ Item {
         anchors.margins: -3
         radius: Theme.r1 + 3
         color: "transparent"
-        border.width: 2
-        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        border.width: Theme.focusW
+        border.color: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
     }
 
     // ── MENU BUTTON ─────────────────────────────────────────────────────
@@ -285,9 +297,10 @@ Item {
         radius: Theme.r1
         color: choice._opts.length === 0 ? "transparent"
              : Theme.soften(Theme.textDim, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
-        border.width: choice._opts.length === 0 ? 0 : (choice.activeFocus ? 2 : 1)
-        border.color: choice.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
-                    : Theme.soften(Theme.lookSeam, (btnHov.hovered || menu.open) ? Theme.aFocus : Theme.aStrong)
+        border.width: choice._opts.length === 0 ? 0 : (choice.activeFocus ? Theme.focusW : 1)
+        border.color: choice.activeFocus ? Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
+                    : (btnHov.hovered || menu.open) ? Theme.soften(Theme.copper, 0.5)
+                    : Theme.soften(Theme.lookSeam, Theme.aStrong)
 
         Text {
             renderType: Theme.textCrisp

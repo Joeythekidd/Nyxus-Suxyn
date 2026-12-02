@@ -689,6 +689,8 @@ ShellRoot {
             LinkWatch.start();
             RecordWatch.start();
             UpdateWatch.start();
+            UpdateReport.start();
+            DiskGuardian.start();
             // to-do S2: the user's own binds (Settings ▸ Keyboard shortcuts)
             // come back at login and after every Hyprland reload.
             UserBinds.start();

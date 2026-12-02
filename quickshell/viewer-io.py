@@ -807,7 +807,7 @@ def _publish(tmp: Path, folder: Path, stem: str, ext: str, tag: str, exact: Path
         except OSError:
             # a filesystem without hard links: claim the name with O_EXCL, then move the bytes in
             try:
-                fd = os.open(dest, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+                fd = os.open(dest, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
             except FileExistsError:
                 n += 1
                 continue

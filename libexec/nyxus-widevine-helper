@@ -6,7 +6,8 @@
 #
 # No arguments. Does NOT download. The user-facing nyxus-watch fetched
 # Chrome's .deb into /run/user/$UID/nyxus-widevine-stage; this copies that
-# tree to /usr/lib/chromium/WidevineCdm (the path extra/chromium actually
+# tree (after an O_NOFOLLOW read and a pinned sha256 check, S-12b) to
+# /usr/lib/chromium/WidevineCdm (the path extra/chromium actually
 # loads). Baking the CDM onto the ISO is redistribution (WIP-500). This is
 # a use of the component on this machine.
 set -euo pipefail
@@ -24,53 +25,85 @@ fi
 uid="$PKEXEC_UID"
 [[ "$uid" =~ ^[0-9]+$ ]] || { echo "nyxus-widevine-helper: bad PKEXEC_UID" >&2; exit 2; }
 
-stage="/run/user/${uid}/nyxus-widevine-stage"
-so="${stage}/_platform_specific/linux_x64/libwidevinecdm.so"
-man="${stage}/manifest.json"
-dest="/usr/lib/chromium/WidevineCdm"
+dest="${NYXUS_WIDEVINE_DEST:-/usr/lib/chromium/WidevineCdm}"
+stage="${NYXUS_WIDEVINE_STAGE:-/run/user/${uid}/nyxus-widevine-stage}"
+pinned="${NYXUS_WIDEVINE_PINNED:-/usr/local/share/nyxus/widevine-pinned.sha256}"
 
-if [[ ! -d /usr/lib/chromium ]]; then
+if [[ -z "${NYXUS_WIDEVINE_STAGE:-}" && ! -d /usr/lib/chromium ]]; then
   echo "nyxus-widevine-helper: Chromium is not installed at /usr/lib/chromium" >&2
   exit 2
 fi
 
-stage_real=$(realpath -e "$stage") || {
-  echo "nyxus-widevine-helper: stage missing ($stage)" >&2
-  exit 2
-}
-want="/run/user/${uid}/nyxus-widevine-stage"
-[[ "$stage_real" == "$want" ]] || {
-  echo "nyxus-widevine-helper: stage path refused" >&2
-  exit 2
-}
-
-so_real=$(realpath -e "$so") || {
-  echo "nyxus-widevine-helper: libwidevinecdm.so missing" >&2
-  exit 2
-}
-[[ "$so_real" == "$stage_real"/* ]] || {
-  echo "nyxus-widevine-helper: .so escaped the stage" >&2
-  exit 2
-}
-
-# ELF magic — refuse a swapped-in script.
-hdr=$(head -c 4 "$so_real" || true)
-[[ "$hdr" == $'\x7fELF' ]] || {
-  echo "nyxus-widevine-helper: libwidevinecdm.so is not an ELF" >&2
-  exit 2
-}
-
-[[ -f "$man" ]] || {
-  echo "nyxus-widevine-helper: manifest.json missing" >&2
-  exit 2
-}
-
-install -d -m 0755 "${dest}/_platform_specific/linux_x64"
-install -m 0644 "$man" "${dest}/manifest.json"
-if [[ -f "${stage}/LICENSE" ]]; then
-  install -m 0644 "${stage}/LICENSE" "${dest}/LICENSE"
-fi
-install -m 0644 "$so_real" "${dest}/_platform_specific/linux_x64/libwidevinecdm.so"
-
-echo "Widevine installed for Chromium"
-exit 0
+# S-12b. The stage lives in a directory the user controls, so nothing here
+# trusts a path twice: every component is opened with O_NOFOLLOW relative to a
+# directory fd, the bytes are read once into memory, the library's sha256 must
+# be in the root-owned pinned list, and the files are installed from those
+# verified bytes (never re-read from the stage).
+exec python3 -I -c '
+import os, sys, json, hashlib, stat, tempfile
+uid, stage, dest, pinned = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+def die(m): sys.stderr.write("nyxus-widevine-helper: %s\n" % m); sys.exit(2)
+FL = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
+try:
+    sfd = os.open(stage, FL | os.O_DIRECTORY)
+except OSError as e:
+    die("stage missing or not a plain directory (%s)" % e.strerror)
+st = os.fstat(sfd)
+if st.st_uid != uid or (st.st_mode & 0o022):
+    die("stage must be owned by you and not group/world writable")
+def sub(dirfd, name):
+    try: return os.open(name, FL | os.O_DIRECTORY, dir_fd=dirfd)
+    except OSError as e: die("stage layout refused at %s (%s)" % (name, e.strerror))
+def slurp(dirfd, name, cap, required=True):
+    try: fd = os.open(name, FL | os.O_NONBLOCK, dir_fd=dirfd)
+    except OSError as e:
+        if not required and e.errno == 2: return None
+        die("%s refused (%s)" % (name, e.strerror))
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode): die("%s is not a regular file" % name)
+        buf = b""
+        while len(buf) <= cap:
+            chunk = os.read(fd, 1 << 20)
+            if not chunk: break
+            buf += chunk
+        if len(buf) > cap: die("%s is larger than %d bytes" % (name, cap))
+        return buf
+    finally:
+        os.close(fd)
+d1 = sub(sfd, "_platform_specific"); d2 = sub(d1, "linux_x64")
+so = slurp(d2, "libwidevinecdm.so", 96 << 20)
+man = slurp(sfd, "manifest.json", 1 << 16)
+lic = slurp(sfd, "LICENSE", 1 << 20, required=False)
+if so[:4] != b"\x7fELF": die("libwidevinecdm.so is not an ELF")
+try: json.loads(man)
+except ValueError: die("manifest.json is not valid JSON")
+digest = hashlib.sha256(so).hexdigest()
+ok = False
+try:
+    pfd = os.open(pinned, FL)
+    pst = os.fstat(pfd)
+    if pst.st_uid != 0 or (pst.st_mode & 0o022): die("pinned list must be root-owned and not group/world writable")
+    for ln in os.read(pfd, 1 << 20).decode("utf-8", "replace").splitlines():
+        t = ln.split("#")[0].split()
+        if t and t[0].lower() == digest: ok = True
+    os.close(pfd)
+except FileNotFoundError:
+    pass
+except OSError as e:
+    die("cannot read the pinned list (%s)" % e.strerror)
+if not ok:
+    die("libwidevinecdm.so sha256 %s is not in %s; add it there only if you fetched this build from Google yourself" % (digest, pinned))
+def put(path, data):
+    os.makedirs(os.path.dirname(path), mode=0o755, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".wv.")
+    try:
+        os.write(fd, data); os.fchmod(fd, 0o644); os.close(fd); os.replace(tmp, path)
+    except BaseException:
+        try: os.unlink(tmp)
+        except OSError: pass
+        raise
+put(os.path.join(dest, "_platform_specific/linux_x64/libwidevinecdm.so"), so)
+put(os.path.join(dest, "manifest.json"), man)
+if lic is not None: put(os.path.join(dest, "LICENSE"), lic)
+print("Widevine installed for Chromium (sha256 %s)" % digest)
+' "$uid" "$stage" "$dest" "$pinned"

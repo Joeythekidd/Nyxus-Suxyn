@@ -402,7 +402,7 @@ PY
       || { echo "missing: ${SYSDEF_HELPER}" >&2; exit 3; }
     # polkit policy com.nyxus.sound.set-system-default targets exactly
     # this binary path — no shell, no arguments, no env injection.
-    pkexec "${SYSDEF_HELPER}" || exit 4
+    /usr/bin/pkexec "${SYSDEF_HELPER}" || exit 4
     ;;
   reset)
     require gsettings

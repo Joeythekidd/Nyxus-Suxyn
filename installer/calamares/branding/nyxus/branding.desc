@@ -53,10 +53,10 @@ strings:
     versionedName:       "Nyxus Suxyn · __ISO_DATE__"
     shortVersionedName:  "Nyxus Suxyn"
     bootloaderEntryName: "Nyxus Suxyn"
-    productUrl:          "https://ikswognereisj-ctrl.github.io/Nyxus-Suxyn/"
-    supportUrl:          "https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn"
-    knownIssuesUrl:      "https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn/issues"
-    releaseNotesUrl:     "https://ikswognereisj-ctrl.github.io/Nyxus-Suxyn/"
+    productUrl:          "https://joeythekidd.github.io/Nyxus-Suxyn/"
+    supportUrl:          "https://github.com/Joeythekidd/Nyxus-Suxyn"
+    knownIssuesUrl:      "https://github.com/Joeythekidd/Nyxus-Suxyn/issues"
+    releaseNotesUrl:     "https://joeythekidd.github.io/Nyxus-Suxyn/"
     donateUrl:           ""
 
 images:

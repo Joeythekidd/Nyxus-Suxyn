@@ -91,7 +91,7 @@ cmd_set() {
   local mode="$1"
   case "${mode}" in off|perscan|always) ;; *) die "bad mode: ${mode}";; esac
   log "set mode -> ${mode}"
-  command -v pkexec >/dev/null || die "pkexec not found"
+  [[ -x /usr/bin/pkexec ]] || die "pkexec not found"
 
   # Build the override file body as a real NM keyfile snippet. NM only
   # honors [device]/[connection] (NOT the *-mac-randomization variants
@@ -137,16 +137,19 @@ NM
 )" ;;
   esac
 
-  # Stage to a tempfile so we don't have to escape the heredoc through pkexec
-  local tmp; tmp="$(mktemp -t nyxus-mac-XXXXXX.conf)"
-  printf '%s\n' "${body}" >"${tmp}"
-  pkexec sh -c "
-    install -m 0644 -o root -g root '${tmp}' '${NM_OV}'
-    systemctl reload NetworkManager 2>/dev/null \
-      || systemctl restart NetworkManager
-  "
+  # S-6/S-5: the body goes to the root side on STDIN and is staged there (a root-made temp
+  # file); no user-owned /tmp file exists that could be swapped between prompt and install,
+  # and no value is spliced into a root shell string ($1 is a positional argument).
+  printf '%s\n' "${body}" | /usr/bin/pkexec /usr/bin/sh -c '
+    set -e
+    t=$(mktemp "$1.XXXXXX")
+    trap '"'"'rm -f "$t"'"'"' EXIT
+    cat > "$t"
+    chown root:root "$t"; chmod 0644 "$t"
+    mv -f "$t" "$1"
+    systemctl reload NetworkManager 2>/dev/null || systemctl restart NetworkManager
+  ' sh "${NM_OV}"
   local rc=$?
-  rm -f "${tmp}"
   [[ ${rc} -eq 0 ]] || die "pkexec failed"
   printf 'mode -> %s (override: %s)\n' "${mode}" "${NM_OV}"
 }
@@ -154,11 +157,14 @@ NM
 cmd_once() {
   local iface="$1"
   command -v macchanger >/dev/null || die "macchanger not installed"
-  pkexec sh -c "
-    ip link set '${iface}' down
-    macchanger -r '${iface}'
-    ip link set '${iface}' up
-  " || die "pkexec failed"
+  # S-6: an interface name can contain ' and ; (hostile netns / USB NIC). Kernel limit is 15
+  # chars; allow only the safe set, and pass it as a positional argument, never inside the string.
+  [[ "${iface}" =~ ^[A-Za-z0-9_.-]{1,15}$ ]] || die "refusing odd interface name: ${iface}"
+  /usr/bin/pkexec /usr/bin/sh -c '
+    ip link set "$1" down
+    macchanger -r "$1"
+    ip link set "$1" up
+  ' sh "${iface}" || die "pkexec failed"
   printf 'randomized: %s\n' "${iface}"
 }
 

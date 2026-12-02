@@ -33,7 +33,7 @@ Rectangle {
             renderType: Theme.textCrisp
             text: "NYXUS MEDIA"
             color: "#00e5ff"
-            font.pixelSize: 18
+            font.pixelSize: Theme.typePx(18)
             font.letterSpacing: 4
         }
         Text {
@@ -50,7 +50,7 @@ Rectangle {
             renderType: Theme.textCrisp
             text: MediaSource.displaySubtitle
             color: "#e8e4dc"
-            font.pixelSize: 18
+            font.pixelSize: Theme.typePx(18)
             width: parent.width
             elide: Text.ElideRight
         }

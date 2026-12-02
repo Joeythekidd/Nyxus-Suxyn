@@ -74,8 +74,8 @@ SetPage {
     // connection is the live one, `nmcli connection up <UUID>` — behind an
     // explicit two-tap Apply that says the link drops for a moment. Secrets
     // never sit in argv where nmcli allows otherwise: the hotspot password
-    // goes in on stdin to a tiny sh, and an empty field lets NetworkManager
-    // generate one (no secret in any argv at all). See the hotspot note.
+    // goes in on stdin to a tiny sh and on to the nmcli editor, and an empty field lets
+    // NetworkManager generate one (no secret in any argv at all). See the hotspot note.
     readonly property string hotspotName: "Nyxus hotspot"
     property string airNote: ""
     property bool airWant: false
@@ -438,7 +438,13 @@ SetPage {
     Process {
         id: joiner
         running: false
-        command: ["nmcli", "device", "wifi", "connect", page.joinName, "password", page.joinPass]
+        // S-10: the password goes in on stdin (`--ask`), never on the command line where any
+        // local user can read it from /proc/<pid>/cmdline.
+        stdinEnabled: true
+        command: page.joinPass.length > 0
+            ? ["nmcli", "--ask", "device", "wifi", "connect", page.joinName]
+            : ["nmcli", "device", "wifi", "connect", page.joinName]
+        onStarted: { if (page.joinPass.length > 0) joiner.write(page.joinPass + "\n"); joiner.stdinEnabled = false; }
         onExited: function (code) {
             page.joinPass = "";
             if (code === 0) {
@@ -470,6 +476,8 @@ SetPage {
     Process {
         id: hiddenJoin
         running: false
+        stdinEnabled: true     // S-10: password on stdin (`nmcli --ask`), not on the command line
+        onStarted: { if (page.joinPass.length > 0) hiddenJoin.write(page.joinPass + "\n"); hiddenJoin.stdinEnabled = false; }
         stderr: StdioCollector { id: hiddenErr }
         onExited: function (code) {
             if (code === 0) {
@@ -963,18 +971,21 @@ SetPage {
         id: hsStart
         running: false
         stdinEnabled: true
-        // The password (if any) arrives on stdin, never on this argv. nmcli
-        // has no stdin form for `hotspot`, so a typed password does reach
-        // nmcli's own argv for the second it runs; leave the field empty and
-        // NetworkManager generates one, then "Show" reads it back.
+        // The password (if any) arrives on stdin, never on any argv. nmcli has no stdin form
+        // for `hotspot`, so the hotspot starts with a generated password and the chosen one is
+        // then set through the nmcli editor, fed on stdin (printf is a shell builtin), and the
+        // profile is brought up again. An empty field keeps the generated one ("Show" reads it).
         // ifname only when the device list named one: NetworkManager picks the Wi-Fi device itself
         // otherwise, so the hotspot is offered whenever the page has Wi-Fi (Sys.hasWifi), the same
         // test as every other section (it hid while the name and password fields still showed)
         command: ["sh", "-c",
-            'IFS= read -r p || p=""; '
+            'IFS= read -r p || p=""; nm=$2; '
           + 'if [ -n "$1" ]; then set -- ifname "$1" con-name "$2" ssid "$3"; else set -- con-name "$2" ssid "$3"; fi; '
-          + 'if [ -n "$p" ]; then exec nmcli -w 30 device wifi hotspot "$@" password "$p"; '
-          + 'else exec nmcli -w 30 device wifi hotspot "$@"; fi',
+          + 'nmcli -w 30 device wifi hotspot "$@" || exit $?; '
+          + '[ -n "$p" ] || exit 0; '
+          + 'printf "set wifi-sec.psk %s\\nsave persistent\\nquit\\n" "$p" | nmcli connection edit id "$nm" >/dev/null '
+          + '|| { echo "the hotspot is on with a generated password; setting yours failed" >&2; exit 1; }; '
+          + 'exec nmcli -w 30 connection up id "$nm"',
             "sh", page.wifiIf, page.hotspotName, page.hsSsid]
         onStarted: {
             hsStart.write(page.hsPass + "\n");
@@ -1201,8 +1212,9 @@ SetPage {
                         page.actSsid = n;
                         netActMark.request(true);
                         hiddenJoin.command = page.joinPass.length > 0
-                            ? ["nmcli", "--wait", "25", "device", "wifi", "connect", n, "password", page.joinPass, "hidden", "yes"]
+                            ? ["nmcli", "--ask", "--wait", "25", "device", "wifi", "connect", n, "hidden", "yes"]
                             : ["nmcli", "--wait", "25", "device", "wifi", "connect", n, "hidden", "yes"];
+                        hiddenJoin.stdinEnabled = true;
                         hiddenJoin.running = true;
                         return;
                     }

@@ -13,8 +13,8 @@
 #  Surface area (ALL default OFF):
 #    1. Time limits         — daily allowance + bedtime window
 #    2. App allowlist       — block a curated set of apps from launching
-#    3. Web filter          — sync to /etc/hosts.d/parental-blocklist
-#    4. SafeSearch          — DNS rewrite to family-safe resolvers
+#    3. Web filter          — category blocklists as a managed block in /etc/hosts
+#    4. SafeSearch          — Google/Bing/YouTube/DuckDuckGo pinned to their safe endpoints (hosts)
 #    5. Pause now           — single click freezes the user session
 #
 #  Everything is local. No external accounts, no cloud sync.
@@ -426,6 +426,46 @@ def _pkexec(*args: str) -> tuple[bool, str]:
     return True, proc.stdout.strip()
 
 
+WEB_CATEGORIES = [
+    ("adult",    "Adult sites",       "Pornography and live-cam sites."),
+    ("gambling", "Gambling",          "Betting, casinos and poker."),
+    ("violence", "Graphic violence",  "Shock and gore sites."),
+    ("dating",   "Dating",            "Dating apps and sites."),
+    ("social",   "Social networks",   "Facebook, Instagram, TikTok, Reddit, Discord and similar."),
+    ("bypass",   "Bypass sites",      "Web proxies and unblockers that defeat the filter."),
+]
+_BEGIN = "# >>> NYXUS PARENTAL (managed block, do not edit) >>>"
+_END = "# <<< NYXUS PARENTAL <<<"
+
+
+def _filter_status(hosts: str = "/etc/hosts") -> str:
+    """Truthful one-paragraph state, counted from the live hosts file."""
+    try:
+        lines = Path(hosts).read_text().splitlines()
+    except OSError as exc:
+        return f"Could not read {hosts}: {exc}"
+    inb, blocked, safe = False, set(), set()
+    for ln in lines:
+        t = ln.strip()
+        if t == _BEGIN:
+            inb = True
+        elif t == _END:
+            inb = False
+        elif inb and t and not t.startswith("#"):
+            parts = t.split()
+            if len(parts) >= 2 and parts[0] == "0.0.0.0":
+                blocked.add(parts[1])
+            elif len(parts) >= 2 and parts[0] != "::":
+                safe.add(parts[1])
+    if not blocked and not safe:
+        return "Nothing is blocked and SafeSearch is not enforced."
+    out = []
+    out.append(f"{len(blocked)} site names blocked." if blocked else "No sites blocked.")
+    out.append(f"SafeSearch pinned for {len(safe)} names." if safe
+               else "SafeSearch not enforced.")
+    return " ".join(out)
+
+
 def _read_policy() -> dict[str, Any]:
     """Read /etc/nyxus/parental.toml. Returns the all-OFF default if missing.
 
@@ -573,22 +613,44 @@ class ParentalWindow(Adw.ApplicationWindow):
         page.add(al)
 
         # Web filter.
-        wf = Adw.PreferencesGroup(title="Web Filter")
+        wf = Adw.PreferencesGroup(
+            title="Web Filter",
+            description=("Blocks names in /etc/hosts, which every normal app "
+                         "on this device resolves through. Starter lists, not "
+                         "exhaustive. A browser set to DNS-over-HTTPS, a VPN or "
+                         "a proxy site can get around it (the Bypass sites "
+                         "category blocks common ones)."),
+        )
         self.wf_row = Adw.SwitchRow(
-            title="Block adult/violent sites",
-            subtitle="Syncs a curated blocklist into /etc/hosts.d/.",
+            title="Block sites by category",
+            subtitle="Writes the chosen categories into /etc/hosts.",
             active=self.policy["web_filter"]["enabled"],
         )
         self.wf_row.connect("notify::active", lambda *_: self._save())
         wf.add(self.wf_row)
 
+        chosen = self.policy["web_filter"].get("categories")
+        if chosen is None:
+            chosen = ["adult", "gambling", "violence"]
+        self.cat_rows = {}
+        for key, title, sub in WEB_CATEGORIES:
+            row = Adw.SwitchRow(title=title, subtitle=sub, active=key in chosen)
+            row.connect("notify::active", lambda *_: self._save())
+            self.cat_rows[key] = row
+            wf.add(row)
+
         self.ss_row = Adw.SwitchRow(
-            title="SafeSearch DNS",
-            subtitle="Route to OpenDNS FamilyShield (208.67.222.123).",
+            title="SafeSearch",
+            subtitle="Forces Google, Bing, YouTube (strict) and DuckDuckGo to their safe-search addresses.",
             active=self.policy["safesearch"]["enabled"],
         )
         self.ss_row.connect("notify::active", lambda *_: self._save())
         wf.add(self.ss_row)
+
+        self.status_row = Adw.ActionRow(title="What is on right now")
+        self.status_row.set_subtitle_lines(0)
+        wf.add(self.status_row)
+        self._refresh_status()
         _band(wf)
         page.add(wf)
 
@@ -627,7 +689,7 @@ class ParentalWindow(Adw.ApplicationWindow):
     def _sync_sensitivity(self) -> None:
         on = self.master_row.get_active()
         for row in (self.tl_row, self.daily, self.al_row,
-                    self.wf_row, self.ss_row):
+                    self.wf_row, self.ss_row, *self.cat_rows.values()):
             row.set_sensitive(on)
         # The locked note is the OFF state's content. It goes when there is
         # something real to look at instead.
@@ -680,6 +742,7 @@ class ParentalWindow(Adw.ApplicationWindow):
             },
             "web_filter": {
                 "enabled":   self.wf_row.get_active(),
+                "categories": [k for k, r in self.cat_rows.items() if r.get_active()],
                 "blocklist": self.policy["web_filter"].get("blocklist", []),
             },
             "safesearch": {"enabled": self.ss_row.get_active()},
@@ -702,8 +765,13 @@ class ParentalWindow(Adw.ApplicationWindow):
         if proc.returncode == 0:
             self.policy = snap
             self._flash("Saved.", success=True)
+            self._refresh_status()
         else:
             self._flash(f"Save failed: {proc.stderr.strip()}", success=False)
+
+    def _refresh_status(self) -> None:
+        """Say what is really in /etc/hosts, read back from the file itself."""
+        self.status_row.set_subtitle(_filter_status())
 
     def _flash(self, msg: str, *, success: bool) -> None:
         self.banner.set_title(msg)

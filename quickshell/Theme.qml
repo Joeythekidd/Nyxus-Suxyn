@@ -65,6 +65,20 @@ Singleton {
     // tokens are derived darker/brighter so Settings ▸ Accessibility stops
     // claiming a shell skin it did not own.
     readonly property bool highContrast: Prefs.highContrast
+    // B7 accessibility: the keyboard focus ring is 2 px; High contrast makes it 3 px and fully opaque.
+    readonly property int focusW: highContrast ? 3 : 2
+    readonly property real focusA: highContrast ? 1.0 : aFocus
+    // The accessible name of a control that has no label of its own (a switch, slider or choice sits
+    // in a row that carries the title): the nearest ancestor's title / label / text.
+    function a11yLabel(item) {
+        for (var p = item ? item.parent : null, n = 0; p && n < 12; p = p.parent, n++) {
+            var t = p.title;
+            if (typeof t === "string" && t.length > 0) return t;
+            t = p.label;
+            if (typeof t === "string" && t.length > 0) return t;
+        }
+        return "";
+    }
     // ICE glacier, never remapped. paintLayers.glacier becomes magma when
     // MAGMA is on; hairlines still read this.
     readonly property var iceLayer: ["#33EEFF", "#123C80", "#2B0C80", "#6A2EC8", "#2E92E8", "#F7A2FF", "#FAF6FF"]
@@ -1412,7 +1426,7 @@ Singleton {
     // 7-stop when MAGMA is on, so lookLayer is always paintLayers.glacier.
     readonly property var lookLayer: paintLayers.glacier
     // MAGMA hairline is pale glacier (#F2B5FF), not magma[4]. Fills stay ember.
-    readonly property color lookSeam: lookMagma ? "#501f1a" : lookLayer[4]
+    readonly property color lookSeam: highContrast ? (lookMagma ? "#c98a7a" : "#9fb4e6") : (lookMagma ? "#501f1a" : lookLayer[4])
     // ICE stays 1 px. MAGMA needs 2 or the glacier line vanishes into ember.
     readonly property int lookOutlineW: lookMagma ? 2 : 1
     readonly property color lookPale: lookLayer[5]

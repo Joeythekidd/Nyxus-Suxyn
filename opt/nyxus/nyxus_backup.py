@@ -103,7 +103,7 @@ HELPER_DEFAULT = "/usr/local/libexec/nyxus-backup-helper"
 HELPER_OVERRIDE = os.environ.get("NYXUS_BACKUP_HELPER") or ""
 HELPER = HELPER_OVERRIDE or HELPER_DEFAULT
 HAS_HELPER = bool(HELPER) and Path(HELPER).exists()
-HAS_PKEXEC = bool(have("pkexec"))
+HAS_PKEXEC = os.access("/usr/bin/pkexec", os.X_OK)   # S-1
 HAS_SNAPPER = bool(have("snapper"))
 HAS_TIMESHIFT = bool(have("timeshift"))
 
@@ -113,7 +113,7 @@ def helper_argv(action: str, *args: str) -> list[str]:
     base = [HELPER, action, *args]
     if HELPER_OVERRIDE:
         return base
-    return ["pkexec", *base]
+    return ["/usr/bin/pkexec", *base]
 
 
 def backend_name() -> str:

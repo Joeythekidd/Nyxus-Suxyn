@@ -764,7 +764,7 @@ def _mb_artist_genre(name: str, timeout: float = 12.0) -> str:
         req = urllib.request.Request(url, headers={
             # MusicBrainz requires an identifying agent and 403s without one.
             "User-Agent": "NyxusSuxyn-Media/1.0 "
-                          "( https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn )",
+                          "( https://github.com/Joeythekidd/Nyxus-Suxyn )",
         })
         data = None
         # One retry. A 503 here is MusicBrainz asking us to slow down, not

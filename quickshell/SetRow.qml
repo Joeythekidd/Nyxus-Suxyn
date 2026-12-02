@@ -368,6 +368,13 @@ Item {
         if (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier)) { row._keyMenu(); e.accepted = true; }
     }
     activeFocusOnTab: row.navigates && row.available
+    // B7: "<title>, <caption>, <value>" for a reader; a row that only carries a control is a list item, and the
+    // control inside it (switch, slider, choice) says its own state under this title
+    Accessible.role: row.navigates ? Accessible.Button : Accessible.ListItem
+    Accessible.name: row.sub.length > 0 ? row.title + ", " + row.sub : row.title
+    Accessible.description: row.valueText.length > 0 ? row.valueText : row.chip
+    Accessible.focusable: row.navigates && row.available
+    Accessible.onPressAction: if (row.navigates && row.available) row.activated()
     Keys.onReturnPressed: if (row.navigates && row.available) row.activated()
     Keys.onEnterPressed:  if (row.navigates && row.available) row.activated()
     Keys.onSpacePressed:  if (row.navigates && row.available) row.activated()

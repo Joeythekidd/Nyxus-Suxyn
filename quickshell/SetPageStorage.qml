@@ -34,6 +34,8 @@ SetPage {
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
+    // Privileged calls: a root-owned-only PATH (never the caller's ~/.local/bin). S-1.
+    readonly property string rootPath: "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin"
 
     title: qsTr("Storage")
     blurb: qsTr("Disks, free space, and what is mounted.")
@@ -80,6 +82,16 @@ SetPage {
         diskList.running = true;
         trashWeeklyProbe.running = true;
         measure.running = true;
+        // arrived from the low-disk-space toast (DiskGuardian): count everything at once
+        if (Bus.storageAuto) {
+            Bus.storageAuto = false;
+            page.analyse();
+        }
+    }
+    Connections {
+        target: Bus
+        // the page is already open when the toast is tapped
+        function onStorageAutoChanged() { if (Bus.storageAuto) { Bus.storageAuto = false; measure.running = true; page.analyse(); } }
     }
     // ══ TRK-4300 · FREE UP SPACE + WHAT IS USING SPACE ═══════════════════
     // Every cleanup shows what it would reclaim BEFORE its button, is a
@@ -95,6 +107,13 @@ SetPage {
     property string cleanNote: ""
     property bool cleanOk: true
     property bool analysed: false
+    // ideas-1201: Downloads older than N days (read-only count; moving them to the Trash asks first)
+    readonly property int dlDays: SettingsStore.numberValue("diskfree_dl_days", 90)
+    readonly property string dlDir: Quickshell.env("XDG_DOWNLOAD_DIR") || (Quickshell.env("HOME") + "/Downloads")
+    readonly property var dlOld: {
+        var f = String(page.cleanValue("DL_OLD", "0 0")).trim().split(" ");
+        return { n: parseInt(f[0], 10) || 0, bytes: Number(f[1]) || 0 };
+    }
     property var homeRows: []
     property var systemRows: []
     property real homeTotal: 0
@@ -164,6 +183,8 @@ SetPage {
           + 't="${XDG_DATA_HOME:-$HOME/.local/share}/Trash"\n'
           + 'e TRASH "$(du -sb "$t" 2>/dev/null | cut -f1)"\n'
           + 'e THUMBS "$(du -sb "${XDG_CACHE_HOME:-$HOME/.cache}/thumbnails" 2>/dev/null | cut -f1)"\n'
+          // Downloads older than N days ($1): how many files and how many bytes (nothing is touched)
+          + 'e DL_OLD "$(find "${XDG_DOWNLOAD_DIR:-$HOME/Downloads}" -type f -mtime +"$1" -printf "%s\\n" 2>/dev/null | awk \'{n++; s+=$1} END{printf "%d %d", n, s}\')"\n'
           + 'o=$(pacman -Qdtq 2>/dev/null | tr "\\n" " ")\n'
           + 'e ORPHANS "$o"\n'
           + 'if [ -n "$o" ]; then\n'
@@ -173,7 +194,7 @@ SetPage {
           // Answer "n" to flatpak's own prompt: it lists what --unused would
           // remove and then removes nothing. There is no --dry-run.
           + '  e FLATPAK_UNUSED "$(printf "n\\n" | timeout 20 flatpak uninstall --unused 2>/dev/null | grep -cE "^[[:space:]]*[0-9]+\\.[[:space:]]+[A-Za-z]")"\n'
-          + 'fi\n']
+          + 'fi\n', "sh", String(page.dlDays)]
         stdout: StdioCollector {
             onStreamFinished: {
                 var out = {};
@@ -202,7 +223,7 @@ SetPage {
     }
 
     function pk(secs, argv) {
-        return ["env", page.execPath, "timeout", "-k", "5", String(secs), "pkexec"].concat(argv);
+        return ["env", page.rootPath, "timeout", "-k", "5", String(secs), "/usr/bin/pkexec"].concat(argv);
     }
 
     Process {
@@ -501,6 +522,38 @@ SetPage {
         }
     }
 
+    // ══ LOW-SPACE WARNINGS (DiskGuardian.qml) ════════════════════════════
+    SetCard {
+        heading: qsTr("Low space warnings")
+        summary: DiskGuardian.worstLevel > 0 ? qsTr("Disk is getting full") : ""
+        summaryTone: DiskGuardian.worstLevel >= 2 ? "hot" : "warn"
+        tone: page.tone
+        bare: true
+        note: qsTr("A notice at 10%, 5% and 2% free. Each one speaks once; Snooze holds just that level for a day.")
+
+        SetRow {
+            icon: "warn"
+            title: qsTr("Warn me when space runs low")
+            sub: SettingsStore.boolValue("disk_warn", true) ? qsTr("On · the system disk and your home disk are checked every 10 minutes")
+                                                           : qsTr("Off · nothing will tell you before the disk is full")
+            SetSwitch { key: "disk_warn"; defaultValue: true; tone: page.tone }
+        }
+        SetRow {
+            icon: "clock"
+            title: qsTr("Snoozed warnings")
+            sub: DiskGuardian.snoozeCount > 0 ? qsTr("%1 on hold · they ask again when the day is over").arg(DiskGuardian.snoozeCount)
+                                              : qsTr("None on hold")
+            SetButton {
+                visible: DiskGuardian.snoozeCount > 0
+                width: visible ? implicitWidth : 0
+                text: qsTr("Ask again now")
+                ghost: true
+                tone: page.tone
+                onClicked: { DiskGuardian.clearSnoozes(); DiskGuardian.check(); }
+            }
+        }
+    }
+
     // ══ FREE UP SPACE ════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Free up space")
@@ -585,6 +638,57 @@ SetPage {
                 enabled: !cleaner.running
                 busy: cleaner.running && cleaner.what === qsTr("Trash")
                 onClicked: page.runClean(qsTr("Trash"), ["gio", "trash", "--empty"])
+            }
+        }
+
+        SetRow {
+            id: dlAgeRow
+            icon: "clock"
+            title: qsTr("Count downloads older than")
+            sub: qsTr("Files you downloaded and have not touched since")
+
+            SetChoice {
+                key: "diskfree_dl_days"
+                defaultValue: 90
+                tone: page.tone
+                options: [
+                    { value: 30, label: qsTr("30 days") }, { value: 60, label: qsTr("60 days") },
+                    { value: 90, label: qsTr("90 days") }, { value: 180, label: qsTr("6 months") },
+                    { value: 365, label: qsTr("1 year") }
+                ]
+                onChosen: function (v) { measure.running = true; }
+            }
+        }
+
+        SetRow {
+            id: dlRow
+            icon: "folder"
+            title: qsTr("Old downloads")
+            sub: !page.measured ? qsTr("Measuring…")
+                 : page.dlOld.n === 0 ? qsTr("Nothing in Downloads is older than %1 days").arg(page.dlDays)
+                 : qsTr("%1 files older than %2 days · %3 · they go to the Trash, not away").arg(page.dlOld.n).arg(page.dlDays).arg(page.fmtBytes(page.dlOld.bytes))
+            valueText: page.measured && page.dlOld.n === 0 ? qsTr("None") : ""
+
+            Row {
+                spacing: Theme.s3
+                visible: page.measured && page.dlOld.n > 0
+                width: visible ? implicitWidth : 0
+                SetButton {
+                    text: qsTr("Show")
+                    ghost: true
+                    tone: page.tone
+                    onClicked: Quickshell.execDetached(["env", page.execPath, "nyxus-files", page.dlDir])
+                }
+                SetButton {
+                    text: qsTr("Move to Trash")
+                    danger: true
+                    confirmText: qsTr("Move %1 old downloads to the Trash").arg(page.dlOld.n)
+                    tone: page.tone
+                    enabled: !cleaner.running
+                    busy: cleaner.running && cleaner.what === qsTr("Old downloads")
+                    onClicked: page.runClean(qsTr("Old downloads"), ["sh", "-c",
+                        'find "$1" -type f -mtime +"$2" -print0 | xargs -0 -r gio trash', "sh", page.dlDir, String(page.dlDays)])
+                }
             }
         }
 
@@ -713,6 +817,12 @@ SetPage {
                 sub: page.homeTotal > 0 ? qsTr("%1% of your home folder").arg(Math.round(100 * modelData.bytes / page.homeTotal)) : ""
                 valueText: page.fmtBytes(modelData.bytes)
                 meter: page.homeTotal > 0 ? Math.min(1, modelData.bytes / page.homeTotal) : -1
+                SetButton {
+                    text: qsTr("Open")
+                    ghost: true
+                    tone: page.tone
+                    onClicked: Quickshell.execDetached(["env", page.execPath, "nyxus-files", Quickshell.env("HOME") + "/" + modelData.name])
+                }
             }
         }
 

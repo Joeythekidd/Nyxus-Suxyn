@@ -57,7 +57,7 @@ Item {
                 Text { renderType: Theme.textCrisp; Layout.alignment: Qt.AlignRight
                     visible: !isNaN(face.hi) && !isNaN(face.lo)
                     text: "H " + face.hi + " · L " + face.lo
-                    font.family: FaceKit.fNum; font.pixelSize: 12; color: FaceKit.instMuted }
+                    font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12); color: FaceKit.instMuted }
             }
         }
         Flow {
@@ -79,7 +79,7 @@ Item {
             text: qsTr("No weather yet. It appears once the lock-screen weather cache has been written.")
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            font.family: FaceKit.fUi; font.pixelSize: 12; color: FaceKit.instDim
+            font.family: FaceKit.fUi; font.pixelSize: Theme.typePx(12); color: FaceKit.instDim
         }
     }
 }

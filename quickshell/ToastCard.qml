@@ -48,6 +48,10 @@ Item {
     property string summary: ""
     property string body: ""
     property string urgency: "normal"   // normal | critical
+    // B7: a notification is an alert a screen reader announces when it appears
+    Accessible.role: Accessible.AlertMessage
+    Accessible.name: card.summary
+    Accessible.description: card.body
     property string iconSrc: ""         // the sender's own icon or image; "" = no plate (approved card has none)
     property var actions: []            // [{ text }] at most three, filtered by the host; [] = no button row
 
@@ -62,6 +66,11 @@ Item {
     signal activated()
     signal closeRequested(string how)   // "close" | "middle" | "swipe"
     signal actionTriggered(int index)
+    // inline reply (audit E1): the sender can take a typed answer (chat, mail, SMS); the card offers a Reply field
+    property bool replyable: false
+    property string replyHint: ""
+    property bool replyOpen: false
+    signal replySent(string text)
     signal menuRequested(real x, real y) // window coordinates, for Menu.openAtPointer
     signal expired()
 
@@ -108,10 +117,13 @@ Item {
         to: 0.0
         duration: card.stayMs
         running: card.running
-        onRunningChanged: if (running && card.paused) paused = true
+        onRunningChanged: if (running && card._hold) paused = true
         onFinished: card.expired()
     }
-    onPausedChanged: if (dwellRun.running) dwellRun.paused = card.paused
+    // an opened (expanded) card stays until it is closed: the countdown holds like it does under the pointer
+    property bool expanded: false
+    readonly property bool _hold: card.paused || card.expanded || card.replyOpen
+    on_HoldChanged: if (dwellRun.running) dwellRun.paused = card._hold
 
     // ── input on the card itself: left click, middle click, right click, swipe ──────────────
     HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
@@ -243,7 +255,7 @@ Item {
             antialiasing: true
             visible: card.showDwell && !card.lit
             width: Math.max(0, (parent.width - Theme.s6 * 2) * card._dwell)
-            color: Theme.soften(Theme.copper, card.paused ? 0.85 : 0.45)     // copper weave: the dwell timer is warm
+            color: Theme.soften(Theme.copper, card._hold ? 0.85 : 0.45)     // copper weave: the dwell timer is warm
             Behavior on color { ColorAnimation { duration: card.ms(Theme.durQuick) } }
         }
 
@@ -305,9 +317,90 @@ Item {
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 wrapMode: Text.WordWrap
-                maximumLineCount: 3
+                maximumLineCount: card.expanded ? 14 : 3
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
+                // the same text, unclamped and unseen: it says whether a click can show more (E3)
+                Text {
+                    id: bodyFull
+                    visible: false
+                    width: parent.width
+                    text: card.body
+                    wrapMode: Text.WordWrap
+                    font: parent.font
+                }
+            }
+            Text {
+                id: moreLink
+                visible: bodyFull.lineCount > 3
+                text: card.expanded ? qsTr("Show less") : qsTr("Show more")
+                color: Theme.accent
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                renderType: Theme.textCrisp
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -Theme.s2
+                    cursorShape: Qt.PointingHandCursor
+                    acceptedButtons: Qt.LeftButton
+                    onClicked: card.expanded = !card.expanded
+                }
+            }
+            // inline reply: a Reply pill opens a one-line field; Enter or Send answers the sender
+            Item {
+                width: parent.width
+                height: card.replyable ? (card.replyOpen ? Theme.instBtnHSm + Theme.s2 : Theme.instBtnHSm + Theme.s2) : 0
+                visible: card.replyable
+                SmoothRect {
+                    visible: !card.replyOpen
+                    y: Theme.s2
+                    width: replyLbl.implicitWidth + Theme.s5 * 2; height: Theme.instBtnHSm
+                    radius: Theme.r1
+                    color: Theme.soften(Theme.textDim, Theme.aWash)
+                    border.width: 1
+                    border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                    Text { id: replyLbl; anchors.centerIn: parent; text: qsTr("Reply"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
+                        onClicked: { card.replyOpen = true; Qt.callLater(function () { replyInput.forceActiveFocus(); }); } }
+                }
+                Row {
+                    visible: card.replyOpen
+                    y: Theme.s2
+                    spacing: Theme.s3
+                    SmoothRect {
+                        width: textCol.width - sendPill.width - Theme.s3; height: Theme.instBtnHSm
+                        radius: Theme.r1
+                        color: Theme.soften(Theme.void_, 0.6)
+                        border.width: 1
+                        border.color: Theme.soften(replyInput.activeFocus ? Theme.accent : Theme.lookSeam, replyInput.activeFocus ? 0.85 : 0.5)
+                        TextInput {
+                            id: replyInput
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.s4; anchors.rightMargin: Theme.s4
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: Theme.text
+                            font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            renderType: Theme.textCrisp
+                            clip: true
+                            selectByMouse: true
+                            Keys.onReturnPressed: { if (text.trim().length) card.replySent(text.trim()); }
+                            Keys.onEnterPressed: { if (text.trim().length) card.replySent(text.trim()); }
+                            Keys.onEscapePressed: { text = ""; card.replyOpen = false; }
+                            Text { anchors.verticalCenter: parent.verticalCenter; visible: !parent.text.length; text: card.replyHint.length ? card.replyHint : qsTr("Type a reply…"); color: Theme.textDim; font: parent.font; renderType: Theme.textCrisp }
+                        }
+                    }
+                    SmoothRect {
+                        id: sendPill
+                        width: sendLbl.implicitWidth + Theme.s5 * 2; height: Theme.instBtnHSm
+                        radius: Theme.r1
+                        color: Theme.soften(Theme.accent, replyInput.text.trim().length ? 0.55 : 0.15)
+                        border.width: 1
+                        border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                        Text { id: sendLbl; anchors.centerIn: parent; text: qsTr("Send"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
+                            onClicked: if (replyInput.text.trim().length) card.replySent(replyInput.text.trim()) }
+                    }
+                }
             }
             // the notification's own actions, in the approved pill-button family (SetButton, small)
             Item {

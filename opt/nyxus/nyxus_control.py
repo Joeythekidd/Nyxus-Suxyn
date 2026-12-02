@@ -457,7 +457,7 @@ def _write_priv(path, value):
         return True, ""
     except PermissionError:
         try:
-            r = subprocess.run(["pkexec","tee",path],
+            r = subprocess.run(["/usr/bin/pkexec","/usr/bin/tee",path],
                                input=(value+"\n").encode(),
                                capture_output=True, timeout=20)
             return (True,"") if r.returncode==0 else (False, r.stderr.decode().strip())

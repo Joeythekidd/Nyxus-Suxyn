@@ -68,6 +68,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Pipewire
 import Quickshell.Io
+import Quickshell.Hyprland
 import QtQuick
 import "SetIcons.js" as SetIcons
 import "OsdMap.js" as OsdMap
@@ -154,6 +155,7 @@ PanelWindow {
     // the same shape every other IpcHandler in this shell uses, and the reason
     // Perf.qml gives for it (no timing hook to hang on) holds here too.
     IpcHandler {
+        id: osdIpc
         target: "osd"
 
         function show(glyph: string, text: string): void {
@@ -172,6 +174,65 @@ PanelWindow {
         // For tests and scripts: say a state without reading the LED.
         function capsshow(on: bool): void {
             root.showCaps(on);
+        }
+
+        // ── more cards (audit F1) — each is called by a key bind (handover/osd-binds-proposed.conf) ──
+        // Num Lock: the keyboard's LED is the truth, as for Caps Lock.
+        function numlock(): void { numWait.restart(); }
+        function numshow(on: bool): void { root.msgGlyph = "kb"; root.msgText = on ? qsTr("Num Lock on") : qsTr("Num Lock off"); root.flash("message"); }
+        // The keyboard layout after a layout switch: "English (US)", "Polski" …
+        function layout(): void { layWait.restart(); }
+        function layoutshow(name: string): void { root.msgGlyph = "kb"; root.msgText = name; root.flash("message"); }
+        // Keyboard backlight, read from the LED class (a percentage of its maximum).
+        function kbdlight(): void { kbdWait.restart(); }
+        function kbdshow(pct: int): void { root.msgGlyph = "sun"; root.msgText = pct <= 0 ? qsTr("Keyboard backlight off") : qsTr("Keyboard backlight %1%").arg(pct); root.flash("message"); }
+        // The track a media key (next / previous / play-pause) landed on.
+        function track(): void { trkWait.restart(); }
+        function trackshow(glyph: string, text: string): void { root.msgGlyph = glyph || "music"; root.msgText = text; root.flash("message"); }
+    }
+    Timer { id: numWait; interval: 70; onTriggered: { numRead.running = false; numRead.running = true; } }
+    Process {
+        id: numRead
+        command: ["sh", "-c", "cat /sys/class/leds/*::numlock/brightness | head -n1"]
+        stdout: StdioCollector { onStreamFinished: { const t = String(this.text).trim(); if (t !== "") osdIpc.numshow(parseInt(t) > 0); } }
+    }
+    Timer { id: layWait; interval: 120; onTriggered: { layRead.running = false; layRead.running = true; } }
+    Process {
+        id: layRead
+        command: ["sh", "-c", "hyprctl devices -j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var j = null, name = "";
+                try { j = JSON.parse(String(this.text)); } catch (e) { j = null; }
+                var kb = j && j.keyboards ? j.keyboards : [];
+                for (var i = 0; i < kb.length; i++) if (kb[i].main) name = String(kb[i].active_keymap || "");
+                if (name === "" && kb.length) name = String(kb[0].active_keymap || "");
+                if (name !== "") osdIpc.layoutshow(name);
+            }
+        }
+    }
+    Timer { id: kbdWait; interval: 90; onTriggered: { kbdRead.running = false; kbdRead.running = true; } }
+    Process {
+        id: kbdRead
+        command: ["sh", "-c", "for d in /sys/class/leds/*kbd_backlight*; do [ -r \"$d/brightness\" ] && echo \"$(cat $d/brightness) $(cat $d/max_brightness)\" && break; done"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = String(this.text).trim().split(" ");
+                if (p.length < 2 || !(parseInt(p[1]) > 0)) return;       // no keyboard backlight on this machine: say nothing
+                osdIpc.kbdshow(Math.round(100 * parseInt(p[0]) / parseInt(p[1])));
+            }
+        }
+    }
+    Timer { id: trkWait; interval: 350; onTriggered: { trkRead.running = false; trkRead.running = true; } }
+    Process {
+        id: trkRead
+        command: ["playerctl", "metadata", "--format", "{{status}}|{{artist}}|{{title}}"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = String(this.text).trim().split("|");
+                if (p.length < 3 || p[2] === "") return;
+                osdIpc.trackshow(p[0] === "Paused" ? "pause" : "play", (p[1] !== "" ? p[1] + " \u2014 " : "") + p[2]);
+            }
         }
     }
 
@@ -203,6 +264,17 @@ PanelWindow {
                     return;                  // no LED to read: say nothing
                 root.showCaps(parseInt(t) > 0);
             }
+        }
+    }
+
+    // a layout switch announces itself: no key bind needed (Hyprland sends `activelayout>>keyboard,layout`)
+    Connections {
+        target: Hyprland
+        function onRawEvent(ev) {
+            if (ev.name !== "activelayout" || !root.armed) return;
+            var i = String(ev.data).indexOf(",");
+            var nm = i >= 0 ? String(ev.data).substring(i + 1) : String(ev.data);
+            if (nm.length) osdIpc.layoutshow(nm);
         }
     }
 

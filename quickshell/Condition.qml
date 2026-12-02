@@ -260,6 +260,15 @@ AppWindow {
             win.kick(histProc);
         Qt.callLater(win.focusPage);
     }
+    Connections {
+        target: Bus
+        function onConditionGoChanged() {
+            if (Bus.conditionGo === "") return;
+            for (var i = 0; i < win.tabs.length; i++)
+                if (win.tabs[i].id === Bus.conditionGo) { win.tab = win.tabs[i].id; break; }
+            Bus.conditionGo = "";
+        }
+    }
     function settings(key) {
         if (!key)
             return;
@@ -1031,7 +1040,44 @@ AppWindow {
                                + qsTr(" · last upgrade %1").arg(win.when(win.upd.last_upgrade))
                                + qsTr(" · daily automatic updates %1").arg(win.upd.autoupdate === "enabled" ? qsTr("on") : qsTr("off")))
                     IceBtn { text: updProc.running ? qsTr("Checking…") : qsTr("Check now"); busy: updProc.running; onTapped: { win.kick(updProc); win.kick(histProc); } }
+                    IceBtn { visible: UpdateReport.has && !UpdateReport.cardShown; text: qsTr("What changed"); onTapped: UpdateReport.reopen() }
                     IceBtn { text: qsTr("Install in Settings"); primary: win.updateCount > 0; onTapped: win.settings("updates") }
+                }
+                // WHAT CHANGED: the last finished update as one card (UpdateReport.qml; the same facts the toast gave once)
+                Item {
+                    id: whatChanged
+                    objectName: "whatChanged"
+                    Layout.fillWidth: true
+                    visible: UpdateReport.cardShown
+                    implicitHeight: visible ? wcCol.implicitHeight + 2 * Theme.s4 : 0
+                    SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLine; fill: FaceKit.a(Theme.void_, 0.34) }
+                    ColumnLayout {
+                        id: wcCol
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s4 }
+                        spacing: Theme.s2
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.s3
+                            Text { renderType: Theme.textCrisp; text: qsTr("WHAT CHANGED"); color: Theme.copperGlow; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: 1.2 }
+                            Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
+                                text: UpdateReport.has ? UpdateReport.title(UpdateReport.report) + " · " + win.when(UpdateReport.report.when) : ""
+                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
+                            IceBtn { text: qsTr("Copy"); onTapped: win.copyText((UpdateReport.has ? UpdateReport.title(UpdateReport.report) + "\n" : "") + (UpdateReport.has ? UpdateReport.report.packages.map(function (p) { return p.name + " " + p.from + " -> " + p.to; }).join("\n") : "")) }
+                            IceBtn { text: qsTr("Dismiss"); onTapped: UpdateReport.dismiss() }
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Theme.s2
+                            Repeater {
+                                model: UpdateReport.has ? UpdateReport.report.notable : []
+                                delegate: ChipTag { required property var modelData; text: modelData.name + "  " + modelData.to; accent: modelData.why === "Kernel" }
+                            }
+                            ChipTag { visible: UpdateReport.has && UpdateReport.report.notable.length === 0; text: qsTr("Nothing notable — routine updates") }
+                            ChipTag { visible: UpdateReport.has && UpdateReport.report.restart_needed
+                                      text: UpdateReport.has && UpdateReport.report.kernel_restart_pending ? qsTr("Restart needed — the new kernel is not running yet") : qsTr("Restart needed — %1").arg(UpdateReport.has ? UpdateReport.report.restart_for.join(", ") : ""); accent: true }
+                            ChipTag { visible: UpdateReport.has && !UpdateReport.report.restart_needed; text: qsTr("No restart needed") }
+                        }
+                    }
                 }
                 RowLayout {
                     Layout.fillWidth: true

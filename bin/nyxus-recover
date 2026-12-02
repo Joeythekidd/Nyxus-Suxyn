@@ -52,8 +52,13 @@ banner() {
 # console we already ARE root; in a terminal pkexec/sudo do it.
 elev() {
   if [[ "$(id -u)" -eq 0 ]]; then "$@"
-  elif command -v sudo >/dev/null 2>&1; then sudo "$@"
-  elif command -v pkexec >/dev/null 2>&1; then pkexec "$@"
+  # S-1: absolute sudo/pkexec, and the program itself resolved in root-owned dirs only
+  elif [[ -x /usr/bin/sudo ]]; then
+    local _p; _p="$(PATH=/usr/local/sbin:/usr/local/bin:/usr/bin command -v -- "$1")" || { say "not found in a system folder: $1"; return 1; }
+    shift; /usr/bin/sudo "${_p}" "$@"
+  elif [[ -x /usr/bin/pkexec ]]; then
+    local _p; _p="$(PATH=/usr/local/sbin:/usr/local/bin:/usr/bin command -v -- "$1")" || { say "not found in a system folder: $1"; return 1; }
+    shift; /usr/bin/pkexec "${_p}" "$@"
   else say "Need root for: $* — and neither sudo nor pkexec is available."; return 1
   fi
 }

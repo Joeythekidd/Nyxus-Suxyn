@@ -530,7 +530,7 @@ AppWindow {
     // Anything of the calendar's own can be dragged, repeating events too (a drop then asks: this day, this
     // and the following, or all). A repeating alarm/reminder from the reminders store keeps its schedule.
     function canMove(ev) {
-        return !!ev && !!ev.id && ev.source !== "holiday"
+        return !!ev && !!ev.id && ev.source !== "holiday" && !ev.readOnly
             && (ev.source !== "reminders" || !ev.repeat || ev.repeat === "none");
     }
     // a whole-day move (the month grid, the all-day band, the day list): times and length are kept
@@ -585,7 +585,7 @@ AppWindow {
     // a copy of an event, opened in the editor on the day it was taken from; nothing is stored until Save
     function duplicateEvent(ev) {
         if (!ev || ev.source === "reminders" || ev.source === "holiday") return;
-        win.openEdit(ev);
+        win.openEdit(ev, true);
         win.edId = ""; win.edOccIso = ""; win.edOccRepeat = "none";
         win.edSnap = "";
     }
@@ -598,25 +598,27 @@ AppWindow {
     function eventMenu(ev) {
         var rows = [];
         if (!ev || ev.source === "holiday") return rows;
-        rows.push({ label: qsTr("Open"), icon: "pen", hint: "Enter", action: function () { win.openEdit(ev); } });
+        rows.push({ label: ev.readOnly ? qsTr("Details") : qsTr("Open"), icon: "pen", hint: "Enter", action: function () { win.openEdit(ev); } });
         if (ev.source === "reminders") {
             rows.push({ label: ev.done ? qsTr("Mark not done") : qsTr("Mark done"), icon: "check",
                         action: function () { var b = win.remCopy(ev.id); Reminders.toggleDone(ev.id); if (b) win.offerUndo(ev.done ? qsTr("Marked not done") : qsTr("Marked done"), { reminder: b }); win.refresh(); } });
         } else {
             rows.push({ label: qsTr("Duplicate"), icon: "copy", hint: "Ctrl+D", action: function () { win.duplicateEvent(ev); } });
             rows.push({ label: qsTr("Copy details"), icon: "doc", action: function () { win.copyDetails(ev); } });
-            rows.push({ label: qsTr("Export event…"), icon: "share", action: function () { win.openExport("event", ev.id, String(ev.title || "")); } });
+            if (!ev.readOnly)
+                rows.push({ label: qsTr("Export event…"), icon: "share", action: function () { win.openExport("event", ev.id, String(ev.title || "")); } });
             // move it to another calendar: one row per OTHER calendar
             var cur = ev.calendar || "my";
             var moves = [];
-            for (var i = 0; i < win.calendars.length && moves.length < 6; i++) {
+            for (var i = 0; i < win.calendars.length && moves.length < 6 && !ev.readOnly; i++) {
                 var c = win.calendars[i];
-                if (c.id === cur) continue;
+                if (c.id === cur || c.sub) continue;
                 moves.push({ label: qsTr("Move to %1").arg(c.name), icon: "layers", action: (function (cid) {
                     return function () { win.moveToCalendar(ev, cid); }; })(c.id) });
             }
             if (moves.length) { rows.push({ separator: true }); rows = rows.concat(moves); }
         }
+        if (ev.readOnly) return rows;                 // a subscribed calendar's event cannot be deleted or moved
         rows.push({ separator: true });
         rows.push({ label: ev.repeat && ev.repeat !== "none" ? qsTr("Delete…") : qsTr("Delete"), icon: "trash", hint: "Del", danger: true,
                     confirm: false, why: "asks-itself", action: function () { win.askRemove(ev, false); } });
@@ -646,12 +648,54 @@ AppWindow {
         Menu.openAtPointer(win.dayMenu(y, m, d), null, d + " " + win.monthNames[m] + " " + y, 0, 0);
     }
     // the toolbar's ⋯ menu: everything that is not a view
+    // ── PRINT (shared sheet): what is on screen, as a page: the month grid, the week, the day or the agenda ──
+    function printDayRec(y, m, d, withLabel, inMonth) {
+        var evs = win.eventsOn(y, m, d), out = [];
+        for (var i = 0; i < evs.length; i++) {
+            var ev = evs[i];
+            out.push({ time: ev.allDay ? "" : String(win.rowTime(ev)).replace(/\s+\(.*$/, ""), title: String(ev.title || ""),
+                       where: String(ev.location || ""), note: String(ev.notes || "").split("\n")[0] });
+        }
+        var dt = new Date(y, m, d);
+        return { label: withLabel === "num" ? String(d) : Qt.formatDate(dt, "dddd d MMMM"), inMonth: inMonth !== false, events: out };
+    }
+    function printView() {
+        var v = win.view, days = [], spec = { kind: "calendar", title: win.rangeText, mode: v };
+        if (v === "year") v = spec.mode = "month";
+        if (v === "month") {
+            spec.title = win.monthNames[win.viewMonth] + " " + win.viewYear;
+            var first = (new Date(win.viewYear, win.viewMonth, 1).getDay() - win.weekStart + 7) % 7;
+            var n = CL.weeksIn(win.viewYear, win.viewMonth, win.weekStart) * 7;
+            var names = [];
+            for (var w = 0; w < 7; w++) names.push(Qt.locale().dayName((win.weekStart + w) % 7, Locale.LongFormat));
+            spec.weekdays = names;
+            for (var i = 0; i < n; i++) {
+                var x = new Date(win.viewYear, win.viewMonth, 1 - first + i);
+                days.push(win.printDayRec(x.getFullYear(), x.getMonth(), x.getDate(), "num", x.getMonth() === win.viewMonth));
+            }
+        } else if (v === "week") {
+            var wd = win.weekDays;
+            for (var k = 0; k < wd.length; k++) days.push(win.printDayRec(wd[k].y, wd[k].m, wd[k].d, "long"));
+        } else if (v === "day") {
+            days.push(win.printDayRec(win.selYear, win.selMonth, win.selDay, "long"));
+        } else {                                   // agenda: the next 30 days from the selected one
+            spec.title = qsTr("Agenda from %1").arg(Qt.formatDate(new Date(win.selYear, win.selMonth, win.selDay), "d MMMM yyyy"));
+            for (var a = 0; a < 30; a++) {
+                var y2 = new Date(win.selYear, win.selMonth, win.selDay + a);
+                days.push(win.printDayRec(y2.getFullYear(), y2.getMonth(), y2.getDate(), "long"));
+            }
+        }
+        spec.days = days;
+        prn.open(spec);
+    }
     function moreMenu() {
         return [{ label: qsTr("Quick add…"), icon: "pen", hint: "Q", action: function () { win.openQuick(); } },
                 { label: qsTr("New reminder"), icon: "bell", action: function () { win.openNew(); win.edSource = "reminder"; win.edSnap = win.snapEd(); } },
                 { separator: true },
                 { label: qsTr("Import .ics…"), icon: "dl", hint: "Ctrl+I", action: function () { win.openImport(""); } },
+                { label: qsTr("Subscribe to a calendar…"), icon: "globe", action: function () { win.openSub(""); } },
                 { label: qsTr("Export .ics…"), icon: "share", hint: "Ctrl+E", action: function () { win.openExport("visible", "", ""); } },
+                { label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { win.printView(); } },
                 { separator: true },
                 { label: win.prefs.holidays ? qsTr("Hide holidays") : qsTr("Show holidays"), icon: "star", action: function () { win.savePrefs({ holidays: !win.prefs.holidays }); } },
                 { label: win.prefs.weekNums ? qsTr("Hide week numbers") : qsTr("Show week numbers"), icon: "list", action: function () { win.savePrefs({ weekNums: !win.prefs.weekNums }); } },
@@ -663,7 +707,8 @@ AppWindow {
         var only = "", n = 0;
         for (var i = 0; i < win.calendars.length; i++)
             if (win.calendars[i].visible) { n++; only = win.calendars[i].id; }
-        return n === 1 ? only : "my";
+        var oc = n === 1 ? win.calOf(only) : null;
+        return (n === 1 && !(oc && oc.sub)) ? only : "my";
     }
     function findEvent(id, isoDay) {
         for (var i = 0; i < win.events.length; i++)
@@ -714,6 +759,7 @@ AppWindow {
         case Qt.Key_F: if (ctrl) { searchField.forceActiveFocus(); return true; } return false;
         case Qt.Key_Slash: searchField.forceActiveFocus(); return true;
         case Qt.Key_Question: win.keysSheet = true; return true;
+        case Qt.Key_P: if (ctrl) { win.printView(); return true; } return false;
         case Qt.Key_E: if (ctrl) { win.openExport("visible", "", ""); return true; } return false;
         case Qt.Key_I: if (ctrl) { win.openImport(""); return true; } return false;
         case Qt.Key_Delete:
@@ -774,6 +820,7 @@ AppWindow {
     // Ask first (fix-apps). A repeating event asks which part to remove.
     function askRemove(ev, fromDialog) {
         if (!ev || !ev.id || ev.source === "holiday") return;
+        if (ev.readOnly) { win.openEdit(ev); return; }
         var title = String(ev.title || qsTr("this item"));
         var spec = { detail: title + (ev.iso ? "  ·  " + ev.iso : ""), cancelLabel: qsTr("Keep it") };
         var rep = ev.repeat && ev.repeat !== "none";
@@ -1154,8 +1201,24 @@ AppWindow {
         var p = String(iso || "").split("-");
         return p.length === 3 ? [parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10)] : null;
     }
-    function openEdit(ev) {
+    // an event of a subscribed calendar is shown, never edited: its details, and a way to keep a copy of your own
+    function showReadOnly(ev) {
+        var when = ev.allDay ? win.longDay(ev.iso) : (win.longDay(ev.iso) + "  ·  " + ev.start + (ev.endTime ? " – " + ev.endTime : ""));
+        var lines = [when];
+        if (ev.location) lines.push(ev.location);
+        if (ev.ruleText && ev.repeat && ev.repeat !== "none") lines.push(ev.ruleText);
+        if (ev.notes) lines.push("", ev.notes);
+        lines.push("", qsTr("On the subscribed calendar “%1”. Subscribed calendars are read-only; choose Duplicate to keep a copy of your own.").arg(ev.calName || ""));
+        win.tell(String(ev.title || qsTr("Event")), lines.join("\n"), null);
+    }
+    function longDay(iso) {
+        var p = win.isoParts(iso);
+        if (!p) return String(iso || "");
+        return new Date(p[0], p[1], p[2]).toLocaleDateString(Qt.locale(), "dddd d MMMM yyyy");
+    }
+    function openEdit(ev, asCopy) {
         if (!ev || ev.source === "holiday") return;
+        if (ev.readOnly && asCopy !== true) { win.showReadOnly(ev); return; }
         win.blankEditor();
         win.edOccIso = String(ev.occ || ev.iso || "");
         win.edOccRepeat = ev.repeat || "none";
@@ -1183,7 +1246,7 @@ AppWindow {
             if (en.length === 2 && !ev.allDay) { win.edEH = parseInt(en[0], 10); win.edEM = parseInt(en[1], 10); }
             else { var e = new Date(win.edStartMs() + (win.prefs.defaultLen || 60) * 60000); if (!ev.allDay) win.setEndFromDate(e); win.edEH = e.getHours(); win.edEM = e.getMinutes(); }
             win.edCat = ev.category || "General";
-            win.edCal = ev.calendar || "my";
+            win.edCal = (ev.readOnly) ? "my" : (ev.calendar || "my");
             win.edRepeat = ev.repeat || "none";
             win.edInterval = ev.interval || 1;
             win.edWeekdays = (ev.weekdays && ev.weekdays.length) ? ev.weekdays.slice() : (win.edRepeat === "weekly" ? [(new Date(d0[0], d0[1], d0[2]).getDay() + 6) % 7] : []);
@@ -1310,6 +1373,7 @@ AppWindow {
     property bool calMuted: false
     function openCalEdit(id) {
         var c = id.length ? win.calOf(id) : null;
+        if (c && c.sub) { win.openSub(id); return; }
         win.calEditId = c ? c.id : "";
         win.calName = c ? c.name : "";
         win.calEditCount = c ? c.count : 0;
@@ -1386,12 +1450,121 @@ AppWindow {
                      });
                  });
     }
+    // ══ SUBSCRIPTIONS ═════════════════════════════════════════════════════
+    // A web calendar (webcal:// or https:// .ics: holidays, a team's fixtures, a shared calendar) kept current
+    // on a timer. Its events show beside yours, read-only; offline, the last copy stays.
+    property bool subSheet: false
+    property string subEditId: ""
+    property string subUrl: ""
+    property string subName: ""
+    property string subSlot: "azure"
+    property int subInterval: 1440
+    property string subErr: ""
+    property bool subBusy: false
+    property string subStatus: ""            // the last-update line of the subscription being edited
+    property bool subStatusBad: false
+    readonly property var subIntervals: [{ value: 60, label: qsTr("Hourly") }, { value: 360, label: qsTr("6 hours") },
+                                         { value: 720, label: qsTr("12 hours") }, { value: 1440, label: qsTr("Daily") },
+                                         { value: 10080, label: qsTr("Weekly") }]
+    function subWhen(iso) {
+        var d = new Date(String(iso || ""));
+        return isNaN(d.getTime()) ? "" : d.toLocaleString(Qt.locale(), "d MMM, h:mm ap");
+    }
+    function subStatusOf(c) {
+        var sb = c && c.sub ? c.sub : null;
+        if (!sb) return "";
+        var last = win.subWhen(sb.last);
+        if (sb.error)
+            return qsTr("Could not update: %1").arg(sb.error) + (last ? "  " + qsTr("Showing the copy from %1.").arg(last) : "");
+        return last ? qsTr("Updated %1  ·  %2").arg(last).arg(sb.count === 1 ? qsTr("1 event") : qsTr("%1 events").arg(sb.count)) : qsTr("Not updated yet");
+    }
+    function openSub(id) {
+        var c = id.length ? win.calOf(id) : null;
+        if (c && !c.sub) c = null;
+        win.subEditId = c ? c.id : "";
+        win.subUrl = c && c.sub ? c.sub.url : "";
+        win.subName = c ? c.name : "";
+        win.subInterval = c && c.sub ? c.sub.interval : 1440;
+        win.subErr = "";
+        win.subBusy = false;
+        win.subStatus = c ? win.subStatusOf(c) : "";
+        win.subStatusBad = !!(c && c.sub && c.sub.error);
+        var slot = c ? c.colour : "azure";
+        if (!c) {
+            for (var i = 0; i < win.slots.length; i++) {
+                var used = false;
+                for (var j = 0; j < win.calendars.length; j++) if (win.calendars[j].colour === win.slots[i]) used = true;
+                if (!used) { slot = win.slots[i]; break; }
+            }
+        }
+        win.subSlot = slot;
+        win.subSheet = true;
+    }
+    function saveSub() {
+        if (win.subBusy) return;
+        var url = win.subUrl.trim();
+        if (!win.subEditId.length && !url.length) { win.subErr = qsTr("Paste the calendar's web address."); return; }
+        win.subBusy = true; win.subErr = "";
+        var p = { name: win.subName.trim(), colour: win.subSlot, interval: win.subInterval };
+        var op = "sub-add";
+        if (win.subEditId.length) { op = "sub-set"; p.id = win.subEditId; if (url.length) p.url = url; if (!p.name.length) delete p.name; }
+        else p.url = url;
+        win.job([op, JSON.stringify(p)], function (j) {
+            win.subBusy = false;
+            if (j && j.ok) { win.subSheet = false; win.refresh(); }
+            else win.subErr = (j && j.error) || qsTr("Could not subscribe.");
+        });
+    }
+    function refreshSub(id) {
+        win.job(["sub-refresh", id], function (j) {
+            win.refresh();
+            var r = j && j.results && j.results.length ? j.results[0] : null;
+            if (win.subSheet && r) {
+                Qt.callLater(function () {
+                    var c = win.calOf(win.subEditId);
+                    win.subStatus = win.subStatusOf(c); win.subStatusBad = !!(c && c.sub && c.sub.error);
+                });
+            }
+            if (r && !r.ok) win.tell(qsTr("Could not update “%1”").arg(r.name), r.error + (r.kept ? "\n\n" + qsTr("The last copy is still shown.") : ""), null);
+        });
+    }
+    function askUnsub(id) {
+        var c = win.calOf(id);
+        if (!c || !c.sub) return;
+        ask.show({ title: qsTr("Unsubscribe from “%1”?").arg(c.name),
+                   body: qsTr("Its events leave this calendar. Your own events are not touched, and you can subscribe again with the same address."),
+                   choices: [{ id: "go", label: qsTr("Unsubscribe"), danger: true }], cancelLabel: qsTr("Keep it") },
+                 function (choice) {
+                     if (choice !== "go") return;
+                     win.job(["sub-remove", id], function (j) {
+                         if (j && j.ok) { win.subSheet = false; win.refresh(); }
+                         else win.tell(qsTr("Could not unsubscribe"), (j && j.error) || qsTr("The calendar is still there."), null);
+                     });
+                 });
+    }
+    Timer {                                   // subscriptions older than their interval, checked while the shell runs
+        interval: 20 * 60 * 1000; running: true; repeat: true
+        onTriggered: win.job(["sub-refresh", "due"], function (j) { if (j && j.changed) win.refresh(); })
+    }
+    Timer {
+        interval: 9000; running: true; repeat: false
+        onTriggered: win.job(["sub-refresh", "due"], function (j) { if (j && j.changed) win.refresh(); })
+    }
+
     function calendarMenu(id) {
         var c = win.calOf(id), rows = [];
         if (!c) return rows;
         rows.push({ label: c.visible ? qsTr("Hide") : qsTr("Show"), icon: "eye", action: function () { win.setCalVisible(id, !c.visible); } });
         rows.push({ label: qsTr("Show only this one"), icon: "layers", action: function () { win.showOnly(id); } });
         rows.push({ separator: true });
+        if (c.sub) {
+            rows.push({ label: qsTr("Refresh now"), icon: "refresh", action: function () { win.refreshSub(id); } });
+            rows.push({ label: qsTr("Subscription settings…"), icon: "pen", action: function () { win.openSub(id); } });
+            rows.push({ separator: true });
+            rows.push({ label: qsTr("Unsubscribe…"), icon: "trash", danger: true, confirm: false, why: "asks-itself",
+                        action: function () { win.askUnsub(id); } });
+            return rows;
+        }
         rows.push({ label: c.muted ? qsTr("Turn alerts on") : qsTr("Mute alerts"), icon: "bell",
                     action: function () { win.job(["cal-save", JSON.stringify({ id: id, muted: !c.muted })], function () { win.refresh(); win.syncAlerts(); }); } });
         rows.push({ label: qsTr("Rename or recolour…"), icon: "pen", action: function () { win.openCalEdit(id); } });
@@ -1604,7 +1777,7 @@ AppWindow {
     // ══ PREFERENCES ═══════════════════════════════════════════════════════
     property bool prefSheet: false
     property bool keysSheet: false
-    readonly property bool sheetOpen: win.calSheet || win.exOpen || win.imOpen || win.prefSheet || win.keysSheet || win.quickOpen
+    readonly property bool sheetOpen: win.subSheet || win.calSheet || win.exOpen || win.imOpen || win.prefSheet || win.keysSheet || win.quickOpen
 
     onOpenChanged: if (open) { win.refresh(); Qt.callLater(win.takeKeys); }
     // The window object lives for the whole session (shell.qml), so the alerts are put right at start-up too,
@@ -1629,6 +1802,7 @@ AppWindow {
             return "no such event";
         }
         function answer(id: string): string { ask.pick(id); return ask.shown ? ask.title : "closed"; }
+        function printstate(): string { return prn.state(); }
         function state(): string { return "dlg=" + win.dlg + " sheet=" + (ask.shown ? ask.title : "none") + " events=" + win.events.length; }
 
         // ── scripting doors (redesign build phase): where the calendar is, its keys by name, and
@@ -1667,9 +1841,23 @@ AppWindow {
         function setView(v: string): string { win.view = v; return win.view; }
         function openExportSheet(scope: string, id: string): string { win.openExport(scope, id, ""); return String(win.exOpen); }
         function openImportSheet(path: string): string { win.openImport(path); return String(win.imOpen); }
+        function openSubSheet(id: string): string {
+            var t = id === "-" ? "" : id;
+            if (id === "first") for (var i = 0; i < win.calendars.length; i++) if (win.calendars[i].sub) { t = win.calendars[i].id; break; }
+            win.openSub(t); return String(win.subSheet);
+        }
+        function unsubFirst(): string {
+            for (var i = 0; i < win.calendars.length; i++) if (win.calendars[i].sub) { win.askUnsub(win.calendars[i].id); return ask.shown ? ask.title : "none"; }
+            return "none";
+        }
+        function refreshFirstSub(): string {
+            for (var i = 0; i < win.calendars.length; i++) if (win.calendars[i].sub) { win.refreshSub(win.calendars[i].id); return win.calendars[i].id; }
+            return "none";
+        }
+        function subState(): string { return JSON.stringify(win.calendars.filter(function (c) { return !!c.sub; })); }
         function openCalendarSheet(id: string): string { win.openCalEdit(id); return String(win.calSheet); }
         function openSettings(): string { win.prefSheet = true; return "open"; }
-        function closeSheets(): string { win.calSheet = false; win.exOpen = false; win.imOpen = false; win.prefSheet = false; return "closed"; }
+        function closeSheets(): string { win.subSheet = false; win.calSheet = false; win.exOpen = false; win.imOpen = false; win.prefSheet = false; return "closed"; }
         function quick(text: string): string { win.quickText = text; win.commitQuick(); return "adding"; }
         function quickPreviewOf(text: string): string { win.setQuick(text); return "previewing"; }
         function quickState(): string { return win.quickPreview; }
@@ -1814,6 +2002,12 @@ AppWindow {
                 font.pixelSize: Theme.tBody
                 elide: Text.ElideRight
                 maximumLineCount: 1
+            }
+            SetGlyph {
+                visible: !!cr.modelData.sub && !crHov.hovered
+                name: cr.modelData.sub && cr.modelData.sub.error ? "warn" : "globe"; size: 12
+                color: cr.modelData.sub && cr.modelData.sub.error ? Theme.warn : Theme.textDim
+                Layout.alignment: Qt.AlignVCenter
             }
             SetGlyph {
                 visible: !!cr.modelData.muted && !crHov.hovered
@@ -2202,6 +2396,7 @@ AppWindow {
                 AppNav { cap: qsTr("My calendars") }
                 Repeater { model: win.calendars; delegate: CalRow {} }
                 AppNav { icon: "plus"; label: qsTr("New calendar"); onTapped: win.openCalEdit("") }
+                AppNav { icon: "globe"; label: qsTr("Subscribe…"); onTapped: win.openSub("") }
                 AppNav { cap: qsTr("Categories") }
                 Flow {
                     Layout.fillWidth: true
@@ -2885,6 +3080,106 @@ AppWindow {
         }
     }
 
+    // SUBSCRIBE: a web calendar kept up to date; read-only here
+    CalSheet {
+        id: subUi
+        shown: win.subSheet
+        cardW: 520
+        title: win.subEditId.length ? qsTr("Subscription") : qsTr("Subscribe to a calendar")
+        subtitle: win.subEditId.length ? "" : qsTr("Holidays, a team's fixtures, a shared calendar: paste its web address (webcal:// or https://, ending in .ics). Its events show here, read-only, and stay current.")
+        onCancelled: win.subSheet = false
+        onClosed: win.takeKeys()
+        Connections {
+            target: win
+            function onSubSheetChanged() {
+                if (win.subSheet) { subUrlField.text = win.subUrl; subNameField.text = win.subName; Qt.callLater(subUrlField.focusField); }
+            }
+        }
+        AppCap { label: qsTr("Web address") }
+        SetField {
+            id: subUrlField
+            Layout.fillWidth: true
+            FieldMenu { target: parent.inputItem }
+            placeholder: qsTr("webcal://example.com/holidays.ics")
+            invalid: win.subErr.length > 0
+            onEdited: function (t) { win.subUrl = t; win.subErr = ""; }
+            onAccepted: win.saveSub()
+        }
+        AppCap { label: qsTr("Name") }
+        SetField {
+            id: subNameField
+            Layout.fillWidth: true
+            FieldMenu { target: parent.inputItem }
+            placeholder: win.subEditId.length ? qsTr("Calendar name") : qsTr("Taken from the calendar if left empty")
+            maximumLength: 60
+            onEdited: function (t) { win.subName = t; win.subErr = ""; }
+            onAccepted: win.saveSub()
+        }
+        AppCap { label: qsTr("Colour") }
+        Flow {
+            Layout.fillWidth: true
+            spacing: Theme.s3
+            Repeater {
+                model: win.slots
+                Swatch {
+                    required property var modelData
+                    slot: modelData
+                    chosen: win.subSlot === modelData
+                    onPicked: win.subSlot = modelData
+                }
+            }
+        }
+        AppCap { label: qsTr("Refresh") }
+        AppSeg {
+            options: win.subIntervals
+            value: win.subInterval
+            onSelected: function (v) { win.subInterval = v; }
+        }
+        Text {
+            visible: win.subStatus.length > 0
+            Layout.fillWidth: true
+            renderType: Theme.textCrisp
+            text: win.subStatus
+            color: win.subStatusBad ? Theme.warn : Theme.textMuted
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tCaption + 1
+            wrapMode: Text.WordWrap
+        }
+        Text {
+            visible: win.subErr.length > 0
+            Layout.fillWidth: true
+            renderType: Theme.textCrisp
+            text: win.subErr
+            color: Theme.danger
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tBody
+            wrapMode: Text.WordWrap
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s4
+            Ghost {
+                visible: win.subEditId.length > 0
+                mark: qsTr("Unsubscribe…"); danger: true
+                onTapped: win.askUnsub(win.subEditId)
+            }
+            Ghost {
+                visible: win.subEditId.length > 0
+                mark: qsTr("Refresh now"); icon: "refresh"
+                onTapped: win.refreshSub(win.subEditId)
+            }
+            Item { Layout.fillWidth: true }
+            Ghost { mark: qsTr("Cancel"); onTapped: win.subSheet = false }
+            Ghost {
+                mark: win.subBusy ? qsTr("Checking…") : (win.subEditId.length ? qsTr("Save") : qsTr("Subscribe"))
+                on: true
+                enabled: !win.subBusy
+                onTapped: win.saveSub()
+            }
+        }
+    }
+
+
     // EXPORT: an event, a calendar, the shown calendars, or everything; all dates, this month, or a range
     CalSheet {
         id: exSheet
@@ -3352,4 +3647,7 @@ AppWindow {
     property alias askSheet: ask             // the question sheet, for the harness test (CalDeepTest)
     AskSheet { id: ask; anchors.fill: parent; z: 90
         onShownChanged: if (!ask.shown && win.dlg) editor.forceActiveFocus() }
+    PrintSheet { id: prn; anchors.fill: parent; z: 91
+        onPrinted: function (m) { Quickshell.execDetached(["notify-send", "-a", "Calendar", qsTr("Print"), m]); win.takeKeys(); }
+        onCancelled: win.takeKeys() }
 }

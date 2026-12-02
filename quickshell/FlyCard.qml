@@ -152,6 +152,9 @@ Item {
         case "airplane": return "airplane";
         case "keepawake": return "awake";
         case "vpn": return "vpn";
+        case "hotspot": return "broadcast";
+        case "access": return "access";
+        case "project": return "screen";
         }
         return "check";
     }
@@ -205,6 +208,8 @@ Item {
         property string action: ""
         signal actionTapped()
         width: col.width; height: 16
+        Accessible.role: Accessible.StaticText
+        Accessible.name: lb.text
         T { text: lb.text; color: Theme.textDim
             font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
             font.letterSpacing: 1.4; font.capitalization: Font.AllUppercase; lineHeight: 16 }
@@ -236,11 +241,18 @@ Item {
             Behavior on x { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveSnap } }
         }
         activeFocusOnTab: true
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: Theme.a11yLabel(t)
+        Accessible.checkable: true
+        Accessible.checked: t.on
+        Accessible.focusable: true
+        Accessible.onToggleAction: t.toggled()
+        Accessible.onPressAction: t.toggled()
         Keys.onSpacePressed: t.toggled()
         Keys.onReturnPressed: t.toggled()
         Keys.onEnterPressed: t.toggled()
         SmoothRect { anchors.fill: parent; anchors.margins: -3; radius: 15; visible: t.activeFocus; color: "transparent"
-            border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
+            border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: t.toggled() }
     }
@@ -292,6 +304,12 @@ Item {
             onCentroidChanged: if (active) b.held = b.fromX(centroid.position.x) }
         // no WheelHandler: a wheel / trackpad scroll over a slider must scroll the panel, never move the slider
         activeFocusOnTab: true
+        Accessible.role: Accessible.Slider
+        Accessible.name: Theme.a11yLabel(b)
+        Accessible.description: Math.round(b.value * 100) + "%"
+        Accessible.focusable: true
+        Accessible.onIncreaseAction: b.moved(b.clamp(b.value + 0.02))
+        Accessible.onDecreaseAction: b.moved(b.clamp(b.value - 0.02))
         Keys.onLeftPressed:  b.moved(b.clamp(b.value - 0.02))
         Keys.onRightPressed: b.moved(b.clamp(b.value + 0.02))
         // Phase 10: the rest of a real slider's keys — Up/Down step like Left/Right, Page Up/Down
@@ -309,6 +327,9 @@ Item {
     component SliderLine: Item {
         id: sl
         property string icon: ""
+        // B7: a slider line has an icon, not a title: the screen reader says what the icon is
+        readonly property string label: ({ "sound": qsTr("Volume"), "volume": qsTr("Volume"), "sun": qsTr("Brightness"),
+                                           "brightness": qsTr("Brightness"), "mic": qsTr("Microphone") })[sl.icon] || sl.icon
         property real value: 0
         property string readout: Math.round(sbar.shown * 100) + "%"
         readonly property bool dragging: sbar.dragging
@@ -367,6 +388,13 @@ Item {
             }
         }
         activeFocusOnTab: r.taps
+        Accessible.role: r.taps ? Accessible.Button : Accessible.ListItem
+        Accessible.name: r.sub !== "" ? r.title + ", " + r.sub : r.title
+        Accessible.description: r.trailing
+        Accessible.focusable: r.taps
+        Accessible.checkable: r.current
+        Accessible.checked: r.current
+        Accessible.onPressAction: if (r.taps) r.tapped()
         // one key press is one tap: a held key's repeats are dropped (a held Enter must never answer the
         // question its first press asked on a danger row, nor flip a switch row back and forth)
         function keyTap(e) { e.accepted = true; if (r.taps && !e.isAutoRepeat) r.tapped(); }
@@ -394,7 +422,7 @@ Item {
         Item { id: slot; x: r.width - width - r.slotInset; y: Math.round((r.height - height) / 2)
             width: childrenRect.width; height: childrenRect.height }
         SmoothRect { anchors.fill: parent; radius: Theme.r2; visible: r.activeFocus; color: "transparent"
-            border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
+            border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
     }
     // a small text action inside a row or under a list ("Disconnect", "Rescan")
     component Link: T {
@@ -406,6 +434,9 @@ Item {
         HoverHandler { id: lkHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: lk.tapped() }
         activeFocusOnTab: true
+        Accessible.role: Accessible.Link
+        Accessible.name: lk.text
+        Accessible.onPressAction: lk.tapped()
         Keys.onReturnPressed: lk.tapped()
         Keys.onSpacePressed: lk.tapped()
         Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 1 } height: 1
@@ -450,12 +481,19 @@ Item {
         TapHandler { id: cTap; onTapped: c.tapped() }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: c.contextRequested() }
         activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: c.label
+        Accessible.description: c.badge !== "" ? c.state + ", " + c.badge : c.state
+        Accessible.checkable: true
+        Accessible.checked: c.on
+        Accessible.focusable: true
+        Accessible.onPressAction: c.tapped()
         Keys.onReturnPressed: c.tapped()
         Keys.onEnterPressed: c.tapped()
         Keys.onSpacePressed: c.tapped()
         Keys.onMenuPressed: c.contextRequested()
         SmoothRect { anchors.fill: parent; radius: Theme.r2; visible: c.activeFocus; color: "transparent"
-            border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
+            border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
     }
 
 
@@ -470,6 +508,15 @@ Item {
         color: big ? Theme.soften(Theme.accent, tbHov.hovered ? Theme.gVeil : Theme.aHover) : "transparent"
         border.width: big ? 1 : 0; border.color: Theme.soften(Theme.lookSeam, Theme.aFocus)
         opacity: tb.lit ? 1 : 0.35
+        Accessible.role: Accessible.Button
+        Accessible.name: ({ "prev": qsTr("Previous track"), "next": qsTr("Next track"), "play": qsTr("Play"), "pause": qsTr("Pause") })[tb.icon] || tb.icon
+        Accessible.focusable: tb.lit
+        Accessible.onPressAction: if (tb.lit) tb.tapped()
+        activeFocusOnTab: tb.lit
+        Keys.onReturnPressed: if (tb.lit) tb.tapped()
+        Keys.onSpacePressed: if (tb.lit) tb.tapped()
+        SmoothRect { anchors.fill: parent; anchors.margins: -2; radius: tb.radius + 2; visible: tb.activeFocus; color: "transparent"
+            border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
         HoverWash { anchors.fill: parent; radius: tb.radius; hovered: tbHov.hovered && tb.lit; pressed: tbTap.pressed && tb.lit }
         Glyph { anchors.centerIn: parent; name: tb.icon; size: tb.big ? 20 : 18 }
         HoverHandler { id: tbHov; cursorShape: tb.lit ? Qt.PointingHandCursor : Qt.ArrowCursor }
@@ -599,7 +646,7 @@ Item {
             Keys.onReturnPressed: { fly.collapse(); Bus.togglePower(); }
             Keys.onSpacePressed: { fly.collapse(); Bus.togglePower(); }
             SmoothRect { anchors.fill: parent; radius: Theme.r2; visible: pw.activeFocus; color: "transparent"
-                border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) } }
+                border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) } }
         SmoothRect { id: batt; visible: Sys.hasBattery
             x: pw.x - Theme.s4 - width; y: 22; width: 66 + 8; height: 28; radius: 14
             color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash)
@@ -889,6 +936,34 @@ Item {
                         sub: Sys.dnd ? (fly.notifCount > 0 ? qsTr("On · %1 waiting here").arg(fly.notifCount) : qsTr("On · they wait here")) : qsTr("Off · %1 in the list").arg(fly.notifCount)
                         onTapped: Sys.dnd = !Sys.dnd
                         Toggle { on: Sys.dnd; onToggled: Sys.dnd = !Sys.dnd } }
+                    // FOCUS TIMER: the Clock app's session (Bus.focusInfo / Bus.focusCommand). Tap starts, pauses or resumes;
+                    // right-click skips, ends, or opens the Clock. Do Not Disturb follows it (Clock > Focus; Settings > Date & time).
+                    Row_ { id: focusRow; icon: "bolt"
+                        readonly property var fi: Bus.focusInfo
+                        property double tick: Date.now()
+                        readonly property real leftMs: fi.endsAt > 0 ? Math.max(0, fi.endsAt - tick) : fi.leftMs
+                        function clockStr(ms) { var s = Math.round(ms / 1000), m = Math.floor(s / 60); return (m < 10 ? "0" : "") + m + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
+                        title: !fi.active ? qsTr("Focus timer")
+                               : fi.phase === "work" ? qsTr("Focus · %1").arg(clockStr(leftMs))
+                               : fi.phase === "ready" ? qsTr("Break over · ready")
+                               : qsTr("Break · %1").arg(clockStr(leftMs))
+                        sub: !fi.active ? (fi.today > 0 ? qsTr("%1 min today · tap to start %2 min").arg(fi.today).arg(fi.work) : qsTr("%1 min blocks · tap to start").arg(fi.work))
+                             : (fi.paused ? qsTr("Paused · ") : "") + qsTr("Round %1 of %2 · %3 min today").arg(fi.round).arg(fi.rounds).arg(fi.today)
+                        onTapped: Bus.focusCommand("toggle")
+                        menuRows: function () {
+                            var rows = [];
+                            if (focusRow.fi.active) {
+                                rows.push({ label: focusRow.fi.paused ? qsTr("Resume") : qsTr("Pause"), action: function () { Bus.focusCommand("toggle"); } });
+                                rows.push({ label: qsTr("Skip to the next part"), action: function () { Bus.focusCommand("skip"); } });
+                                rows.push({ label: qsTr("End focus"), action: function () { Bus.focusCommand("stop"); } });
+                            } else rows.push({ label: qsTr("Start focus"), action: function () { Bus.focusCommand("start"); } });
+                            rows.push({ separator: true });
+                            rows.push({ label: qsTr("Open Clock"), action: function () { Bus.openClockApp(); } });
+                            return rows;
+                        }
+                        Toggle { on: focusRow.fi.active && !focusRow.fi.paused; onToggled: Bus.focusCommand("toggle") } }
+                    Timer { interval: 1000; repeat: true; running: focusRow.fi.active && !focusRow.fi.paused && fly.visible
+                        onTriggered: focusRow.tick = Date.now() }
                     Row_ { visible: fly.notifCount === 0; taps: false; title: qsTr("No new notifications") }
                     Repeater { model: fly.h("notifGroups", [])
                         delegate: Column { id: ng

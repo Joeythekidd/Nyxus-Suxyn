@@ -481,7 +481,7 @@ Item {
                                 text: modelData[0]
                                 textFormat: Text.PlainText
                                 font.family: FaceKit.fNum
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.typePx(11)
                                 font.weight: 600
                                 font.features: { "tnum": 1 }
                                 color: modelData[1] === -1 ? FaceKit.okDim

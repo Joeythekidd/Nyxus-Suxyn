@@ -86,14 +86,14 @@ INDEXED_PROPS = (
 
 PROP_RE = re.compile(
     r"\b(?P<prop>" + "|".join(INDEXED_PROPS) + r")\s*:\s*"
-    r"qsTr\(\s*(?P<q>[\"'])(?P<text>(?:\\.|(?!(?P=q)).)*)(?P=q)"
+    r"qsTr\(\s*(?P<q>[\"'])(?P<text>(?:[^\\\n]|\\.)*?)(?P=q)"
 )
 # Options arrays read `{ value: "x", label: qsTr("Y") }` — the prop regex
 # above already catches those, since `label:` is in the list.
 
 CAT_ENTRY_RE = re.compile(
-    r"\{\s*key:\s*\"(?P<key>[a-z0-9_-]+)\"\s*,\s*title:\s*qsTr\(\s*\"(?P<title>(?:\\.|[^\"])*)\"\s*\)"
-    r".*?blurb:\s*qsTr\(\s*\"(?P<blurb>(?:\\.|[^\"])*)\"\s*\)"
+    r"\{\s*key:\s*\"(?P<key>[a-z0-9_-]+)\"\s*,\s*title:\s*qsTr\(\s*\"(?P<title>(?:[^\"\\]|\\.)*)\"\s*\)"
+    r".*?blurb:\s*qsTr\(\s*\"(?P<blurb>(?:[^\"\\]|\\.)*)\"\s*\)"
     r".*?page:\s*\"(?P<page>SetPage[A-Za-z0-9]+\.qml)\"",
     re.S,
 )
@@ -101,13 +101,13 @@ CAT_ENTRY_RE = re.compile(
 IDX_ENTRY_RE = re.compile(
     r"\{\s*key:\s*\"(?P<key>[a-z0-9_-]+)\"\s*,\s*kind:\s*\"(?P<kind>[a-z]+)\"\s*,\s*"
     r"label:\s*qsTranslate\(\s*\"(?P<ctx>[A-Za-z0-9]+)\"\s*,\s*"
-    r"(?P<lq>[\"'])(?P<label>(?:\\.|(?!(?P=lq)).)*)(?P=lq)",
+    r"(?P<lq>[\"'])(?P<label>(?:[^\\\n]|\\.)*?)(?P=lq)",
     re.S,
 )
 
 IDX_SUB_RE = re.compile(
     r"sub:\s*qsTranslate\(\s*\"[A-Za-z0-9]+\"\s*,\s*"
-    r"(?P<q>[\"'])(?P<sub>(?:\\.|(?!(?P=q)).)*)(?P=q)"
+    r"(?P<q>[\"'])(?P<sub>(?:[^\\\n]|\\.)*?)(?P=q)"
 )
 
 
@@ -174,7 +174,7 @@ def page_strings(path: Path) -> dict[str, str]:
     return out
 
 
-ANY_QSTR_RE = re.compile(r"\bqsTr\(\s*(?P<q>[\"'])(?P<text>(?:\\.|(?!(?P=q)).)*)(?P=q)")
+ANY_QSTR_RE = re.compile(r"\bqsTr\(\s*(?P<q>[\"'])(?P<text>(?:[^\\\n]|\\.)*?)(?P=q)")
 TEMPLATE_RE = re.compile(r"%\d")
 
 
@@ -196,7 +196,7 @@ COMPONENTS = {
 }
 NESTED_RE = re.compile(r"\b(?:" + "|".join(COMPONENTS) + r")\s*\{")
 OPTION_LABEL_RE = re.compile(
-    r"\blabel\s*:\s*qsTr\(\s*(?P<q>[\"'])(?P<text>(?:\\.|(?!(?P=q)).)*)(?P=q)"
+    r"\blabel\s*:\s*qsTr\(\s*(?P<q>[\"'])(?P<text>(?:[^\\\n]|\\.)*?)(?P=q)"
 )
 
 

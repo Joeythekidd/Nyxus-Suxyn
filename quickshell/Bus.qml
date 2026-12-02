@@ -256,6 +256,14 @@ Singleton {
     signal emojiPicked(string glyph)
     // TRK-1804. Condition is the console half of Settings.
     property bool conditionOpen: false
+    // open Condition on a page ("Updates" …) from anywhere: a toast button, a Settings link
+    // the Focus timer (ClockApp owns the session; these are its quick control's door)
+    property var focusInfo: ({ active: false, phase: "", round: 0, rounds: 4, paused: false, endsAt: 0, leftMs: 0, today: 0, work: 25 })
+    signal focusCommand(string cmd)
+    property string conditionGo: ""
+    // Settings > Storage opened from the disk-space toast: measure everything at once
+    property bool storageAuto: false
+    function openCondition(page) { conditionGo = ""; conditionGo = String(page || ""); conditionOpen = true; }
     function toggleEmoji() {
         clockOpen = false
         usbDockOpen = false
@@ -483,4 +491,31 @@ Singleton {
         // a region selector (slurp) is a full-screen, near-invisible input grab
         Quickshell.execDetached(["pkill", "-x", "slurp"]);
     }
+
+    // ── a toast that carries its own buttons ─────────────────────────────────────────────────────
+    // Sys.announce() draws a card from (summary, body); the buttons of a card come from the sender
+    // (freedesktop actions) or from Reminders (snooze). The shell's own watchers (DiskGuardian,
+    // UpdateReport) have neither, so they register [{ text, invoke }] here first; Toasts picks them up
+    // for the card whose summary + body match, once. `sticky` waits for a tap like a critical card.
+    // DND / quiet hours still apply (Sys.announce), unless `force`.
+    property var _toastPending: null
+    property var _toastActs: ({})
+    property int _toastSeq: 0
+    function announceWith(summary, body, appName, soundEv, acts, sticky, force) {
+        bus._toastPending = { summary: String(summary), body: String(body), acts: acts || [], sticky: !!sticky };
+        Sys.announce(summary, body, appName || "Nyxus", soundEv || "notification", !!force);
+        bus._toastPending = null;     // DND swallowed it: nothing waits for a card that never comes
+    }
+    function takeToastActs(summary, body) {
+        var p = bus._toastPending;
+        if (!p || p.summary !== String(summary) || p.body !== String(body)) return null;
+        bus._toastPending = null;
+        var id = "act:" + (++bus._toastSeq);
+        var m = bus._toastActs;
+        m[id] = p.acts;
+        var keys = Object.keys(m);
+        if (keys.length > 12) delete m[keys[0]];
+        return { id: id, sticky: p.sticky };
+    }
+    function toastActsFor(id) { return bus._toastActs[id] || []; }
 }

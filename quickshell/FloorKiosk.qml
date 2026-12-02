@@ -43,7 +43,7 @@ Item {
                 renderType: Theme.textCrisp
                 text: "Continue watching  ·  Posters"
                 color: "#e8e4dc"
-                font.pixelSize: 14
+                font.pixelSize: Theme.typePx(14)
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
             }
@@ -82,7 +82,7 @@ Item {
                 renderType: Theme.textCrisp
                 text: "Continue playing  ·  Scores"
                 color: "#e8e4dc"
-                font.pixelSize: 14
+                font.pixelSize: Theme.typePx(14)
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
             }
@@ -137,7 +137,7 @@ Item {
                 renderType: Theme.textCrisp
                 text: "Pins  ·  Continue  ·  Mix"
                 color: "#c8c4cc"
-                font.pixelSize: 15
+                font.pixelSize: Theme.typePx(15)
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
             }

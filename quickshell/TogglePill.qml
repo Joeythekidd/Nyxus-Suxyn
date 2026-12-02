@@ -421,6 +421,13 @@ Item {
     }
 
     activeFocusOnTab: pill.enabled
+    Accessible.role: Accessible.Button
+    Accessible.name: pill.label
+    Accessible.description: pill.sub
+    Accessible.checkable: true
+    Accessible.checked: pill.active
+    Accessible.focusable: true
+    Accessible.onPressAction: pill.toggled()
     Keys.onSpacePressed: pill.toggled()
     Keys.onReturnPressed: pill.toggled()
 

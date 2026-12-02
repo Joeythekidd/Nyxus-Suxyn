@@ -60,7 +60,7 @@
 -->
 <policyconfig>
   <vendor>Nyxus Suxyn</vendor>
-  <vendor_url>https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn</vendor_url>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
 
   <action id="com.nyxus.settings.secure">
     <description>Change this machine's firewall and security settings</description>

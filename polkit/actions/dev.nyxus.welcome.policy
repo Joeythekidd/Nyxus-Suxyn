@@ -16,7 +16,7 @@
 -->
 <policyconfig>
   <vendor>Nyxus Suxyn</vendor>
-  <vendor_url>https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn</vendor_url>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
 
   <action id="dev.nyxus.welcome.helper">
     <description>Apply Nyxus Suxyn first-boot setup</description>

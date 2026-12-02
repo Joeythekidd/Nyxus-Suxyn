@@ -50,11 +50,48 @@ def run(args, data=None, timeout=10):
     return subprocess.run(args, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
 
 
+def _write_private(path: Path, data: bytes) -> None:
+    """Create/replace a file that only this user can read (0600 from the first byte, never 0644)."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+    except BaseException:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        raise
+
+
 def _atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
-    tmp.write_text(text, encoding="utf-8")
+    _write_private(tmp, text.encode("utf-8"))
     os.replace(tmp, path)
+
+
+def _harden() -> None:
+    """Privacy: clipboard history can hold passwords. Make everything this app or cliphist keeps
+    readable by this user only, including files an older version wrote as 0644 (audit S-9)."""
+    def fix(p: Path, mode: int) -> None:
+        try:
+            if p.is_symlink():
+                return
+            if (p.stat().st_mode & 0o777) & ~mode:
+                os.chmod(p, mode)
+        except OSError:
+            pass
+    fix(CACHE / "cliphist", 0o700)
+    fix(CACHE / "cliphist" / "db", 0o600)
+    for d in (PIN_DIR, PREV_DIR, HOME / "Documents" / "Clipboard"):
+        if d.is_dir():
+            fix(d, 0o700)
+            for f in d.iterdir():
+                if f.is_file():
+                    fix(f, 0o600)
+    fix(SEEN_FILE, 0o600)
 
 
 def load_pins() -> list:
@@ -178,8 +215,7 @@ def _image_cache(ident: str, ext: str) -> str:
         data = decode(ident)
         if not data:
             return ""
-        p.write_bytes(data)
-        os.chmod(p, 0o600)
+        _write_private(p, data)
     return str(p)
 
 
@@ -318,9 +354,9 @@ def cmd_pin(ids: list) -> None:
         if not data:
             continue
         key = hashlib.sha256(data).hexdigest()
-        PIN_DIR.mkdir(parents=True, exist_ok=True)
+        PIN_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
         path = PIN_DIR / f"{key}.{ext}"
-        path.write_bytes(data)
+        _write_private(path, data)
         if kind not in ("image", "binary"):
             try:
                 prev = " ".join(data.decode("utf-8").split())[:160]
@@ -375,13 +411,13 @@ def cmd_save(ref: str) -> None:
     if not ext:
         ext = "txt" if kind not in ("image", "binary") else "bin"
     d = HOME / "Documents" / "Clipboard"
-    d.mkdir(parents=True, exist_ok=True)
+    d.mkdir(parents=True, exist_ok=True, mode=0o700)
     stem = "clip-" + time.strftime("%Y-%m-%d-%H%M%S")
     n = 1
     while True:
         p = d / (f"{stem}.{ext}" if n == 1 else f"{stem} ({n}).{ext}")
         try:
-            fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)     # never overwrite
+            fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)     # never overwrite; private (clips can be passwords)
             break
         except FileExistsError:
             n += 1
@@ -402,6 +438,7 @@ def cmd_recording(state: str) -> None:
 
 
 def main() -> None:
+    _harden()
     a = sys.argv[1:]
     op = a[0] if a else "list"
     rest = a[1:]

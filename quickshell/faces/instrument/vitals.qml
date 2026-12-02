@@ -70,7 +70,7 @@ Item {
                     frac: modelData.f; hot: modelData.h }
                 Text { renderType: Theme.textCrisp; anchors.right: parent.right; width: 56; height: 24; horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter; text: modelData.t
-                    font.family: FaceKit.fNum; font.pixelSize: 12; color: FaceKit.text }
+                    font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12); color: FaceKit.text }
             }
         }
         Item {
@@ -83,7 +83,7 @@ Item {
                 frac: face.sy ? face.sy.netPercent / 100 : 0 }
             Text { renderType: Theme.textCrisp; anchors.right: parent.right; width: 56; height: 24; horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter; text: face.sy ? face.sy.netText : "—"
-                font.family: FaceKit.fNum; font.pixelSize: 12; color: FaceKit.text }
+                font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12); color: FaceKit.text }
         }
     }
 }

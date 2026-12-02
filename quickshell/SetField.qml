@@ -112,6 +112,9 @@ Item {
         // Tab reaches every field (lane 1, 2026-11-28): a TextInput is not in the Tab chain by default,
         // so no Settings text field could be reached from the keyboard
         activeFocusOnTab: field.enabled
+        Accessible.role: Accessible.EditableText
+        Accessible.name: field.placeholder.length > 0 ? field.placeholder : Theme.a11yLabel(field)
+        Accessible.editable: true
         anchors.fill: parent
         anchors.leftMargin: Theme.s5
         anchors.rightMargin: Theme.s5

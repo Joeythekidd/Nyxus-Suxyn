@@ -897,7 +897,7 @@ def helper_path(name: str) -> Optional[Path]:
 
 def privileged_status(helper: str) -> Tuple[bool, str]:
     """(usable, human reason). Never raises."""
-    if not have("pkexec"):
+    if not os.access("/usr/bin/pkexec", os.X_OK):
         return False, "pkexec is not installed — privileged changes are off"
     if helper_path(helper) is None:
         return False, (f"{helper} is not installed "
@@ -2989,8 +2989,8 @@ def show_output(title: str, cmd, win=None, *,
 
     argv = cmd if isinstance(cmd, list) else ["sh", "-c", cmd]
     if privileged:
-        argv = ["pkexec", *argv] if isinstance(cmd, list) else \
-               ["pkexec", "sh", "-c", cmd]
+        argv = ["/usr/bin/pkexec", *argv] if isinstance(cmd, list) else \
+               ["/usr/bin/pkexec", "/usr/bin/sh", "-c", cmd]
 
     def _done(res: Tuple[int, str, str]) -> None:
         rc, out, err = res
@@ -3065,7 +3065,7 @@ def show_editor(path: str, win=None, *, title: str = "",
         tv.get_buffer().set_text(p.read_text())
         loaded = True
     except PermissionError:
-        rc, out, _ = sh(["pkexec", "cat", str(p)], timeout=45)
+        rc, out, _ = sh(["/usr/bin/pkexec", "/usr/bin/cat", str(p)], timeout=45)
         loaded = rc == 0
         tv.get_buffer().set_text(out if loaded else "")
         if not loaded:
@@ -3095,49 +3095,63 @@ def show_editor(path: str, win=None, *, title: str = "",
         except Exception as e:
             status.set_text(f"save failed: {e}")
             return
-        # Root-owned: temp file + pkexec install, never a shell redirect.
-        try:
-            import tempfile
-            fd, tmp = tempfile.mkstemp(prefix="nyxus-edit-")
-            with os.fdopen(fd, "w") as fh:
-                fh.write(text)
-            os.chmod(tmp, 0o644)
-        except Exception as e:
-            status.set_text(f"could not stage the edit: {e}")
-            return
-
-        # sudoers safety: refuse to install a syntactically invalid file, so
-        # a bad edit can never lock the user out of sudo (visudo's whole job).
-        if validate_sudoers:
-            vc = sh(["visudo", "-cf", tmp], timeout=10)
-            if vc[0] != 0:
-                msg = (vc[1] + vc[2]).strip().splitlines()
-                status.set_text("not saved — syntax error: " +
-                                (msg[-1][:100] if msg else "invalid"))
-                try:
-                    os.unlink(tmp)
-                except Exception:
-                    pass
+        # Root-owned file (S-5): the new text goes to a root-side script on STDIN. No user-owned
+        # staging file exists, so nothing can swap the content between the prompt and the
+        # install. The root side stages it in a root-made temp file in the target's own folder,
+        # checks it (visudo for sudoers) and renames it into place, keeping the old owner/mode
+        # (sudoers files become 0440, which sudo prefers).
+        kind = "sudoers" if (validate_sudoers or "/sudoers" in str(p)) else "file"
+        if kind == "sudoers":
+            # early, friendly check in this process (reads stdin, writes nothing)
+            try:
+                vc = subprocess.run(["/usr/bin/visudo", "-cf", "-"], input=text, text=True,
+                                    capture_output=True, timeout=10)
+            except Exception as e:
+                status.set_text(f"could not check sudoers syntax: {e}")
+                return
+            if vc.returncode != 0:
+                msg = (vc.stdout + vc.stderr).strip().splitlines()
+                status.set_text("not saved — syntax error: " + (msg[0][:100] if msg else "invalid"))
                 return
 
-        def _done(res: Tuple[int, str, str]) -> None:
-            rc, _o, err = res
+        ROOT_WRITE = (
+            'set -e; f="$1"; kind="$2"; d=$(dirname -- "$f"); '
+            't=$(mktemp -- "$d/.nyxus-edit.XXXXXX"); trap \'rm -f -- "$t"\' EXIT; '
+            'cat > "$t"; '
+            'if [ "$kind" = sudoers ]; then /usr/bin/visudo -cf "$t" >&2 || exit 3; fi; '
+            'if [ -e "$f" ]; then chmod --reference="$f" -- "$t"; chown --reference="$f" -- "$t"; '
+            'else chmod 0644 -- "$t"; chown root:root -- "$t"; fi; '
+            '[ "$kind" = sudoers ] && chmod 0440 -- "$t" && chown root:root -- "$t"; '
+            'mv -f -- "$t" "$f"')
+
+        def _worker() -> None:
             try:
-                os.unlink(tmp)
-            except Exception:
-                pass
+                r = subprocess.run(
+                    ["/usr/bin/pkexec", "/usr/bin/sh", "-c", ROOT_WRITE, "sh", str(p), kind],
+                    input=text, text=True, capture_output=True, timeout=60)
+                res = (r.returncode, r.stdout, r.stderr)
+            except Exception as e:
+                res = (1, "", str(e))
+            GLib.idle_add(_done, res)
+
+        def _done(res: Tuple[int, str, str]) -> bool:
+            rc, _o, err = res
             if rc == 0:
                 status.set_text("saved (as administrator)")
                 if win is not None and hasattr(win, "toast"):
                     win.toast(f"{title} saved")
             elif rc == 126:
                 status.set_text("cancelled — administrator approval not given")
+            elif rc == 3:
+                status.set_text("not saved — sudoers syntax error")
             else:
                 detail = (err or "").strip().splitlines()
                 status.set_text(detail[-1][:120] if detail else f"save failed (rc={rc})")
+            return False
 
         status.set_text("saving…")
-        sh_async(["pkexec", "install", "-m644", tmp, str(p)], _done, timeout=60)
+        import threading
+        threading.Thread(target=_worker, daemon=True).start()
 
     save_btn = Gtk.Button(label="Save")
     save_btn.add_css_class("suggested-action")
@@ -3319,7 +3333,7 @@ def show_set_user_password(win, user: str) -> None:
         def _worker():
             try:
                 p = subprocess.run(
-                    ["pkexec", "chpasswd"], input=f"{user}:{new}\n",
+                    ["/usr/bin/pkexec", "/usr/bin/chpasswd"], input=f"{user}:{new}\n",
                     capture_output=True, text=True, timeout=30)
                 out = (p.stdout + p.stderr).strip().splitlines()
                 ok = p.returncode == 0
@@ -3870,7 +3884,7 @@ class AppearancePage(SectionPage):
                          f"# nyxus accent\n"
                          f"Accent={h}\n")
             sh_async(
-                ["pkexec", "sh", "-c",
+                ["/usr/bin/pkexec", "/usr/bin/sh", "-c",
                  f"cat > {SDDM_THEME_USER} <<'NYXUS_EOF'\n"
                  f"{sddm_text}NYXUS_EOF\n"],
                 lambda res: self.toast(

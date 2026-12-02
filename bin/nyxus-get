@@ -8,13 +8,13 @@
 #
 # Documented command:
 #
-#   git clone https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn.git
+#   git clone https://github.com/Joeythekidd/Nyxus-Suxyn.git
 #   cd Nyxus-Suxyn
 #   bin/nyxus-get
 #
 set -uo pipefail
 
-REMOTE="https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn.git"
+REMOTE="https://github.com/Joeythekidd/Nyxus-Suxyn.git"
 ICE=$'\e[38;2;127;232;255m'
 SOFT=$'\e[38;2;183;230;242m'
 INK=$'\e[38;2;237;241;255m'

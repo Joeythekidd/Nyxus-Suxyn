@@ -3867,11 +3867,24 @@ class NetworkPage(SectionPage):
             if resp != "connect":
                 return
             pw = entry.get_text()
-            cmd = ["nmcli", "dev", "wifi", "connect", ssid, "password", pw]
-            sh_async(cmd, lambda r: (
-                self.toast(f"connected to {ssid}" if r[0] == 0
-                           else f"connect failed: {r[2][:80]}"),
-                self._render()), timeout=20)
+            # S-10: the password goes to nmcli on stdin (--ask), never on the command line,
+            # where any local user can read it from /proc/<pid>/cmdline while it runs.
+            def _join() -> None:
+                try:
+                    p = subprocess.run(
+                        ["nmcli", "--ask", "dev", "wifi", "connect", ssid] if pw
+                        else ["nmcli", "dev", "wifi", "connect", ssid],
+                        input=(pw + "\n") if pw else None, text=True,
+                        capture_output=True, timeout=20)
+                    r = (p.returncode, p.stdout, p.stderr)
+                except Exception as e:
+                    r = (1, "", str(e))
+                GLib.idle_add(lambda: (
+                    self.toast(f"connected to {ssid}" if r[0] == 0
+                               else f"connect failed: {r[2][:80]}"),
+                    self._render(), False)[-1])
+            import threading
+            threading.Thread(target=_join, daemon=True).start()
         dlg.connect("response", on_resp)
         dlg.present()
 
@@ -4007,18 +4020,33 @@ class NetworkPage(SectionPage):
             ssid_existing, pwd_existing = self._hotspot_creds()
             ssid = ssid_existing or f"NYXUS-{secrets.token_hex(2).upper()}"
             pwd = pwd_existing or secrets.token_urlsafe(10)
-            sh_async(
-                ["nmcli", "device", "wifi", "hotspot",
-                 "ifname", dev,
-                 "con-name", self.HOTSPOT_CONN,
-                 "ssid", ssid,
-                 "password", pwd],
-                lambda r: (self.toast(
-                    f"hotspot up · {ssid}" if r[0] == 0
-                    else f"hotspot failed: "
-                         f"{(r[2] or 'see log')[:80]}"),
-                    self._render()),
-                timeout=15)
+            # S-10: nmcli has no stdin form for `hotspot`, so start it with a
+            # generated password and set the chosen one through the nmcli
+            # editor on stdin: the password is never in any argv.
+            script = (
+                'IFS= read -r p || p=""; nm=$2; '
+                'nmcli -w 30 device wifi hotspot ifname "$1" con-name "$2" ssid "$3" || exit $?; '
+                '[ -n "$p" ] || exit 0; '
+                'printf "set wifi-sec.psk %s\\nsave persistent\\nquit\\n" "$p" | '
+                'nmcli connection edit id "$nm" >/dev/null || '
+                '{ echo "could not set the hotspot password" >&2; exit 1; }; '
+                'exec nmcli -w 30 connection up id "$nm"')
+
+            def _start() -> None:
+                try:
+                    p = subprocess.run(
+                        ["sh", "-c", script, "sh", dev, self.HOTSPOT_CONN, ssid],
+                        input=pwd + "\n", text=True,
+                        capture_output=True, timeout=60)
+                    r = (p.returncode, p.stdout, p.stderr)
+                except Exception as e:
+                    r = (1, "", str(e))
+                GLib.idle_add(lambda: (
+                    self.toast(f"hotspot up · {ssid}" if r[0] == 0
+                               else f"hotspot failed: {(r[2] or 'see log')[:80]}"),
+                    self._render(), False)[-1])
+            import threading
+            threading.Thread(target=_start, daemon=True).start()
         else:
             sh_async(
                 ["nmcli", "connection", "down", self.HOTSPOT_CONN],

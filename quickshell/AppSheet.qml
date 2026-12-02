@@ -52,6 +52,10 @@ FocusScope {
     signal closed()
 
     anchors.fill: parent
+    // B7: a modal sheet is a dialog: "<title>, dialog" and its text as the description
+    Accessible.role: Accessible.Dialog
+    Accessible.name: sh.title
+    Accessible.description: sh.body
     visible: _p > 0.001
     enabled: sh.shown     // a closing sheet takes no input while it fades
     z: 1000

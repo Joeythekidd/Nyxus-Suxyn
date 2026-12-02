@@ -6,8 +6,10 @@
 #
 #  Subcommands:
 #    apply -        — read JSON policy from stdin, write /etc/nyxus/parental.toml
-#                     and side-effect /etc/hosts.d/parental-blocklist + DNS.
+#                     and apply the web filter / SafeSearch as a managed block in /etc/hosts.
 #    pause <user>   — lock <user>'s session immediately (loginctl + hyprlock).
+#    status         — JSON of what is really applied.
+#    add-host-block|remove-host-block <host> — custom blocklist entry.
 #    show           — cat /etc/nyxus/parental.toml.
 #
 #  HARD POLICY (replit.md): never enables faillock or PAM lockout.
@@ -15,10 +17,118 @@
 #  © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
 # ============================================================================
 set -u
-LOG=/var/log/nyxus/parental.log
-mkdir -p "$(dirname "$LOG")" /etc/nyxus /etc/hosts.d
+# Test hooks (like update-helper): pkexec strips the environment, so these only
+# matter for hand-run tests.
+TEST=0
+HOSTS="${NYXUS_PARENTAL_HOSTS:-/etc/hosts}"
+CONF="${NYXUS_PARENTAL_CONF:-/etc/nyxus}"
+LISTS="${NYXUS_PARENTAL_LISTS:-/usr/local/share/nyxus/parental-lists}"
+[[ -n "${NYXUS_PARENTAL_HOSTS:-}" ]] && TEST=1
+LOG="${NYXUS_PARENTAL_LOG:-/var/log/nyxus/parental.log}"
+mkdir -p "$(dirname "$LOG")" "$CONF"
 log()  { printf '%s %s\n' "$(date -Iseconds)" "$*" >>"$LOG"; }
 fail() { echo "nyxus-parental-helper: $*" >&2; log "FAIL: $*"; exit 2; }
+
+
+write_policy() {   # atomic policy write
+  local tmp; tmp="$(mktemp "$CONF/parental.toml.XXXXXX")" || fail "mktemp"
+  chmod 0644 "$tmp"; printf '%s\n' "$1" >"$tmp"
+  mv -f "$tmp" "$CONF/parental.toml"
+  log "policy written ($(printf '%s' "$1" | wc -c) bytes)"
+}
+
+# Real filter: a managed block inside /etc/hosts. This system resolves with
+# nsswitch "resolve [!UNAVAIL=return] files" and systemd-resolved, which itself
+# serves /etc/hosts, so every glibc app and the stub resolver see it.
+PYRENDER='
+import sys, os, re, json, socket, tempfile
+hosts, conf, lists, mode = sys.argv[1:5]
+BEGIN = "# >>> NYXUS PARENTAL (managed block, do not edit) >>>"
+END   = "# <<< NYXUS PARENTAL <<<"
+CATS = ["adult", "gambling", "violence", "dating", "social", "bypass"]
+SAFE = {
+  "google":     (["www.google.com", "google.com"], "forcesafesearch.google.com", "216.239.38.120"),
+  "bing":       (["www.bing.com"], "strict.bing.com", "204.79.197.220"),
+  "youtube":    (["www.youtube.com", "m.youtube.com", "youtubei.googleapis.com", "youtube.googleapis.com", "www.youtube-nocookie.com"], "restrict.youtube.com", "216.239.38.120"),
+  "duckduckgo": (["duckduckgo.com", "www.duckduckgo.com"], "safe.duckduckgo.com", None),
+}
+HOST_RE = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?")
+def valid(h): return bool(HOST_RE.fullmatch(h)) and ".." not in h and "." in h
+try: pol = json.load(open(os.path.join(conf, "parental.toml")))
+except Exception: pol = {}
+wf = pol.get("web_filter") or {}
+ss = pol.get("safesearch") or {}
+on = bool(pol.get("enabled")) and bool(wf.get("enabled"))
+ss_on = bool(pol.get("enabled")) and bool(ss.get("enabled"))
+cats = [c for c in (wf.get("categories") or CATS) if c in CATS] if on else []
+if on and "categories" not in wf: cats = ["adult", "gambling", "violence"]
+blocked = {}   # host -> category
+for c in cats:
+    try: lines = open(os.path.join(lists, c + ".txt")).read().splitlines()
+    except OSError: continue
+    for ln in lines:
+        h = ln.split("#")[0].strip().lower()
+        if valid(h):
+            blocked[h] = c
+            if not h.startswith("www."): blocked["www." + h] = c
+custom = 0
+if on:
+    for h in wf.get("blocklist") or []:
+        h = str(h).strip().lower().rstrip(".")
+        if valid(h):
+            blocked[h] = "custom"; custom += 1
+            if not h.startswith("www."): blocked["www." + h] = "custom"
+safe_done, safe_fail = [], []
+safe_lines = []
+if ss_on:
+    for eng, (names, target, pin) in SAFE.items():
+        ip = None
+        try: ip = socket.getaddrinfo(target, 443, socket.AF_INET)[0][4][0]
+        except OSError: ip = pin
+        if not ip: safe_fail.append(eng); continue
+        for n in names: safe_lines.append("%s %s" % (ip, n))
+        safe_done.append(eng)
+        for n in names: blocked.pop(n, None)
+status = {"web_filter": on, "categories": cats, "custom_hosts": custom,
+          "blocked_names": len(blocked), "safesearch": ss_on,
+          "safesearch_engines": safe_done, "safesearch_unresolved": safe_fail}
+old = open(hosts).read() if os.path.exists(hosts) else ""
+out, skip = [], False
+for ln in old.splitlines():
+    if ln.strip() == BEGIN: skip = True; continue
+    if ln.strip() == END: skip = False; continue
+    if not skip: out.append(ln)
+while out and not out[-1].strip(): out.pop()
+if mode == "status":
+    inblock = False; n = 0; s = 0
+    for ln in old.splitlines():
+        if ln.strip() == BEGIN: inblock = True; continue
+        if ln.strip() == END: inblock = False; continue
+        if inblock and ln.startswith("0.0.0.0 "): n += 1
+        elif inblock and ln and not ln.startswith(("#", ":: ")): s += 1
+    status.update({"applied_blocked_names": n, "applied_safesearch_names": s})
+    print(json.dumps(status)); sys.exit(0)
+if blocked or safe_lines:
+    out += ["", BEGIN, "# Written by nyxus-parental-helper. Browsers using DNS-over-HTTPS bypass this."]
+    out += safe_lines
+    for h in sorted(blocked): out += ["0.0.0.0 " + h, ":: " + h]
+    out += [END]
+data = "\n".join(out) + "\n"
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(hosts) or ".", prefix=".hosts.nyxus.")
+with os.fdopen(fd, "w") as f: f.write(data)
+os.chmod(tmp, 0o644)
+os.replace(tmp, hosts)
+status["applied_blocked_names"] = len(blocked)
+print(json.dumps(status))
+'
+render_filter() {
+  local out
+  out="$(python3 -I -c "$PYRENDER" "$HOSTS" "$CONF" "$LISTS" apply)" || return 1
+  [[ $TEST -eq 0 ]] && { resolvectl flush-caches 2>/dev/null || true; }
+  log "filter applied: $out"
+  echo "$out"
+}
+render_status() { python3 -I -c "$PYRENDER" "$HOSTS" "$CONF" "$LISTS" status; }
 
 [[ $# -ge 1 ]] || { echo "usage: $0 <apply|pause|show> [args]" >&2; exit 2; }
 ACTION="$1"; shift
@@ -32,49 +142,41 @@ case "$ACTION" in
   apply)
     [[ "${1:-}" == "-" ]] || fail "apply only reads from stdin: 'apply -'"
     PAYLOAD="$(cat)"
-    # Validate JSON before touching disk.
-    echo "${PAYLOAD}" | python3 -c 'import sys,json; json.loads(sys.stdin.read())' \
+    echo "${PAYLOAD}" | python3 -I -c 'import sys,json; json.loads(sys.stdin.read())' \
       || fail "invalid JSON payload"
-    # Atomic-write: temp file + rename.
-    TMP="$(mktemp /etc/nyxus/parental.toml.XXXXXX)"
-    chmod 0644 "$TMP"
-    printf '%s\n' "${PAYLOAD}" >"$TMP"
-    mv -f "$TMP" /etc/nyxus/parental.toml
-    log "policy written ($(echo "${PAYLOAD}" | wc -c) bytes)"
-
-    # Side-effect: refresh /etc/hosts.d/parental-blocklist if web filter on.
-    WEB_ENABLED=$(echo "${PAYLOAD}" | python3 -c \
-      'import sys,json; print(json.loads(sys.stdin.read())["web_filter"]["enabled"])')
-    if [[ "${WEB_ENABLED}" == "True" ]]; then
-      cat >/etc/hosts.d/parental-blocklist <<'HOSTS'
-# NYXUS parental web filter — auto-managed; do not hand-edit.
-0.0.0.0 example-blocked-1.invalid
-0.0.0.0 example-blocked-2.invalid
-HOSTS
-      log "wrote /etc/hosts.d/parental-blocklist"
-    else
-      rm -f /etc/hosts.d/parental-blocklist
-    fi
-
-    # Side-effect: SafeSearch DNS via systemd-resolved drop-in.
-    SS_ENABLED=$(echo "${PAYLOAD}" | python3 -c \
-      'import sys,json; print(json.loads(sys.stdin.read())["safesearch"]["enabled"])')
-    DROPIN=/etc/systemd/resolved.conf.d/99-nyxus-parental.conf
-    if [[ "${SS_ENABLED}" == "True" ]]; then
-      mkdir -p "$(dirname "${DROPIN}")"
-      cat >"${DROPIN}" <<'EOF'
-# NYXUS parental SafeSearch DNS — auto-managed.
-[Resolve]
-DNS=208.67.222.123 208.67.220.123
-FallbackDNS=
-EOF
-      systemctl reload systemd-resolved 2>/dev/null || true
-      log "wrote ${DROPIN} (SafeSearch DNS)"
-    else
-      rm -f "${DROPIN}"
+    write_policy "${PAYLOAD}"
+    render_filter || fail "could not apply the web filter"
+    # Retire the old, ineffective side effects from earlier revisions.
+    rm -f /etc/hosts.d/parental-blocklist
+    if [[ -f /etc/systemd/resolved.conf.d/99-nyxus-parental.conf && $TEST -eq 0 ]]; then
+      rm -f /etc/systemd/resolved.conf.d/99-nyxus-parental.conf
       systemctl reload systemd-resolved 2>/dev/null || true
     fi
-    echo "ok"
+    ;;
+
+  status)
+    render_status
+    ;;
+
+  add-host-block|remove-host-block)
+    [[ $# -eq 1 ]] || fail "usage: $ACTION <hostname>"
+    NEW="$(python3 -I -c 'import sys,json,os
+act,host,conf=sys.argv[1:4]
+import re
+host=host.strip().lower().rstrip(".")
+if not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?",host) or ".." in host or "." not in host:
+    sys.exit("invalid hostname")
+try: pol=json.load(open(conf))
+except Exception: pol={}
+wf=pol.setdefault("web_filter",{"enabled":True})
+wf["enabled"]=True
+pol["enabled"]=True
+bl=[h for h in wf.get("blocklist",[]) if h!=host]
+if act=="add-host-block": bl.append(host)
+wf["blocklist"]=sorted(set(bl))
+print(json.dumps(pol))' "$ACTION" "$1" "$CONF/parental.toml")" || fail "invalid hostname: $1"
+    write_policy "${NEW}"
+    render_filter || fail "could not apply the web filter"
     ;;
 
   pause)

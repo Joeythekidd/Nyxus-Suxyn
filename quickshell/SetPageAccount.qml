@@ -20,6 +20,8 @@ SetPage {
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
+    // Privileged calls: a root-owned-only PATH (never the caller's ~/.local/bin). S-1.
+    readonly property string rootPath: "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin"
     title: qsTr("Your account")
     blurb: qsTr("Who is signed in, your password and picture, and the other people who use this computer.")
 
@@ -159,7 +161,7 @@ SetPage {
         property string origin: "self"    // self | add | reset
         property string err: ""
         stdinEnabled: true
-        command: ["env", page.execPath, "timeout", "-k", "5", "60", "pkexec", "chpasswd"]
+        command: ["env", page.rootPath, "timeout", "-k", "5", "60", "/usr/bin/pkexec", "chpasswd"]
         onStarted: {
             pwProc.write(pwProc.target + ":" + pwProc.secret + "\n");
             pwProc.secret = "";
@@ -298,8 +300,8 @@ SetPage {
             page.usersNote = page.addProblem;
             return;
         }
-        var cmd = ["env", page.execPath, "timeout", "-k", "5", "60",
-                   "pkexec", "useradd", "-m", "-c", page.newFull.trim()];
+        var cmd = ["env", page.rootPath, "timeout", "-k", "5", "60",
+                   "/usr/bin/pkexec", "useradd", "-m", "-c", page.newFull.trim()];
         if (page.newAdmin)
             cmd.push("-G", "wheel");
         cmd.push("--", page.newName);
@@ -340,8 +342,8 @@ SetPage {
         delProc.err = "";
         // No -r: the home folder stays. Deleting someone's files is a
         // separate, deliberate act this page does not perform.
-        delProc.command = ["env", page.execPath, "timeout", "-k", "5", "60",
-                           "pkexec", "userdel", "--", u.name];
+        delProc.command = ["env", page.rootPath, "timeout", "-k", "5", "60",
+                           "/usr/bin/pkexec", "userdel", "--", u.name];
         delProc.running = true;
     }
     function setAdmin(u, grant) {
@@ -354,8 +356,8 @@ SetPage {
         adminProc.who = u.name;
         adminProc.grant = grant;
         adminProc.err = "";
-        adminProc.command = ["env", page.execPath, "timeout", "-k", "5", "60",
-                             "pkexec", "gpasswd", grant ? "-a" : "-d", u.name, "wheel"];
+        adminProc.command = ["env", page.rootPath, "timeout", "-k", "5", "60",
+                             "/usr/bin/pkexec", "gpasswd", grant ? "-a" : "-d", u.name, "wheel"];
         adminProc.running = true;
     }
 
@@ -558,7 +560,7 @@ SetPage {
         running: false
         // TRK-3435: pkexec resolves the program through the CALLER's PATH,
         // so the shipped-first prefix governs which copy gets elevated.
-        command: ["env", page.execPath, "pkexec", "nyxus-guest-create"]
+        command: ["env", page.rootPath, "/usr/bin/pkexec", "nyxus-guest-create"]
         stdout: StdioCollector {
             onStreamFinished: page.guestNote = String(this.text).trim()
         }

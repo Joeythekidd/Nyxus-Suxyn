@@ -47,7 +47,7 @@ Item {
         color: sw.checked ? Theme.soften(Theme.accent, hov.hovered ? Theme.aSolid : Theme.aFocus)
                           : Theme.soften(Theme.textDim, hov.hovered ? Theme.aHover : Theme.aRim)
         border.width: 1
-        border.color: sw.checked ? Theme.soften(Theme.accent, Theme.aSolid)
+        border.color: sw.checked ? Theme.soften(Theme.copper, hov.hovered ? 0.95 : 0.75)     // copper weave: the rim of what is on
                                  : Theme.soften(Theme.lookSeam, hov.hovered ? Theme.aFocus : Theme.aStrong)
         Rectangle {
             width: 16; height: 16; radius: 8; y: 4
@@ -73,6 +73,14 @@ Item {
 
     focus: false
     activeFocusOnTab: sw.enabled
+    // B7: "<row title>, check box, checked": the label is the row's, the state is ours.
+    Accessible.role: Accessible.CheckBox
+    Accessible.name: Theme.a11yLabel(sw)
+    Accessible.checkable: true
+    Accessible.checked: sw.checked
+    Accessible.focusable: true
+    Accessible.onToggleAction: sw.activate()
+    Accessible.onPressAction: sw.activate()
     Keys.onSpacePressed: sw.activate()
     Keys.onReturnPressed: sw.activate()
     Keys.onEnterPressed: sw.activate()
@@ -83,8 +91,8 @@ Item {
         visible: sw.activeFocus && sw.enabled
         radius: Theme.rFull
         color: "transparent"
-        border.width: 2
-        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        border.width: Theme.focusW
+        border.color: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
     }
 
     StatusPip {

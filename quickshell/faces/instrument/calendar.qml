@@ -70,7 +70,7 @@ Item {
                         anchors.fill: parent
                         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                         text: cell.modelData.n
-                        font.family: FaceKit.fNum; font.pixelSize: 12
+                        font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12)
                         font.weight: cell.modelData.today ? Font.Bold : Font.Medium
                         color: cell.modelData.today ? FaceKit.instInk : cell.modelData.we ? FaceKit.instDim : FaceKit.instMuted
                     }
@@ -96,7 +96,7 @@ Item {
             Layout.fillWidth: true
             text: face.holidays
             elide: Text.ElideRight
-            font.family: FaceKit.fNum; font.pixelSize: 12; color: FaceKit.instMuted
+            font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12); color: FaceKit.instMuted
         }
     }
 }

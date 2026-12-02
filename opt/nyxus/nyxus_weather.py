@@ -279,7 +279,7 @@ GLib.set_prgname("nyxus-weather")
 
 CONF = Path(os.path.expanduser("~/.config/nyxus/weather.json"))
 CACHE = Path(os.path.expanduser("~/.cache/nyxus/weather-cache.json"))
-UA = "nyxus-weather/1.0 (+https://github.com/sierengowski)"
+UA = "nyxus-weather/1.0 (+https://github.com/Joeythekidd/Nyxus-Suxyn)"
 
 # WMO weather codes -> (label, glyph). Open-Meteo speaks WMO, not words.
 WMO = {

@@ -813,6 +813,7 @@ PanelWindow {
     // less — a dark patch under the type is exactly how chrome stays
     // readable on top of an instrument.
     FlipPlate {
+        visible: bar.flipAngle < 90   // while the analyser is up BarUnderlay (seam window) draws these beneath it
         anchors.fill: parent
         angle: 0
         Rectangle {
@@ -953,6 +954,7 @@ PanelWindow {
         delegate: Rectangle {
             id: hairline
             required property var modelData
+            visible: bar.flipAngle < 90   // a Repeater's own `visible` does not reach its delegates; see BarUnderlay
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: hairline.modelData.h
             gradient: Gradient {
@@ -1029,6 +1031,7 @@ PanelWindow {
     // "a glow with nothing above it" when the Sigil has turned away. The
     // Sigil no longer turns away, so the pool belongs under it again.
     FlipPlate {
+        visible: bar.flipAngle < 90   // while the analyser is up BarUnderlay (seam window) draws this beneath it
         anchors.fill: parent
         angle: 0
         Pool {
@@ -2163,7 +2166,7 @@ PanelWindow {
                     // second font family for one icon would be the worse fix.
                     text: "\uf0a0"
                     font.family: Theme.fIcon
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.typePx(13)
                     color: Theme.text
                     opacity: usbHov.hovered || Bus.usbDockOpen ? 1.0 : 0.78
                     Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
@@ -3039,29 +3042,35 @@ PanelWindow {
     // exact bug being fixed, arriving by a different route. zPaint puts it
     // under every `zChrome` widget while leaving it above the living paint,
     // which is where a background belongs.
-    FlipPlate {
-        anchors.fill: parent
-        z: bar.zPaint
-        angle: bar.flipAngle
-        face: 180
-
-        BarSpectrum {
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: Theme.chromeH
-            // The bar's own controls, so a lyric phrase never lands on one.
-            // See § THE NAMED ZONES above and BarSpectrum § THE KEEP-OUT.
-            keepOut: bar.chromeKeepOut
-            // TRK-3713 — 76 of the 84 px zone, was 64. Round 1 held back
-            // 20 px on the argument that a full-height bar "turns the
-            // horizon into a rectangle", which DESIGN_LANGUAGE_HORIZON does
-            // forbid. That argument was about a 30 px-wide slab: sixty-four
-            // of those at full height IS a rectangle. Round 2 draws 3 px
-            // lines with a 2 px gap, so the field is 62% air at its very
-            // tallest and reads as spikes however far they reach — and the
-            // owner asked for "the whole bar shooting up and down". The
-            // remaining 8 px is still the Shelf's own gradient.
-            peakH: Theme.chromeH - 8
+    // ══ 2026-12-02 · THE ANALYSER MOVED TO THE SEAM WINDOW — bar-viz-over-icons-1202 ══
+    // ⚠ THE Z HISTORY ABOVE IS ABOUT ONE WINDOW AND THE DEFECT WAS ACROSS TWO. This plate used to be
+    // here, at zPaint, under every zChrome item of THIS window, and it still lost: the bar's tiles (the
+    // launcher row, the Start sigil) are drawn by BarInlay in BarSeam's window (Bottom layer), which is
+    // UNDER this one (Top layer). A layer-shell window above another is above ALL of it, so the lines
+    // painted over every tile and over the sigil whatever z anything had here. No z in this file can fix
+    // that. The analyser is now instantiated in BarSeam.qml, between the glass gloss and BarInlay, so
+    // the tiles are above the lines, and this window's chrome (clock, wordmark, pips, tray) is above
+    // both. Same BarSpectrum, same size and anchors, same flip: the only things it needs from here are
+    // handed over through BarGeo (flipAngle, keepOut), as `fogShown` and `freeX0` already are.
+    Binding { target: BarGeo; property: "flipAngle"; value: bar.flipAngle }
+    Binding { target: BarGeo; property: "keepOut"; value: bar.chromeKeepOut }
+    Binding { target: BarGeo; property: "underRun"; value: line.running }
+    Binding {
+        target: BarGeo; property: "underHazes"
+        value: {
+            const pads = [Theme.s9, Theme.s5, Theme.s9, Theme.s7, Theme.s7];
+            const its = [sigil, row, gauge, desks, tray];
+            const out = [];
+            for (let i = 0; i < its.length; i++)
+                if (its[i].width > 0)
+                    out.push([its[i].x - pads[i], its[i].width + pads[i] * 2]);
+            return out;
         }
+    }
+    Binding {
+        target: BarGeo; property: "underPools"
+        value: [[sigil.x - Theme.s6, sigil.width + Theme.s6 * 2, Bus.launcherOpen ? 0.85 : (sigil.lit ? 0.34 : 0), 0],
+                [gauge.x - Theme.s6, gauge.width + Theme.s6 * 2, Bus.flyoutOpen ? 0.85 : (gauge.lit ? 0.34 : 0), 4]]
     }
 
     // One clock for the whole bar, at MINUTE precision: the shell wakes 60×

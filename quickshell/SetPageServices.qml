@@ -43,6 +43,10 @@ SetPage {
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
 
+    // Privileged calls: a root-owned-only PATH (never the caller's ~/.local/bin). S-1.
+
+    readonly property string rootPath: "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin"
+
     // "user" | "system"
     property string scope: "user"
     // "all" | "active" | "failed" | "inactive"
@@ -271,8 +275,8 @@ SetPage {
         actionProc.command = scope === "user"
             ? ["env", page.execPath, "timeout", "-k", "5", "60",
                "systemctl", "--user", verb, u.unit]
-            : ["env", page.execPath, "timeout", "-k", "5", "60",
-               "pkexec", "systemctl", verb, u.unit];
+            : ["env", page.rootPath, "timeout", "-k", "5", "60",
+               "/usr/bin/pkexec", "systemctl", verb, u.unit];
         actionProc.running = true;
     }
 

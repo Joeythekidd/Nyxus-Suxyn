@@ -32,6 +32,15 @@ FocusScope {
 
     readonly property int segH: seg.small ? Theme.instBtnHSm : Theme.instBtnH
     activeFocusOnTab: true
+    // B7: the focused control reads as the chosen option ("Month, radio button, checked, 1 of 4"); each chip is
+    // a radio button of its own for a reader that walks the children.
+    readonly property int _idx: { var o = seg.options || []; for (var k = 0; k < o.length; k++) if (o[k].value === seg.value) return k; return -1; }
+    Accessible.role: Accessible.RadioButton
+    Accessible.name: seg._idx >= 0 ? String(seg.options[seg._idx].label) : ""
+    Accessible.description: seg._idx >= 0 ? qsTr("%1 of %2").arg(seg._idx + 1).arg(seg.options.length) : ""
+    Accessible.checkable: true
+    Accessible.checked: seg._idx >= 0
+    Accessible.focusable: true
 
     implicitWidth: row.implicitWidth
     implicitHeight: seg.segH
@@ -67,7 +76,7 @@ FocusScope {
                 color: chip.on ? Theme.soften(Theme.accent, 0.30)
                                : Theme.soften(Theme.textDim, chip.lit ? Theme.aRim : 0.08)
                 border.width: 1
-                border.color: chip.on ? Theme.soften(Theme.accent, 0.9)
+                border.color: chip.on ? Theme.soften(Theme.copper, 0.8)     // copper weave: the chosen segment's edge
                                       : Theme.soften(Theme.lookSeam, chip.lit ? Theme.aFocus : 0.6)
                 Text {
                     id: chipText
@@ -79,6 +88,11 @@ FocusScope {
                     font.weight: chip.on ? Font.DemiBold : Font.Normal
                     renderType: Theme.textCrisp
                 }
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: chip.modelData.label
+                Accessible.checkable: true
+                Accessible.checked: chip.on
+                Accessible.onPressAction: seg.selected(chip.modelData.value)
                 HoverHandler { id: chipHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { id: chipTap; onTapped: seg.selected(chip.modelData.value) }
             }
@@ -91,7 +105,7 @@ FocusScope {
         anchors.margins: -3
         radius: Theme.r1 + 3
         color: "transparent"
-        border.width: 2
-        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        border.width: Theme.focusW
+        border.color: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
     }
 }

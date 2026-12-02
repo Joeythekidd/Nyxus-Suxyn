@@ -8,7 +8,7 @@ Not a theme pack. Not a dotfiles dump. `quickshell/` is 220 QML files and
 42 GPU fragment shaders; `bin/` and `opt/nyxus/` are ~300 supporting programs;
 `iso-builder/` turns all of it into an image you can hand to someone else.
 
-**Live page:** <https://ikswognereisj-ctrl.github.io/Nyxus-Suxyn/>
+**Live page:** <https://joeythekidd.github.io/Nyxus-Suxyn/>
 
 [![ICE desktop](docs/assets/ice-desktop.jpg)](docs/assets/ice-desktop.jpg)
 
@@ -161,7 +161,7 @@ For a machine that already has `git` and the
 [stack this expects](DEPENDENCIES.md):
 
 ```bash
-curl -fsSL https://ikswognereisj-ctrl.github.io/Nyxus-Suxyn/get.sh | bash
+curl -fsSL https://joeythekidd.github.io/Nyxus-Suxyn/get.sh | bash
 ```
 
 That clones to `~/src/Nyxus-Suxyn` and runs a pre-flight diagnostic. To then
@@ -177,7 +177,7 @@ if that directory isn't on your `PATH`.
 Prefer to inspect first? Clone by hand and run the pieces yourself:
 
 ```bash
-git clone --depth 1 https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn.git ~/src/Nyxus-Suxyn
+git clone --depth 1 https://github.com/Joeythekidd/Nyxus-Suxyn.git ~/src/Nyxus-Suxyn
 ~/src/Nyxus-Suxyn/tools/apply-shell.sh --preflight-only   # diagnose, change nothing
 ~/src/Nyxus-Suxyn/tools/apply-shell.sh                    # deploy, with rollback snapshot
 ```

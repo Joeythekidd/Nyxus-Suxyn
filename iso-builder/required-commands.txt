@@ -42,6 +42,8 @@ playerctl           playerctl               hard      Media transport: play/paus
 grim                grim                    hard      Screenshots.
 slurp               slurp                   hard      Region select for screenshots and recording.
 wl-copy             wl-clipboard            hard      Copying anything out of the shell.
+wl-paste            wl-clipboard            hard      Calculator: paste a number or expression from the system clipboard.
+inotifywait         inotify-tools           hard      Clipboard panel: wakes when the clipboard history changes (also needed by grub-btrfsd).
 jq                  jq                      hard      JSON parsing in the helper scripts the shell spawns.
 ffmpeg              ffmpeg                  hard      Screen recording, album-art extraction, audio conversion.
 curl                curl                    hard      Weather on the lock screen and the update checker.
@@ -53,6 +55,9 @@ qs                  quickshell              hard      The shell itself.
 colormgr            colord                  hard      Applying ICC profiles selected in Settings ▸ Display.
 
 # ── base: guaranteed by the `base` meta-package ─────────────────────────
+setpriv             base                    base      Ends the Osd / USB udev helpers with the shell (--pdeathsig); from util-linux, in base.
+df                  base                    base      Disk-space guardian (DiskGuardian.qml) reads free space; from coreutils, in base.
+stat                base                    base      Update report (UpdateReport.qml) checks pacman.log changed; from coreutils, in base.
 timeout             base                    base      Bounding every external call the shell makes.
 stdbuf              base                    base      Line-buffering cava and the event tails, or output arrives in lumps.
 mkdir               base                    base      Creating the cache and state directories the shell writes into.

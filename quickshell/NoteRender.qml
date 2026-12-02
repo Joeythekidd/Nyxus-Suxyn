@@ -21,6 +21,10 @@ Item {
     property var now: new Date()
     signal taskToggled(int line, bool wasDone)
     signal linkActivated(string href)
+    // pictures: where a relative `![](_media/x.png)` lives (the notes folder), and what the reader asks for
+    property string mediaRoot: ""
+    signal imageMenu(int line, string src)
+    signal imageOpen(string src)
 
     readonly property var blocks: NM.blocksOf(r.text)
     readonly property var pal: ({ due: String(Theme.warn), link: String(Theme.accent), code: String(Theme.text),
@@ -54,6 +58,7 @@ Item {
                                    : blk.b.type === "quote" ? cQuote
                                    : blk.b.type === "code" ? cCode
                                    : blk.b.type === "table" ? cTable
+                                   : blk.b.type === "image" ? cImage
                                    : cRule
                 }
 
@@ -333,6 +338,55 @@ Item {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                // a picture: shown at its own size up to the column's width and 420 px tall; click opens it,
+                // right-click (or the corner button) offers Open / Copy / Remove. A missing file says so.
+                Component {
+                    id: cImage
+                    Item {
+                        id: pic
+                        readonly property string full: blk.b.src.indexOf("/") === 0 ? blk.b.src : r.mediaRoot + "/" + blk.b.src
+                        width: blk.width
+                        height: img.status === Image.Ready ? img.height + Theme.s2 : Math.max(Theme.s8, miss.implicitHeight + Theme.s4)
+                        Image {
+                            id: img
+                            source: "file://" + pic.full
+                            asynchronous: true
+                            cache: true
+                            fillMode: Image.PreserveAspectFit
+                            sourceSize.width: 1600
+                            readonly property real ar: implicitWidth > 0 ? implicitHeight / implicitWidth : 0.6
+                            width: Math.min(blk.width, implicitWidth > 0 ? implicitWidth : blk.width, 420 / Math.max(0.05, ar))
+                            height: width * ar
+                            visible: status === Image.Ready
+                            smooth: true
+                            Rectangle { anchors.fill: parent; color: "transparent"; radius: Theme.r1; border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                            TapHandler { acceptedButtons: Qt.LeftButton; onTapped: r.imageOpen(pic.full) }
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: r.imageMenu(blk.b.line, blk.b.src) }
+                            HoverHandler { id: picHover; cursorShape: Qt.PointingHandCursor }
+                            Rectangle {
+                                visible: picHover.hovered
+                                anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Theme.s3
+                                width: 26; height: 26; radius: 13
+                                color: Theme.soften(Theme.void_, 0.80)
+                                border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash)
+                                Text { anchors.centerIn: parent; text: "⋯"; color: Theme.text; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
+                                TapHandler { onTapped: r.imageMenu(blk.b.line, blk.b.src) }
+                            }
+                        }
+                        Text {
+                            id: miss
+                            visible: img.status === Image.Error
+                            width: blk.width
+                            text: qsTr("Picture missing: %1").arg(blk.b.src)
+                            color: Theme.textDim
+                            font.family: Theme.fUi; font.pixelSize: r.fontSize; font.italic: true
+                            wrapMode: Text.Wrap
+                            renderType: Theme.textCrisp
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: r.imageMenu(blk.b.line, blk.b.src) }
                         }
                     }
                 }

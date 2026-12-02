@@ -161,6 +161,16 @@ Item {
                     GradientStop { position: 1; color: Theme.lookLayer[5] }
                 }
             }
+            // copper weave: the lit end of the filled track (a thin warm tip, never a fill)
+            Rectangle {
+                visible: sld._frac > 0.001
+                antialiasing: true
+                width: 3; height: parent.height - 2; y: 1
+                radius: 1.5
+                x: Math.round(Math.max(parent.height - 2, (parent.width - 2) * sld._frac)) + 1 - width
+                color: Theme.copperGlow
+                opacity: drag.active || hov.hovered || sld.activeFocus ? 1.0 : 0.8
+            }
             // detents, when there are few enough to mean something
             Repeater {
                 model: (sld.snap > 0 && sld._span / sld.snap <= 12)
@@ -181,7 +191,7 @@ Item {
             x: Math.round(Math.min(rail.x + rail.width - width, Math.max(rail.x, rail.x + sld._frac * rail.width - width / 2)))
             color: Theme.text
             border.width: 1
-            border.color: drag.active || hov.hovered ? Theme.accent : Theme.lookSeam
+            border.color: drag.active || hov.hovered ? Theme.copper : Theme.lookSeam
             scale: drag.active ? 1.12 : 1.0
             Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
         }
@@ -221,6 +231,13 @@ Item {
     }
 
     activeFocusOnTab: true
+    // B7: "<row title>, slider, 40" ; a reader's increase / decrease actions step like Left / Right
+    Accessible.role: Accessible.Slider
+    Accessible.name: Theme.a11yLabel(sld)
+    Accessible.description: String(Math.round(sld._shown * 100) / 100)
+    Accessible.focusable: true
+    Accessible.onIncreaseAction: sld._commit(sld._shown + sld._kbStep, true)
+    Accessible.onDecreaseAction: sld._commit(sld._shown - sld._kbStep, true)
     readonly property real _kbStep: sld.snap > 0 ? sld.snap : sld._span / 100
     Keys.onLeftPressed:  sld._commit(sld._shown - sld._kbStep, true)
     Keys.onRightPressed: sld._commit(sld._shown + sld._kbStep, true)
@@ -242,7 +259,7 @@ Item {
         radius: Theme.r1
         color: "transparent"
         visible: sld.activeFocus && sld.enabled
-        border.width: 2
-        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        border.width: Theme.focusW
+        border.color: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
     }
 }

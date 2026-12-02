@@ -73,6 +73,7 @@ Item {
                     action: function () { lv.lib.share(paths); } });
         if (one) rows.push({ label: qsTr("Copy path"), icon: "code", cmd: ["nyxus-context-menu.sh", "act", "copy-path", p] });
         rows.push({ label: qsTr("Export"), icon: "dl", items: lv.exportEntries(paths) });
+        if (one && !video) rows.push({ label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { lv.win.printPath(p); } });
         if (one && !video) rows.push({ label: qsTr("Set as wallpaper"), icon: "screen", action: function () { lv.lib.wallpaper(p); } });
         if (one) rows.push({ label: qsTr("Show in Files"), icon: "folder", hint: "Ctrl+R", cmd: ["nyxus-context-menu.sh", "act", "open-folder", p] });
         rows.push({ separator: true });

@@ -817,7 +817,7 @@ def cmd_mkdir(raw: str) -> None:
 def cmd_touch(raw: str) -> None:
     p = Path(os.path.expanduser(raw))
     try:
-        fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
     except OSError as e:
         out({"ok": False, "error": plain(e, p.name)})
         return
@@ -2880,7 +2880,7 @@ def cmd_newfrom(tpl: str, dest_dir: str) -> None:
         return
     dst = _unique(d, src.name)
     try:
-        fd = os.open(dst, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)   # claim the name: never overwrite
+        fd = os.open(dst, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)   # claim the name: never overwrite
         with os.fdopen(fd, "wb") as fo, open(src, "rb") as fi:
             shutil.copyfileobj(fi, fo)
         shutil.copymode(src, dst)

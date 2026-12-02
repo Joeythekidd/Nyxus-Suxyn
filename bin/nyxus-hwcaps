@@ -750,12 +750,20 @@ def do_set(target, value):
 
     # Needs root and we're not — re-exec THIS script through pkexec. The page
     # never builds a pkexec line; the one privilege path lives here.
-    pkexec = shutil.which("pkexec")
-    if not pkexec:
+    pkexec = "/usr/bin/pkexec"        # S-1: absolute, root-owned
+    if not os.access(pkexec, os.X_OK):
         sys.stderr.write("nyxus-hwcaps: this change needs administrator rights, "
                          "and pkexec is not available\n")
         return 1
-    return subprocess.call([pkexec, os.path.abspath(__file__), "set", target, value])
+    me = os.path.realpath(__file__)
+    try:
+        st, dst = os.stat(me), os.stat(os.path.dirname(me))
+    except OSError:
+        return 1
+    if st.st_uid != 0 or dst.st_uid != 0 or (st.st_mode | dst.st_mode) & 0o022:
+        sys.stderr.write("nyxus-hwcaps: refusing to run %s as administrator: not a root-owned copy\n" % me)
+        return 1
+    return subprocess.call([pkexec, me, "set", target, value])
 
 
 def main():

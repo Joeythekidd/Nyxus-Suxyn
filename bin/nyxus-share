@@ -193,15 +193,30 @@ def cmd_stop(args: argparse.Namespace) -> int:
     return result(p.returncode == 0, (p.stderr or p.stdout or "Share removed").strip()[-400:], argv=argv)
 
 
+def _root_owned_self() -> str:
+    """S-1: pkexec runs this very file as root; only do that if it is a root-owned,
+    non-user-writable copy (never ~/.local/bin/<this script>)."""
+    p = os.path.realpath(__file__)
+    st = os.stat(p)
+    d = os.stat(os.path.dirname(p))
+    if st.st_uid != 0 or d.st_uid != 0 or (st.st_mode | d.st_mode) & 0o022:
+        raise PermissionError("refusing to run %s as administrator: not a root-owned copy" % p)
+    return p
+
+
 def cmd_enable(args: argparse.Namespace) -> int:
     phrase = "ENABLE FILE SHARING"
     if args.confirm != phrase:
         return result(False, f"Confirmation must be exactly: {phrase}", confirmPhrase=phrase)
-    argv = ["pkexec", str(Path(__file__).resolve()), "enable-serving-root"]
+    try:
+        _me = _root_owned_self()
+    except PermissionError as e:
+        return result(False, str(e))
+    argv = ["/usr/bin/pkexec", _me, "enable-serving-root"]
     if args.dry_run:
         return result(True, "Command generation only; Samba service not started",
                       argv=argv, rootCommands=enable_commands(), confirmPhrase=phrase)
-    if not have("pkexec"):
+    if not os.access("/usr/bin/pkexec", os.X_OK):
         return result(False, "pkexec is not installed")
     p = run(argv, timeout=120)
     return result(p.returncode == 0, (p.stderr or p.stdout or "File sharing enabled").strip()[-400:], argv=argv)

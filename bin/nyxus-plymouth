@@ -71,18 +71,21 @@ PY
     ;;
   set-theme)
     name="${1:?usage: set-theme NAME}"
+    # S-6: a theme name is a plain folder name; anything else is refused before it can reach root
+    [[ "${name}" =~ ^[A-Za-z0-9_-]+$ ]] \
+      || { echo "bad theme name: ${name}" >&2; exit 2; }
     [[ -d "${THEMES_DIR}/${name}" ]] \
       || { echo "no such theme: ${name}" >&2; exit 2; }
-    pkexec /usr/bin/env bash -c "
-      plymouth-set-default-theme -R '${name}' 2>/dev/null \
-        || { plymouth-set-default-theme '${name}' && mkinitcpio -P; }
-    " || exit 4
+    /usr/bin/pkexec /usr/bin/env bash -c '
+      plymouth-set-default-theme -R "$1" 2>/dev/null \
+        || { plymouth-set-default-theme "$1" && mkinitcpio -P; }
+    ' bash "${name}" || exit 4
     ;;
   regen)
-    pkexec mkinitcpio -P || exit 4
+    /usr/bin/pkexec /usr/bin/mkinitcpio -P || exit 4
     ;;
   ensure-hook)
-    pkexec /usr/bin/env python3 - "${MKINITCPIO_CONF}" <<'PY' || exit 4
+    /usr/bin/pkexec /usr/bin/env python3 - "${MKINITCPIO_CONF}" <<'PY' || exit 4
 import re, sys, pathlib
 p = pathlib.Path(sys.argv[1])
 text = p.read_text()
@@ -106,7 +109,7 @@ print("changed" if changed else "already present")
 PY
     ;;
   remove-hook)
-    pkexec /usr/bin/env python3 - "${MKINITCPIO_CONF}" <<'PY' || exit 4
+    /usr/bin/pkexec /usr/bin/env python3 - "${MKINITCPIO_CONF}" <<'PY' || exit 4
 import re, sys, pathlib
 p = pathlib.Path(sys.argv[1])
 text = p.read_text()
@@ -126,7 +129,7 @@ PY
     ;;
   test)
     require plymouthd
-    pkexec /usr/bin/env bash -c "
+    /usr/bin/pkexec /usr/bin/env bash -c "
       plymouthd --debug --no-daemon --tty=tty7 --mode=boot &
       P=\$!; sleep 1
       plymouth show-splash; sleep 4; plymouth quit
@@ -134,13 +137,13 @@ PY
     "
     ;;
   reset)
-    pkexec /usr/bin/env bash -c "
+    /usr/bin/pkexec /usr/bin/env bash -c '
       plymouth-set-default-theme -R nyxus && \
-      grep -q '^HOOKS=.*\bplymouth\b' '${MKINITCPIO_CONF}' || { \
-        sed -i.bak -E 's/(^HOOKS=\([^)]*udev)/\1 plymouth/' '${MKINITCPIO_CONF}' && \
+      grep -q "^HOOKS=.*\bplymouth\b" "$1" || { \
+        sed -i.bak -E "s/(^HOOKS=\([^)]*udev)/\1 plymouth/" "$1" && \
         mkinitcpio -P; \
       }
-    " || exit 4
+    ' bash "${MKINITCPIO_CONF}" || exit 4
     ;;
   -h|--help|help)
     sed -n '2,/^set -euo/p' "$0" | sed 's/^# \{0,1\}//;/^set -euo/d'

@@ -86,9 +86,22 @@ PanelWindow {
     property int cursor: 0
     // The list actually on screen: search results when searching, otherwise
     // recents first and then everything in group order.
+    // The tab strip (audit T2): All · Recent · one tab per group. Searching always looks in everything.
+    property string tab: "all"
+    readonly property var tabItems: {
+        if (root.tab === "recent") return root.recentItems;
+        if (root.tab === "all") return root.recentItems.concat(EmojiData.items);
+        var out = [], it = EmojiData.items;
+        for (var i = 0; i < it.length; i++) if (it[i].g === root.tab) out.push(it[i]);
+        return out;
+    }
     readonly property var shown: root.query.length > 0
         ? EmojiData.search(root.query)
-        : root.recentItems.concat(EmojiData.items)
+        : root.tabItems
+    // Skin tone for the hands and people (0 = the default yellow, 1..5 light to dark), kept between uses
+    readonly property int tone: SettingsStore.value("emoji_tone", 0)
+    function toned(glyph) { return EmojiData.toned(glyph, root.tone); }
+    function setTone(n) { SettingsStore.setValue("emoji_tone", n); root.cursor = 0; }
     readonly property bool searching: root.query.length > 0
 
     // Ice chrome (TRK-968 / WIP-704). Sweep0 `#0aa2d6` is banned as a fill.
@@ -188,14 +201,14 @@ PanelWindow {
     // several in a row is what a real emoji panel is for. Each pick replaces the clipboard.
     function pickKeep(glyph): void {
         if (!glyph || glyph.length === 0) return;
-        Quickshell.execDetached(["wl-copy", "-n", "--", glyph]);
-        Bus.emojiPicked(glyph);
+        Quickshell.execDetached(["wl-copy", "-n", "--", root.toned(glyph)]);
+        Bus.emojiPicked(root.toned(glyph));
         var next = [glyph];
         for (var i = 0; i < root.recents.length; i++)
             if (root.recents[i] !== glyph) next.push(root.recents[i]);
         root.recents = next.slice(0, root.recentMax);
         recentsWriter.running = true;
-        root.flash = glyph;
+        root.flash = root.toned(glyph);
         flashT.restart();
     }
     property string flash: ""
@@ -224,7 +237,7 @@ PanelWindow {
             { label: qsTr("Copy"), icon: "clip", hint: "Enter", action: function () { root.pick(it.e); } },
             { separator: true },
             { label: qsTr("Copy name"), icon: "type", action: function () { root.copyText(it.n); } },
-            { label: qsTr("Copy code point"), icon: "code", action: function () { root.copyText(root.codePoints(it.e)); } }
+            { label: qsTr("Copy code point"), icon: "code", action: function () { root.copyText(root.codePoints(root.toned(it.e))); } }
         ];
         if (root.recents.indexOf(it.e) >= 0)
             rows.push({ separator: true }, { label: qsTr("Remove from recents"), icon: "x", action: function () { root.removeRecent(it.e); } });
@@ -444,6 +457,67 @@ PanelWindow {
                 }
             }
 
+            // ── categories and skin tone (T2) ────────────────────────────
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s3
+                Flickable {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 26
+                    contentWidth: tabRow.width
+                    clip: true
+                    interactive: contentWidth > width
+                    boundsBehavior: Flickable.StopAtBounds
+                    Row {
+                        id: tabRow
+                        spacing: Theme.s2
+                        Repeater {
+                            model: ["all", "recent"].concat(EmojiData.groups)
+                            delegate: Rectangle {
+                                id: chip
+                                required property string modelData
+                                readonly property bool on: root.tab === chip.modelData && !root.searching
+                                width: chipText.implicitWidth + Theme.s5 * 2
+                                height: 24
+                                radius: height / 2
+                                color: chip.on ? Theme.soften(root.iceFocus, 0.22) : (chipHov.hovered ? Theme.soften(root.iceHover, 0.14) : "transparent")
+                                border.width: 1
+                                border.color: chip.on ? root.iceFocus : Theme.soften(Theme.lookSeam, 0.35)
+                                Text {
+                                    id: chipText
+                                    anchors.centerIn: parent
+                                    renderType: Theme.textCrisp
+                                    text: chip.modelData === "all" ? qsTr("All") : chip.modelData === "recent" ? qsTr("Recent") : qsTr(chip.modelData)
+                                    color: chip.on ? Theme.text : Theme.textMuted
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tCaption
+                                }
+                                HoverHandler { id: chipHov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: { root.tab = chip.modelData; root.cursor = 0; grid.positionViewAtBeginning(); } }
+                            }
+                        }
+                    }
+                }
+                // skin tone: the default and five tones
+                Row {
+                    spacing: Theme.s2
+                    Repeater {
+                        model: ["#f6c844", "#f7d9b5", "#e8b98a", "#c48b5f", "#8d5a38", "#4e3626"]
+                        delegate: Rectangle {
+                            id: sw
+                            required property string modelData
+                            required property int index
+                            width: 16; height: 16; radius: 8
+                            color: sw.modelData
+                            border.width: root.tone === sw.index ? 2 : 1
+                            border.color: root.tone === sw.index ? Theme.text : Theme.soften(Theme.lookSeam, 0.5)
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: root.setTone(sw.index) }
+                        }
+                    }
+                }
+            }
+
             // ── the "recent" marker ──────────────────────────────────────
             // Only when there are recents AND no query: during a search the
             // list is one ranked thing and a heading over part of it would be
@@ -451,7 +525,7 @@ PanelWindow {
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
-                visible: !root.searching && root.recentItems.length > 0
+                visible: !root.searching && root.tab === "all" && root.recentItems.length > 0
                 text: qsTr("RECENT")
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
@@ -492,12 +566,18 @@ PanelWindow {
                             ? root.iceElevated
                             : (cellHov.hovered ? Theme.soften(root.iceHover, 0.18) : "transparent")
                         border.width: (cell.index === root.cursor || cellHov.hovered) ? 1 : 0
-                        border.color: cell.index === root.cursor ? root.iceFocus : root.iceHover
+                        border.color: cell.index === root.cursor ? Theme.soften(Theme.copper, 0.85) : root.iceHover     // copper weave: keyboard cursor edge
                     }
                     Text {
                         renderType: Theme.textCrisp
                         anchors.centerIn: parent
-                        text: cell.modelData.e
+                        text: root.toned(cell.modelData.e)
+                        // a kaomoji is a row of letters, not a glyph: it shrinks to fit its cell
+                        width: cell.modelData.g === "Kaomoji" ? grid.cellWidth - 6 : implicitWidth
+                        horizontalAlignment: Text.AlignHCenter
+                        fontSizeMode: cell.modelData.g === "Kaomoji" ? Text.Fit : Text.FixedSize
+                        minimumPixelSize: 6
+                        maximumLineCount: 1
                         // Theme.fEmoji, never the family string. 13q21's
                         // rule is that nothing in the shell writes a font
                         // family — this file did, twice, and the gate caught
@@ -505,7 +585,7 @@ PanelWindow {
                         // will draw the code point in monochrome rather than
                         // drawing tofu.
                         font.family: Theme.fEmoji
-                        font.pixelSize: Math.round(grid.cellWidth * 0.56)
+                        font.pixelSize: cell.modelData.g === "Kaomoji" ? Math.round(grid.cellWidth * 0.26) : Math.round(grid.cellWidth * 0.56)
                     }
                     HoverHandler { id: cellHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
@@ -528,9 +608,9 @@ PanelWindow {
                 spacing: Theme.s5
                 Text {
                     renderType: Theme.textCrisp
-                    text: root.shown.length > 0 ? root.shown[root.cursor].e : ""
+                    text: root.shown.length > 0 ? root.toned(root.shown[root.cursor].e) : ""
                     font.family: Theme.fEmoji
-                    font.pixelSize: Theme.tTitle
+                    font.pixelSize: root.shown.length > 0 && root.shown[root.cursor].g === "Kaomoji" ? Theme.tBody : Theme.tTitle
                 }
                 Text {
                     renderType: Theme.textCrisp

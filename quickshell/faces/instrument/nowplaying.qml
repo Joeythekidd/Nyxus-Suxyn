@@ -48,7 +48,7 @@ Item {
                     text: face.md && face.md.displayTitle.length > 0 ? face.md.displayTitle : qsTr("Nothing playing")
                     elide: Text.ElideRight
                     font.family: FaceKit.fUi
-                    font.pixelSize: 16; font.weight: Font.DemiBold
+                    font.pixelSize: Theme.typePx(16); font.weight: Font.DemiBold
                     color: FaceKit.text
                 }
                 Text {
@@ -57,7 +57,7 @@ Item {
                     text: (face.md ? face.md.displaySubtitle : "")
                           + (face.timeline && face.host ? "  ·  " + face.host.fmt(face.host.posSec) + " / " + face.host.fmt(face.host.lenSec) : "")
                     elide: Text.ElideRight
-                    font.family: FaceKit.fNum; font.pixelSize: 12; color: FaceKit.instMuted
+                    font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12); color: FaceKit.instMuted
                 }
             }
         }
@@ -89,7 +89,7 @@ Item {
                 renderType: Theme.textCrisp
                 visible: face.timeline && face.host !== null
                 text: face.host ? "−" + face.host.fmt(Math.max(0, face.host.lenSec - face.host.posSec)) : ""
-                font.family: FaceKit.fNum; font.pixelSize: 12; color: FaceKit.instMuted
+                font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12); color: FaceKit.instMuted
             }
         }
     }

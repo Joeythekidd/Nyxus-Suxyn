@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Nyxus Suxyn — get the desktop from a terminal.
-#   curl -fsSL https://ikswognereisj-ctrl.github.io/Nyxus-Suxyn/get.sh | bash
+#   curl -fsSL https://joeythekidd.github.io/Nyxus-Suxyn/get.sh | bash
 set -euo pipefail
 
 ICE='\033[38;2;183;230;242m'
@@ -9,9 +9,9 @@ DIM='\033[38;2;138;164;176m'
 RST='\033[0m'
 BOLD='\033[1m'
 
-REPO="https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn.git"
+REPO="https://github.com/Joeythekidd/Nyxus-Suxyn.git"
 DEST="${NYXUS_GET_DIR:-$HOME/src/Nyxus-Suxyn}"
-PAGE="https://ikswognereisj-ctrl.github.io/Nyxus-Suxyn/"
+PAGE="https://joeythekidd.github.io/Nyxus-Suxyn/"
 PREFLIGHT_REL="tools/preflight-shell.sh"
 
 banner() {

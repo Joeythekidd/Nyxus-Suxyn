@@ -67,7 +67,7 @@ Rectangle {
                     renderType: Theme.textCrisp
                     text: "NOW"
                     color: "#ffea00"
-                    font.pixelSize: 16
+                    font.pixelSize: Theme.typePx(16)
                     font.letterSpacing: 4
                     anchors.horizontalCenter: parent.horizontalCenter
                 }

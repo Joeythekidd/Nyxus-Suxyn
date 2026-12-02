@@ -87,7 +87,7 @@ cmd_set() {
   # Prefer the dedicated Kage helper when flipping back to Kage-Ryu —
   # it sets GRUB_DEFAULT=saved + grub-set-default on the kage menuentry.
   if [[ "${target}" == "linux-kage-ryu" ]] && command -v nyxus-set-grub-default-kage >/dev/null 2>&1; then
-    if pkexec nyxus-set-grub-default-kage; then
+    if /usr/bin/pkexec /usr/local/bin/nyxus-set-grub-default-kage; then
       printf 'default kernel set: linux-kage-ryu (via nyxus-set-grub-default-kage)\n'
       printf 'reboot to apply.\n'
       return 0
@@ -123,20 +123,20 @@ cmd_set() {
     [[ -n "${entry}" ]] || die "no stock linux menuentry in ${cfg}"
   fi
 
-  local tmp; tmp="$(mktemp -t nyxus-grub-XXXXXX)"
-  printf 'GRUB_DEFAULT="%s"\n' "${entry}" >"${tmp}"
-  pkexec sh -c "
+  # S-6/S-5: the GRUB_DEFAULT line travels on stdin (no user-owned temp file to swap) and the
+  # menu entry may not contain characters that could break out of the quoted value.
+  [[ "${entry}" != *[\"\`\$\\]* && "${entry}" != *$'\n'* ]] || die "refusing odd menu entry name"
+  printf 'GRUB_DEFAULT="%s"\n' "${entry}" | /usr/bin/pkexec /usr/bin/sh -c '
     set -e
     [ -f /etc/default/grub.bak.nyxus ] \
       || cp /etc/default/grub /etc/default/grub.bak.nyxus
-    grep -v '^GRUB_DEFAULT=' /etc/default/grub > /etc/default/grub.tmp.nyxus
-    cat '${tmp}' >> /etc/default/grub.tmp.nyxus
+    grep -v "^GRUB_DEFAULT=" /etc/default/grub > /etc/default/grub.tmp.nyxus
+    cat >> /etc/default/grub.tmp.nyxus
     install -m 0644 -o root -g root /etc/default/grub.tmp.nyxus /etc/default/grub
     rm -f /etc/default/grub.tmp.nyxus
     grub-mkconfig -o /boot/grub/grub.cfg
-  "
+  '
   local rc=$?
-  rm -f "${tmp}"
   [[ ${rc} -eq 0 ]] || die "pkexec failed (admin denied or grub-mkconfig errored)"
   printf 'default kernel set: %s (entry: %s)\n' "${target}" "${entry}"
   printf 'reboot to apply.\n'

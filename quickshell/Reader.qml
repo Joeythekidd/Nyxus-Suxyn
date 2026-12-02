@@ -21,6 +21,7 @@ import "NyxOpen.js" as NyxOpen
 import "ReaderPalette.js" as Pal
 import QtQuick
 import QtQuick.Layouts
+import "./appkit"
 
 AppWindow {
     id: win
@@ -402,21 +403,10 @@ AppWindow {
         win.say(qsTr("Copied the text of page %1").arg(n || win.page));
         return true;
     }
+    // Print: the shared sheet (appkit/PrintSheet): printer, copies, pages, orientation, paper, colour, preview.
     function printDoc() {
-        if (!win.hasDoc || win.docKind === "epub") return;
-        printProc.command = ["python3", win.io(), "print", win.docPath];
-        printProc.running = false;
-        printProc.running = true;
-        win.say(qsTr("Sending to the printer…"));
-    }
-    Process {
-        id: printProc
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { var j = JSON.parse(String(this.text)); win.say(j.ok ? qsTr("Sent to the printer.") : (j.error || qsTr("The document could not be printed."))); }
-                catch (e) { win.say(qsTr("The document could not be printed.")); }
-            }
-        }
+        if (!win.hasDoc || win.docKind === "epub") { win.say(qsTr("Books cannot be printed.")); return; }
+        prn.open({ kind: "file", path: win.docPath, title: win.docTitle || "" });
     }
 
     // ── thumbnails (sidebar Pages) ──
@@ -1246,6 +1236,7 @@ AppWindow {
         }
         function dismiss(): string { Bus.readerOpen = false; return "hidden"; }
         function library(): string { Bus.readerOpen = true; win.toLibrary(); return "library"; }
+        function printstate(): string { return prn.state(); }
         // ── scripting doors: read the reader, press a key by name, list a menu's rows ──
         function state(): string {
             return JSON.stringify({ open: Bus.readerOpen, mode: win.mode, doc: win.docPath, kind: win.docKind, page: win.page, pages: win.pages,
@@ -2016,4 +2007,8 @@ AppWindow {
             }
         }
     }
+
+    PrintSheet { id: prn; anchors.fill: parent; z: 91
+        onPrinted: function (m) { win.say(m); win.takeKeys(); }
+        onCancelled: win.takeKeys() }
 }

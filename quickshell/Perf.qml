@@ -56,9 +56,8 @@ Scope {
         if (pending.length >= maxPending) { dropped += 1; return; }
         var line = new Date().toISOString() + " " + kind + " " + Math.round(ms) + "ms"
                  + (detail ? " " + detail : "");
-        // the line travels through `printf '%s\n' "..."` — keep it printable
-        // ASCII and strip anything the shell would read as syntax.
-        pending.push(line.replace(/[^\x20-\x7e]/g, "?").replace(/["`$\\]/g, "'"));
+        // lines are passed to the writer as plain argv (see flush); keep them printable ASCII
+        pending.push(line.replace(/[^\x20-\x7e]/g, "?"));
     }
 
     // The hook: wrap a call, log it if it blew the IPC budget, return its value.
@@ -78,12 +77,12 @@ Scope {
             lines.push(new Date().toISOString() + " dropped " + dropped + "ms storm-cap");
             dropped = 0;
         }
-        var quoted = lines.map(function (l) { return '"' + l + '"'; }).join(" ");
-        var script = 'd="' + dir + '"; f="' + path + '"; mkdir -p "$d" || exit 0; '
-                   + 'if [ -f "$f" ] && [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" -gt '
-                   + rotateBytes + ' ]; then mv -f "$f" "$f.1"; fi; '
-                   + "printf '%s\\n' " + quoted + ' >> "$f"';
-        Quickshell.execDetached(["sh", "-c", script]);
+        // argv-safe: dir, path, the rotate size and every line travel as positional
+        // parameters of a fixed script, so no log text is ever parsed as shell.
+        var script = 'd=$1; f=$2; rb=$3; shift 3; mkdir -p "$d" || exit 0; '
+                   + 'if [ -f "$f" ] && [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" -gt "$rb" ]; then mv -f "$f" "$f.1"; fi; '
+                   + 'printf "%s\\n" "$@" >> "$f"';
+        Quickshell.execDetached(["sh", "-c", script, "sh", String(dir), String(path), String(rotateBytes)].concat(lines));
     }
 
     // ── the stall detector: continuous, four wake-ups a second ───────────

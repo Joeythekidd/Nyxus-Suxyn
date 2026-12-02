@@ -1287,13 +1287,13 @@ class ParentalControlsPage(SectionPage):
     STANDARD_KEYBIND_TOKENS = []
     STANDARD_RESET_NS = []
     STANDARD_ADVANCED = [
-        ("View blocklist (/etc/hosts.nyxus-parental)",
-         "Inspect the appended host entries",
+        ("View what the filter has applied",
+         "The managed block inside /etc/hosts",
          "Show",
          lambda: show_output(
              "Parental blocklist",
-             "cat /etc/hosts.nyxus-parental 2>/dev/null || "
-             "echo '(no blocklist entries — toggle Web blocklist ON and add a host)'",
+             "sed -n '/>>> NYXUS PARENTAL/,/<<< NYXUS PARENTAL/p' /etc/hosts | "
+             "grep . || echo '(nothing applied — no filter or custom hosts yet)'",
              None)),
         ("View bedtime timer status",
          "Whether the bedtime nudge timer is active",
@@ -1392,7 +1392,7 @@ class ParentalControlsPage(SectionPage):
     # The helper writes it with mode 0644 so a plain read needs no
     # pkexec — that would gratuitously prompt for a password just to
     # display the page. ALL mutating actions still go through pkexec.
-    BLOCKLIST_FILE = Path("/etc/hosts.d/nyxus-parental")
+    POLICY_FILE = Path("/etc/nyxus/parental.toml")   # custom hosts live in the policy; the helper writes them into /etc/hosts
 
     def _refresh_blocklist(self) -> None:
         for r in getattr(self, "_dyn_block_rows", []):
@@ -1402,13 +1402,11 @@ class ParentalControlsPage(SectionPage):
 
         hosts: list[str] = []
         try:
-            if self.BLOCKLIST_FILE.exists():
-                for ln in self.BLOCKLIST_FILE.read_text().splitlines():
-                    ln = ln.strip()
-                    if not ln or ln.startswith("#"): continue
-                    parts = ln.split()
-                    if len(parts) >= 2:
-                        hosts.append(parts[1])
+            import json as _json
+            pol = _json.loads(self.POLICY_FILE.read_text())
+            hosts = [str(h) for h in (pol.get("web_filter") or {}).get("blocklist") or []]
+        except FileNotFoundError:
+            pass
         except Exception as e:
             log.warning("blocklist read failed: %s", e)
         if not hosts:

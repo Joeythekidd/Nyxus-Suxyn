@@ -31,7 +31,10 @@ log() { printf '%s %s\n' "$(date -Is)" "$*" >&3; }
 
 VID_DIR="$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")"
 mkdir -p "$VID_DIR"
-PID_FILE="${XDG_RUNTIME_DIR:-/tmp}/nyxus-record.pid"
+# S-17: never a shared /tmp name; per-user runtime dir, else the 0700 state dir.
+PID_DIR="${XDG_RUNTIME_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nyxus}"
+mkdir -p -m 700 "$PID_DIR" 2>/dev/null || true
+PID_FILE="$PID_DIR/nyxus-record.pid"
 mode="${1:-region}"; shift || true
 
 audio=0; cursor=1; fps=30; codec=h264; out=""

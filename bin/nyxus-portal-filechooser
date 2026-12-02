@@ -175,7 +175,7 @@ def build_spec(method: str, title: str, options: dict) -> tuple[dict, list]:
         if cur_file:                                  # "save over this one": its folder and its name
             folder = folder or os.path.dirname(cur_file)
             name = name or os.path.basename(cur_file)
-        spec["name"] = os.path.basename(name)
+        spec["name"] = safe_basename(name)
     else:                                             # SaveFiles: only the folder is chosen
         spec["kind"] = "folder"
         spec.pop("filters", None)
@@ -189,9 +189,16 @@ def build_spec(method: str, title: str, options: dict) -> tuple[dict, list]:
     return spec, kept
 
 
+def safe_basename(name: str) -> str:
+    """Last path component only: no separators, no NUL, never "." or ".." (a suggested save name
+    from an app is untrusted)."""
+    n = os.path.basename(str(name).replace("\x00", ""))
+    return "" if n in (".", "..") else n
+
+
 def free_name(folder: str, name: str) -> str:
     """folder/name, or folder/"name (1).ext" … if that is taken (SaveFiles never replaces a file)."""
-    name = os.path.basename(name) or "file"
+    name = safe_basename(name) or "file"
     p = os.path.join(folder, name)
     if not os.path.lexists(p):
         return p

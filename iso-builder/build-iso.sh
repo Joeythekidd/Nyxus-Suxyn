@@ -525,11 +525,10 @@ done
 # not in the image, the action is dead weight and the button it backs
 # does nothing — silently, because polkit simply finds no match.
 #
-# com.nyxus.security.policy is the reason this guard exists: it annotates
-# /usr/local/libexec/nyxus-security-helper, which is not in this repo and
-# does not exist on the author's machine either. It is declared dormant
-# below rather than quietly tolerated, so it stays a known gap.
-_pk_dormant=" /usr/local/libexec/nyxus-security-helper "
+# com.nyxus.security.policy was the reason this guard exists: it annotated
+# /usr/local/libexec/nyxus-security-helper, which never existed. S-13
+# (2026-12-02) deleted that policy, so nothing is dormant any more.
+_pk_dormant=" "
 _pk_bad=0
 while read -r _p; do
     [[ -z "${_p}" ]] && continue
@@ -544,7 +543,7 @@ done < <(grep -h '<annotate[^>]*exec\.path' "${STAGE}/airootfs/usr/share/polkit-
 if [[ "${_pk_bad}" -gt 0 ]]; then
     die "${_pk_bad} polkit action(s) point at paths this image does not contain"
 fi
-log "polkit exec-path guard: every annotated path is staged (nyxus-security-helper declared dormant)"
+log "polkit exec-path guard: every annotated path is staged (no dormant exceptions)"
 
 # ══ THE REFERENCED-BINARY GUARD ════════════════════════════ TRK-4129 ══
 #

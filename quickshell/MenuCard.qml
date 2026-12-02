@@ -502,7 +502,7 @@ Item {
                         antialiasing: true
                         color: row.hot ? Theme.soften(row.danger ? Theme.danger : Theme.accent, card.aRowTint) : "transparent"
                         border.width: row.hot ? 1 : 0
-                        border.color: Theme.soften(Theme.lookSeam, Theme.aBorder)
+                        border.color: row.danger ? Theme.soften(Theme.lookSeam, Theme.aBorder) : Theme.soften(Theme.copper, 0.65)     // copper weave: hovered / keyboard row edge (danger stays red)
                         Behavior on color {
                             ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove }
                         }

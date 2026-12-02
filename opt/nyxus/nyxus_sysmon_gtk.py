@@ -1387,6 +1387,16 @@ EXTRA_CSS = f"""
 assert_no_forbidden(EXTRA_CSS, "nyxus_sysmon_gtk.py EXTRA_CSS")
 
 
+def _state_log(name):
+    """Per-user log path under $XDG_STATE_HOME (0700), never a shared /tmp name (S-17)."""
+    d = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "nyxus")
+    try:
+        os.makedirs(d, mode=0o700, exist_ok=True)
+    except OSError:
+        pass
+    return os.path.join(d, name)
+
+
 class NyxusSysmonGtk(Adw.Application):
     def __init__(self):
         super().__init__(application_id="io.nyxus.sysmon",
@@ -1406,7 +1416,7 @@ class NyxusSysmonGtk(Adw.Application):
         try:
             self._do_activate_inner()
         except Exception:
-            log = "/tmp/nyxus-sysmon.log"
+            log = _state_log("sysmon.log")
             with open(log, "a") as f:
                 f.write("do_activate crash:\n"); traceback.print_exc(file=f)
             print(f"Nyxus Monitor do_activate crashed — see {log}")
@@ -1418,7 +1428,7 @@ class NyxusSysmonGtk(Adw.Application):
                 subprocess.Popen(
                     ["notify-send", "-u", "critical", "-a", "Nyxus Monitor",
                      "Nyxus Monitor",
-                     "Could not open. See /tmp/nyxus-sysmon.log"],
+                     f"Could not open. See {log}"],
                     start_new_session=True,
                 )
             except OSError:
@@ -1950,7 +1960,7 @@ if __name__ == "__main__":
     try:
         NyxusSysmonGtk().run(None)
     except Exception:
-        log = "/tmp/nyxus-sysmon.log"
+        log = _state_log("sysmon.log")
         with open(log, "w") as f:
             traceback.print_exc(file=f)
         print(f"Nyxus Monitor crashed — see {log}")

@@ -50,7 +50,7 @@ PY
 # best-effort). Runs through pkexec so the policy authorises it.
 write_kv() {
   local section="$1" key="$2" value="$3"
-  pkexec /usr/bin/env python3 - "$section" "$key" "$value" "${CONF}" <<'PY' || exit 4
+  /usr/bin/pkexec /usr/bin/env python3 - "$section" "$key" "$value" "${CONF}" <<'PY' || exit 4
 import configparser, os, sys, pathlib
 s,k,v,p = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 pathlib.Path(p).parent.mkdir(parents=True, exist_ok=True)
@@ -69,7 +69,7 @@ PY
 # Unset key (for autologin user=none)
 unset_kv() {
   local section="$1" key="$2"
-  pkexec /usr/bin/env python3 - "$section" "$key" "${CONF}" <<'PY' || exit 4
+  /usr/bin/pkexec /usr/bin/env python3 - "$section" "$key" "${CONF}" <<'PY' || exit 4
 import configparser, os, sys, pathlib
 s,k,p = sys.argv[1], sys.argv[2], sys.argv[3]
 c = configparser.ConfigParser(strict=False); c.optionxform=str
@@ -131,7 +131,7 @@ PY
     # NEVER interpolate paths into a shell string under pkexec —
     # quoted filenames could break out and run arbitrary root commands.
     # Pass argv directly to /usr/bin/install via pkexec.
-    pkexec /usr/bin/install -m 0644 -- \
+    /usr/bin/pkexec /usr/bin/install -m 0644 -- \
       "${src}" "${ACTIVE_THEME_DIR}/background.png" \
       || exit 4
     echo "background set: ${src}"
@@ -181,7 +181,7 @@ PY
   reset)
     [[ -f "${DEFAULTS}" ]] \
       || { echo "no defaults at ${DEFAULTS}" >&2; exit 3; }
-    pkexec /usr/bin/install -m 0644 -- "${DEFAULTS}" "${CONF}" \
+    /usr/bin/pkexec /usr/bin/install -m 0644 -- "${DEFAULTS}" "${CONF}" \
       || exit 4
     echo "restored: ${DEFAULTS} -> ${CONF}"
     ;;

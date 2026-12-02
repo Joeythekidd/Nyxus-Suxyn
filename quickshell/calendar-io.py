@@ -212,6 +212,8 @@ def _pack(when: datetime, it: dict, cals: dict | None = None, seg: dict | None =
         "calColour": cal["colour"],
         "calHidden": not cal["visible"],
         "calMuted": bool(cal.get("muted")),
+        "calSub": bool(cal.get("sub")),
+        "readOnly": bool(it.get("readonly")),
         # ADDITIVE (rules, spans, zones, alerts).
         "occ": when.date().isoformat(),               # the occurrence's key: its day in the rule's own zone
         "occStart": occ_s.date().isoformat(),          # where it starts / ends on THIS machine's calendar
@@ -295,7 +297,7 @@ def cmd_range(a: str, b: str, only_visible: bool = False) -> None:
     import nyxus_safe as _safe
     store = cl.load()
     cals = cl.by_id(store)
-    items = load_agenda()
+    items = all_items()
     rows = []
     for it in items:
         rows += _rows(it, start, end, cals)
@@ -321,7 +323,7 @@ def cmd_counts(a: str, b: str) -> None:
     start, end = date.fromisoformat(a), date.fromisoformat(b)
     cals = cl.by_id(cl.load())
     days: dict[str, int] = {}
-    for it in load_agenda():
+    for it in all_items():
         if not cl.resolve(it, cals)["visible"]:
             continue
         for r in _rows(it, start, end, cals):
@@ -416,6 +418,10 @@ def save_event(p: dict) -> dict:
     series the day before and starts a new one there; "all" edits the series,
     and a date moved by N days moves the whole series by N days.
     The reply carries `undo`: {put: [items as they were], drop: [ids made]}."""
+    if str(p.get("id") or "").startswith("sub:"):
+        return {"ok": False, "error": "That event is on a subscribed calendar. Subscribed calendars are read-only."}
+    if p.get("calendar") and (cl.by_id(cl.load()).get(str(p["calendar"])) or {}).get("sub"):
+        return {"ok": False, "error": "A subscribed calendar is read-only. Pick another calendar for this event."}
     items = load_agenda()
     old = None
     if p.get("id"):
@@ -611,6 +617,8 @@ def cmd_delete(eid: str, mode: str = "all", day: str = "") -> None:
     delete ID following DAY -> that day and every later one
     The reply carries `undo` ({put, drop}) and `removed_ids`."""
     from nyxus_agenda import delete_from, delete_occurrence
+    if str(eid).startswith("sub:"):
+        return _out({"ok": False, "error": "That event is on a subscribed calendar. Subscribed calendars are read-only."})
     items = load_agenda()
     before = [copy.deepcopy(i) for i in items if i.get("id") == eid]
     if not before:
@@ -1269,6 +1277,47 @@ def cmd_import_preview(path: str) -> None:
                "sample": names}, sys.stdout)
 
 
+def _ev_item(ev: dict, cal_id: str, item_id: str | None = None) -> dict:
+    """One parsed VEVENT (parse_ics) -> one agenda item. Shared by the .ics import and by subscriptions."""
+    st = ev["start"]
+    due = st.replace(hour=9, minute=0) if ev["allDay"] else st
+    end = ev["end"]
+    if ev["allDay"] and ev["span"] > 1:
+        end = due + timedelta(days=ev["span"] - 1)                 # one event over the days, not one per day
+    alerts = ev["alerts"]
+    it = {
+        "id": uuid.uuid4().hex, "kind": "event", "title": ev["title"],
+        "due": due.isoformat(timespec="minutes"),
+        "end": end.isoformat(timespec="minutes") if end else None,
+        "all_day": ev["allDay"], "notes": ev["notes"], "location": ev["location"],
+        "done": False, "notified": False,
+        "created": datetime.now().isoformat(timespec="seconds"),
+        "category": ev["category"],
+        "remind": alerts[0] if alerts else -1,
+        "repeat": ev["repeat"], "calendar": cal_id,
+    }
+    if len(alerts) > 1:
+        it["alerts"] = alerts
+    if ev["tz"]:
+        it["tz"] = ev["tz"]
+    if ev["repeat"] != "none":
+        if ev["until"] and not ev["count"]:
+            it["until"] = ev["until"]
+        if ev["exdates"]:
+            it["exdates"] = list(ev["exdates"])
+        if ev["interval"] > 1:
+            it["interval"] = ev["interval"]
+        if ev["weekdays"]:
+            it["weekdays"] = ev["weekdays"]
+        if ev["count"]:
+            it["count"] = ev["count"]
+        if ev["monthNth"]:
+            it["monthNth"] = ev["monthNth"]
+    if item_id:
+        it["id"] = item_id
+    return it
+
+
 def cmd_import_ics(path: str, target: str = "") -> None:
     """Import an .ics file. `target` is a calendar id, "new" (a calendar named
     after the file's X-WR-CALNAME, else its file name) or blank (the default
@@ -1302,40 +1351,7 @@ def cmd_import_ics(path: str, target: str = "") -> None:
         if uid and (uid in seen or uid + "#0" in seen):       # "#0": how a multi-day event used to be split
             skipped += 1
             continue
-        st = ev["start"]
-        due = st.replace(hour=9, minute=0) if ev["allDay"] else st
-        end = ev["end"]
-        if ev["allDay"] and ev["span"] > 1:
-            end = due + timedelta(days=ev["span"] - 1)                 # one event over the days, not one per day
-        alerts = ev["alerts"]
-        it = {
-            "id": uuid.uuid4().hex, "kind": "event", "title": ev["title"],
-            "due": due.isoformat(timespec="minutes"),
-            "end": end.isoformat(timespec="minutes") if end else None,
-            "all_day": ev["allDay"], "notes": ev["notes"], "location": ev["location"],
-            "done": False, "notified": False,
-            "created": datetime.now().isoformat(timespec="seconds"),
-            "category": ev["category"],
-            "remind": alerts[0] if alerts else -1,
-            "repeat": ev["repeat"], "calendar": cal_id,
-        }
-        if len(alerts) > 1:
-            it["alerts"] = alerts
-        if ev["tz"]:
-            it["tz"] = ev["tz"]
-        if ev["repeat"] != "none":
-            if ev["until"] and not ev["count"]:
-                it["until"] = ev["until"]
-            if ev["exdates"]:
-                it["exdates"] = list(ev["exdates"])
-            if ev["interval"] > 1:
-                it["interval"] = ev["interval"]
-            if ev["weekdays"]:
-                it["weekdays"] = ev["weekdays"]
-            if ev["count"]:
-                it["count"] = ev["count"]
-            if ev["monthNth"]:
-                it["monthNth"] = ev["monthNth"]
+        it = _ev_item(ev, cal_id)
         if uid:
             it["uid"] = uid
             seen.add(uid)
@@ -1352,6 +1368,231 @@ def cmd_import_ics(path: str, target: str = "") -> None:
                "created": made}, sys.stdout)
 
 
+
+# ── subscribed calendars (webcal / https / file .ics), read-only ─────────────────────────────
+# A subscription is a calendar in calendars.json with a `sub` record (url, interval, last, error). Its
+# events are parsed from the feed and kept in ~/.local/state/nyxus/calendar-subs/<id>.json; they are
+# shown beside the local ones and are never written into agenda.json. A refresh that fails (offline,
+# server error, not a calendar) leaves the last good copy in place and records why.
+SUBS_DIR = Path(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")) / "nyxus" / "calendar-subs"
+SUB_MAX = 12 * 1024 * 1024
+
+
+def _sub_path(cid: str) -> Path:
+    return SUBS_DIR / (re.sub(r"[^A-Za-z0-9_-]", "_", cid) + ".json")
+
+
+def sub_items() -> list[dict]:
+    """The cached events of every subscribed calendar, as agenda items marked read-only."""
+    out = []
+    for c in cl.load()["calendars"]:
+        if not c.get("sub"):
+            continue
+        try:
+            data = json.loads(_sub_path(c["id"]).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for it in data.get("items", []):
+            if isinstance(it, dict):
+                out.append(it)
+    return out
+
+
+def all_items() -> list[dict]:
+    return load_agenda() + sub_items()
+
+
+def _norm_url(url: str) -> str:
+    u = (url or "").strip()
+    low = u.lower()
+    if low.startswith("webcal://"):
+        u = "https://" + u[9:]
+    elif low.startswith("webcals://"):
+        u = "https://" + u[10:]
+    return u
+
+
+def _auth_header(account: str) -> str | None:
+    """Basic auth for an account (nyxus_accounts keeps the password in the secret service)."""
+    if not account:
+        return None
+    try:
+        import nyxus_accounts as acc
+        return acc.basic_header(account)
+    except Exception:
+        return None
+
+
+def _fetch_ics(url: str, account: str = "") -> tuple[str | None, str]:
+    """(text, "") or (None, a sentence for the person)."""
+    import urllib.error
+    import urllib.request
+    u = _norm_url(url)
+    if account:                                         # a CalDAV account's calendar (nyxus_accounts)
+        import nyxus_accounts as acc
+        return acc.fetch_caldav(account, u)
+    if not re.match(r"^(https?|file)://", u, re.I):
+        return None, "Use a web address that starts with https:// or webcal://."
+    headers = {"User-Agent": "Nyxus-Calendar", "Accept": "text/calendar, text/plain, */*"}
+    ah = _auth_header(account)
+    if ah:
+        headers["Authorization"] = ah
+    try:
+        with urllib.request.urlopen(urllib.request.Request(u, headers=headers), timeout=20) as r:
+            raw = r.read(SUB_MAX + 1)
+    except urllib.error.HTTPError as e:
+        return None, ("The address asked for a sign-in." if e.code in (401, 403)
+                      else "The server answered %d %s." % (e.code, e.reason))
+    except urllib.error.URLError as e:
+        reason = getattr(e, "reason", e)
+        if isinstance(reason, FileNotFoundError):
+            return None, "That file is not there."
+        return None, "Could not reach the server. Is this computer online?"
+    except (OSError, ValueError) as e:
+        return None, "Could not read it (%s)." % (str(e)[:80] or "unknown")
+    if len(raw) > SUB_MAX:
+        return None, "That calendar is too big (12 MB at most)."
+    text = raw.decode("utf-8", errors="replace")
+    if "BEGIN:VCALENDAR" not in text[:4000].upper():
+        return None, "That address did not give a calendar (.ics) file."
+    return text, ""
+
+
+def _sub_store(cid: str, evs: list[dict]) -> str:
+    items = []
+    for n, ev in enumerate(evs):
+        try:
+            it = _ev_item(ev, cid, "sub:%s:%d" % (cid, n))
+        except Exception:
+            continue                                    # one odd event must not drop the calendar
+        it["readonly"] = True
+        it["remind"] = -1
+        it.pop("alerts", None)
+        items.append(it)
+    import nyxus_safe as _safe
+    SUBS_DIR.mkdir(parents=True, exist_ok=True)
+    err = _safe.write_json(_sub_path(cid), {"version": 1, "fetched": datetime.now().isoformat(timespec="seconds"),
+                                             "items": items}, keep_bak=False)
+    return err or ""
+
+
+def _refresh_one(c: dict) -> dict:
+    sub = c["sub"]
+    now = datetime.now().isoformat(timespec="seconds")
+    text, err = _fetch_ics(sub["url"], sub.get("account", ""))
+    if text is None:
+        cl.set_sub(c["id"], {"tried": now, "error": err})
+        return {"id": c["id"], "name": c["name"], "ok": False, "error": err, "kept": _sub_path(c["id"]).exists()}
+    evs = parse_ics(text)
+    e2 = _sub_store(c["id"], evs)
+    if e2:
+        cl.set_sub(c["id"], {"tried": now, "error": e2})
+        return {"id": c["id"], "name": c["name"], "ok": False, "error": e2, "kept": _sub_path(c["id"]).exists()}
+    cl.set_sub(c["id"], {"tried": now, "last": now, "error": "", "count": len(evs)})
+    return {"id": c["id"], "name": c["name"], "ok": True, "count": len(evs)}
+
+
+def cmd_sub_add(payload: str) -> None:
+    """Subscribe: {url, name?, colour?, interval?, account?}. The feed is read FIRST; nothing is created unless it works."""
+    try:
+        p = json.loads(payload)
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    url = str(p.get("url") or "").strip()
+    if not url:
+        return _out({"ok": False, "error": "Paste the calendar's web address."})
+    for c in cl.load()["calendars"]:
+        if c.get("sub") and _norm_url(c["sub"]["url"]) == _norm_url(url):
+            return _out({"ok": False, "error": "You are already subscribed to that calendar (%s)." % c["name"]})
+    text, err = _fetch_ics(url, str(p.get("account") or ""))
+    if text is None:
+        return _out({"ok": False, "error": err})
+    evs = parse_ics(text)
+    name = str(p.get("name") or "").strip()
+    if not name:
+        m = re.search(r"^X-WR-CALNAME[^:]*:(.*)$", text, re.M | re.I)
+        name = _ics_unescape(m.group(1).strip()) if m else ""
+    if not name:
+        name = re.sub(r"^[a-z]+://", "", _norm_url(url)).split("/")[0] or "Subscribed calendar"
+    now = datetime.now().isoformat(timespec="seconds")
+    r = cl.upsert({"name": name, "colour": p.get("colour"),
+                   "sub": {"url": url, "interval": p.get("interval") or 1440, "last": now, "tried": now,
+                           "count": len(evs), "account": str(p.get("account") or "")}})
+    if not r.get("ok"):
+        return _out(r)
+    cid = r["calendar"]["id"]
+    e2 = _sub_store(cid, evs)
+    if e2:
+        cl.forget(cid)
+        return _out({"ok": False, "error": e2})
+    _out({"ok": True, "calendar": r["calendar"], "count": len(evs)})
+
+
+def cmd_sub_set(payload: str) -> None:
+    """Change a subscription: {id, name?, colour?, interval?, url?}."""
+    try:
+        p = json.loads(payload)
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    cid = str(p.get("id") or "")
+    c = cl.by_id(cl.load()).get(cid)
+    if not c or not c.get("sub"):
+        return _out({"ok": False, "error": "That calendar is not a subscription."})
+    fields = {}
+    if "interval" in p:
+        fields["interval"] = p["interval"]
+    if p.get("url") and _norm_url(str(p["url"])) != _norm_url(c["sub"]["url"]):
+        text, err = _fetch_ics(str(p["url"]), c["sub"].get("account", ""))
+        if text is None:
+            return _out({"ok": False, "error": err})
+        fields["url"] = str(p["url"])
+    up = {k: p[k] for k in ("id", "name", "colour") if k in p}
+    r = cl.upsert(up)
+    if not r.get("ok"):
+        return _out(r)
+    if fields:
+        e = cl.set_sub(cid, fields)
+        if e:
+            return _out({"ok": False, "error": e})
+        if "url" in fields:
+            _refresh_one(cl.by_id(cl.load())[cid])
+    _out({"ok": True, "calendar": cl.by_id(cl.load())[cid]})
+
+
+def cmd_sub_refresh(which: str = "all") -> None:
+    """Refresh one subscription, `all`, or only those that are `due` (older than their interval)."""
+    cals = [c for c in cl.load()["calendars"] if c.get("sub")]
+    res = []
+    now = datetime.now()
+    for c in cals:
+        if which not in ("all", "due") and c["id"] != which:
+            continue
+        if which == "due":
+            try:
+                age = (now - datetime.fromisoformat(c["sub"].get("tried") or "2000-01-01")).total_seconds() / 60
+            except ValueError:
+                age = 1e9
+            if age < c["sub"]["interval"]:
+                continue
+        res.append(_refresh_one(c))
+    _out({"ok": True, "results": res, "changed": any(r["ok"] for r in res)})
+
+
+def cmd_sub_remove(cid: str) -> None:
+    """Unsubscribe: the calendar and its cached copy go; nothing of the person's own is touched."""
+    c = cl.by_id(cl.load()).get(cid)
+    if not c or not c.get("sub"):
+        return _out({"ok": False, "error": "That calendar is not a subscription."})
+    err = cl.forget(cid)
+    if err:
+        return _out({"ok": False, "error": err})
+    try:
+        _sub_path(cid).unlink()
+    except OSError:
+        pass
+    _out({"ok": True, "removed_ids": []})
+
+
 # ── calendars, export, search ────────────────────────────────────────
 
 def _out(obj) -> None:
@@ -1360,7 +1601,7 @@ def _out(obj) -> None:
 
 def cmd_calendars() -> None:
     store = cl.load()
-    n = cl.counts(load_agenda(), cl.by_id(store))
+    n = cl.counts(all_items(), cl.by_id(store))
     _out({"ok": True, "default": store["default"], "prefs": store["prefs"],
           "calendars": [{**c, "count": n.get(c["id"], 0)} for c in store["calendars"]]})
 
@@ -1456,7 +1697,7 @@ def cmd_search(query: str, payload: str = "{}") -> None:
     b = date.fromisoformat(opts["to"]) if opts.get("to") else today + timedelta(days=730)
     cals = cl.by_id(cl.load())
     rows = []
-    for it in load_agenda():
+    for it in all_items():
         cal = cl.resolve(it, cals)
         hay = " ".join(str(it.get(k) or "") for k in ("title", "location", "notes", "category")) + " " + cal["name"]
         if q not in hay.casefold():
@@ -1509,6 +1750,14 @@ if __name__ == "__main__":
         cmd_export_preview(args[0] if args else "{}")
     elif op == "search" and args:
         cmd_search(args[0], args[1] if len(args) > 1 else "{}")
+    elif op == "sub-add" and args:
+        cmd_sub_add(args[0])
+    elif op == "sub-set" and args:
+        cmd_sub_set(args[0])
+    elif op == "sub-refresh":
+        cmd_sub_refresh(args[0] if args else "all")
+    elif op == "sub-remove" and args:
+        cmd_sub_remove(args[0])
     elif op == "restore" and args:
         cmd_restore(args[0])
     elif op == "alerts":

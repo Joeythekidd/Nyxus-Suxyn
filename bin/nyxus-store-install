@@ -47,10 +47,10 @@ quoted_pkgs() {
 
 if [[ "${SRC}" == "pacman" && "${ACTION}" == "install" && -x "${HELPER}" ]]; then
   if (( DRY_RUN )); then
-    printf "pkexec %q install %s\n" "${HELPER}" "$(quoted_pkgs)"
+    printf "/usr/bin/pkexec %q install %s\n" "${HELPER}" "$(quoted_pkgs)"
     exit 0
   fi
-  exec pkexec "${HELPER}" install "${PKGS[@]}"
+  exec /usr/bin/pkexec "${HELPER}" install "${PKGS[@]}"
 fi
 
 term() {

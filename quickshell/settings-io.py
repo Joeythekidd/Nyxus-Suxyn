@@ -517,7 +517,7 @@ def _atomic_write(p: Path, text: str) -> None:
     fd, tmp = tempfile.mkstemp(prefix=".nyxus-", suffix=".tmp", dir=str(p.parent))
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(text)
-    os.chmod(tmp, 0o644)
+    os.chmod(tmp, 0o600)
     os.replace(tmp, p)
 
 
