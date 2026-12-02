@@ -333,6 +333,7 @@ GlowingModal  1.0 GlowingModal.qml
 CardDetailModal 1.0 CardDetailModal.qml
 Calculator    1.0 Calculator.qml
 CalcDate      1.0 CalcDate.qml
+CalcGraph     1.0 CalcGraph.qml
 Media         1.0 Media.qml
 # app/media 2026-11-30 · the Media app's pages, table, grid, deck, sheets and mini player
 MediaTracks   1.0 MediaTracks.qml

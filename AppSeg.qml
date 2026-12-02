@@ -28,6 +28,7 @@ FocusScope {
     property var options: []
     property var value: undefined
     property bool small: false
+    property bool tight: false            // six or more segments in a narrow window: 8 px a side instead of 12
     signal selected(var v)
 
     readonly property int segH: seg.small ? Theme.instBtnHSm : Theme.instBtnH
@@ -70,7 +71,7 @@ FocusScope {
                 readonly property bool on: chip.modelData.value === seg.value
                 readonly property bool lit: chipHov.hovered || chipTap.pressed
                 width: 2 * Math.ceil((chipText.implicitWidth
-                                      + (seg.small ? Theme.s5 : Theme.s6) * 2 - 4) / 2)
+                                      + (seg.tight ? 8 : seg.small ? Theme.s5 : Theme.s6) * 2 - 4) / 2)
                 height: row.height
                 radius: Theme.r1
                 color: chip.on ? Theme.soften(Theme.accent, 0.30)
