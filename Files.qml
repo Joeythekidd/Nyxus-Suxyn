@@ -173,7 +173,7 @@ AppWindow {
             return win.pickName.trim().length > 0 && win.pickDir.length > 0;
         if (win.pickKind === "folder")
             return win.pickDir.length > 0;
-        return win.picked.length > 0;
+        return win.pickList.length > 0;
     }
     readonly property string pickHeadline: win.pickTitle.length ? win.pickTitle
         : (win.pickKind === "save" ? qsTr("Save a file") : (win.pickKind === "folder" ? qsTr("Choose a folder")
@@ -195,9 +195,9 @@ AppWindow {
         if (win.pickKind === "folder")
             return where.length ? qsTr("Open the folder you want, then choose it. Now: %1").arg(where)
                                 : qsTr("Open a folder — this view is not one.");
-        if (win.picked.length)
-            return win.picked.length === 1 ? qsTr("Selected: %1").arg(win.baseName(win.picked[0]))
-                                           : qsTr("%1 files selected").arg(win.picked.length);
+        if (win.pickList.length)
+            return win.pickList.length === 1 ? qsTr("Selected: %1").arg(win.baseName(win.pickList[0]))
+                                             : qsTr("%1 files selected").arg(win.pickList.length);
         return win.pickMultiple ? qsTr("Click files to select them (click again to drop one). Double-click opens one straight away.")
                                 : qsTr("Click a file to select it, or double-click to open it straight away.");
     }
@@ -727,6 +727,7 @@ AppWindow {
         win.pickName = win.pickNameSeed;
         win.pickClashSeen = "";
         win.picked = [];
+        win.notice = "";
         var dir = String(o.dir || "");
         if (!dir.length) dir = win.pickLastDir.length ? win.pickLastDir : String(o.fallback || "");
         win.newTab(dir.length ? dir : win.homePath);          // its own tab (newTab refuses once pickMode is on)
@@ -741,8 +742,16 @@ AppWindow {
     function pickFocusName() {
         if (!win.pickMode || win.pickKind !== "save") return;
         pickNameField.focusField();
-        var t = pickNameField.inputItem, dot = win.pickName.lastIndexOf(".");
-        if (dot > 0) t.select(0, dot); else t.selectAll();
+        pickNameSel.restart();                  // after the field has settled its own caret (it puts it at the end)
+    }
+    Timer {
+        id: pickNameSel
+        interval: 90
+        onTriggered: {
+            if (!win.pickMode || win.pickKind !== "save" || !pickNameField.editing) return;
+            var t = pickNameField.inputItem, dot = win.pickName.lastIndexOf(".");
+            if (dot > 0) t.select(0, dot); else t.selectAll();
+        }
     }
     function loadPlaces() { placeProc.running = false; placeProc.running = true; }
 
@@ -1755,7 +1764,12 @@ AppWindow {
                 if (pn.filter.length) { pn.clearFilter(); return true; }
                 win.finishPick(false);
                 return true;
-            case Qt.Key_Return: case Qt.Key_Enter: win.pickEnter(pn); return true;
+            case Qt.Key_Return: case Qt.Key_Enter:
+                // Enter in the name box is the box's own `accepted` (ONE press of the button). A text input also
+                // lets the key travel on to here; pressing again would arm AND confirm Replace with a single Enter.
+                if (pickNameField.editing) return true;
+                win.pickEnter(pn);
+                return true;
             case Qt.Key_W: if (ctrl) { win.finishPick(false); return true; } break;
             case Qt.Key_T: case Qt.Key_F3: case Qt.Key_Delete: case Qt.Key_F2: return true;   // no tabs, split, delete or rename in a dialog
             case Qt.Key_V: case Qt.Key_X: case Qt.Key_Z: case Qt.Key_Y: case Qt.Key_M: if (ctrl) return true; break;
@@ -4644,7 +4658,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                     }
                     AppGhost {
-                        visible: win.noticeUndo && win.undoLabel.length > 0
+                        visible: win.noticeUndo && win.undoLabel.length > 0 && !win.pickMode    // (undo is off in a dialog)
                         compact: true
                         icon: "undo"
                         mark: qsTr("Undo")
