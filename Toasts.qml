@@ -398,6 +398,12 @@ PanelWindow {
                                     win: [Math.round(root.width), Math.round(root.height)], cards: cards });
         }
         function dismissNewest(): string { stack.dismissNewest(); return "dismissed"; }
+        // a toast out of nothing, to look at the card (and, with reply = 1, its Reply field)
+        function demo(summary: string, body: string, reply: int): string {
+            Sys.notified(summary, body, "Demo");
+            if (reply > 0) Qt.callLater(function () { var c = stack.cardAt(stack.count - 1); if (c) { c.replyable = true; c.replyHint = "Reply to Demo"; } });
+            return "pushed";
+        }
         function dismissAll(): string { stack.closeAllCards(); return "closed"; }
     }
 
