@@ -412,7 +412,7 @@ SetPage {
                  : qsTr("The standard speed")
 
             SetChoice {
-                id: speedChoice
+                id: fogSpeedChoice
                 tone: page.tone
                 value: page.fogSpeed < 0.50 ? "slow" : page.fogSpeed < 0.85 ? "gentle" : "standard"
                 options: [
@@ -421,7 +421,7 @@ SetPage {
                     { value: "standard", label: qsTr("STANDARD") }
                 ]
                 onChosen: function (v) {
-                    speedChoice.value = Qt.binding(function () {
+                    fogSpeedChoice.value = Qt.binding(function () {
                         return page.fogSpeed < 0.50 ? "slow" : page.fogSpeed < 0.85 ? "gentle" : "standard";
                     });
                     SettingsStore.setValue("bar_fog_speed", v === "slow" ? 0.4 : v === "gentle" ? 0.65 : 1.0);
