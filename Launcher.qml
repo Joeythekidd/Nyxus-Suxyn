@@ -3388,14 +3388,28 @@ PanelWindow {
                     // drawn size, with the packaged Reflection under it.
                     // Sweep colorization is gone — that made Start a second
                     // icon family next to the bar.
-                    Flickable {
-                        ScrollRail { flick: gridScroll }   // WIP-332
+                    // B-F8: a virtualised GridView (was GridLayout + Repeater: every keystroke rebuilt every tile).
+                    // Same tiles, same look; only the visible rows (plus a screenful of cache) exist as items.
+                    GridView {
                         id: gridScroll
+                        ScrollRail { flick: gridScroll }   // WIP-332
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        contentHeight: grid.implicitHeight
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
+                        cacheBuffer: 400
+                        // seven columns when they fit (92 px tiles), fewer on a narrow card; the cell takes the slack
+                        readonly property int cols: Math.max(1, Math.min(7, Math.floor((width - Theme.s6) / 92)))
+                        cellWidth: Math.floor((width - Theme.s6) / cols)
+                        // a settings page / file result is a taller tile (100) than an app (86)
+                        readonly property bool tall: {
+                            const a = root.filteredApps;
+                            for (var i = 0; i < a.length; i++)
+                                if (a[i].kind === "settings" || a[i].kind === "file") return true;
+                            return false;
+                        }
+                        cellHeight: (tall ? 100 : 86) + Theme.s5
+                        model: root.filteredApps
 
                         // Tells you there is more below without a scrollbar,
                         // and stops the last visible row being sliced in half
@@ -3418,127 +3432,120 @@ PanelWindow {
                             }
                         }
 
-                        GridLayout {
-                            id: grid
-                            width: parent.width - Theme.s6
-                            columns: 7
-                            rowSpacing: Theme.s5
-                            columnSpacing: Theme.s2
 
-                            Repeater {
-                                model: root.filteredApps
+                        delegate: Item {
+                            id: cell
+                            required property var modelData
+                            required property int index
+                            width: gridScroll.cellWidth
+                            height: gridScroll.cellHeight
+                            Item {
+                            id: tile
+                            readonly property var modelData: cell.modelData
+                            readonly property int index: cell.index
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            // 92, not 96: the label is the widest thing in a cell, so it, not the 56 px plate,
+                            // sets the column width.
+                            width: 92
+                            height: (tile.modelData.kind === "settings" || tile.modelData.kind === "file") ? 100 : 86
 
-                                delegate: Item {
-                                    id: tile
-                                    required property var modelData
-                                    required property int index
-                                    Layout.alignment: Qt.AlignHCenter
-                                    // 92, not 96: the label is the widest
-                                    // thing in a cell, so it — not the 56 px
-                                    // plate — sets the column width, and
-                                    // seven columns have to fit 668 px.
-                                    Layout.preferredWidth: 92
-                                    Layout.preferredHeight: (tile.modelData.kind === "settings"
-                                                          || tile.modelData.kind === "file") ? 100 : 86
+                            Pool {
+                                anchors.bottom: parent.bottom
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: parent.width
+                                height: 22
+                                tone: root.icePrimary
+                                focusRatio: 0.6
+                                strength: appHover.hovered ? 0.7 : 0
+                            }
 
-                                    Pool {
-                                        anchors.bottom: parent.bottom
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        width: parent.width
-                                        height: 22
-                                        tone: root.icePrimary
-                                        focusRatio: 0.6
-                                        strength: appHover.hovered ? 0.7 : 0
+                            Item {
+                                id: plate
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: appHover.hovered ? -2 : 0
+                                width: 56
+                                height: 56
+                                property real lookX: 0
+                                property real lookY: 0
+                                Behavior on y {
+                                    NumberAnimation {
+                                        duration: Theme.durQuick
+                                        easing.type: Easing.Bezier
+                                        easing.bezierCurve: Theme.curveRise
                                     }
-
-                                    Item {
-                                        id: plate
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        y: appHover.hovered ? -2 : 0
-                                        width: 56
-                                        height: 56
-                                        property real lookX: 0
-                                        property real lookY: 0
-                                        Behavior on y {
-                                            NumberAnimation {
-                                                duration: Theme.durQuick
-                                                easing.type: Easing.Bezier
-                                                easing.bezierCurve: Theme.curveRise
-                                            }
-                                        }
-                                        HoverHandler {
-                                            onPointChanged: {
-                                                if (!hovered || plate.width < 1)
-                                                    return;
-                                                plate.lookX = (point.position.x / plate.width) * 2 - 1;
-                                                plate.lookY = (point.position.y / plate.height) * 2 - 1;
-                                            }
-                                            onHoveredChanged: {
-                                                if (!hovered) {
-                                                    plate.lookX = 0;
-                                                    plate.lookY = 0;
-                                                }
-                                            }
-                                        }
-                                        CrystalGem {
-                                            anchors.fill: parent
-                                            hot: appHover.hovered
-                                            on: appHover.hovered
-                                            tint: root.iceHairline
-                                            lookX: plate.lookX
-                                            lookY: plate.lookY
-                                            iconName: tile.modelData.icon
-                                        }
+                                }
+                                HoverHandler {
+                                    onPointChanged: {
+                                        if (!hovered || plate.width < 1)
+                                            return;
+                                        plate.lookX = (point.position.x / plate.width) * 2 - 1;
+                                        plate.lookY = (point.position.y / plate.height) * 2 - 1;
                                     }
-
-                                    Text {
-                                        renderType: Theme.textCrisp
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        anchors.top: plate.bottom
-                                        anchors.topMargin: Theme.s3
-                                        width: parent.width - Theme.s2
-                                        text: tile.modelData.name
-                                        color: appHover.hovered ? Theme.text : Theme.textMuted
-                                        font.family: Theme.fUi
-                                        font.pixelSize: Theme.tCaption
-                                        horizontalAlignment: Text.AlignHCenter
-                                        elide: Text.ElideRight
-                                        clip: true
-                                        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                                    }
-                                    Text {
-                                        renderType: Theme.textCrisp
-                                        visible: tile.modelData.kind === "settings"
-                                              || tile.modelData.kind === "file"
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        anchors.top: plate.bottom
-                                        anchors.topMargin: Theme.s3 + Theme.tCaption + 2
-                                        text: tile.modelData.kind === "settings" ? qsTr("PAGE")
-                                            : tile.modelData.kind === "file" ? "FILE" : ""
-                                        color: Theme.textDim
-                                        font.family: Theme.fUi
-                                        font.pixelSize: Theme.tMicro
-                                        font.letterSpacing: Theme.trackMicro
-                                    }
-
-                                    HoverHandler { id: appHover; cursorShape: Qt.PointingHandCursor }
-                                    TapHandler {
-                                        acceptedButtons: Qt.LeftButton
-                                        onTapped: root.launch(tile.modelData.exec)
-                                    }
-                                    TapHandler {
-                                        acceptedButtons: Qt.RightButton
-                                        onTapped: function (eventPoint) {
-                                            if (tile.modelData.kind === "file")
-                                                root.openFileContext(tile,
-                                                                     root.filePathFromExec(tile.modelData.exec),
-                                                                     eventPoint.position,
-                                                                     tile.modelData.name);
-                                            else
-                                                root.openAppContext(tile, tile.modelData, eventPoint.position);
+                                    onHoveredChanged: {
+                                        if (!hovered) {
+                                            plate.lookX = 0;
+                                            plate.lookY = 0;
                                         }
                                     }
                                 }
+                                CrystalGem {
+                                    anchors.fill: parent
+                                    hot: appHover.hovered
+                                    on: appHover.hovered
+                                    tint: root.iceHairline
+                                    lookX: plate.lookX
+                                    lookY: plate.lookY
+                                    iconName: tile.modelData.icon
+                                }
+                            }
+
+                            Text {
+                                renderType: Theme.textCrisp
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.top: plate.bottom
+                                anchors.topMargin: Theme.s3
+                                width: parent.width - Theme.s2
+                                text: tile.modelData.name
+                                color: appHover.hovered ? Theme.text : Theme.textMuted
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tCaption
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
+                                clip: true
+                                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                            }
+                            Text {
+                                renderType: Theme.textCrisp
+                                visible: tile.modelData.kind === "settings"
+                                      || tile.modelData.kind === "file"
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.top: plate.bottom
+                                anchors.topMargin: Theme.s3 + Theme.tCaption + 2
+                                text: tile.modelData.kind === "settings" ? qsTr("PAGE")
+                                    : tile.modelData.kind === "file" ? "FILE" : ""
+                                color: Theme.textDim
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tMicro
+                                font.letterSpacing: Theme.trackMicro
+                            }
+
+                            HoverHandler { id: appHover; cursorShape: Qt.PointingHandCursor }
+                            TapHandler {
+                                acceptedButtons: Qt.LeftButton
+                                onTapped: root.launch(tile.modelData.exec)
+                            }
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: function (eventPoint) {
+                                    if (tile.modelData.kind === "file")
+                                        root.openFileContext(tile,
+                                                             root.filePathFromExec(tile.modelData.exec),
+                                                             eventPoint.position,
+                                                             tile.modelData.name);
+                                    else
+                                        root.openAppContext(tile, tile.modelData, eventPoint.position);
+                                }
+                            }
                             }
                         }
                     }

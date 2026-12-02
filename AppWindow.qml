@@ -131,7 +131,7 @@ FloatingWindow {
               action: function () { win.winDo("max"); } },
             { separator: true }
         ];
-        for (var i = 1; i <= 4; i++) {
+        for (var i = 1; i <= 10; i++) {   // B-F13: the same ten desktops Task View has
             (function (n) {
                 rows.push({ label: qsTr("Move to desktop %1").arg(n),
                             action: function () { win.winDo("ws", String(n)); } });
