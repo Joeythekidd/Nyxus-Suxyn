@@ -1843,6 +1843,7 @@ AppWindow {
         function dismiss(): string { Bus.calendarOpen = false; return "hidden"; }
         function importIcs(path: string): string { win.importIcs(path); return "importing"; }
         // test hooks
+        function zones(): string { zoneSheet.open(); return String(zoneSheet.shown); }
         function newEvent(title: string): string { win.draft = title; win.openNew(); return String(win.dlg); }
         function setTitle(t: string): string { win.edTitle = t; return win.edTitle; }
         function esc(): string { win.closeDialog(); return "dlg=" + win.dlg + " sheet=" + (ask.shown ? ask.title : "none"); }
