@@ -132,23 +132,29 @@ AppWindow {
         ed.undoStack = u; ed.redoStack = [];
     }
     function dropUndo() { var u = ed.undoStack.slice(); u.pop(); ed.undoStack = u; }
+    // a snapshot that will not parse is dropped (it is already off its stack): returns false, the picture is untouched
     function restore(s) {
-        var d = JSON.parse(s);
+        var d;
+        try { d = JSON.parse(s); } catch (e) { d = null; }
+        if (!d || !Array.isArray(d.items)) return false;
         ed.items = d.items; ed.crop = d.crop; ed.sel = -1; ed.draft = null;
         ed.rebuild();
+        return true;
     }
     function undo() {
         if (ed.textEditing) ed.finishText();
         if (!ed.canUndo) return;
         var r = ed.redoStack.slice(); r.push(ed.snapshot()); ed.redoStack = r;
         var u = ed.undoStack.slice(); var s = u.pop(); ed.undoStack = u;
-        ed.restore(s); ed.dirty = true;
+        if (!ed.restore(s)) { var r2 = ed.redoStack.slice(); r2.pop(); ed.redoStack = r2; return; }
+        ed.dirty = true;
     }
     function redo() {
         if (!ed.canRedo) return;
         var u = ed.undoStack.slice(); u.push(ed.snapshot()); ed.undoStack = u;
         var r = ed.redoStack.slice(); var s = r.pop(); ed.redoStack = r;
-        ed.restore(s); ed.dirty = true;
+        if (!ed.restore(s)) { var u2 = ed.undoStack.slice(); u2.pop(); ed.undoStack = u2; return; }
+        ed.dirty = true;
     }
     function addItem(it) {
         ed.pushUndo();
