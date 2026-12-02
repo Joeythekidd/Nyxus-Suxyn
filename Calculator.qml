@@ -2181,7 +2181,7 @@ AppWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
                             text: win.ratesState === "fetching" ? qsTr("Updating rates\u2026")
-                                  : (win.ratesState.length ? qsTr("Offline: using %1").arg(win.ratesFrom().toLowerCase()) : win.ratesFrom() + "  \u00B7  " + (win.cvCat.source || qsTr("European Central Bank")))
+                                  : (win.ratesState.length ? qsTr("Offline: showing rates from %1").arg(win.ratesDate()) : win.ratesFrom() + "  \u00B7  " + (win.cvCat.source || qsTr("European Central Bank")))
                             color: win.ratesState.length && win.ratesState !== "fetching" ? Theme.warn : Theme.textDim
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
