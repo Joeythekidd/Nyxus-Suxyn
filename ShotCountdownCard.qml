@@ -48,7 +48,7 @@ Item {
                 ctx.strokeStyle = Theme.soften(Theme.textDim, Theme.aRim);
                 ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2 - w, 0, Math.PI * 2, false); ctx.stroke();
                 if (cd.frac > 0.001) {
-                    ctx.strokeStyle = Theme.accent;
+                    ctx.strokeStyle = Theme.copperGlow;     // copper weave: the live countdown ring
                     ctx.beginPath();
                     ctx.arc(S / 2, S / 2, S / 2 - w, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cd.frac, false);
                     ctx.stroke();

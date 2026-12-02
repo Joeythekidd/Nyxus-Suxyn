@@ -1261,7 +1261,7 @@ Scope {
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: 44
                                         height: 2
-                                        color: lock.iceMark
+                                        color: Theme.copper        // copper weave: the card's one warm rule (colour only)
                                         antialiasing: true
                                     }
                                 }
