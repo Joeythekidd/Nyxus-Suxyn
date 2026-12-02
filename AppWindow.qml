@@ -188,7 +188,7 @@ FloatingWindow {
         // Not while maximised: that size is the screen's, not the window's own,
         // and would be what the app opens at next time.
         onTriggered: if (win.sizeReady && win.visible && win.width > 0 && win.height > 0
-                         && !win.maximised)
+                         && !win.maximised && win.snapZone === "")      // nor while snapped: a half is not its size
             sizeFile.setText(JSON.stringify({ w: win.width, h: win.height }))
     }
     Timer {

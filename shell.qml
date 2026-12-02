@@ -875,6 +875,13 @@ ShellRoot {
         function nextApp(): string { return altTab.step(1, "app"); }
         function prevApp(): string { return altTab.step(-1, "app"); }
         function sticky(): string { return altTab.step(1, "sticky"); }
+        // the same, stamped with the time the caller sent it (ms since the epoch): `nyxus-alttab` gives up after 0.4 s
+        // and does the old blind cycle itself, so a call that was held up must not ALSO open the switcher later
+        function nextAt(t: string): string { return WinCtl.fresh(t) ? altTab.step(1, "") : "stale"; }
+        function prevAt(t: string): string { return WinCtl.fresh(t) ? altTab.step(-1, "") : "stale"; }
+        function nextAppAt(t: string): string { return WinCtl.fresh(t) ? altTab.step(1, "app") : "stale"; }
+        function prevAppAt(t: string): string { return WinCtl.fresh(t) ? altTab.step(-1, "app") : "stale"; }
+        function stickyAt(t: string): string { return WinCtl.fresh(t) ? altTab.step(1, "sticky") : "stale"; }
         function release(): string { return altTab.release(); }
         function commit(): string { return altTab.commit(); }
         function cancel(): string { return altTab.cancel(); }
@@ -884,6 +891,7 @@ ShellRoot {
         target: "winsnap"
         // left | right | up | down | tl | tr | bl | br — the Super+arrow state machine, on the active window
         function key(dir: string): string { return WinCtl.key(dir); }
+        function keyAt(dir: string, t: string): string { return WinCtl.fresh(t) ? WinCtl.key(dir) : "stale"; }
         // put the active window in a zone outright: left | right | tl | tr | bl | br | max | f:fx,fy,fw,fh | none
         function zone(z: string): string {
             if (!WinCtl.haveHypr) return "no compositor";

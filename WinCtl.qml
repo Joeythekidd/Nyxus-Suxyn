@@ -304,7 +304,7 @@ Singleton {
     property var owners: ({})       // addr -> AppWindow
     property var _claims: []        // [{ win, title, t }] windows that became visible and wait for their address
     function claim(appWin) {
-        if (!appWin) return;
+        if (!appWin || !ctl.haveHypr) return;
         ctl._claims = ctl._claims.filter(function (c) { return c.win !== appWin; });
         ctl._claims.push({ win: appWin, title: String(appWin.title || "").trim(), t: Date.now() });
         claimNudge.restart();
@@ -539,6 +539,12 @@ Singleton {
         var z = (t[dir][zone] !== undefined) ? zone : "";      // a free layout cell behaves like a free window
         return t[dir][z];
     }
+    // `sentMs`: when the caller sent the request (ms since the epoch, 0 = unknown). The helper scripts give up after
+    // 0.4 s and do the job themselves; a request that reaches us later than 350 ms must then do nothing.
+    function fresh(sentMs) {
+        var t = Number(sentMs);
+        return !(t > 0) || (Date.now() - t) <= 350;
+    }
     function key(dir) {
         if (!ctl.haveHypr) return "no compositor";
         ctl.sync(function () {
@@ -578,7 +584,7 @@ Singleton {
     // is being moved. The pointer at an edge arms a zone; letting go snaps.
     property bool lmbDown: false
     property int lmbEvents: 0
-    property var drag: null         // { base, addr, moving, zone, mon, cx, cy, pre }
+    property var drag: null         // { base, addr, moving, zone, mon, cx, cy, snapPre, free }
     property var preview: null      // { x, y, w, h, mon (name), from: {x,y,w,h}, zone }
     readonly property int edgePx: 10
     readonly property int cornerPx: 140
@@ -642,8 +648,12 @@ Singleton {
         var g = { x: aw.at[0] | 0, y: aw.at[1] | 0, w: aw.size[0] | 0, h: aw.size[1] | 0 };
         var dg = ctl.drag;
         if (!dg || dg.addr !== a) {
+            // snapPre: it is snapped now (dragging it away gives that size back). free: where it last stood as a
+            // free window, read before this press — the first sample here may already be a few pixels into the move.
             ctl.drag = { addr: a, base: g, moving: false, zone: "", mon: null, cx: cp.x, cy: cp.y,
-                         pre: ctl.snapRec[a] ? ctl.snapRec[a].pre : null, fs: aw.fullscreen | 0 };
+                         snapPre: ctl.snapRec[a] ? ctl.snapRec[a].pre : null,
+                         free: ((aw.fullscreen | 0) === 0 && ctl._normal[a]) ? ctl._normal[a] : null,
+                         fs: aw.fullscreen | 0 };
             return;
         }
         dg.cx = cp.x; dg.cy = cp.y;
@@ -678,10 +688,10 @@ Singleton {
         ctl.sync(function () {
             if (!ctl.byAddr[a]) return;
             // what to come back to later: the size it had before it was ever snapped, where the drag began
-            var pre = dg.pre ? dg.pre : dg.base;
+            var pre = dg.snapPre ? dg.snapPre : (dg.free ? dg.free : dg.base);
             if (z !== "" && ctl.snapDragOn) { ctl.snap(a, z, m, pre); return; }
             // a snapped window dragged away gets its own size back, under the pointer
-            if (dg.pre) ctl.unsnap(a, at, dg.pre);
+            if (dg.snapPre) ctl.unsnap(a, at, dg.snapPre);
         });
     }
 
