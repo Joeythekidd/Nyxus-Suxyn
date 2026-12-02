@@ -320,7 +320,7 @@ SetPage {
                 width: 220
                 tone: page.tone
                 from: 0.1; to: 1; snap: 0.05
-                value: SettingsStore.numberValue("homepod_voice_volume", 0.45)
+                value: SettingsStore.numberValue("homepod_voice_volume", 0.40)
                 format: function (v) { return Math.round(v * 100) + "%"; }
                 onMoved: function (v) { SettingsStore.setValue("homepod_voice_volume", v); }
             }
