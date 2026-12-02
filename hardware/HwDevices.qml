@@ -14,7 +14,6 @@ ColumnLayout {
     required property var win
     property alias devField: devField
     property alias devList: devList
-    property alias dl: dl
     anchors.fill: parent
     visible: win.view === "Devices"
     spacing: Theme.s4
