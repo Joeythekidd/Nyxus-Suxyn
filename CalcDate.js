@@ -16,9 +16,14 @@ function dim(y, m) { return new Date(y, m, 0).getDate(); }
 function diff(y1, m1, d1, y2, m2, d2) {
     var a = mk(y1, m1, d1), b = mk(y2, m2, d2), sign = 1;
     if (b < a) { var t = a; a = b; b = t; sign = -1; }
-    var yy = b.getFullYear() - a.getFullYear(), mm = b.getMonth() - a.getMonth(), dd = b.getDate() - a.getDate();
-    if (dd < 0) { mm -= 1; dd += dim(b.getFullYear(), b.getMonth() === 0 ? 12 : b.getMonth()); }
-    if (mm < 0) { yy -= 1; mm += 12; }
+    // whole months first (a clamped month step: 31 Jan + 1 month = 28 Feb), then the days that are left
+    function plus(n) {
+        var t = a.getFullYear() * 12 + a.getMonth() + n;
+        return new Date(Math.floor(t / 12), t % 12, Math.min(a.getDate(), dim(Math.floor(t / 12), t % 12 + 1)), 12, 0, 0, 0);
+    }
+    var n = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+    if (plus(n) > b) n -= 1;
+    var yy = Math.floor(n / 12), mm = n % 12, dd = daysBetween(plus(n), b);
     var total = daysBetween(a, b);
     // weekdays (Mon-Fri) counted from the earlier date, the later date excluded
     var full = Math.floor(total / 7), rest = total % 7, wk = full * 5, dow = a.getDay();
