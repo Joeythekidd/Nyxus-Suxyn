@@ -69,6 +69,24 @@ float sdRoundRect(vec2 p, vec2 half_, vec4 r) {
     return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - rx;
 }
 
+// -- dither (p27-dither) ---------------------------------------------
+// Static hash noise (no lattice), two taps -> triangular, +-1 level of 8-bit, added to the
+// premultiplied colour just before the screen rounds it, so a slow dark glow lands as a fine
+// mixture of two neighbouring levels instead of flat bands with a visible step. Mean colour is
+// unchanged; a channel is never pushed below 0 and empty pixels (rgb 0) stay exactly empty.
+// The same block is in pane / bleed / mirror / lip / swell .frag (GLSL here has no #include).
+float nyxNoise() {
+    // white-noise triangular -1..1 from an integer hash of the pixel (PCG-style): no lattice, no pattern
+    uvec2 v = uvec2(gl_FragCoord.xy) * 1664525u + 1013904223u;
+    v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u;
+    v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u;
+    return (float(v.x >> 8u) + float(v.y >> 8u)) / 16777216.0 - 1.0;
+}
+vec4 nyxDither(vec4 o) {
+    o.rgb += nyxNoise() * (1.0 / 255.0) * min(o.rgb * 255.0, vec3(1.0));
+    return o;
+}
+
 void main() {
     vec2 half_ = geom.xy * 0.5;
     vec2 p = qt_TexCoord0 * geom.xy - half_;
@@ -128,5 +146,5 @@ void main() {
     col = lipTint.rgb * aLip + col * (1.0 - aLip);
     a   = aLip + a * (1.0 - aLip);
 
-    fragColor = vec4(col, a) * edging * qt_Opacity;
+    fragColor = nyxDither(vec4(col, a) * edging * qt_Opacity);
 }

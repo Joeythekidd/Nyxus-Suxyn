@@ -50,11 +50,11 @@ Item {
             Item { Layout.fillWidth: true; implicitHeight: 1 }
             ColumnLayout {
                 spacing: Theme.s4
-                Text { Layout.alignment: Qt.AlignRight
+                Text { renderType: Theme.textCrisp; Layout.alignment: Qt.AlignRight
                     text: face.host ? FaceKit.wxWord(face.host.cond).toUpperCase() : ""
                     font.family: FaceKit.fNum; font.pixelSize: Theme.instTLabel; font.weight: Font.DemiBold
                     font.letterSpacing: 1.6; color: FaceKit.instMuted }
-                Text { Layout.alignment: Qt.AlignRight
+                Text { renderType: Theme.textCrisp; Layout.alignment: Qt.AlignRight
                     visible: !isNaN(face.hi) && !isNaN(face.lo)
                     text: "H " + face.hi + " · L " + face.lo
                     font.family: FaceKit.fNum; font.pixelSize: 12; color: FaceKit.instMuted }
@@ -74,6 +74,7 @@ Item {
             }
         }
         Text {
+            renderType: Theme.textCrisp
             visible: !face.hasData
             text: qsTr("No weather yet. It appears once the lock-screen weather cache has been written.")
             Layout.fillWidth: true

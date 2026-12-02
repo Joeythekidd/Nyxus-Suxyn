@@ -466,6 +466,7 @@ Item {
         }
         Rectangle { anchors.fill: parent; color: pv.paperColor }
         Text {
+            renderType: Theme.textCrisp
             anchors.centerIn: parent
             visible: pic.status !== Image.Ready
             text: String(pg.n)

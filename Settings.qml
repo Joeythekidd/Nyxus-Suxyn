@@ -956,6 +956,7 @@ FloatingWindow {
                                     TapHandler { enabled: !crumb.last; onTapped: win.crumbGo(crumb.modelData.to) }
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     visible: !crumb.last
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: "›"; color: Theme.textDim
@@ -976,6 +977,7 @@ FloatingWindow {
                         Keys.onReturnPressed: Bus.settingsOpen = false
                         Keys.onSpacePressed: Bus.settingsOpen = false
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.centerIn: parent
                             text: "✕"; color: closeHov.hovered ? Theme.text : Theme.textMuted
                             font.family: Theme.fUi; font.pixelSize: Theme.tBody

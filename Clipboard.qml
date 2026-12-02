@@ -668,6 +668,7 @@ AppWindow {
                                     contentHeight: editor.implicitHeight
                                     boundsBehavior: Flickable.StopAtBounds
                                     TextEdit {
+                                        renderType: Theme.textCrisp
                                         id: editor
                                         width: textFlick.width
                                         text: win.editText
