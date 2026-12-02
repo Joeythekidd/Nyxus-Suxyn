@@ -268,7 +268,7 @@ Item {
                              : (cell.isSelected ? Theme.soften(calRoot.iceHover, 0.14)
                              : (cellHov.hovered ? Theme.soften(calRoot.iceHover, 0.18) : "transparent")))
                         border.width: (cell.isToday || cell.isSelected || cellHov.hovered) ? 1 : 0
-                        border.color: cell.isToday ? calRoot.iceFocus
+                        border.color: cell.isToday ? Theme.soften(Theme.copper, 0.85)     // copper weave: today's edge
                                     : (cell.isSelected ? Theme.soften(calRoot.iceHover, 0.70) : calRoot.iceHover)
 
                         Rectangle {

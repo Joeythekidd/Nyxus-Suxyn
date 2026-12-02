@@ -492,7 +492,7 @@ PanelWindow {
                             ? root.iceElevated
                             : (cellHov.hovered ? Theme.soften(root.iceHover, 0.18) : "transparent")
                         border.width: (cell.index === root.cursor || cellHov.hovered) ? 1 : 0
-                        border.color: cell.index === root.cursor ? root.iceFocus : root.iceHover
+                        border.color: cell.index === root.cursor ? Theme.soften(Theme.copper, 0.85) : root.iceHover     // copper weave: keyboard cursor edge
                     }
                     Text {
                         renderType: Theme.textCrisp
