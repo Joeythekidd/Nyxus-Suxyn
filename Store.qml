@@ -105,6 +105,8 @@ AppWindow {
     property real updChecked: 0
     property bool updChecking: false
     property bool updLoaded: false
+    property string updError: ""          // why the last update check failed ("" = it worked)
+    property string instError: ""         // why the installed-apps list could not be read
     readonly property var shownUpdates: {
         var out = [];
         for (var i = 0; i < win.updates.length; i++)
@@ -416,6 +418,8 @@ AppWindow {
             win.featured = j.featured || [];
             win.recommended = j.recommended || [];
             win.collections = j.collections || [];
+            win.instError = j.installedError || "";
+            if (win.instError) win.status = qsTr("Couldn't read which apps are installed — %1. Install buttons may be wrong until this works.").arg(win.instError);
             win.hasAurHelper = j.hasAurHelper === true;
             win.aurHelperName = j.aurHelperName || "";
             win.hasFlatpak = j.hasFlatpak === true;
@@ -431,8 +435,15 @@ AppWindow {
         win.runJson(["updates"], function (j) {
             win.updChecking = false;
             win.updLoaded = true;
-            if (!j) { win.status = qsTr("Could not check for updates."); return; }
+            if (!j) { win.updError = qsTr("the update helper did not answer"); win.status = qsTr("Couldn't check for updates — %1.").arg(win.updError); return; }
             win.updates = j.updates || [];
+            if (j.ok === false && (j.errors || []).length) {
+                // a failed check is never shown as "up to date"
+                win.updError = j.errors.join("; ");
+                win.status = qsTr("Couldn't check for updates — %1.").arg(win.updError);
+                return;
+            }
+            win.updError = "";
             win.updChecked = j.checked || Date.now() / 1000;
             if (manual)
                 win.status = win.shownUpdates.length ? win.fmtCount(win.shownUpdates.length, qsTr("1 update is ready."), qsTr("%1 updates are ready."))

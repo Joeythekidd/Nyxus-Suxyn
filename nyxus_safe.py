@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 import time
 from pathlib import Path
 
@@ -171,3 +172,40 @@ def ack_notices(paths: list[str]) -> None:
         acked = set()
     acked.update(paths)
     write_json(_ack_path(), sorted(acked), keep_bak=False)
+
+
+# ── one shared error log (clean-build P3a, 2026-12-02) ───────────────────
+# A failure we choose not to show must still leave a trace. `log_exc(where)` appends one line to
+# ~/.local/state/nyxus/errors.log (0600, rotated at 256 KB to errors.log.1). It never raises.
+_LOG_MAX = 256 * 1024
+
+
+def error_log_path() -> Path:
+    base = os.environ.get("XDG_STATE_HOME")
+    root = Path(base) if base else Path.home() / ".local" / "state"
+    return root / "nyxus" / "errors.log"
+
+
+def log_exc(where: str, exc: BaseException | None = None) -> str:
+    """Record the exception being handled (or `exc`) and return its short plain text, so a caller
+    can both log and show the reason: `except OSError as e: why = log_exc("files undo")`."""
+    if exc is None:
+        exc = sys.exc_info()[1]
+    why = f"{type(exc).__name__}: {exc}" if exc is not None else "unknown error"
+    try:
+        p = error_log_path()
+        p.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        try:
+            if p.stat().st_size > _LOG_MAX:
+                os.replace(p, p.with_name(p.name + ".1"))
+        except OSError:
+            pass
+        line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} [{os.path.basename(sys.argv[0] or 'py')}] {where}: {why}".replace("\n", " ")
+        fd = os.open(p, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        try:
+            os.write(fd, (line + "\n").encode("utf-8", "replace"))
+        finally:
+            os.close(fd)
+    except Exception:       # the logger itself must never be the failure
+        pass
+    return why
