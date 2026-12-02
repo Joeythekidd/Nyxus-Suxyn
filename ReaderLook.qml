@@ -199,7 +199,7 @@ Item {
                 onSelected: function (v) { lk.rd.setZoom(v); }
             }
             Item { Layout.fillWidth: true }
-            SetButton { small: true; ghost: true; icon: "minus"; onClicked: lk.rd.zoomStep(-1) }
+            SetButton { small: true; ghost: true; icon: "minus"; tip: qsTr("Zoom out"); onClicked: lk.rd.zoomStep(-1) }
             Text {
                 text: lk.rd ? Math.round(lk.rd.zoomPct) + "%" : ""
                 color: Theme.text
@@ -207,7 +207,7 @@ Item {
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
             }
-            SetButton { small: true; ghost: true; icon: "plus"; onClicked: lk.rd.zoomStep(1) }
+            SetButton { small: true; ghost: true; icon: "plus"; tip: qsTr("Zoom in"); onClicked: lk.rd.zoomStep(1) }
         }
         AppCap { visible: lk.isPdf; label: qsTr("Rotate") }
         RowLayout {

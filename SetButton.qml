@@ -160,6 +160,22 @@ Item {
     // v2: padding 16 (12 small), glyph 16 (12 small) + gap 8 (4 small); width
     // rounded UP to the 4 px grid so the neighbours stay on whole device px.
     property string icon: ""          // NyxIcon name (preferred over `glyph`)
+    // TOOLTIP (B-F16): an icon-only button names itself on hover (plus its shortcut in `keys`). `tip` wins;
+    // otherwise the glyph's own name from the table below, so every bare icon in the apps explains itself.
+    property string tip: ""
+    property string keys: ""
+    readonly property string _tipText: btn.tip !== "" ? btn.tip
+        : (btn.text === "" && btn.icon !== "" ? (btn._iconNames[btn.icon] || "") : "")
+    readonly property var _iconNames: ({
+        "x": qsTr("Close"), "plus": qsTr("Add"), "minus": qsTr("Remove"), "refresh": qsTr("Refresh"),
+        "trash": qsTr("Delete"), "dl": qsTr("Save"), "save": qsTr("Save"), "list": qsTr("List"),
+        "more": qsTr("More"), "search": qsTr("Search"), "prev": qsTr("Previous"), "next": qsTr("Next"),
+        "up": qsTr("Up one level"), "home": qsTr("Home"), "star": qsTr("Bookmark"), "copy": qsTr("Copy"),
+        "pen": qsTr("Edit"), "eye": qsTr("Preview"), "play": qsTr("Play"), "undo": qsTr("Undo"),
+        "share": qsTr("Share"), "printer": qsTr("Print"), "folder": qsTr("Open folder"),
+        "filter": qsTr("Filter"), "swap": qsTr("Swap"), "check": qsTr("Done"), "gear": qsTr("Settings"),
+        "info": qsTr("Details"), "zoom": qsTr("Zoom"), "history": qsTr("History")
+    })
     // COMPACT (round 2, 2026-11-28): a `small` button in an APP keeps the 24 px compact size its
     // toolbar or keypad was laid out for (rendered at the apps' own window sizes: at 32 px the
     // Calculator's memory and scientific rows ran out of its 400 px window). Same face, edge, radius
@@ -347,6 +363,8 @@ Item {
             btn.press();
         }
     }
+
+    KitTip { hovered: hov.hovered; text: btn._tipText; kbd: btn.keys }
 
     activeFocusOnTab: btn.enabled
     // B7: the visible label, else (icon-only) the title of the row it sits in

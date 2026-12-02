@@ -468,6 +468,15 @@ PanelWindow {
                     clip: true
                     interactive: contentWidth > width
                     boundsBehavior: Flickable.StopAtBounds
+                    id: tabFlick
+                    // 10 groups no longer fit beside the tone swatches: the mouse wheel scrolls the chips sideways.
+                    WheelHandler {
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        onWheel: function (ev) {
+                            tabFlick.contentX = Math.max(0, Math.min(tabFlick.contentWidth - tabFlick.width,
+                                tabFlick.contentX - (ev.angleDelta.y || ev.angleDelta.x) * 0.6));
+                        }
+                    }
                     Row {
                         id: tabRow
                         spacing: Theme.s2
@@ -477,7 +486,7 @@ PanelWindow {
                                 id: chip
                                 required property string modelData
                                 readonly property bool on: root.tab === chip.modelData && !root.searching
-                                width: chipText.implicitWidth + Theme.s5 * 2
+                                width: chipText.implicitWidth + Theme.s4 * 2
                                 height: 24
                                 radius: height / 2
                                 color: chip.on ? Theme.soften(root.iceFocus, 0.22) : (chipHov.hovered ? Theme.soften(root.iceHover, 0.14) : "transparent")

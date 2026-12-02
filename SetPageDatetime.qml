@@ -229,7 +229,10 @@ SetPage {
     // Live clock for the instrument (reads the same clock_24h / clock_seconds keys).
     property double nowMs: Date.now()
     Timer {
-        interval: 1000; repeat: true; running: true
+        interval: 1000; repeat: true
+        // only while the page is actually on screen (B-F9)
+        running: page.visible && page.Window.window !== null && page.Window.window.visible
+        onRunningChanged: if (running) page.nowMs = Date.now()
         onTriggered: page.nowMs = Date.now()
     }
     readonly property real utcOffsetH: -new Date(page.nowMs).getTimezoneOffset() / 60
