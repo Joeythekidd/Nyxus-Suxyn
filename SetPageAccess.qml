@@ -37,6 +37,7 @@ pragma ComponentBehavior: Bound
 // the full correction.
 //
 // ISO ice: named Theme tokens only, no hex. No restructure of any host.
+import Quickshell
 import Quickshell.Io
 import QtQuick
 
@@ -180,18 +181,28 @@ SetPage {
     }
 
     // Screen reader. `setsid -f` double-forks so orca outlives this page
-    // and this process. toolkit-accessibility is what at-spi-bus-launcher
-    // reads to raise org.a11y.Status.IsEnabled — the flag Qt and GTK apps
-    // check before they build an accessibility tree, which is why no
-    // always-on env variable is set for the whole session (TRK-1222).
+    // and this process. The switch does the WHOLE job (a11y-wiring 2026-12-02):
+    //   1. gsettings toolkit-accessibility — what at-spi-bus-launcher reads to raise
+    //      org.a11y.Status.IsEnabled (GTK apps and Orca itself);
+    //   2. the flag file ~/.config/nyxus/screen-reader-on — read by the shell supervisor
+    //      (nyxus-shell-supervisor) at EVERY shell start, which then exports
+    //      QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 so Quickshell builds its accessibility tree and
+    //      shows up on the AT-SPI bus. The flag file is the fallback when gsettings is missing;
+    //   3. Orca itself, started/stopped.
+    // The shell can only join the bus at its own next start, so `shellExposed` (the env the
+    // running qs actually has) tells the row whether a restart is still owed.
+    readonly property bool shellExposed: Quickshell.env("QT_LINUX_ACCESSIBILITY_ALWAYS_ON") === "1"
     function setOrca(on) {
         page.run(["sh", "-c",
-            'if [ "$1" = on ]; then '
-          + '  if command -v gsettings >/dev/null 2>&1; then gsettings set org.gnome.desktop.interface toolkit-accessibility true 2>/dev/null || true; fi; '
+            'flag="${XDG_CONFIG_HOME:-$HOME/.config}/nyxus/screen-reader-on"; '
+          + 'if [ "$1" = on ]; then '
+          + '  mkdir -p "$(dirname "$flag")" && : > "$flag" || echo "Could not record the screen-reader setting" >&2; '
+          + '  if command -v gsettings >/dev/null 2>&1; then gsettings set org.gnome.desktop.interface toolkit-accessibility true || echo "gsettings did not accept the change" >&2; fi; '
           + '  pgrep -x orca >/dev/null 2>&1 || setsid -f orca --replace >/dev/null 2>&1 </dev/null; '
           + 'else '
           + '  pkill -x orca 2>/dev/null || true; '
-          + '  if command -v gsettings >/dev/null 2>&1; then gsettings set org.gnome.desktop.interface toolkit-accessibility false 2>/dev/null || true; fi; '
+          + '  rm -f "$flag"; '
+          + '  if command -v gsettings >/dev/null 2>&1; then gsettings set org.gnome.desktop.interface toolkit-accessibility false || echo "gsettings did not accept the change" >&2; fi; '
           + 'fi', "sh", on ? "on" : "off"], "orca");
     }
 
@@ -466,7 +477,9 @@ SetPage {
             icon: "sound-high"
             title: qsTr("Screen reader")
             sub: page.lastAct === "orca" && page.lastNote !== "" ? page.lastNote
-                 : page.orcaRunning ? qsTr("Orca is reading the screen aloud") : qsTr("Orca is installed but switched off")
+                 : page.orcaRunning ? (page.shellExposed ? qsTr("Orca is reading the screen aloud")
+                                                          : qsTr("Orca is on · the desktop itself joins after the shell restarts"))
+                 : qsTr("Orca is installed but switched off")
             available: page.orcaBin !== ""
             unavailableReason: page.probed ? qsTr("The Orca screen reader is not installed")
                                            : qsTr("Looking…")
