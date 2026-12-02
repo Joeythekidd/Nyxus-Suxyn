@@ -113,6 +113,21 @@ SetPage {
     }
     function _muted(n) { return !!(n && n.audio && n.audio.muted); }
 
+    // ── PARTY SPEAKERS (Joseph 2026-12-02) ── the "Party (JBL + HomePod)" output (pipewire.conf.d/60-nyxus-party.conf)
+    // plays to every Bluetooth + AirPlay speaker at once; each member keeps its own level here so they can be balanced.
+    readonly property var partyMembers: {
+        var out = [], party = false;
+        for (var i = 0; i < page._all.length; ++i) {
+            var n = page._all[i];
+            if (!n || !n.audio) continue;
+            var nm = String(n.name || "");
+            if (nm === "nyxus_party") party = true;
+            else if (page._class(n) === "Audio/Sink" && (nm.indexOf("bluez_output") === 0 || nm.indexOf("raop_sink") === 0))
+                out.push(n);
+        }
+        return party ? out : [];
+    }
+
     // ── OUTPUT: the one source (Sys, as the flyout's picker reads it) ─────
     readonly property var outputs: Sys.audioSinks || []
     readonly property bool hasOutput: page.outputs.length > 0 && Sys.playbackSink !== null
@@ -230,6 +245,35 @@ SetPage {
                     muteMark.request(v);
                     Sys.toggleMute();
                     DiagnosticBus.logSwitch("mute", v);
+                }
+            }
+        }
+    }
+
+    // ══ PARTY SPEAKERS ═══════════════════════════════════════════════════
+    SetCard {
+        visible: page.partyMembers.length > 0
+        heading: qsTr("Party speakers")
+        tone: page.tone
+        note: qsTr("Pick \"Party (JBL + HomePod)\" as the output to play on all of them at once, kept in time automatically. Balance each speaker here; the main volume moves them all together.")
+
+        Repeater {
+            model: page.partyMembers
+            delegate: SetRow {
+                id: pRow
+                required property var modelData
+                readonly property bool airplay: String(pRow.modelData.name || "").indexOf("raop_sink") === 0
+                icon: "speaker"
+                title: page._label(pRow.modelData)
+                sub: (pRow.airplay ? qsTr("AirPlay") : qsTr("Bluetooth")) + " · " + qsTr("level %1%").arg(page._pctN(pRow.modelData))
+
+                SetSlider {
+                    width: 220
+                    tone: page.tone
+                    from: 0; to: 1; snap: 0.01
+                    value: pRow.modelData.audio ? pRow.modelData.audio.volume : 0
+                    format: function (v) { return Math.round(v * 100) + "%"; }
+                    onMoved: function (v) { if (pRow.modelData.audio) pRow.modelData.audio.volume = v; }
                 }
             }
         }
