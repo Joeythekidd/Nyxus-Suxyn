@@ -186,25 +186,6 @@ Item {
     // get a short measured-data hold to hide one-frame dropouts, then decay
     // to an empty array if no real spectrum returns.
     property bool live: root._held.length > 0
-    // FENCE-ONLY PREVIEW HOOK (removed before merge): synthetic 64-band music when NYX_VIZ_TEST is set.
-    Timer {
-        interval: 21; repeat: true
-        running: (Quickshell.env("NYX_VIZ_TEST") || "") !== ""
-        property real t: 0
-        onTriggered: {
-            t += 0.021;
-            const n = new Array(64);
-            const kick = Math.pow(Math.max(0, Math.sin(t * 2 * Math.PI * 2.0)), 8);
-            for (let i = 0; i < 64; ++i) {
-                const f = i / 63;
-                const base = 0.75 * Math.exp(-f * 2.2) + 0.18;
-                const wob = 0.5 + 0.5 * Math.sin(t * (3.1 + i * 0.37) + i * 1.7) * Math.sin(t * 1.3 + i * 0.9);
-                n[i] = Math.min(1, base * (0.35 + 0.65 * wob) + kick * 0.35 * Math.exp(-f * 5));
-            }
-            root._lastSpectrumMs = Date.now();
-            root._held = n;
-        }
-    }
     property double _lastSpectrumMs: 0
 
     Connections {

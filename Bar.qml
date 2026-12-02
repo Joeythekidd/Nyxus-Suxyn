@@ -334,8 +334,6 @@ PanelWindow {
     readonly property int flipFallMs: 1800
 
     property bool musicUp: false
-    // FENCE-ONLY PREVIEW HOOK (removed before merge)
-    Timer { interval: 500; repeat: true; triggeredOnStart: true; running: (Quickshell.env("NYX_VIZ_TEST") || "") !== ""; onTriggered: bar.musicUp = true }
     onMusicUpChanged: Bus.barMusicUp = musicUp
     Timer {
         // Runs ONLY while the audio and the bar disagree. See above.
