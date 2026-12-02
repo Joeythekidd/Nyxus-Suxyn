@@ -1025,6 +1025,7 @@ AppWindow {
             win.xferCount = j.count || win.xferCount;
         }
         if (j.done) {
+            DiskGuardian.checkSoon();          // a big copy is the usual way a disk fills: look again shortly
             win.xferActive = false;
             win.xferShow = false;
             win.xferCancelling = false;
@@ -5243,6 +5244,7 @@ AppWindow {
                         SetButton { small: true; text: "MD5"; onClicked: win.checksum("md5") }
                         SetButton { small: true; text: "SHA-256"; onClicked: win.checksum("sha256") }
                         TextEdit {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true

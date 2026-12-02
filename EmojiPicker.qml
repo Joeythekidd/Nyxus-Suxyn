@@ -16,7 +16,11 @@
 // not deleting committed things that look unused applies, and removing it is
 // the packaging lane's call, not this one's.
 //
-// ── WHAT "INSERT" MEANS HERE, HONESTLY ──────────────────────────────────────
+// ── WHAT "INSERT" MEANS HERE (updated 2026-12-02) ───────────────────────────
+// pick() copies, closes, then asks Hyprland to send the paste chord to the window that gets
+// focus back (hyprctl sendshortcut; no wtype/ydotool). Setting emoji_insert=false keeps the
+// old copy-only behaviour. The older note below describes the copy half.
+//
 // It copies to the clipboard with `wl-copy` (wl-clipboard is in both tiers)
 // and closes. It does NOT synthesise a keystroke into the focused window.
 // That would need `wtype` or `ydotool`; neither is packaged, ydotool wants a
@@ -184,6 +188,14 @@ PanelWindow {
         // which matters the day this table grows an entry starting with `-`.
         root.pickKeep(glyph);
         Bus.emojiOpen = false;
+        // Win+. types it into the field you were in: the picker closes, focus goes back to that
+        // window, and Hyprland sends it the paste chord (the same route the Clipboard app's
+        // "Paste into the last window" uses). Settings > Keyboard > "Insert emoji" off = copy only.
+        if (SettingsStore.boolValue("emoji_insert", true))
+            Quickshell.execDetached(["sh", "-c",
+                "sleep 0.3; cls=$(hyprctl activewindow 2>/dev/null | sed -n 's/^[[:space:]]*class: //p' | tr A-Z a-z); "
+                + "case \"$cls\" in *ghostty*|*foot*|*kitty*|*alacritty*|*wezterm*|*konsole*|*xterm*|*urxvt*|*terminator*|*tilix*|*terminal*) c='CTRL SHIFT,V';; *) c='CTRL,V';; esac; "
+                + "exec hyprctl dispatch sendshortcut \"$c,activewindow\" >/dev/null 2>&1"]);
     }
     // Phase 10: copy and STAY open (Shift+Enter, Ctrl/Shift+click, or the menu) — picking
     // several in a row is what a real emoji panel is for. Each pick replaces the clipboard.
@@ -554,7 +566,7 @@ PanelWindow {
                             ? root.iceElevated
                             : (cellHov.hovered ? Theme.soften(root.iceHover, 0.18) : "transparent")
                         border.width: (cell.index === root.cursor || cellHov.hovered) ? 1 : 0
-                        border.color: cell.index === root.cursor ? root.iceFocus : root.iceHover
+                        border.color: cell.index === root.cursor ? Theme.soften(Theme.copper, 0.85) : root.iceHover     // copper weave: keyboard cursor edge
                     }
                     Text {
                         renderType: Theme.textCrisp

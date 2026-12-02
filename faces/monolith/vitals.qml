@@ -284,6 +284,7 @@ Item {
             y: 296 - legendCpu.baselineOffset
             spacing: 0
             component Leg: Text {
+                renderType: Theme.textCrisp
                 property real gapR: 0
                 font.family: FaceKit.fNum; font.pixelSize: 9; font.features: { "tnum": 1 }
                 rightPadding: gapR

@@ -271,6 +271,13 @@ SetPage {
         }
 
         SetRow {
+            icon: "type"
+            title: qsTr("Insert emoji into the app")
+            sub: qsTr("Super+. types it where you were. Off: it only copies")
+            SetSwitch { key: "emoji_insert"; defaultValue: true; tone: page.tone }
+        }
+
+        SetRow {
             title: qsTr("Keyboard shortcuts")
             sub: qsTr("Start, lock, screenshots and Rooms")
             navigates: true
@@ -280,6 +287,6 @@ SetPage {
 
     SetResetRow {
         what: qsTr("Keyboard")
-        keys: ["kb_layout", "kb_variant", "kb_repeat_delay", "kb_repeat_rate", "kb_numlock"]
+        keys: ["kb_layout", "kb_variant", "kb_repeat_delay", "kb_repeat_rate", "kb_numlock", "emoji_insert"]
     }
 }

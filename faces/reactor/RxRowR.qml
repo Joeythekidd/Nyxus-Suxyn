@@ -15,6 +15,7 @@ Row {
     Repeater {
         model: rr.segs
         Text {
+            renderType: Theme.textCrisp
             required property var modelData
             required property int index
             text: modelData.t

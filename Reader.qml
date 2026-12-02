@@ -1826,6 +1826,7 @@ AppWindow {
                     renderType: Theme.textCrisp
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     visible: win.sheet === "note"
                     Layout.fillWidth: true
                     text: win.noting ? "“" + String(win.noting.text || "").replace(/\s+/g, " ") + "”" : ""
@@ -1849,6 +1850,7 @@ AppWindow {
                         clip: true
                         contentHeight: noteEdit.contentHeight
                         TextEdit {
+                            renderType: Theme.textCrisp
                             id: noteEdit
                             width: noteFlick.width
                             text: win.sheetText
@@ -1863,6 +1865,7 @@ AppWindow {
                                 else if (ev.key === Qt.Key_Escape) { win.sheet = ""; win.takeKeys(); ev.accepted = true; }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 visible: !noteEdit.text.length
                                 text: qsTr("Write a note… (Ctrl+Enter saves)")
                                 color: Theme.textDim
@@ -1941,6 +1944,7 @@ AppWindow {
                 anchors.margins: Theme.s6
                 spacing: Theme.s4
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: infoSheet.b ? infoSheet.b.title : win.docTitle
                     color: Theme.text

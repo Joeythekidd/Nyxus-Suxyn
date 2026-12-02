@@ -267,9 +267,10 @@ Item {
         border.width: btn.activeFocus && !btn._off ? 2 : 1
         // FOCUS is one ring for every button, danger too (round 2, KIT.md): focus is not danger.
         border.color: btn.activeFocus && !btn._off
-                      ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                      ? (btn.danger ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) : Theme.soften(Theme.copper, 0.9))     // copper weave: keyboard ring (danger stays as it was)
                     : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
                     : btn._on ? Theme.soften(Theme.accent, Theme.aFocus)
+                    : (btn._lit && !btn.danger) ? Theme.soften(Theme.copper, 0.5)     // copper weave: hover edge
                     : Theme.soften(Theme.lookSeam, Theme.aStrong)
 
         HoverWash {

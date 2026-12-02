@@ -762,7 +762,7 @@ Item {
                                 // focused: the house lit focus ring (FocusRing, as the Start search), on focus,
                                 // not on typing; it replaces the accent border the field drew itself
                                 FocusRing { anchors.fill: parent; radius: Theme.r2; active: passIn.activeFocus }
-                                TextInput { id: passIn
+                                TextInput { renderType: Theme.textCrisp; id: passIn
                                     anchors { fill: parent; leftMargin: Theme.s5; rightMargin: Theme.s5 }
                                     verticalAlignment: TextInput.AlignVCenter; clip: true
                                     color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
@@ -892,6 +892,34 @@ Item {
                         sub: Sys.dnd ? (fly.notifCount > 0 ? qsTr("On · %1 waiting here").arg(fly.notifCount) : qsTr("On · they wait here")) : qsTr("Off · %1 in the list").arg(fly.notifCount)
                         onTapped: Sys.dnd = !Sys.dnd
                         Toggle { on: Sys.dnd; onToggled: Sys.dnd = !Sys.dnd } }
+                    // FOCUS TIMER: the Clock app's session (Bus.focusInfo / Bus.focusCommand). Tap starts, pauses or resumes;
+                    // right-click skips, ends, or opens the Clock. Do Not Disturb follows it (Clock > Focus; Settings > Date & time).
+                    Row_ { id: focusRow; icon: "bolt"
+                        readonly property var fi: Bus.focusInfo
+                        property double tick: Date.now()
+                        readonly property real leftMs: fi.endsAt > 0 ? Math.max(0, fi.endsAt - tick) : fi.leftMs
+                        function clockStr(ms) { var s = Math.round(ms / 1000), m = Math.floor(s / 60); return (m < 10 ? "0" : "") + m + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
+                        title: !fi.active ? qsTr("Focus timer")
+                               : fi.phase === "work" ? qsTr("Focus · %1").arg(clockStr(leftMs))
+                               : fi.phase === "ready" ? qsTr("Break over · ready")
+                               : qsTr("Break · %1").arg(clockStr(leftMs))
+                        sub: !fi.active ? (fi.today > 0 ? qsTr("%1 min today · tap to start %2 min").arg(fi.today).arg(fi.work) : qsTr("%1 min blocks · tap to start").arg(fi.work))
+                             : (fi.paused ? qsTr("Paused · ") : "") + qsTr("Round %1 of %2 · %3 min today").arg(fi.round).arg(fi.rounds).arg(fi.today)
+                        onTapped: Bus.focusCommand("toggle")
+                        menuRows: function () {
+                            var rows = [];
+                            if (focusRow.fi.active) {
+                                rows.push({ label: focusRow.fi.paused ? qsTr("Resume") : qsTr("Pause"), action: function () { Bus.focusCommand("toggle"); } });
+                                rows.push({ label: qsTr("Skip to the next part"), action: function () { Bus.focusCommand("skip"); } });
+                                rows.push({ label: qsTr("End focus"), action: function () { Bus.focusCommand("stop"); } });
+                            } else rows.push({ label: qsTr("Start focus"), action: function () { Bus.focusCommand("start"); } });
+                            rows.push({ separator: true });
+                            rows.push({ label: qsTr("Open Clock"), action: function () { Bus.openClockApp(); } });
+                            return rows;
+                        }
+                        Toggle { on: focusRow.fi.active && !focusRow.fi.paused; onToggled: Bus.focusCommand("toggle") } }
+                    Timer { interval: 1000; repeat: true; running: focusRow.fi.active && !focusRow.fi.paused && fly.visible
+                        onTriggered: focusRow.tick = Date.now() }
                     Row_ { visible: fly.notifCount === 0; taps: false; title: qsTr("No new notifications") }
                     Repeater { model: fly.h("notifGroups", [])
                         delegate: Column { id: ng

@@ -235,7 +235,7 @@ Item {
             width: childrenRect.width; height: childrenRect.height
             implicitWidth: childrenRect.width; implicitHeight: childrenRect.height
             enabled: row.available }
-        Text { visible: row.navigates && row.chevron; anchors.verticalCenter: parent.verticalCenter
+        Text { renderType: Theme.textCrisp; visible: row.navigates && row.chevron; anchors.verticalCenter: parent.verticalCenter
             text: "›"; color: row.hot ? Theme.text : Theme.textDim
             font.family: Theme.fUi; font.pixelSize: Theme.tTitle }
     }

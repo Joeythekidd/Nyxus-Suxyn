@@ -202,6 +202,7 @@ PanelWindow {
         // ROSTER must have a tile here — so the next app cannot land the same
         // way this one did.
         { name: qsTr("Help"),           icon: "nyxus-help",               exec: "@help",                  cat: "system" },
+        { name: qsTr("Condition"),      icon: "utilities-system-monitor", exec: "@condition",             cat: "system", keys: "health status problems troubleshoot diagnose what is wrong checks" },
         // TRK-3752 — Brain, the local assistant, commissioned by the owner
         // on 2026-09-06: "i was suppose to have an AI that knew my system
         // and i could ask it whatever with a chat box". Every piece of it
@@ -314,6 +315,10 @@ PanelWindow {
             var e = vals[k];
             if (!e || e.noDisplay || !e.name)
                 continue;
+            // an entry whose program is not installed (Exec=steam ... with no steam) is a dead tile
+            var c0 = e.command && e.command.length ? String(e.command[0]) : "";
+            if (c0.length && root.missingExecs[c0] === true)
+                continue;
             var nm = String(e.name);
             var id = String(e.id || "");
             var bin = root.entryBinary(e);
@@ -362,8 +367,20 @@ PanelWindow {
             return "";
         return e.split(/\s+/)[0];
     }
+    // the first word of every installed entry's Exec (checked by the same probe as the roster)
+    readonly property var deskBins: {
+        var vals = DesktopEntries.applications ? DesktopEntries.applications.values : [];
+        var m = {}, out = [];
+        for (var i = 0; i < vals.length; i++) {
+            var e = vals[i];
+            if (!e || e.noDisplay || !e.command || !e.command.length) continue;
+            var c = String(e.command[0]);
+            if (c.length && !m[c]) { m[c] = true; out.push(c); }
+        }
+        return out;
+    }
     function probeExecs() {
-        var bins = [];
+        var bins = Array.prototype.slice.call(root.deskBins, 0);
         for (var i = 0; i < root.appRoster.length; i++) {
             var b = root.execBinary(root.appRoster[i].exec);
             if (b.length && bins.indexOf(b) < 0)
@@ -398,7 +415,7 @@ PanelWindow {
     }
     Component.onCompleted: root.probeExecs()
     // 2026-11-27: and again whenever the installed-app list changes (install / remove)
-    onDesktopAppsChanged: root.probeExecs()
+    onDeskBinsChanged: root.probeExecs()
 
     // The six that get the big tiles. A curated constant, not a ranking:
     // see the header — there is no usage data in this build and inventing an
@@ -971,11 +988,64 @@ PanelWindow {
     // Enter still hands an unmatched query to nyxus-launcher / rofi / wofi.
     property string query: ""
     readonly property bool searching: root.query.trim() !== ""
+    // Run mode: ">" then a command. Enter runs it through sh -c, detached, and remembers it.
+    readonly property bool runMode: root.daily && root.query.trim().charAt(0) === ">"
+    readonly property string runText: root.query.trim().substring(1).trim()
+    property var runHistory: []
+    readonly property string runHistFile: root.homeDir + "/.local/state/nyxus/run-history"
+    Process {
+        id: runHistProc
+        command: ["sh", "-c", "cat \"$1\" 2>/dev/null | head -30", "h", root.runHistFile]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var a = [], l = String(this.text).split("\n");
+                for (var i = 0; i < l.length; i++) if (l[i].length) a.push(l[i]);
+                root.runHistory = a;
+            }
+        }
+    }
+    function runCommand(cmd) {
+        cmd = String(cmd || "").trim();
+        if (!cmd.length) return;
+        Bus.launcherOpen = false;
+        Quickshell.execDetached(["sh", "-c",
+            "f=\"$2\"; mkdir -p \"$(dirname \"$f\")\"; { printf '%s\\n' \"$1\"; grep -vxF -- \"$1\" \"$f\" 2>/dev/null; } | head -30 > \"$f.new\" && mv \"$f.new\" \"$f\"",
+            "h", cmd, root.runHistFile]);
+        Quickshell.execDetached(["sh", "-c", cmd]);
+        Bus.appLaunched();
+    }
 
     // ══ r2 2026-11-27 · search answers, ranks and groups ═════════════════════
     // A sum or a unit question typed in the box is answered in place (StartCalc.js:
     // plain arithmetic, nothing leaves the machine). Enter copies the result.
-    readonly property var answer: (root.daily && root.searching) ? StartCalc.answer(root.query) : null
+    // Quick answers: a sum / unit (StartCalc.js, instant) or the time somewhere else (clock-io.py `where`, asked
+    // 250 ms after the typing stops, and only for a question shaped like "time in Tokyo"). Definitions: there is no
+    // dictionary on this machine (no stardict/dict/wordnet), so a word is not looked up and nothing pretends to.
+    readonly property string tzPlace: (root.daily && root.searching) ? StartCalc.tzQuery(root.query) : ""
+    property var tzReply: null
+    property string tzReplyFor: ""
+    readonly property var answer: {
+        if (!(root.daily && root.searching)) return null;
+        var a = StartCalc.answer(root.query);
+        if (a) return a;
+        if (root.tzPlace !== "" && root.tzReplyFor === root.tzPlace)
+            return StartCalc.tzAnswer(root.tzReply, Prefs.timeFmt, { same: qsTr("same time as here"), ahead: qsTr("ahead"), behind: qsTr("behind"),
+                                      today: qsTr("today"), tomorrow: qsTr("tomorrow"), yesterday: qsTr("yesterday") });
+        return null;
+    }
+    onTzPlaceChanged: { if (root.tzPlace !== "") tzAsk.restart(); }
+    Timer { id: tzAsk; interval: 250; onTriggered: { tzProc.place = root.tzPlace; tzProc.running = false; tzProc.running = true; } }
+    Process {
+        id: tzProc
+        property string place: ""
+        command: ["python3", Quickshell.shellPath("clock-io.py"), "where", tzProc.place]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.tzReply = JSON.parse(this.text); } catch (e) { root.tzReply = null; }
+                root.tzReplyFor = tzProc.place;
+            }
+        }
+    }
     property bool answerCopied: false
     function copyAnswer() {
         if (!root.answer) return;
@@ -987,6 +1057,22 @@ PanelWindow {
     // keyword. `head` marks the first row of a group so the list can label it.
     readonly property var resultRows: {
         if (!root.searching) return [];
+        // Run mode (Win+R): a query that starts with ">" is a command line. Row 0 runs
+        // what was typed; below it the history that starts with it.
+        if (root.runMode) {
+            var cmdq = root.runText;
+            var rr = [];
+            if (cmdq.length)
+                rr.push({ name: cmdq, icon: "utilities-terminal", exec: "@run:" + cmdq, kind: "run",
+                          group: "run", head: true, keys: "" });
+            var hl = root.runHistory;
+            for (var h = 0; h < hl.length; h++) {
+                if (hl[h] === cmdq || (cmdq.length && hl[h].indexOf(cmdq) !== 0)) continue;
+                rr.push({ name: hl[h], icon: "document-open-recent", exec: "@run:" + hl[h], kind: "run",
+                          group: "run", head: rr.length === 0, keys: "" });
+            }
+            return rr;
+        }
         var q = root.query.trim().toLowerCase();
         var src = root.filteredApps;
         var buckets = { apps: [], settings: [], files: [] };
@@ -1018,11 +1104,13 @@ PanelWindow {
     }
     function rowTag(r) {
         if (!r) return "";
+        if (r.kind === "run") return qsTr("RUN");
         if (r.kind === "settings") return qsTr("SETTING");
         if (r.kind === "file") return String(r.icon) === "text-x-generic" ? qsTr("FILE") : qsTr("FOLDER");
         return qsTr("APP");
     }
     function groupLabel(g) {
+        if (g === "run") return qsTr("RUN A COMMAND");
         return g === "settings" ? qsTr("SETTINGS") : (g === "files" ? qsTr("FILES & FOLDERS") : qsTr("APPS"));
     }
 
@@ -1469,6 +1557,10 @@ PanelWindow {
             Bus.appLaunched();
             return;
         }
+        if (cmd && cmd.indexOf("@run:") === 0) {
+            root.runCommand(cmd.substring(5));
+            return;
+        }
         if (cmd && cmd.indexOf("@flyout:") === 0) {
             Bus.launcherOpen = false;
             Bus.openFlyoutAt(cmd.substring(8));
@@ -1602,6 +1694,12 @@ PanelWindow {
                 || String(cmd || "").indexOf("nyxus_sysmon") !== -1) {
             Bus.launcherOpen = false;
             Bus.openSysmon();
+            Bus.appLaunched();
+            return;
+        }
+        if (cmd === "@condition") {
+            Bus.launcherOpen = false;
+            Bus.toggleCondition();
             Bus.appLaunched();
             return;
         }
@@ -2015,6 +2113,8 @@ PanelWindow {
                 root.activeCat = "all";
                 recentsProc.running = true;
                 placesProc.running = true;
+                runHistProc.running = false;
+                runHistProc.running = true;
                 // WIP-640(d). The avatars ask Sys whether ~/.face exists
                 // rather than pointing an Image at a path that usually does
                 // not; re-asking ON OPEN is what preserves the `cache:false`
@@ -2071,6 +2171,11 @@ PanelWindow {
             if (root.daily) dStart.dSearch.text = ""; else search.text = "";
             root.activeCat = (name === "all") ? "allapps" : "all";
             root.kbReset();
+            return root.startState();
+        }
+        function run(): string {
+            Bus.launcherOpen = true;
+            if (root.daily) dStart.dSearch.text = "> "; else search.text = "> ";
             return root.startState();
         }
         function search(text: string): string {

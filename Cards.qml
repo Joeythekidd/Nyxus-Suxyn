@@ -626,6 +626,7 @@ AppWindow {
                                 font.letterSpacing: 0.14 * Theme.instTLabel
                             }
                             TextEdit {
+                                renderType: Theme.textCrisp
                                 id: noteText
                                 Layout.fillWidth: true
                                 visible: !!win.card && win.card.note.length > 0

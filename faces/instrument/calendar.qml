@@ -43,6 +43,7 @@ Item {
             Repeater {
                 model: [qsTr("M"), qsTr("T"), qsTr("W"), qsTr("T"), qsTr("F"), qsTr("S"), qsTr("S")]
                 Text {
+                    renderType: Theme.textCrisp
                     required property string modelData
                     Layout.fillWidth: true; Layout.preferredHeight: 16
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
@@ -65,6 +66,7 @@ Item {
                         width: 28; height: parent.height
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.fill: parent
                         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                         text: cell.modelData.n
@@ -89,6 +91,7 @@ Item {
             value: face.agenda.length > 0 ? Qt.formatTime(new Date(face.agenda[0].ts), Prefs.timeFmt) : ""
         }
         Text {
+            renderType: Theme.textCrisp
             visible: face.holidays !== ""
             Layout.fillWidth: true
             text: face.holidays

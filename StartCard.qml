@@ -27,6 +27,7 @@
 // cursor and every action; this file only shows them and calls back.
 // CutRectFine: the approved render's own anti-aliased shape (see CutRectFine.qml). The shared
 // CutRect has hard, stepped edges, which showed as a dotted outline round the app plates.
+import "StartCalc.js" as StartCalc
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -178,11 +179,13 @@ Item {
     }
     function kindWord(r) {
         if (!r) return "";
+        if (r.kind === "run") return qsTr("Command");
         if (r.kind === "settings") return qsTr("Setting");
         if (r.kind === "file") return String(r.icon) === "text-x-generic" ? qsTr("File") : qsTr("Folder");
         return qsTr("Application");
     }
     function groupWord(g) {
+        if (g === "run") return qsTr("Run");
         return g === "settings" ? qsTr("Settings") : (g === "files" ? qsTr("Files") : qsTr("Applications"));
     }
     // Every result in a group, the best match included: the approved frame reads "5 results"
@@ -1018,7 +1021,7 @@ Item {
                                 Item { width: 1; height: rw.index === 0 ? 0 : (rw.labelled ? Theme.s9 : Theme.s2) }
                                 SecLabel {
                                     visible: rw.labelled
-                                    label: rw.index === 0 ? qsTr("Best match") : start.groupWord(rw.modelData.group)
+                                    label: rw.index === 0 ? (launcher.runMode ? qsTr("Run") : qsTr("Best match")) : start.groupWord(rw.modelData.group)
                                     // a count only where there is something to count: one row needs none
                                     count: (rw.index === 0 || start.groupCount(rw.modelData.group) < 2) ? ""
                                            : (start.groupCount(rw.modelData.group) + " " + qsTr("results"))
@@ -1028,8 +1031,8 @@ Item {
                                     id: rwRow
                                     app: rw.modelData; hi: launcher.query
                                     kind: start.kindWord(rw.modelData)
-                                    hint: rw.index === 0 ? ((rw.modelData.kind === "file" || rw.modelData.kind === "settings")
-                                                            ? qsTr("Open  ·  Enter") : qsTr("Launch  ·  Enter")) : ""
+                                    hint: rw.index === 0 ? (rw.modelData.kind === "run" ? qsTr("Run  ·  Enter") : ((rw.modelData.kind === "file" || rw.modelData.kind === "settings")
+                                                            ? qsTr("Open  ·  Enter") : qsTr("Launch  ·  Enter"))) : ""
                                     rh: rw.index === 0 ? start.gramRowHero : start.gramRowCompact
                                     // Direction A's search frame: the Best match is NOT lit by default; it
                                     // lights only under the keyboard cursor (arrow keys), like every row.
@@ -1046,7 +1049,9 @@ Item {
                         Text {
                             visible: launcher.searching && launcher.resultRows.length === 0 && launcher.answer === null
                             width: body.colW; wrapMode: Text.WordWrap
-                            text: qsTr("Nothing matches “%1”. Press Enter to search everything installed.").arg(String(launcher.query).trim())
+                            text: StartCalc.isDefineQuery(launcher.query)
+                                  ? qsTr("There is no dictionary on this computer, so words cannot be looked up here. Press Enter to search everything installed.")
+                                  : qsTr("Nothing matches “%1”. Press Enter to search everything installed.").arg(String(launcher.query).trim())
                             color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp
                         }
