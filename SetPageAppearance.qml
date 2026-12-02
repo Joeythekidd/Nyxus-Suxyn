@@ -67,6 +67,8 @@ SetPage {
     // disagreeing about which knobs exist is the drift this pass closes.
     // Default MUST match Prefs.qml's adapter (1.0), same rule as controlPaint.
     readonly property real paintStrength: SettingsStore.numberValue("swirl_intensity", 1.0)
+    // Swirl speed of the living-fog bar. Default MUST match Prefs.qml's adapter (1.0).
+    readonly property real fogSpeed: SettingsStore.numberValue("bar_fog_speed", 1.0)
     // TRK-3361/3312 · the control paint. Defaults here MUST match Prefs.qml's
     // adapter defaults, or the page reads OFF on a fresh HOME while the shell
     // paints — the page and the shell are two readers of one file.
@@ -395,6 +397,34 @@ SetPage {
                         SettingsStore.setValue("swirl_intensity", 1.0);
                     else if (v === "bold")
                         SettingsStore.setValue("swirl_intensity", 1.40);
+                }
+            }
+        }
+
+        // Swirl speed (owner 2026-12-01: "slow the swirls down"). `bar_fog_speed` scales the living
+        // fog's simulated time (Swirl.timeScale through Prefs.barFogSpeed): same picture, slower drift.
+        SetRow {
+            icon: "gauge"
+            title: qsTr("Swirl speed")
+            available: page.paintOn
+            sub: page.fogSpeed < 0.50 ? qsTr("Slow, drifting")
+                 : page.fogSpeed < 0.85 ? qsTr("Gentle")
+                 : qsTr("The standard speed")
+
+            SetChoice {
+                id: speedChoice
+                tone: page.tone
+                value: page.fogSpeed < 0.50 ? "slow" : page.fogSpeed < 0.85 ? "gentle" : "standard"
+                options: [
+                    { value: "slow",     label: qsTr("SLOW") },
+                    { value: "gentle",   label: qsTr("GENTLE") },
+                    { value: "standard", label: qsTr("STANDARD") }
+                ]
+                onChosen: function (v) {
+                    speedChoice.value = Qt.binding(function () {
+                        return page.fogSpeed < 0.50 ? "slow" : page.fogSpeed < 0.85 ? "gentle" : "standard";
+                    });
+                    SettingsStore.setValue("bar_fog_speed", v === "slow" ? 0.4 : v === "gentle" ? 0.65 : 1.0);
                 }
             }
         }

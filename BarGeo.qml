@@ -9,6 +9,8 @@ QtObject {
     property real reveal: 1
     property real rowX: 0            // Bar `row` x
     property bool fogShown: true     // BarSeam: the fog is more than half faded in (music mode fades it out)
+    property real freeX0: 0          // Bar: the widest stretch of the bar with no chrome in it (scene x);
+    property real freeX1: 0          //      the in-fog lyric line (FogMusic, BarSeam's window) sits there
     property int hover: -1           // Bar `row.hoverIndex`
     property real sigilX: 20         // Start mark left edge
     property bool sigilLit: false

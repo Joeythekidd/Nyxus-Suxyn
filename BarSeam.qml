@@ -1034,6 +1034,7 @@ PanelWindow {
         // the intro and the lyric view always put it back on 72 Hz at once.
         idleStepHz: Math.max(0, parseInt(SettingsStore.stringValue("bar_fog_idle_hz", "0")) || 0)
         busy: fogMusic.busy
+        timeScale: Prefs.barFogSpeed
         // TRK-3473 (owner, 08-30, on the clean reverted base): "the swirls
         // need to move smoother… when I hover over it to activate". The sim
         // was stepping at the 60 Hz reference on a 144 Hz panel — motion
@@ -1649,8 +1650,10 @@ PanelWindow {
         fontFamily: Theme.fUi       // LOCKED: owner's pick 2026-11-29 (Inter — the face the rest of the bar uses)
         linePx: 40                    // a sans carries more ink than the script did
         // the line starts clear of Start (which is always there) and stops short of the clock
-        lyricX0: 0.105 * width
-        lyricX1: 0.455 * width
+        // owner 2026-12-01: the line ran UNDER the app icons. It now takes the widest stretch of the bar
+        // that has no chrome in it (Bar.chromeFreeSpan -> BarGeo), 22 px clear at each end.
+        lyricX0: BarGeo.freeX1 - BarGeo.freeX0 > 260 ? BarGeo.freeX0 + 22 : 0.105 * width
+        lyricX1: BarGeo.freeX1 - BarGeo.freeX0 > 260 ? BarGeo.freeX1 - 22 : 0.455 * width
         // bar-fog-perf: and only while the fog is running - locked, true fullscreen or a blanked screen
         // stop it with the fog instead of animating lyrics nobody can see
         active: seam.airBar && Prefs.barFogInlay && Prefs.swirlEnabled && Beat.hot && paint.running

@@ -3148,6 +3148,23 @@ PanelWindow {
         return out;
     }
 
+    // The widest stretch of the bar with none of those zones in it (scene x). The in-fog lyric line
+    // (FogMusic, in BarSeam's window) sits there, so it can never run under the icons, clock or tray
+    // whatever the icon alignment is. Published through BarGeo because the fog is another window.
+    readonly property var chromeFreeSpan: {
+        const ks = bar.chromeKeepOut.slice().sort(function (a, b) { return a[0] - b[0]; });
+        let best = [0, 0], edge = 0;
+        for (let i = 0; i <= ks.length; i++) {
+            const b = i < ks.length ? ks[i][0] : bar.width;
+            if (b - edge > best[1] - best[0])
+                best = [edge, b];
+            if (i < ks.length)
+                edge = Math.max(edge, ks[i][1]);
+        }
+        return best;
+    }
+    onChromeFreeSpanChanged: { BarGeo.freeX0 = chromeFreeSpan[0]; BarGeo.freeX1 = chromeFreeSpan[1]; }
+
     // True when (x,y) in bar coordinates falls inside `it`. mapToItem rather
     // than comparing raw x/y: these zones are nested at different depths and
     // their x is relative to their own parent, not to the bar.

@@ -1445,7 +1445,7 @@ Item {
         root._stepCount++;
         if (root._idleRateNow !== idle) root._idleRateNow = idle;
         root._stallCheck();
-        root.dt = dt;
+        root.dt = dt * root.timeScale;       // timeScale: the host's speed dial (1 = as designed)
         root.time += root.dt;
         root._pushClock();
 
@@ -1493,6 +1493,9 @@ Item {
     // so the flow moves at the same speed per second as before. Between steps a swap does no work beyond
     // a counter (and asks for the next frame if nothing else has).
     property bool vsyncCadence: false
+    // Flow speed. Scales the simulated time per step (advection, drift and the shader clock together), so
+    // 0.6 is the same picture moving at 60 % of the speed. Step cadence and deposits are unchanged.
+    property real timeScale: 1.0
     readonly property bool _vs: vsyncCadence && maxStepHz > 0 && _win !== null
     readonly property bool _vsRun: _vs && running
     property int _vsN: 2                 // frames per step (2 until the panel has been measured)

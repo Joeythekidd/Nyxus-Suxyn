@@ -555,6 +555,25 @@ Singleton {
     readonly property int engineIdleLingerMs: 6000
     property double _lastNeonTelemetryMs: 0
 
+    // 2026-12-01: the forwarder below ran whenever the beat was enabled, so every frame was
+    // JSON.stringify'd on the QML thread and piped to a sender that nobody was listening to
+    // (udp/46781 had no listener on the Alienware). It now runs only while something listens;
+    // a TV visualizer that starts later is picked up within 10 s.
+    property bool _tvListening: false
+    Timer {
+        interval: 10000; repeat: true; triggeredOnStart: true
+        running: beat.enabled
+        onTriggered: if (!tvProbe.running) tvProbe.running = true
+    }
+    Process {
+        id: tvProbe
+        running: false
+        command: ["sh", "-c", "ss -lunH 2>/dev/null | grep -q ':46781 ' && echo yes || echo no"]
+        stdout: StdioCollector {
+            onStreamFinished: beat._tvListening = String(this.text).trim() === "yes"
+        }
+    }
+
     // Forward the already parsed Nyxus beat frame to the optional TV visualizer.
     // This is only a tiny local UDP sender; it does not capture or analyze audio.
     Process {
@@ -565,7 +584,7 @@ Singleton {
                   "for line in sys.stdin.buffer:\n" +
                   " s.sendto(line,('127.0.0.1',46781))\n"]
         stdinEnabled: true
-        running: beat.enabled
+        running: beat.enabled && beat._tvListening
     }
 
     Timer {

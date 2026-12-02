@@ -430,6 +430,8 @@ Singleton {
     // The music view's notes, words and columns drawn INSIDE the fog bar
     // instead of over it (needs the host to hand them over: BarSeam.fogInlay).
     readonly property bool barFogInlay: adapter.bar_fog_inlay
+    // Swirl speed of the living-fog bar (owner 2026-12-01: "slow the swirls down"); 1 = as designed
+    readonly property real barFogSpeed: Math.max(0.25, Math.min(1.5, Number(adapter.bar_fog_speed) || 1.0))
 
     // ── starlight (Starlight.qml; the RR headliner — WIP-204) ──────────
     readonly property bool starlightEnabled: adapter.starlight_enabled
@@ -1080,6 +1082,7 @@ Singleton {
             property bool bar_fog_lightning: true
             property string bar_fog_bolt_colors: "moon"
             property bool bar_fog_inlay: true
+            property real bar_fog_speed: 1.0
             // The RR Starlight headliner over the wallpaper — ON by default:
             // the owner asked for it by name, and the layer costs one 25 fps
             // procedural pass only while enabled.
