@@ -1803,6 +1803,10 @@ AppWindow {
             if (id === "first") for (var i = 0; i < win.calendars.length; i++) if (win.calendars[i].sub) { t = win.calendars[i].id; break; }
             win.openSub(t); return String(win.subSheet);
         }
+        function unsubFirst(): string {
+            for (var i = 0; i < win.calendars.length; i++) if (win.calendars[i].sub) { win.askUnsub(win.calendars[i].id); return ask.shown ? ask.title : "none"; }
+            return "none";
+        }
         function refreshFirstSub(): string {
             for (var i = 0; i < win.calendars.length; i++) if (win.calendars[i].sub) { win.refreshSub(win.calendars[i].id); return win.calendars[i].id; }
             return "none";

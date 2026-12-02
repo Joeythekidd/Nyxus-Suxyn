@@ -58,7 +58,7 @@ Singleton {
         { id: "accounts", title: qsTr("Accounts"),
           blurb: qsTr("Your account and who else uses this machine"),
           glyph: "\uf007",
-          sections: [ { title: "", keys: ["account"] } ] },
+          sections: [ { title: "", keys: ["account", "online"] } ] },
         { id: "time",     title: qsTr("Time & language"),
           blurb: qsTr("Date, time zone, language and region"),
           glyph: "\uf017",
@@ -420,6 +420,12 @@ Singleton {
           glyph: "", cat: "accounts", module: 6, page: "SetPageAccount.qml",
           keywords: "user password,change password,account password,sign in password,login password,add user,new user,guest account,account picture,profile picture,computer password,password,change password,users,add user,remove user,other users,account picture,avatar,photo,administrator,admin,account,user,profile,name,avatar,picture,password,"
                   + "change password,fingerprint,biometric,face,login" },
+        { key: "online", title: qsTr("Online accounts"),
+          blurb: qsTr("Sign in to a calendar server so its calendars show up in Calendar"),
+          glyph: "", cat: "accounts", module: 6, page: "SetPageOnline.qml",
+          keywords: "online accounts,account,accounts,caldav,nextcloud,calendar sync,sync calendar,"
+                  + "calendar account,owncloud,radicale,baikal,fastmail,icloud,server,sign in,subscribe,"
+                  + "webdav,dav,password" },
         { key: "backup", title: qsTr("Backup & rollback"),
           blurb: qsTr("Snapshots on this disk, and the backup that lives off it"),
           glyph: "", cat: "updates", module: 6, page: "SetPageBackup.qml",

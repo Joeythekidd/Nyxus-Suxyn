@@ -1074,6 +1074,8 @@ AppWindow {
         function copy(): string { win.copyResult(); return "copied " + win.lastRaw; }
         function paste(): string { win.pasteNumber(); return "pasting"; }
         function reuse(raw: string): string { win.reuse(raw); return win.expr; }
+        function refreshRates(): string { win.fetchRates(true); return win.ratesState; }
+        function ratesNow(): string { return win.ratesState + " | " + win.ratesFrom() + " | " + (win.cvCat.needsFeed ? "nofeed" : "feed"); }
         function cat(id: string): string { win.cvSelectCat(id); return win.cvCatId + " | " + win.ratesState; }
         function mode(m: string): string { win.setMode(m); return win.mode; }
         function state(): string { return win.expr + " | " + win.bigText + " | raw=" + win.lastRaw + " | tape=" + win.tape.length + " | mem=" + win.memList.length; }
