@@ -155,6 +155,7 @@ PanelWindow {
     // the same shape every other IpcHandler in this shell uses, and the reason
     // Perf.qml gives for it (no timing hook to hang on) holds here too.
     IpcHandler {
+        id: osdIpc
         target: "osd"
 
         function show(glyph: string, text: string): void {
@@ -193,7 +194,7 @@ PanelWindow {
     Process {
         id: numRead
         command: ["sh", "-c", "cat /sys/class/leds/*::numlock/brightness | head -n1"]
-        stdout: StdioCollector { onStreamFinished: { const t = String(this.text).trim(); if (t !== "") root.numshow(parseInt(t) > 0); } }
+        stdout: StdioCollector { onStreamFinished: { const t = String(this.text).trim(); if (t !== "") osdIpc.numshow(parseInt(t) > 0); } }
     }
     Timer { id: layWait; interval: 120; onTriggered: { layRead.running = false; layRead.running = true; } }
     Process {
@@ -206,7 +207,7 @@ PanelWindow {
                 var kb = j && j.keyboards ? j.keyboards : [];
                 for (var i = 0; i < kb.length; i++) if (kb[i].main) name = String(kb[i].active_keymap || "");
                 if (name === "" && kb.length) name = String(kb[0].active_keymap || "");
-                if (name !== "") root.layoutshow(name);
+                if (name !== "") osdIpc.layoutshow(name);
             }
         }
     }
@@ -218,7 +219,7 @@ PanelWindow {
             onStreamFinished: {
                 const p = String(this.text).trim().split(" ");
                 if (p.length < 2 || !(parseInt(p[1]) > 0)) return;       // no keyboard backlight on this machine: say nothing
-                root.kbdshow(Math.round(100 * parseInt(p[0]) / parseInt(p[1])));
+                osdIpc.kbdshow(Math.round(100 * parseInt(p[0]) / parseInt(p[1])));
             }
         }
     }
@@ -230,7 +231,7 @@ PanelWindow {
             onStreamFinished: {
                 const p = String(this.text).trim().split("|");
                 if (p.length < 3 || p[2] === "") return;
-                root.trackshow(p[0] === "Paused" ? "pause" : "play", (p[1] !== "" ? p[1] + " \u2014 " : "") + p[2]);
+                osdIpc.trackshow(p[0] === "Paused" ? "pause" : "play", (p[1] !== "" ? p[1] + " \u2014 " : "") + p[2]);
             }
         }
     }
@@ -273,7 +274,7 @@ PanelWindow {
             if (ev.name !== "activelayout" || !root.armed) return;
             var i = String(ev.data).indexOf(",");
             var nm = i >= 0 ? String(ev.data).substring(i + 1) : String(ev.data);
-            if (nm.length) root.layoutshow(nm);
+            if (nm.length) osdIpc.layoutshow(nm);
         }
     }
 
