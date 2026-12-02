@@ -177,7 +177,7 @@ Item {
                     renderType: Theme.textCrisp
                     text: "CARD DETAIL"
                     color: CardsTheme.neonCyan
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.typePx(11)
                     font.letterSpacing: 2
                     font.bold: true
                 }
@@ -196,7 +196,7 @@ Item {
                         anchors.centerIn: parent
                         text: root.owned ? "ADD ANOTHER" : "ADD TO VAULT"
                         color: CardsTheme.neonMagenta
-                        font.pixelSize: 10
+                        font.pixelSize: Theme.typePx(10)
                         font.bold: true
                         font.letterSpacing: 0.8
                     }
@@ -214,7 +214,7 @@ Item {
                         anchors.centerIn: parent
                         text: "×"
                         color: CardsTheme.neonCyan
-                        font.pixelSize: 16
+                        font.pixelSize: Theme.typePx(16)
                         font.bold: true
                     }
                     TapHandler { onTapped: root.dismissed() }
@@ -241,7 +241,7 @@ Item {
                     anchors.centerIn: parent
                     text: "🔥  " + ((root.hot && root.hot.banner) || "High Demand Chase Card – Trending Upwards")
                     color: CardsTheme.neonMagenta
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.typePx(12)
                     font.bold: true
                     font.family: CardsTheme.fontUi
                 }
@@ -302,7 +302,7 @@ Item {
                                 visible: !root.art
                                 text: "NO SCAN"
                                 color: CardsTheme.textMuted
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.typePx(11)
                                 font.letterSpacing: 1.4
                                 font.bold: true
                             }
@@ -326,7 +326,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 text: root.setName + (root.number ? "  ·  " + root.number : "")
                                 color: CardsTheme.textMuted
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.typePx(12)
                                 font.family: CardsTheme.fontUi
                                 wrapMode: Text.WordWrap
                                 Layout.fillWidth: true
@@ -356,7 +356,7 @@ Item {
                                             anchors.centerIn: parent
                                             text: modelData.text
                                             color: modelData.color
-                                            font.pixelSize: 10
+                                            font.pixelSize: Theme.typePx(10)
                                             font.bold: true
                                             font.letterSpacing: 0.6
                                             font.family: CardsTheme.fontUi
@@ -369,7 +369,7 @@ Item {
                                 visible: root.artist.length > 0
                                 text: "Artist  " + root.artist
                                 color: CardsTheme.textMuted
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.typePx(11)
                                 wrapMode: Text.WordWrap
                                 Layout.fillWidth: true
                             }
@@ -378,7 +378,7 @@ Item {
                                 visible: !!(d && d.lucky_note)
                                 text: d ? (d.lucky_note || "") : ""
                                 color: CardsTheme.neonAmber
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.typePx(11)
                                 wrapMode: Text.WordWrap
                                 Layout.fillWidth: true
                             }
@@ -387,7 +387,7 @@ Item {
                                 visible: !!(root.owned)
                                 text: "In vault  ×" + (root.owned ? root.owned.qty : 0)
                                 color: CardsTheme.neonCyan
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.typePx(11)
                                 font.bold: true
                             }
                             Text {
@@ -395,7 +395,7 @@ Item {
                                 visible: root.vaultNote.length > 0
                                 text: root.vaultNote
                                 color: CardsTheme.successGreen
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.typePx(11)
                                 font.bold: true
                             }
                         }
@@ -416,7 +416,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 text: "RAW MARKET  ·  TCGPlayer sold comps"
                                 color: CardsTheme.neonCyan
-                                font.pixelSize: 10
+                                font.pixelSize: Theme.typePx(10)
                                 font.letterSpacing: 1.2
                                 font.bold: true
                             }
@@ -435,14 +435,14 @@ Item {
                                     renderType: Theme.textCrisp
                                     text: root.arrow(root.rawBox.pct_1d) + "  24h  " + (root.pct(root.rawBox.pct_1d) || "—")
                                     color: root.deltaColor(root.rawBox.pct_1d)
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.typePx(12)
                                     font.bold: true
                                 }
                                 Text {
                                     renderType: Theme.textCrisp
                                     text: root.arrow(root.rawBox.pct_7d) + "  7d  " + (root.pct(root.rawBox.pct_7d) || "—")
                                     color: root.deltaColor(root.rawBox.pct_7d)
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.typePx(12)
                                     font.bold: true
                                 }
                             }
@@ -451,7 +451,7 @@ Item {
                                 text: root.rawBox.liquidity
                                       || ((root.rawBox.confidence || "") + (root.rawBox.sample_count ? ("  ·  n=" + root.rawBox.sample_count) : ""))
                                 color: root.rawBox.confidence === "low" ? CardsTheme.neonAmber : CardsTheme.textMuted
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.typePx(11)
                             }
                         }
                     }
@@ -460,7 +460,7 @@ Item {
                         renderType: Theme.textCrisp
                         text: "PRICE TAPE"
                         color: CardsTheme.neonCyan
-                        font.pixelSize: 10
+                        font.pixelSize: Theme.typePx(10)
                         font.letterSpacing: 1.2
                         font.bold: true
                     }
@@ -511,14 +511,14 @@ Item {
                         visible: !(root.history && root.history.length > 1)
                         text: "Need another daily snapshot before a tape can draw."
                         color: CardsTheme.textMuted
-                        font.pixelSize: 11
+                        font.pixelSize: Theme.typePx(11)
                     }
 
                     Text {
                         renderType: Theme.textCrisp
                         text: "GRADED SLABS  ·  verified sales only"
                         color: CardsTheme.neonMagenta
-                        font.pixelSize: 10
+                        font.pixelSize: Theme.typePx(10)
                         font.letterSpacing: 1.2
                         font.bold: true
                     }
@@ -552,7 +552,7 @@ Item {
                                         renderType: Theme.textCrisp
                                         text: modelData.label
                                         color: CardsTheme.neonMagenta
-                                        font.pixelSize: 10
+                                        font.pixelSize: Theme.typePx(10)
                                         font.letterSpacing: 1.1
                                         font.bold: true
                                     }
@@ -560,7 +560,7 @@ Item {
                                         renderType: Theme.textCrisp
                                         text: root.money(slab.value)
                                         color: CardsTheme.textPrimary
-                                        font.pixelSize: 18
+                                        font.pixelSize: Theme.typePx(18)
                                         font.bold: true
                                         font.family: CardsTheme.fontMono
                                     }
@@ -568,7 +568,7 @@ Item {
                                         renderType: Theme.textCrisp
                                         text: slab.liquidity || (slab.confidence === "low" ? "Low Data Warning" : "—")
                                         color: slab.confidence === "low" ? CardsTheme.neonAmber : CardsTheme.textMuted
-                                        font.pixelSize: 9
+                                        font.pixelSize: Theme.typePx(9)
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
@@ -592,7 +592,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 text: "LOCKED SLAB  " + ((root.slabs.locked && root.slabs.locked.label) || "")
                                 color: CardsTheme.neonAmber
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.typePx(11)
                                 font.bold: true
                                 font.letterSpacing: 0.8
                             }
@@ -601,7 +601,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 text: root.money(root.slabs.locked ? root.slabs.locked.value : null)
                                 color: CardsTheme.textPrimary
-                                font.pixelSize: 18
+                                font.pixelSize: Theme.typePx(18)
                                 font.bold: true
                                 font.family: CardsTheme.fontMono
                             }

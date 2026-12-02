@@ -40,7 +40,7 @@ Rectangle {
                           ? ("  ·  n=" + badge.sampleCount) : ""))
             color: badge.confidence === "low" ? CardsTheme.neonAmber
                  : (kind === "graded" ? CardsTheme.neonMagenta : CardsTheme.textMuted)
-            font.pixelSize: 9
+            font.pixelSize: Theme.typePx(9)
             font.letterSpacing: 1.2
             font.bold: true
             font.family: CardsTheme.fontUi
@@ -56,7 +56,7 @@ Rectangle {
                     id: amount
                     text: badge.value
                     color: CardsTheme.textPrimary
-                    font.pixelSize: 16
+                    font.pixelSize: Theme.typePx(16)
                     font.bold: true
                     font.family: CardsTheme.fontMono
                     Layout.fillWidth: true
@@ -80,7 +80,7 @@ Rectangle {
                 text: badge.rising ? "↑" : (badge.falling ? "↓" : "●")
                 color: badge.rising ? CardsTheme.successGreen
                      : (badge.falling ? CardsTheme.dangerRed : CardsTheme.textMuted)
-                font.pixelSize: 13
+                font.pixelSize: Theme.typePx(13)
                 font.bold: true
                 opacity: 1
             }

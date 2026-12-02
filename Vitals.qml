@@ -40,7 +40,7 @@ Row {
             anchors.centerIn: parent
             text: "\uf186"
             font.family: Theme.fIcon
-            font.pixelSize: 13
+            font.pixelSize: Theme.typePx(13)
             color: Theme.lookHot
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor

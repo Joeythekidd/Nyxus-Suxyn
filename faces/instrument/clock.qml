@@ -34,7 +34,7 @@ Item {
                 text: face.ampm
                 anchors.baseline: parent.children[0].bottom
                 anchors.baselineOffset: -6
-                font.family: FaceKit.fNum; font.pixelSize: 12; font.weight: Font.DemiBold
+                font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12); font.weight: Font.DemiBold
                 color: FaceKit.instDim
             }
         }

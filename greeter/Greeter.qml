@@ -430,7 +430,7 @@ Window {
                     text: qsTr("name")
                     color: Theme.textDim
                     font.family: Theme.fUi
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.typePx(13)
                     font.letterSpacing: 1.4
                 }
                 TextInput {
@@ -441,7 +441,7 @@ Window {
                     verticalAlignment: TextInput.AlignVCenter
                     color: Theme.text
                     font.family: Theme.fUi
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.typePx(14)
                     font.letterSpacing: 1.2
                     selectByMouse: true
                     enabled: !root.busy && !root.unlocking
@@ -529,7 +529,7 @@ Window {
                         text: qsTr("password")
                         color: Theme.textDim
                         font.family: Theme.fUi
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.typePx(13)
                         font.letterSpacing: 1.4
                     }
                     TextInput {
@@ -542,7 +542,7 @@ Window {
                         passwordCharacter: "•"
                         color: root._alien ? "transparent" : Theme.text
                         font.family: Theme.fUi
-                        font.pixelSize: 15
+                        font.pixelSize: Theme.typePx(15)
                         selectByMouse: true
                         focus: true
                         enabled: !root.busy && !root.unlocking
@@ -572,7 +572,7 @@ Window {
                      : root.hostLabel
                 color: root.status === "bad" ? root.refuseColor : Theme.textDim
                 font.family: Theme.fUi
-                font.pixelSize: 11
+                font.pixelSize: Theme.typePx(11)
                 font.letterSpacing: 1.6
                 Behavior on color { ColorAnimation { duration: 160 } }
             }
@@ -588,7 +588,7 @@ Window {
         text: qsTr("Caps Lock is on")
         color: "#f7a83b"
         font.family: Theme.fUi
-        font.pixelSize: 13
+        font.pixelSize: Theme.typePx(13)
     }
 
     // ── the swirl ────────────────────────────────────────────────────────────
@@ -701,7 +701,7 @@ Window {
                 text: modelData.name
                 color: picked ? root.lookPrimary : Theme.textDim
                 font.family: Theme.fUi
-                font.pixelSize: 12
+                font.pixelSize: Theme.typePx(12)
                 font.letterSpacing: 1.6
                 Behavior on color { ColorAnimation { duration: 160 } }
                 MouseArea {
