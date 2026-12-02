@@ -202,6 +202,20 @@ Singleton {
         powerOpen = !powerOpen
     }
 
+    // ── GRACEFUL SESSION END (audit G1, 2026-12-02) ──────────────────────
+    // Log out / Restart / Shut down no longer run at once: the power menu hands
+    // the action here, SessionEnd.qml asks every open app to close (Hyprland
+    // closewindow), waits, lists the ones still open ("it may have unsaved
+    // work") with Cancel / "… anyway", and only then runs `argv`.
+    // `sessionEnding` is the shell's own "save now": every Nyxus app with a
+    // debounced write (Notes, Settings, Calculator, Reader, sticky notes)
+    // flushes on it, before any window is asked to close.
+    property var sessionEndReq: null          // { id, label, argv, at } or null
+    signal sessionEnding()
+    function beginSessionEnd(id, label, argv) {
+        sessionEndReq = { id: String(id), label: String(label), argv: argv, at: Date.now() };
+    }
+
     function toggleTaskView() {
         clockOpen = false
         usbDockOpen = false

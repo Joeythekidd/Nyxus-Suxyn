@@ -78,6 +78,7 @@ PullDown      1.0 PullDown.qml
 PullGlance    1.0 PullGlance.qml
 DropGlance    1.0 DropGlance.qml
 PowerMenu     1.0 PowerMenu.qml
+SessionEnd    1.0 SessionEnd.qml
 TaskView      1.0 TaskView.qml
 Toasts        1.0 Toasts.qml
 # B2-c 2026-08-17 — the volume OSD. §4.12 named it, §6 listed it, and it had

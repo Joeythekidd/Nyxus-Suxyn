@@ -2388,4 +2388,11 @@ AppWindow {
             }
         }
     }
+
+    // audit G1 (2026-12-02): Log out / Restart / Shut down — write any pending change NOW, before the
+    // session-end flow asks windows to close (SessionEnd.qml, Bus.sessionEnding)
+    Connections {
+        target: Bus
+        function onSessionEnding() { if (saveTimer.running) { saveTimer.stop(); win.writeState(); } }
+    }
 }

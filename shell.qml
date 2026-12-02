@@ -555,6 +555,8 @@ ShellRoot {
     // until the first pull; at rest it is one 2 px strip and no timer.
     PullGlance {}
     PowerMenu {}
+    // audit G1: Log out / Restart / Shut down close apps first (the card that lists what is still open)
+    SessionEnd {}
     TaskView {}
     Toasts {}
     // Volume / mic / brightness OSD. Self-driving: Pipewire for volume+mic,
