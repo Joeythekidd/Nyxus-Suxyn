@@ -211,10 +211,25 @@ AppWindow {
     // ══ helpers ═══════════════════════════════════════════════════════════
     function io() { return decodeURIComponent(String(Qt.resolvedUrl("store-io.py")).replace(/^file:\/\//, "")); }
     function flags() { var f = [win.includeAur ? "--aur" : "--no-aur", win.includeFlatpak ? "--flatpak" : "--no-flatpak"]; if (win.includeAur && win.aurUnattended) f.push("--aur-unattended"); return f; }
+    // Helper jobs run through a small queue (2 at a time). Opening Store used to start a dozen python
+    // helpers at once (catalog, updates, installed, news, autoupdate and one "shots" per featured app);
+    // each pulls pacman/flatpak in, and together they pushed the shell past 2 GB. The first screen's
+    // catalog goes to the front of the line; everything else follows in order.
+    property var jobQueue: []
+    property int jobsRunning: 0
+    readonly property int jobsMax: 2
     function runJson(args, cb) {
-        var p = jobComp.createObject(win, { command: ["python3", win.io()].concat(args).concat(win.flags()), cb: cb });
-        p.running = true;
-        return p;
+        var j = { args: args, cb: cb };
+        if (args[0] === "catalog" || args[0] === "search") win.jobQueue.unshift(j); else win.jobQueue.push(j);
+        win.pumpJobs();
+    }
+    function pumpJobs() {
+        while (win.jobsRunning < win.jobsMax && win.jobQueue.length) {
+            var j = win.jobQueue.shift();
+            win.jobsRunning++;
+            var p = jobComp.createObject(win, { command: ["python3", win.io()].concat(j.args).concat(win.flags()), cb: j.cb });
+            p.running = true;
+        }
     }
     function sourceOk(a) {
         if (!a) return false;
@@ -1030,22 +1045,34 @@ AppWindow {
     // a quiet re-check every 3 h while the window stays open
     Timer { interval: 3 * 3600 * 1000; repeat: true; running: win.open && !win.busy; onTriggered: win.loadUpdates(false) }
 
+    // jobs whose helper exited: if no output was delivered 1.5 s later, free the queue place
+    property var exitedJobs: []
+    Timer { id: graceTimer; interval: 1500; onTriggered: { var l = win.exitedJobs; win.exitedJobs = []; for (var i = 0; i < l.length; i++) { try { l[i].settle(null); } catch (e) { } } } }
     Component {
         id: jobComp
         Process {
             id: jp
             property var cb: null
+            property bool settled: false
             running: false
+            function settle(j) {
+                if (jp.settled) return;
+                jp.settled = true;
+                if (jp.cb) { try { jp.cb(j); } catch (e2) { console.warn("[Store] " + e2); } }
+                jp.cb = null;
+                win.jobsRunning = Math.max(0, win.jobsRunning - 1);
+                Qt.callLater(function () { jp.destroy(); win.pumpJobs(); });
+            }
             stdout: StdioCollector {
                 id: jcol
                 onStreamFinished: {
                     var j = null;
                     try { j = JSON.parse(String(jcol.text)); } catch (e) { j = null; }
-                    if (jp.cb) { try { jp.cb(j); } catch (e2) { console.warn("[Store] " + e2); } }
-                    jp.cb = null;
-                    Qt.callLater(function () { jp.destroy(); });
+                    jp.settle(j);
                 }
             }
+            // a helper that dies without output must still free its place in the queue
+            onExited: { win.exitedJobs.push(jp); graceTimer.restart(); }
         }
     }
     Process {
