@@ -101,6 +101,7 @@ AppWindow {
     property var thumbTried: ({})
     property bool ownDrag: false
     property var dragPane: null
+    property string dragFrom: ""            // the folder an own drag started in
 
     // ── transfers (one runs, the rest queue) ─────────────────────────
     property bool xferActive: false
@@ -1895,6 +1896,39 @@ AppWindow {
     // ════════════════════════════════════════════════════════════════════
     component Pane: Item {
         id: pn
+        // ONE drag source for the pane, outside the row / cell delegates (2026-12-01). It was an item inside
+        // each row: when a dragged file held over a folder sprang it open, the list changed, the row was
+        // destroyed and the drag went with it. The thing dragged out (text/uri-list) now belongs to the
+        // pane, so a drag survives the list changing under it.
+        Item {
+            id: paneDrag
+            width: 1; height: 1
+            property var paths: []
+            property string image: ""
+            Drag.dragType: Drag.Automatic
+            Drag.supportedActions: Qt.CopyAction | Qt.MoveAction
+            Drag.proposedAction: Qt.MoveAction
+            Drag.imageSource: paneDrag.image
+            Drag.mimeData: ({ "text/uri-list": paneDrag.paths.map(win.fileUri).join("\r\n") + "\r\n" })
+            Drag.onDragStarted: { win.ownDrag = true; win.dragPane = pn; win.dragFrom = pn.currentPath; }
+            Drag.onDragFinished: function (dropAction) {
+                paneDrag.Drag.active = false;
+                win.ownDrag = false;
+                win.dragPane = null;
+                win.dragFrom = "";
+                paneDrag.x = 0;
+                paneDrag.y = 0;
+                if (dropAction !== Qt.IgnoreAction) paneDragRefresh.restart();
+            }
+        }
+        Timer { id: paneDragRefresh; interval: 700; onTriggered: win.refreshAll() }
+        function startFileDrag(paths, image) {
+            if (paneDrag.Drag.active || !paths || !paths.length)
+                return;
+            paneDrag.paths = paths;
+            paneDrag.image = image;
+            paneDrag.Drag.active = true;
+        }
         property int uid: 0
         property bool touched: false               // its view / sort were changed by hand
         property string currentPath: ""
@@ -3118,36 +3152,17 @@ AppWindow {
                                     }
                                 }
                                 HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
-                                // The thing dragged OUT to other apps, panes and folders (text/uri-list).
-                                Item {
-                                    id: dragProxy
-                                    width: 1; height: 1
-                                    Drag.dragType: Drag.Automatic
-                                    Drag.supportedActions: Qt.CopyAction | Qt.MoveAction
-                                    Drag.proposedAction: Qt.MoveAction
-                                    Drag.active: rowMouse.drag.active
-                                    Drag.imageSource: rowItem.thumbSrc.length ? "file://" + rowItem.thumbSrc
-                                                      : Quickshell.iconPath(rowItem.modelData.dir ? "folder" : "text-x-generic", true)
-                                    Drag.mimeData: ({
-                                        "text/uri-list": (rowItem.chosen && !win.pickMode ? pn.selPaths : [rowItem.modelData.path])
-                                                         .map(win.fileUri).join("\r\n") + "\r\n"
-                                    })
-                                    Drag.onDragStarted: { win.ownDrag = true; win.dragPane = pn; }
-                                    Drag.onDragFinished: function (dropAction) {
-                                        win.ownDrag = false;
-                                        win.dragPane = null;
-                                        dragProxy.x = 0;
-                                        dragProxy.y = 0;
-                                        if (dropAction !== Qt.IgnoreAction) refreshLater.restart();
-                                    }
-                                }
-                                Timer { id: refreshLater; interval: 700; onTriggered: win.refreshAll() }
+                                // dragged OUT through the pane's one drag source (paneDrag, in Pane)
                                 MouseArea {
                                     id: rowMouse
                                     anchors.fill: parent
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
-                                    drag.target: pn.inTrash ? null : dragProxy
+                                    drag.target: pn.inTrash ? null : paneDrag
                                     drag.threshold: 10
+                                    drag.onActiveChanged: if (rowMouse.drag.active) pn.startFileDrag(
+                                        rowItem.chosen && !win.pickMode ? pn.selPaths : [rowItem.modelData.path],
+                                        rowItem.thumbSrc.length ? "file://" + rowItem.thumbSrc
+                                            : Quickshell.iconPath(rowItem.modelData.dir ? "folder" : "text-x-generic", true))
                                     onPressed: function (mouse) {
                                         win.focusPane(pn);
                                         body.forceActiveFocus();
@@ -3206,7 +3221,7 @@ AppWindow {
                             enabled: !pn.virtualView && pn.currentPath.length > 0
                             onEntered: function (drag) { if (!drag.hasUrls) drag.accepted = false; }
                             onDropped: function (drop) {
-                                if (win.ownDrag && win.dragPane === pn) return;      // already here
+                                if (win.ownDrag && win.dragPane === pn && win.dragFrom === pn.currentPath) return;   // dropped back where it came from
                                 win.dropUrls(drop, pn.currentPath);
                             }
                         }
@@ -3352,35 +3367,17 @@ AppWindow {
                                     renderType: Theme.textCrisp
                                 }
                                 HoverHandler { id: cellHov; cursorShape: Qt.PointingHandCursor }
-                                Item {
-                                    id: cellDrag
-                                    width: 1; height: 1
-                                    Drag.dragType: Drag.Automatic
-                                    Drag.supportedActions: Qt.CopyAction | Qt.MoveAction
-                                    Drag.proposedAction: Qt.MoveAction
-                                    Drag.active: cellMouse.drag.active
-                                    Drag.imageSource: cell.thumbSrc.length ? "file://" + cell.thumbSrc
-                                                      : Quickshell.iconPath(cell.modelData.dir ? "folder" : "text-x-generic", true)
-                                    Drag.mimeData: ({
-                                        "text/uri-list": (cell.chosen && !win.pickMode ? pn.selPaths : [cell.modelData.path])
-                                                         .map(win.fileUri).join("\r\n") + "\r\n"
-                                    })
-                                    Drag.onDragStarted: { win.ownDrag = true; win.dragPane = pn; }
-                                    Drag.onDragFinished: function (dropAction) {
-                                        win.ownDrag = false;
-                                        win.dragPane = null;
-                                        cellDrag.x = 0;
-                                        cellDrag.y = 0;
-                                        if (dropAction !== Qt.IgnoreAction) cellRefreshLater.restart();
-                                    }
-                                }
-                                Timer { id: cellRefreshLater; interval: 700; onTriggered: win.refreshAll() }
+                                // dragged OUT through the pane's one drag source (paneDrag, in Pane)
                                 MouseArea {
                                     id: cellMouse
                                     anchors.fill: parent
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
-                                    drag.target: pn.inTrash ? null : cellDrag
+                                    drag.target: pn.inTrash ? null : paneDrag
                                     drag.threshold: 10
+                                    drag.onActiveChanged: if (cellMouse.drag.active) pn.startFileDrag(
+                                        cell.chosen && !win.pickMode ? pn.selPaths : [cell.modelData.path],
+                                        cell.thumbSrc.length ? "file://" + cell.thumbSrc
+                                            : Quickshell.iconPath(cell.modelData.dir ? "folder" : "text-x-generic", true))
                                     onPressed: function (mouse) {
                                         win.focusPane(pn);
                                         body.forceActiveFocus();
