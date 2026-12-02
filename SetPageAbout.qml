@@ -517,7 +517,7 @@ SetPage {
             width: parent ? parent.width : 560
             spacing: Theme.s6
             Text {
-                Layout.fillWidth: true; renderType: Theme.textCrisp
+                Layout.fillWidth: true; Layout.topMargin: Theme.s4; renderType: Theme.textCrisp
                 text: "WELCOME TO"
                 color: Theme.copper
                 font.family: page.wordmarkFont; font.pixelSize: Theme.tLabel; font.letterSpacing: 5
