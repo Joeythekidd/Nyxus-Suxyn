@@ -33,6 +33,16 @@ command -v jq      >/dev/null || die "jq not found"
 WHERE="${1:-}"
 [[ -n "$WHERE" ]] || die "usage: nyxus-snap-window left|right|up|down|tl|tr|bl|br"
 
+# 2026-12-02 (audit b3): the shell does the snapping now (`qs ipc call winsnap key …`): the Windows 11 state
+# machine (Left on a right-half window restores it, Up on a half makes the top quarter, Down on a free window
+# minimises), one memory of the pre-snap size shared with drag-to-edge snapping and the snap layouts picker.
+# Everything below is the FALLBACK for a shell that does not answer within 0.4 s.
+case "$WHERE" in
+  left|right|up|down|tl|tr|bl|br)
+    # stamped with the send time: a shell that is held up past 0.4 s refuses the stale call, so only one of us acts
+    if [[ "$(timeout 0.4 qs ipc call winsnap keyAt "$WHERE" "$(date +%s%3N)" 2>/dev/null)" == "ok" ]]; then exit 0; fi ;;
+esac
+
 active="$(hyprctl -j activewindow 2>/dev/null)"
 [[ -n "$active" && "$active" != "null" && "$active" != "{}" ]] || exit 0
 

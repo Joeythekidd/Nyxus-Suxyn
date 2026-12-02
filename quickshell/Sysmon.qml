@@ -204,6 +204,8 @@ AppWindow {
         win.preAddrs = m;
     }
     readonly property var hyprMe: {
+        // 2026-12-02 (b3): AppWindow now knows its own address (WinCtl); the title walk below is only the fallback
+        if (win.hyprTop) return win.hyprTop;
         var all = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
         var fallback = null;
         for (var i = 0; i < all.length; i++) {

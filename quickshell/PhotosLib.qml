@@ -256,6 +256,7 @@ Item {
         lib._firstShown = false;
         lib.scanDone = 0; lib.scanTotal = 0; lib.scanFound = 0;
         scanShowT.restart();
+        if (lib.items.length === 0) lib.scanShown = true;     // an empty grid: say at once that pictures are being added
         lib._scanJob = lib.stream(full ? ["scan", "--full"] : ["scan"], function (j) {
             if (j.phase === "walk") lib.scanFound = j.found;
             else if (j.phase === "index") {
@@ -272,6 +273,7 @@ Item {
         }, function () {
             lib.scanning = false; lib.scanPaused = false; lib.scanShown = false; lib._scanJob = null;
             lib.lastScan = Date.now();
+            lib.dirty = false;
             liveReloadT.stop(); scanShowT.stop();
             lib.reload();
             // then, still in the background, which pictures are true duplicates (content, not just size)
@@ -286,8 +288,57 @@ Item {
         lib.paused = false;
         if (lib.scanning && lib.scanPaused && lib._scanJob) { lib._scanJob.signal(18); lib.scanPaused = false; }    // SIGCONT
         if (lib._wantN > 0) wantTimer.restart();
+        if (lib.dirty && !lib.scanning) watchDebounce.restart();
     }
     property bool paused: false             // the window is closed / hidden: no new background work starts
+    // ── keeping the library current while the shell runs: an inotify watch on the library folders (debounced:
+    // a burst of files, e.g. a camera import, is ONE scan a couple of seconds after the last file lands) and a
+    // light rescan now and then (the scan reads only folders whose time changed, so it is cheap). Pictures
+    // are only ever read. While the window is closed / hidden nothing new starts: the change is remembered
+    // (`dirty`) and picked up when Photos opens. ──
+    property bool dirty: false
+    readonly property var watchRoots: (lib.config && lib.config.config && lib.config.config.roots) || []
+    property bool watchOn: lib.watchRoots.length > 0
+    // (re)start the watch whenever the list of folders is known or changes
+    property string _watching: ""
+    function startWatch() {
+        var key = lib.watchRoots.join("\n");
+        if (key === lib._watching && watcher.running) return;
+        lib._watching = key;
+        if (watcher.running) watcher.running = false;
+        if (!lib.watchRoots.length) return;
+        watcher.command = ["nice", "-n", "19", "inotifywait", "-m", "-r", "-q", "-e", "create,close_write,moved_to,moved_from,delete",
+                           "--format", "%e|%w%f"].concat(lib.watchRoots);
+        watcher.running = true;
+    }
+    onWatchRootsChanged: Qt.callLater(lib.startWatch)
+    function _changed() {
+        lib.dirty = true;
+        if (!lib.paused) watchDebounce.restart();
+    }
+    Timer { id: watchDebounce; interval: 2500; onTriggered: if (lib.dirty && !lib.paused) lib.scan(false) }
+    Timer {
+        id: periodicT; interval: 600000; repeat: true; running: lib.watchOn
+        onTriggered: { if (lib.paused) lib.dirty = true; else if (!lib.scanning) lib.scan(false); }
+    }
+    Process {
+        id: watcher
+        running: false
+        stdout: SplitParser {
+            onRead: function (data) {
+                var f = String(data).split("|").slice(1).join("|").toLowerCase();
+                // a hidden folder or file below a library folder (.thumbnails, .trash…) is not a picture
+                var rel = f; for (var i = 0; i < lib.watchRoots.length; i++) if (f.indexOf(lib.watchRoots[i].toLowerCase() + "/") === 0) rel = f.slice(lib.watchRoots[i].length);
+                if (rel.indexOf("/.") >= 0) return;
+                if (/\.(png|jpe?g|gif|bmp|webp|tiff?|avif|heic|heif|jxl|mp4|mov|m4v|mkv|webm|avi|3gp)$/.test(f) || f.charAt(f.length - 1) === "/" || String(data).indexOf("ISDIR") >= 0)
+                    lib._changed();
+            }
+        }
+        stderr: StdioCollector { id: watchErr }
+        onExited: function (code) { console.warn("[Photos] watch ended (" + code + "): " + String(watchErr.text).trim().slice(0, 200)); if (lib.watchOn) watchRestart.restart(); }
+    }
+    // the watch ended (a folder went away, too many watches): try again in a minute; the periodic rescan covers the gap
+    Timer { id: watchRestart; interval: 60000; onTriggered: { if (lib.watchOn && !watcher.running) lib.startWatch(); } }
     Timer { id: scanShowT; interval: 1500; onTriggered: if (lib.scanning && lib.scanTotal > 0) lib.scanShown = true }
     Timer { id: liveReloadT; interval: 15000; onTriggered: if (lib.scanning && !lib.scanPaused) lib.reload() }
     // ask the backend for the newest state without the reload's cost when it changes nothing

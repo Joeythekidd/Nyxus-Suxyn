@@ -233,6 +233,20 @@ Singleton {
         powerOpen = !powerOpen
     }
 
+    // ── GRACEFUL SESSION END (audit G1, 2026-12-02) ──────────────────────
+    // Log out / Restart / Shut down no longer run at once: the power menu hands
+    // the action here, SessionEnd.qml asks every open app to close (Hyprland
+    // closewindow), waits, lists the ones still open ("it may have unsaved
+    // work") with Cancel / "… anyway", and only then runs `argv`.
+    // `sessionEnding` is the shell's own "save now": every Nyxus app with a
+    // debounced write (Notes, Settings, Calculator, Reader, sticky notes)
+    // flushes on it, before any window is asked to close.
+    property var sessionEndReq: null          // { id, label, argv, at } or null
+    signal sessionEnding()
+    function beginSessionEnd(id, label, argv) {
+        sessionEndReq = { id: String(id), label: String(label), argv: argv, at: Date.now() };
+    }
+
     function toggleTaskView() {
         clockOpen = false
         usbDockOpen = false
@@ -377,6 +391,16 @@ Singleton {
     function openHelpAt(slug) { helpTopic = slug || ""; helpOpen = true; }
     function openHelp() { helpOpen = true; }
     function toggleHelp() { helpOpen = !helpOpen; }
+
+    // First-run welcome and the guided tour (Welcome.qml, Tour.qml). Both are full-screen overlays;
+    // opening one closes every other surface so the screen is theirs. Help's "Take the tour", Settings >
+    // About's "Run the welcome again" and `qs ipc call welcome|tour show` all come through here.
+    property bool welcomeOpen: false
+    property bool tourOpen: false
+    function openWelcome() { closeAll(); tourOpen = false; welcomeOpen = true; }
+    function closeWelcome() { welcomeOpen = false; }
+    function openTour() { closeAll(); welcomeOpen = false; tourOpen = true; }
+    function closeTour() { tourOpen = false; }
 
     property bool hardwareOpen: false
     function openHardware() { hardwareOpen = true; }

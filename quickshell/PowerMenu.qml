@@ -283,7 +283,15 @@ PanelWindow {
         }
         root.disarm();
         Bus.powerOpen = false;
-        Quickshell.execDetached(a.id === "logout" ? HyprCompat.dispatchArgv("exit") : a.cmd);
+        var argv = a.id === "logout" ? HyprCompat.dispatchArgv("exit") : a.cmd;
+        // Audit G1 (2026-12-02): the actions that END the session first ask every open app to close and
+        // wait for them (SessionEnd.qml), like Windows' "these apps are preventing shutdown". Lock, Sleep
+        // and Hibernate keep the session and its apps, so they still run at once.
+        if (a.id === "logout" || a.id === "restart" || a.id === "shutdown" || a.id === "firmware") {
+            Bus.beginSessionEnd(a.id, a.id === "firmware" ? qsTr("Restart") : a.label, argv);
+            return;
+        }
+        Quickshell.execDetached(argv);
     }
 
     onVisibleChanged: {
@@ -541,7 +549,9 @@ PanelWindow {
             width: 520
             elide: Text.ElideNone
             text: root.pendingAction
-                  ? qsTr("%1? Press again to confirm.").arg(root.pendingAction.label) + "\n" + qsTr("Unsaved work will be lost.")
+                  ? qsTr("%1? Press again to confirm.").arg(root.pendingAction.label) + "\n"
+                    + (root.pendingAction.id === "hibernate" ? qsTr("Your session is saved to disk.")
+                                                             : qsTr("Open apps are asked to close first, so they can save."))
                   : qsTr("What would you like to do?")
             font.family: Theme.fUiTitle
             font.pixelSize: Theme.tTitle

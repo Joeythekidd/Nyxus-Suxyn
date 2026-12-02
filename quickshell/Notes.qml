@@ -55,6 +55,8 @@ AppWindow {
     property string bakDone: ""
     property string pendingOpen: ""
     property int pendingLine: -1
+    property bool newKind: false
+    property string newNotePath: ""     // a note just made: its title line is selected so the first thing typed IS the title
     property bool loading: false
     property string findNeedle: ""
     property var findHits: []
@@ -309,6 +311,7 @@ AppWindow {
             title = qsTr("Meeting notes");
             body = "\n**Date:** " + today + "  \n**With:** \n\n## Agenda\n- \n\n## Notes\n\n\n## Actions\n- [ ] \n";
         }
+        win.newKind = true;
         var args = ["python3", win.io(), "create", win.scope === "folder" ? win.scopeKey : "Notes",
                     "--text-uri", win.enc(title + "\n" + body)];
         createProc.command = args;
@@ -1301,6 +1304,8 @@ AppWindow {
                 if (p.length === 0)
                     return;
                 win.pendingOpen = p;
+                if (win.newKind) win.newNotePath = p;
+                win.newKind = false;
                 win.refresh();
             }
         }
@@ -1420,6 +1425,12 @@ AppWindow {
             win.loading = false;
             win.recomputeFind();
             spellDebounce.restart();
+            if (win.newNotePath.length > 0 && win.newNotePath === win.selectedPath) {
+                win.newNotePath = "";
+                var nl0 = t.indexOf("\n");
+                var focusTitle = function () { editor.forceActiveFocus(); editor.select(0, nl0 < 0 ? t.length : nl0); };
+                Qt.callLater(focusTitle);
+            }
             if (win.pendingLine >= 0) {
                 var pl = win.pendingLine;
                 win.pendingLine = -1;
@@ -2511,4 +2522,11 @@ AppWindow {
     PrintSheet { id: prn; anchors.fill: parent; z: 91
         onPrinted: function (m) { win.say(m); editor.forceActiveFocus(); }
         onCancelled: if (win.selectedPath.length > 0) editor.forceActiveFocus() }
+
+    // audit G1 (2026-12-02): Log out / Restart / Shut down — write any pending change NOW, before the
+    // session-end flow asks windows to close (SessionEnd.qml, Bus.sessionEnding)
+    Connections {
+        target: Bus
+        function onSessionEnding() { if (win.dirty && win.selectedPath.length > 0 && !win.noteLocked) win.flush(true); }
+    }
 }

@@ -768,6 +768,12 @@ AppWindow {
                             Tile { icon: "key"; title: qsTr("Keyboard shortcuts"); sub: qsTr("Every shortcut this desktop is listening for right now — searchable."); onTapped: win.go("@keys") }
                             Tile { icon: "warn"; hot: true; title: qsTr("Something is wrong"); sub: qsTr("Open Condition's health checks: what is failing, the fix, and what happens if you wait."); onTapped: win.troubleshoot() }
                         }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.s3
+                            Tile { icon: "help"; title: qsTr("Take the tour"); sub: qsTr("A guided walk that points at Start, search, the flyout, the widgets, Task View and Settings."); onTapped: Bus.openTour() }
+                            Tile { icon: "user"; title: qsTr("Run the welcome again"); sub: qsTr("Your picture, Wi-Fi, wallpaper and privacy choices, one step at a time."); onTapped: Bus.openWelcome() }
+                        }
                         SecHead { visible: win.marks.length > 0; text: qsTr("BOOKMARKS") }
                         Repeater {
                             model: win.marks

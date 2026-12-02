@@ -233,7 +233,8 @@ function evaluate(src, opts) {
     var ans = opts.ans === undefined ? 0 : Number(opts.ans);
     var text = String(src === undefined || src === null ? "" : src);
     if (text.length > MAX_LEN) return { ok: false, error: "Too long" };
-    var F = funcs(deg);
+    var F = opts.F || funcs(deg);
+    var vars = opts.vars || null;
     var tk, p = 0, depth = 0;
 
     function peek() { return p < tk.length ? tk[p] : null; }
@@ -379,6 +380,7 @@ function evaluate(src, opts) {
                 }
                 return { v: fin(f[1].apply(null, a)) };
             }
+            if (vars && vars[name] !== undefined) return { v: vars[name] };
             if (name === "ans") return { v: ans };
             if (CONSTS[name] !== undefined) return { v: CONSTS[name] };
             if (F[name]) throw new CalcError(name + " needs ( )");
@@ -388,7 +390,7 @@ function evaluate(src, opts) {
     }
 
     try {
-        tk = tokenize(text);
+        tk = opts.tokens || tokenize(text);
         if (tk.length === 0) return { ok: true, value: 0, empty: true };
         var r = sum();
         if (p < tk.length) {
@@ -503,4 +505,32 @@ function backspace(expr) {
     var m = s.match(/(?:[a-z]+\d*\(|[a-z]+|\u221A\(?|\u221B\(?)$/);
     if (m) return s.slice(0, s.length - m[0].length);
     return s.slice(0, -1);
+}
+
+// ── plotting: parse a formula in x ONCE, then evaluate it many times (the Graph mode) ─────────────────
+// compile("sin(x)/x", {degrees:false}) -> { ok, error, f(x) -> number or NaN }. No eval: this is the same
+// parser, fed the token list it already has and a variable x. "y=" / "f(x)=" prefixes are accepted.
+function compile(src, opts) {
+    var text = String(src === undefined || src === null ? "" : src).replace(/^\s*(?:y|f\s*\(\s*x\s*\))\s*=/i, "");
+    if (text.length > MAX_LEN) return { ok: false, error: "Too long" };
+    if (/^\s*$/.test(text)) return { ok: false, error: "", empty: true };
+    var tk;
+    try { tk = tokenize(text); } catch (e) { return { ok: false, error: e instanceof CalcError ? e.message : "Invalid input" }; }
+    var base = {};
+    for (var k in (opts || {})) base[k] = opts[k];
+    base.tokens = tk;
+    base.F = funcs((opts || {}).degrees !== false);
+    base.vars = { x: 0 };
+    var probe = evaluate(text, base);
+    // a formula that fails for the probe value 0 may still be fine elsewhere (1/x): only syntax-level errors stop it
+    if (!probe.ok && /^(Unexpected|Unknown|Unmatched|Incomplete|Invalid|Too |\w+ needs (?:\d|at least|\())/.test(probe.error))
+        return { ok: false, error: probe.error };
+    return {
+        ok: true, error: "",
+        f: function (x) {
+            base.vars.x = x;
+            var r = evaluate("", base);
+            return r.ok && !r.empty ? r.value : NaN;
+        }
+    };
 }

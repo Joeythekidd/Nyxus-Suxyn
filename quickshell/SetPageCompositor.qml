@@ -15,6 +15,7 @@ SetPage {
 
     property string version: ""
     property string lastNote: ""
+    property string forgotNote: ""
     property bool versionFailed: false
 
     // Read through SettingsStore, the same writer the rows below call, so the
@@ -106,6 +107,91 @@ SetPage {
         }
     }
 
+    // ── SWITCHING, SNAPPING, REMEMBERING (audit batch 3, 2026-12-02) ────
+    // The window switcher (AltTab.qml), edge snapping and layouts (WinCtl / SnapLayouts), and the per-app
+    // window positions (WinCtl). Every behaviour that was added has its switch here.
+    SetCard {
+        heading: qsTr("Switching windows")
+        tone: page.tone
+        note: qsTr("Hold Alt and tap Tab. Alt+` steps through the windows of the app you are in; Ctrl+Alt+Tab keeps the switcher open.")
+
+        SetRow {
+            icon: "win"
+            title: qsTr("Window switcher")
+            sub: SettingsStore.boolValue("alttab_on", true)
+                 ? qsTr("On · Alt+Tab shows every open window, most recent first")
+                 : qsTr("Off · Alt+Tab steps to the next window without showing them")
+            SetSwitch { key: "alttab_on"; defaultValue: true; tone: page.tone }
+        }
+        SetRow {
+            icon: "eye"
+            title: qsTr("Live window pictures")
+            sub: qsTr("Each card shows the window itself; off shows the app's icon")
+            available: SettingsStore.boolValue("alttab_on", true)
+            unavailableReason: qsTr("Turn on the window switcher first")
+            SetSwitch { key: "alttab_thumbs"; defaultValue: true; tone: page.tone }
+        }
+        SetRow {
+            icon: "layers"
+            title: qsTr("Windows from every desktop")
+            sub: SettingsStore.boolValue("alttab_all_desktops", true)
+                 ? qsTr("On · this desktop first, then the others and minimised windows")
+                 : qsTr("Off · only the windows on the desktop you are on")
+            available: SettingsStore.boolValue("alttab_on", true)
+            unavailableReason: qsTr("Turn on the window switcher first")
+            SetSwitch { key: "alttab_all_desktops"; defaultValue: true; tone: page.tone }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Snapping")
+        tone: page.tone
+        note: qsTr("Super+Left / Right for halves, Super+Up to maximise, Super+Down to bring a window back. Corners make quarters.")
+
+        SetRow {
+            icon: "win"
+            title: qsTr("Snap windows at the screen edge")
+            sub: WinCtl.snapDragOn
+                 ? qsTr("On · drag a window to the left or right edge for half, a corner for a quarter, the top to maximise")
+                 : qsTr("Off · dragging to an edge only moves the window")
+            SetSwitch { key: "win_snap_drag"; defaultValue: true; tone: page.tone }
+        }
+        SetRow {
+            icon: "layers"
+            title: qsTr("Snap layouts on the maximise button")
+            sub: qsTr("Rest the pointer on a window's maximise button to pick a layout")
+            SetSwitch { key: "win_snap_layouts"; defaultValue: true; tone: page.tone }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Window positions")
+        tone: page.tone
+        note: qsTr("Positions are kept per app and per screen. Windows that are too small to be an app's main window are left alone.")
+
+        SetRow {
+            icon: "refresh"
+            title: qsTr("Reopen windows where they were")
+            sub: WinCtl.rememberOn
+                 ? (WinCtl.rememberedCount === 1 ? qsTr("On · 1 app remembered")
+                                                 : qsTr("On · %1 apps remembered").arg(WinCtl.rememberedCount))
+                 : qsTr("Off · every window opens in the middle of the screen")
+            SetSwitch { key: "win_remember"; defaultValue: true; tone: page.tone }
+        }
+        SetRow {
+            icon: "trash"
+            title: qsTr("Forget remembered positions")
+            sub: page.forgotNote !== "" ? page.forgotNote : qsTr("Every app opens in the middle again until you move it")
+            available: WinCtl.rememberedCount > 0
+            unavailableReason: qsTr("Nothing is remembered yet")
+            SetButton {
+                text: qsTr("Forget")
+                tone: page.tone
+                onClicked: { WinCtl.forgetAll(); page.forgotNote = qsTr("Forgotten just now"); }
+            }
+        }
+    }
+
     // ── THE FROST ────────────────────────────────────────────────────────
     // The owner's ask, in his words: "blurred out so you couldn't read or see
     // what was on a window … you see the outlines of stuff but its blurred
@@ -163,6 +249,7 @@ SetPage {
     // persisted settings.
     SetResetRow {
         what: qsTr("Windowing")
-        keys: ["frost_enabled", "frost_strength"]
+        keys: ["frost_enabled", "frost_strength", "alttab_on", "alttab_thumbs", "alttab_all_desktops",
+               "win_snap_drag", "win_snap_layouts", "win_remember"]
     }
 }

@@ -28,7 +28,7 @@ AppWindow {
 
     titleText: qsTr("Calculator")
     iconName: "nyxus-calculator"
-    subtitleText: win.mode === "convert" ? (win.cvCat.asOf ? win.cvCat.name + " \u00B7 " + win.ratesDate() : win.cvCat.name)
+    subtitleText: win.mode === "graph" ? qsTr("RAD") : win.mode === "convert" ? (win.cvCat.asOf ? win.cvCat.name + " \u00B7 " + win.ratesDate() : win.cvCat.name)
                 : win.mode === "scientific" ? (win.degrees ? qsTr("DEG") : qsTr("RAD"))
                 : win.mode === "programmer" ? Pg.baseName(win.pgBase) + " \u00B7 " + Pg.wordName(win.pgWord) : ""
     open: Bus.calculatorOpen
@@ -164,12 +164,12 @@ AppWindow {
         win.startApplied = true;
         if (m === win.mode) return;
         win.mode = m;
-        if (m === "convert" || m === "date") win.panelOpen = false;
+        if (m === "convert" || m === "date" || m === "graph") win.panelOpen = false;
         win.markDirty();
-        padFocus.forceActiveFocus();
+        if (m === "graph") graphMode.focusPlot(); else padFocus.forceActiveFocus();
     }
     function togglePanel(tab) {
-        if (win.mode === "convert" || win.mode === "date") return;
+        if (win.mode === "convert" || win.mode === "date" || win.mode === "graph") return;
         if (win.panelOpen && win.panelTab === tab) win.panelOpen = false;
         else { win.panelOpen = true; win.panelTab = tab; }
         padFocus.forceActiveFocus();
@@ -326,7 +326,7 @@ AppWindow {
     function press(k) {
         win.flash(k);
         win.errText = "";
-        if (win.mode === "date") return;
+        if (win.mode === "date" || win.mode === "graph") return;
         if (win.mode === "convert") { win.cvPress(k); return; }
         if (win.prog) { win.pgPress(k); return; }
         if (k === "C") { win.expr = ""; win.doneExpr = ""; win.awaiting = false; win.previewText = ""; win.recallIdx = -1; return; }
@@ -667,7 +667,8 @@ AppWindow {
         var next = win.tape.slice();
         next.unshift({ expr: Pg.render(t, win.pgBase, win.pgWord, false), result: win.pgPretty(v, win.pgBase),
                        raw: Pg.signedDec(v, win.pgWord), at: Date.now(),
-                       pg: { base: win.pgBase, word: win.pgWord, toks: Pg.pack(t), h: v.h, l: v.l, plain: win.pgText(v, win.pgBase) } });
+                       graph: graphMode.dump(),
+            pg: { base: win.pgBase, word: win.pgWord, toks: Pg.pack(t), h: v.h, l: v.l, plain: win.pgText(v, win.pgBase) } });
         var cap = Math.max(10, win.historyMax);
         if (next.length > cap) next = next.slice(0, cap);
         win.tape = next;
@@ -838,7 +839,7 @@ AppWindow {
         var shift = (e.modifiers & Qt.ShiftModifier) !== 0;
         if (ctrl) {
             switch (e.key) {
-            case Qt.Key_C: win.copyResult(); break;
+            case Qt.Key_C: if (win.mode === "graph") { graphMode.copyTrace(); break; } win.copyResult(); break;
             case Qt.Key_V: win.pasteNumber(); break;
             case Qt.Key_W: case Qt.Key_Q: win.dismiss(); break;
             case Qt.Key_H: win.togglePanel("history"); break;
@@ -853,11 +854,13 @@ AppWindow {
             case Qt.Key_2: win.setMode("scientific"); break;
             case Qt.Key_3: win.setMode("convert"); break;
             case Qt.Key_4: win.setMode("programmer"); break;
+            case Qt.Key_5: win.setMode("graph"); break;
             default: return;
             }
             e.accepted = true;
             return;
         }
+        if (win.mode === "graph") return;
         if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { win.press("="); e.accepted = true; return; }
         if (e.key === Qt.Key_Escape) {
             if (win.panelOpen) win.panelOpen = false; else win.pressClear();
@@ -998,14 +1001,15 @@ AppWindow {
     function applyStartMode() {
         var start = SettingsStore.stringValue("app_calc_start_mode", "Last used");
         win.mode = start === "Standard" ? "standard" : start === "Scientific" ? "scientific"
-                 : start === "Convert" ? "convert" : start === "Programmer" ? "programmer" : start === "Date" ? "date" : win.lastMode;
+                 : start === "Convert" ? "convert" : start === "Programmer" ? "programmer" : start === "Date" ? "date" : start === "Graph" ? "graph" : win.lastMode;
         win.startApplied = true;
     }
     function readState(text) {
         var d;
         try { d = JSON.parse(text); } catch (e) { return; }
         if (!d || d.v !== 1) return;
-        if (d.mode === "standard" || d.mode === "scientific" || d.mode === "convert" || d.mode === "programmer") win.lastMode = d.mode;
+        if (d.mode === "standard" || d.mode === "scientific" || d.mode === "convert" || d.mode === "programmer" || d.mode === "graph") win.lastMode = d.mode;
+        if (d.graph) graphMode.load(d.graph);
         if (d.pg && typeof d.pg === "object") {
             if ([16, 10, 8, 2].indexOf(d.pg.base) >= 0) win.pgBase = d.pg.base;
             if ([64, 32, 16, 8].indexOf(d.pg.word) >= 0) win.pgWord = d.pg.word;
@@ -1073,6 +1077,9 @@ AppWindow {
         }
         // test hooks
         function datestate(): string { return dateMode.state(); }
+        function graphstate(): string { return graphMode.state(); }
+        function graphset(it: string): string { var k = it.indexOf("="), i = Number(it.slice(0, k)), t = it.slice(k + 1); while (graphMode.fns.length <= i) graphMode.addFn(""); graphMode.setText(i, t); graphMode.fns = graphMode.fns.map(function (f) { return { t: f.t, on: f.on, ci: f.ci }; }); return graphMode.state(); }
+        function graphview(x: string, y: string, ppu: string): string { graphMode.cx = Number(x); graphMode.cy = Number(y); graphMode.ppu = Number(ppu); graphMode.viewMoved(); return graphMode.state(); }
         function press(k: string): string { win.press(k); return win.expr + " | " + win.bigText; }
         function back(): string { win.backspace(); return win.expr; }
         function copy(): string { win.copyResult(); return "copied " + win.lastRaw; }
@@ -1312,12 +1319,14 @@ AppWindow {
                 Layout.fillWidth: true
                 AppSeg {
                     small: win.width < 480
+                    tight: true
                     options: [
                         { value: "standard", label: qsTr("Standard") },
                         { value: "scientific", label: qsTr("Sci") },
                         { value: "programmer", label: qsTr("Prog") },
                         { value: "convert", label: qsTr("Convert") },
-                        { value: "date", label: qsTr("Date") }
+                        { value: "date", label: qsTr("Date") },
+                        { value: "graph", label: qsTr("Graph") }
                     ]
                     value: win.mode
                     onSelected: function (v) { win.setMode(v); }
@@ -1326,7 +1335,7 @@ AppWindow {
                     AppGhost {
                         icon: "history"
                         on: win.panelOpen
-                        enabled: win.mode !== "convert" && win.mode !== "date"
+                        enabled: win.mode !== "convert" && win.mode !== "date" && win.mode !== "graph" && win.mode !== "graph"
                         onTapped: win.togglePanel("history")
                     }
                 ]
@@ -1337,7 +1346,7 @@ AppWindow {
                 id: display
                 Layout.fillWidth: true
                 Layout.preferredHeight: win.prog ? 92 : win.displayH
-                visible: win.mode !== "convert" && win.mode !== "date"
+                visible: win.mode !== "convert" && win.mode !== "date" && win.mode !== "graph"
 
                 StartSlab {
                     anchors.fill: parent
@@ -1533,7 +1542,7 @@ AppWindow {
                 id: memRow
                 Layout.fillWidth: true
                 Layout.preferredHeight: win.memH
-                visible: win.mode !== "convert" && win.mode !== "date" && !win.panelOpen && !win.prog
+                visible: win.mode !== "convert" && win.mode !== "date" && win.mode !== "graph" && !win.panelOpen && !win.prog
                 KeyGrid {
                     anchors.fill: parent
                     columns: 6
@@ -1563,7 +1572,7 @@ AppWindow {
                 Item {
                     id: keysArea
                     anchors.fill: parent
-                    visible: win.mode !== "convert" && win.mode !== "date" && !win.panelOpen && !win.prog
+                    visible: win.mode !== "convert" && win.mode !== "date" && win.mode !== "graph" && !win.panelOpen && !win.prog
 
                     readonly property bool sci: win.mode === "scientific"
                     // a function key is the shell's one button height (32); in a short window it gives up height
@@ -1786,7 +1795,7 @@ AppWindow {
                 Item {
                     id: panel
                     anchors.fill: parent
-                    visible: win.mode !== "convert" && win.mode !== "date" && win.panelOpen
+                    visible: win.mode !== "convert" && win.mode !== "date" && win.mode !== "graph" && win.panelOpen
 
                     RowLayout {
                         id: panelHead
@@ -2031,6 +2040,15 @@ AppWindow {
 
                 // date calculation (S2)
                 CalcDate { id: dateMode; anchors.fill: parent; visible: win.mode === "date" }
+
+                // graphing (S3)
+                CalcGraph {
+                    id: graphMode
+                    anchors.fill: parent
+                    visible: win.mode === "graph"
+                    onChanged: win.markDirty()
+                    onCopyRequested: function (t) { win.copyText(t); win.note(qsTr("Point copied")); }
+                }
 
                 // converter
                 Item {
@@ -2387,5 +2405,12 @@ AppWindow {
                 }
             }
         }
+    }
+
+    // audit G1 (2026-12-02): Log out / Restart / Shut down — write any pending change NOW, before the
+    // session-end flow asks windows to close (SessionEnd.qml, Bus.sessionEnding)
+    Connections {
+        target: Bus
+        function onSessionEnding() { if (saveTimer.running) { saveTimer.stop(); win.writeState(); } }
     }
 }

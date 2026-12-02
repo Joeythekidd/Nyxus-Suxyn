@@ -125,13 +125,13 @@ Item {
         rows.push({ separator: true });
         rows.push({ label: qsTr("Bigger thumbnails"), icon: "zoom", hint: "+", action: function () { lv.tileZoom(1); } });
         rows.push({ label: qsTr("Smaller thumbnails"), icon: "zoom", hint: "−", action: function () { lv.tileZoom(-1); } });
-        rows.push({ label: qsTr("Look for new pictures"), icon: "refresh", hint: "F5", action: function () { lv.lib.scan(); } });
+        rows.push({ label: qsTr("Rescan library"), icon: "refresh", hint: "F5", action: function () { lv.lib.scan(); } });
         return rows;
     }
     function moreEntries() {
         var rows = [];
         if (lv.lib.items.length && lv.lib.gridSection) rows.push({ label: qsTr("Slideshow"), icon: "play", action: function () { lv.slideshow(lv.lib.paths(), 0); } });
-        rows.push({ label: qsTr("Look for new pictures"), icon: "refresh", hint: "F5", action: function () { lv.lib.scan(); } });
+        rows.push({ label: qsTr("Rescan library"), icon: "refresh", hint: "F5", action: function () { lv.lib.scan(); } });
         rows.push({ label: qsTr("Library folders"), icon: "folder", items: lv.rootEntries() });
         rows.push({ label: lv.railOn ? qsTr("Hide the sidebar") : qsTr("Show the sidebar"), icon: "menu", hint: "Ctrl+B", action: function () { lv.railOn = !lv.railOn; } });
         rows.push({ separator: true });
@@ -157,7 +157,7 @@ Item {
         }
         if (!lv.lib.sources.length) rows.push({ label: qsTr("No camera or phone connected"), icon: "phone", hint: "", action: function () { lv.lib.findSources(); } });
         rows.push({ separator: true });
-        rows.push({ label: qsTr("Look for new pictures in the library"), icon: "refresh", action: function () { lv.lib.scan(); } });
+        rows.push({ label: qsTr("Rescan library"), icon: "refresh", action: function () { lv.lib.scan(); } });
         return rows;
     }
     function albumMenu(a) {
@@ -631,8 +631,9 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: workPill.importing
                               ? qsTr("Importing %1 of %2").arg(lv.num(lv.lib.importDone)).arg(lv.num(lv.lib.importTotal))
-                              : (lv.lib.scanPaused ? qsTr("Indexing paused · %1 of %2") : qsTr("Indexing %1 of %2"))
-                                    .arg(lv.num(lv.lib.scanDone)).arg(lv.num(lv.lib.scanTotal))
+                              : (lv.lib.scanTotal === 0 ? qsTr("Looking for pictures…")
+                                 : (lv.lib.scanPaused ? qsTr("Adding paused · %1 of %2") : qsTr("Adding %1 of %2…"))
+                                    .arg(lv.num(lv.lib.scanDone)).arg(lv.num(lv.lib.scanTotal)))
                         color: Theme.textMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1

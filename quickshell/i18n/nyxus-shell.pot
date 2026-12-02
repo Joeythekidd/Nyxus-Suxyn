@@ -5,24 +5,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Qt-Contexts: true\n"
 
-msgctxt "AppPreview|"
-msgid "App window"
-msgstr ""
-
-msgctxt "AppPreview|"
-msgid "template — drag the header · × closes"
-msgstr ""
-
-msgctxt "AppPreview|"
-msgid "Content slot"
-msgstr ""
-
-msgctxt "AppPreview|"
-msgid ""
-"Notes, Calculator, Media, and Files drop their layouts here. This window is "
-"the chrome only."
-msgstr ""
-
 #, qt-format
 msgctxt "AppSeg|"
 msgid "%1 of %2"
@@ -1833,6 +1815,10 @@ msgid "Location"
 msgstr ""
 
 msgctxt "CalEditor|"
+msgid "Invitees: names or emails, separated by commas"
+msgstr ""
+
+msgctxt "CalEditor|"
 msgid "Notes"
 msgstr ""
 
@@ -1883,6 +1869,28 @@ msgstr ""
 #, qt-format
 msgctxt "CalTimeGrid|"
 msgid "+%1 more"
+msgstr ""
+
+msgctxt "CalZoneSheet|"
+msgid "Time zone"
+msgstr ""
+
+msgctxt "CalZoneSheet|"
+msgid ""
+"The event's own zone. It is shown on your calendar converted to your local "
+"time."
+msgstr ""
+
+msgctxt "CalZoneSheet|"
+msgid "Search a city, region or abbreviation"
+msgstr ""
+
+msgctxt "CalZoneSheet|"
+msgid "Use local time"
+msgstr ""
+
+msgctxt "CalZoneSheet|"
+msgid "Close"
 msgstr ""
 
 msgctxt "CalcDate|"
@@ -2003,6 +2011,11 @@ msgstr ""
 
 msgctxt "Calculator|"
 msgid "Could not get the rates."
+msgstr ""
+
+#, qt-format
+msgctxt "Calculator|"
+msgid "Couldn't copy the result — %1"
 msgstr ""
 
 msgctxt "Calculator|"
@@ -2397,6 +2410,11 @@ msgctxt "CalendarApp|"
 msgid "Move a repeating event"
 msgstr ""
 
+#, qt-format
+msgctxt "CalendarApp|"
+msgid "With: %1"
+msgstr ""
+
 msgctxt "CalendarApp|"
 msgid "Details"
 msgstr ""
@@ -2772,6 +2790,11 @@ msgctxt "CalendarApp|"
 msgid "repeating, opened on %1"
 msgstr ""
 
+#, qt-format
+msgctxt "CalendarApp|"
+msgid "= %1 your time (%2)  ·  %3"
+msgstr ""
+
 msgctxt "CalendarApp|"
 msgid " time"
 msgstr ""
@@ -2787,6 +2810,10 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "this machine"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "All zones…"
 msgstr ""
 
 msgctxt "CalendarApp|"
@@ -4051,6 +4078,10 @@ msgctxt "Clipboard|"
 msgid "Press Delete again to remove it from the history"
 msgstr ""
 
+msgctxt "Clipboard|"
+msgid "Select a picture first"
+msgstr ""
+
 #, qt-format
 msgctxt "Clipboard|"
 msgid "Copy %1 joined"
@@ -4066,6 +4097,10 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Paste into the last window"
+msgstr ""
+
+msgctxt "Clipboard|"
+msgid "Copy text from image"
 msgstr ""
 
 msgctxt "Clipboard|"
@@ -4219,6 +4254,10 @@ msgid "Plain text"
 msgstr ""
 
 msgctxt "Clipboard|"
+msgid "Copy text"
+msgstr ""
+
+msgctxt "Clipboard|"
 msgid "Save"
 msgstr ""
 
@@ -4265,6 +4304,10 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Enter copies and closes · Shift+Enter pastes · 1–9 quick copy"
+msgstr ""
+
+msgctxt "Clipboard|"
+msgid "Copied the text from the picture"
 msgstr ""
 
 msgctxt "Clipboard|"
@@ -6736,6 +6779,54 @@ msgid "New script"
 msgstr ""
 
 msgctxt "ContextMenu|"
+msgid "Icon size"
+msgstr ""
+
+msgctxt "ContextMenu|"
+msgid "Small icons"
+msgstr ""
+
+msgctxt "ContextMenu|"
+msgid "Medium icons"
+msgstr ""
+
+msgctxt "ContextMenu|"
+msgid "Large icons"
+msgstr ""
+
+msgctxt "ContextMenu|"
+msgid "Auto-arrange icons"
+msgstr ""
+
+msgctxt "ContextMenu|"
+msgid "Align icons to grid"
+msgstr ""
+
+msgctxt "ContextMenu|"
+msgid "Snap icons to grid"
+msgstr ""
+
+msgctxt "ContextMenu|"
+msgid "Show desktop icons"
+msgstr ""
+
+msgctxt "ContextMenu|"
+msgid "Name"
+msgstr ""
+
+msgctxt "ContextMenu|"
+msgid "Type"
+msgstr ""
+
+msgctxt "ContextMenu|"
+msgid "Date modified"
+msgstr ""
+
+msgctxt "ContextMenu|"
+msgid "Size"
+msgstr ""
+
+msgctxt "ContextMenu|"
 msgid "New"
 msgstr ""
 
@@ -6772,11 +6863,19 @@ msgid "Display settings"
 msgstr ""
 
 msgctxt "ContextMenu|"
-msgid "Sort icons"
+msgid "View"
 msgstr ""
 
 msgctxt "ContextMenu|"
-msgid "Refresh desktop"
+msgid "Sort by"
+msgstr ""
+
+msgctxt "ContextMenu|"
+msgid "Refresh"
+msgstr ""
+
+msgctxt "ContextMenu|"
+msgid "Undo"
 msgstr ""
 
 msgctxt "ContextMenu|"
@@ -15721,6 +15820,31 @@ msgctxt "NoteRender|"
 msgid "Picture missing: %1"
 msgstr ""
 
+msgctxt "NoteTableSheet|"
+msgid "Insert a table"
+msgstr ""
+
+msgctxt "NoteTableSheet|"
+msgid "Rows"
+msgstr ""
+
+msgctxt "NoteTableSheet|"
+msgid "Columns"
+msgstr ""
+
+#, qt-format
+msgctxt "NoteTableSheet|"
+msgid "%1 columns, %2 rows including the header. Arrow keys change the size."
+msgstr ""
+
+msgctxt "NoteTableSheet|"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "NoteTableSheet|"
+msgid "Insert"
+msgstr ""
+
 msgctxt "Notes|"
 msgid "Notes"
 msgstr ""
@@ -15846,6 +15970,102 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Not now"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Put the cursor in a table first"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "A table needs at least one column"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "The header row stays"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Cannot do that here"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Insert table…"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Quick: 3 × 3"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Quick: 4 × 3"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Quick: 2 × 2"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Add row below"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Add row above"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Add column right"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Add column left"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Align column left"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Align column centre"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Align column right"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Move column left"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Move column right"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Move row up"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Move row down"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Tidy up the columns"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Delete row"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Delete column"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Delete table"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Table"
 msgstr ""
 
 msgctxt "Notes|"
@@ -16380,6 +16600,64 @@ msgctxt "NotesTasks|"
 msgid "Type a to-do above, or write “- [ ] something” in any note."
 msgstr ""
 
+msgctxt "OcrSheet|"
+msgid "Text from the picture"
+msgstr ""
+
+msgctxt "OcrSheet|"
+msgid "Could not read any text."
+msgstr ""
+
+#, qt-format
+msgctxt "OcrSheet|"
+msgid "Copied %1 characters"
+msgstr ""
+
+msgctxt "OcrSheet|"
+msgid "Copy failed"
+msgstr ""
+
+msgctxt "OcrSheet|"
+msgid "The reader did not answer."
+msgstr ""
+
+#, qt-format
+msgctxt "OcrSheet|"
+msgid "%1 words  ·  %2% sure  ·  %3 ms"
+msgstr ""
+
+msgctxt "OcrSheet|"
+msgid "Recognised text"
+msgstr ""
+
+msgctxt "OcrSheet|"
+msgid "Reading the picture…"
+msgstr ""
+
+msgctxt "OcrSheet|"
+msgid "Fix misread words, then copy."
+msgstr ""
+
+msgctxt "OcrSheet|"
+msgid "Keep line breaks"
+msgstr ""
+
+msgctxt "OcrSheet|"
+msgid "Join lines"
+msgstr ""
+
+msgctxt "OcrSheet|"
+msgid "Read again"
+msgstr ""
+
+msgctxt "OcrSheet|"
+msgid "Close"
+msgstr ""
+
+msgctxt "OcrSheet|"
+msgid "Copy"
+msgstr ""
+
 msgctxt "Osd|"
 msgid "Num Lock on"
 msgstr ""
@@ -16415,6 +16693,22 @@ msgstr ""
 
 msgctxt "OsdCard|"
 msgid "Microphone"
+msgstr ""
+
+msgctxt "PhotosCards|"
+msgid "Favourites"
+msgstr ""
+
+msgctxt "PhotosCards|"
+msgid "Screenshots"
+msgstr ""
+
+msgctxt "PhotosCards|"
+msgid "Recently Added"
+msgstr ""
+
+msgctxt "PhotosCards|"
+msgid "Videos"
 msgstr ""
 
 msgctxt "PhotosCards|"
@@ -16467,6 +16761,10 @@ msgstr ""
 
 msgctxt "PhotosCards|"
 msgid "New album"
+msgstr ""
+
+msgctxt "PhotosCards|"
+msgid "Smart album"
 msgstr ""
 
 msgctxt "PhotosCards|"
@@ -16937,6 +17235,26 @@ msgctxt "PhotosLib|"
 msgid "Could not copy"
 msgstr ""
 
+#, qt-format
+msgctxt "PhotosLib|"
+msgid "Sending to %1…"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLib|"
+msgid "Sent to %1"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLib|"
+msgid "%1 pictures sent to %2"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLib|"
+msgid "Could not send to %1 — is the phone awake and nearby?"
+msgstr ""
+
 msgctxt "PhotosLib|"
 msgid "Wallpaper set"
 msgstr ""
@@ -17019,6 +17337,40 @@ msgid "JPEG, 1080 px (for sharing)…"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
+msgid "Copy"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "Copy %1 files"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
+msgid "Open with…"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
+msgid "Show in Files"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "Send to %1"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
+msgid "Phone out of reach: try again"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
+msgid "Pair a phone in Settings"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
+msgid "Looking for your phone…"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
 msgid "Put back"
 msgstr ""
 
@@ -17074,16 +17426,11 @@ msgid "Remove from this album"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
-msgid "Copy"
+msgid "Share"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Copy picture"
-msgstr ""
-
-#, qt-format
-msgctxt "PhotosLibrary|"
-msgid "Copy %1 files"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
@@ -17100,10 +17447,6 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Set as wallpaper"
-msgstr ""
-
-msgctxt "PhotosLibrary|"
-msgid "Show in Files"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
@@ -18279,6 +18622,28 @@ msgctxt "Reader|"
 msgid "This document could not be opened."
 msgstr ""
 
+#, qt-format
+msgctxt "Reader|"
+msgid "This PDF is a form: %1 fields. Fill it with the form button."
+msgstr ""
+
+#, qt-format
+msgctxt "Reader|"
+msgid "Saved a filled copy: %1"
+msgstr ""
+
+msgctxt "Reader|"
+msgid "The filled copy could not be saved."
+msgstr ""
+
+msgctxt "Reader|"
+msgid "This document keeps its own page colour."
+msgstr ""
+
+msgctxt "Reader|"
+msgid "Page colour is the same for every document."
+msgstr ""
+
 msgctxt "Reader|"
 msgid "Back to the standard look."
 msgstr ""
@@ -18295,6 +18660,11 @@ msgstr ""
 #, qt-format
 msgctxt "Reader|"
 msgid "Copied the text of page %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Reader|"
+msgid "Couldn't copy the text of page %1 — %2"
 msgstr ""
 
 msgctxt "Reader|"
@@ -18772,6 +19142,18 @@ msgid "Page"
 msgstr ""
 
 msgctxt "Reader|"
+msgid "Form"
+msgstr ""
+
+msgctxt "Reader|"
+msgid "Stop filling the form"
+msgstr ""
+
+msgctxt "Reader|"
+msgid "Fill in this form"
+msgstr ""
+
+msgctxt "Reader|"
 msgid "Remove the bookmark"
 msgstr ""
 
@@ -18909,6 +19291,35 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Open a document, or go back to the library."
+msgstr ""
+
+#, qt-format
+msgctxt "Reader|"
+msgid "Filling the form  ·  %1 changed"
+msgstr ""
+
+msgctxt "Reader|"
+msgid "Filling the form: click a field and type"
+msgstr ""
+
+msgctxt "Reader|"
+msgid "Saving…"
+msgstr ""
+
+msgctxt "Reader|"
+msgid "Save a filled copy"
+msgstr ""
+
+msgctxt "Reader|"
+msgid "Saves a copy next to the original; the original is never changed"
+msgstr ""
+
+msgctxt "Reader|"
+msgid "Done"
+msgstr ""
+
+msgctxt "Reader|"
+msgid "Stop filling in the form"
 msgstr ""
 
 msgctxt "Reader|"
@@ -19066,6 +19477,18 @@ msgstr ""
 #, qt-format
 msgctxt "ReaderFlow|"
 msgid "%1 pages left in this chapter"
+msgstr ""
+
+msgctxt "ReaderLook|"
+msgid "Remember page colour for"
+msgstr ""
+
+msgctxt "ReaderLook|"
+msgid "Every document"
+msgstr ""
+
+msgctxt "ReaderLook|"
+msgid "This document"
 msgstr ""
 
 msgctxt "ReaderLook|"
@@ -22055,6 +22478,18 @@ msgstr ""
 
 msgctxt "SetPageAppearance|"
 msgid "Turn on Follow music first"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "Visualizer strength"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "How boldly the spectrum is drawn - 100% is the original look"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "Turn on the music visualiser first"
 msgstr ""
 
 msgctxt "SetPageAppearance|"
@@ -39813,13 +40248,14 @@ msgid "All six are hidden · the taskbar clock stays"
 msgstr ""
 
 msgctxt "SetPageWidgets|"
-msgid "Which widgets"
+msgid "Add widgets"
 msgstr ""
 
 msgctxt "SetPageWidgets|"
 msgid ""
-"The first five are on to start with. Now Playing is off to start with and "
-"hides itself when nothing is playing."
+"Add or remove a widget, and pick how big it is: Small, Medium (as it has "
+"always been) or Large. The same size is in each widget's right-click menu. "
+"Now Playing is off to start with and hides itself when nothing is playing."
 msgstr ""
 
 msgctxt "SetPageWidgets|"
@@ -39827,11 +40263,7 @@ msgid "Clock"
 msgstr ""
 
 msgctxt "SetPageWidgets|"
-msgid "A big clock on the wallpaper · not the taskbar clock"
-msgstr ""
-
-msgctxt "SetPageWidgets|"
-msgid "Turn on Desktop widgets first"
+msgid "A big clock with the date, the world clock and what rings next"
 msgstr ""
 
 msgctxt "SetPageWidgets|"
@@ -39839,7 +40271,7 @@ msgid "Vitals"
 msgstr ""
 
 msgctxt "SetPageWidgets|"
-msgid "Processor, graphics, memory and temperatures"
+msgid "Processor, graphics, memory, temperatures and the busiest programs"
 msgstr ""
 
 msgctxt "SetPageWidgets|"
@@ -39847,7 +40279,31 @@ msgid "Sticky note"
 msgstr ""
 
 msgctxt "SetPageWidgets|"
-msgid "A short list on the wallpaper · drag a note off it onto the desktop"
+msgid "A short list on the wallpaper. Drag a note off it onto the desktop."
+msgstr ""
+
+msgctxt "SetPageWidgets|"
+msgid "Calendar"
+msgstr ""
+
+msgctxt "SetPageWidgets|"
+msgid "The month, today's schedule and what is coming up"
+msgstr ""
+
+msgctxt "SetPageWidgets|"
+msgid "Weather"
+msgstr ""
+
+msgctxt "SetPageWidgets|"
+msgid "Now, the next 24 hours, ten days and official alerts"
+msgstr ""
+
+msgctxt "SetPageWidgets|"
+msgid "Now Playing"
+msgstr ""
+
+msgctxt "SetPageWidgets|"
+msgid "Play, pause and skip, the queue and the lyric line"
 msgstr ""
 
 msgctxt "SetPageWidgets|"
@@ -39869,31 +40325,11 @@ msgid "%1 notes are out: %2"
 msgstr ""
 
 msgctxt "SetPageWidgets|"
+msgid "Turn on Desktop widgets first"
+msgstr ""
+
+msgctxt "SetPageWidgets|"
 msgid "Put all back"
-msgstr ""
-
-msgctxt "SetPageWidgets|"
-msgid "Calendar"
-msgstr ""
-
-msgctxt "SetPageWidgets|"
-msgid "A glimpse of the month · not the Calendar app"
-msgstr ""
-
-msgctxt "SetPageWidgets|"
-msgid "Weather"
-msgstr ""
-
-msgctxt "SetPageWidgets|"
-msgid "Now, the next 24 hours, ten days and official alerts"
-msgstr ""
-
-msgctxt "SetPageWidgets|"
-msgid "Now Playing"
-msgstr ""
-
-msgctxt "SetPageWidgets|"
-msgid "Play, pause and skip for the current track"
 msgstr ""
 
 msgctxt "SetPageWidgets|"
@@ -40950,6 +41386,10 @@ msgid "Annotate"
 msgstr ""
 
 msgctxt "ShotEditor|"
+msgid "Drag a box around the words you want."
+msgstr ""
+
+msgctxt "ShotEditor|"
 msgid "Nothing to save yet. Draw something first."
 msgstr ""
 
@@ -41001,6 +41441,10 @@ msgstr ""
 
 msgctxt "ShotEditor|"
 msgid "Save as a new copy"
+msgstr ""
+
+msgctxt "ShotEditor|"
+msgid "Copy text from the picture"
 msgstr ""
 
 msgctxt "ShotEditor|"
@@ -41101,6 +41545,12 @@ msgid "Pixelate — drag over what to hide"
 msgstr ""
 
 msgctxt "ShotEditor|"
+msgid ""
+"Copy text — drag a box around the words to read them (Ctrl+E reads the whole "
+"picture)"
+msgstr ""
+
+msgctxt "ShotEditor|"
 msgid "Crop — drag a frame, then Enter or Apply"
 msgstr ""
 
@@ -41122,6 +41572,10 @@ msgstr ""
 
 msgctxt "ShotEditor|"
 msgid "Copy"
+msgstr ""
+
+msgctxt "ShotEditor|"
+msgid "Copy text from the whole picture   Ctrl+E"
 msgstr ""
 
 msgctxt "ShotEditor|"
@@ -41311,6 +41765,10 @@ msgid "Colour"
 msgstr ""
 
 msgctxt "ShotHub|"
+msgid "Scrolling"
+msgstr ""
+
+msgctxt "ShotHub|"
 msgid "Cancelled."
 msgstr ""
 
@@ -41326,13 +41784,26 @@ msgctxt "ShotHub|"
 msgid "Capture did not finish."
 msgstr ""
 
+msgctxt "ShotHub|"
+msgid "Stitching…"
+msgstr ""
+
 #, qt-format
 msgctxt "ShotHub|"
 msgid "Saved %1"
 msgstr ""
 
+#, qt-format
+msgctxt "ShotHub|"
+msgid "  ·  %1 frames, %2 px tall"
+msgstr ""
+
 msgctxt "ShotHub|"
 msgid "  ·  copied"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Reading the text…"
 msgstr ""
 
 #, qt-format
@@ -41373,6 +41844,10 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Copy image"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Copy text from the picture"
 msgstr ""
 
 msgctxt "ShotHub|"
@@ -41591,6 +42066,10 @@ msgid "Off unless you want it"
 msgstr ""
 
 msgctxt "ShotHub|"
+msgid "Copied the text"
+msgstr ""
+
+msgctxt "ShotHub|"
 msgid "Move to the Trash?"
 msgstr ""
 
@@ -41629,6 +42108,23 @@ msgstr ""
 
 msgctxt "ShotPinCard|"
 msgid "Pinned"
+msgstr ""
+
+msgctxt "ShotScroll|"
+msgid "Scroll the page down"
+msgstr ""
+
+#, qt-format
+msgctxt "ShotScroll|"
+msgid "%1 frames  ·  %2 px tall"
+msgstr ""
+
+msgctxt "ShotScroll|"
+msgid "It ends by itself when the page stops moving"
+msgstr ""
+
+msgctxt "ShotScroll|"
+msgid "Stop"
 msgstr ""
 
 msgctxt "SidePanel|"
@@ -44618,6 +45114,14 @@ msgid "Reading package details…"
 msgstr ""
 
 msgctxt "StoreDetail|"
+msgid "Could not load (offline?)"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "Loading…"
+msgstr ""
+
+msgctxt "StoreDetail|"
 msgid "Fetching screenshots…"
 msgstr ""
 
@@ -47391,6 +47895,10 @@ msgid "Slideshow (Space)"
 msgstr ""
 
 msgctxt "Viewer|"
+msgid "Share"
+msgstr ""
+
+msgctxt "Viewer|"
 msgid "Copy (Ctrl+C)"
 msgstr ""
 
@@ -48393,12 +48901,32 @@ msgid "%1 h ago"
 msgstr ""
 
 msgctxt "Weather|"
-msgid ""
-"Couldn't fetch the forecast, showing the last one. Check your connection."
+msgid "The forecast could not be updated."
+msgstr ""
+
+#, qt-format
+msgctxt "Weather|"
+msgid "Couldn't update. Showing the forecast saved %1."
 msgstr ""
 
 msgctxt "Weather|"
-msgid "Could not update."
+msgid "You're offline"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "This place can't be found"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "The forecast is slow to answer"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "The forecast service had a problem"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "No internet connection."
 msgstr ""
 
 #, qt-format
@@ -48617,6 +49145,11 @@ msgctxt "Weather|"
 msgid "Moon: %1, %2% lit"
 msgstr ""
 
+#, qt-format
+msgctxt "Weather|"
+msgid "Updated %1 (saved). %2"
+msgstr ""
+
 msgctxt "Weather|"
 msgid "Forecast: Open-Meteo"
 msgstr ""
@@ -48657,6 +49190,21 @@ msgstr ""
 
 #, qt-format
 msgctxt "Weather|"
+msgid ""
+"No saved forecast for %1 yet, and this computer can't reach the internet. "
+"Connect and try again."
+msgstr ""
+
+msgctxt "Weather|"
+msgid "Retry"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "Remove this place"
+msgstr ""
+
+#, qt-format
+msgctxt "Weather|"
 msgid "%1 local"
 msgstr ""
 
@@ -48672,6 +49220,18 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Updating…"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "Offline"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "Slow"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "Service error"
 msgstr ""
 
 msgctxt "Weather|"
@@ -49140,11 +49700,32 @@ msgid "Reset order"
 msgstr ""
 
 msgctxt "WidgetColumn|"
+msgid "Add widgets..."
+msgstr ""
+
+msgctxt "WidgetColumn|"
 msgid "Hide this widget"
 msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Widget settings"
+msgstr ""
+
+msgctxt "WidgetColumn|"
+msgid "Small"
+msgstr ""
+
+msgctxt "WidgetColumn|"
+msgid "Medium"
+msgstr ""
+
+msgctxt "WidgetColumn|"
+msgid "Large"
+msgstr ""
+
+#, qt-format
+msgctxt "WidgetColumn|"
+msgid "Size: %1"
 msgstr ""
 
 #, qt-format
@@ -49536,6 +50117,82 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Also open"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "ON DESKTOP"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "Small"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "Medium"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "Large"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "Remove"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "Add"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "CLOCK"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "TUESDAY 2 DECEMBER"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "VITALS"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "STICKY"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "Call the plumber"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "Buy milk"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "Back up photos"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "DECEMBER"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "WEATHER"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "Clear  ·  feels 19°  ·  H 24 L 12"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "NOW PLAYING"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "Midnight Drive"
+msgstr ""
+
+msgctxt "WidgetGalleryTile|"
+msgid "Neon Harbor"
 msgstr ""
 
 msgctxt "Widgets|"

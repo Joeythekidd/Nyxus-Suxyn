@@ -78,6 +78,8 @@ PullDown      1.0 PullDown.qml
 PullGlance    1.0 PullGlance.qml
 DropGlance    1.0 DropGlance.qml
 PowerMenu     1.0 PowerMenu.qml
+SessionEnd    1.0 SessionEnd.qml
+PolkitSheet   1.0 PolkitSheet.qml
 TaskView      1.0 TaskView.qml
 Toasts        1.0 Toasts.qml
 # B2-c 2026-08-17 — the volume OSD. §4.12 named it, §6 listed it, and it had
@@ -323,6 +325,7 @@ AppWindow     1.0 AppWindow.qml
 Notes         1.0 Notes.qml
 Calculator    1.0 Calculator.qml
 CalcDate      1.0 CalcDate.qml
+CalcGraph     1.0 CalcGraph.qml
 Media         1.0 Media.qml
 # app/media 2026-11-30 · the Media app's pages, table, grid, deck, sheets and mini player
 MediaTracks   1.0 MediaTracks.qml
@@ -383,6 +386,8 @@ Weather       1.0 Weather.qml
 ClockApp      1.0 ClockApp.qml
 Screenshot    1.0 Screenshot.qml
 Help          1.0 Help.qml
+Welcome       1.0 Welcome.qml
+Tour          1.0 Tour.qml
 Brain         1.0 Brain.qml
 Hardware      1.0 Hardware.qml
 Sysmon        1.0 Sysmon.qml
@@ -404,6 +409,11 @@ SetPageServices 1.0 SetPageServices.qml
 SetPageLogs   1.0 SetPageLogs.qml
 SetPageStartup 1.0 SetPageStartup.qml
 singleton HyprCompat 1.0 HyprCompat.qml
+# audit batch 3 (2026-12-02): window control by address, Alt+Tab, snapping
+singleton WinCtl 1.0 WinCtl.qml
+AltTab        1.0 AltTab.qml
+SnapPreview   1.0 SnapPreview.qml
+SnapLayouts   1.0 SnapLayouts.qml
 # to-do S2 — Settings extras
 SetPageDrives  1.0 SetPageDrives.qml
 SetPageStoreSearch 1.0 SetPageStoreSearch.qml

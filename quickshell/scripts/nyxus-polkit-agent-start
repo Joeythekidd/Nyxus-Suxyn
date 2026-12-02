@@ -1,0 +1,18 @@
+#!/bin/sh
+# nyxus-polkit-agent-start — the polkit agent at login (audit B1, 2026-12-02). Replaces the plain
+# `systemctl --user start hyprpolkitagent.service` in hyprland.conf's exec-once.
+# The Nyxus shell is the agent when its setting polkit_nyxus_agent is on (PolkitSheet.qml). This waits
+# up to 60 s for it to say "registered"; if the shell's agent is off, falls back, or never answers,
+# the stock hyprpolkitagent is started so the session is NEVER left without a password prompt.
+i=0
+while [ "$i" -lt 60 ]; do
+    s=$(qs ipc call polkit state 2>&1)
+    case "$s" in
+        registered*) echo "nyxus-polkit-agent-start: Nyxus agent registered" >&2; exit 0 ;;
+        off*|*fallback*) break ;;
+    esac
+    sleep 1
+    i=$((i + 1))
+done
+echo "nyxus-polkit-agent-start: starting hyprpolkitagent (shell said: ${s:-nothing})" >&2
+exec systemctl --user start hyprpolkitagent.service

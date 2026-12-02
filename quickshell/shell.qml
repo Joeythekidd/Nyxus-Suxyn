@@ -10,6 +10,7 @@
 // (Quickshell — in Arch `extra`, hot-reloads, no AUR). Palette: Theme.qml.
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import QtQuick
 
 ShellRoot {
@@ -555,7 +556,39 @@ ShellRoot {
     // until the first pull; at rest it is one 2 px strip and no timer.
     PullGlance {}
     PowerMenu {}
+    // audit G1: Log out / Restart / Shut down close apps first (the card that lists what is still open)
+    SessionEnd {}
+    // audit B1: the Nyxus password prompt (polkit agent; registers only when polkit_nyxus_agent is on)
+    PolkitSheet {}
+    Welcome {}
+    Tour {}
     TaskView {}
+    // ── window management (audit batch 3, 2026-12-02) ───────────────────
+    // Alt+Tab switcher, snap layouts picker, and the snap preview (one per screen; no surface until a preview
+    // is up). The state and the actions live in the WinCtl singleton.
+    AltTab { id: altTab }
+    SnapLayouts { id: snapLayouts }
+    Variants {
+        model: Quickshell.screens
+        SnapPreview {
+            required property var modelData
+            screen: modelData
+        }
+    }
+    // The left mouse button, as the compositor sees it (bindn … global, nyxus:lmb): drag-to-edge snapping
+    // samples the pointer only while it is held. Only with Hyprland; the protocol does not exist elsewhere.
+    Loader {
+        active: WinCtl.haveHypr
+        sourceComponent: Item {
+            GlobalShortcut {
+                appid: "nyxus"
+                name: "lmb"
+                description: "Left mouse button (window drag snapping)"
+                onPressed: WinCtl.lmb(true)
+                onReleased: WinCtl.lmb(false)
+            }
+        }
+    }
     Toasts {}
     // Volume / mic / brightness OSD. Self-driving: Pipewire for volume+mic,
     // udev+brightnessctl for the backlight. No hyprland.conf edit — the keys
@@ -839,6 +872,58 @@ ShellRoot {
         // for the whole time the machine was locked, and nothing would take it
         // down — the saver hides on INPUT, and the lock arriving is not input.
         blocked: nyxLock.locked
+    }
+
+    // ── window management IPC (audit batch 3) ────────────────────────────
+    // `nyxus-alttab` (the Alt+Tab binds) and `nyxus-snap-window` (Super+arrows) call these; every function
+    // returns a string so the caller can tell "done" from "the shell is not answering" and fall back.
+    IpcHandler {
+        target: "alttab"
+        function next(): string { return altTab.step(1, ""); }
+        function prev(): string { return altTab.step(-1, ""); }
+        function nextApp(): string { return altTab.step(1, "app"); }
+        function prevApp(): string { return altTab.step(-1, "app"); }
+        function sticky(): string { return altTab.step(1, "sticky"); }
+        // the same, stamped with the time the caller sent it (ms since the epoch): `nyxus-alttab` gives up after 0.4 s
+        // and does the old blind cycle itself, so a call that was held up must not ALSO open the switcher later
+        function nextAt(t: string): string { return WinCtl.fresh(t) ? altTab.step(1, "") : "stale"; }
+        function prevAt(t: string): string { return WinCtl.fresh(t) ? altTab.step(-1, "") : "stale"; }
+        function nextAppAt(t: string): string { return WinCtl.fresh(t) ? altTab.step(1, "app") : "stale"; }
+        function prevAppAt(t: string): string { return WinCtl.fresh(t) ? altTab.step(-1, "app") : "stale"; }
+        function stickyAt(t: string): string { return WinCtl.fresh(t) ? altTab.step(1, "sticky") : "stale"; }
+        function release(): string { return altTab.release(); }
+        function commit(): string { return altTab.commit(); }
+        function cancel(): string { return altTab.cancel(); }
+        function state(): string { return altTab.stateJson(); }
+    }
+    IpcHandler {
+        target: "winsnap"
+        // left | right | up | down | tl | tr | bl | br — the Super+arrow state machine, on the active window
+        function key(dir: string): string { return WinCtl.key(dir); }
+        function keyAt(dir: string, t: string): string { return WinCtl.fresh(t) ? WinCtl.key(dir) : "stale"; }
+        // put the active window in a zone outright: left | right | tl | tr | bl | br | max | f:fx,fy,fw,fh | none
+        function zone(z: string): string {
+            if (!WinCtl.haveHypr) return "no compositor";
+            WinCtl.sync(function () {
+                var a = WinCtl.activeAddr;
+                if (!a) return;
+                if (z === "none") WinCtl.unsnap(a); else WinCtl.snap(a, z);
+            });
+            return "ok";
+        }
+        function layouts(): string { return snapLayouts.showKey(); }
+        function layoutsState(): string { return snapLayouts.stateJson(); }
+        // the left button, for a compositor without the global-shortcut bind: 1 = down, 0 = up
+        function lmb(down: string): string { WinCtl.lmb(down === "1"); return down === "1" ? "down" : "up"; }
+        function preview(): string { return JSON.stringify(WinCtl.preview); }
+    }
+    IpcHandler {
+        target: "winctl"
+        function status(): string { return WinCtl.status(); }
+        function dump(): string { return WinCtl.dump(); }
+        function sync(): string { WinCtl.sync(); return "syncing"; }
+        function save(): string { WinCtl.flushStore(); return "saved"; }
+        function forget(): string { WinCtl.forgetAll(); return "forgotten"; }
     }
 
     IpcHandler {

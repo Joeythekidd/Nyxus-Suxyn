@@ -146,6 +146,13 @@ _NYX = {  # qs ipc call nyxus <fn>
 _CMDS = [  # (regex on the command line, words, group)
     (r"nyxus-dream", "Dream mode (ambient screen)", "Look"),
     (r"nyxus-house carry", "House: carry the window to another room", "TV and house"),
+    # audit b3 (2026-12-02): the window switcher and snap layouts
+    (r"nyxus-alttab next-app", "Switch between the windows of this app", "Windows"),
+    (r"nyxus-alttab prev-app", "Switch between the windows of this app (backwards)", "Windows"),
+    (r"nyxus-alttab next", "Switch windows", "Windows"),
+    (r"nyxus-alttab prev", "Switch windows (backwards)", "Windows"),
+    (r"nyxus-alttab sticky", "Switch windows — the switcher stays open", "Windows"),
+    (r"winsnap layouts", "Snap layouts for this window", "Windows"),
     (r"nyxus-snap-window left", "Snap the window to the left half", "Windows"),
     (r"nyxus-snap-window right", "Snap the window to the right half", "Windows"),
     (r"nyxus-snap-window up", "Maximize the window", "Windows"),
@@ -298,6 +305,8 @@ def cmd_binds() -> None:
     out, seen = [], set()
     for b in binds:
         if b.get("submap"):
+            continue
+        if "nyxus-alttab release" in str(b.get("arg") or "") or (b.get("dispatcher") == "global" and str(b.get("arg") or "").startswith("nyxus:")):
             continue
         keys = _keys(b)
         words, group = _say(b)
