@@ -1307,7 +1307,7 @@ msgstr ""
 
 msgctxt "Bar|"
 msgid "Show seconds"
-msgstr ""
+msgstr "Afficher les secondes"
 
 msgctxt "Bar|"
 msgid "Calendar…"
@@ -4172,11 +4172,11 @@ msgstr "En pause"
 
 msgctxt "Clipboard|"
 msgid "on"
-msgstr ""
+msgstr "activé"
 
 msgctxt "Clipboard|"
 msgid "off"
-msgstr ""
+msgstr "désactivé"
 
 msgctxt "Clipboard|"
 msgid "Clear history…"
@@ -4702,7 +4702,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Long break"
-msgstr ""
+msgstr "Pause longue"
 
 msgctxt "ClockApp|"
 msgid "Break"
@@ -4914,7 +4914,7 @@ msgstr "Ajouter"
 
 msgctxt "ClockApp|"
 msgid "off"
-msgstr ""
+msgstr "désactivé"
 
 msgctxt "ClockApp|"
 msgid "Off"
@@ -5057,7 +5057,7 @@ msgstr "Session"
 
 msgctxt "ClockApp|"
 msgid "Short break"
-msgstr ""
+msgstr "Pause courte"
 
 msgctxt "ClockApp|"
 msgid "Rounds"
@@ -5065,7 +5065,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Do Not Disturb while focusing"
-msgstr ""
+msgstr "Ne pas déranger pendant la concentration"
 
 msgctxt "ClockApp|"
 msgid "Start the next round after a break by itself"
@@ -5833,11 +5833,11 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "on"
-msgstr ""
+msgstr "activé"
 
 msgctxt "Condition|"
 msgid "off"
-msgstr ""
+msgstr "désactivé"
 
 msgctxt "Condition|"
 msgid "Check now"
@@ -6203,7 +6203,7 @@ msgstr "Détails"
 
 msgctxt "Condition|"
 msgid "Keep"
-msgstr ""
+msgstr "Conserver"
 
 msgctxt "Condition|"
 msgid "Restore…"
@@ -9223,7 +9223,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Brightness"
-msgstr ""
+msgstr "Luminosité"
 
 msgctxt "FlyCard|"
 msgid "Microphone"
@@ -9515,7 +9515,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Focus timer"
-msgstr ""
+msgstr "Minuteur de concentration"
 
 #, qt-format
 msgctxt "FlyCard|"
@@ -10044,11 +10044,11 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "on"
-msgstr ""
+msgstr "activé"
 
 msgctxt "Hardware|"
 msgid "off"
-msgstr ""
+msgstr "désactivé"
 
 #, qt-format
 msgctxt "Hardware|"
@@ -12050,7 +12050,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Custom"
-msgstr ""
+msgstr "Personnalisé"
 
 msgctxt "Hardware|"
 msgid "daemon"
@@ -16150,7 +16150,7 @@ msgstr ""
 
 msgctxt "OsdCard|"
 msgid "Brightness"
-msgstr ""
+msgstr "Luminosité"
 
 msgctxt "OsdCard|"
 msgid "Microphone"
@@ -17731,7 +17731,7 @@ msgstr ""
 
 msgctxt "PrintSheet|"
 msgid "Orientation"
-msgstr ""
+msgstr "Orientation"
 
 msgctxt "PrintSheet|"
 msgid "Auto"
@@ -17739,11 +17739,11 @@ msgstr ""
 
 msgctxt "PrintSheet|"
 msgid "Portrait"
-msgstr ""
+msgstr "Portrait"
 
 msgctxt "PrintSheet|"
 msgid "Landscape"
-msgstr ""
+msgstr "Paysage"
 
 msgctxt "PrintSheet|"
 msgid "Paper"
@@ -17783,7 +17783,7 @@ msgstr ""
 
 msgctxt "PrintSheet|"
 msgid "Scale"
-msgstr ""
+msgstr "Échelle"
 
 msgctxt "PrintSheet|"
 msgid "Fit to page"
@@ -17861,7 +17861,7 @@ msgstr ""
 
 msgctxt "PullDown|"
 msgid "Night Light"
-msgstr ""
+msgstr "Éclairage nocturne"
 
 msgctxt "PullDown|"
 msgid "Mic"
@@ -17885,7 +17885,7 @@ msgstr ""
 
 msgctxt "PullDown|"
 msgid "Brightness"
-msgstr ""
+msgstr "Luminosité"
 
 msgctxt "PullDown|"
 msgid "NOW PLAYING"
@@ -18355,7 +18355,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Layout"
-msgstr ""
+msgstr "Disposition"
 
 msgctxt "Reader|"
 msgid "Continuous"
@@ -18849,7 +18849,7 @@ msgstr ""
 
 msgctxt "ReaderLook|"
 msgid "Layout"
-msgstr ""
+msgstr "Disposition"
 
 msgctxt "ReaderLook|"
 msgid "Scroll"
@@ -19454,7 +19454,7 @@ msgstr "Pare-feu"
 
 msgctxt "SetHubDock|"
 msgid "on"
-msgstr ""
+msgstr "activé"
 
 msgctxt "SetHubDock|"
 msgid "unknown"
@@ -19462,7 +19462,7 @@ msgstr "inconnu"
 
 msgctxt "SetHubDock|"
 msgid "off"
-msgstr ""
+msgstr "désactivé"
 
 msgctxt "SetHubDock|"
 msgid "Encrypted volumes"
@@ -24294,11 +24294,11 @@ msgstr "°C CPU"
 
 msgctxt "SetPageControl|"
 msgid "Check"
-msgstr ""
+msgstr "Vérifier"
 
 msgctxt "SetPageControl|"
 msgid "Warn above"
-msgstr ""
+msgstr "Avertir au-dessus de"
 
 msgctxt "SetPageControl|"
 msgid "Unit"
@@ -24310,47 +24310,48 @@ msgstr "S'ouvre sur"
 
 msgctxt "SetPageControl|"
 msgid "Monitoring"
-msgstr ""
+msgstr "Surveillance"
 
 msgctxt "SetPageControl|"
 msgid "Check every"
-msgstr ""
+msgstr "Vérifier toutes les"
 
 msgctxt "SetPageControl|"
 msgid "How often the readings refresh"
-msgstr ""
+msgstr "Fréquence d'actualisation des mesures"
 
 msgctxt "SetPageControl|"
 msgid "Temperature unit"
-msgstr ""
+msgstr "Unité de température"
 
 msgctxt "SetPageControl|"
 msgid "Show temperatures in Celsius or Fahrenheit"
-msgstr ""
+msgstr "Afficher les températures en Celsius ou en Fahrenheit"
 
 msgctxt "SetPageControl|"
 msgid "The CPU temperature at which its reading turns hot"
 msgstr ""
+"La température du CPU à partir de laquelle la mesure passe en « chaud »"
 
 msgctxt "SetPageControl|"
 msgid "Open on"
-msgstr ""
+msgstr "Ouvrir sur"
 
 msgctxt "SetPageControl|"
 msgid "Which tab the Hardware window starts on"
-msgstr ""
+msgstr "Onglet sur lequel la fenêtre Matériel démarre"
 
 msgctxt "SetPageControl|"
 msgid "Poll every (seconds)"
-msgstr ""
+msgstr "Interroger toutes les (secondes)"
 
 msgctxt "SetPageControl|"
 msgid "Warn above (degrees)"
-msgstr ""
+msgstr "Avertir au-dessus de (degrés)"
 
 msgctxt "SetPageControl|"
 msgid "How the Hardware window polls this machine."
-msgstr ""
+msgstr "Comment la fenêtre Matériel interroge cet ordinateur."
 
 msgctxt "SetPageCursor|"
 msgid "Mouse pointer"
@@ -24358,65 +24359,69 @@ msgstr "Pointeur de la souris"
 
 msgctxt "SetPageCursor|"
 msgid "How the pointer looks, how big it is, and how easy it is to find."
-msgstr ""
+msgstr "L'aspect du pointeur, sa taille et la facilité à le repérer."
 
 msgctxt "SetPageCursor|"
 msgid " shapes · the rest come from the default"
-msgstr ""
+msgstr " formes · le reste vient du thème par défaut"
 
 msgctxt "SetPageCursor|"
 msgid " shapes"
-msgstr ""
+msgstr " formes"
 
 msgctxt "SetPageCursor|"
 msgid "System default"
-msgstr ""
+msgstr "Défaut du système"
 
 msgctxt "SetPageCursor|"
 msgid "Could not set the pointer for other apps."
-msgstr ""
+msgstr "Impossible de définir le pointeur pour les autres applications."
 
 msgctxt "SetPageCursor|"
 msgid "Pointer"
-msgstr ""
+msgstr "Pointeur"
 
 msgctxt "SetPageCursor|"
 msgid "System default pointer"
-msgstr ""
+msgstr "Pointeur par défaut du système"
 
 #, qt-format
 msgctxt "SetPageCursor|"
 msgid "%1 px · %2 themes installed"
-msgstr ""
+msgstr "%1 px · %2 thèmes installés"
 
 #, qt-format
 msgctxt "SetPageCursor|"
 msgid "%1 px · 1 theme installed"
-msgstr ""
+msgstr "%1 px · 1 thème installé"
 
 #, qt-format
 msgctxt "SetPageCursor|"
 msgid "%1 px · no other themes installed"
-msgstr ""
+msgstr "%1 px · aucun autre thème installé"
 
 #, qt-format
 msgctxt "SetPageCursor|"
 msgid "%1 px"
-msgstr ""
+msgstr "%1 px"
 
 msgctxt "SetPageCursor|"
 msgid "Pointer theme"
-msgstr ""
+msgstr "Thème du pointeur"
 
 msgctxt "SetPageCursor|"
 msgid ""
 "No pointer themes are installed besides the built-in one. An installed theme "
 "appears in this list."
 msgstr ""
+"Aucun thème de pointeur n'est installé en dehors de celui intégré. Un thème "
+"installé apparaîtra dans cette liste."
 
 msgctxt "SetPageCursor|"
 msgid "Apps that are already open keep the old pointer until they restart."
 msgstr ""
+"Les applications déjà ouvertes gardent l'ancien pointeur jusqu'à leur "
+"redémarrage."
 
 msgctxt "SetPageCursor|"
 msgid "Theme"
@@ -24424,7 +24429,7 @@ msgstr "Thème"
 
 msgctxt "SetPageCursor|"
 msgid "The pointer's shape and colours"
-msgstr ""
+msgstr "La forme et les couleurs du pointeur"
 
 msgctxt "SetPageCursor|"
 msgid "Size"
@@ -24432,7 +24437,7 @@ msgstr "Taille"
 
 msgctxt "SetPageCursor|"
 msgid "Bigger pointers are easier to follow"
-msgstr ""
+msgstr "Un pointeur plus grand est plus facile à suivre"
 
 msgctxt "SetPageCursor|"
 msgid "Preview"
@@ -24440,37 +24445,40 @@ msgstr "Aperçu"
 
 msgctxt "SetPageCursor|"
 msgid "How big the pointer will look"
-msgstr ""
+msgstr "La taille que le pointeur aura"
 
 msgctxt "SetPageCursor|"
 msgid "While you work"
-msgstr ""
+msgstr "Pendant que vous travaillez"
 
 msgctxt "SetPageCursor|"
 msgid "Hide while typing"
-msgstr ""
+msgstr "Masquer pendant la saisie"
 
 msgctxt "SetPageCursor|"
 msgid ""
 "The pointer disappears when you type and comes back when the mouse moves"
 msgstr ""
+"Le pointeur disparaît quand vous tapez et revient quand la souris bouge"
 
 msgctxt "SetPageCursor|"
 msgid "Find the pointer by shaking it"
-msgstr ""
+msgstr "Trouver le pointeur en le secouant"
 
 msgctxt "SetPageCursor|"
 msgid ""
 "Shake the mouse quickly left and right and the pointer grows for a moment"
 msgstr ""
+"Secouez rapidement la souris de gauche à droite et le pointeur grossit un "
+"instant"
 
 msgctxt "SetPageCursor|"
 msgid "Apply again"
-msgstr ""
+msgstr "Appliquer à nouveau"
 
 msgctxt "SetPageCursor|"
 msgid "For a program that still shows the old pointer"
-msgstr ""
+msgstr "Pour un programme qui affiche encore l'ancien pointeur"
 
 msgctxt "SetPageCursor|"
 msgid "Apply"
@@ -24478,34 +24486,39 @@ msgstr "Appliquer"
 
 msgctxt "SetPageCursor|"
 msgid "Finding the pointer"
-msgstr ""
+msgstr "Repérer le pointeur"
 
 msgctxt "SetPageCursor|"
 msgid ""
 "Saved for later — nothing on this build can act on these two yet, so nothing "
 "changes on screen until support is added."
 msgstr ""
+"Enregistré pour plus tard — rien dans cette version ne peut encore appliquer "
+"ces deux réglages : rien ne change à l'écran tant que la prise en charge "
+"n'est pas ajoutée."
 
 msgctxt "SetPageCursor|"
 msgid "Enlarge on shake"
-msgstr ""
+msgstr "Agrandir en secouant"
 
 msgctxt "SetPageCursor|"
 msgid "Exactly how many pixels the pointer will take up"
-msgstr ""
+msgstr "Le nombre exact de pixels que le pointeur occupera"
 
 msgctxt "SetPageCursor|"
 msgid ""
 "Bigger pointers are easier to follow on a large or high-resolution screen"
 msgstr ""
+"Les pointeurs plus grands sont plus faciles à suivre sur un grand écran ou "
+"un écran haute résolution"
 
 msgctxt "SetPageCursor|"
 msgid "Re-apply"
-msgstr ""
+msgstr "Réappliquer"
 
 msgctxt "SetPageCursor|"
 msgid "Pushes the theme and size to the compositor again"
-msgstr ""
+msgstr "Renvoie le thème et la taille au compositeur"
 
 msgctxt "SetPageDatetime|"
 msgid "Date & time"
@@ -24514,6 +24527,8 @@ msgstr "Date et heure"
 msgctxt "SetPageDatetime|"
 msgid "Time zone, automatic time, and how the bar clock shows the time."
 msgstr ""
+"Fuseau horaire, heure automatique et façon dont l'horloge de la barre "
+"affiche l'heure."
 
 msgctxt "SetPageDatetime|"
 msgid ""
@@ -24525,45 +24540,45 @@ msgstr ""
 #, qt-format
 msgctxt "SetPageDatetime|"
 msgid "Time zone set to %1."
-msgstr ""
+msgstr "Fuseau horaire défini sur %1."
 
 #, qt-format
 msgctxt "SetPageDatetime|"
 msgid "Could not change the time zone (error %1)."
-msgstr ""
+msgstr "Impossible de changer le fuseau horaire (erreur %1)."
 
 msgctxt "SetPageDatetime|"
 msgid "Automatic time zone off"
-msgstr ""
+msgstr "Fuseau horaire automatique désactivé"
 
 msgctxt "SetPageDatetime|"
 msgid "Automatic time zone on"
-msgstr ""
+msgstr "Fuseau horaire automatique activé"
 
 msgctxt "SetPageDatetime|"
 msgid "Needs an administrator · nothing changed"
-msgstr ""
+msgstr "Nécessite un administrateur · rien n'a changé"
 
 #, qt-format
 msgctxt "SetPageDatetime|"
 msgid "Zone is now %1"
-msgstr ""
+msgstr "Le fuseau est maintenant %1"
 
 msgctxt "SetPageDatetime|"
 msgid "Could not find your location · clock unchanged"
-msgstr ""
+msgstr "Impossible de trouver votre position · horloge inchangée"
 
 msgctxt "SetPageDatetime|"
 msgid "Time is now set automatically from the network."
-msgstr ""
+msgstr "L'heure est maintenant réglée automatiquement depuis le réseau."
 
 msgctxt "SetPageDatetime|"
 msgid "Automatic time is off."
-msgstr ""
+msgstr "L'heure automatique est désactivée."
 
 msgctxt "SetPageDatetime|"
 msgid "Could not change network time · permission was refused"
-msgstr ""
+msgstr "Impossible de modifier l'heure réseau · autorisation refusée"
 
 msgctxt "SetPageDatetime|"
 msgid "Clock"
@@ -24571,19 +24586,19 @@ msgstr "Horloge"
 
 msgctxt "SetPageDatetime|"
 msgid "24-hour"
-msgstr ""
+msgstr "24 heures"
 
 msgctxt "SetPageDatetime|"
 msgid "12-hour"
-msgstr ""
+msgstr "12 heures"
 
 msgctxt "SetPageDatetime|"
 msgid "automatic time could not be read"
-msgstr ""
+msgstr "impossible de lire l'heure automatique"
 
 msgctxt "SetPageDatetime|"
 msgid "Not readable"
-msgstr ""
+msgstr "Illisible"
 
 msgctxt "SetPageDatetime|"
 msgid "Reading"
@@ -24591,7 +24606,7 @@ msgstr "Lecture"
 
 msgctxt "SetPageDatetime|"
 msgid "Synced"
-msgstr ""
+msgstr "Synchronisée"
 
 msgctxt "SetPageDatetime|"
 msgid "Manual"
@@ -24599,21 +24614,23 @@ msgstr "Manuelle"
 
 msgctxt "SetPageDatetime|"
 msgid "Time zone and time"
-msgstr ""
+msgstr "Fuseau horaire et heure"
 
 msgctxt "SetPageDatetime|"
 msgid ""
 "The whole computer's time zone and clock. The system asks for permission "
 "before it changes either."
 msgstr ""
+"Le fuseau horaire et l'horloge de tout l'ordinateur. Le système demande "
+"l'autorisation avant de modifier l'un ou l'autre."
 
 msgctxt "SetPageDatetime|"
 msgid "Find a zone"
-msgstr ""
+msgstr "Trouver un fuseau"
 
 msgctxt "SetPageDatetime|"
 msgid "Type a city or region to narrow the list"
-msgstr ""
+msgstr "Saisissez une ville ou une région pour restreindre la liste"
 
 msgctxt "SetPageDatetime|"
 msgid "Search"
@@ -24625,27 +24642,27 @@ msgstr "Fuseau horaire"
 
 msgctxt "SetPageDatetime|"
 msgid "Waiting for permission…"
-msgstr ""
+msgstr "En attente de l'autorisation…"
 
 msgctxt "SetPageDatetime|"
 msgid "Chosen automatically from your location"
-msgstr ""
+msgstr "Choisi automatiquement d'après votre position"
 
 msgctxt "SetPageDatetime|"
 msgid "The current zone could not be read"
-msgstr ""
+msgstr "Impossible de lire le fuseau actuel"
 
 msgctxt "SetPageDatetime|"
 msgid "The list of zones could not be read"
-msgstr ""
+msgstr "Impossible de lire la liste des fuseaux"
 
 msgctxt "SetPageDatetime|"
 msgid "What the system clock uses"
-msgstr ""
+msgstr "Ce que l'horloge système utilise"
 
 msgctxt "SetPageDatetime|"
 msgid "No zone matches that search"
-msgstr ""
+msgstr "Aucun fuseau ne correspond à cette recherche"
 
 msgctxt "SetPageDatetime|"
 msgid "No match"
@@ -24653,19 +24670,19 @@ msgstr "Aucun résultat"
 
 msgctxt "SetPageDatetime|"
 msgid "Set time automatically"
-msgstr ""
+msgstr "Régler l'heure automatiquement"
 
 msgctxt "SetPageDatetime|"
 msgid "Keeps the clock in step with internet time servers"
-msgstr ""
+msgstr "Garde l'horloge synchronisée avec les serveurs de temps d'internet"
 
 msgctxt "SetPageDatetime|"
 msgid "The system clock could not be read"
-msgstr ""
+msgstr "Impossible de lire l'horloge système"
 
 msgctxt "SetPageDatetime|"
 msgid "Automatic time zone"
-msgstr ""
+msgstr "Fuseau horaire automatique"
 
 msgctxt "SetPageDatetime|"
 msgid ""
@@ -24673,93 +24690,102 @@ msgid ""
 "nearest zone. Coarse near borders. While it is on, the time zone picker "
 "above is locked so the two never disagree."
 msgstr ""
+"Sur option. Lit la position via le service de localisation du système et "
+"choisit le fuseau le plus proche. Peu précis près des frontières. Tant qu'il "
+"est activé, le sélecteur de fuseau ci-dessus est verrouillé pour que les "
+"deux ne divergent jamais."
 
 msgctxt "SetPageDatetime|"
 msgid ""
 "The automatic time zone tool is not installed. The clock stays as you set it."
 msgstr ""
+"L'outil de fuseau horaire automatique n'est pas installé. L'horloge reste "
+"telle que vous l'avez réglée."
 
 msgctxt "SetPageDatetime|"
 msgid "Your location may set the time zone"
-msgstr ""
+msgstr "Votre position peut définir le fuseau horaire"
 
 msgctxt "SetPageDatetime|"
 msgid "Off · nothing is reading your location"
-msgstr ""
+msgstr "Désactivé · rien ne lit votre position"
 
 msgctxt "SetPageDatetime|"
 msgid "Check location now"
-msgstr ""
+msgstr "Vérifier la position maintenant"
 
 msgctxt "SetPageDatetime|"
 msgid "Looks up the zone for where you are"
-msgstr ""
+msgstr "Cherche le fuseau de l'endroit où vous êtes"
 
 msgctxt "SetPageDatetime|"
 msgid "Check"
-msgstr ""
+msgstr "Vérifier"
 
 msgctxt "SetPageDatetime|"
 msgid "Focus timer"
-msgstr ""
+msgstr "Minuteur de concentration"
 
 msgctxt "SetPageDatetime|"
 msgid ""
 "Start it from the Clock app or the quick panel. Do Not Disturb is on while a "
 "focus block runs and goes back to how it was afterwards."
 msgstr ""
+"Lancez-le depuis l'application Horloge ou le panneau rapide. Ne pas déranger "
+"est activé pendant un bloc de concentration puis revient à son état "
+"précédent."
 
 msgctxt "SetPageDatetime|"
 msgid "Focus block"
-msgstr ""
+msgstr "Bloc de concentration"
 
 msgctxt "SetPageDatetime|"
 msgid "How long one stretch of work lasts"
-msgstr ""
+msgstr "Durée d'une période de travail"
 
 msgctxt "SetPageDatetime|"
 msgid "15 min"
-msgstr ""
+msgstr "15 min"
 
 msgctxt "SetPageDatetime|"
 msgid "20 min"
-msgstr ""
+msgstr "20 min"
 
 msgctxt "SetPageDatetime|"
 msgid "25 min"
-msgstr ""
+msgstr "25 min"
 
 msgctxt "SetPageDatetime|"
 msgid "30 min"
-msgstr ""
+msgstr "30 min"
 
 msgctxt "SetPageDatetime|"
 msgid "45 min"
-msgstr ""
+msgstr "45 min"
 
 msgctxt "SetPageDatetime|"
 msgid "50 min"
-msgstr ""
+msgstr "50 min"
 
 msgctxt "SetPageDatetime|"
 msgid "60 min"
-msgstr ""
+msgstr "60 min"
 
 msgctxt "SetPageDatetime|"
 msgid "90 min"
-msgstr ""
+msgstr "90 min"
 
 msgctxt "SetPageDatetime|"
 msgid "Short break"
-msgstr ""
+msgstr "Pause courte"
 
 msgctxt "SetPageDatetime|"
 msgid "Between blocks"
-msgstr ""
+msgstr "Entre les blocs"
 
 msgctxt "SetPageDatetime|"
 msgid "3 min"
-msgstr ""
+msgstr "3 min"
 
 msgctxt "SetPageDatetime|"
 msgid "5 min"
@@ -24771,151 +24797,157 @@ msgstr "10 min"
 
 msgctxt "SetPageDatetime|"
 msgid "Long break"
-msgstr ""
+msgstr "Pause longue"
 
 msgctxt "SetPageDatetime|"
 msgid "After every fourth block"
-msgstr ""
+msgstr "Après chaque quatrième bloc"
 
 msgctxt "SetPageDatetime|"
 msgid "Blocks per session"
-msgstr ""
+msgstr "Blocs par session"
 
 msgctxt "SetPageDatetime|"
 msgid "The session ends after this many"
-msgstr ""
+msgstr "La session se termine après ce nombre"
 
 msgctxt "SetPageDatetime|"
 msgid "2 blocks"
-msgstr ""
+msgstr "2 blocs"
 
 msgctxt "SetPageDatetime|"
 msgid "3 blocks"
-msgstr ""
+msgstr "3 blocs"
 
 msgctxt "SetPageDatetime|"
 msgid "4 blocks"
-msgstr ""
+msgstr "4 blocs"
 
 msgctxt "SetPageDatetime|"
 msgid "5 blocks"
-msgstr ""
+msgstr "5 blocs"
 
 msgctxt "SetPageDatetime|"
 msgid "6 blocks"
-msgstr ""
+msgstr "6 blocs"
 
 msgctxt "SetPageDatetime|"
 msgid "8 blocks"
-msgstr ""
+msgstr "8 blocs"
 
 msgctxt "SetPageDatetime|"
 msgid "Do Not Disturb while focusing"
-msgstr ""
+msgstr "Ne pas déranger pendant la concentration"
 
 msgctxt "SetPageDatetime|"
 msgid "Notifications wait until the block ends"
-msgstr ""
+msgstr "Les notifications attendent la fin du bloc"
 
 msgctxt "SetPageDatetime|"
 msgid "Start the next block by itself"
-msgstr ""
+msgstr "Démarrer le bloc suivant automatiquement"
 
 msgctxt "SetPageDatetime|"
 msgid "After a break, without asking"
-msgstr ""
+msgstr "Après une pause, sans demander"
 
 msgctxt "SetPageDatetime|"
 msgid "Chime when a block ends"
-msgstr ""
+msgstr "Carillon à la fin d'un bloc"
 
 msgctxt "SetPageDatetime|"
 msgid ""
 "Plays even while Do Not Disturb is on · follows the interface sounds switch"
 msgstr ""
+"Retentit même quand Ne pas déranger est activé · suit l'interrupteur des "
+"sons de l'interface"
 
 msgctxt "SetPageDatetime|"
 msgid "Bar clock"
-msgstr ""
+msgstr "Horloge de la barre"
 
 msgctxt "SetPageDatetime|"
 msgid ""
 "These settings change the bar clock straight away. The clock itself has no "
 "format switch."
 msgstr ""
+"Ces réglages modifient immédiatement l'horloge de la barre. L'horloge "
+"elle-même n'a pas de bouton de format."
 
 msgctxt "SetPageDatetime|"
 msgid "24-hour clock"
-msgstr ""
+msgstr "Horloge 24 heures"
 
 msgctxt "SetPageDatetime|"
 msgid "How the bar clock writes the hour"
-msgstr ""
+msgstr "Comment l'horloge de la barre écrit l'heure"
 
 msgctxt "SetPageDatetime|"
 msgid "Show seconds"
-msgstr ""
+msgstr "Afficher les secondes"
 
 msgctxt "SetPageDatetime|"
 msgid "The bar clock ticks every second"
-msgstr ""
+msgstr "L'horloge de la barre avance chaque seconde"
 
 msgctxt "SetPageDatetime|"
 msgid "Bar clock zone"
-msgstr ""
+msgstr "Fuseau de l'horloge de la barre"
 
 #, qt-format
 msgctxt "SetPageDatetime|"
 msgid "Follows the system · %1"
-msgstr ""
+msgstr "Suit le système · %1"
 
 msgctxt "SetPageDatetime|"
 msgid "Follows the system"
-msgstr ""
+msgstr "Suit le système"
 
 #, qt-format
 msgctxt "SetPageDatetime|"
 msgid "Its own zone %1 · the system uses %2"
-msgstr ""
+msgstr "Fuseau propre %1 · le système utilise %2"
 
 #, qt-format
 msgctxt "SetPageDatetime|"
 msgid "Its own zone %1"
-msgstr ""
+msgstr "Fuseau propre %1"
 
 msgctxt "SetPageDatetime|"
 msgid "Use system"
-msgstr ""
+msgstr "Utiliser celui du système"
 
 msgctxt "SetPageDatetime|"
 msgid ""
 "The bar clock reads these keys live. No format switch lives on the clock "
 "itself."
 msgstr ""
+"L'horloge de la barre lit ces clés en direct. Aucun bouton de format "
+"n'existe sur l'horloge elle-même."
 
 msgctxt "SetPageDatetime|"
 msgid "24-HOUR"
-msgstr ""
+msgstr "24 HEURES"
 
 msgctxt "SetPageDatetime|"
 msgid "How the Line writes the hour"
-msgstr ""
+msgstr "Comment la Ligne écrit l'heure"
 
 msgctxt "SetPageDatetime|"
 msgid "SECONDS"
-msgstr ""
+msgstr "SECONDES"
 
 msgctxt "SetPageDatetime|"
 msgid "Show the ticking second"
-msgstr ""
+msgstr "Afficher la trotteuse"
 
 msgctxt "SetPageDatetime|"
 msgid "TIME ZONE"
-msgstr ""
+msgstr "FUSEAU HORAIRE"
 
 msgctxt "SetPageDatetime|"
 msgid "AUTO ZONE"
-msgstr ""
+msgstr "FUSEAU AUTO"
 
 msgctxt "SetPageDatetime|"
 msgid "NOTE"
@@ -24923,11 +24955,11 @@ msgstr "NOTE"
 
 msgctxt "SetPageDatetime|"
 msgid "Current zone"
-msgstr ""
+msgstr "Fuseau actuel"
 
 msgctxt "SetPageDatetime|"
 msgid "How the clock on the Line writes the time."
-msgstr ""
+msgstr "Comment l'horloge de la Ligne écrit l'heure."
 
 msgctxt "SetPageDisplay|"
 msgid "Display"
@@ -24936,77 +24968,80 @@ msgstr "Affichage"
 msgctxt "SetPageDisplay|"
 msgid "Resolution, refresh rate, brightness and Night light."
 msgstr ""
+"Résolution, fréquence de rafraîchissement, luminosité et Éclairage nocturne."
 
 msgctxt "SetPageDisplay|"
 msgid "Could not read the list of screens."
-msgstr ""
+msgstr "Impossible de lire la liste des écrans."
 
 msgctxt "SetPageDisplay|"
 msgid "The screen change was not accepted."
-msgstr ""
+msgstr "Le changement d'écran n'a pas été accepté."
 
 msgctxt "SetPageDisplay|"
 msgid "Extend normally"
-msgstr ""
+msgstr "Étendre normalement"
 
 msgctxt "SetPageDisplay|"
 msgid "Each screen has its own desktop"
-msgstr ""
+msgstr "Chaque écran a son propre bureau"
 
 #, qt-format
 msgctxt "SetPageDisplay|"
 msgid "Mirror %1"
-msgstr ""
+msgstr "Dupliquer %1"
 
 msgctxt "SetPageDisplay|"
 msgid "Mirroring needs two connected outputs."
-msgstr ""
+msgstr "La duplication nécessite deux sorties connectées."
 
 msgctxt "SetPageDisplay|"
 msgid "Pick the output that should become the duplicate."
-msgstr ""
+msgstr "Choisissez la sortie qui doit devenir le doublon."
 
 msgctxt "SetPageDisplay|"
 msgid "This output stays extended, with its own desktop area."
-msgstr ""
+msgstr "Cette sortie reste étendue, avec sa propre zone de bureau."
 
 msgctxt "SetPageDisplay|"
 msgid "System default"
-msgstr ""
+msgstr "Défaut du système"
 
 msgctxt "SetPageDisplay|"
 msgid "Use the screen's own colours"
-msgstr ""
+msgstr "Utiliser les couleurs propres de l'écran"
 
 msgctxt "SetPageDisplay|"
 msgid "display layout"
-msgstr ""
+msgstr "disposition des écrans"
 
 msgctxt "SetPageDisplay|"
 msgid "display mirror"
-msgstr ""
+msgstr "duplication d'écran"
 
 msgctxt "SetPageDisplay|"
 msgid "Could not save the screen layout for the next sign-in."
 msgstr ""
+"Impossible d'enregistrer la disposition des écrans pour la prochaine "
+"connexion."
 
 msgctxt "SetPageDisplay|"
 msgid "Displays"
-msgstr ""
+msgstr "Écrans"
 
 msgctxt "SetPageDisplay|"
 msgid "1 display"
-msgstr ""
+msgstr "1 écran"
 
 #, qt-format
 msgctxt "SetPageDisplay|"
 msgid "%1 displays"
-msgstr ""
+msgstr "%1 écrans"
 
 #, qt-format
 msgctxt "SetPageDisplay|"
 msgid "scale %1×"
-msgstr ""
+msgstr "échelle %1×"
 
 msgctxt "SetPageDisplay|"
 msgid "Selected"
@@ -25014,48 +25049,51 @@ msgstr "Sélectionné"
 
 msgctxt "SetPageDisplay|"
 msgid "Primary"
-msgstr ""
+msgstr "Principal"
 
 msgctxt "SetPageDisplay|"
 msgid "No display found"
-msgstr ""
+msgstr "Aucun écran trouvé"
 
 msgctxt "SetPageDisplay|"
 msgid "No screen answered · the desktop may not be running under Hyprland"
 msgstr ""
+"Aucun écran n'a répondu · le bureau ne tourne peut-être pas sous Hyprland"
 
 msgctxt "SetPageDisplay|"
 msgid "Keep this display setting?"
-msgstr ""
+msgstr "Conserver ce réglage d'affichage ?"
 
 msgctxt "SetPageDisplay|"
 msgid ""
 "If you cannot read this, wait. The previous setting comes back on its own."
 msgstr ""
+"Si vous ne pouvez pas lire ceci, attendez. Le réglage précédent revient tout "
+"seul."
 
 msgctxt "SetPageDisplay|"
 msgid "Going back in "
-msgstr ""
+msgstr "Retour dans "
 
 msgctxt "SetPageDisplay|"
 msgid " second"
-msgstr ""
+msgstr " seconde"
 
 msgctxt "SetPageDisplay|"
 msgid " seconds"
-msgstr ""
+msgstr " secondes"
 
 msgctxt "SetPageDisplay|"
 msgid "The new "
-msgstr ""
+msgstr "Nouveau réglage : "
 
 msgctxt "SetPageDisplay|"
 msgid " is in use · keep it or undo"
-msgstr ""
+msgstr " en cours d'utilisation · conserver ou annuler"
 
 msgctxt "SetPageDisplay|"
 msgid "Keep"
-msgstr ""
+msgstr "Conserver"
 
 msgctxt "SetPageDisplay|"
 msgid "Undo"
@@ -25063,100 +25101,108 @@ msgstr "Annuler"
 
 msgctxt "SetPageDisplay|"
 msgid "Resolution and refresh"
-msgstr ""
+msgstr "Résolution et fréquence"
 
 msgctxt "SetPageDisplay|"
 msgid ""
 "Only the modes your display supports are offered. A change is undone "
 "automatically if you do not confirm it."
 msgstr ""
+"Seuls les modes pris en charge par votre écran sont proposés. Un changement "
+"est annulé automatiquement si vous ne le confirmez pas."
 
 msgctxt "SetPageDisplay|"
 msgid "Resolution"
-msgstr ""
+msgstr "Résolution"
 
 #, qt-format
 msgctxt "SetPageDisplay|"
 msgid "Size of the picture on %1"
-msgstr ""
+msgstr "Taille de l'image sur %1"
 
 msgctxt "SetPageDisplay|"
 msgid "Refresh rate"
-msgstr ""
+msgstr "Fréquence de rafraîchissement"
 
 msgctxt "SetPageDisplay|"
 msgid "How often the screen redraws"
-msgstr ""
+msgstr "Fréquence de redessin de l'écran"
 
 msgctxt "SetPageDisplay|"
 msgid "Scale"
-msgstr ""
+msgstr "Échelle"
 
 msgctxt "SetPageDisplay|"
 msgid "Make text and apps larger or smaller"
-msgstr ""
+msgstr "Agrandit ou réduit le texte et les applications"
 
 msgctxt "SetPageDisplay|"
 msgid "Colour and comfort"
-msgstr ""
+msgstr "Couleur et confort"
 
 msgctxt "SetPageDisplay|"
 msgid ""
 "Night light warms the screen colours. It is the same switch as in the flyout."
 msgstr ""
+"L'éclairage nocturne réchauffe les couleurs de l'écran. C'est le même "
+"interrupteur que dans le panneau déroulant."
 
 msgctxt "SetPageDisplay|"
 msgid ""
 "Night light needs the wlsunset package. Without it the switch stays off."
 msgstr ""
+"L'éclairage nocturne nécessite le paquet wlsunset. Sans lui, l'interrupteur "
+"reste désactivé."
 
 msgctxt "SetPageDisplay|"
 msgid "Brightness"
-msgstr ""
+msgstr "Luminosité"
 
 msgctxt "SetPageDisplay|"
 msgid "How bright the built-in screen is"
-msgstr ""
+msgstr "Luminosité de l'écran intégré"
 
 msgctxt "SetPageDisplay|"
 msgid "This machine reports no backlight"
-msgstr ""
+msgstr "Cet ordinateur ne signale aucun rétroéclairage"
 
 msgctxt "SetPageDisplay|"
 msgid "This computer has no controllable backlight"
-msgstr ""
+msgstr "Cet ordinateur n'a pas de rétroéclairage contrôlable"
 
 msgctxt "SetPageDisplay|"
 msgid "Night light"
-msgstr ""
+msgstr "Éclairage nocturne"
 
 msgctxt "SetPageDisplay|"
 msgid "Warmer colours in the evening"
-msgstr ""
+msgstr "Couleurs plus chaudes le soir"
 
 msgctxt "SetPageDisplay|"
 msgid "on"
-msgstr ""
+msgstr "activé"
 
 msgctxt "SetPageDisplay|"
 msgid "off"
-msgstr ""
+msgstr "désactivé"
 
 msgctxt "SetPageDisplay|"
 msgid "Night light needs the wlsunset package"
-msgstr ""
+msgstr "L'éclairage nocturne nécessite le paquet wlsunset"
 
 msgctxt "SetPageDisplay|"
 msgid "Warmth"
-msgstr ""
+msgstr "Chaleur"
 
 msgctxt "SetPageDisplay|"
 msgid "Lower is warmer · 6500 K is daylight, 4000 K is a warm room"
 msgstr ""
+"Plus bas = plus chaud · 6500 K est la lumière du jour, 4000 K une pièce "
+"chaleureuse"
 
 msgctxt "SetPageDisplay|"
 msgid "Turn on Night light first"
-msgstr ""
+msgstr "Activez d'abord l'Éclairage nocturne"
 
 msgctxt "SetPageDisplay|"
 msgid "When"
@@ -25165,122 +25211,130 @@ msgstr "Quand"
 msgctxt "SetPageDisplay|"
 msgid "Evenings run 8 pm to 6 am · Custom uses your own hours"
 msgstr ""
+"Les soirées vont de 20 h à 6 h · Personnalisé utilise vos propres horaires"
 
 msgctxt "SetPageDisplay|"
 msgid "Until sign-out"
-msgstr ""
+msgstr "Jusqu'à la déconnexion"
 
 msgctxt "SetPageDisplay|"
 msgid "Evenings"
-msgstr ""
+msgstr "Soirées"
 
 msgctxt "SetPageDisplay|"
 msgid "Custom"
-msgstr ""
+msgstr "Personnalisé"
 
 msgctxt "SetPageDisplay|"
 msgid "Warm from"
-msgstr ""
+msgstr "Chaud à partir de"
 
 msgctxt "SetPageDisplay|"
 msgid "When the warmer colours start"
-msgstr ""
+msgstr "Quand les couleurs plus chaudes commencent"
 
 msgctxt "SetPageDisplay|"
 msgid "Cool again"
-msgstr ""
+msgstr "Retour au froid"
 
 msgctxt "SetPageDisplay|"
 msgid "When the colours go back to normal"
-msgstr ""
+msgstr "Quand les couleurs redeviennent normales"
 
 msgctxt "SetPageDisplay|"
 msgid "ICC display"
-msgstr ""
+msgstr "Écran ICC"
 
 msgctxt "SetPageDisplay|"
 msgid "Which screen gets the profile"
-msgstr ""
+msgstr "Quel écran reçoit le profil"
 
 msgctxt "SetPageDisplay|"
 msgid "Colour profiles need the colormgr package, which is missing"
-msgstr ""
+msgstr "Les profils de couleur nécessitent le paquet colormgr, qui est absent"
 
 msgctxt "SetPageDisplay|"
 msgid "ICC profile"
-msgstr ""
+msgstr "Profil ICC"
 
 msgctxt "SetPageDisplay|"
 msgid "Colour profiles found on this computer"
-msgstr ""
+msgstr "Profils de couleur trouvés sur cet ordinateur"
 
 msgctxt "SetPageDisplay|"
 msgid "No colour profile files were found"
-msgstr ""
+msgstr "Aucun fichier de profil de couleur trouvé"
 
 msgctxt "SetPageDisplay|"
 msgid "Apply ICC"
-msgstr ""
+msgstr "Appliquer l'ICC"
 
 msgctxt "SetPageDisplay|"
 msgid "System default switches it off · a profile is applied again at sign-in"
 msgstr ""
+"Défaut du système le désactive · un profil est réappliqué à la connexion"
 
 msgctxt "SetPageDisplay|"
 msgid "Apply profile"
-msgstr ""
+msgstr "Appliquer le profil"
 
 msgctxt "SetPageDisplay|"
 msgid "Ten-Foot Mode"
-msgstr ""
+msgstr "Mode Ten-Foot"
 
 msgctxt "SetPageDisplay|"
 msgid ""
 "Turns a TV screen into a full-screen media browser · off keeps it an "
 "ordinary desktop"
 msgstr ""
+"Transforme un écran de télévision en navigateur multimédia plein écran · "
+"désactivé, il reste un bureau ordinaire"
 
 msgctxt "SetPageDisplay|"
 msgid "Orientation and sync"
-msgstr ""
+msgstr "Orientation et synchronisation"
 
 msgctxt "SetPageDisplay|"
 msgid "Sync"
-msgstr ""
+msgstr "Synchronisation"
 
 msgctxt "SetPageDisplay|"
 msgid ""
 "A rotation asks you to keep or undo it, just like a resolution change, in "
 "case the screen becomes unreadable."
 msgstr ""
+"Une rotation vous demande de la conserver ou de l'annuler, comme un "
+"changement de résolution, au cas où l'écran deviendrait illisible."
 
 msgctxt "SetPageDisplay|"
 msgid "Orientation"
-msgstr ""
+msgstr "Orientation"
 
 msgctxt "SetPageDisplay|"
 msgid "Landscape"
-msgstr ""
+msgstr "Paysage"
 
 msgctxt "SetPageDisplay|"
 msgid "Portrait"
-msgstr ""
+msgstr "Portrait"
 
 msgctxt "SetPageDisplay|"
 msgid "Landscape flipped"
-msgstr ""
+msgstr "Paysage inversé"
 
 msgctxt "SetPageDisplay|"
 msgid "Portrait flipped"
-msgstr ""
+msgstr "Portrait inversé"
 
 msgctxt "SetPageDisplay|"
 msgid "Adaptive sync"
-msgstr ""
+msgstr "Synchronisation adaptative"
 
 msgctxt "SetPageDisplay|"
 msgid "Smoother in games · if the desktop flickers, use Fullscreen only"
 msgstr ""
+"Plus fluide dans les jeux · si le bureau scintille, utilisez Plein écran "
+"uniquement"
 
 msgctxt "SetPageDisplay|"
 msgid "Off"
@@ -25292,11 +25346,11 @@ msgstr "Activé"
 
 msgctxt "SetPageDisplay|"
 msgid "Fullscreen only"
-msgstr ""
+msgstr "Plein écran uniquement"
 
 msgctxt "SetPageDisplay|"
 msgid "Arrange displays"
-msgstr ""
+msgstr "Organiser les écrans"
 
 msgctxt "SetPageDisplay|"
 msgid ""
@@ -25304,48 +25358,52 @@ msgid ""
 "confirmed, exactly like a resolution change, so a bad layout rolls back "
 "instead of becoming the next boot."
 msgstr ""
+"Faites glisser chaque sortie pour qu'elle corresponde à votre bureau. La "
+"commande est préparée puis confirmée, comme un changement de résolution : "
+"une mauvaise disposition est annulée au lieu de devenir celle du prochain "
+"démarrage."
 
 #, qt-format
 msgctxt "SetPageDisplay|"
 msgid "Screen %1. Arrow keys move it."
-msgstr ""
+msgstr "Écran %1. Les flèches le déplacent."
 
 msgctxt "SetPageDisplay|"
 msgid "Selected output"
-msgstr ""
+msgstr "Sortie sélectionnée"
 
 #, qt-format
 msgctxt "SetPageDisplay|"
 msgid "Placed at %1 · click or drag a screen, then apply"
-msgstr ""
+msgstr "Placé en %1 · cliquez ou faites glisser un écran, puis appliquez"
 
 msgctxt "SetPageDisplay|"
 msgid "Click or drag a screen, then apply the layout"
-msgstr ""
+msgstr "Cliquez ou faites glisser un écran, puis appliquez la disposition"
 
 msgctxt "SetPageDisplay|"
 msgid "Layout"
-msgstr ""
+msgstr "Disposition"
 
 msgctxt "SetPageDisplay|"
 msgid "Ready to apply · you can undo it for 15 seconds"
-msgstr ""
+msgstr "Prêt à appliquer · annulable pendant 15 secondes"
 
 msgctxt "SetPageDisplay|"
 msgid "Matches the current layout"
-msgstr ""
+msgstr "Correspond à la disposition actuelle"
 
 msgctxt "SetPageDisplay|"
 msgid "Apply layout"
-msgstr ""
+msgstr "Appliquer la disposition"
 
 msgctxt "SetPageDisplay|"
 msgid "Start over"
-msgstr ""
+msgstr "Recommencer"
 
 msgctxt "SetPageDisplay|"
 msgid "Puts the screens back where they are now"
-msgstr ""
+msgstr "Remet les écrans là où ils sont actuellement"
 
 msgctxt "SetPageDisplay|"
 msgid "Reset"
@@ -25353,42 +25411,44 @@ msgstr "Réinitialiser"
 
 msgctxt "SetPageDisplay|"
 msgid "Mirror displays"
-msgstr ""
+msgstr "Dupliquer les écrans"
 
 msgctxt "SetPageDisplay|"
 msgid ""
 "Show one screen on another. Like resolution changes, it can be undone for "
 "fifteen seconds."
 msgstr ""
+"Affiche un écran sur un autre. Comme les changements de résolution, c'est "
+"annulable pendant quinze secondes."
 
 msgctxt "SetPageDisplay|"
 msgid "MIRROR"
-msgstr ""
+msgstr "DUPLIQUER"
 
 msgctxt "SetPageDisplay|"
 msgid "Needs two"
-msgstr ""
+msgstr "Nécessite deux écrans"
 
 msgctxt "SetPageDisplay|"
 msgid "Connect a second screen to mirror"
-msgstr ""
+msgstr "Connectez un second écran pour dupliquer"
 
 msgctxt "SetPageDisplay|"
 msgid "Mirror screen"
-msgstr ""
+msgstr "Dupliquer l'écran"
 
 #, qt-format
 msgctxt "SetPageDisplay|"
 msgid "Shows a copy of another · now %1"
-msgstr ""
+msgstr "Affiche une copie d'un autre · actuellement %1"
 
 msgctxt "SetPageDisplay|"
 msgid "The screen that shows a copy of another"
-msgstr ""
+msgstr "L'écran qui affiche une copie d'un autre"
 
 msgctxt "SetPageDisplay|"
 msgid "Needs a second display connected"
-msgstr ""
+msgstr "Nécessite un second écran connecté"
 
 msgctxt "SetPageDisplay|"
 msgid "Show"
@@ -25396,27 +25456,27 @@ msgstr "Afficher"
 
 msgctxt "SetPageDisplay|"
 msgid "Mirror"
-msgstr ""
+msgstr "Dupliquer"
 
 msgctxt "SetPageDisplay|"
 msgid "Matches the current mirroring"
-msgstr ""
+msgstr "Correspond à la duplication actuelle"
 
 msgctxt "SetPageDisplay|"
 msgid "Apply mirror"
-msgstr ""
+msgstr "Appliquer la duplication"
 
 msgctxt "SetPageDisplay|"
 msgid "Keeps the mirroring as it is now"
-msgstr ""
+msgstr "Conserve la duplication telle qu'elle est maintenant"
 
 msgctxt "SetPageDisplay|"
 msgid "Could not list colour profiles."
-msgstr ""
+msgstr "Impossible de lister les profils de couleur."
 
 msgctxt "SetPageDisplay|"
 msgid "Could not change the brightness."
-msgstr ""
+msgstr "Impossible de modifier la luminosité."
 
 msgctxt "SetPageDisplay|"
 msgid "Wallpaper"
@@ -25427,6 +25487,8 @@ msgid ""
 "Living wallpaper, Starlight and the 3D sky are set on Appearance, beside the "
 "paint they share."
 msgstr ""
+"Le fond d'écran vivant, Starlight et le ciel 3D se règlent dans Apparence, à "
+"côté de la peinture qu'ils partagent."
 
 msgctxt "SetPageDisplay|"
 msgid "Desktop sky"
@@ -25434,7 +25496,7 @@ msgstr "Ciel du bureau"
 
 msgctxt "SetPageDisplay|"
 msgid "Starlight, Layers, or a picture"
-msgstr ""
+msgstr "Starlight, Couches ou une image"
 
 msgctxt "SetPageDisplay|"
 msgid "Also on this machine"
@@ -25458,7 +25520,7 @@ msgstr "Bluetooth"
 
 msgctxt "SetPageDisplay|"
 msgid "Pair headphones, speakers and other devices"
-msgstr ""
+msgstr "Associez casques, enceintes et autres appareils"
 
 msgctxt "SetPageDisplay|"
 msgid "Sound"
@@ -25474,23 +25536,26 @@ msgstr "Imprimantes et scanners"
 
 msgctxt "SetPageDisplay|"
 msgid "Add a printer and see what is printing"
-msgstr ""
+msgstr "Ajouter une imprimante et voir ce qui s'imprime"
 
 msgctxt "SetPageDisplay|"
 msgid "If you cannot read this, wait — the previous setting comes back"
 msgstr ""
+"Si vous ne pouvez pas lire ceci, attendez — le réglage précédent revient"
 
 msgctxt "SetPageDisplay|"
 msgid "Click or drag a rectangle, then apply the staged layout."
 msgstr ""
+"Cliquez ou faites glisser un rectangle, puis appliquez la disposition "
+"préparée."
 
 msgctxt "SetPageDisplay|"
 msgid "Layout command"
-msgstr ""
+msgstr "Commande de disposition"
 
 msgctxt "SetPageDisplay|"
 msgid "Reset draft"
-msgstr ""
+msgstr "Réinitialiser le brouillon"
 
 msgctxt "SetPageDisplay|"
 msgid ""
@@ -25498,101 +25563,116 @@ msgid ""
 "This uses the same fifteen-second Keep/Undo path as resolution and "
 "arrangement changes."
 msgstr ""
+"Duplique une sortie sur une autre avec le mot-clé de moniteur miroir de "
+"Hyprland. Utilise le même parcours Conserver/Annuler de quinze secondes que "
+"les changements de résolution et de disposition."
 
 msgctxt "SetPageDisplay|"
 msgid "Mirror output"
-msgstr ""
+msgstr "Sortie dupliquée"
 
 msgctxt "SetPageDisplay|"
 msgid "The screen that stops being an independent desktop."
-msgstr ""
+msgstr "L'écran qui cesse d'être un bureau indépendant."
 
 msgctxt "SetPageDisplay|"
 msgid "Mirror command"
-msgstr ""
+msgstr "Commande de duplication"
 
 msgctxt "SetPageDisplay|"
 msgid "Connect a second output before offering a duplicate display."
-msgstr ""
+msgstr "Connectez une seconde sortie avant de proposer un écran dupliqué."
 
 msgctxt "SetPageDisplay|"
 msgid "Reset mirror"
-msgstr ""
+msgstr "Réinitialiser la duplication"
 
 msgctxt "SetPageDisplay|"
 msgid "Do not duplicate another output"
-msgstr ""
+msgstr "Ne pas dupliquer une autre sortie"
 
 msgctxt "SetPageDisplay|"
 msgid "DISPLAY"
-msgstr ""
+msgstr "ÉCRAN"
 
 msgctxt "SetPageDisplay|"
 msgid "Hyprland is not reporting any monitor"
-msgstr ""
+msgstr "Hyprland ne signale aucun moniteur"
 
 msgctxt "SetPageDisplay|"
 msgid "Orientation & sync"
-msgstr ""
+msgstr "Orientation et synchronisation"
 
 msgctxt "SetPageDisplay|"
 msgid "A rotation goes through the same confirm-or-revert as a mode"
-msgstr ""
+msgstr "Une rotation passe par le même confirmer-ou-annuler qu'un mode"
 
 msgctxt "SetPageDisplay|"
 msgid "Lets the display match its refresh rate to what is being drawn."
 msgstr ""
+"Permet à l'écran d'adapter sa fréquence de rafraîchissement à ce qui est "
+"affiché."
 
 msgctxt "SetPageDisplay|"
 msgid "Brightness & colour"
-msgstr ""
+msgstr "Luminosité et couleur"
 
 msgctxt "SetPageDisplay|"
 msgid "Night Light"
-msgstr ""
+msgstr "Éclairage nocturne"
 
 msgctxt "SetPageDisplay|"
 msgid "Warms the whole screen. Same switch as the flyout — not a second pill."
 msgstr ""
+"Réchauffe tout l'écran. Même interrupteur que le panneau déroulant — pas une "
+"seconde pastille."
 
 msgctxt "SetPageDisplay|"
 msgid "Lower is warmer. 6500 K is daylight; 4000 K is a warm room."
 msgstr ""
+"Plus bas = plus chaud. 6500 K est la lumière du jour ; 4000 K, une pièce "
+"chaleureuse."
 
 msgctxt "SetPageDisplay|"
 msgid "Evenings are 8pm–6am. Custom lets this machine keep its own hours."
 msgstr ""
+"Les soirées vont de 20 h à 6 h. Personnalisé permet à cet ordinateur d'avoir "
+"ses propres horaires."
 
 msgctxt "SetPageDisplay|"
 msgid "Start of the custom Night Light window."
-msgstr ""
+msgstr "Début de la plage personnalisée de l'Éclairage nocturne."
 
 msgctxt "SetPageDisplay|"
 msgid "End of the custom Night Light window."
-msgstr ""
+msgstr "Fin de la plage personnalisée de l'Éclairage nocturne."
 
 msgctxt "SetPageDisplay|"
 msgid "The output that receives the profile."
-msgstr ""
+msgstr "La sortie qui reçoit le profil."
 
 msgctxt "SetPageDisplay|"
 msgid "Turn off the ICC override for this output"
-msgstr ""
+msgstr "Désactiver le remplacement ICC pour cette sortie"
 
 msgctxt "SetPageDisplay|"
 msgid ""
 "System default turns the override off; a profile is re-applied at login."
 msgstr ""
+"Défaut du système désactive le remplacement ; un profil est réappliqué à la "
+"connexion."
 
 msgctxt "SetPageDisplay|"
 msgid "The painted desktop"
-msgstr ""
+msgstr "Le bureau peint"
 
 msgctxt "SetPageDisplay|"
 msgid ""
 "Living wallpaper, Starlight and the 3D sky are set on Background, beside the "
 "sky they paint."
 msgstr ""
+"Le fond d'écran vivant, Starlight et le ciel 3D se règlent dans "
+"Arrière-plan, à côté du ciel qu'ils peignent."
 
 msgctxt "SetPageDisplay|"
 msgid "Background"
@@ -25600,11 +25680,11 @@ msgstr "Arrière-plan"
 
 msgctxt "SetPageDisplay|"
 msgid "Starlight, or a numbered still"
-msgstr ""
+msgstr "Starlight ou une image numérotée"
 
 msgctxt "SetPageDisplay|"
 msgid "Wi-Fi, Bluetooth, sound, printers — the same Devices story."
-msgstr ""
+msgstr "Wi-Fi, Bluetooth, son, imprimantes — la même histoire que Appareils."
 
 msgctxt "SetPageDisplay|"
 msgid "Scan, join, forget"
@@ -25616,17 +25696,19 @@ msgstr "Sortie par défaut — touchez une pierre, sans terminal"
 
 msgctxt "SetPageDisplay|"
 msgid "Makes everything larger without changing the resolution."
-msgstr ""
+msgstr "Agrandit tout sans changer la résolution."
 
 msgctxt "SetPageDisplay|"
 msgid ""
 "Turns an HDMI screen into a full-screen media browser you drive from the "
 "couch. Off leaves it an ordinary desktop."
 msgstr ""
+"Transforme un écran HDMI en navigateur multimédia plein écran que l'on "
+"pilote depuis le canapé. Désactivé, il reste un bureau ordinaire."
 
 msgctxt "SetPageDisplay|"
 msgid "That normally means this shell is not running under Hyprland."
-msgstr ""
+msgstr "Cela signifie normalement que ce shell ne tourne pas sous Hyprland."
 
 msgctxt "SetPageDisplay|"
 msgid "Resolution, refresh, brightness, and the paint behind your windows."
@@ -25639,25 +25721,28 @@ msgstr "Barre des tâches"
 
 msgctxt "SetPageDock|"
 msgid "The bar along the bottom of the screen."
-msgstr ""
+msgstr "La barre en bas de l'écran."
 
 msgctxt "SetPageDock|"
 msgid "The bar"
-msgstr ""
+msgstr "La barre"
 
 msgctxt "SetPageDock|"
 msgid ""
 "Right-click a running app on the bar to pin or unpin it. Icon size and fade "
 "are the taskbar's own settings."
 msgstr ""
+"Faites un clic droit sur une application en cours dans la barre pour "
+"l'épingler ou la désépingler. La taille des icônes et le fondu sont des "
+"réglages propres à la barre des tâches."
 
 msgctxt "SetPageDock|"
 msgid "Start menu style"
-msgstr ""
+msgstr "Style du menu Démarrer"
 
 msgctxt "SetPageDock|"
 msgid "Daily is the launcher · Classic is the older layout"
-msgstr ""
+msgstr "Quotidien est le lanceur · Classique est l'ancienne disposition"
 
 msgctxt "SetPageDock|"
 msgid "Daily"
@@ -25665,17 +25750,20 @@ msgstr "Tous les jours"
 
 msgctxt "SetPageDock|"
 msgid "Classic"
-msgstr ""
+msgstr "Classique"
 
 msgctxt "SetPageDock|"
 msgid "Pinned apps"
-msgstr ""
+msgstr "Applications épinglées"
 
 msgctxt "SetPageDock|"
 msgid ""
 "Right-click an app in Start or on the bar: Pin to bar, Add to desktop. The "
 "five built-in icons stay; extras you add are listed here."
 msgstr ""
+"Faites un clic droit sur une application dans Démarrer ou sur la barre : "
+"Épingler à la barre, Ajouter au bureau. Les cinq icônes intégrées restent ; "
+"les ajouts figurent ici."
 
 msgctxt "SetPageDock|"
 msgid "Remove"
@@ -25683,11 +25771,13 @@ msgstr "Retirer"
 
 msgctxt "SetPageDock|"
 msgid "Add an app"
-msgstr ""
+msgstr "Ajouter une application"
 
 msgctxt "SetPageDock|"
 msgid "Opens Start · right-click an app, then Pin to bar"
 msgstr ""
+"Ouvre Démarrer · faites un clic droit sur une application, puis Épingler à "
+"la barre"
 
 msgctxt "SetPageDock|"
 msgid "Also on this machine"
@@ -25699,7 +25789,7 @@ msgstr "Horloge"
 
 msgctxt "SetPageDock|"
 msgid "24-hour and seconds are in Date & time"
-msgstr ""
+msgstr "Le format 24 heures et les secondes sont dans Date et heure"
 
 msgctxt "SetPageDock|"
 msgid "Desktop widgets"
@@ -25707,51 +25797,60 @@ msgstr "Widgets du bureau"
 
 msgctxt "SetPageDock|"
 msgid "The clock and tiles on the wallpaper"
-msgstr ""
+msgstr "L'horloge et les tuiles sur le fond d'écran"
 
 msgctxt "SetPageDock|"
 msgid "On the bar"
-msgstr ""
+msgstr "Sur la barre"
 
 msgctxt "SetPageDock|"
 msgid "Swirls, hover, music visualiser and lyrics · in Appearance"
-msgstr ""
+msgstr "Volutes, survol, visualiseur de musique et paroles · dans Apparence"
 
 msgctxt "SetPageDock|"
 msgid "The Line"
-msgstr ""
+msgstr "La Ligne"
 
 msgctxt "SetPageDock|"
 msgid ""
 "Right-click a running app on the Line to pin or unpin it. Icon size and "
 "dissolve are the taskbar's own settings."
 msgstr ""
+"Faites un clic droit sur une application en cours dans la Ligne pour "
+"l'épingler ou la désépingler. La taille des icônes et la dissolution sont "
+"des réglages propres à la barre des tâches."
 
 msgctxt "SetPageDock|"
 msgid "Swirls, hover, the music visualizer, and lyrics — Appearance"
-msgstr ""
+msgstr "Volutes, survol, visualiseur de musique et paroles — Apparence"
 
 msgctxt "SetPageDock|"
 msgid "Daily is the launcher; Classic keeps the Atrium"
-msgstr ""
+msgstr "Quotidien est le lanceur ; Classique conserve l'Atrium"
 
 msgctxt "SetPageDock|"
 msgid "24-hour and seconds are set under Date & time"
-msgstr ""
+msgstr "Le format 24 heures et les secondes se règlent dans Date et heure"
 
 msgctxt "SetPageDock|"
 msgid "Six chips on the wallpaper — not this taskbar clock"
 msgstr ""
+"Six puces sur le fond d'écran — pas cette horloge de la barre des tâches"
 
 msgctxt "SetPageDock|"
 msgid ""
 "Right-click an app in Start or on the bar: Pin to bar, Add to desktop. The "
 "five shipped icons stay; extras you add are listed here."
 msgstr ""
+"Faites un clic droit sur une application dans Démarrer ou sur la barre : "
+"Épingler à la barre, Ajouter au bureau. Les cinq icônes livrées restent ; "
+"les ajouts figurent ici."
 
 msgctxt "SetPageDock|"
 msgid "Opens Start — right-click any app, then Pin to bar or Add to desktop"
 msgstr ""
+"Ouvre Démarrer — faites un clic droit sur une application, puis Épingler à "
+"la barre ou Ajouter au bureau"
 
 msgctxt "SetPageDock|"
 msgid "The Line along the bottom of the screen."
@@ -26631,7 +26730,7 @@ msgstr ""
 
 msgctxt "SetPageFonts|"
 msgid "Scale"
-msgstr ""
+msgstr "Échelle"
 
 msgctxt "SetPageFonts|"
 msgid "Enlarges text and the space around it"
@@ -26652,7 +26751,7 @@ msgstr ""
 
 msgctxt "SetPageFonts|"
 msgid "Apply again"
-msgstr ""
+msgstr "Appliquer à nouveau"
 
 msgctxt "SetPageFonts|"
 msgid "Useful after installing a new font"
@@ -27318,7 +27417,7 @@ msgstr ""
 
 msgctxt "SetPageHardware|"
 msgid "Brightness"
-msgstr ""
+msgstr "Luminosité"
 
 msgctxt "SetPageHardware|"
 msgid "CPU governor"
@@ -28008,7 +28107,7 @@ msgstr ""
 
 msgctxt "SetPageKeyboard|"
 msgid "Layout"
-msgstr ""
+msgstr "Disposition"
 
 msgctxt "SetPageKeyboard|"
 msgid "Active"
@@ -29228,7 +29327,7 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "Open on"
-msgstr ""
+msgstr "Ouvrir sur"
 
 msgctxt "SetPageMonitor|"
 msgid "Which tab System Monitor starts on"
@@ -29300,7 +29399,7 @@ msgstr ""
 
 msgctxt "SetPageMouse|"
 msgid "Pointer"
-msgstr ""
+msgstr "Pointeur"
 
 msgctxt "SetPageMouse|"
 msgid "The list of mice and touchpads could not be read"
@@ -29312,7 +29411,7 @@ msgstr "Lecture"
 
 msgctxt "SetPageMouse|"
 msgid "Not readable"
-msgstr ""
+msgstr "Illisible"
 
 msgctxt "SetPageMouse|"
 msgid "Ready"
@@ -29977,11 +30076,11 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "on"
-msgstr ""
+msgstr "activé"
 
 msgctxt "SetPageNetwork|"
 msgid "off"
-msgstr ""
+msgstr "désactivé"
 
 msgctxt "SetPageNetwork|"
 msgid "This computer has no Wi-Fi or Bluetooth"
@@ -33541,7 +33640,7 @@ msgstr ""
 
 msgctxt "SetPageScreenlock|"
 msgid "off"
-msgstr ""
+msgstr "désactivé"
 
 msgctxt "SetPageScreenlock|"
 msgid "without their text"
@@ -33897,7 +33996,7 @@ msgstr ""
 
 msgctxt "SetPageScreenshare|"
 msgid "Check"
-msgstr ""
+msgstr "Vérifier"
 
 msgctxt "SetPageScreenshare|"
 msgid "Checking…"
@@ -34642,7 +34741,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Keep"
-msgstr ""
+msgstr "Conserver"
 
 msgctxt "SetPageSecurity|"
 msgid "Delete it"
@@ -35889,7 +35988,7 @@ msgstr "Lecture"
 
 msgctxt "SetPageShortcuts|"
 msgid "Not readable"
-msgstr ""
+msgstr "Illisible"
 
 #, qt-format
 msgctxt "SetPageShortcuts|"
@@ -35911,7 +36010,7 @@ msgstr ""
 
 msgctxt "SetPageShortcuts|"
 msgid "Custom"
-msgstr ""
+msgstr "Personnalisé"
 
 msgctxt "SetPageShortcuts|"
 msgid "Where your shortcuts live"
@@ -36590,7 +36689,7 @@ msgstr "Bluetooth"
 
 msgctxt "SetPageSound|"
 msgid "Pair headphones, speakers and other devices"
-msgstr ""
+msgstr "Associez casques, enceintes et autres appareils"
 
 msgctxt "SetPageSound|"
 msgid "Display"
@@ -36606,7 +36705,7 @@ msgstr "Imprimantes et scanners"
 
 msgctxt "SetPageSound|"
 msgid "Add a printer and see what is printing"
-msgstr ""
+msgstr "Ajouter une imprimante et voir ce qui s'imprime"
 
 msgctxt "SetPageSound|"
 msgid "Could not open the media keeps."
@@ -36882,7 +36981,7 @@ msgstr "les vôtres"
 
 msgctxt "SetPageStartup|"
 msgid "Add an app"
-msgstr ""
+msgstr "Ajouter une application"
 
 msgctxt "SetPageStartup|"
 msgid ""
@@ -38298,7 +38397,7 @@ msgstr ""
 
 msgctxt "SetPageStore|"
 msgid "Open on"
-msgstr ""
+msgstr "Ouvrir sur"
 
 msgctxt "SetPageStore|"
 msgid "Which page the Store starts on"
@@ -39128,7 +39227,7 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Check"
-msgstr ""
+msgstr "Vérifier"
 
 msgctxt "SetPageUpdates|"
 msgid "Checking automatically"
@@ -39218,7 +39317,7 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Re-apply"
-msgstr ""
+msgstr "Réappliquer"
 
 msgctxt "SetPageUpdates|"
 msgid "Available updates"
@@ -39753,11 +39852,11 @@ msgstr "5 min"
 
 msgctxt "SetPageWallpaper|"
 msgid "15 min"
-msgstr ""
+msgstr "15 min"
 
 msgctxt "SetPageWallpaper|"
 msgid "30 min"
-msgstr ""
+msgstr "30 min"
 
 msgctxt "SetPageWallpaper|"
 msgid "1 hour"
@@ -41850,7 +41949,7 @@ msgstr ""
 
 msgctxt "SidePanel|"
 msgid "Night Light"
-msgstr ""
+msgstr "Éclairage nocturne"
 
 msgctxt "SidePanel|"
 msgid "Mute"
@@ -44079,7 +44178,7 @@ msgstr ""
 
 msgctxt "StoreSources|"
 msgid "Open on"
-msgstr ""
+msgstr "Ouvrir sur"
 
 msgctxt "StoreSources|"
 msgid "The page the Store shows first"
@@ -47577,7 +47676,7 @@ msgstr ""
 
 msgctxt "ViewerEdit|"
 msgid "Brightness"
-msgstr ""
+msgstr "Luminosité"
 
 msgctxt "ViewerEdit|"
 msgid "Contrast"
@@ -47589,7 +47688,7 @@ msgstr ""
 
 msgctxt "ViewerEdit|"
 msgid "Warmth"
-msgstr ""
+msgstr "Chaleur"
 
 msgctxt "ViewerEdit|"
 msgid "Original"
@@ -47925,7 +48024,7 @@ msgstr "Fichier"
 
 msgctxt "ViewerInfo|"
 msgid "Resolution"
-msgstr ""
+msgstr "Résolution"
 
 msgctxt "ViewerInfo|"
 msgid "Modified"
@@ -48014,7 +48113,7 @@ msgstr "Profil"
 
 msgctxt "ViewerInfo|"
 msgid "Orientation"
-msgstr ""
+msgstr "Orientation"
 
 msgctxt "ViewerInfo|"
 msgid "Colour"

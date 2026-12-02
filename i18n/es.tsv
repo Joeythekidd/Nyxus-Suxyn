@@ -2372,3 +2372,302 @@ How the Hardware window checks this computer.	Cómo comprueba este equipo la ven
 Every %1 s	Cada %1 s
 this computer	este equipo
 °C CPU	°C CPU
+Check	Comprobar
+Warn above	Avisar por encima de
+Monitoring	Monitorización
+Check every	Comprobar cada
+How often the readings refresh	Con qué frecuencia se actualizan las lecturas
+Temperature unit	Unidad de temperatura
+Show temperatures in Celsius or Fahrenheit	Mostrar temperaturas en Celsius o Fahrenheit
+The CPU temperature at which its reading turns hot	La temperatura de CPU a partir de la cual la lectura se marca como caliente
+Open on	Abrir en
+Which tab the Hardware window starts on	En qué pestaña se inicia la ventana de Hardware
+Poll every (seconds)	Consultar cada (segundos)
+Warn above (degrees)	Avisar por encima de (grados)
+How the Hardware window polls this machine.	Cómo consulta la ventana de Hardware este equipo.
+How the pointer looks, how big it is, and how easy it is to find.	Qué aspecto tiene el puntero, qué tamaño y lo fácil que es de encontrar.
+ shapes · the rest come from the default	 formas · el resto viene del tema predeterminado
+ shapes	 formas
+System default	Predeterminado del sistema
+Could not set the pointer for other apps.	No se pudo establecer el puntero para otras aplicaciones.
+Pointer	Puntero
+System default pointer	Puntero predeterminado del sistema
+%1 px · %2 themes installed	%1 px · %2 temas instalados
+%1 px · 1 theme installed	%1 px · 1 tema instalado
+%1 px · no other themes installed	%1 px · ningún otro tema instalado
+%1 px	%1 px
+Pointer theme	Tema del puntero
+No pointer themes are installed besides the built-in one. An installed theme appears in this list.	No hay más temas de puntero instalados aparte del integrado. Un tema instalado aparecerá en esta lista.
+Apps that are already open keep the old pointer until they restart.	Las aplicaciones ya abiertas conservan el puntero anterior hasta que se reinicien.
+The pointer's shape and colours	La forma y los colores del puntero
+Bigger pointers are easier to follow	Un puntero más grande es más fácil de seguir
+How big the pointer will look	Qué tamaño tendrá el puntero
+While you work	Mientras trabajas
+Hide while typing	Ocultar al escribir
+The pointer disappears when you type and comes back when the mouse moves	El puntero desaparece al escribir y vuelve al mover el ratón
+Find the pointer by shaking it	Encontrar el puntero agitándolo
+Shake the mouse quickly left and right and the pointer grows for a moment	Agita el ratón rápidamente a izquierda y derecha y el puntero crece un momento
+Apply again	Aplicar de nuevo
+For a program that still shows the old pointer	Para un programa que sigue mostrando el puntero anterior
+Finding the pointer	Encontrar el puntero
+Saved for later — nothing on this build can act on these two yet, so nothing changes on screen until support is added.	Guardado para más adelante: nada en esta versión puede aplicar estos dos todavía, así que no cambia nada en pantalla hasta que se añada compatibilidad.
+Enlarge on shake	Agrandar al agitar
+Exactly how many pixels the pointer will take up	Exactamente cuántos píxeles ocupará el puntero
+Bigger pointers are easier to follow on a large or high-resolution screen	Los punteros más grandes se siguen mejor en pantallas grandes o de alta resolución
+Re-apply	Volver a aplicar
+Pushes the theme and size to the compositor again	Envía de nuevo el tema y el tamaño al compositor
+Time zone, automatic time, and how the bar clock shows the time.	Zona horaria, hora automática y cómo muestra la hora el reloj de la barra.
+Time zone set to %1.	Zona horaria establecida en %1.
+Could not change the time zone (error %1).	No se pudo cambiar la zona horaria (error %1).
+Automatic time zone off	Zona horaria automática desactivada
+Automatic time zone on	Zona horaria automática activada
+Needs an administrator · nothing changed	Requiere un administrador · no cambió nada
+Zone is now %1	La zona ahora es %1
+Could not find your location · clock unchanged	No se pudo encontrar tu ubicación · el reloj no cambia
+Time is now set automatically from the network.	La hora ahora se ajusta automáticamente desde la red.
+Automatic time is off.	La hora automática está desactivada.
+Could not change network time · permission was refused	No se pudo cambiar la hora de red · se denegó el permiso
+24-hour	24 horas
+12-hour	12 horas
+automatic time could not be read	no se pudo leer la hora automática
+Not readable	No legible
+Synced	Sincronizada
+Time zone and time	Zona horaria y hora
+The whole computer's time zone and clock. The system asks for permission before it changes either.	La zona horaria y el reloj de todo el equipo. El sistema pide permiso antes de cambiar cualquiera de los dos.
+Find a zone	Buscar una zona
+Type a city or region to narrow the list	Escribe una ciudad o región para acotar la lista
+Waiting for permission…	Esperando permiso…
+Chosen automatically from your location	Elegida automáticamente según tu ubicación
+The current zone could not be read	No se pudo leer la zona actual
+The list of zones could not be read	No se pudo leer la lista de zonas
+What the system clock uses	Lo que usa el reloj del sistema
+No zone matches that search	Ninguna zona coincide con esa búsqueda
+Set time automatically	Ajustar la hora automáticamente
+Keeps the clock in step with internet time servers	Mantiene el reloj sincronizado con servidores de hora de internet
+The system clock could not be read	No se pudo leer el reloj del sistema
+Automatic time zone	Zona horaria automática
+Opt-in. Reads location through the system location service and picks the nearest zone. Coarse near borders. While it is on, the time zone picker above is locked so the two never disagree.	Opcional. Lee la ubicación mediante el servicio de ubicación del sistema y elige la zona más cercana. Poco precisa cerca de las fronteras. Mientras está activada, el selector de zona horaria de arriba queda bloqueado para que nunca discrepen.
+The automatic time zone tool is not installed. The clock stays as you set it.	La herramienta de zona horaria automática no está instalada. El reloj queda como lo configuraste.
+Your location may set the time zone	Tu ubicación puede fijar la zona horaria
+Off · nothing is reading your location	Desactivado · nada lee tu ubicación
+Check location now	Comprobar ubicación ahora
+Looks up the zone for where you are	Busca la zona de donde estás
+Focus timer	Temporizador de concentración
+Start it from the Clock app or the quick panel. Do Not Disturb is on while a focus block runs and goes back to how it was afterwards.	Inícialo desde la aplicación Reloj o el panel rápido. No molestar está activo mientras dura un bloque de concentración y vuelve a como estaba después.
+Focus block	Bloque de concentración
+How long one stretch of work lasts	Cuánto dura un tramo de trabajo
+15 min	15 min
+20 min	20 min
+25 min	25 min
+30 min	30 min
+45 min	45 min
+50 min	50 min
+60 min	60 min
+90 min	90 min
+Short break	Descanso corto
+Between blocks	Entre bloques
+3 min	3 min
+Long break	Descanso largo
+After every fourth block	Tras cada cuarto bloque
+Blocks per session	Bloques por sesión
+The session ends after this many	La sesión termina tras esta cantidad
+2 blocks	2 bloques
+3 blocks	3 bloques
+4 blocks	4 bloques
+5 blocks	5 bloques
+6 blocks	6 bloques
+8 blocks	8 bloques
+Do Not Disturb while focusing	No molestar mientras te concentras
+Notifications wait until the block ends	Las notificaciones esperan hasta que termine el bloque
+Start the next block by itself	Iniciar el siguiente bloque automáticamente
+After a break, without asking	Tras un descanso, sin preguntar
+Chime when a block ends	Sonido al terminar un bloque
+Plays even while Do Not Disturb is on · follows the interface sounds switch	Suena incluso con No molestar activado · sigue el interruptor de sonidos de la interfaz
+Bar clock	Reloj de la barra
+These settings change the bar clock straight away. The clock itself has no format switch.	Estos ajustes cambian el reloj de la barra al instante. El propio reloj no tiene interruptor de formato.
+24-hour clock	Reloj de 24 horas
+How the bar clock writes the hour	Cómo escribe la hora el reloj de la barra
+Show seconds	Mostrar segundos
+The bar clock ticks every second	El reloj de la barra avanza cada segundo
+Bar clock zone	Zona del reloj de la barra
+Follows the system · %1	Sigue al sistema · %1
+Follows the system	Sigue al sistema
+Its own zone %1 · the system uses %2	Zona propia %1 · el sistema usa %2
+Its own zone %1	Zona propia %1
+Use system	Usar el del sistema
+The bar clock reads these keys live. No format switch lives on the clock itself.	El reloj de la barra lee estas claves en directo. En el propio reloj no hay interruptor de formato.
+24-HOUR	24 HORAS
+How the Line writes the hour	Cómo escribe la hora la Línea
+SECONDS	SEGUNDOS
+Show the ticking second	Mostrar el segundero
+TIME ZONE	ZONA HORARIA
+AUTO ZONE	ZONA AUTOMÁTICA
+Current zone	Zona actual
+How the clock on the Line writes the time.	Cómo escribe la hora el reloj de la Línea.
+Resolution, refresh rate, brightness and Night light.	Resolución, frecuencia de actualización, brillo y Luz nocturna.
+Could not read the list of screens.	No se pudo leer la lista de pantallas.
+The screen change was not accepted.	No se aceptó el cambio de pantalla.
+Extend normally	Extender normalmente
+Each screen has its own desktop	Cada pantalla tiene su propio escritorio
+Mirror %1	Duplicar %1
+Mirroring needs two connected outputs.	Duplicar requiere dos salidas conectadas.
+Pick the output that should become the duplicate.	Elige la salida que debe convertirse en el duplicado.
+This output stays extended, with its own desktop area.	Esta salida sigue extendida, con su propia área de escritorio.
+Use the screen's own colours	Usar los colores propios de la pantalla
+display layout	disposición de pantallas
+display mirror	duplicación de pantalla
+Could not save the screen layout for the next sign-in.	No se pudo guardar la disposición de pantallas para el próximo inicio de sesión.
+Displays	Pantallas
+1 display	1 pantalla
+%1 displays	%1 pantallas
+scale %1×	escala %1×
+Primary	Principal
+No display found	No se encontró ninguna pantalla
+No screen answered · the desktop may not be running under Hyprland	Ninguna pantalla respondió · puede que el escritorio no se ejecute bajo Hyprland
+Keep this display setting?	¿Conservar este ajuste de pantalla?
+If you cannot read this, wait. The previous setting comes back on its own.	Si no puedes leer esto, espera. El ajuste anterior vuelve solo.
+Going back in 	Volviendo en 
+ second	 segundo
+ seconds	 segundos
+The new 	Nuevo ajuste: 
+ is in use · keep it or undo	 en uso · conservar o deshacer
+Keep	Conservar
+Resolution and refresh	Resolución y frecuencia
+Only the modes your display supports are offered. A change is undone automatically if you do not confirm it.	Solo se ofrecen los modos que admite tu pantalla. Un cambio se deshace automáticamente si no lo confirmas.
+Resolution	Resolución
+Size of the picture on %1	Tamaño de la imagen en %1
+Refresh rate	Frecuencia de actualización
+How often the screen redraws	Con qué frecuencia se redibuja la pantalla
+Scale	Escala
+Make text and apps larger or smaller	Hace el texto y las aplicaciones más grandes o más pequeños
+Colour and comfort	Color y comodidad
+Night light warms the screen colours. It is the same switch as in the flyout.	La luz nocturna calienta los colores de la pantalla. Es el mismo interruptor que en el panel desplegable.
+Night light needs the wlsunset package. Without it the switch stays off.	La luz nocturna necesita el paquete wlsunset. Sin él, el interruptor se queda desactivado.
+Brightness	Brillo
+How bright the built-in screen is	Qué brillo tiene la pantalla integrada
+This machine reports no backlight	Este equipo no informa de retroiluminación
+This computer has no controllable backlight	Este equipo no tiene retroiluminación controlable
+Night light	Luz nocturna
+Warmer colours in the evening	Colores más cálidos por la noche
+on	activada
+off	desactivada
+Night light needs the wlsunset package	La luz nocturna necesita el paquete wlsunset
+Warmth	Calidez
+Lower is warmer · 6500 K is daylight, 4000 K is a warm room	Más bajo es más cálido · 6500 K es luz de día, 4000 K una habitación cálida
+Turn on Night light first	Activa antes la Luz nocturna
+Evenings run 8 pm to 6 am · Custom uses your own hours	Las noches van de 20:00 a 6:00 · Personalizado usa tus propias horas
+Until sign-out	Hasta cerrar sesión
+Evenings	Noches
+Custom	Personalizado
+Warm from	Cálida desde
+When the warmer colours start	Cuándo empiezan los colores más cálidos
+Cool again	Fría de nuevo
+When the colours go back to normal	Cuándo vuelven los colores a la normalidad
+ICC display	Pantalla ICC
+Which screen gets the profile	Qué pantalla recibe el perfil
+Colour profiles need the colormgr package, which is missing	Los perfiles de color necesitan el paquete colormgr, que falta
+ICC profile	Perfil ICC
+Colour profiles found on this computer	Perfiles de color encontrados en este equipo
+No colour profile files were found	No se encontraron archivos de perfil de color
+Apply ICC	Aplicar ICC
+System default switches it off · a profile is applied again at sign-in	Predeterminado del sistema lo desactiva · el perfil se vuelve a aplicar al iniciar sesión
+Apply profile	Aplicar perfil
+Ten-Foot Mode	Modo salón (Ten-Foot)
+Turns a TV screen into a full-screen media browser · off keeps it an ordinary desktop	Convierte una pantalla de TV en un explorador multimedia a pantalla completa · desactivado lo mantiene como un escritorio normal
+Orientation and sync	Orientación y sincronización
+Sync	Sincronización
+A rotation asks you to keep or undo it, just like a resolution change, in case the screen becomes unreadable.	Una rotación te pide conservarla o deshacerla, igual que un cambio de resolución, por si la pantalla se vuelve ilegible.
+Orientation	Orientación
+Landscape	Horizontal
+Portrait	Vertical
+Landscape flipped	Horizontal invertido
+Portrait flipped	Vertical invertido
+Adaptive sync	Sincronización adaptativa
+Smoother in games · if the desktop flickers, use Fullscreen only	Más fluida en juegos · si el escritorio parpadea, usa Solo pantalla completa
+Fullscreen only	Solo pantalla completa
+Arrange displays	Organizar pantallas
+Drag each output to match the desk. The command is staged and then confirmed, exactly like a resolution change, so a bad layout rolls back instead of becoming the next boot.	Arrastra cada salida para que coincida con tu mesa. El comando se prepara y luego se confirma, igual que un cambio de resolución, así que una mala disposición se revierte en lugar de convertirse en el próximo arranque.
+Screen %1. Arrow keys move it.	Pantalla %1. Las flechas la mueven.
+Selected output	Salida seleccionada
+Placed at %1 · click or drag a screen, then apply	Colocada en %1 · haz clic o arrastra una pantalla y aplica
+Click or drag a screen, then apply the layout	Haz clic o arrastra una pantalla y aplica la disposición
+Layout	Disposición
+Ready to apply · you can undo it for 15 seconds	Lista para aplicar · puedes deshacerla durante 15 segundos
+Matches the current layout	Coincide con la disposición actual
+Apply layout	Aplicar disposición
+Start over	Empezar de nuevo
+Puts the screens back where they are now	Devuelve las pantallas adonde están ahora
+Mirror displays	Duplicar pantallas
+Show one screen on another. Like resolution changes, it can be undone for fifteen seconds.	Muestra una pantalla en otra. Como los cambios de resolución, se puede deshacer durante quince segundos.
+MIRROR	DUPLICAR
+Needs two	Requiere dos
+Connect a second screen to mirror	Conecta una segunda pantalla para duplicar
+Mirror screen	Duplicar pantalla
+Shows a copy of another · now %1	Muestra una copia de otra · ahora %1
+The screen that shows a copy of another	La pantalla que muestra una copia de otra
+Needs a second display connected	Requiere una segunda pantalla conectada
+Mirror	Duplicar
+Matches the current mirroring	Coincide con la duplicación actual
+Apply mirror	Aplicar duplicación
+Keeps the mirroring as it is now	Mantiene la duplicación como está ahora
+Could not list colour profiles.	No se pudieron listar los perfiles de color.
+Could not change the brightness.	No se pudo cambiar el brillo.
+Living wallpaper, Starlight and the 3D sky are set on Appearance, beside the paint they share.	El fondo vivo, Starlight y el cielo 3D se configuran en Apariencia, junto a la pintura que comparten.
+Starlight, Layers, or a picture	Starlight, Capas o una imagen
+Pair headphones, speakers and other devices	Empareja auriculares, altavoces y otros dispositivos
+Add a printer and see what is printing	Añade una impresora y mira qué se está imprimiendo
+If you cannot read this, wait — the previous setting comes back	Si no puedes leer esto, espera: el ajuste anterior vuelve
+Click or drag a rectangle, then apply the staged layout.	Haz clic o arrastra un rectángulo y aplica la disposición preparada.
+Layout command	Comando de disposición
+Reset draft	Restablecer borrador
+Duplicate one output onto another with Hyprland's mirror monitor keyword. This uses the same fifteen-second Keep/Undo path as resolution and arrangement changes.	Duplica una salida en otra con la palabra clave de monitor espejo de Hyprland. Usa el mismo camino de Conservar/Deshacer de quince segundos que los cambios de resolución y disposición.
+Mirror output	Salida duplicada
+The screen that stops being an independent desktop.	La pantalla que deja de ser un escritorio independiente.
+Mirror command	Comando de duplicación
+Connect a second output before offering a duplicate display.	Conecta una segunda salida antes de ofrecer una pantalla duplicada.
+Reset mirror	Restablecer duplicación
+Do not duplicate another output	No duplicar otra salida
+DISPLAY	PANTALLA
+Hyprland is not reporting any monitor	Hyprland no informa de ningún monitor
+Orientation & sync	Orientación y sincronización
+A rotation goes through the same confirm-or-revert as a mode	Una rotación pasa por el mismo confirmar o revertir que un modo
+Lets the display match its refresh rate to what is being drawn.	Permite que la pantalla ajuste su frecuencia de actualización a lo que se dibuja.
+Brightness & colour	Brillo y color
+Night Light	Luz nocturna
+Warms the whole screen. Same switch as the flyout — not a second pill.	Calienta toda la pantalla. Mismo interruptor que el panel desplegable, no una segunda píldora.
+Lower is warmer. 6500 K is daylight; 4000 K is a warm room.	Más bajo es más cálido. 6500 K es luz de día; 4000 K, una habitación cálida.
+Evenings are 8pm–6am. Custom lets this machine keep its own hours.	Las noches van de 20:00 a 6:00. Personalizado permite a este equipo tener sus propias horas.
+Start of the custom Night Light window.	Inicio de la franja personalizada de Luz nocturna.
+End of the custom Night Light window.	Fin de la franja personalizada de Luz nocturna.
+The output that receives the profile.	La salida que recibe el perfil.
+Turn off the ICC override for this output	Desactivar la sustitución ICC de esta salida
+System default turns the override off; a profile is re-applied at login.	Predeterminado del sistema desactiva la sustitución; el perfil se vuelve a aplicar al iniciar sesión.
+The painted desktop	El escritorio pintado
+Living wallpaper, Starlight and the 3D sky are set on Background, beside the sky they paint.	El fondo vivo, Starlight y el cielo 3D se configuran en Fondo, junto al cielo que pintan.
+Starlight, or a numbered still	Starlight o una imagen numerada
+Wi-Fi, Bluetooth, sound, printers — the same Devices story.	Wi-Fi, Bluetooth, sonido, impresoras: la misma historia de Dispositivos.
+Makes everything larger without changing the resolution.	Hace todo más grande sin cambiar la resolución.
+Turns an HDMI screen into a full-screen media browser you drive from the couch. Off leaves it an ordinary desktop.	Convierte una pantalla HDMI en un explorador multimedia a pantalla completa que manejas desde el sofá. Desactivado la deja como un escritorio normal.
+That normally means this shell is not running under Hyprland.	Normalmente significa que este shell no se está ejecutando bajo Hyprland.
+The bar along the bottom of the screen.	La barra en la parte inferior de la pantalla.
+The bar	La barra
+Right-click a running app on the bar to pin or unpin it. Icon size and fade are the taskbar's own settings.	Haz clic derecho en una aplicación en ejecución de la barra para anclarla o desanclarla. El tamaño del icono y el desvanecimiento son ajustes propios de la barra de tareas.
+Start menu style	Estilo del menú Inicio
+Daily is the launcher · Classic is the older layout	Diario es el lanzador · Clásico es el diseño anterior
+Classic	Clásico
+Pinned apps	Aplicaciones ancladas
+Right-click an app in Start or on the bar: Pin to bar, Add to desktop. The five built-in icons stay; extras you add are listed here.	Haz clic derecho en una aplicación en Inicio o en la barra: Anclar a la barra, Añadir al escritorio. Los cinco iconos integrados se quedan; los extras que añadas aparecen aquí.
+Add an app	Añadir una aplicación
+Opens Start · right-click an app, then Pin to bar	Abre Inicio · haz clic derecho en una aplicación y elige Anclar a la barra
+24-hour and seconds are in Date & time	El formato de 24 horas y los segundos están en Fecha y hora
+The clock and tiles on the wallpaper	El reloj y los mosaicos del fondo de pantalla
+On the bar	En la barra
+Swirls, hover, music visualiser and lyrics · in Appearance	Remolinos, hover, visualizador de música y letra · en Apariencia
+The Line	La Línea
+Right-click a running app on the Line to pin or unpin it. Icon size and dissolve are the taskbar's own settings.	Haz clic derecho en una aplicación en ejecución de la Línea para anclarla o desanclarla. El tamaño del icono y la disolución son ajustes propios de la barra de tareas.
+Swirls, hover, the music visualizer, and lyrics — Appearance	Remolinos, hover, el visualizador de música y la letra: Apariencia
+Daily is the launcher; Classic keeps the Atrium	Diario es el lanzador; Clásico conserva el Atrio
+24-hour and seconds are set under Date & time	El formato de 24 horas y los segundos se configuran en Fecha y hora
+Six chips on the wallpaper — not this taskbar clock	Seis fichas sobre el fondo de pantalla, no este reloj de la barra de tareas
+Right-click an app in Start or on the bar: Pin to bar, Add to desktop. The five shipped icons stay; extras you add are listed here.	Haz clic derecho en una aplicación en Inicio o en la barra: Anclar a la barra, Añadir al escritorio. Los cinco iconos de serie se quedan; los extras que añadas aparecen aquí.
+Opens Start — right-click any app, then Pin to bar or Add to desktop	Abre Inicio: haz clic derecho en cualquier aplicación y elige Anclar a la barra o Añadir al escritorio
