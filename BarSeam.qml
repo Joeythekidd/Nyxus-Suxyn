@@ -1731,6 +1731,24 @@ PanelWindow {
         visible: false
         property var source: paint.layer.enabled ? paint : paintStub
     }
+    // The analyser (BarSpectrum), BELOW the tiles. It used to live in the Bar window, which is above this
+    // one, so its lines painted over the launcher tiles and the Start sigil (owner 2026-12-02: "fix it
+    // where the stuff is over it, not behind it"). Same plate, same size, same flip as before; the angle
+    // and the keep-out come from Bar through BarGeo.
+    BarUnderlay { }
+    FlipPlate {
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.chromeH
+        angle: BarGeo.flipAngle
+        face: 180
+
+        BarSpectrum {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: Theme.chromeH
+            keepOut: BarGeo.keepOut
+            peakH: Theme.chromeH - 8
+        }
+    }
     // The bar's tiles, in THIS window, above the paint they are lit by (owner 2026-11-30).
     BarInlay {
         id: inlay

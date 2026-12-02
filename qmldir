@@ -60,6 +60,7 @@ singleton MediaSource     1.0 MediaSource.qml
 Bar           1.0 Bar.qml
 BarSeam       1.0 BarSeam.qml
 BarSpectrum   1.0 BarSpectrum.qml
+BarUnderlay   1.0 BarUnderlay.qml
 BorderPulse   1.0 BorderPulse.qml
 ContextMenu   1.0 ContextMenu.qml
 SidePanel     1.0 SidePanel.qml
