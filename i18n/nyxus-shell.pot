@@ -10672,27 +10672,6 @@ msgctxt "Hardware|"
 msgid "Copy “%1: %2”"
 msgstr ""
 
-#, qt-format
-msgctxt "Hardware|"
-msgid "Show %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Copy this list"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "need attention"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Copy"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Health"
-msgstr ""
-
 msgctxt "Hardware|"
 msgid "HARDWARE"
 msgstr ""
@@ -10721,1410 +10700,8 @@ msgctxt "Hardware|"
 msgid "Export report"
 msgstr ""
 
-#, qt-format
 msgctxt "Hardware|"
-msgid " · up %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Reading this machine…"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Re-scan"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Scanning…"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "PROCESSOR"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "%1 average"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "GRAPHICS"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "idle"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "%1 GPUs"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "MEMORY"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "%1% of %2"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "DISK /"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "%1 · %2 · %3 free of %4"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "%1 free of %2"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "HOTTEST"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "no sensors"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "Sensor %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "BATTERY"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "AC"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "no battery"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "THIS COMPUTER"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "reading…"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "VOLUMES"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "%1 free · %2%"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Copy summary"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Summary copied"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "COMPONENTS"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "HEALTH"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "%1 to look at"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "all clear"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid ""
-"Nothing needs attention. Every device has a driver, the disks have room and "
-"nothing is running hot."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Reading every device…"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid " · every device has a driver"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Need attention"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Expand all"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Collapse all"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Filter by name, vendor, driver or ID"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "Copied %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "driver %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "no driver"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Expand"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Collapse"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "Show only %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Every device has a driver in use."
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "No device matches “%1”."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "DETAILS"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Pick a device"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Copy all"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Show driver"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Reading the kernel's drivers…"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "module loaded"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "modules loaded"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "built-in driver in use"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "built-in drivers in use"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Modules"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Driving hardware"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Built-in"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "Kernel %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "Restart to use %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Kernel not tainted"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Filter modules or the devices they drive"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "A–Z"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Size"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Use"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid " +%1"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "built-in · %1 bus · %2"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "used by %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "No driver matches “%1”."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "BUILT-IN DRIVER"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "KERNEL MODULE"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "from %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Pick a driver"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Bus"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "State"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Drives"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Registers drivers"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Used by"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "PARAMETERS (%1)"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Show devices"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "EPP "
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "UTILISATION"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "load %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "AVG CLOCK"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "%1–%2"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "GOVERNOR"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "ceiling %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "PACKAGE"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "no die sensor"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "PER-CORE FREQUENCY"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid " threads"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "TOPOLOGY"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Vendor"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Family"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Microcode"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Sockets"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Cores / threads"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Virtualisation"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "L1 data"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "L1 instr"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "L2"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "L3"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Base clock"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "not exposed"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Max clock"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "INSTRUCTION SETS"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "GPUs"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid " · the desktop renders on %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "No GPU found"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Sleeping (power saving) — wakes on use"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "Active · %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Active"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Busy"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "VRAM"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Clock"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Core clock"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Memory clock"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid " (last seen awake)"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Driver"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Video BIOS"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "PCIe link"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Power state"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "runtime suspended"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "PCI ID"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Show in Devices"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Driver details"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "ACTIVITY · LAST 3 MINUTES"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid " · sleeping"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "% busy"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "0% · asleep"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "APIS & OUTPUTS"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "OpenGL"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "Vulkan %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Video decode"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid " · %1 profiles"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "in use · %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Free outputs"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "IN USE"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "AVAILABLE"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "reclaimable"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "CACHE"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "page cache"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "SWAP"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "of %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "none"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "COMPOSITION"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "In use"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Cache"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Free"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Total"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Cached"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Buffers"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Shared"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Available"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "SWAP & COMPRESSION"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "zram codec"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "DIMM sensor"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid ""
-"Per-slot size, speed and part numbers live in SMBIOS, which needs privileged "
-"access this app deliberately does not take on a live poll. What is shown "
-"here is read without elevation."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid " disk(s)"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "TRANSPORT NOT REPORTED"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "HDD"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "SSD"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "type not reported"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Capacity"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "no sensor"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "SMART health"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Power-on hours"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Wear"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "FILESYSTEMS"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "STATE NOT REPORTED"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Link speed"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "MAC"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "MTU"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Down"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Up"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Addresses"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Signal"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "SSID"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Band"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Rx rate"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Tx rate"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "FIRMWARE & PLATFORM"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Product"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Board"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Chassis"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "BIOS"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Boot mode"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Secure Boot"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "enabled"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "disabled"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "unavailable"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "TPM"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "present"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "absent"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Architecture"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "DISPLAYS"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid " (focused)"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "PCI DEVICES"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Open in Devices"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "USB DEVICES"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "No USB devices enumerated, or lsusb is unavailable."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "INPUT DEVICES"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid ""
-"Speeds come from the embedded controller. Fan mode %1 · Cooler Boost %2 · "
-"Shift mode %3 · EC firmware %4."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid ""
-"Automatic hands the fans back to the firmware. The other steps are the "
-"speeds this controller can actually tell apart — not a percentage dial."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid ""
-"This machine's PWM is read-only — the firmware owns the fans. Readings only."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "RPM only. This hardware does not expose fan control."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "rpm"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid " rpm · "
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "from the %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "No fan on this machine reports a speed that can be trusted."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "SPEED HISTORY · LAST 3 MINUTES"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "updates every %1 s"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "Tachometer · %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "FAN TACHOMETERS · FIRMWARE (%1)"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "OTHER FAN CHANNELS"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid ""
-"Measured speeds from the firmware's tachometers — about 4,000 rpm in normal "
-"running, rising to about 8,600 rpm while Cooler Boost is on. The firmware "
-"does not say which physical fan each channel is, so they are numbered; the "
-"embedded controller's percentages above name them."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid ""
-"Readings above 12,000 rpm are faults, not speeds — no laptop fan spins that "
-"fast."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Channels that read zero and never move have nothing plugged in."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "not connected"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "fault (%1 rpm)"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Hide unconnected channels"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "Show all channels (%1 not connected)"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Reading every sensor…"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "%1 chips · %2 readings · warn above %3%4 · updates every %5 s"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Reset min/max"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "SENSOR"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "LAST 3 MIN"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "NOW"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "MIN"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "MAX"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "LIMIT"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Reading copied"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "crit %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "max %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "No %1 sensors on this machine."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "voltage"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "current"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Search"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "%1 for “%2”"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "match"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "matches"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "Nothing matches “%1”"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Clear"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Device"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid ""
-"Try a device, a vendor, a driver, a sensor or a part number — for example "
-"“camera”, “nvme”, “DDR5” or “coretemp”."
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "In use: %1 · double-click a card to apply it"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid ""
-"The machine's current settings match no saved profile · double-click a card "
-"to apply it"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "New profile"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "in use"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "EDIT PROFILE"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "unsaved changes"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "%1 of %2"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Name"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Profile name"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Description"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "What it is for — e.g. quiet for calls"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "What applying it does"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "CPU governor → %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "Turbo boost → %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "Fans stay with the embedded controller (%1)"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Power mode follows the profile name"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Nothing this machine can change."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "CPU governor"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Energy preference"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "leave as is"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Turbo boost"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid ""
-"Fan speed is run by the embedded controller (mode %1); profiles do not "
-"change it on this machine."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "This machine does not let software set the fans."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Save"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Revert"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "OpenRGB — %1 device(s) ready"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "OpenRGB — no devices reported"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Static"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Rainbow"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Breathing"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "All off"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "DEVICES"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "%1 controller(s)"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "unnamed device"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid ""
-"OpenRGB is installed, but this scan did not return a controllable device."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Power mode"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "No power-profiles-daemon on this machine."
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "via %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Firmware profile"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Governor is exposed but nothing may write it."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "This machine has no cpufreq governor."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "CPU Boost"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "No cpufreq/boost and no intel_pstate/no_turbo on this kernel."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "BOOST"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "ON"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "OFF"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "turbo"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "UPTIME"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "PER-CORE FREQ"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "MHz"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "desktop — no battery"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "POWER PROFILE"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "NYXUS PROFILE"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Custom"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "daemon"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Nyxus"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "BATTERY HEALTH"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Cycles"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Charge now"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Technology"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Cell"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "POWER FLOW"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Status"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "connected"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "on battery"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Draw"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "To full"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Remaining"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "steady / not discharging"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid ""
-"No battery is present — this machine runs on AC only. Governor, boost and "
-"the power profile above are the levers that matter here."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "End task"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "End this task?"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid ""
-"It is asked to close. Unsaved work in it may be lost. If it belongs to "
-"another user you will be asked for the administrator password."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Keep running"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Filter processes…"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "CPU%"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "MEM"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "PID"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "RSS"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid "%1 shown"
-msgstr ""
-
-#, qt-format
-msgctxt "Hardware|"
-msgid " · selected PID %1"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "working"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Parameters"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid ""
-"This driver is built into the kernel, so there is no module file to describe."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "No kernel driver is attached to this device."
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Open in Drivers"
-msgstr ""
-
-msgctxt "Hardware|"
-msgid "Close"
+msgid "Copy"
 msgstr ""
 
 msgctxt "Help|"
@@ -12406,6 +10983,1757 @@ msgstr ""
 
 msgctxt "Help|"
 msgid "Try a key name (Super, Tab, F10) or a word for what it does."
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "CPU"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "EPP "
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "boost on"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "boost off"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "UTILISATION"
+msgstr ""
+
+#, qt-format
+msgctxt "HwCPU|"
+msgid "load %1"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "AVG CLOCK"
+msgstr ""
+
+#, qt-format
+msgctxt "HwCPU|"
+msgid "%1–%2"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "GOVERNOR"
+msgstr ""
+
+#, qt-format
+msgctxt "HwCPU|"
+msgid "ceiling %1"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "PACKAGE"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "no die sensor"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "PER-CORE FREQUENCY"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid " threads"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "TOPOLOGY"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "Model"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "Vendor"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "Family"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "Microcode"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "Sockets"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "Cores / threads"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "Virtualisation"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "L1 data"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "L1 instr"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "L2"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "L3"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "Base clock"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "not exposed"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "Max clock"
+msgstr ""
+
+msgctxt "HwCPU|"
+msgid "INSTRUCTION SETS"
+msgstr ""
+
+#, qt-format
+msgctxt "HwCompRow|"
+msgid "Show %1"
+msgstr ""
+
+msgctxt "HwCompRow|"
+msgid "Copy this list"
+msgstr ""
+
+msgctxt "HwCompRow|"
+msgid "needs attention"
+msgstr ""
+
+msgctxt "HwCompRow|"
+msgid "need attention"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "Devices"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "Reading every device…"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "device"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "devices"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "needs attention"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "need attention"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid " · every device has a driver"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "All"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "Need attention"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "Expand all"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "Collapse all"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "Filter by name, vendor, driver or ID"
+msgstr ""
+
+#, qt-format
+msgctxt "HwDevices|"
+msgid "Copied %1"
+msgstr ""
+
+#, qt-format
+msgctxt "HwDevices|"
+msgid "driver %1"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "no driver"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "Expand"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "Collapse"
+msgstr ""
+
+#, qt-format
+msgctxt "HwDevices|"
+msgid "Show only %1"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "Every device has a driver in use."
+msgstr ""
+
+#, qt-format
+msgctxt "HwDevices|"
+msgid "No device matches “%1”."
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "DETAILS"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "Pick a device"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "Properties"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "Copy all"
+msgstr ""
+
+msgctxt "HwDevices|"
+msgid "Show driver"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Drivers"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Reading the kernel's drivers…"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "module loaded"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "modules loaded"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "built-in driver in use"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "built-in drivers in use"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Modules"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Driving hardware"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Built-in"
+msgstr ""
+
+#, qt-format
+msgctxt "HwDrivers|"
+msgid "Kernel %1"
+msgstr ""
+
+#, qt-format
+msgctxt "HwDrivers|"
+msgid "Restart to use %1"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Kernel not tainted"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Filter modules or the devices they drive"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "A–Z"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Size"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Use"
+msgstr ""
+
+#, qt-format
+msgctxt "HwDrivers|"
+msgid "Copied %1"
+msgstr ""
+
+#, qt-format
+msgctxt "HwDrivers|"
+msgid " +%1"
+msgstr ""
+
+#, qt-format
+msgctxt "HwDrivers|"
+msgid "built-in · %1 bus · %2"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "device"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "devices"
+msgstr ""
+
+#, qt-format
+msgctxt "HwDrivers|"
+msgid "used by %1"
+msgstr ""
+
+#, qt-format
+msgctxt "HwDrivers|"
+msgid "No driver matches “%1”."
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "BUILT-IN DRIVER"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "KERNEL MODULE"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "DETAILS"
+msgstr ""
+
+#, qt-format
+msgctxt "HwDrivers|"
+msgid "from %1"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Pick a driver"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Bus"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "State"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Drives"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Registers drivers"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Used by"
+msgstr ""
+
+#, qt-format
+msgctxt "HwDrivers|"
+msgid "PARAMETERS (%1)"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Copy details"
+msgstr ""
+
+msgctxt "HwDrivers|"
+msgid "Show devices"
+msgstr ""
+
+msgctxt "HwFans|"
+msgid "Fans"
+msgstr ""
+
+#, qt-format
+msgctxt "HwFans|"
+msgid ""
+"Speeds come from the embedded controller. Fan mode %1 · Cooler Boost %2 · "
+"Shift mode %3 · EC firmware %4."
+msgstr ""
+
+msgctxt "HwFans|"
+msgid ""
+"Automatic hands the fans back to the firmware. The other steps are the "
+"speeds this controller can actually tell apart — not a percentage dial."
+msgstr ""
+
+msgctxt "HwFans|"
+msgid ""
+"This machine's PWM is read-only — the firmware owns the fans. Readings only."
+msgstr ""
+
+msgctxt "HwFans|"
+msgid "RPM only. This hardware does not expose fan control."
+msgstr ""
+
+msgctxt "HwFans|"
+msgid "rpm"
+msgstr ""
+
+msgctxt "HwFans|"
+msgid " rpm · "
+msgstr ""
+
+#, qt-format
+msgctxt "HwFans|"
+msgid "from the %1"
+msgstr ""
+
+msgctxt "HwFans|"
+msgid "No fan on this machine reports a speed that can be trusted."
+msgstr ""
+
+msgctxt "HwFans|"
+msgid "SPEED HISTORY · LAST 3 MINUTES"
+msgstr ""
+
+#, qt-format
+msgctxt "HwFans|"
+msgid "updates every %1 s"
+msgstr ""
+
+msgctxt "HwFans|"
+msgid "reading…"
+msgstr ""
+
+#, qt-format
+msgctxt "HwFans|"
+msgid "Tachometer · %1"
+msgstr ""
+
+#, qt-format
+msgctxt "HwFans|"
+msgid "FAN TACHOMETERS · FIRMWARE (%1)"
+msgstr ""
+
+msgctxt "HwFans|"
+msgid "OTHER FAN CHANNELS"
+msgstr ""
+
+msgctxt "HwFans|"
+msgid ""
+"Measured speeds from the firmware's tachometers — about 4,000 rpm in normal "
+"running, rising to about 8,600 rpm while Cooler Boost is on. The firmware "
+"does not say which physical fan each channel is, so they are numbered; the "
+"embedded controller's percentages above name them."
+msgstr ""
+
+msgctxt "HwFans|"
+msgid ""
+"Readings above 12,000 rpm are faults, not speeds — no laptop fan spins that "
+"fast."
+msgstr ""
+
+msgctxt "HwFans|"
+msgid "Channels that read zero and never move have nothing plugged in."
+msgstr ""
+
+msgctxt "HwFans|"
+msgid "not connected"
+msgstr ""
+
+#, qt-format
+msgctxt "HwFans|"
+msgid "fault (%1 rpm)"
+msgstr ""
+
+msgctxt "HwFans|"
+msgid "Hide unconnected channels"
+msgstr ""
+
+#, qt-format
+msgctxt "HwFans|"
+msgid "Show all channels (%1 not connected)"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Graphics"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "GPU"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "GPUs"
+msgstr ""
+
+#, qt-format
+msgctxt "HwGraphics|"
+msgid " · the desktop renders on %1"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "No GPU found"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Sleeping (power saving) — wakes on use"
+msgstr ""
+
+#, qt-format
+msgctxt "HwGraphics|"
+msgid "Active · %1"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Active"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Busy"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "VRAM"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Clock"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Temperature"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Power"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Core clock"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Memory clock"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid " (last seen awake)"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Driver"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Video BIOS"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "PCIe link"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Power state"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "runtime suspended"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "PCI ID"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Show in Devices"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Driver details"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "ACTIVITY · LAST 3 MINUTES"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid " · sleeping"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "% busy"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "0% · asleep"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "APIS & OUTPUTS"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "OpenGL"
+msgstr ""
+
+#, qt-format
+msgctxt "HwGraphics|"
+msgid "Vulkan %1"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Video decode"
+msgstr ""
+
+#, qt-format
+msgctxt "HwGraphics|"
+msgid " · %1 profiles"
+msgstr ""
+
+#, qt-format
+msgctxt "HwGraphics|"
+msgid "in use · %1"
+msgstr ""
+
+msgctxt "HwGraphics|"
+msgid "Free outputs"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "Memory"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "IN USE"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "AVAILABLE"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "reclaimable"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "CACHE"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "page cache"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "SWAP"
+msgstr ""
+
+#, qt-format
+msgctxt "HwMemory|"
+msgid "of %1"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "none"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "COMPOSITION"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "In use"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "Cache"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "Free"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "Total"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "Cached"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "Buffers"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "Shared"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "Available"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "SWAP & COMPRESSION"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "zram codec"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid "DIMM sensor"
+msgstr ""
+
+msgctxt "HwMemory|"
+msgid ""
+"Per-slot size, speed and part numbers live in SMBIOS, which needs privileged "
+"access this app deliberately does not take on a live poll. What is shown "
+"here is read without elevation."
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "Network"
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "STATE NOT REPORTED"
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "Link speed"
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "MAC"
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "MTU"
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "Down"
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "Up"
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "Addresses"
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "none"
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "Signal"
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "SSID"
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "Band"
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "Rx rate"
+msgstr ""
+
+msgctxt "HwNetwork|"
+msgid "Tx rate"
+msgstr ""
+
+msgctxt "HwNoticeRow|"
+msgid "Copy"
+msgstr ""
+
+msgctxt "HwNoticeRow|"
+msgid "Health"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "Overview"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "device"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "devices"
+msgstr ""
+
+#, qt-format
+msgctxt "HwOverview|"
+msgid " · up %1"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "Reading this machine…"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "Re-scan"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "Scanning…"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "PROCESSOR"
+msgstr ""
+
+#, qt-format
+msgctxt "HwOverview|"
+msgid "%1 average"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "GRAPHICS"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "idle"
+msgstr ""
+
+#, qt-format
+msgctxt "HwOverview|"
+msgid "%1 GPUs"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "MEMORY"
+msgstr ""
+
+#, qt-format
+msgctxt "HwOverview|"
+msgid "%1% of %2"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "DISK /"
+msgstr ""
+
+#, qt-format
+msgctxt "HwOverview|"
+msgid "%1 · %2 · %3 free of %4"
+msgstr ""
+
+#, qt-format
+msgctxt "HwOverview|"
+msgid "%1 free of %2"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "HOTTEST"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "no sensors"
+msgstr ""
+
+#, qt-format
+msgctxt "HwOverview|"
+msgid "Sensor %1"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "BATTERY"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "AC"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "no battery"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "THIS COMPUTER"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "reading…"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "VOLUMES"
+msgstr ""
+
+#, qt-format
+msgctxt "HwOverview|"
+msgid "%1 free · %2%"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "Copy summary"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "Summary copied"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "COMPONENTS"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "HEALTH"
+msgstr ""
+
+#, qt-format
+msgctxt "HwOverview|"
+msgid "%1 to look at"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "all clear"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid ""
+"Nothing needs attention. Every device has a driver, the disks have room and "
+"nothing is running hot."
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Power"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Power mode"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "No power-profiles-daemon on this machine."
+msgstr ""
+
+#, qt-format
+msgctxt "HwPower|"
+msgid "via %1"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Firmware profile"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "CPU governor"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Governor is exposed but nothing may write it."
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "This machine has no cpufreq governor."
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Energy preference"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "CPU Boost"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "No cpufreq/boost and no intel_pstate/no_turbo on this kernel."
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "GOVERNOR"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "BOOST"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "ON"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "OFF"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "turbo"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "UPTIME"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "PER-CORE FREQ"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "MHz"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "BATTERY"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "desktop — no battery"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "POWER PROFILE"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "NYXUS PROFILE"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Custom"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "daemon"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Nyxus"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "BATTERY HEALTH"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Capacity"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "not reported"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Health"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Cycles"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Charge now"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Technology"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Cell"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "POWER FLOW"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Status"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "AC adapter"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "connected"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "on battery"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Draw"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Voltage"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "To full"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Remaining"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "steady / not discharging"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid "Vendor"
+msgstr ""
+
+msgctxt "HwPower|"
+msgid ""
+"No battery is present — this machine runs on AC only. Governor, boost and "
+"the power profile above are the levers that matter here."
+msgstr ""
+
+msgctxt "HwProcesses|"
+msgid "Processes"
+msgstr ""
+
+msgctxt "HwProcesses|"
+msgid "End task"
+msgstr ""
+
+msgctxt "HwProcesses|"
+msgid "End this task?"
+msgstr ""
+
+msgctxt "HwProcesses|"
+msgid ""
+"It is asked to close. Unsaved work in it may be lost. If it belongs to "
+"another user you will be asked for the administrator password."
+msgstr ""
+
+msgctxt "HwProcesses|"
+msgid "Keep running"
+msgstr ""
+
+msgctxt "HwProcesses|"
+msgid "Filter processes…"
+msgstr ""
+
+msgctxt "HwProcesses|"
+msgid "CPU%"
+msgstr ""
+
+msgctxt "HwProcesses|"
+msgid "MEM"
+msgstr ""
+
+msgctxt "HwProcesses|"
+msgid "PID"
+msgstr ""
+
+msgctxt "HwProcesses|"
+msgid "Name"
+msgstr ""
+
+msgctxt "HwProcesses|"
+msgid "RSS"
+msgstr ""
+
+#, qt-format
+msgctxt "HwProcesses|"
+msgid "%1 shown"
+msgstr ""
+
+#, qt-format
+msgctxt "HwProcesses|"
+msgid " · selected PID %1"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Profiles"
+msgstr ""
+
+#, qt-format
+msgctxt "HwProfiles|"
+msgid "In use: %1 · double-click a card to apply it"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid ""
+"The machine's current settings match no saved profile · double-click a card "
+"to apply it"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "New profile"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Profile"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "in use"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "EDIT PROFILE"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "unsaved changes"
+msgstr ""
+
+#, qt-format
+msgctxt "HwProfiles|"
+msgid "%1 of %2"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Name"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Profile name"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Description"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "What it is for — e.g. quiet for calls"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "What applying it does"
+msgstr ""
+
+#, qt-format
+msgctxt "HwProfiles|"
+msgid "CPU governor → %1"
+msgstr ""
+
+#, qt-format
+msgctxt "HwProfiles|"
+msgid "Energy preference → %1"
+msgstr ""
+
+#, qt-format
+msgctxt "HwProfiles|"
+msgid "Turbo boost → %1"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "on"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "off"
+msgstr ""
+
+#, qt-format
+msgctxt "HwProfiles|"
+msgid "Fans → %1"
+msgstr ""
+
+#, qt-format
+msgctxt "HwProfiles|"
+msgid "Fans stay with the embedded controller (%1)"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Power mode follows the profile name"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Nothing this machine can change."
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "CPU governor"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Energy preference"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "leave as is"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Turbo boost"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Fans"
+msgstr ""
+
+#, qt-format
+msgctxt "HwProfiles|"
+msgid ""
+"Fan speed is run by the embedded controller (mode %1); profiles do not "
+"change it on this machine."
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "This machine does not let software set the fans."
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Apply now"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Save"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Revert"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Duplicate"
+msgstr ""
+
+msgctxt "HwProfiles|"
+msgid "Delete…"
+msgstr ""
+
+#, qt-format
+msgctxt "HwProps|"
+msgid "Copied %1"
+msgstr ""
+
+msgctxt "HwProps|"
+msgid "needs attention"
+msgstr ""
+
+msgctxt "HwProps|"
+msgid "working"
+msgstr ""
+
+msgctxt "HwProps|"
+msgid "Device"
+msgstr ""
+
+msgctxt "HwProps|"
+msgid "Driver"
+msgstr ""
+
+msgctxt "HwProps|"
+msgid "none"
+msgstr ""
+
+msgctxt "HwProps|"
+msgid "Kernel module"
+msgstr ""
+
+msgctxt "HwProps|"
+msgid "Parameters"
+msgstr ""
+
+msgctxt "HwProps|"
+msgid ""
+"This driver is built into the kernel, so there is no module file to describe."
+msgstr ""
+
+msgctxt "HwProps|"
+msgid "No kernel driver is attached to this device."
+msgstr ""
+
+msgctxt "HwProps|"
+msgid "Copy all"
+msgstr ""
+
+msgctxt "HwProps|"
+msgid "Open in Drivers"
+msgstr ""
+
+msgctxt "HwProps|"
+msgid "Close"
+msgstr ""
+
+msgctxt "HwRgb|"
+msgid "RGB"
+msgstr ""
+
+#, qt-format
+msgctxt "HwRgb|"
+msgid "OpenRGB — %1 device(s) ready"
+msgstr ""
+
+msgctxt "HwRgb|"
+msgid "OpenRGB — no devices reported"
+msgstr ""
+
+msgctxt "HwRgb|"
+msgid "Static"
+msgstr ""
+
+msgctxt "HwRgb|"
+msgid "Rainbow"
+msgstr ""
+
+msgctxt "HwRgb|"
+msgid "Breathing"
+msgstr ""
+
+msgctxt "HwRgb|"
+msgid "All off"
+msgstr ""
+
+msgctxt "HwRgb|"
+msgid "DEVICES"
+msgstr ""
+
+#, qt-format
+msgctxt "HwRgb|"
+msgid "%1 controller(s)"
+msgstr ""
+
+msgctxt "HwRgb|"
+msgid "unnamed device"
+msgstr ""
+
+msgctxt "HwRgb|"
+msgid ""
+"OpenRGB is installed, but this scan did not return a controllable device."
+msgstr ""
+
+msgctxt "HwSearch|"
+msgid "Search"
+msgstr ""
+
+#, qt-format
+msgctxt "HwSearch|"
+msgid "%1 for “%2”"
+msgstr ""
+
+msgctxt "HwSearch|"
+msgid "match"
+msgstr ""
+
+msgctxt "HwSearch|"
+msgid "matches"
+msgstr ""
+
+#, qt-format
+msgctxt "HwSearch|"
+msgid "Nothing matches “%1”"
+msgstr ""
+
+msgctxt "HwSearch|"
+msgid "Clear"
+msgstr ""
+
+msgctxt "HwSearch|"
+msgid "Device"
+msgstr ""
+
+msgctxt "HwSearch|"
+msgid "Driver"
+msgstr ""
+
+msgctxt "HwSearch|"
+msgid "Sensor"
+msgstr ""
+
+msgctxt "HwSearch|"
+msgid "needs attention"
+msgstr ""
+
+msgctxt "HwSearch|"
+msgid "Open"
+msgstr ""
+
+msgctxt "HwSearch|"
+msgid "Copy"
+msgstr ""
+
+msgctxt "HwSearch|"
+msgid ""
+"Try a device, a vendor, a driver, a sensor or a part number — for example "
+"“camera”, “nvme”, “DDR5” or “coretemp”."
+msgstr ""
+
+msgctxt "HwSensors|"
+msgid "Sensors"
+msgstr ""
+
+msgctxt "HwSensors|"
+msgid "Reading every sensor…"
+msgstr ""
+
+#, qt-format
+msgctxt "HwSensors|"
+msgid "%1 chips · %2 readings · warn above %3%4 · updates every %5 s"
+msgstr ""
+
+msgctxt "HwSensors|"
+msgid "Reset min/max"
+msgstr ""
+
+msgctxt "HwSensors|"
+msgid "SENSOR"
+msgstr ""
+
+msgctxt "HwSensors|"
+msgid "LAST 3 MIN"
+msgstr ""
+
+msgctxt "HwSensors|"
+msgid "NOW"
+msgstr ""
+
+msgctxt "HwSensors|"
+msgid "MIN"
+msgstr ""
+
+msgctxt "HwSensors|"
+msgid "MAX"
+msgstr ""
+
+msgctxt "HwSensors|"
+msgid "LIMIT"
+msgstr ""
+
+msgctxt "HwSensors|"
+msgid "Reading copied"
+msgstr ""
+
+#, qt-format
+msgctxt "HwSensors|"
+msgid "crit %1"
+msgstr ""
+
+#, qt-format
+msgctxt "HwSensors|"
+msgid "max %1"
+msgstr ""
+
+#, qt-format
+msgctxt "HwSensors|"
+msgid "No %1 sensors on this machine."
+msgstr ""
+
+msgctxt "HwSensors|"
+msgid "voltage"
+msgstr ""
+
+msgctxt "HwSensors|"
+msgid "current"
+msgstr ""
+
+msgctxt "HwSensors|"
+msgid "power"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "Storage"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid " disk(s)"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "TRANSPORT NOT REPORTED"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "HDD"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "SSD"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "type not reported"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "Model"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "Capacity"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "not reported"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "Temperature"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "no sensor"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "SMART health"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "Power-on hours"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "Wear"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "Show in Devices"
+msgstr ""
+
+msgctxt "HwStorage|"
+msgid "FILESYSTEMS"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "System"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "Re-scan"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "Scanning…"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "FIRMWARE & PLATFORM"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "Vendor"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "Product"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "Board"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "Chassis"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "BIOS"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "Boot mode"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "Secure Boot"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "enabled"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "disabled"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "unavailable"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "TPM"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "present"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "absent"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "Kernel"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "Architecture"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "DISPLAYS"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid " (focused)"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "PCI DEVICES"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "Open in Devices"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "Double-click"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "Copy"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "USB DEVICES"
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "No USB devices enumerated, or lsusb is unavailable."
+msgstr ""
+
+msgctxt "HwSystem|"
+msgid "INPUT DEVICES"
 msgstr ""
 
 msgctxt "Launcher|"
@@ -41484,6 +41812,1488 @@ msgctxt "SidePanel|"
 msgid "Couldn't set the profile — %1"
 msgstr ""
 
+msgctxt "SmChart|"
+msgid "gathering…"
+msgstr ""
+
+msgctxt "SmChart|"
+msgid "paused"
+msgstr ""
+
+msgctxt "SmChart|"
+msgid "now"
+msgstr ""
+
+msgctxt "SmChart|"
+msgid " · desktop vitals"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "CPU"
+msgstr ""
+
+#, qt-format
+msgctxt "SmCpu|"
+msgid "%1 · %2"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "UTILISATION"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "Total"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "User"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "System"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "PROCESSOR"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "Model"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "Cores"
+msgstr ""
+
+#, qt-format
+msgctxt "SmCpu|"
+msgid "%1 cores · %2 threads"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "Speed"
+msgstr ""
+
+#, qt-format
+msgctxt "SmCpu|"
+msgid "%1 GHz avg"
+msgstr ""
+
+#, qt-format
+msgctxt "SmCpu|"
+msgid "max %1 GHz"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "Governor"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "Power cap"
+msgstr ""
+
+#, qt-format
+msgctxt "SmCpu|"
+msgid "%1 W (PL1)"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "Load 1·5·15"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "Processes"
+msgstr ""
+
+#, qt-format
+msgctxt "SmCpu|"
+msgid "%1 threads"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "Switches"
+msgstr ""
+
+#, qt-format
+msgctxt "SmCpu|"
+msgid "%1 irq/s"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "New processes"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "Waiting (PSI)"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "time something waited for a CPU"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "Up for"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "LOGICAL PROCESSORS"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "LOAD AVERAGE"
+msgstr ""
+
+#, qt-format
+msgctxt "SmCpu|"
+msgid "cpu%1"
+msgstr ""
+
+msgctxt "SmCpu|"
+msgid "1 min load"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "GPU"
+msgstr ""
+
+#, qt-format
+msgctxt "SmGpu|"
+msgid "%1 GPU%2"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "no readable GPU counters"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "asleep — powered down, no work"
+msgstr ""
+
+#, qt-format
+msgctxt "SmGpu|"
+msgid "no reading — %1"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "Busy"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "Memory"
+msgstr ""
+
+#, qt-format
+msgctxt "SmGpu|"
+msgid "No reading from this GPU — %1"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "gathering…"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "asleep"
+msgstr ""
+
+#, qt-format
+msgctxt "SmGpu|"
+msgid "%1 / %2 MiB"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "shared"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "Temperature"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "Power"
+msgstr ""
+
+#, qt-format
+msgctxt "SmGpu|"
+msgid "limit %1 W"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "Clock"
+msgstr ""
+
+#, qt-format
+msgctxt "SmGpu|"
+msgid "max %1 MHz"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "Bus"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "NO GPU COUNTERS"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "PROCESSES USING A GPU"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "NVIDIA asleep · Intel per-client stats"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "kernel per-client stats + NVIDIA driver"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "Process"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "PID"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "VRAM"
+msgstr ""
+
+msgctxt "SmGpu|"
+msgid "No program of yours is using a GPU right now."
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Memory"
+msgstr ""
+
+#, qt-format
+msgctxt "SmMemory|"
+msgid "%1 of %2 in use · %3 available"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "USAGE"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Swap"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "none"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "TOP MEMORY USERS"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "BREAKDOWN"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "from /proc/meminfo"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "In use"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Available"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Cached"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "reclaimable"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Buffers"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Free"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Shared"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Committed"
+msgstr ""
+
+#, qt-format
+msgctxt "SmMemory|"
+msgid "of %1 limit"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Active / inactive"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid " inactive"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Kernel slab"
+msgstr ""
+
+#, qt-format
+msgctxt "SmMemory|"
+msgid "%1 pinned"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Page tables"
+msgstr ""
+
+#, qt-format
+msgctxt "SmMemory|"
+msgid "stacks %1"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Dirty / writeback"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Mapped files"
+msgstr ""
+
+#, qt-format
+msgctxt "SmMemory|"
+msgid "of %1"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Swap cached"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "zram"
+msgstr ""
+
+#, qt-format
+msgctxt "SmMemory|"
+msgid "%1 · %2× ratio"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Huge pages"
+msgstr ""
+
+#, qt-format
+msgctxt "SmMemory|"
+msgid "%1 of %2 free"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Memory stalls"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "PSI, 10 s"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "Anonymous"
+msgstr ""
+
+msgctxt "SmMemory|"
+msgid "program data"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Network"
+msgstr ""
+
+#, qt-format
+msgctxt "SmNetwork|"
+msgid "down %1 · up %2"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "up"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "down"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "virtual"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "wired"
+msgstr ""
+
+#, qt-format
+msgctxt "SmNetwork|"
+msgid " · signal %1%"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Down"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Up"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "no IPv4"
+msgstr ""
+
+#, qt-format
+msgctxt "SmNetwork|"
+msgid "since boot ↓ %1  ↑ %2"
+msgstr ""
+
+#, qt-format
+msgctxt "SmNetwork|"
+msgid " · %1 errors"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Copy IP address"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Copy MAC address"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Copy all addresses"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "CONNECTIONS"
+msgstr ""
+
+#, qt-format
+msgctxt "SmNetwork|"
+msgid "%1 sockets · owners shown for your own programs"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "reading…"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Connected"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Listening"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "All"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Proto"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Local"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Remote"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "State"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Process"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "(other user)"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Go to process"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Copy remote address"
+msgstr ""
+
+msgctxt "SmNetwork|"
+msgid "Copy local address"
+msgstr ""
+
+msgctxt "SmNotice|"
+msgid "Show in Files"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Overview"
+msgstr ""
+
+#, qt-format
+msgctxt "SmOverview|"
+msgid "%1 · load %2"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "waiting for the first sample"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "CPU"
+msgstr ""
+
+#, qt-format
+msgctxt "SmOverview|"
+msgid "%1 GHz · %2 threads"
+msgstr ""
+
+#, qt-format
+msgctxt "SmOverview|"
+msgid "%1 threads"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "MEMORY"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Memory"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "DISK"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "% busy"
+msgstr ""
+
+#, qt-format
+msgctxt "SmOverview|"
+msgid "R %1 · W %2"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Read"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Write"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "NETWORK"
+msgstr ""
+
+#, qt-format
+msgctxt "SmOverview|"
+msgid "down · up %1"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Down"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Up"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "no network counters"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "gathering…"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "GPU"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid " asleep"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "no GPU counter"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "THERMAL"
+msgstr ""
+
+#, qt-format
+msgctxt "SmOverview|"
+msgid "fans %1 rpm"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "ACTIVITY"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "THROUGHPUT"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Net"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Disk"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Disk read"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Disk write"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "TOP CONSUMERS"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Nothing is using a GPU you can measure right now."
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "ALERTS"
+msgstr ""
+
+#, qt-format
+msgctxt "SmOverview|"
+msgid "%1 active"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "all clear"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Rules"
+msgstr ""
+
+#, qt-format
+msgctxt "SmOverview|"
+msgid ""
+"No alerts this session. Monitor watches CPU above %1%, memory above %2%, "
+"disks above %3% full, temperatures above %4 °C and a low battery, each held "
+"for %5 s."
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "SYSTEM"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Up for"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Load 1·5·15"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Processes"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Battery"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "none"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Power"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "on AC"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "on battery"
+msgstr ""
+
+#, qt-format
+msgctxt "SmOverview|"
+msgid "cap %1 W"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Swap"
+msgstr ""
+
+msgctxt "SmOverview|"
+msgid "Kernel"
+msgstr ""
+
+msgctxt "SmPageHead|"
+msgid "1 min"
+msgstr ""
+
+msgctxt "SmPageHead|"
+msgid "5 min"
+msgstr ""
+
+msgctxt "SmPageHead|"
+msgid "1 h"
+msgstr ""
+
+msgctxt "SmPageHead|"
+msgid "Resume"
+msgstr ""
+
+msgctxt "SmPageHead|"
+msgid "Pause"
+msgstr ""
+
+msgctxt "SmPageHead|"
+msgid "Export"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "Power"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "plugged in"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "on battery"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "BATTERY"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "no battery"
+msgstr ""
+
+#, qt-format
+msgctxt "SmPower|"
+msgid "full in %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SmPower|"
+msgid "%1 left"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "Charge"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "gathering…"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "no battery in this machine"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "Rate"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "charging"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "drawing"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "Energy"
+msgstr ""
+
+#, qt-format
+msgctxt "SmPower|"
+msgid "of %1 Wh"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "Health"
+msgstr ""
+
+#, qt-format
+msgctxt "SmPower|"
+msgid "design %1 Wh"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "Cycles"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "POWER DRAW"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "Battery"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "NVIDIA GPU"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "CPU package"
+msgstr ""
+
+#, qt-format
+msgctxt "SmPower|"
+msgid ""
+"No readable power draw right now: the battery is %1 (no current flowing) and "
+"the CPU energy counter is root-only."
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "Adapter"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid " online"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid " offline"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "Profile"
+msgstr ""
+
+#, qt-format
+msgctxt "SmPower|"
+msgid "firmware: %1"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "CPU power cap"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "sustained limit (PL1)"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "unavailable"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "energy counter is root-only"
+msgstr ""
+
+msgctxt "SmPower|"
+msgid "Battery maker"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Processes"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "%1 running · %2 shown"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "sampling…"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Search name, PID, user or command  (Ctrl+F)"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "All"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Mine"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Active"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "List"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Tree"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Columns"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "No process matches “%1”"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "No processes in this view"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "Process %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "PID %1 · has exited"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "PID %1 · %2 · %3"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "RESOURCES"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "CPU"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "%1 total"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Memory (RSS)"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "peak %1"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Proportional"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "PSS, shared pages split"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Virtual"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "swap %1"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Disk I/O"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "read %1 · wrote %2"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "not readable"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "GPU"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Threads"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "%1 / %2 switches"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Priority"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "%1 (nice %2)"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Affinity"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "all %1 processors"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "OOM score"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "higher = ended first if memory runs out"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "PROGRAM"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Executable"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Working dir"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Started"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Unit"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "FAMILY"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "Parent: %1 (%2)"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "CONNECTIONS · %1"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "  listening"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "OPEN FILES · %1"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "End task"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Force quit"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Resume"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Pause"
+msgstr ""
+
+#, qt-format
+msgctxt "SmProcesses|"
+msgid "%1 · PID %2 · %3 · started %4"
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid ""
+"Select a process. Enter shows details, Delete ends it (you are always asked "
+"first), right-click for more."
+msgstr ""
+
+msgctxt "SmProcesses|"
+msgid "Details"
+msgstr ""
+
+msgctxt "SmRail|"
+msgid "This machine"
+msgstr ""
+
+msgctxt "SmRail|"
+msgid "Paused"
+msgstr ""
+
+msgctxt "SmRail|"
+msgid "Hot"
+msgstr ""
+
+msgctxt "SmRail|"
+msgid "Alert"
+msgstr ""
+
+msgctxt "SmRail|"
+msgid "Live"
+msgstr ""
+
+#, qt-format
+msgctxt "SmRail|"
+msgid "up %1 · %2 processes"
+msgstr ""
+
+msgctxt "SmRail|"
+msgid "connecting…"
+msgstr ""
+
+msgctxt "SmRail|"
+msgid "Updates paused · Ctrl+P resumes"
+msgstr ""
+
+#, qt-format
+msgctxt "SmRail|"
+msgid "every %1 s · %2 samples · %3 kept"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "Services"
+msgstr ""
+
+#, qt-format
+msgctxt "SmServices|"
+msgid "%1 running · %2 failed · read-only overview"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "Search services"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "All"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "Running"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "Failed"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "Stopped"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "Both"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "System"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "Mine"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "mine"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "system"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "Go to process"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "Copy name"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "Copy status command"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "Copy log command"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "No service matches"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid "reading services…"
+msgstr ""
+
+msgctxt "SmServices|"
+msgid ""
+"Services are shown read-only. Starting and stopping them is an administrator "
+"task; right-click a service to copy its status or log command."
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "Startup"
+msgstr ""
+
+#, qt-format
+msgctxt "SmStartup|"
+msgid "%1 apps start when you sign in · %2 started by the desktop"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "APPS THAT START WHEN YOU SIGN IN"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "off writes your own override"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "Open folder"
+msgstr ""
+
+#, qt-format
+msgctxt "SmStartup|"
+msgid "%1 only"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "other desktops"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "yours"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "system"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "Off"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "On"
+msgstr ""
+
+#, qt-format
+msgctxt "SmStartup|"
+msgid "not on %1"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "Don't start at sign-in"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "Start at sign-in"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "Open file location"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "Copy command"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "STARTED BY THE DESKTOP SESSION"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "Hyprland Lua config · read-only"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "hyprland.conf · read-only"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "Show config file in Files"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "USER SERVICES"
+msgstr ""
+
+msgctxt "SmStartup|"
+msgid "start at sign-in · read-only"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "Storage"
+msgstr ""
+
+#, qt-format
+msgctxt "SmStorage|"
+msgid "read %1 · write %2"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "hard disk"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "removable"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "Read"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "Write"
+msgstr ""
+
+#, qt-format
+msgctxt "SmStorage|"
+msgid "%1 / %2 IOPS · %3% busy"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "FILESYSTEMS"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "double-click to open in Files"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "Mounted at"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "Device"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "Type"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "Used"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "Free"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "Size"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "Inodes"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "n/a"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "Open in Files"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "Copy path"
+msgstr ""
+
+msgctxt "SmStorage|"
+msgid "Copy device"
+msgstr ""
+
+msgctxt "SmThermal|"
+msgid "Thermal"
+msgstr ""
+
+#, qt-format
+msgctxt "SmThermal|"
+msgid "hottest: %1 at %2"
+msgstr ""
+
+msgctxt "SmThermal|"
+msgid "TEMPERATURES"
+msgstr ""
+
+msgctxt "SmThermal|"
+msgid "CPU"
+msgstr ""
+
+msgctxt "SmThermal|"
+msgid "Hottest"
+msgstr ""
+
+msgctxt "SmThermal|"
+msgid "GPU"
+msgstr ""
+
+msgctxt "SmThermal|"
+msgid "FANS"
+msgstr ""
+
+#, qt-format
+msgctxt "SmThermal|"
+msgid "%1 tachometers"
+msgstr ""
+
+msgctxt "SmThermal|"
+msgid "none readable"
+msgstr ""
+
+#, qt-format
+msgctxt "SmThermal|"
+msgid "Fan %1"
+msgstr ""
+
+msgctxt "SmThermal|"
+msgid "gathering…"
+msgstr ""
+
+msgctxt "SmThermal|"
+msgid "stopped"
+msgstr ""
+
+msgctxt "SmThermal|"
+msgid "SENSORS"
+msgstr ""
+
+#, qt-format
+msgctxt "SmThermal|"
+msgid "%1 readings · alert at %2 °C"
+msgstr ""
+
+msgctxt "SmTile|"
+msgid "gathering…"
+msgstr ""
+
 msgctxt "StartCard|"
 msgid "Settings"
 msgstr ""
@@ -44614,1220 +46424,15 @@ msgid "Export"
 msgstr ""
 
 msgctxt "Sysmon|"
-msgid "gathering…"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "paused"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "now"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid " · desktop vitals"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "1 min"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "5 min"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "1 h"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "This machine"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Hot"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Alert"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Live"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "up %1 · %2 processes"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "connecting…"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Updates paused · Ctrl+P resumes"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "every %1 s · %2 samples · %3 kept"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 · load %2"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "waiting for the first sample"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 GHz · %2 threads"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 threads"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "MEMORY"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "DISK"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "% busy"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "R %1 · W %2"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Read"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Write"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "NETWORK"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "down · up %1"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Down"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Up"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "no network counters"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid " asleep"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "no GPU counter"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "THERMAL"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "fans %1 rpm"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "ACTIVITY"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "THROUGHPUT"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Disk read"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Disk write"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "TOP CONSUMERS"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Nothing is using a GPU you can measure right now."
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "ALERTS"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 active"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "all clear"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Rules"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid ""
-"No alerts this session. Monitor watches CPU above %1%, memory above %2%, "
-"disks above %3% full, temperatures above %4 °C and a low battery, each held "
-"for %5 s."
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "SYSTEM"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Up for"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Load 1·5·15"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Battery"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "none"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "on AC"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "on battery"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "cap %1 W"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Swap"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Kernel"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 running · %2 shown"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "sampling…"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Search name, PID, user or command  (Ctrl+F)"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "All"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Mine"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Active"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "List"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Tree"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "No process matches “%1”"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "No processes in this view"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "Process %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "PID %1 · has exited"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "PID %1 · %2 · %3"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "RESOURCES"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 total"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Memory (RSS)"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "peak %1"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Proportional"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "PSS, shared pages split"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Virtual"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "swap %1"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Disk I/O"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "read %1 · wrote %2"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "not readable"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 / %2 switches"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 (nice %2)"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Affinity"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "all %1 processors"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "OOM score"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "higher = ended first if memory runs out"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "PROGRAM"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Executable"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Working dir"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Unit"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "FAMILY"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "Parent: %1 (%2)"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "CONNECTIONS · %1"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "  listening"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "OPEN FILES · %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 · PID %2 · %3 · started %4"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid ""
-"Select a process. Enter shows details, Delete ends it (you are always asked "
-"first), right-click for more."
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Details"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 · %2"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "UTILISATION"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Total"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "PROCESSOR"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Model"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Cores"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 cores · %2 threads"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Speed"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 GHz avg"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "max %1 GHz"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Governor"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Power cap"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 W (PL1)"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Switches"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 irq/s"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "New processes"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Waiting (PSI)"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "time something waited for a CPU"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "LOGICAL PROCESSORS"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "LOAD AVERAGE"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "cpu%1"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "1 min load"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 of %2 in use · %3 available"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "USAGE"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "TOP MEMORY USERS"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "BREAKDOWN"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "from /proc/meminfo"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "In use"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Available"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Cached"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "reclaimable"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Shared"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Committed"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "of %1 limit"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Active / inactive"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid " inactive"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Kernel slab"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 pinned"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Page tables"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "stacks %1"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Dirty / writeback"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Mapped files"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "of %1"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Swap cached"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "zram"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 · %2× ratio"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Huge pages"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 of %2 free"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Memory stalls"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "PSI, 10 s"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Anonymous"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "program data"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "read %1 · write %2"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "hard disk"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "removable"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 / %2 IOPS · %3% busy"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "FILESYSTEMS"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "double-click to open in Files"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Mounted at"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Device"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Type"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Used"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Size"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Inodes"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "n/a"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Open in Files"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Copy path"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Copy device"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "down %1 · up %2"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "up"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "down"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "virtual"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "wired"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid " · signal %1%"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "no IPv4"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "since boot ↓ %1  ↑ %2"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid " · %1 errors"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Copy IP address"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Copy MAC address"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Copy all addresses"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "CONNECTIONS"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 sockets · owners shown for your own programs"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "reading…"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Connected"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Listening"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Proto"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Local"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Remote"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "State"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Process"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "(other user)"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Go to process"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Copy remote address"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Copy local address"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 GPU%2"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "no readable GPU counters"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "asleep — powered down, no work"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "no reading — %1"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Busy"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "No reading from this GPU — %1"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "asleep"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 / %2 MiB"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "shared"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Temperature"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "limit %1 W"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Clock"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "max %1 MHz"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Bus"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "NO GPU COUNTERS"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "PROCESSES USING A GPU"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "NVIDIA asleep · Intel per-client stats"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "kernel per-client stats + NVIDIA driver"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "VRAM"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "No program of yours is using a GPU right now."
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "hottest: %1 at %2"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "TEMPERATURES"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Hottest"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "FANS"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 tachometers"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "none readable"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "Fan %1"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "stopped"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "SENSORS"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 readings · alert at %2 °C"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "plugged in"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "BATTERY"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "no battery"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "full in %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 left"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Charge"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "no battery in this machine"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Rate"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "charging"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "drawing"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Energy"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "of %1 Wh"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Health"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "design %1 Wh"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Cycles"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "POWER DRAW"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "NVIDIA GPU"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "CPU package"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid ""
-"No readable power draw right now: the battery is %1 (no current flowing) and "
-"the CPU energy counter is root-only."
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Adapter"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid " online"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid " offline"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Profile"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "firmware: %1"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "CPU power cap"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "sustained limit (PL1)"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "unavailable"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "energy counter is root-only"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Battery maker"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 apps start when you sign in · %2 started by the desktop"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "APPS THAT START WHEN YOU SIGN IN"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "off writes your own override"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Open folder"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 only"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "other desktops"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "yours"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "system"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Off"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "On"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "not on %1"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Don't start at sign-in"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Start at sign-in"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Copy command"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "STARTED BY THE DESKTOP SESSION"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Hyprland Lua config · read-only"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "hyprland.conf · read-only"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Show config file in Files"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "USER SERVICES"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "start at sign-in · read-only"
-msgstr ""
-
-#, qt-format
-msgctxt "Sysmon|"
-msgid "%1 running · %2 failed · read-only overview"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Search services"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Failed"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Stopped"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Both"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "mine"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Copy name"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Copy status command"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Copy log command"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "No service matches"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "reading services…"
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid ""
-"Services are shown read-only. Starting and stopping them is an administrator "
-"task; right-click a service to copy its status or log command."
-msgstr ""
-
-msgctxt "Sysmon|"
-msgid "Show in Files"
-msgstr ""
-
-msgctxt "Sysmon|"
 msgid "Service"
 msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Description"
+msgstr ""
+
+msgctxt "Sysmon|"
+msgid "State"
 msgstr ""
 
 msgctxt "Sysmon|"
@@ -45856,6 +46461,10 @@ msgstr ""
 #, qt-format
 msgctxt "Sysmon|"
 msgid "CPU %1"
+msgstr ""
+
+msgctxt "Sysmon|"
+msgid "All"
 msgstr ""
 
 msgctxt "Sysmon|"
@@ -45898,6 +46507,10 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "any mounted filesystem"
+msgstr ""
+
+msgctxt "Sysmon|"
+msgid "Temperature"
 msgstr ""
 
 msgctxt "Sysmon|"
