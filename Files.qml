@@ -1138,27 +1138,61 @@ AppWindow {
         win.sheetSeed = info.label || "";
         win.sheet = "prompt";
     }
+    // ── CONNECT TO SERVER (audit O1): address + user / password / domain, kept in the keyring on request ──
+    property string cnUser: ""
+    property string cnPass: ""
+    property string cnDomain: ""
+    property bool cnRemember: false
+    property bool cnBusy: false
+    property string cnNote: ""            // what the server asked, in its words ("Enter password for …")
+    property string cnErr: ""             // what went wrong, in ours
+    property string cnQuestion: ""        // e.g. an unknown SSH host key
+    property var cnChoices: []
+    property bool cnLogin: false          // the server asked for a login: the fields are shown as needed
     function askConnect() {
         win.sheetAction = "connect";
         win.sheetTitle = qsTr("Connect to server");
         win.sheetTarget = "";
         win.sheetSeed = "smb://";
+        win.cnUser = ""; win.cnPass = ""; win.cnDomain = ""; win.cnRemember = false;
+        win.cnBusy = false; win.cnNote = ""; win.cnErr = ""; win.cnQuestion = ""; win.cnChoices = []; win.cnLogin = false;
         win.sheet = "prompt";
+    }
+    function connectServer(address, hostkey) {
+        address = String(address || "").trim();
+        if (!address.length || win.cnBusy) return;
+        win.cnBusy = true; win.cnErr = ""; win.cnNote = ""; win.cnQuestion = "";
+        var spec = { uri: address, user: win.cnUser, password: win.cnPass, domain: win.cnDomain, remember: win.cnRemember };
+        if (hostkey !== undefined) spec.hostkey = hostkey;
+        win.runOp(["connect", JSON.stringify(spec)], function (r) {
+            win.cnBusy = false;
+            if (r && r.ok) {
+                win.cnPass = "";
+                win.closeSheet();
+                win.loadPlaces();
+                win.say(r.message || qsTr("Connected."));
+                if (r.path && r.path.length) win.go(r.path);
+                return;
+            }
+            if (r && r.needs === "login") {
+                var f = r.fields || {};
+                win.cnLogin = true;
+                win.cnNote = String(f.message || qsTr("This server asks you to sign in.")).replace(/\n/g, " ");
+                if (!win.cnUser.length && f.user) win.cnUser = f.user;
+                if (f.domain && !win.cnDomain.length) win.cnDomain = f.domain;
+                Qt.callLater(function () { (win.cnUser.length ? cnPassField : cnUserField).focusField(); });
+                return;
+            }
+            if (r && r.needs === "question") { win.cnQuestion = String(r.question || ""); win.cnChoices = r.choices || []; return; }
+            win.cnErr = (r && r.error) ? String(r.error) : qsTr("Could not connect.");
+            if (r && r.wrong) { win.cnLogin = true; win.cnPass = ""; Qt.callLater(function () { cnPassField.focusField(); }); }
+        });
     }
     function submitPrompt(name) {
         name = String(name || "").trim();
         if (!name.length) return;
         var act = win.sheetAction, target = win.sheetTarget;
-        if (act === "connect") {
-            win.closeSheet();
-            win.say(qsTr("Connecting to %1…").arg(name));
-            win.runOp(["mount", name], function (r) {
-                win.loadPlaces();
-                win.say(r.ok ? (r.message || qsTr("Connected.")) : (r.error || qsTr("Could not connect.")));
-                if (r.ok && r.path && r.path.length) win.go(r.path);
-            });
-            return;
-        }
+        if (act === "connect") { win.connectServer(name); return; }
         if (act === "relabel") {
             win.closeSheet();
             win.runOp(["bookmark", "rename", target, name], function (r) {
@@ -4956,12 +4990,78 @@ AppWindow {
                 Text {
                     visible: win.sheet === "prompt" && win.sheetAction === "connect"
                     Layout.fillWidth: true
-                    text: qsTr("smb://, sftp://, ftp:// or dav:// address. A server that asks for a password is not supported here yet.")
+                    text: qsTr("smb://nas/photos, sftp://pi@raspberrypi/home/pi, ftp://host or davs://host/path. Leave the name and password empty to try the server without signing in; if it asks, the sign-in fields below are used.")
                     color: Theme.textDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
                     renderType: Theme.textCrisp
+                }
+                // what the server asked for, then the sign-in fields
+                Text {
+                    visible: win.sheet === "prompt" && win.sheetAction === "connect" && win.cnNote.length > 0
+                    Layout.fillWidth: true
+                    text: win.cnNote
+                    color: Theme.warn
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tBody
+                    wrapMode: Text.WordWrap
+                    renderType: Theme.textCrisp
+                }
+                ColumnLayout {
+                    visible: win.sheet === "prompt" && win.sheetAction === "connect"
+                    Layout.fillWidth: true
+                    spacing: Theme.s4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s4
+                        Text { Layout.preferredWidth: 88; text: qsTr("User name"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                        SetField { id: cnUserField; Layout.fillWidth: true; placeholder: qsTr("optional"); text: win.cnUser
+                            onEdited: function (t) { win.cnUser = t; } onAccepted: win.connectServer(promptInput.text) }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s4
+                        Text { Layout.preferredWidth: 88; text: qsTr("Password"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                        SetField { id: cnPassField; Layout.fillWidth: true; placeholder: qsTr("optional"); text: win.cnPass; invalid: win.cnErr.length > 0 && win.cnLogin
+                            Component.onCompleted: inputItem.echoMode = TextInput.Password
+                            onEdited: function (t) { win.cnPass = t; } onAccepted: win.connectServer(promptInput.text) }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s4
+                        visible: /^smb:/i.test(promptInput.text.trim()) || win.cnDomain.length > 0
+                        Text { Layout.preferredWidth: 88; text: qsTr("Domain"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                        SetField { id: cnDomainField; Layout.fillWidth: true; placeholder: qsTr("WORKGROUP"); text: win.cnDomain
+                            onEdited: function (t) { win.cnDomain = t; } onAccepted: win.connectServer(promptInput.text) }
+                    }
+                    Check { label: qsTr("Remember this password in the keyring"); checked: win.cnRemember; onToggled: win.cnRemember = !win.cnRemember }
+                }
+                Text {
+                    visible: win.sheet === "prompt" && win.sheetAction === "connect" && win.cnErr.length > 0
+                    Layout.fillWidth: true
+                    text: win.cnErr
+                    color: Theme.danger
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tBody
+                    wrapMode: Text.WordWrap
+                    renderType: Theme.textCrisp
+                }
+                // an unknown server key (SSH): shown in the server's words, with its own choices
+                ColumnLayout {
+                    visible: win.sheet === "prompt" && win.sheetAction === "connect" && win.cnQuestion.length > 0
+                    Layout.fillWidth: true
+                    spacing: Theme.s4
+                    Text { Layout.fillWidth: true; text: win.cnQuestion; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.s4
+                        Repeater {
+                            model: win.cnChoices
+                            SetButton { required property string modelData; required property int index; text: modelData; small: true
+                                onClicked: win.connectServer(promptInput.text, index) }
+                        }
+                    }
                 }
                 RowLayout {
                     visible: win.sheet === "compress"
@@ -5437,6 +5537,8 @@ AppWindow {
                         text: win.sheetAction === "rename" || win.sheetAction === "relabel" ? qsTr("Rename")
                               : (win.sheetAction === "connect" ? qsTr("Connect") : qsTr("Create"))
                         onClicked: win.submitPrompt(promptInput.text)
+                        busy: win.sheetAction === "connect" && win.cnBusy
+                        busyText: qsTr("Connecting…")
                     }
                     SetButton { visible: win.sheet === "compress"; primary: true; text: qsTr("Compress"); onClicked: win.submitCompress(promptInput.text) }
                     SetButton {
