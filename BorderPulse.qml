@@ -181,6 +181,24 @@ Item {
     readonly property real strikeMix: root._magma ? 0.95 : 0.72
     // 2026-11-27 (Joseph: "plum and glacier fading into each other", then 11-28: the GLOW only, keep
     // the edges): glacier look only, the outer glow drifts glacier[5] <-> Theme.plumGlow. Magma unchanged.
+    // 2026-12-02 (suxyn-glow-follows-look): the GLOW colours are no longer literals. They are read from
+    // Theme, so every window's shadow follows the one live look and re-pushes the moment a token moves.
+    // Cool end = the look's teal glow (the ice/Alien accent), warm end = burnt copper (the warm accent
+    // woven into the one look), strike = the lit copper. The rim/edges below stay the original glacier
+    // pair on purpose (Joseph 11-28: the glow only, never the edges). Theme tokens are opaque, so
+    // "#rrggbb" -> "rrggbb" is exact.
+    function hex6(c): string { return String(c).replace("#", "").slice(-6).toLowerCase(); }
+    readonly property string gCool:   root.hex6(Theme.tealGlow)
+    readonly property string gWarm:   root.hex6(Theme.copper)
+    readonly property string gMid:    root.hex6(Theme.plum)   // cyan<->orange mixed directly goes muddy grey; the plum between keeps the layered look
+    readonly property string gStrike: root.hex6(Theme.copperGlow)
+    onGMidChanged: root.request()
+    function glowAt(t: real): string {
+        return t < 0.5 ? mixHex(root.gCool, root.gMid, t * 2) : mixHex(root.gMid, root.gWarm, t * 2 - 1);
+    }
+    onGCoolChanged: root.request()
+    onGWarmChanged: root.request()
+    onGStrikeChanged: root.request()
     readonly property string cIce:      "7fe8ff"
     readonly property string cPlum:     "ae206c"
     readonly property string cIceGlow:  "b7e6f2"
@@ -399,8 +417,8 @@ Item {
                         .toString(16).padStart(2, "0");
         const shIn = Math.min(0x66, Math.round(root._restAlphaIn * (1 + t * 0.40 + ki * 0.60)))
                         .toString(16).padStart(2, "0");
-        const shBase = root._magma ? mixHex(root.cLightB, root.cHaloDeep, t) : mixHex(root.cIceGlow, root.cPlumGlow, t);
-        const shCol = mixHex(shBase, root.cStrikeB, k * 0.65);
+        const shBase = root._magma ? mixHex(root.cLightB, root.cHaloDeep, t) : root.glowAt(t);
+        const shCol = mixHex(shBase, root._magma ? root.cStrikeB : root.gStrike, k * 0.65);
         const shColIn = mixHex(root.cDarkEnd, root.cHaloDeep, t);
 
         Quickshell.execDetached(HyprCompat.batchCommand(
@@ -464,6 +482,8 @@ Item {
     // On shell start: paint the glacier glow once, then the fade timer
     // keeps it moving. rounding_power 2 so the rim meets at the corners.
     Component.onCompleted: {
+        console.log("BorderPulse glow tokens: cool=" + root.gCool + " warm=" + root.gWarm + " strike=" + root.gStrike
+            + " mid=" + root.gMid + " t0=" + root.glowAt(0) + " t.25=" + root.glowAt(0.25) + " t.5=" + root.glowAt(0.5) + " t.75=" + root.glowAt(0.75) + " t1=" + root.glowAt(1));
         write();
     }
 }
