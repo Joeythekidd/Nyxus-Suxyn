@@ -33,6 +33,11 @@ PanelWindow {
     readonly property string paper: nw.ent ? String(nw.ent.color) : "glass"
     readonly property color tint: nw.host ? nw.host.paperColor(nw.paper) : "transparent"
     readonly property bool tinted: nw.paper !== "glass"
+    // floats above windows (the note's own choice; off = on the desktop, under them, like the widget cards)
+    readonly property bool onTop: nw.ent ? nw.ent.top === true : false
+    // the note's text: small / medium / large (the row follows it)
+    readonly property string textSize: nw.ent ? String(nw.ent.size || "m") : "m"
+    readonly property int fontPx: nw.textSize === "s" ? Theme.tBody - 2 : (nw.textSize === "l" ? Theme.tBody + 4 : Theme.tBody)
 
     // being carried (the ghost shows where it will land) / being pulled larger or smaller
     property bool carrying: false
@@ -57,7 +62,7 @@ PanelWindow {
     implicitHeight: nw.sizing ? nw.liveH : (nw.ent ? nw.ent.h : 300)
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    WlrLayershell.layer: WlrLayer.Bottom
+    WlrLayershell.layer: nw.onTop ? WlrLayer.Top : WlrLayer.Bottom
     // matches the compositor's `^(nyxus-widget-.*)` layer rule, like the widget column
     WlrLayershell.namespace: "nyxus-widget-note"
     WlrLayershell.keyboardFocus: (nw.editing || hov.hovered) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -65,10 +70,52 @@ PanelWindow {
 
     readonly property int headH: 34
     readonly property int footH: 28
-    readonly property int rowH: 30
+    readonly property int rowH: nw.textSize === "s" ? 26 : (nw.textSize === "l" ? 38 : 30)
     readonly property int pad: Theme.s5
 
     function call(fn, a, b, c) { if (nw.host && typeof nw.host[fn] === "function") return nw.host[fn](a, b, c); return undefined; }
+
+    // ── carrying it ──────────────────────────────────────────────────────────────────────────────────
+    // A press on the note that is not a box, a key or a line with the caret in it, MOVED past the drag
+    // threshold, carries the note (the strip, a line, bare paper: all the same); let go and it sits there, or
+    // over the widget column and it is back on the pad. A press let go without moving is a click.
+    // Coordinates are the note's own (its top-left is fixed on the screen while it is carried: the ghost moves).
+    property real carryPX: 0
+    property real carryPY: 0
+    function carrySpot(x, y) { return { x: nw.ent.x + x - nw.carryPX, y: nw.ent.y + y - nw.carryPY }; }
+    function carryPress(x, y) { nw.carryPX = x; nw.carryPY = y; }
+    function carryMove(x, y) {
+        if (!nw.ent) return false;
+        if (!nw.carrying) {
+            var dx = x - nw.carryPX, dy = y - nw.carryPY;
+            if (Math.sqrt(dx * dx + dy * dy) < Qt.styleHints.startDragDistance) return false;
+            nw.carrying = true;
+        }
+        var s = nw.carrySpot(x, y);
+        nw.host.ghostHome = nw.host.overColumn(s.x + nw.carryPX, s.y + nw.carryPY);
+        nw.host.ghostShow(nw.name, nw.paper, s.x, s.y, nw.ent.w, nw.ent.h);
+        return true;
+    }
+    function carryRelease(x, y) {
+        if (!nw.carrying) return false;
+        nw.carrying = false;
+        var s = nw.carrySpot(x, y), home = nw.host.overColumn(s.x + nw.carryPX, s.y + nw.carryPY);
+        nw.host.ghostHide();
+        if (home) nw.call("notePutBack", nw.name);
+        else nw.call("deskSet", nw.name, { x: s.x, y: s.y });
+        return true;
+    }
+    function carryCancel() { if (nw.carrying) { nw.carrying = false; nw.host.ghostHide(); } }
+    // where the caret is (for checks): "", "add", "line:<text> @pos", "name"
+    function caretWhere() {
+        if (lineEdit.activeFocus && nw.editIdx >= 0) return "line:" + lineEdit.text + " @" + lineEdit.cursorPosition;
+        if (addField.activeFocus) return "add";
+        if (nameField.activeFocus) return "name";
+        return "";
+    }
+    // the free line only takes the pointer while it has the caret (a drag that starts on it carries the note)
+    property bool addLive: false
+    function focusAdd() { nw.addLive = true; addField.forceActiveFocus(); }
 
     // ── saving ───────────────────────────────────────────────────────────────────────────────────────
     function commitDraft() {
@@ -82,14 +129,16 @@ PanelWindow {
     }
     // ── editing a line / the name ────────────────────────────────────────────────────────────────────
     function rowAt(idx) { for (var k = 0; k < nw.rows.length; k++) if (nw.rows[k].idx === idx) return k; return -1; }
-    function startEdit(idx) {
+    // caret: true = the caret at the end (a click on the line), else the whole line selected
+    function startEdit(idx, caret) {
         nw.endRename(false);
         if (nw.rowAt(idx) < 0) return;
         nw.editWas = String(nw.call("noteEditText", idx));
         nw.editIdx = idx;
         lineEdit.text = nw.editWas;
         lineEdit.forceActiveFocus();
-        lineEdit.selectAll();
+        if (caret === true) { lineEdit.deselect(); lineEdit.cursorPosition = lineEdit.text.length; }
+        else lineEdit.selectAll();
     }
     function endEdit(commit) {
         var idx = nw.editIdx;
@@ -98,6 +147,32 @@ PanelWindow {
         var t = lineEdit.text.trim();
         if (commit && t !== "" && t !== nw.editWas) nw.call("noteEdit", idx, t);
         lineEdit.focus = false;
+    }
+    // the keyboard walks the note: from the line being edited (or the free line) to the one after / before
+    // The caret moves from field to field DIRECTLY, never through "no field": the window only has the keyboard
+    // while a field has the caret, so a gap would hand the keyboard back to the desktop mid-walk.
+    function stepLine(d) {
+        var k = nw.editIdx >= 0 ? nw.rowAt(nw.editIdx) : nw.rows.length, to = Math.max(0, k + d);
+        if (to >= nw.rows.length) { nw.focusAdd(); return; }                    // the edit is kept as the caret leaves it
+        var target = nw.rows[to].idx;                // its place in the file: an edit does not move it
+        if (nw.editIdx >= 0) {
+            var idx = nw.editIdx, t = lineEdit.text.trim();
+            nw.editIdx = -1;
+            if (t !== "" && t !== nw.editWas) nw.call("noteEdit", idx, t);
+        }
+        nw.startEdit(target);
+        flick.reveal(Math.max(0, nw.rowAt(target)) * nw.rowH);
+    }
+    // keys every field of the note answers: Ctrl+S saves now; Ctrl+Enter ticks the line being edited
+    function fieldKey(ev) {
+        var ctrl = (ev.modifiers & Qt.ControlModifier) !== 0;
+        if (ctrl && ev.key === Qt.Key_S) { nw.save(); ev.accepted = true; }
+        else if (ctrl && (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && nw.editIdx >= 0) {
+            var idx = nw.editIdx;
+            nw.endEdit(true);
+            nw.call("noteToggle", idx);
+            ev.accepted = true;
+        }
     }
     function startRename() {
         nw.endEdit(true);
@@ -127,6 +202,12 @@ PanelWindow {
         var e = [];
         e.push({ label: qsTr("Save now"), icon: "check", hint: "Ctrl+S", action: function () { nw.save(); } });
         e.push({ label: qsTr("Colour"), icon: "brush", items: nw.colourRows() });
+        e.push({ label: qsTr("Text size"), icon: "type", items: [
+            { label: qsTr("Small"), check: nw.textSize === "s", action: function () { nw.call("deskSet", nw.name, { size: "s" }); } },
+            { label: qsTr("Medium"), check: nw.textSize === "m", action: function () { nw.call("deskSet", nw.name, { size: "m" }); } },
+            { label: qsTr("Large"), check: nw.textSize === "l", action: function () { nw.call("deskSet", nw.name, { size: "l" }); } } ] });
+        e.push({ label: qsTr("Float on top of windows"), icon: "layers", check: nw.onTop,
+                 action: function () { nw.call("deskSet", nw.name, { top: !nw.onTop }); } });
         e.push({ label: qsTr("Rename note"), icon: "pen", action: function () { nw.startRename(); } });
         e.push({ label: qsTr("Copy note"), icon: "clip", enabled: nw.rows.length > 0,
                  action: function () { nw.call("copyText", String(nw.call("noteTextOf", nw.page))); } });
@@ -204,30 +285,14 @@ PanelWindow {
             x: 0; y: 0; width: parent.width; height: nw.headH
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             cursorShape: nw.carrying ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-            property real px: 0
-            property real py: 0
-            function spot(m) { return { x: nw.ent.x + m.x - carry.px, y: nw.ent.y + m.y - carry.py }; }
-            onPressed: function (m) { carry.px = m.x; carry.py = m.y; }
+            onPressed: function (m) { nw.carryPress(m.x, m.y); }
             onPositionChanged: function (m) {
-                if (!(m.buttons & Qt.LeftButton) || !nw.ent) return;
-                if (!nw.carrying) {
-                    if (Math.abs(m.x - carry.px) + Math.abs(m.y - carry.py) < Qt.styleHints.startDragDistance) return;
-                    nw.endEdit(true);
-                    nw.carrying = true;
-                }
-                var s = carry.spot(m);
-                nw.host.ghostHome = nw.host.overColumn(s.x + nw.ent.w / 2, s.y + nw.headH / 2);
-                nw.host.ghostShow(nw.name, nw.paper, s.x, s.y, nw.ent.w, nw.ent.h);
+                if (!(m.buttons & Qt.LeftButton)) return;
+                if (!nw.carrying) nw.endEdit(true);
+                nw.carryMove(m.x, m.y);
             }
-            onReleased: function (m) {
-                if (!nw.carrying) return;
-                nw.carrying = false;
-                var s = carry.spot(m), home = nw.host.overColumn(s.x + nw.ent.w / 2, s.y + nw.headH / 2);
-                nw.host.ghostHide();
-                if (home) nw.call("notePutBack", nw.name);
-                else nw.call("deskSet", nw.name, { x: s.x, y: s.y });
-            }
-            onCanceled: { if (nw.carrying) { nw.carrying = false; nw.host.ghostHide(); } }
+            onReleased: function (m) { nw.carryRelease(m.x, m.y); }
+            onCanceled: nw.carryCancel()
             onClicked: function (m) { if (m.button === Qt.RightButton) nw.openMenu(nw.noteMenu(), nw.name); }
             onDoubleClicked: function (m) { if (m.button === Qt.LeftButton) nw.startRename(); }
         }
@@ -250,6 +315,7 @@ PanelWindow {
             selectionColor: Theme.soften(Theme.accent, 0.45)
             onAccepted: nw.endRename(true)
             Keys.onEscapePressed: nw.endRename(false)
+            Keys.onPressed: function (ev) { nw.fieldKey(ev); }
             onActiveFocusChanged: if (!activeFocus && nw.renaming) nw.endRename(true)
         }
         Row {
@@ -289,12 +355,27 @@ PanelWindow {
                 if (y0 < flick.contentY) flick.contentY = Math.max(0, y0);
                 else if (y0 + nw.rowH > flick.contentY + flick.height) flick.contentY = Math.min(flick.contentHeight - flick.height, y0 + nw.rowH - flick.height);
             }
-            // a click on bare paper puts the caret in the next free line
+            // bare paper: a drag carries the note; a click puts the caret in the next free line
             MouseArea {
+                id: paper
                 width: flick.width; height: Math.max(flick.height, flick.contentHeight)
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                cursorShape: Qt.IBeamCursor
-                onClicked: function (m) { if (m.button === Qt.RightButton) nw.openMenu(nw.noteMenu(), nw.name); else addField.forceActiveFocus(); }
+                cursorShape: nw.carrying ? Qt.ClosedHandCursor : Qt.IBeamCursor
+                preventStealing: true
+                property bool moved: false
+                function at(m) { return paper.mapToItem(body, m.x, m.y); }
+                onPressed: function (m) { var q = paper.at(m); paper.moved = false; nw.carryPress(q.x, q.y); }
+                onPositionChanged: function (m) {
+                    if (!(m.buttons & Qt.LeftButton)) return;
+                    var q = paper.at(m);
+                    if (nw.carryMove(q.x, q.y)) paper.moved = true;
+                }
+                onReleased: function (m) { var q = paper.at(m); nw.carryRelease(q.x, q.y); }
+                onCanceled: nw.carryCancel()
+                onClicked: function (m) {
+                    if (paper.moved) return;
+                    if (m.button === Qt.RightButton) nw.openMenu(nw.noteMenu(), nw.name); else nw.focusAdd();
+                }
             }
             Repeater {
                 model: nw.rows
@@ -311,9 +392,26 @@ PanelWindow {
                     Rectangle { x: 0; y: nr.height - Theme.hair; width: nr.width; height: Theme.hair
                         color: nw.tinted ? Theme.soften(nw.tint, 0.22) : Theme.soften(Theme.text, 0.08) }
                     MouseArea {
+                        id: rowArea
                         anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onClicked: function (m) { if (m.button === Qt.RightButton) nw.openMenu(nw.lineMenu(nr.modelData), nr.head ? qsTr("Heading") : qsTr("Line")); }
-                        onDoubleClicked: function (m) { if (m.button === Qt.LeftButton) nw.startEdit(nr.modelData.idx); }
+                        cursorShape: nw.carrying ? Qt.ClosedHandCursor : Qt.IBeamCursor
+                        preventStealing: true
+                        property bool moved: false
+                        function at(m) { return rowArea.mapToItem(body, m.x, m.y); }
+                        onPressed: function (m) { var q = rowArea.at(m); rowArea.moved = false; nw.carryPress(q.x, q.y); }
+                        onPositionChanged: function (m) {
+                            if (!(m.buttons & Qt.LeftButton)) return;
+                            var q = rowArea.at(m);
+                            if (nw.carryMove(q.x, q.y)) rowArea.moved = true;
+                        }
+                        onReleased: function (m) { var q = rowArea.at(m); nw.carryRelease(q.x, q.y); }
+                        onCanceled: nw.carryCancel()
+                        onClicked: function (m) {
+                            if (rowArea.moved) return;
+                            if (m.button === Qt.RightButton) nw.openMenu(nw.lineMenu(nr.modelData), nr.head ? qsTr("Heading") : qsTr("Line"));
+                            else nw.startEdit(nr.modelData.idx, true);          // the caret goes into this line
+                        }
+                        onDoubleClicked: function (m) { if (m.button === Qt.LeftButton) nw.startEdit(nr.modelData.idx, false); }
                     }
                     // the box (a thing to do); a plain note gets a quiet dot; a heading neither
                     SmoothRect {
@@ -337,7 +435,7 @@ PanelWindow {
                         text: nr.modelData.text
                         color: nr.head ? Theme.textMuted : (nr.modelData.done ? Theme.textDim : Theme.text)
                         font.strikeout: !nr.head && nr.modelData.done === true
-                        font.pixelSize: nr.head ? Theme.tLabel : Theme.tBody
+                        font.pixelSize: nr.head ? Math.max(Theme.tLabel, nw.fontPx - 2) : nw.fontPx
                         font.weight: nr.head ? Font.DemiBold : Font.Normal
                         font.capitalization: nr.head ? Font.AllUppercase : Font.MixedCase
                         font.letterSpacing: nr.head ? Theme.trackMicro : 0
@@ -378,12 +476,18 @@ PanelWindow {
                 width: flick.width - x - nw.pad
                 height: nw.rowH
                 verticalAlignment: TextInput.AlignVCenter
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                color: Theme.text; font.family: Theme.fUi; font.pixelSize: nw.fontPx
                 renderType: Theme.textCrisp; selectByMouse: true; clip: true
                 selectionColor: Theme.soften(Theme.accent, 0.45)
-                onAccepted: nw.endEdit(true)
+                // Enter keeps the edit and goes to the next free line (a new line); Tab / Down the next line,
+                // Shift+Tab / Up the one before; Escape leaves the line as it was
+                onAccepted: nw.focusAdd()                      // (the caret leaving the line keeps the edit)
                 Keys.onEscapePressed: nw.endEdit(false)
-                Keys.onPressed: function (ev) { if (ev.key === Qt.Key_S && (ev.modifiers & Qt.ControlModifier)) { nw.save(); ev.accepted = true; } }
+                Keys.onTabPressed: function (ev) { nw.stepLine(1); ev.accepted = true; }
+                Keys.onBacktabPressed: function (ev) { nw.stepLine(-1); ev.accepted = true; }
+                Keys.onDownPressed: function (ev) { nw.stepLine(1); ev.accepted = true; }
+                Keys.onUpPressed: function (ev) { nw.stepLine(-1); ev.accepted = true; }
+                Keys.onPressed: function (ev) { nw.fieldKey(ev); }
                 onActiveFocusChanged: if (!activeFocus && nw.editIdx >= 0) nw.endEdit(true)      // click away: the edit is kept
             }
             // the next free line: click and write; Enter adds it
@@ -394,15 +498,20 @@ PanelWindow {
                 width: flick.width - 2 * nw.pad
                 height: nw.rowH
                 verticalAlignment: TextInput.AlignVCenter
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                color: Theme.text; font.family: Theme.fUi; font.pixelSize: nw.fontPx
                 renderType: Theme.textCrisp; selectByMouse: true; activeFocusOnPress: true
+                enabled: nw.addLive
                 clip: addField.text.length > 0
                 selectionColor: Theme.soften(Theme.accent, 0.45)
                 onAccepted: { nw.commitDraft(); flick.reveal(addField.y); }
                 Keys.onEscapePressed: { addField.text = ""; addField.focus = false; }
-                Keys.onPressed: function (ev) { if (ev.key === Qt.Key_S && (ev.modifiers & Qt.ControlModifier)) { nw.save(); ev.accepted = true; } }
+                // Shift+Tab / Up from the free line: the last line of the note (Tab stays here: it is the last stop)
+                Keys.onTabPressed: function (ev) { ev.accepted = true; }
+                Keys.onBacktabPressed: function (ev) { nw.stepLine(-1); ev.accepted = true; }
+                Keys.onUpPressed: function (ev) { nw.stepLine(-1); ev.accepted = true; }
+                Keys.onPressed: function (ev) { nw.fieldKey(ev); }
                 // click away with words still in the line: they are kept as a line (never dropped)
-                onActiveFocusChanged: { if (activeFocus) flick.reveal(addField.y); else nw.commitDraft(); }
+                onActiveFocusChanged: { if (activeFocus) flick.reveal(addField.y); else { nw.commitDraft(); nw.addLive = false; } }
                 HoverHandler { cursorShape: Qt.IBeamCursor }
                 WidgetColumn.T {
                     x: 0; y: 0; width: parent.width; height: parent.height; lineHeight: parent.height
@@ -410,7 +519,7 @@ PanelWindow {
                     text: addField.activeFocus ? qsTr("Type, Enter.  @fri a day,  ! pins,  # heading")
                                                : (nw.rows.length === 0 ? qsTr("Click to write") : qsTr("Add a line"))
                     color: Theme.textDim
-                    font.pixelSize: addField.activeFocus ? Theme.tCaption : Theme.tBody
+                    font.pixelSize: addField.activeFocus ? Theme.tCaption : nw.fontPx
                     elide: Text.ElideRight
                 }
             }
