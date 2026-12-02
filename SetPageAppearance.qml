@@ -703,6 +703,22 @@ SetPage {
                 format: function (v) { return Math.round(v * 100) + "%"; }
             }
         }
+
+        // Owner 2026-12-02: "it's far away and needs to be brought in close". Wider strokes that reach higher;
+        // same colours and motion. 1.0x is the original hairline field.
+        SetRow {
+            icon: "layers"
+            title: qsTr("Visualizer size")
+            sub: qsTr("How close the spectrum feels - wider strokes that reach higher")
+            available: page.musicOn && page.spectrumOn
+            unavailableReason: qsTr("Turn on the music visualiser first")
+            SetSlider {
+                key: "bar_viz_size"
+                tone: page.tone
+                from: 0.8; to: 3.0; snap: 0.1; defaultValue: 1.8
+                format: function (v) { return v.toFixed(1) + "x"; }
+            }
+        }
     }
 
     // ══ LYRICS AND PLAYER CARD ═════════════════════════════════════════
@@ -841,7 +857,7 @@ SetPage {
         what: qsTr("Appearance")
         keys: ["panel_chamfer", "mark_theme", "look_set",
                "swirl_enabled", "swirl_motion", "swirl_music", "swirl_mode",
-               "swirl_intensity", "bar_spectrum", "bar_viz_strength", "lyrics_online",
+               "swirl_intensity", "bar_spectrum", "bar_viz_strength", "bar_viz_size", "lyrics_online",
                "swirl_controls", "swirl_control_speed",
                "media_bar_pop", "settings_help"]
         onCleared: {
