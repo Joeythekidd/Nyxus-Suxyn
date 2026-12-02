@@ -527,6 +527,7 @@ Item {
                             height: rowItem.modelData.ch
                             radius: g.mode === "days" ? Theme.r2 : Theme.r1
                             src: tileD.it.length ? g.lib.thumb(tileD.it) : ""
+                            label: tileD.it.length ? String(tileD.it[0]).split("/").pop() : ""
                             video: tileD.it[4] === "video"
                             duration: tileD.it[5] || 0
                             fav: tileD.it[7] === 1

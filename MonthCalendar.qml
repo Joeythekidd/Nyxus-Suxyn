@@ -253,6 +253,10 @@ Item {
                         : 0
                     readonly property int extra: (cell.inMonth && calRoot.extraCount)
                         ? calRoot.extraCount(calRoot.viewYear, calRoot.viewMonth, cell.dayNum) : 0
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: cell.inMonth ? Qt.locale().toString(new Date(calRoot.viewYear, calRoot.viewMonth, cell.dayNum), "dddd d MMMM")
+                        + (cell.isToday ? ", " + qsTr("today") : "") + (cell.isHoliday ? ", " + qsTr("holiday") : "")
+                        + (cell.reminderCount > 0 ? ", " + qsTr("%n reminder(s)", "", cell.reminderCount) : "") : ""
 
                     // Today only is a stone. Rest days stay open — 42 elevated
                     // discs read as a waffle, not a month.

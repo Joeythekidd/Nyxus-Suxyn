@@ -83,6 +83,10 @@ Item {
             readonly property bool dropOk: cell.k === "playlist"
             width: gv.cellWidth
             height: gv.cellHeight
+            Accessible.role: Accessible.Button
+            Accessible.name: String(grid.titleOf(cell.it) || "") + (cell.it.artist ? ", " + cell.it.artist : "")
+            Accessible.focusable: true
+            Accessible.onPressAction: grid.open(cell.it)
 
             Item {
                 id: face

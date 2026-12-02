@@ -17,6 +17,12 @@ Item {
     implicitWidth: 220
     implicitHeight: 156
     activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: String(tile.app.name || "") + (tile.inst ? ", " + qsTr("installed") : "")
+        + (tile.upd ? ", " + qsTr("update available") : "")
+    Accessible.description: String(tile.app.summary || "")
+    Accessible.focusable: true
+    Accessible.onPressAction: tile.store.openDetail(tile.app)
 
     Keys.onReturnPressed: tile.store.openDetail(tile.app)
     Keys.onEnterPressed: tile.store.openDetail(tile.app)

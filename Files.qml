@@ -3428,6 +3428,11 @@ AppWindow {
                                 readonly property string thumbSrc: win.thumbFor(rowItem.modelData)
                                 readonly property bool compact: pn.viewMode === "columns"
                                 opacity: win.isCut(rowItem.modelData.path) ? 0.5 : 1
+                                Accessible.role: Accessible.ListItem
+                                Accessible.name: rowItem.modelData.name + ((rowItem.modelData.dir) ? ", " + qsTr("folder") : "")
+                                Accessible.selectable: true
+                                Accessible.selected: rowItem.chosen
+                                Accessible.focusable: true
                                 SmoothRect {
                                     anchors.fill: parent
                                     anchors.topMargin: 1
@@ -3713,6 +3718,11 @@ AppWindow {
                                 readonly property string thumbSrc: win.thumbFor(cell.modelData)
                                 readonly property int tile: pn.cellBase - 28
                                 opacity: win.isCut(cell.modelData.path) ? 0.5 : 1
+                                Accessible.role: Accessible.ListItem
+                                Accessible.name: cell.modelData.name + ((cell.modelData.dir) ? ", " + qsTr("folder") : "")
+                                Accessible.selectable: true
+                                Accessible.selected: cell.chosen
+                                Accessible.focusable: true
                                 SmoothRect {
                                     anchors.fill: parent
                                     anchors.margins: 4

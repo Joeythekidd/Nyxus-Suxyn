@@ -1658,6 +1658,13 @@ AppWindow {
                     readonly property bool current: !row.isCap && row.n.path === win.selectedPath
                     width: lv.width - Theme.s4
                     height: row.isCap ? 32 : 68
+                    Accessible.role: row.isCap ? Accessible.StaticText : Accessible.ListItem
+                    Accessible.name: row.isCap ? row.modelData.label
+                        : (row.n.locked ? row.n.name : (row.n.title || row.n.name)) + (row.n.locked ? ", " + qsTr("locked") : "")
+                    Accessible.selectable: !row.isCap
+                    Accessible.selected: row.current
+                    Accessible.focusable: !row.isCap
+                    Accessible.onPressAction: if (!row.isCap) win.select(row.n.path)
 
                     AppCap {
                         visible: row.isCap

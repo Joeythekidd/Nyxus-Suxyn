@@ -2511,6 +2511,15 @@ AppWindow {
                                     // how many one-line pills fit under the day number; none = just dots
                                     readonly property int room: cell.width < 56 ? 0 : Math.max(0, Math.floor((cell.height - 26) / 18))
                                     readonly property int nShow: cell.dayEv.length > cell.room ? Math.max(0, cell.room - 1) : cell.dayEv.length
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: Qt.locale().toString(cell.dt, "dddd d MMMM yyyy")
+                                        + (cell.isToday ? ", " + qsTr("today") : "")
+                                        + (cell.dayEv.length > 0 ? ", " + qsTr("%n event(s)", "", cell.dayEv.length) : "")
+                                        + (cell.inMonth ? "" : ", " + qsTr("outside this month"))
+                                    Accessible.focusable: true
+                                    Accessible.selectable: true
+                                    Accessible.selected: cell.isSel
+                                    Accessible.onPressAction: win.pickDay(cell.cy, cell.cm, cell.cd)
                                     SmoothRect {
                                         anchors.fill: parent
                                         radius: Theme.r2
@@ -2594,6 +2603,10 @@ AppWindow {
                                                 readonly property bool inL: pill.span && pill.ev.contPrev
                                                 readonly property bool inR: pill.span && pill.ev.contNext
                                                 readonly property bool dragged: win.dragEv && win.dragEv.id === pill.ev.id && win.dragEv.occ === pill.ev.occ
+                                                Accessible.role: Accessible.Button
+                                                Accessible.name: (pill.ev.allDay || !pill.ev.start ? "" : pill.ev.start + " ") + pill.ev.title
+                                                Accessible.focusable: true
+                                                Accessible.onPressAction: { win.pickDay(cell.cy, cell.cm, cell.cd); win.openEdit(pill.ev); }
                                                 x: pill.inL ? -2 : 3
                                                 y: pill.index * 18
                                                 width: cell.width - x - (pill.inR ? -2 : 3)
