@@ -31,6 +31,8 @@ SetPage {
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
+    // Privileged calls: a root-owned-only PATH (never the caller's ~/.local/bin). S-1.
+    readonly property string rootPath: "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin"
     title: qsTr("Firewall")
     blurb: qsTr("Keeps unwanted connections from outside away from this computer.")
 
@@ -153,8 +155,8 @@ SetPage {
             return;
         page.pendingWhat = what;
         page.ruleNote = "";
-        ruleWrite.command = ["env", page.execPath, "timeout", "-k", "5", "60",
-                             "pkexec", "/usr/bin/firewall-cmd", "--permanent",
+        ruleWrite.command = ["env", page.rootPath, "timeout", "-k", "5", "60",
+                             "/usr/bin/pkexec", "/usr/bin/firewall-cmd", "--permanent",
                              "--zone=" + page.zone, flag];
         ruleWrite.running = true;
     }
@@ -185,8 +187,8 @@ SetPage {
     Process {
         id: apply
         running: false
-        command: ["env", page.execPath,   // TRK-3435
-                  "pkexec", "nyxus-secure", "apply", page.applySpec]
+        command: ["env", page.rootPath,   // TRK-3435
+                  "/usr/bin/pkexec", "nyxus-secure", "apply", page.applySpec]
         onExited: function (code) {
             page.lastOk = code === 0;
             page.lastNote = code === 0 ? qsTr("Firewall updated.") : qsTr("Could not change the firewall · it was cancelled or a tool is missing.");
@@ -300,8 +302,8 @@ SetPage {
         stderr: StdioCollector { id: ruleWriteErr }
         onExited: function (code) {
             if (code === 0) {
-                ruleReload.command = ["env", page.execPath, "timeout", "-k", "5", "60",
-                                      "pkexec", "/usr/bin/firewall-cmd", "--reload"];
+                ruleReload.command = ["env", page.rootPath, "timeout", "-k", "5", "60",
+                                      "/usr/bin/pkexec", "/usr/bin/firewall-cmd", "--reload"];
                 ruleReload.running = true;
             } else {
                 page.ruleOk = false;
@@ -362,8 +364,8 @@ SetPage {
                     onClicked: {
                         var spec = "firewall=" + (page.fwState === "on" ? "off" : "on");
                         page.applySpec = spec;
-                        apply.command = ["env", page.execPath,   // TRK-3435
-                                         "pkexec", "nyxus-secure", "apply", spec];
+                        apply.command = ["env", page.rootPath,   // TRK-3435
+                                         "/usr/bin/pkexec", "nyxus-secure", "apply", spec];
                         apply.running = true;
                     }
                 }
