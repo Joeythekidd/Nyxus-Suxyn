@@ -16,12 +16,12 @@ pragma ComponentBehavior: Bound
 //               the install plan BEFORE installing (extra packages, download,
 //               disk), dependencies, optional extras, source picker
 //   Installed   every app and package with size and date, filter, sort,
-//               multi-select, Open, Remove
+//               multi-select, Open, Uninstall
 //   Updates     update all (through nyxus-update: snapshot + self-check),
 //               per-package where Arch allows it (AUR / Flatpak), sizes,
 //               restart-needed, release notes, last checked + Check now, the
 //               nyxus-autoupdate.timer schedule and its last runs
-//   History     everything installed / updated / removed (pacman.log +
+//   History     everything installed / updated / uninstalled (pacman.log +
 //               flatpak history), by day, filter, undo the last update
 //   Sources     repositories, AUR helper, Flatpak remotes, preferences,
 //               cache clean-up, orphans
@@ -460,11 +460,19 @@ AppWindow {
             }
             win.updError = "";
             win.updChecked = j.checked || Date.now() / 1000;
+            win.publishUpdates();
             if (manual)
                 win.status = win.shownUpdates.length ? win.fmtCount(win.shownUpdates.length, qsTr("1 update is ready."), qsTr("%1 updates are ready."))
                                                      : qsTr("Everything is up to date.");
         });
     }
+    // hand the count to the shared reader (Settings, Start, the daily toast), but only once it is the
+    // whole count: before the catalog says whether Flathub is on, a source-filtered figure is too low
+    function publishUpdates() {
+        if (win.updLoaded && win.catalogLoaded && win.updError === "") UpdateWatch.publish(win.shownUpdates.length);
+    }
+    onCatalogLoadedChanged: win.publishUpdates()
+    onShownUpdatesChanged: win.publishUpdates()
     function loadInstalled() {
         win.instLoading = true;
         win.runJson(["installed"], function (j) {
@@ -623,6 +631,12 @@ AppWindow {
             win.askPlan(job, a, p);
         });
     }
+    function askInstall_(id, action) {
+        var a = win.appIndex[id];
+        if (!a) return "unknown app";
+        win.request(a, action);
+        return a.id;
+    }
     function planLines(p, max) {
         var it = (p && p.items) || [], out = [];
         for (var i = 0; i < it.length && i < max; i++)
@@ -667,7 +681,7 @@ AppWindow {
         var facts = [];
         if (!rm && p && p.download) facts.push(qsTr("%1 to download").arg(win.fmtBytes(p.download)));
         if (p && p.installed) facts.push(rm ? qsTr("frees %1").arg(win.fmtBytes(p.installed)) : qsTr("%1 on disk").arg(win.fmtBytes(p.installed)));
-        if (n > 1) facts.push(rm ? qsTr("%1 packages removed").arg(n) : qsTr("%1 packages added").arg(n));
+        if (n > 1) facts.push(rm ? qsTr("%1 packages uninstalled").arg(n) : qsTr("%1 packages added").arg(n));
         var where = win.srcLabel({ source: src, repo: a.repo });
         var body = rm
             ? qsTr("%1 is taken off this computer, with the parts only it needed. Your own files stay where they are, and changed settings files are kept as .pacsave.").arg(job.name)
@@ -678,11 +692,11 @@ AppWindow {
         var detail = (facts.length ? facts.join("  ·  ") + "\n" : "") + win.planLines(p, 9).join("\n");
         if (p && p.ok === false && p.error) detail = String(p.error);
         ask.show({
-            title: rm ? qsTr("Remove %1?").arg(job.name) : qsTr("Install %1?").arg(job.name),
+            title: rm ? qsTr("Uninstall %1?").arg(job.name) : qsTr("Install %1?").arg(job.name),
             body: body + "  " + qsTr("Source: %1.").arg(where),
             detail: detail,
             warn: (src === "aur" && !rm) ? qsTr("Only install AUR packages you trust. You can read the recipe on its AUR page first.") : "",
-            choices: rm ? [{ id: "go", label: qsTr("Remove"), danger: true }] : [{ id: "go", label: qsTr("Install") }],
+            choices: rm ? [{ id: "go", label: qsTr("Uninstall"), danger: true }] : [{ id: "go", label: qsTr("Install") }],
             defaultId: "go", cancelLabel: qsTr("Cancel")
         }, function (id) { if (id === "go") win.enqueue(job); });
     }
@@ -759,10 +773,10 @@ AppWindow {
             bytes += Number(list[i].size || 0);
         }
         ask.show({
-            title: qsTr("Remove %1 programs?").arg(list.length),
+            title: qsTr("Uninstall %1 programs?").arg(list.length),
             body: qsTr("They are taken off this computer, with the parts only they needed. Your own files stay where they are. You will be asked for the administrator password."),
             detail: qsTr("Frees about %1").arg(win.fmtBytes(bytes)) + "\n" + names.slice(0, 12).join("\n") + (names.length > 12 ? "\n" + qsTr("…and %1 more").arg(names.length - 12) : ""),
-            choices: [{ id: "go", label: qsTr("Remove all"), danger: true }], defaultId: "go", cancelLabel: qsTr("Cancel")
+            choices: [{ id: "go", label: qsTr("Uninstall all"), danger: true }], defaultId: "go", cancelLabel: qsTr("Cancel")
         }, function (id) {
             if (id !== "go") return;
             var ks = Object.keys(by);
@@ -791,10 +805,10 @@ AppWindow {
         var o = win.orphans || [];
         if (!o.length) { win.status = qsTr("No unneeded packages."); return; }
         ask.show({
-            title: o.length === 1 ? qsTr("Remove 1 unneeded package?") : qsTr("Remove %1 unneeded packages?").arg(o.length),
+            title: o.length === 1 ? qsTr("Uninstall 1 unneeded package?") : qsTr("Uninstall %1 unneeded packages?").arg(o.length),
             body: qsTr("These were installed only because something else needed them, and nothing needs them any more. Changed settings files are kept as .pacsave. You will be asked for the administrator password."),
             detail: o.slice(0, 14).join("\n") + (o.length > 14 ? "\n" + qsTr("…and %1 more").arg(o.length - 14) : ""),
-            choices: [{ id: "go", label: qsTr("Remove"), danger: true }], defaultId: "go", cancelLabel: qsTr("Keep them")
+            choices: [{ id: "go", label: qsTr("Uninstall"), danger: true }], defaultId: "go", cancelLabel: qsTr("Keep them")
         }, function (id) { if (id === "go") win.enqueue({ id: "__orphans", name: qsTr("Unneeded packages"), action: "orphans", source: "pacman", pkgs: o.slice(), glyph: "trash" }); });
     }
     function askRollback() {
@@ -862,23 +876,47 @@ AppWindow {
                       .concat(job.reviewed ? ["--reviewed=" + job.reviewed] : []);
         txProc.command = cmd;
         txProc.running = true;
+        win.txToast();
     }
     function verbing(job) {
         var a = job.action;
         return a === "install" || a === "local" ? qsTr("Installing %1").arg(job.name)
-             : a === "remove" ? qsTr("Removing %1").arg(job.name)
+             : a === "remove" ? qsTr("Uninstalling %1").arg(job.name)
              : a === "update" ? qsTr("Updating %1").arg(job.name)
              : a === "upgrade" ? (job.source === "all" ? qsTr("Installing all updates") : qsTr("Updating %1").arg(job.name))
              : a === "cache" ? qsTr("Cleaning the package cache")
-             : a === "orphans" ? qsTr("Removing unneeded packages")
+             : a === "orphans" ? qsTr("Uninstalling unneeded packages")
              : a === "rollback" ? qsTr("Undoing the last update")
              : a === "appstream" ? qsTr("Downloading Flathub's app catalog") : job.name;
+    }
+    // ── the task card: install / update progress as a toast with a bar and Cancel ───────────
+    // The share is the backend's own (pacman "(3/12)" step counter or a flatpak percentage); with none
+    // the bar is a sweeping stripe, never an invented percentage. Cancel is the same SIGTERM the dock uses.
+    readonly property real txFrac: {
+        var p = win.txProgress;
+        if (!p) return -1;
+        if (p.m > 0) {
+            var f = p.n / p.m;
+            if (p.steps > 1) f = ((p.step - 1) + f) / p.steps;
+            return Math.max(0, Math.min(1, f));
+        }
+        if (p.pct !== undefined && p.pct !== null) return Math.max(0, Math.min(1, p.pct / 100));
+        return -1;
+    }
+    function txToast() {
+        var job = win.txCur;
+        if (!job) return;
+        var det = win.txProgress && win.txProgress.label ? String(win.txProgress.label) : "";
+        if (win.txProgress && win.txProgress.m > 0) det = qsTr("Step %1 of %2").arg(win.txProgress.n).arg(win.txProgress.m) + (det.length ? " · " + det : "");
+        if (win.txQueue.length) det += (det.length ? "  ·  " : "") + qsTr("%1 more waiting").arg(win.txQueue.length);
+        Bus.toastProgress("store-tx", win.txCancelAsked ? qsTr("Stopping…") : win.verbing(job), det, win.txFrac, win.txCancelAsked ? null : win.cancelTx);
     }
     function cancelTx() {
         if (!win.txCur) return;
         win.txCancelAsked = true;
         win.txMsg = qsTr("Stopping…");
         txProc.signal(15);
+        win.txToast();
     }
     function readTx(line) {
         var j = null;
@@ -890,6 +928,7 @@ AppWindow {
             win.logLine(j.text || "");
         } else if (j.event === "progress") {
             win.txProgress = Object.assign({}, win.txProgress, { n: j.n, m: j.m, pct: j.pct, label: j.label || "" });
+            win.txToast();
         } else if (j.event === "done") {
             var job = win.txCur || {};
             var rc = j.returncode;
@@ -909,11 +948,11 @@ AppWindow {
     function doneText(job) {
         var a = job.action, t = win.testMode ? " " + qsTr("(test mode: nothing was really changed)") : "";
         return (a === "install" || a === "local" ? qsTr("%1 is installed.").arg(job.name)
-              : a === "remove" ? qsTr("%1 is removed.").arg(job.name)
+              : a === "remove" ? qsTr("%1 is uninstalled.").arg(job.name)
               : a === "upgrade" ? (job.source === "all" ? qsTr("All updates are installed.") : qsTr("Updated: %1.").arg(job.name))
               : a === "update" ? qsTr("%1 is up to date.").arg(job.name)
               : a === "cache" ? qsTr("The package cache is cleaned up.")
-              : a === "orphans" ? qsTr("Unneeded packages removed.")
+              : a === "orphans" ? qsTr("Unneeded packages uninstalled.")
               : a === "rollback" ? qsTr("The last update is undone. Restart to finish.")
               : a === "appstream" ? qsTr("Flathub's app catalog is up to date.") : qsTr("Done.")) + t;
     }
@@ -928,10 +967,8 @@ AppWindow {
         win.txCur = null;
         if (win.txState === "running") { win.txState = win.txCancelAsked ? "cancelled" : "failed"; if (!win.txMsg.length) win.txMsg = qsTr("It stopped unexpectedly."); }
         win.status = win.txMsg;
-        // the window was closed while it worked: say so on the desktop
-        if (!win.open && job)
-            Quickshell.execDetached(["notify-send", "-a", "Store", "-i", "nyxus-store",
-                                     win.txState === "done" ? qsTr("Store: done") : qsTr("Store: not finished"), win.txMsg]);
+        // the task card turns into the result and leaves on its own (one card, so no second "done" toast)
+        if (job) Bus.toastProgress("store-tx", win.txState === "done" ? qsTr("Store: done") : win.txState === "cancelled" ? qsTr("Store: stopped") : qsTr("Store: not finished"), win.txMsg, -2, null);
         // everything a transaction touches is re-read
         win.loadCatalog();
         win.loadUpdates(false);
@@ -972,7 +1009,7 @@ AppWindow {
         if (js === "queued") rows.push({ label: qsTr("Take out of the queue"), icon: "x", action: function () { win.unqueue(a.id); } });
         else if (js === "") {
             if (u) rows.push({ label: qsTr("Update…"), icon: "refresh", action: function () { win.request(a, "update", u.source); } });
-            if (inst) rows.push({ label: qsTr("Remove…"), icon: "trash", action: function () { win.request(a, "remove"); } });
+            if (inst) rows.push({ label: qsTr("Uninstall…"), icon: "trash", action: function () { win.request(a, "remove"); } });
             else rows.push({ label: qsTr("Install…"), icon: "dl", action: function () { win.request(a, "install"); } });
         }
         rows.push({ separator: true });
@@ -1134,6 +1171,8 @@ AppWindow {
             win.request(a, action || "install");
             return a.id;
         }
+        function askUninstall(id: string): string { return win.askInstall_(id, "remove"); }
+        function askUpdate(id: string): string { return win.askInstall_(id, "update"); }
         function answer(id: string): string { ask.pick(id); return ask.shown ? ask.title : "closed"; }
         function key(name: string): string { return win.pressKey(name); }
         function state(): string {
@@ -1197,8 +1236,8 @@ AppWindow {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: win.mode === "mock"
-                                  ? qsTr("Test mode: sample data, and every install, update and removal is only simulated. Nothing on this computer changes.")
-                                  : qsTr("Dry run: real package lists, but every install, update and removal is only simulated. Nothing on this computer changes.")
+                                  ? qsTr("Test mode: sample data, and every install, update and uninstall is only simulated. Nothing on this computer changes.")
+                                  : qsTr("Dry run: real package lists, but every install, update and uninstall is only simulated. Nothing on this computer changes.")
                             color: Theme.text
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel

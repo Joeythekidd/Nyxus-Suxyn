@@ -43,6 +43,7 @@ AppRail {
     AppNav {
         icon: "refresh"; label: qsTr("Updates")
         count: rail.s.updChecking ? "…" : (rail.s.shownUpdates.length > 0 ? String(rail.s.shownUpdates.length) : "")
+        badge: !rail.s.updChecking && rail.s.shownUpdates.length > 0
         current: rail.s.page === "updates" && !rail.s.detailApp
         onTapped: rail.s.go("updates")
     }

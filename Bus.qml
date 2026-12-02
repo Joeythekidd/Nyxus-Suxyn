@@ -510,5 +510,9 @@ Singleton {
         if (keys.length > 12) delete m[keys[0]];
         return { id: id, sticky: p.sticky };
     }
+    // A task card with a progress bar and an optional Cancel (Store install / update). One card per id,
+    // updated in place. value: -1 busy, 0..1 the backend's own share, -2 finished (bar gone, card leaves).
+    signal progressToast(string id, string summary, string body, real value, var cancel)
+    function toastProgress(id, summary, body, value, cancel) { bus.progressToast(String(id), String(summary), String(body || ""), value, cancel || null); }
     function toastActsFor(id) { return bus._toastActs[id] || []; }
 }

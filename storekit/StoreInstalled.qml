@@ -143,7 +143,7 @@ ColumnLayout {
         }
         Item { Layout.fillWidth: true }
         SetButton { small: true; ghost: true; text: qsTr("Clear"); onClicked: ip.sel = {} }
-        SetButton { small: true; icon: "trash"; text: qsTr("Remove %1…").arg(ip.selRows.length); onClicked: ip.removeNow() }
+        SetButton { small: true; icon: "trash"; text: qsTr("Uninstall %1…").arg(ip.selRows.length); onClicked: ip.removeNow() }
     }
     RowLayout {
         Layout.fillWidth: true
@@ -154,7 +154,7 @@ ColumnLayout {
             text: qsTr("These came in as dependencies, and nothing installed needs them now.")
             color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
         }
-        SetButton { small: true; icon: "trash"; text: qsTr("Remove all unneeded…"); onClicked: ip.s.askOrphans() }
+        SetButton { small: true; icon: "trash"; text: qsTr("Uninstall all unneeded…"); onClicked: ip.s.askOrphans() }
     }
 
     ListView {

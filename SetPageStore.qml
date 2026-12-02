@@ -76,7 +76,7 @@ SetPage {
         SetRow {
             icon: "check"
             title: qsTr("Ask first")
-            sub: qsTr("Confirm before installing or removing anything")
+            sub: qsTr("Confirm before installing or uninstalling anything")
             SetSwitch { key: "app_store_confirm_install"; defaultValue: true }
         }
     }
