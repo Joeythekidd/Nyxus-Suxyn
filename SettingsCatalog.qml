@@ -246,6 +246,8 @@ Singleton {
           // the words he used are the ones that have to find the page.
           keywords: "compositor,windowing,multitasking,snap,hyprland,tiling,floating,workspace,window,"
                   + "reload,hyprctl,blur,frost,unfocused,inactive,"
+                  + "alt tab,alt+tab,switcher,switch windows,snap layouts,edge,half,quarter,maximise,"
+                  + "remember position,window position,reopen,"
                   + "background windows,readable,privacy" },
         // TRK-1261 — resets settings.json only (one page's keys, or all of
         // it after a backup). Not a  not snapper, not packages;

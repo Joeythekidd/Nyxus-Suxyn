@@ -917,7 +917,7 @@ AppWindow {
         Qt.callLater(win.takeKeys);
         plib.resume();
         plib.reload();
-        if (!plib.scanning && Date.now() - plib.lastScan > 60000) plib.scan(false);
+        if (!plib.scanning && (plib.dirty || Date.now() - plib.lastScan > 60000)) plib.scan(false);
         if (win.libraryOn) Qt.callLater(library.focusGrid);
     }
     onVisibleChanged: {
