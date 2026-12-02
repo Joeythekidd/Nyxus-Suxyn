@@ -23,6 +23,7 @@ var BULLET_RE = /^(\s*)[-*+]\s+(.*)$/;
 var ORDER_RE = /^(\s*)(\d+)[.)]\s+(.*)$/;
 var HEAD_RE = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 var HR_RE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+var IMG_RE = /^\s*!\[([^\]]*)\]\(([^)\s]+)\)\s*$/;
 var FENCE_RE = /^\s*(```|~~~)\s*([\w+-]*)\s*$/;
 var DUE_RE = /(?:^|\s)@(\d{4}-\d{2}-\d{2})(?=\s|$)/;
 var PIN_RE = /(?:^|\s)!pin(?=\s|$)/;
@@ -269,7 +270,8 @@ function snippetOf(body) {
         if (ln === "" || mask[i]) continue;
         if (!seenTitle) { seenTitle = true; continue; }
         if (HR_RE.test(ln) || /^\|/.test(ln) || /^#{1,6}\s/.test(ln)) continue;
-        ln = ln.replace(/^[-*+]\s+(\[[ xX]\]\s*)?/, "").replace(/^\d+[.)]\s+/, "").replace(/^>\s?/, "")
+        ln = ln.replace(/!\[([^\]]*)\]\([^)]*\)/g, function (_, a) { return "\u25a3 " + (a || "picture"); })
+               .replace(/^[-*+]\s+(\[[ xX]\]\s*)?/, "").replace(/^\d+[.)]\s+/, "").replace(/^>\s?/, "")
                .replace(/(^|\s)(@\d{4}-\d{2}-\d{2}|!pin)(?=\s|$)/g, " ")
                .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2").replace(/\[\[([^\]]+)\]\]/g, "$1")
                .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*_~]+/g, "").replace(/\|/g, " ").replace(/\s+/g, " ").trim();
@@ -389,12 +391,13 @@ function blocksOf(text) {
     var lines = String(text || "").replace(/\r/g, "").split("\n"), out = [], i = 0;
     var firstSeen = false;
     function isSpecial(l, nx) {
-        return HEAD_RE.test(l) || HR_RE.test(l) || FENCE_RE.test(l) || /^\s*>/.test(l) || TASK_RE.test(l)
+        return IMG_RE.test(l) || HEAD_RE.test(l) || HR_RE.test(l) || FENCE_RE.test(l) || /^\s*>/.test(l) || TASK_RE.test(l)
             || BULLET_RE.test(l) || ORDER_RE.test(l) || (l.indexOf("|") >= 0 && nx !== undefined && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(nx));
     }
     while (i < lines.length) {
         var l = lines[i], m;
         if (l.trim() === "") { i++; continue; }
+        if ((m = l.match(IMG_RE))) { out.push({ type: "image", alt: m[1], src: m[2], line: i }); i++; continue; }
         var isTitle = !firstSeen;
         firstSeen = true;
         if ((m = l.match(FENCE_RE))) {
@@ -493,6 +496,7 @@ function plainOf(text) {
         else if (b.type === "hr") out.push("----------------------------------------");
         else if (b.type === "task") out.push(new Array(b.indent + 1).join("  ") + (b.done ? "[x] " : "[ ] ") + strip(b.text) + (b.due ? "  (due " + b.due + ")" : ""));
         else if (b.type === "li") out.push(new Array(b.indent + 1).join("  ") + (b.ordered ? b.num + ". " : "- ") + strip(b.text));
+        else if (b.type === "image") out.push("[picture: " + (b.alt || b.src.split("/").pop()) + "]");
         else if (b.type === "table") out.push([b.head.join(" | ")].concat(b.rows.map(function (r) { return r.join(" | "); })).join("\n"));
     }
     return out.join("\n") + "\n";

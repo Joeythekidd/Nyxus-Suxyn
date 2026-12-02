@@ -152,6 +152,9 @@ Item {
         case "airplane": return "airplane";
         case "keepawake": return "awake";
         case "vpn": return "vpn";
+        case "hotspot": return "broadcast";
+        case "access": return "access";
+        case "project": return "screen";
         }
         return "check";
     }

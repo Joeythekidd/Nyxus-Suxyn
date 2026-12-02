@@ -181,12 +181,13 @@ Item {
         if (!r) return "";
         if (r.kind === "run") return qsTr("Command");
         if (r.kind === "settings") return qsTr("Setting");
+        if (r.kind === "morefiles") return qsTr("Files");
         if (r.kind === "file") return String(r.icon) === "text-x-generic" ? qsTr("File") : qsTr("Folder");
         return qsTr("Application");
     }
     function groupWord(g) {
         if (g === "run") return qsTr("Run");
-        return g === "settings" ? qsTr("Settings") : (g === "files" ? qsTr("Files") : qsTr("Applications"));
+        return g === "settings" ? qsTr("Settings") : (g === "files" ? qsTr("Files") : (g === "folders" ? qsTr("Folders") : (g === "more" ? qsTr("Search") : qsTr("Applications"))));
     }
     // Every result in a group, the best match included: the approved frame reads "5 results"
     // over four rows because the fifth is the best match above them.
@@ -1031,9 +1032,10 @@ Item {
                                     id: rwRow
                                     app: rw.modelData; hi: launcher.query
                                     kind: start.kindWord(rw.modelData)
-                                    hint: rw.index === 0 ? (rw.modelData.kind === "run" ? qsTr("Run  ·  Enter") : ((rw.modelData.kind === "file" || rw.modelData.kind === "settings")
-                                                            ? qsTr("Open  ·  Enter") : qsTr("Launch  ·  Enter"))) : ""
-                                    rh: rw.index === 0 ? start.gramRowHero : start.gramRowCompact
+                                    hint: rw.modelData.sub ? (rw.index === 0 ? qsTr("Open  ·  Enter") + "  ·  " + rw.modelData.sub : rw.modelData.sub)
+                                          : (rw.index === 0 ? (rw.modelData.kind === "run" ? qsTr("Run  ·  Enter") : ((rw.modelData.kind === "file" || rw.modelData.kind === "settings")
+                                                            ? qsTr("Open  ·  Enter") : qsTr("Launch  ·  Enter"))) : "")
+                                    rh: rw.index === 0 ? start.gramRowHero : (rw.modelData.sub ? start.gramRowRoomy : start.gramRowCompact)
                                     // Direction A's search frame: the Best match is NOT lit by default; it
                                     // lights only under the keyboard cursor (arrow keys), like every row.
                                     // Enter still opens it (launcher.acceptSearch -> resultRows[0]); its

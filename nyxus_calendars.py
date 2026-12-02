@@ -77,10 +77,42 @@ def _clean_cal(c: dict, taken: set[str]) -> dict | None:
         return None
     name = str(c.get("name") or "").strip() or ("Calendar" if cid != DEFAULT_ID else DEFAULT_NAME)
     colour = c.get("colour") if c.get("colour") in PALETTE else PALETTE[len(taken) % len(PALETTE)]
-    return {"id": cid, "name": name, "colour": colour,
-            "visible": bool(c.get("visible", True)),
-            "muted": bool(c.get("muted", False)),          # its events do not alert
-            "created": str(c.get("created") or "")}
+    out = {"id": cid, "name": name, "colour": colour,
+           "visible": bool(c.get("visible", True)),
+           "muted": bool(c.get("muted", False)),          # its events do not alert
+           "created": str(c.get("created") or "")}
+    sub = _clean_sub(c.get("sub"))
+    if sub:
+        out["sub"] = sub                                   # a subscribed (read-only) calendar
+    return out
+
+
+#: how often a subscription is refreshed, in minutes (never faster than every 15 minutes)
+SUB_INTERVALS = (15, 60, 360, 720, 1440, 10080)
+
+
+def _clean_sub(s) -> dict | None:
+    """A subscription: {"url", "interval", "last", "tried", "error", "count", "account"}. None when it is not one."""
+    if not isinstance(s, dict) or not str(s.get("url") or "").strip():
+        return None
+    try:
+        iv = int(s.get("interval") or 1440)
+    except (TypeError, ValueError):
+        iv = 1440
+    return {"url": str(s["url"]).strip()[:2000], "interval": max(15, min(10080, iv)),
+            "last": str(s.get("last") or ""), "tried": str(s.get("tried") or ""),
+            "error": str(s.get("error") or "")[:300], "count": int(s.get("count") or 0),
+            "account": str(s.get("account") or "")[:80]}
+
+
+def set_sub(cid: str, fields: dict) -> str:
+    """Merge `fields` into a calendar's subscription record. "" or an error text."""
+    store = load()
+    for c in store["calendars"]:
+        if c["id"] == cid and c.get("sub"):
+            c["sub"] = _clean_sub({**c["sub"], **fields})
+            return save(store)
+    return "That calendar is not a subscription."
 
 
 def load() -> dict:
@@ -201,6 +233,8 @@ def upsert(p: dict) -> dict:
     if old is None:
         cal = {"id": _slug(name), "name": name, "colour": colour, "visible": visible,
                "muted": muted, "created": datetime.now().isoformat(timespec="seconds")}
+        if _clean_sub(p.get("sub")):
+            cal["sub"] = _clean_sub(p.get("sub"))
         store["calendars"].append(cal)
     else:
         cal = old

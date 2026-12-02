@@ -55,8 +55,35 @@ Singleton {
     // reach for most, first.
     readonly property var groups: [
         "Smileys", "People", "Nature", "Food", "Travel",
-        "Activity", "Objects", "Symbols"
+        "Activity", "Objects", "Symbols", "Kaomoji"
     ]
+    // Which glyphs take a skin tone: the code points that are Emoji_Modifier_Base (a few ranges and singles).
+    // `toned(glyph, n)` puts modifier 1..5 (U+1F3FB..U+1F3FF) right after the first code point, which is where
+    // a tone goes in a plain glyph and in a ZWJ sequence alike.
+    readonly property var toneRanges: [
+        [0x261D, 0x261D], [0x26F9, 0x26F9], [0x270A, 0x270D], [0x1F385, 0x1F385], [0x1F3C2, 0x1F3C4], [0x1F3C7, 0x1F3C7],
+        [0x1F3CA, 0x1F3CC], [0x1F442, 0x1F443], [0x1F446, 0x1F450], [0x1F466, 0x1F478], [0x1F47C, 0x1F47C], [0x1F481, 0x1F483],
+        [0x1F485, 0x1F487], [0x1F4AA, 0x1F4AA], [0x1F574, 0x1F575], [0x1F57A, 0x1F57A], [0x1F590, 0x1F590], [0x1F595, 0x1F596],
+        [0x1F645, 0x1F647], [0x1F64B, 0x1F64F], [0x1F6A3, 0x1F6A3], [0x1F6B4, 0x1F6B6], [0x1F6C0, 0x1F6C0], [0x1F6CC, 0x1F6CC],
+        [0x1F90C, 0x1F90C], [0x1F90F, 0x1F90F], [0x1F918, 0x1F91F], [0x1F926, 0x1F926], [0x1F930, 0x1F939], [0x1F93C, 0x1F93E],
+        [0x1F977, 0x1F977], [0x1F9B5, 0x1F9B6], [0x1F9B8, 0x1F9B9], [0x1F9BB, 0x1F9BB], [0x1F9CD, 0x1F9CF], [0x1F9D1, 0x1F9DD],
+        [0x1FAC3, 0x1FAC5], [0x1FAF0, 0x1FAF8]
+    ]
+    function canTone(glyph) {
+        const s = String(glyph || "");
+        if (s.length === 0) return false;
+        const c = s.codePointAt(0);
+        for (var i = 0; i < data.toneRanges.length; i++)
+            if (c >= data.toneRanges[i][0] && c <= data.toneRanges[i][1]) return true;
+        return false;
+    }
+    function toned(glyph, n) {
+        if (!n || n < 1 || n > 5 || !data.canTone(glyph)) return glyph;
+        const s = String(glyph), c = s.codePointAt(0);
+        var rest = s.substring(c > 0xffff ? 2 : 1);
+        if (rest.charCodeAt(0) === 0xFE0F) rest = rest.substring(1);
+        return String.fromCodePoint(c, 0x1F3FA + n) + rest;
+    }
 
     // { e: the glyph · n: its name · k: extra search words (space separated) }
     // `n` is matched too, so `k` only carries what the name does not say.
@@ -349,7 +376,27 @@ Singleton {
         { g: "Symbols", e: "—", n: "em dash",                   k: "punctuation" },
         { g: "Symbols", e: "·", n: "middle dot",                k: "punctuation separator" },
         { g: "Symbols", e: "✓", n: "check mark",                k: "tick done text" },
-        { g: "Symbols", e: "✗", n: "ballot x",                  k: "cross text" }
+        { g: "Symbols", e: "✗", n: "ballot x",                  k: "cross text" },
+
+        // ── Kaomoji: faces made of letters, for places that do not draw emoji ──
+        { g: "Kaomoji", e: "¯\\_(ツ)_/¯", n: "shrug",              k: "idk whatever" },
+        { g: "Kaomoji", e: "(╯°□°)╯︵ ┻━┻", n: "table flip",       k: "angry rage" },
+        { g: "Kaomoji", e: "┬─┬ ノ( ゜-゜ノ)", n: "put the table back", k: "calm" },
+        { g: "Kaomoji", e: "ಠ_ಠ", n: "disapproval",                  k: "look stare" },
+        { g: "Kaomoji", e: "(•‿•)", n: "happy",                      k: "smile" },
+        { g: "Kaomoji", e: "(ノ◕ヮ◕)ノ*:･ﾟ✧", n: "sparkles",         k: "magic celebrate" },
+        { g: "Kaomoji", e: "(ᵔᴥᵔ)", n: "dog face",                   k: "puppy" },
+        { g: "Kaomoji", e: "(=^･ω･^=)", n: "cat face",               k: "kitty" },
+        { g: "Kaomoji", e: "ʕ•ᴥ•ʔ", n: "bear",                       k: "teddy" },
+        { g: "Kaomoji", e: "(T_T)", n: "crying",                     k: "sad tears" },
+        { g: "Kaomoji", e: "(;¬_¬)", n: "side eye",                  k: "suspicious" },
+        { g: "Kaomoji", e: "(-_-)zzz", n: "sleeping",                k: "tired" },
+        { g: "Kaomoji", e: "\\(^o^)/", n: "cheering",               k: "yay hooray" },
+        { g: "Kaomoji", e: "(づ｡◕‿‿◕｡)づ", n: "hug",                k: "hugging" },
+        { g: "Kaomoji", e: "(¬‿¬)", n: "smug",                       k: "sly" },
+        { g: "Kaomoji", e: "٩(◕‿◕)۶", n: "joy",                     k: "happy excited" },
+        { g: "Kaomoji", e: "( ͡° ͜ʖ ͡°)", n: "lenny face",            k: "meme" },
+        { g: "Kaomoji", e: "(＾▽＾)", n: "big smile",                  k: "happy" }
     ]
 
     // ── search ──────────────────────────────────────────────────────────

@@ -28,7 +28,7 @@ AppWindow {
 
     titleText: qsTr("Calculator")
     iconName: "nyxus-calculator"
-    subtitleText: win.mode === "convert" ? (win.cvCat.asOf ? win.cvCat.name + " \u00B7 " + win.cvCat.asOf : win.cvCat.name)
+    subtitleText: win.mode === "convert" ? (win.cvCat.asOf ? win.cvCat.name + " \u00B7 " + win.ratesDate() : win.cvCat.name)
                 : win.mode === "scientific" ? (win.degrees ? qsTr("DEG") : qsTr("RAD"))
                 : win.mode === "programmer" ? Pg.baseName(win.pgBase) + " \u00B7 " + Pg.wordName(win.pgWord) : ""
     open: Bus.calculatorOpen
@@ -85,7 +85,34 @@ AppWindow {
     property bool pgBits: false               // the bit-toggling keypad replaces the number pad
 
     // ── converter state ─────────────────────────────────────────────────────
-    property var ratesFeed: null              // from ~/.cache/nyxus/rates.json when something provides one
+    property var ratesFeed: null              // ~/.cache/nyxus/rates.json, written by calc-rates.py (the ECB daily rates)
+    property string ratesState: ""            // "" | "fetching" | an error sentence (offline: the cached copy is used)
+    // "2 Dec" / "Rates from 2 Dec"
+    function ratesDate() {
+        var a = win.ratesFeed && win.ratesFeed.asOf ? String(win.ratesFeed.asOf) : "";
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(a);
+        if (!m) return a;
+        return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)).toLocaleDateString(Qt.locale(), "d MMM");
+    }
+    function ratesFrom() { var d = win.ratesDate(); return d.length ? qsTr("Rates from %1").arg(d) : qsTr("Rates"); }
+    // ask for today's rates: quietly when the copy is under 12 hours old, always when asked by hand
+    function fetchRates(force) {
+        if (ratesProc.running) return;
+        win.ratesState = "fetching";
+        ratesProc.command = ["python3", Quickshell.shellPath("calc-rates.py"), "fetch"].concat(force ? [] : ["--if-older", "43200"]);
+        ratesProc.running = true;
+    }
+    Process {
+        id: ratesProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var j = null;
+                try { j = JSON.parse(String(this.text).trim().split("\n").pop()); } catch (e) { }
+                win.ratesState = (j && j.ok) ? "" : ((j && j.error) || qsTr("Could not get the rates."));
+                ratesFile.reload();
+            }
+        }
+    }
     readonly property var cvCats: Units.categories(win.ratesFeed)
     property string cvCatId: "length"
     property var cvPrefs: ({})                // per category { from, to } the person last chose
@@ -137,12 +164,12 @@ AppWindow {
         win.startApplied = true;
         if (m === win.mode) return;
         win.mode = m;
-        if (m === "convert") win.panelOpen = false;
+        if (m === "convert" || m === "date") win.panelOpen = false;
         win.markDirty();
         padFocus.forceActiveFocus();
     }
     function togglePanel(tab) {
-        if (win.mode === "convert") return;
+        if (win.mode === "convert" || win.mode === "date") return;
         if (win.panelOpen && win.panelTab === tab) win.panelOpen = false;
         else { win.panelOpen = true; win.panelTab = tab; }
         padFocus.forceActiveFocus();
@@ -299,6 +326,7 @@ AppWindow {
     function press(k) {
         win.flash(k);
         win.errText = "";
+        if (win.mode === "date") return;
         if (win.mode === "convert") { win.cvPress(k); return; }
         if (win.prog) { win.pgPress(k); return; }
         if (k === "C") { win.expr = ""; win.doneExpr = ""; win.awaiting = false; win.previewText = ""; win.recallIdx = -1; return; }
@@ -968,7 +996,7 @@ AppWindow {
     function applyStartMode() {
         var start = SettingsStore.stringValue("app_calc_start_mode", "Last used");
         win.mode = start === "Standard" ? "standard" : start === "Scientific" ? "scientific"
-                 : start === "Convert" ? "convert" : start === "Programmer" ? "programmer" : win.lastMode;
+                 : start === "Convert" ? "convert" : start === "Programmer" ? "programmer" : start === "Date" ? "date" : win.lastMode;
         win.startApplied = true;
     }
     function readState(text) {
@@ -1004,7 +1032,7 @@ AppWindow {
         atomicWrites: true
         onLoaded: win.readState(stateFile.text())
     }
-    // a rates feed, if something puts one here. Nothing in this window fetches it.
+    // the rates feed: cached by calc-rates.py, so it still works offline
     FileView {
         id: ratesFile
         path: (Quickshell.env("HOME") || "") + "/.cache/nyxus/rates.json"
@@ -1017,6 +1045,14 @@ AppWindow {
             win.ratesFeed = d && d.base && d.rates ? d : null;
         }
         onLoadFailed: win.ratesFeed = null
+    }
+    Connections {
+        target: win
+        function onCvCatIdChanged() { if (win.cvCatId === "currency") win.fetchRates(false); }
+    }
+    Connections {
+        target: Bus
+        function onCalculatorOpenChanged() { if (Bus.calculatorOpen && win.cvCatId === "currency") win.fetchRates(false); }
     }
     Timer { id: saveTimer; interval: 700; onTriggered: win.writeState() }
     Timer { id: flashTimer; interval: 140; onTriggered: win.flashKey = "" }
@@ -1034,11 +1070,15 @@ AppWindow {
             return "hidden";
         }
         // test hooks
+        function datestate(): string { return dateMode.state(); }
         function press(k: string): string { win.press(k); return win.expr + " | " + win.bigText; }
         function back(): string { win.backspace(); return win.expr; }
         function copy(): string { win.copyResult(); return "copied " + win.lastRaw; }
         function paste(): string { win.pasteNumber(); return "pasting"; }
         function reuse(raw: string): string { win.reuse(raw); return win.expr; }
+        function refreshRates(): string { win.fetchRates(true); return win.ratesState; }
+        function ratesNow(): string { return win.ratesState + " | " + win.ratesFrom() + " | " + (win.cvCat.needsFeed ? "nofeed" : "feed"); }
+        function cat(id: string): string { win.cvSelectCat(id); return win.cvCatId + " | " + win.ratesState; }
         function mode(m: string): string { win.setMode(m); return win.mode; }
         function state(): string { return win.expr + " | " + win.bigText + " | raw=" + win.lastRaw + " | tape=" + win.tape.length + " | mem=" + win.memList.length; }
         function dump(): string { return win.dump(); }
@@ -1274,7 +1314,8 @@ AppWindow {
                         { value: "standard", label: qsTr("Standard") },
                         { value: "scientific", label: qsTr("Sci") },
                         { value: "programmer", label: qsTr("Prog") },
-                        { value: "convert", label: qsTr("Convert") }
+                        { value: "convert", label: qsTr("Convert") },
+                        { value: "date", label: qsTr("Date") }
                     ]
                     value: win.mode
                     onSelected: function (v) { win.setMode(v); }
@@ -1283,7 +1324,7 @@ AppWindow {
                     AppGhost {
                         icon: "history"
                         on: win.panelOpen
-                        enabled: win.mode !== "convert"
+                        enabled: win.mode !== "convert" && win.mode !== "date"
                         onTapped: win.togglePanel("history")
                     }
                 ]
@@ -1294,7 +1335,7 @@ AppWindow {
                 id: display
                 Layout.fillWidth: true
                 Layout.preferredHeight: win.prog ? 92 : win.displayH
-                visible: win.mode !== "convert"
+                visible: win.mode !== "convert" && win.mode !== "date"
 
                 StartSlab {
                     anchors.fill: parent
@@ -1490,7 +1531,7 @@ AppWindow {
                 id: memRow
                 Layout.fillWidth: true
                 Layout.preferredHeight: win.memH
-                visible: win.mode !== "convert" && !win.panelOpen && !win.prog
+                visible: win.mode !== "convert" && win.mode !== "date" && !win.panelOpen && !win.prog
                 KeyGrid {
                     anchors.fill: parent
                     columns: 6
@@ -1520,7 +1561,7 @@ AppWindow {
                 Item {
                     id: keysArea
                     anchors.fill: parent
-                    visible: win.mode !== "convert" && !win.panelOpen && !win.prog
+                    visible: win.mode !== "convert" && win.mode !== "date" && !win.panelOpen && !win.prog
 
                     readonly property bool sci: win.mode === "scientific"
                     // a function key is the shell's one button height (32); in a short window it gives up height
@@ -1743,7 +1784,7 @@ AppWindow {
                 Item {
                     id: panel
                     anchors.fill: parent
-                    visible: win.mode !== "convert" && win.panelOpen
+                    visible: win.mode !== "convert" && win.mode !== "date" && win.panelOpen
 
                     RowLayout {
                         id: panelHead
@@ -1986,6 +2027,9 @@ AppWindow {
                     }
                 }
 
+                // date calculation (S2)
+                CalcDate { id: dateMode; anchors.fill: parent; visible: win.mode === "date" }
+
                 // converter
                 Item {
                     id: conv
@@ -2112,7 +2156,8 @@ AppWindow {
                                         { label: qsTr("Copy the answer"), action: function () { win.copyResult(); } },
                                         { label: qsTr("Swap the units"), action: function () { win.cvSwap(); } },
                                         { label: qsTr("Paste a number"), action: function () { win.pasteNumber(); } }
-                                    ], null, qsTr("Convert"), 0, 0)
+                                    ].concat(win.cvCat.currency ? [{ label: qsTr("Refresh the rates"), action: function () { win.fetchRates(true); } }] : []),
+                                    null, qsTr("Convert"), 0, 0)
                                 }
                             }
                         }
@@ -2129,15 +2174,50 @@ AppWindow {
                         }
                     }
 
+                    // where the rates come from and how old they are; Refresh asks again
+                    Item {
+                        id: ratesBar
+                        visible: unitList.barH > 0
+                        y: cards.y + cards.height + Theme.s2
+                        width: parent.width
+                        height: 22
+                        Text {
+                            anchors.left: parent.left; anchors.leftMargin: Theme.s5
+                            anchors.right: refreshLink.left; anchors.rightMargin: Theme.s3
+                            anchors.verticalCenter: parent.verticalCenter
+                            elide: Text.ElideRight
+                            text: win.ratesState === "fetching" ? qsTr("Updating rates\u2026")
+                                  : (win.ratesState.length ? qsTr("Offline: showing rates from %1").arg(win.ratesDate()) : win.ratesFrom() + "  \u00B7  " + (win.cvCat.source || qsTr("European Central Bank")))
+                            color: win.ratesState.length && win.ratesState !== "fetching" ? Theme.warn : Theme.textDim
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            renderType: Theme.textCrisp
+                        }
+                        Text {
+                            id: refreshLink
+                            anchors.right: parent.right; anchors.rightMargin: Theme.s5
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Refresh")
+                            color: rlHov.hovered ? Theme.text : Theme.accent
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            font.weight: Font.DemiBold
+                            renderType: Theme.textCrisp
+                            HoverHandler { id: rlHov; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: win.fetchRates(true) }
+                        }
+                    }
+
                     // every unit of the category at once
                     ListView {
                         id: unitList
                         // whole rows only, centred in the space between the cards and the keypad
                         readonly property int rowH: 28
                         readonly property int keypadH: 4 * 38 + 3 * win.keyGap
-                        readonly property int freeH: Math.max(0, conv.height - (cards.y + cards.height) - keypadH - 2 * Theme.s4)
+                        readonly property int barH: win.cvCat.currency && !conv.needsFeed ? 24 : 0
+                        readonly property int freeH: Math.max(0, conv.height - (cards.y + cards.height) - keypadH - 2 * Theme.s4 - barH)
                         readonly property int rows: Math.max(1, Math.floor(unitList.freeH / unitList.rowH))
-                        y: cards.y + cards.height + Theme.s4 + Math.max(0, Math.floor((unitList.freeH - unitList.rows * unitList.rowH) / 2))
+                        y: cards.y + cards.height + Theme.s4 + barH + Math.max(0, Math.floor((unitList.freeH - unitList.rows * unitList.rowH) / 2))
                         width: parent.width
                         height: unitList.rows * unitList.rowH
                         snapMode: ListView.SnapToItem
@@ -2249,8 +2329,8 @@ AppWindow {
                         StatStrip {
                             width: parent.width
                             model: [
-                                { label: qsTr("Source"), value: qsTr("None"), level: -1 },
-                                { label: qsTr("Updated"), value: qsTr("Never"), level: -1 },
+                                { label: qsTr("Source"), value: qsTr("ECB"), level: -1 },
+                                { label: qsTr("Updated"), value: win.ratesState === "fetching" ? qsTr("Now\u2026") : qsTr("Never"), level: -1 },
                                 { label: qsTr("Rates"), value: "0", level: -1 }
                             ]
                         }
@@ -2272,7 +2352,8 @@ AppWindow {
                                 spacing: Theme.s4
                                 Text {
                                     width: parent.width
-                                    text: qsTr("There is no exchange-rate source on this system")
+                                    text: win.ratesState === "fetching" ? qsTr("Getting today's exchange rates\u2026")
+                                          : (win.ratesState.length ? qsTr("Could not get exchange rates") : qsTr("No exchange rates yet"))
                                     wrapMode: Text.WordWrap
                                     color: Theme.text
                                     font.family: Theme.fUi
@@ -2283,26 +2364,9 @@ AppWindow {
                                 Text {
                                     width: parent.width
                                     wrapMode: Text.WordWrap
-                                    text: qsTr("Currency needs live rates. Nothing here is guessed or built in, so there is nothing to convert yet. Every other tab works without one.")
-                                    color: Theme.textMuted
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tLabel
-                                    lineHeight: 1.3
-                                    renderType: Theme.textCrisp
-                                }
-                                Text {
-                                    width: parent.width
-                                    wrapMode: Text.WrapAnywhere
-                                    text: "{ \"base\": \"EUR\", \"asOf\": \"2026-11-27\", \"rates\": { \"USD\": 1.08, \u2026 } }"
-                                    color: Theme.textDim
-                                    font.family: Theme.fNum
-                                    font.pixelSize: Theme.tCaption
-                                    renderType: Theme.textCrisp
-                                }
-                                Text {
-                                    width: parent.width
-                                    wrapMode: Text.WrapAnywhere
-                                    text: qsTr("When a rates file appears at ~/.cache/nyxus/rates.json this tab fills in by itself.")
+                                    text: win.ratesState.length && win.ratesState !== "fetching"
+                                          ? win.ratesState + " " + qsTr("The first time, rates need a connection; after that the last copy is used offline.")
+                                          : qsTr("The European Central Bank publishes daily reference rates. They are fetched once, anonymously, and kept, so Currency also works offline. Every other tab needs nothing.")
                                     color: Theme.textMuted
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
@@ -2314,8 +2378,8 @@ AppWindow {
                         AppGhost {
                             anchors.horizontalCenter: parent.horizontalCenter
                             icon: "refresh"
-                            mark: qsTr("Check again")
-                            onTapped: ratesFile.reload()
+                            mark: win.ratesState === "fetching" ? qsTr("Getting rates\u2026") : qsTr("Get rates now")
+                            onTapped: win.fetchRates(true)
                         }
                     }
                 }
