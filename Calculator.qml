@@ -1035,7 +1035,6 @@ AppWindow {
             return "hidden";
         }
         // test hooks
-        function mode(m: string): string { win.setMode(m); return win.mode; }
         function datestate(): string { return dateMode.state(); }
         function press(k: string): string { win.press(k); return win.expr + " | " + win.bigText; }
         function back(): string { win.backspace(); return win.expr; }
