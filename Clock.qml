@@ -418,6 +418,13 @@ PanelWindow {
                     color: Theme.textDim
                     Layout.alignment: Qt.AlignVCenter
                 }
+                // copper weave: the live marker (the clock is running), a thin pip
+                Rectangle {
+                    Layout.alignment: Qt.AlignVCenter
+                    width: 5; height: 5; radius: 2.5
+                    color: Theme.copper
+                    antialiasing: true
+                }
                 Item { Layout.fillWidth: true }
             }
 

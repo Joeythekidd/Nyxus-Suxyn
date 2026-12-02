@@ -481,6 +481,30 @@ SetPage {
         }
 
         SetRow {
+            icon: "disk"
+            title: qsTr("Low disk space")
+            sub: qsTr("At 10%, 5% and 2% free · the toast opens Free up space")
+
+            SetSwitch {
+                key: "disk_warn"
+                defaultValue: true
+                tone: page.tone
+            }
+        }
+
+        SetRow {
+            icon: "refresh"
+            title: qsTr("What changed after an update")
+            sub: qsTr("Once after an update: what was updated, and whether to restart")
+
+            SetSwitch {
+                key: "notify_update_report"
+                defaultValue: true
+                tone: page.tone
+            }
+        }
+
+        SetRow {
             icon: "refresh"
             title: qsTr("Updates")
             sub: qsTr("New updates are announced here · install them in Updates")
@@ -501,7 +525,7 @@ SetPage {
         // TRK-3664 adds the three the redesigned card brought with it.
         keys: ["toast_seconds", "toast_stack", "toast_corner", "toast_actions",
                "toast_dwell", "ui_sound_notify", "notify_battery",
-               "notify_wifi", "notify_bluetooth", "notify_wired",
+               "notify_wifi", "notify_bluetooth", "notify_wired", "disk_warn", "notify_update_report",
                "osd_position", "notifications"]   // TRK-4300: quiet-hours block
     }
 }

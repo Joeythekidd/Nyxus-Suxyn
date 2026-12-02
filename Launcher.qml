@@ -1018,7 +1018,34 @@ PanelWindow {
     // ══ r2 2026-11-27 · search answers, ranks and groups ═════════════════════
     // A sum or a unit question typed in the box is answered in place (StartCalc.js:
     // plain arithmetic, nothing leaves the machine). Enter copies the result.
-    readonly property var answer: (root.daily && root.searching) ? StartCalc.answer(root.query) : null
+    // Quick answers: a sum / unit (StartCalc.js, instant) or the time somewhere else (clock-io.py `where`, asked
+    // 250 ms after the typing stops, and only for a question shaped like "time in Tokyo"). Definitions: there is no
+    // dictionary on this machine (no stardict/dict/wordnet), so a word is not looked up and nothing pretends to.
+    readonly property string tzPlace: (root.daily && root.searching) ? StartCalc.tzQuery(root.query) : ""
+    property var tzReply: null
+    property string tzReplyFor: ""
+    readonly property var answer: {
+        if (!(root.daily && root.searching)) return null;
+        var a = StartCalc.answer(root.query);
+        if (a) return a;
+        if (root.tzPlace !== "" && root.tzReplyFor === root.tzPlace)
+            return StartCalc.tzAnswer(root.tzReply, Prefs.timeFmt, { same: qsTr("same time as here"), ahead: qsTr("ahead"), behind: qsTr("behind"),
+                                      today: qsTr("today"), tomorrow: qsTr("tomorrow"), yesterday: qsTr("yesterday") });
+        return null;
+    }
+    onTzPlaceChanged: { if (root.tzPlace !== "") tzAsk.restart(); }
+    Timer { id: tzAsk; interval: 250; onTriggered: { tzProc.place = root.tzPlace; tzProc.running = false; tzProc.running = true; } }
+    Process {
+        id: tzProc
+        property string place: ""
+        command: ["python3", Quickshell.shellPath("clock-io.py"), "where", tzProc.place]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.tzReply = JSON.parse(this.text); } catch (e) { root.tzReply = null; }
+                root.tzReplyFor = tzProc.place;
+            }
+        }
+    }
     property bool answerCopied: false
     function copyAnswer() {
         if (!root.answer) return;

@@ -124,6 +124,62 @@ def cmd_zones() -> None:
     json.dump({"ok": True, "zones": out}, sys.stdout)
 
 
+_WHERE_ALIAS = {
+    "est": "America/New_York", "edt": "America/New_York", "eastern": "America/New_York", "pst": "America/Los_Angeles",
+    "pdt": "America/Los_Angeles", "pacific": "America/Los_Angeles", "cst": "America/Chicago", "cdt": "America/Chicago",
+    "central": "America/Chicago", "mst": "America/Denver", "mdt": "America/Denver", "mountain": "America/Denver",
+    "gmt": "Europe/London", "bst": "Europe/London", "utc": "UTC", "cet": "Europe/Paris", "cest": "Europe/Paris",
+    "ist": "Asia/Kolkata", "jst": "Asia/Tokyo", "kst": "Asia/Seoul", "aest": "Australia/Sydney", "aedt": "Australia/Sydney",
+    "nyc": "America/New_York", "new york": "America/New_York", "la": "America/Los_Angeles", "sf": "America/Los_Angeles",
+    "san francisco": "America/Los_Angeles", "chicago": "America/Chicago", "seattle": "America/Los_Angeles",
+    "texas": "America/Chicago", "california": "America/Los_Angeles", "florida": "America/New_York", "hawaii": "Pacific/Honolulu",
+    "india": "Asia/Kolkata", "japan": "Asia/Tokyo", "china": "Asia/Shanghai", "beijing": "Asia/Shanghai", "korea": "Asia/Seoul",
+    "uk": "Europe/London", "england": "Europe/London", "britain": "Europe/London", "germany": "Europe/Berlin",
+    "france": "Europe/Paris", "italy": "Europe/Rome", "spain": "Europe/Madrid", "russia": "Europe/Moscow",
+    "greece": "Europe/Athens", "turkey": "Europe/Istanbul", "egypt": "Africa/Cairo", "australia": "Australia/Sydney",
+    "new zealand": "Pacific/Auckland", "brazil": "America/Sao_Paulo", "mexico": "America/Mexico_City",
+    "canada": "America/Toronto", "uae": "Asia/Dubai", "singapore": "Asia/Singapore", "hong kong": "Asia/Hong_Kong",
+    "thailand": "Asia/Bangkok", "vietnam": "Asia/Ho_Chi_Minh", "philippines": "Asia/Manila", "israel": "Asia/Jerusalem",
+    "south africa": "Africa/Johannesburg", "argentina": "America/Argentina/Buenos_Aires", "ireland": "Europe/Dublin",
+    "portugal": "Europe/Lisbon", "sweden": "Europe/Stockholm", "norway": "Europe/Oslo", "poland": "Europe/Warsaw",
+    "mumbai": "Asia/Kolkata", "delhi": "Asia/Kolkata", "bangalore": "Asia/Kolkata", "kyiv": "Europe/Kyiv", "washington": "America/New_York",
+    "dc": "America/New_York", "boston": "America/New_York", "miami": "America/New_York", "atlanta": "America/New_York",
+    "dallas": "America/Chicago", "houston": "America/Chicago", "vegas": "America/Los_Angeles", "las vegas": "America/Los_Angeles",
+    "netherlands": "Europe/Amsterdam", "switzerland": "Europe/Zurich", "pakistan": "Asia/Karachi",
+}
+
+
+def cmd_where(place: str) -> None:
+    """"time in Tokyo" for the Start search: one place name -> that zone's time now. Offline (tz database)."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo, available_timezones
+
+    q = " ".join(place.lower().replace("_", " ").split())
+    zone = _WHERE_ALIAS.get(q)
+    if not zone and q:
+        zones = [z for z in available_timezones()
+                 if "/" in z and not z.startswith(("Etc/", "SystemV/", "posix/", "right/"))]
+        key = lambda z: z.split("/")[-1].replace("_", " ").lower()
+        for test in (lambda z: key(z) == q, lambda z: key(z).startswith(q), lambda z: q in key(z)):
+            hits = sorted((z for z in zones if test(z)), key=lambda z: (len(key(z)), z))
+            if hits and len(q) >= 3:
+                zone = hits[0]
+                break
+        if not zone and q == "utc":
+            zone = "UTC"
+    if not zone:
+        json.dump({"ok": False, "place": place}, sys.stdout)
+        return
+    now = datetime.now(ZoneInfo(zone))
+    here = datetime.now().astimezone()
+    diff = int((now.utcoffset() - here.utcoffset()).total_seconds() // 60)
+    city = zone.split("/")[-1].replace("_", " ")
+    json.dump({"ok": True, "place": place, "zone": zone, "city": city, "abbr": now.tzname() or "",
+               "h": now.hour, "m": now.minute, "date": now.strftime("%a %-d %b"),
+               "day": (now.date() - here.date()).days, "diff": diff,
+               "utc": int(now.utcoffset().total_seconds() // 60)}, sys.stdout)
+
+
 # ── alarm migration ───────────────────────────────────────────────────
 
 def _alarm_days(a: dict) -> list[int]:
@@ -253,6 +309,8 @@ if __name__ == "__main__":
         cmd_times(extra or data.get("zones") or DEFAULT_ZONES)
     elif op == "zones":
         cmd_zones()
+    elif op == "where" and len(sys.argv) > 2:
+        cmd_where(" ".join(sys.argv[2:]))
     elif op == "migrate":
         try:
             json.dump(migrate(dry="--dry-run" in sys.argv[2:]), sys.stdout)
