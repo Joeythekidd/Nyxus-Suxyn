@@ -28,6 +28,7 @@ Item {
     property var choices: []
     property string defaultId: ""
     property var _cb: null
+    property var _back: null
     property string cancelLabel: qsTr("Cancel")
     signal chosen(string id)
 
@@ -45,13 +46,22 @@ Item {
         sh.defaultId = spec.defaultId || "";
         sh.cancelLabel = spec.cancelLabel || qsTr("Cancel");
         sh._cb = cb || null;
+        // what had the keyboard when the question came up (2026-12-01): it gets it back with the answer.
+        // Before, the keyboard stayed with the hidden sheet: after "Keep running" in Monitor the list no longer
+        // answered Delete or the arrows until it was clicked again (found by real keys in the test fence).
+        if (!sh.shown) {
+            var w = sh.Window.window;
+            sh._back = w && w.activeFocusItem && w.activeFocusItem !== keyCatch ? w.activeFocusItem : null;
+        }
         sh.shown = true;
         keyCatch.forceActiveFocus();
     }
     function pick(id) {
-        var cb = sh._cb;
+        var cb = sh._cb, back = sh._back;
         sh._cb = null;
+        sh._back = null;
         sh.shown = false;
+        try { if (back && back.visible && back.enabled) back.forceActiveFocus(); } catch (e) { }
         sh.chosen(id);
         if (cb) cb(id);
     }
