@@ -996,11 +996,15 @@ FloatingWindow {
 
                 // body
                 Item {
-                    id: pageSlot
+                    id: pageHost
                     Layout.fillWidth: true
                     Layout.topMargin: 1     // the page starts under the header's 1 px rule, where it measured equal to the approved render
                     Layout.fillHeight: true
                     clip: true
+
+                  Item {
+                    id: pageSlot
+                    anchors.fill: parent
 
                     // Home
                     Loader {
@@ -1058,28 +1062,6 @@ FloatingWindow {
                         }
                     }
 
-                    // busy state while a page builds
-                    Row {
-                        id: pageBusy
-                        anchors.centerIn: parent
-                        spacing: Theme.s3
-                        visible: win.currentKey !== "" && pageLoader.status === Loader.Loading
-                        property int step: 0
-                        Timer {
-                            interval: 160; repeat: true
-                            running: pageBusy.visible && win.visible
-                            onTriggered: pageBusy.step = (pageBusy.step + 1) % 3
-                        }
-                        Repeater {
-                            model: 3
-                            Rectangle {
-                                required property int index
-                                width: 6; height: 6; radius: 3
-                                color: index === pageBusy.step ? Theme.text : Theme.soften(Theme.textDim, Theme.aRule)
-                            }
-                        }
-                    }
-
                     Text {
                         renderType: Theme.textCrisp
                         anchors.centerIn: parent
@@ -1106,6 +1088,29 @@ FloatingWindow {
                         target: win
                         function onCurrentKeyChanged() { if (win.visible) pageFade.restart(); }
                         function onCurrentCategoryChanged() { if (win.visible) pageFade.restart(); }
+                    }
+                  }
+
+                    // busy state while a page builds: a sibling OF the fading slot (not inside it), so a slow page always shows its dots
+                    Row {
+                        id: pageBusy
+                        anchors.centerIn: parent
+                        spacing: Theme.s3
+                        visible: win.currentKey !== "" && pageLoader.status === Loader.Loading
+                        property int step: 0
+                        Timer {
+                            interval: 160; repeat: true
+                            running: pageBusy.visible && win.visible
+                            onTriggered: pageBusy.step = (pageBusy.step + 1) % 3
+                        }
+                        Repeater {
+                            model: 3
+                            Rectangle {
+                                required property int index
+                                width: 6; height: 6; radius: 3
+                                color: index === pageBusy.step ? Theme.text : Theme.soften(Theme.textDim, Theme.aRule)
+                            }
+                        }
                     }
                 }
             }
