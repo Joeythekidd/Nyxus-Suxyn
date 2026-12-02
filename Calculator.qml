@@ -491,6 +491,8 @@ AppWindow {
         Quickshell.execDetached(["wl-copy", "-n", "--", String(t)]);
         win.note(qsTr("Copied"));
     }
+    // Ctrl+W / Ctrl+Q: close. Lives HERE, not in the IpcHandler, so key handlers can call it (check-all.sh found Ctrl+W dead).
+    function dismiss() { Bus.calculatorOpen = false; }
     function copyResult() {
         if (win.mode === "convert") {
             if (win.cvResult !== null) win.copyText(Eng.raw(win.cvResult));
@@ -1066,7 +1068,7 @@ AppWindow {
             return "calculator";
         }
         function dismiss(): string {
-            Bus.calculatorOpen = false;
+            win.dismiss();
             return "hidden";
         }
         // test hooks
