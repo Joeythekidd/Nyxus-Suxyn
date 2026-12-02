@@ -28,7 +28,7 @@ AppWindow {
 
     titleText: qsTr("Calculator")
     iconName: "nyxus-calculator"
-    subtitleText: win.mode === "convert" ? (win.cvCat.asOf ? win.cvCat.name + " \u00B7 " + win.ratesFrom() : win.cvCat.name)
+    subtitleText: win.mode === "convert" ? (win.cvCat.asOf ? win.cvCat.name + " \u00B7 " + win.ratesDate() : win.cvCat.name)
                 : win.mode === "scientific" ? (win.degrees ? qsTr("DEG") : qsTr("RAD"))
                 : win.mode === "programmer" ? Pg.baseName(win.pgBase) + " \u00B7 " + Pg.wordName(win.pgWord) : ""
     open: Bus.calculatorOpen
@@ -87,14 +87,14 @@ AppWindow {
     // ── converter state ─────────────────────────────────────────────────────
     property var ratesFeed: null              // ~/.cache/nyxus/rates.json, written by calc-rates.py (the ECB daily rates)
     property string ratesState: ""            // "" | "fetching" | an error sentence (offline: the cached copy is used)
-    // "Rates from 2 Dec"
-    function ratesFrom() {
+    // "2 Dec" / "Rates from 2 Dec"
+    function ratesDate() {
         var a = win.ratesFeed && win.ratesFeed.asOf ? String(win.ratesFeed.asOf) : "";
         var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(a);
-        if (!m) return a ? qsTr("Rates from %1").arg(a) : qsTr("Rates");
-        var d = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
-        return qsTr("Rates from %1").arg(d.toLocaleDateString(Qt.locale(), "d MMM"));
+        if (!m) return a;
+        return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)).toLocaleDateString(Qt.locale(), "d MMM");
     }
+    function ratesFrom() { var d = win.ratesDate(); return d.length ? qsTr("Rates from %1").arg(d) : qsTr("Rates"); }
     // ask for today's rates: quietly when the copy is under 12 hours old, always when asked by hand
     function fetchRates(force) {
         if (ratesProc.running) return;
