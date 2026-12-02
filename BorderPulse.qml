@@ -479,7 +479,7 @@ Item {
     // keeps it moving. rounding_power 2 so the rim meets at the corners.
     Component.onCompleted: {
         console.log("BorderPulse glow tokens: cool=" + root.gCool + " warm=" + root.gWarm + " strike=" + root.gStrike
-            + " " t0=" + root.glowAt(0) + " t.25=" + root.glowAt(0.25) + " t.5=" + root.glowAt(0.5) + " t.75=" + root.glowAt(0.75) + " t1=" + root.glowAt(1));
+            + " t0=" + root.glowAt(0) + " t.25=" + root.glowAt(0.25) + " t.5=" + root.glowAt(0.5) + " t.75=" + root.glowAt(0.75) + " t1=" + root.glowAt(1));
         write();
     }
 }
