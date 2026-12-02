@@ -426,10 +426,11 @@ Scope {
                             icon: ""; active: !Sys.wifiOn && !Sys.btOn; tone: 0.3
                             onToggled: {
                                 var goingOn = !active;
-                                Quickshell.execDetached(["sh", "-c",
-                                    "nmcli radio all " + (goingOn ? "off" : "on")]);
-                                if (Sys.btAdapter)
-                                    Sys.btAdapter.enabled = !goingOn;
+Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
+                                    if (Sys.btAdapter) Sys.btAdapter.enabled = !goingOn;   // only after the radios really changed
+                                }, function (why) {
+                                    Sys.announce(qsTr("Airplane mode did not change"), qsTr("Couldn't switch the radios — %1").arg(why), "Nyxus", "notification", true);
+                                });
                             }
                         }
                         TogglePill {

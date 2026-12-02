@@ -190,13 +190,35 @@ AppWindow {
     // A minimised Nyxus window goes to special:minimized and a window on
     // another desktop sits on an inactive workspace; Qt still calls both
     // "visible", so without this the monitor kept polling behind your back.
+    // B-F6: this window is found by its Hyprland ADDRESS, not its (translated, shared) title. The address is learnt
+    // once: the first toplevel that appears after `open` flipped true and carries our title (any toplevel that was
+    // already there is skipped, so a second window with the same title cannot be mistaken for us). Afterwards the
+    // lookup is a plain address compare.
+    property string myAddr: ""
+    property var preAddrs: ({})
+    function _snapAddrs() {
+        var all = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
+        var m = {};
+        for (var i = 0; i < all.length; i++) m[String(all[i].address)] = true;
+        win.preAddrs = m;
+    }
     readonly property var hyprMe: {
         var all = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
-        for (var i = 0; i < all.length; i++)
-            if (String(all[i].title || "") === win.titleText)
-                return all[i];
-        return null;
+        var fallback = null;
+        for (var i = 0; i < all.length; i++) {
+            var a = String(all[i].address);
+            if (win.myAddr !== "") {
+                if (a === win.myAddr) return all[i];
+                continue;
+            }
+            if (String(all[i].title || "") !== win.titleText) continue;
+            if (win.preAddrs[a] !== true) return all[i];
+            if (!fallback) fallback = all[i];
+        }
+        return win.myAddr !== "" ? null : fallback;
     }
+    onHyprMeChanged: if (win.hyprMe && win.myAddr === "" && win.preAddrs[String(win.hyprMe.address)] !== true)
+        win.myAddr = String(win.hyprMe.address)
     readonly property bool awayHidden: {
         var h = win.hyprMe;
         if (!h || !h.workspace) return false;
@@ -365,8 +387,8 @@ AppWindow {
         return n < 60 ? win.cTeal : (n < win.tempAlert ? win.cWarmGlow : win.cHot);
     }
     function copy(text) {
-        Quickshell.execDetached(["wl-copy", "--", String(text)]);
-        win.say(qsTr("Copied"), "");
+        Run.cmd(["wl-copy", "--", String(text)], function () { win.say(qsTr("Copied"), ""); },
+                function (why) { win.say(qsTr("Couldn't copy — %1").arg(why), ""); });
     }
     function openInFiles(dir) {
         if (!dir) return;
@@ -1388,7 +1410,9 @@ AppWindow {
 
     // ── lifecycle ─────────────────────────────────────────────────────
     onOpenChanged: {
+        win.myAddr = "";                       // B-F6: learn our Hyprland address afresh each time we open
         if (win.open) {
+            win._snapAddrs();
             win.refresh();
         } else {
             // Drop the process table and the page data when hidden; keep the

@@ -793,6 +793,7 @@ AppWindow {
         try {
             if (cb) cb(r);
             else if (!r.ok && r.error) win.say(r.error);
+            if (r.ok && r.undoNote) win.say((win.notice ? win.notice + " — " : "") + r.undoNote);   // journal/fsync trouble: say it
         } catch (e2) { console.warn("[Files] op callback: " + e2); }
         Qt.callLater(win.pumpOps);
     }
@@ -1041,6 +1042,7 @@ AppWindow {
             else if (j.ok) win.say(j.op === "move" ? (n === 1 ? qsTr("Moved 1 item") : qsTr("Moved %1 items").arg(n))
                                                    : (n === 1 ? qsTr("Copied 1 item") : qsTr("Copied %1 items").arg(n)), !!j.undoable);
             else win.say(j.error || qsTr("Something could not be copied"));
+            if (j.ok && j.undoNote) win.say((win.notice ? win.notice + " — " : "") + j.undoNote);
             win.refreshAll();
             Qt.callLater(win.nextQueued);
         }

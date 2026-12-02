@@ -683,9 +683,9 @@ AppWindow {
                     SetButton { visible: win.pageApp !== null; small: true; icon: "apps"; text: win.pageApp ? qsTr("Open %1").arg(win.pageApp[0]) : ""; onClicked: win.pageApp[1]() },
                     SetButton { visible: win.isTopic; small: true; ghost: !win.isMarked(win.slug); icon: "star"; onClicked: win.toggleMark(win.slug) },
                     SetButton { visible: win.isTopic && win.headings.length > 1; small: true; ghost: true; icon: "list"; onClicked: win.outlineMenu() },
-                    SetButton { visible: win.isTopic; small: true; ghost: true; icon: "search"; onClicked: win.openFind() },
-                    SetButton { visible: !win.isHome; small: true; ghost: true; icon: "minus"; onClicked: win.setZoom(win.zoom - 0.1) },
-                    SetButton { visible: !win.isHome; small: true; ghost: true; icon: "plus"; onClicked: win.setZoom(win.zoom + 0.1) },
+                    SetButton { visible: win.isTopic; small: true; ghost: true; icon: "search"; tip: qsTr("Find in page"); keys: "Ctrl+F"; onClicked: win.openFind() },
+                    SetButton { visible: !win.isHome; small: true; ghost: true; icon: "minus"; tip: qsTr("Zoom out"); onClicked: win.setZoom(win.zoom - 0.1) },
+                    SetButton { visible: !win.isHome; small: true; ghost: true; icon: "plus"; tip: qsTr("Zoom in"); onClicked: win.setZoom(win.zoom + 0.1) },
                     SetButton { visible: win.isTopic; small: true; ghost: true; icon: "more"; onClicked: win.pageMenu() }
                 ]
             }

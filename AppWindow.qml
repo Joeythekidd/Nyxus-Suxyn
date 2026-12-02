@@ -131,7 +131,7 @@ FloatingWindow {
               action: function () { win.winDo("max"); } },
             { separator: true }
         ];
-        for (var i = 1; i <= 4; i++) {
+        for (var i = 1; i <= 10; i++) {   // B-F13: the same ten desktops Task View has
             (function (n) {
                 rows.push({ label: qsTr("Move to desktop %1").arg(n),
                             action: function () { win.winDo("ws", String(n)); } });
@@ -316,7 +316,7 @@ FloatingWindow {
             Layout.fillWidth: true
             Layout.preferredHeight: win.headerH
             Layout.maximumHeight: win.headerH
-            clip: true
+            z: 10                    // above the content, so the chrome buttons' tooltips (KitTip) are not clipped or hidden
 
             HoverHandler { id: headerHov }
 
@@ -440,6 +440,7 @@ FloatingWindow {
                         color: helpHov.hovered ? FaceKit.text : FaceKit.instMuted
                     }
                     HoverHandler { id: helpHov; cursorShape: Qt.PointingHandCursor }
+                    KitTip { hovered: helpHov.hovered; text: qsTr("Help"); kbd: "F1"; alignEnd: true }
                     TapHandler { id: helpTap; onTapped: win.openHelp() }
                 }
 
@@ -461,6 +462,7 @@ FloatingWindow {
                         color: minHov.hovered ? FaceKit.text : FaceKit.instMuted
                     }
                     HoverHandler { id: minHov; cursorShape: Qt.PointingHandCursor }
+                    KitTip { hovered: minHov.hovered; text: qsTr("Minimise"); kbd: ""; alignEnd: true }
                     TapHandler { id: minTap; onTapped: win.winDo("min") }
                 }
 
@@ -500,6 +502,7 @@ FloatingWindow {
                         }
                     }
                     HoverHandler { id: maxHov; cursorShape: Qt.PointingHandCursor }
+                    KitTip { hovered: maxHov.hovered; text: win.maximised ? qsTr("Restore") : qsTr("Maximise"); kbd: ""; alignEnd: true }
                     TapHandler { id: maxTap; onTapped: win.winDo("max") }
                 }
 
@@ -519,6 +522,7 @@ FloatingWindow {
                         color: closeHov.hovered ? FaceKit.text : FaceKit.instMuted
                     }
                     HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
+                    KitTip { hovered: closeHov.hovered; text: qsTr("Close"); kbd: "Ctrl+W"; alignEnd: true }
                     TapHandler { id: closeTap; onTapped: win.dismiss() }
                 }
             }
