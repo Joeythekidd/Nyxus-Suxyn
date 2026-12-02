@@ -488,8 +488,8 @@ AppWindow {
 
     // ── clipboard ───────────────────────────────────────────────────────────
     function copyText(t) {
-        Quickshell.execDetached(["wl-copy", "-n", "--", String(t)]);
-        win.note(qsTr("Copied"));
+        Run.copy(t, function () { win.note(qsTr("Copied")); },
+                 function (why) { win.note(qsTr("Couldn't copy — %1").arg(why)); });
     }
     // Ctrl+W / Ctrl+Q: close. Lives HERE, not in the IpcHandler, so key handlers can call it (check-all.sh found Ctrl+W dead).
     function dismiss() { Bus.calculatorOpen = false; }

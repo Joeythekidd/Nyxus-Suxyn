@@ -382,7 +382,7 @@ def _installed() -> dict[str, str]:
         log_exc("store installed-map", e)
         INSTALLED_ERR = "pacman did not answer in time (it may be busy with an update)"
     except Exception as e:
-        INSTALLED_ERR = log_exc("store installed-map", e)
+        INSTALLED_ERR = log_exc("store installed-map", e).split(": ", 1)[-1]
     return {}
 
 
@@ -674,6 +674,9 @@ def cmd_updates(include_aur: bool, include_flatpak: bool) -> None:
                 nyx_names.add(u.get("name", ""))
             rows = [r for r in rows if r["id"]]
             got = "arch" in j
+            if j.get("error"):          # nyxus-update could not list the pending updates: say so, never "up to date"
+                errors.append(str(j["error"]))
+                got = True
         except (json.JSONDecodeError, AttributeError) as e:
             log_exc("store updates nyxus-update", e)
             got = False
