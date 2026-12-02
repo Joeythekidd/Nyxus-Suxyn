@@ -303,7 +303,7 @@ SetPage {
             icon: "bell"
             title: qsTr("Only important alerts")
             sub: SettingsStore.boolValue("homepod_voice_important", true)
-                 ? qsTr("On · security, battery, updates, failures, reminders, email, the board. Volume, copies and screenshots stay silent")
+                 ? qsTr("On · health, security, updates, battery, failures, reminders, email")
                  : qsTr("Off · every alert except low-priority ones and music cards")
             SetSwitch {
                 tone: page.tone
