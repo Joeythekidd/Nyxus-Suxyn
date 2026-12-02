@@ -220,6 +220,12 @@ Flickable {
                          action: (function (k) { return function () { col.call("wxPick", k); }; })(cities[ci].key) });
             }
         }
+        if (slug === "sticky") {
+            e.push({ label: qsTr("Save now"), icon: "check", hint: "Ctrl+S",
+                     action: function () { var f = col.faceFor("sticky"); if (f) f.save(); else col.call("noteSaveNow"); } });
+            e.push({ label: qsTr("Put this note on the desktop"), icon: "share",
+                     action: function () { col.call("noteTearOff", col.h("notePage", 0)); } });
+        }
         if (slug === "sticky" && col.h("noteDoneCount", 0) > 0)
             e.push({ label: qsTr("Clear %1 done").arg(col.h("noteDoneCount", 0)), icon: "check", danger: true,   // deletes the ticked to-dos, no undo: asks first
                      action: function () { col.call("noteClearDone"); } });
@@ -1102,8 +1108,25 @@ Flickable {
             property int editIdx: -1
             property string editWas: ""
             property int nameEdit: -2
-            implicitHeight: sf.firstY + sf.rows * sf.pitch + Theme.s9 - Theme.s4
+            readonly property int footH: 26                            // the foot: saved or not, and Save
+            implicitHeight: sf.firstY + sf.rows * sf.pitch + Theme.s9 - Theme.s4 + sf.footH
             Component.onCompleted: col.noteField = addField
+            // SAVE (owner 2026-12-01). Words on the card that are not in the file yet: text still in the
+            // next free line, an edit in progress, or the second before the note writes itself.
+            readonly property bool dirty: addField.text.trim() !== "" || (sf.editIdx >= 0 && lineEdit.text.trim() !== sf.editWas)
+                                          || col.h("noteSavePending", false)
+            function commitDraft() {
+                var t = addField.text.trim();
+                if (t !== "") { col.call("noteAdd", t); addField.text = ""; }
+            }
+            function save() {
+                sf.endEdit(true);
+                sf.commitDraft();
+                col.call("noteSaveNow");
+            }
+            function saveKey(ev) {
+                if (ev.key === Qt.Key_S && (ev.modifiers & Qt.ControlModifier)) { sf.save(); ev.accepted = true; }
+            }
             Component.onDestruction: if (col.noteField === addField || col.noteField === lineEdit || col.noteField === nameField) col.noteField = null
 
             function rowAt(idx) { for (var k = 0; k < sf.items.length; k++) if (sf.items[k].idx === idx) return k; return -1; }
@@ -1175,6 +1198,7 @@ Flickable {
                 var e = [], n = sf.pages.length;
                 e.push({ label: qsTr("Rename note"), icon: "pen", action: function () { sf.startNameEdit(p); } });
                 e.push({ label: qsTr("New note"), icon: "plus", action: function () { sf.startNameEdit(-1); } });
+                e.push({ label: qsTr("Put on the desktop"), icon: "share", action: function () { col.call("noteTearOff", p); } });
                 if (p > 0) e.push({ label: qsTr("Move left"), icon: "prev", action: function () { col.call("noteMovePage", p, -1); } });
                 if (p < n - 1) e.push({ label: qsTr("Move right"), icon: "next", action: function () { col.call("noteMovePage", p, 1); } });
                 e.push({ separator: true });
@@ -1209,13 +1233,6 @@ Flickable {
                 onTapped: col.stickyPress("clear", function () { col.call("noteClearDone"); })
                 onPointerLeft: if (armed) col.stickyDisarm()
             }
-            T {
-                visible: !col.h("noteCanUndo", false) && col.h("noteDoneCount", 0) === 0 && text !== ""
-                anchors { right: parent.right; rightMargin: Theme.s6 }
-                y: Theme.s6; lineHeight: Theme.lhLabel
-                text: col.h("noteSavedAt", "") !== "" ? qsTr("Saved %1").arg(col.h("noteSavedAt", "")) : ""
-                color: Theme.textDim; font.pixelSize: Theme.tCaption
-            }
 
             // ── the notes: one tab each, then "+" ─────────────────────────────────────────────────────
             Item {
@@ -1246,6 +1263,7 @@ Flickable {
                                 required property var modelData
                                 required property int index
                                 readonly property bool on: tb.index === sf.page
+                                visible: tb.modelData.desk !== true           // out on the desktop: not on the pad
                                 readonly property real want: 12 + nameT.implicitWidth + (cnt.visible ? 6 + cnt.implicitWidth : 0) + 12
                                 width: Math.min(132, Math.ceil(tb.want)); height: sf.tabsH
                                 onOnChanged: if (tb.on) tabFlick.reveal(tb.x, tb.width)
@@ -1279,8 +1297,45 @@ Flickable {
                                     id: tbArea
                                     anchors.fill: parent; hoverEnabled: true
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    cursorShape: Qt.PointingHandCursor
+                                    cursorShape: tbArea.tearing ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                                    // PEEL IT OFF (owner 2026-12-01): drag a note's tab off the pad and let go over the
+                                    // desktop; it becomes a sticky note there. The press stays ours (the stream and the
+                                    // tab strip would otherwise take the drag as a scroll); a sideways drag that stays
+                                    // on the strip still scrolls the tabs.
+                                    preventStealing: true
+                                    property real px: 0
+                                    property real py: 0
+                                    property real cx0: 0
+                                    property bool moved: false
+                                    property bool tearing: false
+                                    function where(m) { return tbArea.mapToItem(col, m.x, m.y); }
+                                    onPressed: function (m) {
+                                        var w = tbArea.where(m);
+                                        tbArea.px = w.x; tbArea.py = w.y; tbArea.cx0 = tabFlick.contentX;
+                                        tbArea.moved = false; tbArea.tearing = false;
+                                    }
+                                    onPositionChanged: function (m) {
+                                        if (!(m.buttons & Qt.LeftButton)) return;
+                                        var w = tbArea.where(m), dx = w.x - tbArea.px, dy = w.y - tbArea.py;
+                                        if (!tbArea.moved && Math.abs(dx) + Math.abs(dy) < Qt.styleHints.startDragDistance) return;
+                                        tbArea.moved = true;
+                                        if (!tbArea.tearing && Math.abs(dy) < 18 && w.x > 0) {      // still on the strip: scroll the tabs
+                                            if (tabFlick.interactive)
+                                                tabFlick.contentX = Math.max(0, Math.min(tabFlick.contentWidth - tabFlick.width, tbArea.cx0 - dx));
+                                            return;
+                                        }
+                                        tbArea.tearing = true;
+                                        col.call("noteTearMove", tb.index, w.x, w.y);
+                                    }
+                                    onReleased: function (m) {
+                                        if (!tbArea.tearing) return;
+                                        var w = tbArea.where(m);
+                                        tbArea.tearing = false;
+                                        col.call("noteTearDrop", tb.index, w.x, w.y);
+                                    }
+                                    onCanceled: { if (tbArea.tearing) { tbArea.tearing = false; col.call("ghostHide"); } }
                                     onClicked: function (m) {
+                                        if (tbArea.moved) return;
                                         if (m.button === Qt.RightButton) col.call("openMenu", sf.tabMenu(tb.index), String(tb.modelData.name));
                                         else col.call("noteSelect", tb.index);
                                     }
@@ -1293,9 +1348,17 @@ Flickable {
                 IconKey {
                     id: plusKey
                     visible: sf.nameEdit === -2
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    anchors { right: tearKey.left; verticalCenter: parent.verticalCenter }
                     name: "plus"; glyph: 16
                     onTapped: sf.startNameEdit(-1)
+                }
+                // the note on show goes onto the desktop (the same as dragging its tab off the pad)
+                IconKey {
+                    id: tearKey
+                    visible: sf.nameEdit === -2
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    name: "share"; glyph: 16
+                    onTapped: col.call("noteTearOff", sf.page)
                 }
                 // typing a note's name takes the strip's place
                 Rectangle {
@@ -1311,6 +1374,7 @@ Flickable {
                         selectionColor: Theme.soften(Theme.accent, 0.45)
                         onAccepted: sf.endNameEdit(true)
                         Keys.onEscapePressed: sf.endNameEdit(false)
+                        Keys.onPressed: function (ev) { sf.saveKey(ev); }
                         onActiveFocusChanged: if (!activeFocus && sf.nameEdit !== -2) sf.endNameEdit(false)
                         T {
                             visible: nameField.text.length === 0
@@ -1447,6 +1511,7 @@ Flickable {
                 selectionColor: Theme.soften(Theme.accent, 0.45)
                 onAccepted: sf.endEdit(true)
                 Keys.onEscapePressed: sf.endEdit(false)
+                Keys.onPressed: function (ev) { sf.saveKey(ev); }
                 onActiveFocusChanged: if (!activeFocus && sf.editIdx >= 0) sf.endEdit(true)
             }
             // the rest of a long note
@@ -1457,6 +1522,26 @@ Flickable {
                 lineHeight: Math.round(Theme.tBody * 1.4)
                 text: sf.expanded ? qsTr("Show fewer") : qsTr("Show %1 more").arg(sf.hidden)
                 onTapped: sf.expanded = !sf.expanded
+            }
+            // the foot: is what is on the card in the file, and the button that makes it so
+            Rectangle {
+                x: Theme.s6; y: sf.height - sf.footH - Theme.s2 + 9
+                width: 6; height: 6; radius: 3
+                color: sf.dirty ? Theme.copperGlow : Theme.ok
+            }
+            T {
+                x: Theme.s6 + 6 + Theme.s3; y: sf.height - sf.footH - Theme.s2
+                lineHeight: 24
+                text: sf.dirty ? qsTr("Not saved yet")
+                      : (col.h("noteSavedAt", "") !== "" ? qsTr("Saved %1").arg(col.h("noteSavedAt", "")) : qsTr("Saved"))
+                color: sf.dirty ? Theme.copperGlow : Theme.textDim; font.pixelSize: Theme.tCaption
+            }
+            Link {
+                anchors { right: parent.right; rightMargin: Theme.s6 }
+                y: sf.height - sf.footH - Theme.s2; lineHeight: 24
+                text: qsTr("Save")
+                font.weight: sf.dirty ? Font.DemiBold : Font.Normal
+                onTapped: sf.save()
             }
             // the next free line: click and write; Enter hands the text to the host
             TextInput {
@@ -1476,6 +1561,10 @@ Flickable {
                 selectionColor: Theme.soften(Theme.accent, 0.45)
                 onAccepted: { var t = addField.text.trim(); if (t !== "") col.call("noteAdd", t); addField.text = ""; }
                 Keys.onEscapePressed: { addField.text = ""; addField.focus = false; }
+                Keys.onPressed: function (ev) { sf.saveKey(ev); }
+                // the caret leaves with words still in the line: they are kept as a line, never dropped
+                // (Escape is the way to throw them away)
+                onActiveFocusChanged: if (!activeFocus) sf.commitDraft()
                 HoverHandler { cursorShape: Qt.IBeamCursor }
                 T {
                     // On an EMPTY note the approved render sets "Click to write a note" 12 px lower,

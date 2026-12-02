@@ -404,9 +404,11 @@ Scope {
     // which note the card shows: its name is remembered in settings (key widget_note_page)
     readonly property string notePageName: SettingsStore.stringValue("widget_note_page", "")
     readonly property int notePage: {
-        if (root.notePageName === "") return 0;
-        var i = StickyModel.pageIndex(root.doc, root.notePageName);
-        return i >= 0 ? i : 0;
+        var i = root.notePageName === "" ? 0 : StickyModel.pageIndex(root.doc, root.notePageName);
+        if (i < 0) i = 0;
+        if (!root.pageOnDesk(i)) return i;
+        for (var k = 0; k < root.doc.pages.length; k++) if (!root.pageOnDesk(k)) return k;   // the pad shows a note that is still on it
+        return i;
     }
     function selectName(n) { SettingsStore.setValue("widget_note_page", n); }
     function noteSelect(p) { if (p >= 0 && p < root.doc.pages.length) root.selectName(root.doc.pages[p]); }
@@ -418,6 +420,12 @@ Scope {
     }
     // what the column calls
     function noteAdd(t) { root.addLine(t); }
+    // the same, into a named note (a note out on the desktop writes into its own page)
+    function noteAddTo(p, s) {
+        if (p < 0 || p >= root.doc.pages.length) return;
+        var it = StickyModel.quick(s, new Date(), p);
+        if (it) root.commit(StickyModel.add(root.doc, it));
+    }
     function noteToggle(i) { root.commit(StickyModel.toggle(root.doc, i)); }
     function notePin(i) { root.commit(StickyModel.togglePin(root.doc, i)); }
     function noteDue(i) { root.commit(StickyModel.cycleDue(root.doc, i, new Date())); }
@@ -444,11 +452,13 @@ Scope {
         root.noteSelect(r.page);
     }
     function noteRename(p, name) {
-        var wasActive = p === root.notePage, d = StickyModel.pageRename(root.doc, p, name);
+        var wasActive = p === root.notePage, was = String(root.doc.pages[p] || ""), d = StickyModel.pageRename(root.doc, p, name);
         root.commit(d);
         if (wasActive) root.selectName(d.pages[p]);
+        root.deskRenamed(was, d.pages[p]);       // a note on the desktop keeps its place under its new name
     }
     function noteDelete(p) {
+        root.deskDrop(String(root.doc.pages[p] || ""));
         var r = StickyModel.pageRemove(root.doc, p);
         root.commitUndoable(r.doc, qsTr("Note deleted"));
         root.noteSelect(r.page);
@@ -470,9 +480,10 @@ Scope {
     // The rows of the note on show (see StickyModel.rows): headings, then in each section pinned, open
     // (dated first, soonest first), done. The FILE keeps the order things were written in; `idx` is the
     // row's place in the file.
-    readonly property var noteItems: {
+    readonly property var noteItems: root.rowsFor(root.notePage)
+    function rowsFor(page) {
         root.now;   // re-label "Today" / "Tomorrow" when the day turns
-        var r = StickyModel.rows(root.doc, root.notePage, root.showDone), out = [];
+        var r = StickyModel.rows(root.doc, page, root.showDone), out = [];
         for (var k = 0; k < r.length; k++) {
             var x = r[k];
             out.push({ idx: x.idx, text: x.text, head: x.head, done: x.done === true, task: x.task === true, pin: x.pin === true,
@@ -487,7 +498,7 @@ Scope {
         var out = [];
         for (var p = 0; p < root.doc.pages.length; p++) {
             var c = StickyModel.pageCounts(root.doc, p);
-            out.push({ name: StickyModel.nameAt(root.doc, p), open: c.open, lines: c.lines });
+            out.push({ name: StickyModel.nameAt(root.doc, p), open: c.open, lines: c.lines, desk: root.pageOnDesk(p) });
         }
         return out;
     }
@@ -536,17 +547,26 @@ Scope {
     Timer {
         id: stickySave
         interval: 1000
-        onTriggered: {
-            // First write that would change what is on disk: keep the file as it was, once, beside it
-            // (sticky.txt.orig). Never overwritten, never read back; a way back if a line ever reads wrong.
-            var disk = stickyFile.text() || "";
-            if (!root.origKept && disk.trim() !== "" && disk !== root.rawText) {
-                root.origKept = true;
-                stickyOrig.setText(disk);
-            }
-            stickyFile.setText(root.rawText);
-            root.noteSavedAt = Qt.formatTime(new Date(), Prefs.timeFmt);
+        onTriggered: root.writeNote()
+    }
+    function writeNote() {
+        // First write that would change what is on disk: keep the file as it was, once, beside it
+        // (sticky.txt.orig). Never overwritten, never read back; a way back if a line ever reads wrong.
+        var disk = stickyFile.text() || "";
+        if (!root.origKept && disk.trim() !== "" && disk !== root.rawText) {
+            root.origKept = true;
+            stickyOrig.setText(disk);
         }
+        stickyFile.setText(root.rawText);
+        root.noteSavedAt = Qt.formatTime(new Date(), Prefs.timeFmt);
+    }
+    // SAVE (owner 2026-12-01: "a clear save when I write"). The note still saves itself a second after a
+    // change; Save (the button on the note, Ctrl+S) writes NOW and says so. `noteSavePending` is the second
+    // in between, when the note on screen is newer than the file.
+    readonly property bool noteSavePending: stickySave.running
+    function noteSaveNow() {
+        stickySave.stop();
+        root.writeNote();
     }
     property bool origKept: false
     FileView {
@@ -587,6 +607,245 @@ Scope {
         // Harness door: adds one row exactly as typing it and pressing Enter would, and ticks one.
         function enter(s: string): string { root.addLine(s); return root.rawText; }
         function toggle(i: int): string { if (i >= 0 && i < root.items.length) root.noteToggle(i); return root.rawText; }
+        function save(): string { root.noteSaveNow(); return root.noteSavedAt; }
+        function saveState(): string { return JSON.stringify({ pending: root.noteSavePending, savedAt: root.noteSavedAt, onDisk: (stickyFile.text() || "") === root.rawText }); }
+        // notes on the desktop: tear <note name> [x y], putback <name>, desk (the list + the pad's tabs)
+        function tear(name: string, x: int, y: int): string {
+            var p = StickyModel.pageIndex(root.doc, name);
+            if (p < 0 && name.toLowerCase() === StickyModel.DEFAULT_NAME.toLowerCase() && root.doc.pages[0] === "") p = 0;
+            if (p < 0) return "no such note";
+            return root.noteTearOff(p, x < 0 ? undefined : x, y < 0 ? undefined : y);
+        }
+        function putback(name: string): string { root.notePutBack(name); return String(root.deskList.length); }
+        function newpage(name: string): string { root.noteNew(name); return String(root.doc.pages.length); }
+        function select(name: string): string { root.selectName(name); return String(root.notePage); }
+        function addto(name: string, line: string): string { root.noteAddTo(StickyModel.pageIndex(root.doc, name), line); return root.rawText; }
+        function desk(): string {
+            return JSON.stringify({ notes: root.deskList, windows: root.deskNames, pages: root.doc.pages,
+                                    pad: root.notePages.filter(function (x) { return !x.desk; }).map(function (x) { return x.name; }),
+                                    padShows: root.noteName, ghost: root.ghostOn, colX0: root.colX0, colY0: root.colY0 });
+        }
+    }
+
+    // ══ STICKY NOTES ON THE DESKTOP (owner 2026-12-01) ═════════════════════════════════════════════════
+    // "Drag a note off the widget onto the screen like a real sticky note — it stays where I drop it."
+    // A note (one `## Name` page of sticky.txt) can be peeled off the pad: it leaves the pad's tabs and
+    // becomes its own small window on the desktop (StickyNote.qml, Bottom layer like the cards, so windows
+    // cover it). Its WORDS stay in sticky.txt (one store; the calendar's due marks still count them); only
+    // where it sits, how big it is and its colour are kept here:
+    //     ~/.local/state/nyxus/sticky-desk.json   { "notes": [ { name, x, y, w, h, color } ] }
+    // A note is put back by its x, its menu, or by dropping it on the widget column. Nothing is deleted by
+    // peeling or putting back.
+    property var deskList: []
+    property string deskRaw: ""
+    readonly property var paperIds: ["glass", "teal", "sky", "violet", "green", "plum", "copper", "gold"]
+    readonly property var paperNames: ({ glass: qsTr("Glass"), teal: qsTr("Teal"), sky: qsTr("Sky"), violet: qsTr("Violet"),
+                                         green: qsTr("Green"), plum: qsTr("Plum"), copper: qsTr("Copper"), gold: qsTr("Gold") })
+    // the tint of a note's paper: the look's own tokens (the Calendar's category colours and the coppers)
+    function paperColor(id) {
+        switch (String(id)) {
+        case "teal": return Theme.calGeneral;
+        case "sky": return Theme.calWork;
+        case "violet": return Theme.calPersonal;
+        case "green": return Theme.calHealth;
+        case "plum": return Theme.calBirthday;
+        case "copper": return Theme.copper;
+        case "gold": return Theme.goldGlow;
+        }
+        return "transparent";
+    }
+    readonly property int deskMinW: 220
+    readonly property int deskMinH: 170
+    readonly property int deskMaxW: 640
+    readonly property int deskMaxH: 900
+    readonly property var deskScreen: win.screen
+    readonly property int deskScreenW: win.screen ? win.screen.width : 1920
+    readonly property int deskScreenH: win.screen ? win.screen.height : 1080
+    // the widget column's place on the screen (a drag that leaves it is measured from here)
+    readonly property int colX0: root.deskScreenW - win.margins.right - win.width
+    readonly property int colY0: win.margins.top
+    readonly property bool deskShown: Prefs.widgetsEnabled && !Prefs.arcadeMode && !root.locked
+    function deskIndex(name) {
+        var n = String(name).toLowerCase();
+        for (var i = 0; i < root.deskList.length; i++) if (String(root.deskList[i].name).toLowerCase() === n) return i;
+        return -1;
+    }
+    function deskEntry(name) { var i = root.deskIndex(name); return i >= 0 ? root.deskList[i] : null; }
+    function deskPage(name) { return name === "" ? -1 : StickyModel.pageIndex(root.doc, name); }
+    function pageOnDesk(p) {
+        var nm = root.doc.pages[p];
+        return nm !== undefined && nm !== "" && root.deskIndex(nm) >= 0;
+    }
+    // the windows: one per note that is BOTH in the list and still a page of the file
+    readonly property var deskNames: {
+        var out = [];
+        for (var i = 0; i < root.deskList.length; i++)
+            if (root.deskPage(root.deskList[i].name) >= 0) out.push(String(root.deskList[i].name));
+        return out;
+    }
+    FileView {
+        id: deskFile
+        path: Quickshell.env("HOME") + "/.local/state/nyxus/sticky-desk.json"
+        blockLoading: false
+        watchChanges: true
+        printErrors: false   // first run: no notes on the desktop yet
+        onFileChanged: deskFile.reload()
+        onLoaded: root.deskHydrate()
+    }
+    function deskClean(e) {
+        var c = root.paperIds.indexOf(String(e.color)) >= 0 ? String(e.color) : "glass";
+        var w = Math.max(root.deskMinW, Math.min(root.deskMaxW, Math.round(Number(e.w) || 280)));
+        var h = Math.max(root.deskMinH, Math.min(root.deskMaxH, Math.round(Number(e.h) || 300)));
+        return { name: String(e.name), color: c, w: w, h: h,
+                 x: Math.max(0, Math.min(root.deskScreenW - w, Math.round(Number(e.x) || 0))),
+                 y: Math.max(0, Math.min(root.deskScreenH - Theme.chromeH - 48, Math.round(Number(e.y) || 0))) };
+    }
+    function deskHydrate() {
+        var t = deskFile.text() || "";
+        if (t === root.deskRaw) return;
+        root.deskRaw = t;
+        var out = [];
+        try {
+            var j = JSON.parse(t), a = j && Array.isArray(j.notes) ? j.notes : [];
+            for (var i = 0; i < a.length; i++)
+                if (a[i] && String(a[i].name || "") !== "") out.push(root.deskClean(a[i]));
+        } catch (e) { out = []; }
+        root.deskList = out;
+    }
+    function deskCommit(list) {
+        root.deskList = list;
+        root.deskRaw = JSON.stringify({ notes: list }, null, 1) + "\n";
+        deskFile.setText(root.deskRaw);
+    }
+    // where a new note lands when no spot was given: left of the column, each one a step down and left
+    function deskFreeSpot(w, h) {
+        var n = root.deskList.length;
+        return { x: Math.max(Theme.s8, root.colX0 - w - Theme.s8 - (n % 5) * 28), y: Theme.s10 + (n % 5) * 36 + Math.floor(n / 5) * 12 };
+    }
+    // Peel note `p` off the pad. gx/gy: where its top-left goes on the screen (undefined = a free spot).
+    function noteTearOff(p, gx, gy) {
+        if (p < 0 || p >= root.doc.pages.length || root.pageOnDesk(p)) return "";
+        var d = root.doc;
+        if (d.pages[p] === "") d = StickyModel.pageRename(d, p, StickyModel.DEFAULT_NAME);   // it needs a name to be found again
+        // the pad always keeps a note to write on
+        var left = 0;
+        for (var k = 0; k < d.pages.length; k++) if (k !== p && !(d.pages[k] !== "" && root.deskIndex(d.pages[k]) >= 0)) left++;
+        if (left === 0) d = StickyModel.pageAdd(d, "").doc;
+        if (d !== root.doc) root.commit(d);
+        var nm = String(d.pages[p]), w = 280, h = 300;
+        var at = (gx === undefined || gy === undefined) ? root.deskFreeSpot(w, h) : { x: gx, y: gy };
+        var list = root.deskList.slice();
+        list.push(root.deskClean({ name: nm, x: at.x, y: at.y, w: w, h: h, color: root.paperIds[1 + (list.length % (root.paperIds.length - 1))] }));
+        root.deskCommit(list);
+        return nm;
+    }
+    function notePutBack(name) {
+        var i = root.deskIndex(name);
+        if (i < 0) return;
+        var list = root.deskList.slice();
+        list.splice(i, 1);
+        root.deskCommit(list);
+        root.selectName(String(name));           // the pad opens on the note that came back
+    }
+    function notePutBackAll() { if (root.deskList.length) root.deskCommit([]); }
+    function deskSet(name, patch) {
+        var i = root.deskIndex(name);
+        if (i < 0) return;
+        var list = root.deskList.slice(), e = root.deskList[i];
+        list[i] = root.deskClean({ name: e.name, x: patch.x !== undefined ? patch.x : e.x, y: patch.y !== undefined ? patch.y : e.y,
+                                   w: patch.w !== undefined ? patch.w : e.w, h: patch.h !== undefined ? patch.h : e.h,
+                                   color: patch.color !== undefined ? patch.color : e.color });
+        root.deskCommit(list);
+    }
+    function deskRenamed(was, now) {
+        var i = root.deskIndex(was);
+        if (i < 0 || was === now) return;
+        var list = root.deskList.slice(), e = root.deskList[i];
+        list[i] = { name: String(now), x: e.x, y: e.y, w: e.w, h: e.h, color: e.color };
+        root.deskCommit(list);
+    }
+    function deskDrop(name) {
+        var i = root.deskIndex(name);
+        if (i < 0) return;
+        var list = root.deskList.slice();
+        list.splice(i, 1);
+        root.deskCommit(list);
+    }
+    // a new, empty note straight onto the desktop
+    function noteNewOnDesk(gx, gy) {
+        var r = StickyModel.pageAdd(root.doc, "");
+        root.commit(r.doc);
+        return root.noteTearOff(r.page, gx, gy);
+    }
+    function noteTextOf(p) { return StickyModel.noteText(root.doc, p); }
+    // is a point of the screen on the widget column (where a note is dropped to put it back)?
+    function overColumn(gx, gy) {
+        return win.visible && root.shown("sticky") && gx >= root.colX0 && gx <= root.colX0 + win.width && gy >= root.colY0;
+    }
+
+    // ── the ghost: what is being carried, drawn over everything while a note is dragged ────────────────
+    // A drag keeps coming to the window it began in, but that window cannot draw outside itself. One
+    // click-through overlay (shown only for the length of a drag) draws the carried note at the pointer.
+    property bool ghostOn: false
+    property string ghostName: ""
+    property string ghostColor: "glass"
+    property int ghostX: 0
+    property int ghostY: 0
+    property int ghostW: 280
+    property int ghostH: 300
+    property bool ghostHome: false          // over the column: letting go puts it back on the pad
+    function ghostShow(name, color, gx, gy, w, h) {
+        root.ghostName = name; root.ghostColor = color; root.ghostW = w; root.ghostH = h;
+        root.ghostX = Math.round(gx); root.ghostY = Math.round(gy);
+        root.ghostOn = true;
+    }
+    function ghostHide() { root.ghostOn = false; root.ghostHome = false; }
+    // a tab dragged out of the pad: lx / ly are in the column's own coordinates
+    function noteTearMove(p, lx, ly) {
+        var nm = StickyModel.nameAt(root.doc, p);
+        root.ghostHome = lx > -24;
+        root.ghostShow(nm, "teal", root.colX0 + lx - 140, root.colY0 + ly - 18, 280, 300);
+    }
+    function noteTearDrop(p, lx, ly) {
+        var out = lx <= -24;
+        root.ghostHide();
+        return out ? root.noteTearOff(p, root.colX0 + lx - 140, root.colY0 + ly - 18) : "";
+    }
+
+    Variants {
+        model: root.deskNames
+        delegate: StickyNote {
+            host: root
+        }
+    }
+    PanelWindow {
+        id: ghostWin
+        screen: win.screen
+        visible: root.ghostOn
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "nyxus-widget-note-ghost"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region { }                       // nothing here takes a click
+        Item {
+            x: root.ghostX; y: root.ghostY; width: root.ghostW; height: root.ghostHome ? 44 : root.ghostH
+            opacity: 0.86
+            StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; seam: true; lifted: true; floorOn: true; floorAlpha: 0.55 }
+            Rectangle {
+                anchors.fill: parent; radius: Theme.r2
+                color: root.ghostColor === "glass" ? "transparent" : Theme.soften(root.paperColor(root.ghostColor), 0.20)
+            }
+            Text {
+                x: Theme.s6; y: 0; height: 44; width: parent.width - 2 * Theme.s6
+                verticalAlignment: Text.AlignVCenter
+                text: root.ghostHome ? qsTr("Let go: back on the pad") : root.ghostName
+                color: Theme.text; elide: Text.ElideRight
+                font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                renderType: Theme.textCrisp
+            }
+        }
     }
 
     // ══ CALENDAR — this month, today, the day marks; first tap on a day says what it is, second opens ═
