@@ -5,6 +5,9 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import QtQuick.Effects
+import Quickshell.Wayland
+import Quickshell.Hyprland
 
 // Start SYSTEM rail: CPU / GPU / RAM / NET / FANS, each gated on
 // Sys.has* so a desktop without fans (or a VM without a util GPU)

@@ -5,6 +5,9 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import QtQuick.Effects
+import Quickshell.Wayland
+import Quickshell.Hyprland
 
 // ── left: pinned, chips, grid ────────────────────────────
 ColumnLayout {

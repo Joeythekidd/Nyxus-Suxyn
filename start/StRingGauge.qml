@@ -5,6 +5,9 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import QtQuick.Effects
+import Quickshell.Wayland
+import Quickshell.Hyprland
 
 // A ring gauge for Daily's vitals rail: full-circle hairline track, the
 // value as an arc of its tone, the number in the middle. Drawn, not a

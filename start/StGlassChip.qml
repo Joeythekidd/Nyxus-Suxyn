@@ -5,6 +5,9 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import QtQuick.Effects
+import Quickshell.Wayland
+import Quickshell.Hyprland
 
 // Inline chip = WidgetChip's face (Widgets.qml): panelMid + swellGround
 // + GlassEdge body 0 / wash 0 + glacier[4] 1 px seam. No extra crown.
