@@ -410,7 +410,7 @@ Singleton {
           blurb: qsTr("Clock, weather, calendar and other widgets on the desktop"),
           glyph: "", cat: "personal", module: 2, page: "SetPageWidgets.qml",
           keywords: "widget,widgets,desktop,chip,clock widget,vitals,"
-                  + "sticky,note,calendar peek,weather chip,now playing,"
+                  + "sticky,note,sticky notes,notes on the desktop,desktop note,put back,calendar peek,weather chip,now playing,"
                   + "nowplaying,widget style,style,theme,widget theme,classic,"
                   + "reactor,reactor core,deck,engineering deck,cryo,cryo bank,"
                   + "orrery,monolith,ambient motion,per-widget style" },

@@ -793,6 +793,7 @@ ShellRoot {
         function clockappClose(): string { Bus.clockAppOpen = false; return "hidden"; }
         function screenshot(): string { Bus.openScreenshot(); return "screenshot"; }
         function help(): string { Bus.openHelp(); return "help"; }
+        function keys(): string { Bus.openHelpAt("@keys"); return "help: keyboard shortcuts"; }
         function brain(): string { Bus.openBrain(); return "brain"; }
         function hardware(): string { Bus.openHardware(); return "hardware"; }
         function sysmon(): string { Bus.openSysmon(); return "sysmon"; }

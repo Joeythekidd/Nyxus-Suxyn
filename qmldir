@@ -482,6 +482,8 @@ FocusRing    1.0 FocusRing.qml
 GreetingGlow 1.0 GreetingGlow.qml
 # RESTORED 2026-11-28 by polish-primitives: be8bddb (token-floor) dropped these registrations
 WidgetColumn  1.0 WidgetColumn.qml
+# a sticky note peeled off the pad onto the desktop (Widgets.qml makes one window per note)
+StickyNote    1.0 StickyNote.qml
 PaneFine      1.0 PaneFine.qml
 CutRectFine   1.0 CutRectFine.qml
 GlassEdgeFine 1.0 GlassEdgeFine.qml
