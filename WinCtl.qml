@@ -591,21 +591,26 @@ Singleton {
             ctl.preview = null;
             ctl._dragBusy = false;
             ctl._dragTicks = 0;
+            ctl._dragOff = false;
         } else {
             ctl._dragEnd();
         }
     }
     property bool _dragBusy: false
     property int _dragTicks: 0
+    property bool _dragOff: false       // this press cannot be a window move (a full-screen window has the pointer)
+    // Most presses are not window moves (a click, a text selection, a game). Sample fast for the first half
+    // second, then slowly until a window is actually seen moving, and not at all under a full-screen window.
+    readonly property bool _dragFast: (ctl.drag !== null && ctl.drag.moving === true) || ctl._dragTicks < 15
     Timer {
         id: dragPoll
-        interval: 33
+        interval: ctl._dragFast ? 33 : 160
         repeat: true
-        running: ctl.lmbDown && ctl.haveHypr && (ctl.snapDragOn || ctl.rememberOn)
+        running: ctl.lmbDown && !ctl._dragOff && ctl.haveHypr && ctl.snapDragOn
         onTriggered: {
             if (ctl._dragBusy) return;
             // a button that never came back up (a lost release) must not sample for ever
-            if (++ctl._dragTicks > 30 * 120) { ctl.lmbDown = false; ctl.drag = null; ctl.preview = null; return; }
+            if (++ctl._dragTicks > 1500) { ctl.lmbDown = false; ctl.drag = null; ctl.preview = null; return; }
             ctl._dragBusy = true;
             ctl.ask("j/activewindow", function (wt) {
                 ctl.ask("j/cursorpos", function (ct) {
@@ -632,6 +637,7 @@ Singleton {
     }
     function _dragTick(aw, cp) {
         if (!aw || !aw.address || !cp || typeof cp.x !== "number") return;
+        if ((aw.fullscreen | 0) === 2) { ctl._dragOff = true; return; }     // a real full-screen window: nothing to snap
         var a = ctl.addr(aw.address);
         var g = { x: aw.at[0] | 0, y: aw.at[1] | 0, w: aw.size[0] | 0, h: aw.size[1] | 0 };
         var dg = ctl.drag;
@@ -650,6 +656,8 @@ Singleton {
             if (sized > 2) { dg.base = g; return; }         // a resize, not a move
             if (moved < 6 || aw.floating !== true) return;
             dg.moving = true;
+            ctl.drag = dg;          // (re-assign: the sampling rate reads drag.moving)
+            ctl.dragChanged();
         }
         if (!ctl.snapDragOn) return;
         var m = ctl.monAt(cp.x, cp.y);
