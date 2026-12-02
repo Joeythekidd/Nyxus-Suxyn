@@ -269,7 +269,7 @@ SetPage {
         // sequence below is the fallback for a checkout without the CLI.
         updater.command = ["sh", "-c", `
             snap="$1"
-            PATH="\${NYXUS_BIN_DIR:-/usr/local/bin}:$PATH"   # TRK-3435
+            PATH="/usr/local/sbin:/usr/local/bin:/usr/bin"   # S-1: root-owned dirs only; this runs the updater that asks for root
             if command -v nyxus-update >/dev/null 2>&1; then
               if [ "$snap" = "0" ]; then
                 exec nyxus-update --yes --no-snapshot 2>&1
@@ -286,8 +286,8 @@ SetPage {
               echo "Snapshot: snapper is not installed — updating without one"
             fi
             echo "Updating packages…"
-            if command -v pkexec >/dev/null 2>&1; then
-              pkexec pacman -Syu --noconfirm 2>&1
+            if [ -x /usr/bin/pkexec ]; then
+              /usr/bin/pkexec /usr/bin/pacman -Syu --noconfirm 2>&1
             else
               echo "pkexec is not available, so this cannot be elevated." >&2
               exit 1
@@ -531,6 +531,8 @@ SetPage {
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
+    // Privileged calls: a root-owned-only PATH (never the caller's ~/.local/bin). S-1.
+    readonly property string rootPath: "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin"
 
     property var history: []
     property bool historyRead: false
@@ -665,8 +667,8 @@ SetPage {
     Process {
         id: undoPreview
         running: false
-        command: ["env", page.execPath, "timeout", "-k", "5", "180",
-                  "pkexec", "nyxus-undo", "preview", "--json"]
+        command: ["env", page.rootPath, "timeout", "-k", "5", "180",
+                  "/usr/bin/pkexec", "nyxus-undo", "preview", "--json"]
         property string outText: ""
         onRunningChanged: if (running) outText = ""
         stdout: StdioCollector { onStreamFinished: undoPreview.outText = String(this.text) }
@@ -732,8 +734,8 @@ SetPage {
         if (undoApply.running || !page.undoPlan)
             return;
         var pair = String(page.undoPlan.pre) + ".." + String(page.undoPlan.post);
-        undoApply.command = ["env", page.execPath, "timeout", "-k", "5", "3900",
-                             "pkexec", "nyxus-undo", "apply", "--pair", pair,
+        undoApply.command = ["env", page.rootPath, "timeout", "-k", "5", "3900",
+                             "/usr/bin/pkexec", "nyxus-undo", "apply", "--pair", pair,
                              "--confirm", "--json"];
         undoApply.running = true;
     }

@@ -1075,7 +1075,7 @@ PanelWindow {
         }
         var q = root.query.trim().toLowerCase();
         var src = root.filteredApps;
-        var buckets = { apps: [], settings: [], files: [] };
+        var buckets = { apps: [], settings: [], files: [], folders: [] };
         for (var i = 0; i < src.length; i++) {
             var a = src[i];
             var name = String(a.name || "").toLowerCase();
@@ -1087,10 +1087,10 @@ PanelWindow {
                     && String(a.exec || "").charAt(0) === "@"
                     && String(a.keys || "").toLowerCase().indexOf(q) < 0)
                 continue;
-            var g = a.kind === "settings" ? "settings" : (a.kind === "file" ? "files" : "apps");
+            var g = a.kind === "settings" ? "settings" : (a.kind === "file" ? (String(a.icon) === "text-x-generic" ? "files" : "folders") : "apps");
             buckets[g].push({ sc: sc, i: i, a: a });
         }
-        var out = [], order = ["apps", "settings", "files"];
+        var out = [], order = ["apps", "settings", "files", "folders"];
         for (var b = 0; b < order.length; b++) {
             var arr = buckets[order[b]];
             arr.sort(function (x, y) { return (x.sc - y.sc) || (x.i - y.i); });
@@ -1100,18 +1100,122 @@ PanelWindow {
                            kind: r.kind, glyph: r.glyph, keys: r.keys, group: order[b], head: k === 0 });
             }
         }
-        return out;
+        return root.withHomeHits(out);
     }
     function rowTag(r) {
         if (!r) return "";
         if (r.kind === "run") return qsTr("RUN");
         if (r.kind === "settings") return qsTr("SETTING");
+        if (r.kind === "morefiles") return qsTr("FILES");
         if (r.kind === "file") return String(r.icon) === "text-x-generic" ? qsTr("FILE") : qsTr("FOLDER");
         return qsTr("APP");
     }
     function groupLabel(g) {
         if (g === "run") return qsTr("RUN A COMMAND");
-        return g === "settings" ? qsTr("SETTINGS") : (g === "files" ? qsTr("FILES & FOLDERS") : qsTr("APPS"));
+        return g === "settings" ? qsTr("SETTINGS") : (g === "files" ? qsTr("FILES") : (g === "folders" ? qsTr("FOLDERS") : (g === "more" ? qsTr("SEARCH") : qsTr("APPS"))));
+    }
+
+    // ══ C1 · whole-home file search ═══════════════════════════════════════════
+    // startfind.py keeps a cached index of every file and folder under the home folder (no dot-entries,
+    // no node_modules; rebuilt in the background when Start opens and it is older than five minutes).
+    // A query is asked of the helper 150 ms after the last keystroke, in its own process, so typing is
+    // never held up; the answer joins the result list under FILES and FOLDERS, below apps and settings.
+    property var homeHits: ({ q: "", files: [], dirs: [], total: 0, state: "none" })
+    property string homeAsked: ""
+    readonly property string findPy: Quickshell.shellPath("startfind.py")
+    function homeSearchSoon() {
+        var q = root.query.trim();
+        if (q.length < 2 || root.runMode) {
+            homeProc.running = false;
+            homeTimer.stop();
+            if (root.homeHits.files.length || root.homeHits.dirs.length)
+                root.homeHits = { q: "", files: [], dirs: [], total: 0, state: "none" };
+            return;
+        }
+        root.homeTries = 0;
+        homeTimer.restart();
+    }
+    Timer {
+        id: homeTimer
+        interval: 150
+        onTriggered: {
+            var q = root.query.trim();
+            if (q.length < 2) return;
+            root.homeAsked = q;
+            homeProc.running = false;
+            homeProc.command = ["python3", root.findPy, "q", q];
+            homeProc.running = true;
+        }
+    }
+    property int homeTries: 0
+    Timer { id: homeRetry; interval: 1500; onTriggered: homeTimer.restart() }
+    Process {
+        id: homeProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var j;
+                try { j = JSON.parse(String(this.text)); } catch (e) { return; }
+                j.q = root.homeAsked;
+                if (j.q !== root.query.trim()) return;      // an older answer: the box has moved on
+                root.homeHits = j;
+                if (j.state === "building" && root.homeTries < 6) { root.homeTries++; homeRetry.restart(); }   // first index is being made
+            }
+        }
+    }
+    function homeTilde(p) {
+        var h = root.homeDir;
+        return (h.length && String(p).indexOf(h) === 0) ? "~" + String(p).substring(h.length) : String(p);
+    }
+    // the home hits, deduplicated against the Places / Recent rows already in the list, then the
+    // "show all" row. Files and folders are two labelled groups, like the rest of Start.
+    function withHomeHits(out) {
+        var h = root.homeHits;
+        if (!h || h.q !== root.query.trim()) return out;
+        var seen = {};
+        for (var i = 0; i < out.length; i++) seen[out[i].exec] = true;
+        var add = [];
+        for (var g = 0; g < 2; g++) {
+            var arr = g === 0 ? h.files : h.dirs, first = true;
+            for (var k = 0; k < arr.length; k++) {
+                var ex = "@file:" + arr[k].path;
+                if (seen[ex]) continue;
+                seen[ex] = true;
+                var hasGroup = false;
+                for (var m = 0; m < out.length; m++) if (out[m].group === (g === 0 ? "files" : "folders")) { hasGroup = true; break; }
+                add.push({ name: arr[k].name, icon: g === 0 ? "text-x-generic" : "folder", exec: ex, cat: "apps",
+                           kind: "file", sub: root.homeTilde(arr[k].dir), group: g === 0 ? "files" : "folders",
+                           head: first && !hasGroup, keys: "" });
+                first = false;
+            }
+        }
+        // keep each group together: files after the other file rows, folders after the other folder rows
+        var res = [], order = ["apps", "settings", "files", "folders", "more"];
+        var all = out.concat(add);
+        for (var o = 0; o < order.length; o++)
+            for (var r = 0; r < all.length; r++)
+                if ((all[r].group || "apps") === order[o]) res.push(all[r]);
+        var shown = h.files.length + h.dirs.length;
+        if (shown > 0)
+            res.push({ name: h.total > shown ? qsTr("Show all %1 results in Files").arg(h.total) : qsTr("Show all results in Files"),
+                       icon: "nyxus-files", exec: "@filesearch:" + root.query.trim(), cat: "apps", kind: "morefiles",
+                       group: "more", head: true, keys: "" });
+        // the groups' own head flags: the first row of each group
+        var prev = "";
+        for (var z = 0; z < res.length; z++) {
+            var gg = res[z].group || "apps";
+            if (gg !== prev) { res[z] = Object.assign({}, res[z], { head: true }); prev = gg; }
+            else if (res[z].head) res[z] = Object.assign({}, res[z], { head: false });
+        }
+        return res;
+    }
+    // Ctrl+Enter / the menu: reveal the row's file in Files (its folder, with it selected).
+    function revealRow(a) {
+        var p = a ? root.filePathFromExec(a.exec) : "";
+        if (!p) return false;
+        Bus.launcherOpen = false;
+        Quickshell.execDetached(["nyxus-context-menu.sh", "act", "open-folder", p]);
+        Bus.appLaunched();
+        return true;
     }
 
     // ══ r2 · ALL APPS is an A to Z list ══════════════════════════════════════
@@ -1407,6 +1511,10 @@ PanelWindow {
     function kbKey(e) {
         var k = e.key;
         var has = root.kbSec !== "" && root.kbIdx >= 0;
+        if ((k === Qt.Key_Return || k === Qt.Key_Enter) && e.modifiers !== undefined && (e.modifiers & Qt.ControlModifier)) {
+            var ra = root.kbApp() || (root.searching && root.resultRows.length ? root.resultRows[0] : null);
+            if (root.revealRow(ra)) return true;
+        }
         if (k === Qt.Key_Escape) { root.escapeStep(); return true; }
         if (k === Qt.Key_Down)   { root.kbMove(0, 1);  return true; }
         if (k === Qt.Key_Up)     { root.kbMove(0, -1); return true; }
@@ -1433,7 +1541,7 @@ PanelWindow {
         return false;
     }
     // Whatever changes the lists puts the cursor back in the box.
-    onQueryChanged: { root.kbReset(); root.answerCopied = false; }
+    onQueryChanged: { root.kbReset(); root.answerCopied = false; root.homeSearchSoon(); }
     onActiveCatChanged: root.kbReset()
     function appMatchesQuery(a, q) {
         if (!q)
@@ -1568,6 +1676,12 @@ PanelWindow {
         }
         if (cmd && cmd.indexOf("@file:") === 0) {
             root.openPath(cmd.substring(6));
+            return;
+        }
+        if (cmd && cmd.indexOf("@filesearch:") === 0) {
+            Bus.launcherOpen = false;
+            Quickshell.execDetached(["qs", "ipc", "call", "files", "search", cmd.substring(12)]);
+            Bus.appLaunched();
             return;
         }
         if (cmd && cmd.indexOf("@settings:") === 0) {
@@ -1770,9 +1884,10 @@ PanelWindow {
             { label: qsTr("Open"), icon: isDir ? "folder" : "document-open-symbolic", action: function () { root.openPath(path); } },
             { label: qsTr("Open with…"), icon: "apps", action: function () { root.filesSheet("apps", path); } }
         ];
-        if (isDir)
+        if (isDir) {
             rows.push({ label: qsTr("Open in terminal"), icon: "utilities-terminal-symbolic", cmd: root.actCmd("open-terminal", path) });
-        else
+            rows.push({ label: qsTr("Open containing folder"), icon: "system-file-manager-symbolic", cmd: root.actCmd("open-folder", path) });
+        } else
             rows.push({ label: qsTr("Open containing folder"), icon: "system-file-manager-symbolic", cmd: root.actCmd("open-folder", path) });
         rows.push({ separator: true },
                   { label: qsTr("Copy"), icon: "copy", cmd: root.actCmd("copy-file", path) },
@@ -1875,7 +1990,7 @@ PanelWindow {
         }
         if (app && app.kind === "file")
             root.openFileContext(item, root.filePathFromExec(app.exec), pos, app.name,
-                                 String(app.icon) !== "text-x-generic", String(app.icon) === "text-x-generic");
+                                 String(app.icon) !== "text-x-generic", String(app.icon) === "text-x-generic" && !app.sub);
         else
             root.openAppContext(item, app, pos);
     }
@@ -2113,6 +2228,7 @@ PanelWindow {
                 root.activeCat = "all";
                 recentsProc.running = true;
                 placesProc.running = true;
+                Quickshell.execDetached(["python3", root.findPy, "ensure", "300"]);
                 runHistProc.running = false;
                 runHistProc.running = true;
                 // WIP-640(d). The avatars ask Sys whether ~/.face exists

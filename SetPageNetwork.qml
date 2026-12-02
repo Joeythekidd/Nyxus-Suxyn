@@ -438,7 +438,13 @@ SetPage {
     Process {
         id: joiner
         running: false
-        command: ["nmcli", "device", "wifi", "connect", page.joinName, "password", page.joinPass]
+        // S-10: the password goes in on stdin (`--ask`), never on the command line where any
+        // local user can read it from /proc/<pid>/cmdline.
+        stdinEnabled: true
+        command: page.joinPass.length > 0
+            ? ["nmcli", "--ask", "device", "wifi", "connect", page.joinName]
+            : ["nmcli", "device", "wifi", "connect", page.joinName]
+        onStarted: { if (page.joinPass.length > 0) joiner.write(page.joinPass + "\n"); joiner.stdinEnabled = false; }
         onExited: function (code) {
             page.joinPass = "";
             if (code === 0) {
@@ -470,6 +476,8 @@ SetPage {
     Process {
         id: hiddenJoin
         running: false
+        stdinEnabled: true     // S-10: password on stdin (`nmcli --ask`), not on the command line
+        onStarted: { if (page.joinPass.length > 0) hiddenJoin.write(page.joinPass + "\n"); hiddenJoin.stdinEnabled = false; }
         stderr: StdioCollector { id: hiddenErr }
         onExited: function (code) {
             if (code === 0) {
@@ -1201,8 +1209,9 @@ SetPage {
                         page.actSsid = n;
                         netActMark.request(true);
                         hiddenJoin.command = page.joinPass.length > 0
-                            ? ["nmcli", "--wait", "25", "device", "wifi", "connect", n, "password", page.joinPass, "hidden", "yes"]
+                            ? ["nmcli", "--ask", "--wait", "25", "device", "wifi", "connect", n, "hidden", "yes"]
                             : ["nmcli", "--wait", "25", "device", "wifi", "connect", n, "hidden", "yes"];
+                        hiddenJoin.stdinEnabled = true;
                         hiddenJoin.running = true;
                         return;
                     }

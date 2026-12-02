@@ -26,7 +26,7 @@ SetPage {
 
     readonly property string io: decodeURIComponent(
         String(Qt.resolvedUrl("store-io.py")).replace(/^file:\/\//, ""))
-    readonly property bool includeAur: SettingsStore.boolValue("app_store_include_aur", true)
+    readonly property bool includeAur: SettingsStore.boolValue("app_store_include_aur", false)
     readonly property bool includeFlatpak: SettingsStore.boolValue("app_store_include_flatpak", true)
     readonly property bool confirmInstall: SettingsStore.boolValue("app_store_confirm_install", true)
 

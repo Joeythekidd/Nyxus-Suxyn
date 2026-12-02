@@ -61,7 +61,9 @@ AppWindow {
     property int lightboxAt: -1          // screenshot open full size, -1 = none
 
     // ── preferences (Settings ▸ Apps ▸ Store, and Sources here) ─────────
-    readonly property bool includeAur: SettingsStore.boolValue("app_store_include_aur", true)
+    readonly property bool includeAur: SettingsStore.boolValue("app_store_include_aur", false)
+    // S-3 expert switch: build AUR packages without the review step, and include them in "Update all"
+    readonly property bool aurUnattended: SettingsStore.boolValue("app_store_aur_unattended", false)
     readonly property bool includeFlatpak: SettingsStore.boolValue("app_store_include_flatpak", true)
     readonly property bool confirmInstall: SettingsStore.boolValue("app_store_confirm_install", true)
     readonly property string landingRaw: SettingsStore.stringValue("app_store_landing", "Featured")
@@ -206,7 +208,7 @@ AppWindow {
 
     // ══ helpers ═══════════════════════════════════════════════════════════
     function io() { return decodeURIComponent(String(Qt.resolvedUrl("store-io.py")).replace(/^file:\/\//, "")); }
-    function flags() { return [win.includeAur ? "--aur" : "--no-aur", win.includeFlatpak ? "--flatpak" : "--no-flatpak"]; }
+    function flags() { var f = [win.includeAur ? "--aur" : "--no-aur", win.includeFlatpak ? "--flatpak" : "--no-flatpak"]; if (win.includeAur && win.aurUnattended) f.push("--aur-unattended"); return f; }
     function runJson(args, cb) {
         var p = jobComp.createObject(win, { command: ["python3", win.io()].concat(args).concat(win.flags()), cb: cb });
         p.running = true;
@@ -568,8 +570,8 @@ AppWindow {
         if (win.jobState(a) !== "" && win.jobState(a) !== "checking") { win.status = qsTr("%1 is already in the queue.").arg(a.name || a.id); return; }
         var job = { id: a.id, name: a.label || a.name || a.id, action: action, source: src, pkgs: pkgs, icon: win.iconOf(a), glyph: win.glyphFor(a) };
         if (action === "update") { win.askUpdateOne(job, a); return; }
+        if (src === "aur" && action === "install") { win.reviewAur(job, a, function (j) { win.enqueue(j); }); return; }   // always reviewed (S-3)
         if (action !== "remove" && !win.confirmInstall) { win.enqueue(job); return; }
-        if (src === "aur" && action === "install") { win.askPlan(job, a, null); return; }
         win.previewBusy = true;
         win.previewFor = a.id;
         win.runJson(["preview", action, src].concat(pkgs), function (p) {
@@ -585,6 +587,35 @@ AppWindow {
                      + (it[i].note ? "  (" + it[i].note + ")" : ""));
         if (it.length > max) out.push(qsTr("…and %1 more").arg(it.length - max));
         return out;
+    }
+    // S-3: an AUR build script is community code; show it and require a confirm that is tied to
+    // its hash. store-io re-checks the hash right before the build and refuses if it changed.
+    function reviewAur(job, a, next) {
+        if (win.aurUnattended) { next(job, a, null); return; }
+        win.previewBusy = true;
+        win.previewFor = a ? a.id : job.id;
+        win.runJson(["pkgbuild", (job.pkgs || [job.id])[0]], function (p) {
+            win.previewBusy = false;
+            win.previewFor = "";
+            if (!p || p.ok !== true) {
+                win.status = qsTr("Could not fetch the build script for %1, so nothing was installed. %2").arg(job.name).arg(p && p.error ? p.error : "");
+                return;
+            }
+            var all = String(p.text || "").split("\n"), shown = all.slice(0, 44);
+            var deps = p.aurDeps || [];
+            ask.show({
+                title: qsTr("Review the build script for %1").arg(job.name),
+                body: qsTr("This is the recipe (PKGBUILD) that will be built on this computer and then installed with administrator rights. Read it before you continue: it can run any command.")
+                      + (deps.length ? "  " + qsTr("It also needs other AUR packages (%1) that have their own scripts; install those first, one at a time.").arg(deps.join(", ")) : ""),
+                detail: shown.join("\n") + (all.length > shown.length || p.truncated ? "\n" + qsTr("… %1 lines in all. Full text: aur.archlinux.org/packages/%2").arg(p.lines).arg(job.pkgs[0]) : "") + "\n" + qsTr("Fingerprint %1").arg(String(p.sha256).slice(0, 16)),
+                warn: qsTr("Only continue if you trust the people who wrote this and the places it downloads from."),
+                choices: [{ id: "go", label: qsTr("I reviewed it – Continue") }], defaultId: "", cancelLabel: qsTr("Cancel")
+            }, function (id) {
+                if (id !== "go") return;
+                job.reviewed = String(p.sha256);
+                next(job, a, null);
+            });
+        });
     }
     function askPlan(job, a, p) {
         var rm = job.action === "remove";
@@ -630,7 +661,12 @@ AppWindow {
                                            : qsTr("The AUR package is rebuilt from its new recipe. You will be asked for the administrator password."),
             detail: (u.from || u.to) ? ((u.from || "?") + " → " + (u.to || qsTr("newest"))) + (u.dlSize ? "  ·  " + win.fmtBytes(u.dlSize) : "") : "",
             choices: [{ id: "go", label: qsTr("Update") }], defaultId: "go", cancelLabel: qsTr("Cancel")
-        }, function (id) { if (id === "go") { job.action = "update"; win.enqueue(job); } });
+        }, function (id) {
+            if (id !== "go") return;
+            job.action = "update";
+            if (job.source === "aur") { win.reviewAur(job, a, function (j) { win.enqueue(j); }); return; }
+            win.enqueue(job);
+        });
     }
     function countBySource(src) {
         var n = 0;
@@ -646,6 +682,7 @@ AppWindow {
         for (var i = 0; i < win.shownUpdates.length; i++) {
             var u = win.shownUpdates[i];
             if (src !== "all" && String(u.source) !== src) continue;
+            if (String(u.source) === "aur" && !win.aurUnattended) continue;   // S-3: AUR updates are reviewed one at a time
             ups.push(u);
             dl += Number(u.dlSize || 0);
             if (u.restart) sys = true;
@@ -778,7 +815,8 @@ AppWindow {
         win.txCancelAsked = false;
         win.txMsg = win.verbing(job);
         txLines.clear();
-        var cmd = ["python3", win.io(), "transaction", job.action, job.source].concat(job.pkgs || []).concat(win.flags());
+        var cmd = ["python3", win.io(), "transaction", job.action, job.source].concat(job.pkgs || []).concat(win.flags())
+                      .concat(job.reviewed ? ["--reviewed=" + job.reviewed] : []);
         txProc.command = cmd;
         txProc.running = true;
     }

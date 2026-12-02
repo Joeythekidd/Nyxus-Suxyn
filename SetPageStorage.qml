@@ -34,6 +34,8 @@ SetPage {
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
+    // Privileged calls: a root-owned-only PATH (never the caller's ~/.local/bin). S-1.
+    readonly property string rootPath: "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin"
 
     title: qsTr("Storage")
     blurb: qsTr("Disks, free space, and what is mounted.")
@@ -221,7 +223,7 @@ SetPage {
     }
 
     function pk(secs, argv) {
-        return ["env", page.execPath, "timeout", "-k", "5", String(secs), "pkexec"].concat(argv);
+        return ["env", page.rootPath, "timeout", "-k", "5", String(secs), "/usr/bin/pkexec"].concat(argv);
     }
 
     Process {

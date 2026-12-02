@@ -37,6 +37,8 @@ SetPage {
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
+    // Privileged calls: a root-owned-only PATH (never the caller's ~/.local/bin). S-1.
+    readonly property string rootPath: "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin"
     title: qsTr("Language & region")
     blurb: qsTr("The language and formats the system uses, and your keyboard layouts.")
 
@@ -336,8 +338,8 @@ SetPage {
         property string line: ""
         property string err: ""
         stdinEnabled: true
-        command: ["env", page.execPath, "timeout", "-k", "5", "60",
-                  "pkexec", "tee", "-a", "/etc/locale.gen"]
+        command: ["env", page.rootPath, "timeout", "-k", "5", "60",
+                  "/usr/bin/pkexec", "tee", "-a", "/etc/locale.gen"]
         onStarted: {
             genAppend.write("\n" + genAppend.line + "\n");
             genAppend.stdinEnabled = false;
@@ -360,7 +362,7 @@ SetPage {
         id: genRun
         running: false
         property string err: ""
-        command: ["env", page.execPath, "timeout", "-k", "5", "300", "pkexec", "locale-gen"]
+        command: ["env", page.rootPath, "timeout", "-k", "5", "300", "/usr/bin/pkexec", "locale-gen"]
         stderr: StdioCollector { onStreamFinished: genRun.err = String(this.text) }
         onExited: function (code) {
             page.addNote = code === 0

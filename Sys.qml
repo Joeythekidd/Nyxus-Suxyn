@@ -1409,7 +1409,7 @@ Singleton {
         + '[ "${l##*:}" = 802-11-wireless ] || continue; n=${l%:*}; n=$(printf %s "$n" | sed "s/\\\\\\\\:/:/g"); '
         + 's=$(nmcli -g 802-11-wireless.ssid connection show id "$n" 2>/dev/null); '
         + '[ "$s" = "$1" ] && { printf %s "$n"; break; }; done; }; '
-        + 'a=$1; ssid=$2; pw=$3; rc=0; '
+        + 'a=$1; ssid=$2; hp=$3; rc=0; pw=""; [ -n "$hp" ] && IFS= read -r pw; '
         + 'case "$a" in '
         + 'connect) p=$(find "$ssid"); if [ -z "$p" ]; then echo "Error: no saved profile for $ssid"; rc=10; '
         + 'else nmcli -w 20 connection up id "$p" 2>&1; rc=$?; fi;; '
@@ -1418,7 +1418,7 @@ Singleton {
         + 'forget) p=$(find "$ssid"); if [ -z "$p" ]; then echo "Error: no saved profile for $ssid"; rc=10; '
         + 'else nmcli connection delete id "$p" 2>&1; rc=$?; fi;; '
         + 'join) before=$(find "$ssid"); '
-        + 'if [ -n "$pw" ]; then nmcli -w 20 device wifi connect "$ssid" password "$pw" 2>&1; rc=$?; '
+        + 'if [ -n "$hp" ]; then printf "%s\\n" "$pw" | nmcli --ask -w 20 device wifi connect "$ssid" 2>&1; rc=$?; unset pw; '
         + 'else nmcli -w 20 device wifi connect "$ssid" 2>&1; rc=$?; fi; '
         + 'if [ $rc -ne 0 ] && [ -z "$before" ]; then q=$(find "$ssid"); [ -n "$q" ] && nmcli connection delete id "$q" >/dev/null 2>&1; fi;; '
         + 'resume) nmcli device set "$ssid" autoconnect yes 2>&1; rc=$?;; '
@@ -1453,7 +1453,10 @@ Singleton {
         sys._wifiTimedOut = false;
         wifiActProc.command = ["sh", "-c", sys._wifiScript, "sh",
                                kind === "switch" ? "connect" : kind === "disconnect" ? "down" : kind,
-                               name, extra || ""];
+                               name, extra ? "1" : ""];
+        // S-10: the password is NOT an argument (it would show in /proc/<pid>/cmdline); it goes in on stdin
+        sys._wifiPw = extra || "";
+        wifiActProc.stdinEnabled = true;
         wifiActProc.running = true;
         wifiActTimer.restart();
     }
@@ -1539,9 +1542,12 @@ Singleton {
             }
         }
     }
+    property string _wifiPw: ""
     Process {
         id: wifiActProc
         running: false
+        stdinEnabled: true
+        onStarted: { if (sys._wifiPw !== "") wifiActProc.write(sys._wifiPw + "\n"); sys._wifiPw = ""; wifiActProc.stdinEnabled = false; }
         stdout: StdioCollector {
             onStreamFinished: {
                 wifiActTimer.stop();

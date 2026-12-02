@@ -25,7 +25,7 @@ SetPage {
         level: SettingsStore.value("app_store_confirm_install", true) ? 0 : 1
         live: qsTr("system packages first")
         readouts: [
-            { label: qsTr("AUR"), value: SettingsStore.value("app_store_include_aur", true) ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("AUR"), value: SettingsStore.value("app_store_include_aur", false) ? qsTr("On") : qsTr("Off") },
             { label: qsTr("Flatpak"), value: SettingsStore.value("app_store_include_flatpak", true) ? qsTr("On") : qsTr("Off") },
             { label: qsTr("Opens on"), value: page.landingLabel },
             { label: qsTr("Updates"), value: UpdateWatch.checkedAt > 0 || UpdateWatch.count > 0 ? String(UpdateWatch.count) : "—",
@@ -40,7 +40,13 @@ SetPage {
             icon: "box"
             title: qsTr("Include the AUR")
             sub: qsTr("Community packages · system packages stay first")
-            SetSwitch { key: "app_store_include_aur"; defaultValue: true }
+            SetSwitch { key: "app_store_include_aur"; defaultValue: false }
+        }
+        SetRow {
+            icon: "shield"
+            title: qsTr("Expert: build AUR packages without review")
+            sub: qsTr("Off: you read each build script first and AUR stays out of Update all. On: AUR builds run unattended.")
+            SetSwitch { key: "app_store_aur_unattended"; defaultValue: false }
         }
         SetRow {
             icon: "box"
@@ -77,7 +83,7 @@ SetPage {
 
     SetResetRow {
         what: qsTr("Store")
-        keys: ["app_store_include_aur", "app_store_include_flatpak",
+        keys: ["app_store_include_aur", "app_store_aur_unattended", "app_store_include_flatpak",
                "app_store_landing", "app_store_confirm_install"]
     }
 }
