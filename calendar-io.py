@@ -1371,10 +1371,10 @@ def cmd_import_ics(path: str, target: str = "") -> None:
 
 # ── subscribed calendars (webcal / https / file .ics), read-only ─────────────────────────────
 # A subscription is a calendar in calendars.json with a `sub` record (url, interval, last, error). Its
-# events are parsed from the feed and kept in ~/.local/share/nyxus/calendar-subs/<id>.json; they are
+# events are parsed from the feed and kept in ~/.local/state/nyxus/calendar-subs/<id>.json; they are
 # shown beside the local ones and are never written into agenda.json. A refresh that fails (offline,
 # server error, not a calendar) leaves the last good copy in place and records why.
-SUBS_DIR = Path(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")) / "nyxus" / "calendar-subs"
+SUBS_DIR = Path(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")) / "nyxus" / "calendar-subs"
 SUB_MAX = 12 * 1024 * 1024
 
 
