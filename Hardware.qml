@@ -7,6 +7,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import "./appkit"
+import "hardware"
 
 AppWindow {
     id: win
@@ -2125,694 +2126,6 @@ AppWindow {
         Menu.openAtPointer(rows, null, l || qsTr("Hardware"), 0, 0);
     }
 
-    component TabChip: AppNav {
-        id: chip
-        property string tid: ""
-        property string label2: ""
-        label: chip.label2
-        current: win.tab === chip.tid
-        icon: ({ Overview: "apps", Devices: "box", Drivers: "code", CPU: "chip", Graphics: "display", Memory: "layers", Storage: "disk",
-                 Thermal: "temp", Fans: "wind", Power: "bolt", Network: "net", System: "gear", Profiles: "list", RGB: "brush",
-                 Processes: "task" })[chip.tid] || "chip"
-        onTapped: { win.query = ""; win.tab = chip.tid; }
-    }
-
-    component IceBtn: SetButton {
-        id: ib
-        signal tapped()
-        small: true
-        ghost: !ib.primary
-        onClicked: ib.tapped()
-    }
-
-    // ── shared instrument panel ─────────────────────────────────────────
-    // The same glass body AppCard wears, but with a header and a content slot
-    // instead of one big number — so every dense section on every tab is cut
-    // from one cloth and follows both looks for free. Children fill `body`.
-    component Panel: Item {
-        id: panel
-        property string kicker: ""
-        property string trailing: ""
-        property string pipKind: ""
-        property bool live: false
-        property real bodySpacing: Theme.s2
-        default property alias content: bodyCol.data
-        Layout.fillWidth: true
-        implicitHeight: 120
-        clip: true
-        readonly property bool hot: panelHov.hovered
-        HoverHandler { id: panelHov }
-        SetEtch {
-            anchors.fill: parent
-            cut: Theme.instChamfer
-            edge: panel.hot ? FaceKit.instLine : FaceKit.instLineSoft
-            fill: FaceKit.a(Theme.void_, 0.34)
-        }
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: Theme.s5
-            spacing: Theme.s3
-            RowLayout {
-                Layout.fillWidth: true
-                visible: panel.kicker.length > 0
-                spacing: Theme.s3
-                StatusPip {
-                    visible: panel.pipKind.length > 0
-                    kind: panel.pipKind
-                    pulse: panel.live
-                    Layout.alignment: Qt.AlignVCenter
-                }
-                Text {
-                    renderType: Theme.textCrisp
-                    Layout.fillWidth: true
-                    text: panel.kicker
-                    color: FaceKit.instDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    font.weight: Theme.wStrong
-                    font.letterSpacing: Theme.trackMicro
-                    elide: Text.ElideRight
-                    clip: true
-                }
-                Text {
-                    renderType: Theme.textCrisp
-                    visible: panel.trailing.length > 0
-                    text: panel.trailing
-                    color: FaceKit.instMuted
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tMicro
-                    font.features: ({ "tnum": 1 })
-                    elide: Text.ElideRight
-                    clip: true
-                }
-            }
-            ColumnLayout {
-                id: bodyCol
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                spacing: panel.bodySpacing
-            }
-        }
-    }
-
-    // Label on the left, value on the right — the spec-sheet row. Missing
-    // values fall to an em dash rather than an empty gap, so an absent field
-    // reads as "unavailable" and never as blank-that-might-be-zero.
-    component StatLine: RowLayout {
-        id: statLine
-        property string label: ""
-        property string value: ""
-        property color tone: Theme.text
-        property bool strong: false
-        Layout.fillWidth: true
-        spacing: Theme.s4
-        // Phase 10: every figure can be copied (right-click)
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(statLine.label, win.n(statLine.value)) }
-        Text {
-            renderType: Theme.textCrisp
-            text: statLine.label
-            color: FaceKit.instDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            elide: Text.ElideRight
-            clip: true
-        }
-        Item { Layout.fillWidth: true; Layout.minimumWidth: Theme.s4 }
-        Text {
-            renderType: Theme.textCrisp
-            text: win.n(statLine.value)
-            color: statLine.tone
-            font.family: Theme.fNum
-            font.pixelSize: Theme.tCaption
-            font.weight: statLine.strong ? Theme.wStrong : Font.Normal
-            font.features: ({ "tnum": 1 })
-            horizontalAlignment: Text.AlignRight
-            elide: Text.ElideRight
-            clip: true
-            // Keep the value column bounded without binding its maximum back
-            // to the RowLayout width; that self-reference causes recursive
-            // layout recalculation in Qt Quick Layouts.
-            Layout.maximumWidth: 320
-        }
-    }
-
-    // Label · bar · value. The bar track is the accent at low alpha so an
-    // empty run reads as the channel the fill runs in, not a scuff — the same
-    // reasoning AppCard's meter carries (TRK-4149).
-    component MeterRow: RowLayout {
-        id: meterRow
-        property string label: ""
-        property string value: ""
-        property real fill: 0
-        property bool warn: false
-        property int labelW: 52
-        property int valueW: 70
-        Layout.fillWidth: true
-        spacing: Theme.s3
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(meterRow.label, meterRow.value) }
-        Text {
-            renderType: Theme.textCrisp
-            Layout.preferredWidth: meterRow.labelW
-            text: meterRow.label
-            color: FaceKit.instDim
-            font.family: Theme.fNum
-            font.pixelSize: Theme.tMicro
-            font.features: ({ "tnum": 1 })
-            elide: Text.ElideRight
-            clip: true
-        }
-        SetPips {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.instPipH
-            Layout.alignment: Qt.AlignVCenter
-            frac: Math.max(0, Math.min(1, meterRow.fill))
-            hot: meterRow.warn
-        }
-        Text {
-            renderType: Theme.textCrisp
-            Layout.preferredWidth: meterRow.valueW
-            text: meterRow.value
-            color: meterRow.warn ? win.magma : FaceKit.instMuted
-            font.family: Theme.fNum
-            font.pixelSize: Theme.tMicro
-            font.features: ({ "tnum": 1 })
-            horizontalAlignment: Text.AlignRight
-            elide: Text.ElideRight
-            clip: true
-        }
-    }
-
-    // A small pill for a capability flag or a role badge. `on` tells present
-    // from absent; an absent feature is dimmed, never hidden, so the set of
-    // what this silicon can and cannot do is legible at a glance.
-    component ChipTag: Item {
-        property string text: ""
-        property bool on: true
-        property bool accent: false
-        implicitHeight: 20
-        implicitWidth: Theme.up4(ctLab.implicitWidth + 2 * Theme.s4)
-        SetEtch {
-            anchors.fill: parent
-            cut: 4
-            fill: parent.on ? (parent.accent ? FaceKit.instWashHot : FaceKit.instWash) : "transparent"
-            edge: parent.on ? FaceKit.instLine : FaceKit.instLineSoft
-        }
-        Text {
-            renderType: Theme.textCrisp
-            id: ctLab
-            anchors.centerIn: parent
-            text: parent.text
-            color: parent.on ? Theme.text : FaceKit.instDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tMicro
-            font.weight: parent.on ? Theme.wStrong : Font.Normal
-        }
-    }
-
-    // A tall segmented bar for the memory breakdown — used, cached, free —
-    // stacked so the whole of RAM is one honest picture rather than a single
-    // "used" number that hides the reclaimable cache.
-    component StackBar: Item {
-        id: sbar
-        property var segments: []
-        implicitHeight: 14
-        Layout.fillWidth: true
-        Rectangle {
-            anchors.fill: parent
-            radius: 4
-            color: Theme.soften(Theme.tokenAccentPrimary, 0.10)
-        }
-        Row {
-            id: sbarRow
-            anchors.fill: parent
-            Repeater {
-                model: sbar.segments
-                Rectangle {
-                    required property var modelData
-                    height: sbarRow.height
-                    width: sbarRow.width * Math.max(0, Math.min(1, Number(modelData.frac) || 0))
-                    color: modelData.color
-                    Behavior on width {
-                        NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint }
-                    }
-                }
-            }
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: 4
-            color: Theme.shelfNone
-            border.width: 1
-            border.color: Theme.soften(win.iceHairline, 0.45)
-        }
-    }
-
-
-    // ── DEEP components ─────────────────────────────────────────────
-    // A live tile: the figure, a line under it, and the last three minutes as
-    // a sparkline. Tap opens the page it summarises; right-click copies.
-    component LiveTile: Item {
-        id: lt
-        property string kicker: ""
-        property string value: "—"
-        property string unit: ""
-        property string sub: ""
-        property var series: []
-        property real lo: 0
-        property real hi: 100
-        property real meter: -1
-        property bool warn: false
-        property string go: ""
-        property string tip: ""
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.preferredWidth: 1
-        HoverHandler { id: ltHov; cursorShape: lt.go.length ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        SetTooltip { visible: ltHov.hovered && lt.tip.length > 0; side: "above"; text: lt.tip; x: Theme.s4; y: -height - 6; z: 100 }
-        TapHandler { onTapped: if (lt.go.length) { win.query = ""; win.tab = lt.go; } }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(lt.kicker, lt.value + (lt.unit.length ? " " + lt.unit : "") + (lt.sub.length ? " · " + lt.sub : "")) }
-        SetEtch {
-            anchors.fill: parent
-            cut: Theme.instChamfer
-            edge: lt.warn ? win.heat : (ltHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft)
-            fill: ltHov.hovered ? FaceKit.instWash : FaceKit.a(Theme.void_, 0.34)
-        }
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: Theme.s4
-            anchors.leftMargin: Theme.s5
-            spacing: Theme.s1
-            Text {
-                renderType: Theme.textCrisp
-                Layout.fillWidth: true
-                text: lt.kicker
-                color: FaceKit.instDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                font.weight: Theme.wStrong
-                font.letterSpacing: Theme.trackMicro
-                elide: Text.ElideRight
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.s2
-                Text {
-                    renderType: Theme.textCrisp
-                    text: lt.value
-                    color: lt.warn ? win.heatGlow : Theme.text
-                    font.family: FaceKit.fTech
-                    font.pixelSize: Theme.instTRead + 2
-                    font.weight: Font.DemiBold
-                    font.features: ({ "tnum": 1 })
-                }
-                Text {
-                    renderType: Theme.textCrisp
-                    Layout.alignment: Qt.AlignBaseline
-                    visible: lt.unit.length > 0
-                    text: lt.unit
-                    color: FaceKit.instMuted
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tCaption
-                }
-                Item { Layout.fillWidth: true }
-            }
-            Text {
-                renderType: Theme.textCrisp
-                Layout.fillWidth: true
-                text: lt.sub
-                color: FaceKit.instMuted
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tMicro
-                elide: Text.ElideRight
-            }
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumHeight: 18
-                SetSpark {
-                    anchors.fill: parent
-                    visible: lt.series.length > 1
-                    values: lt.series
-                    lo: lt.lo
-                    hi: lt.hi
-                    hot: lt.warn
-                    on: lt.warn ? win.heat : FaceKit.instAcc
-                }
-                SetPips {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    height: Theme.instPipH
-                    visible: lt.series.length < 2 && lt.meter >= 0
-                    frac: Math.max(0, Math.min(1, lt.meter))
-                    hot: lt.warn
-                }
-            }
-        }
-    }
-
-    // One fact of the summary: label, value, a chevron when it leads somewhere.
-    component FactLine: Item {
-        id: fl
-        property string label: ""
-        property string value: ""
-        property string go: ""
-        property string cat: ""
-        Layout.fillWidth: true
-        implicitHeight: Math.max(22, flVal.implicitHeight + 4)
-        HoverHandler { id: flHov; cursorShape: fl.go.length ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        TapHandler { onTapped: { if (fl.cat.length) win.showDevices(fl.cat); else if (fl.go.length) { win.query = ""; win.tab = fl.go; } } }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(fl.label, fl.value) }
-        Rectangle {
-            anchors.fill: parent
-            anchors.leftMargin: -Theme.s2
-            anchors.rightMargin: -Theme.s2
-            radius: 4
-            color: flHov.hovered ? FaceKit.instWash : "transparent"
-        }
-        Text {
-            renderType: Theme.textCrisp
-            id: flLab
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.topMargin: 2
-            width: 92
-            text: fl.label
-            color: FaceKit.instDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            elide: Text.ElideRight
-        }
-        Text {
-            renderType: Theme.textCrisp
-            id: flVal
-            anchors.left: flLab.right
-            anchors.leftMargin: Theme.s3
-            anchors.right: flChev.left
-            anchors.rightMargin: Theme.s2
-            anchors.top: parent.top
-            anchors.topMargin: 2
-            text: win.n(fl.value)
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
-        }
-        GlyphIcon {
-            id: flChev
-            anchors.right: parent.right
-            anchors.verticalCenter: flLab.verticalCenter
-            size: 12
-            name: "chev"
-            color: FaceKit.instDim
-            opacity: flHov.hovered && fl.go.length ? 1 : 0
-        }
-    }
-
-    // A category of the device catalogue (Overview › Components).
-    component CompRow: Item {
-        id: cr
-        property var cat: ({})
-        readonly property int n: win.catCount(cr.cat.id, false)
-        readonly property int bad: win.catCount(cr.cat.id, true)
-        Layout.fillWidth: true
-        implicitHeight: 26
-        visible: cr.n > 0
-        HoverHandler { id: crHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: win.showDevices(cr.cat.id) }
-        TapHandler {
-            acceptedButtons: Qt.RightButton
-            onTapped: Menu.openAtPointer([
-                { label: qsTr("Show %1").arg(cr.cat.label), icon: "box", action: function () { win.showDevices(cr.cat.id); } },
-                { label: qsTr("Copy this list"), icon: "clip", action: function () {
-                    var t = [cr.cat.label + " (" + cr.n + ")"];
-                    for (var i = 0; i < win.devs.length; i++) if (win.devs[i].cat === cr.cat.id) t.push("  " + win.devs[i].name + (win.devs[i].driver ? "  [" + win.devs[i].driver + "]" : ""));
-                    win.copyText(t.join("\n"));
-                } }
-            ], null, cr.cat.label, 0, 0)
-        }
-        Rectangle {
-            anchors.fill: parent
-            anchors.leftMargin: -Theme.s2
-            anchors.rightMargin: -Theme.s2
-            radius: 4
-            color: crHov.hovered ? FaceKit.instWash : "transparent"
-        }
-        RowLayout {
-            anchors.fill: parent
-            spacing: Theme.s3
-            GlyphIcon {
-                size: 14
-                name: cr.cat.icon || "chip"
-                color: cr.bad > 0 ? win.heat : FaceKit.instAcc
-            }
-            Text {
-                renderType: Theme.textCrisp
-                Layout.fillWidth: true
-                text: cr.cat.label || ""
-                color: Theme.text
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                elide: Text.ElideRight
-            }
-            Text {
-                renderType: Theme.textCrisp
-                visible: cr.bad > 0
-                text: win.pl(cr.bad, qsTr("needs attention"), qsTr("need attention"))
-                color: win.heatGlow
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tMicro
-            }
-            Text {
-                renderType: Theme.textCrisp
-                Layout.minimumWidth: 22
-                horizontalAlignment: Text.AlignRight
-                text: String(cr.n)
-                color: FaceKit.instMuted
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tCaption
-                font.features: ({ "tnum": 1 })
-            }
-        }
-    }
-
-    // A health notice: a glyph tinted by level, the sentence, a chevron if it leads somewhere.
-    component NoticeRow: Item {
-        id: nr
-        property var nt: ({})
-        Layout.fillWidth: true
-        implicitHeight: Math.max(24, nrText.implicitHeight + 8)
-        HoverHandler { id: nrHov; cursorShape: (nr.nt.go || "").length ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        TapHandler { onTapped: win.goNotice(nr.nt) }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: Menu.openAtPointer([{ label: qsTr("Copy"), icon: "clip", action: function () { win.copyText(nr.nt.text); } }], null, qsTr("Health"), 0, 0) }
-        Rectangle {
-            anchors.fill: parent
-            anchors.leftMargin: -Theme.s2
-            anchors.rightMargin: -Theme.s2
-            radius: 4
-            color: nrHov.hovered && (nr.nt.go || "").length ? FaceKit.instWash : "transparent"
-        }
-        GlyphIcon {
-            id: nrIcon
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.topMargin: 5
-            size: 14
-            name: nr.nt.icon || "info"
-            color: nr.nt.level === 2 ? Theme.danger : (nr.nt.level === 1 ? win.heat : (nr.nt.level === 0 ? Theme.ok : FaceKit.instDim))
-        }
-        Text {
-            renderType: Theme.textCrisp
-            id: nrText
-            anchors.left: nrIcon.right
-            anchors.leftMargin: Theme.s3
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.topMargin: 4
-            text: nr.nt.text || ""
-            color: nr.nt.level >= 1 ? Theme.text : FaceKit.instMuted
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            wrapMode: Text.Wrap
-        }
-    }
-
-    // A selectable list row used by Devices, Drivers, Sensors and Search.
-    component ListLine: Item {
-        id: ll
-        property string icon: ""
-        property string title: ""
-        property string sub: ""
-        property string value: ""
-        property string badge: ""
-        property bool head: false
-        property bool folded: false
-        property bool selected: false
-        property bool warn: false
-        property int indent: 0
-        signal clicked(int mods)
-        signal doubleClicked()
-        signal menu()
-        height: ll.head ? 30 : (ll.sub.length ? 40 : 28)
-        HoverHandler { id: llHov }
-        TapHandler { onTapped: ll.clicked(point.modifiers); onDoubleTapped: ll.doubleClicked() }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: ll.menu() }
-        Rectangle {
-            anchors.fill: parent
-            anchors.topMargin: 1
-            anchors.bottomMargin: 1
-            radius: 5
-            color: ll.selected ? FaceKit.instWashHot : (llHov.hovered ? FaceKit.instWash : "transparent")
-            border.width: ll.selected && ll.ListView.view && ll.ListView.view.activeFocus ? 1 : 0
-            border.color: win.iceFocus
-        }
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: Theme.s3 + ll.indent
-            anchors.rightMargin: Theme.s4
-            spacing: Theme.s3
-            GlyphIcon {
-                visible: ll.head
-                size: 10
-                name: ll.folded ? "chev" : "chevd"
-                color: FaceKit.instDim
-            }
-            GlyphIcon {
-                visible: ll.icon.length > 0
-                size: 14
-                name: ll.icon.length ? ll.icon : "chip"
-                color: ll.warn ? win.heat : (ll.head ? FaceKit.instAcc : FaceKit.instMuted)
-            }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                Text {
-                    renderType: Theme.textCrisp
-                    Layout.fillWidth: true
-                    text: ll.title
-                    color: ll.head ? FaceKit.instDim : Theme.text
-                    font.family: ll.head ? Theme.fUi : Theme.fUi
-                    font.pixelSize: ll.head ? Theme.tCaption : Theme.tLabel
-                    font.weight: ll.head ? Theme.wStrong : Font.Normal
-                    font.letterSpacing: ll.head ? Theme.trackMicro : 0
-                    elide: Text.ElideRight
-                }
-                Text {
-                    renderType: Theme.textCrisp
-                    Layout.fillWidth: true
-                    visible: ll.sub.length > 0
-                    text: ll.sub
-                    color: FaceKit.instMuted
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tMicro
-                    elide: Text.ElideRight
-                }
-            }
-            Text {
-                renderType: Theme.textCrisp
-                visible: ll.badge.length > 0
-                text: ll.badge
-                color: win.heatGlow
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tMicro
-                font.weight: Theme.wStrong
-            }
-            Text {
-                renderType: Theme.textCrisp
-                visible: ll.value.length > 0
-                text: ll.value
-                color: ll.warn ? win.heatGlow : FaceKit.instMuted
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tCaption
-                font.features: ({ "tnum": 1 })
-            }
-        }
-    }
-
-    // A property row in a detail pane: label column, value that wraps, right-click copies.
-    component PropLine: Item {
-        id: pl
-        property string label: ""
-        property string value: ""
-        property bool warn: false
-        Layout.fillWidth: true
-        implicitHeight: Math.max(20, plVal.implicitHeight + 4)
-        HoverHandler { id: plHov }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(pl.label, pl.value) }
-        TapHandler { onDoubleTapped: win.copyText(pl.value) }
-        Rectangle {
-            anchors.fill: parent
-            anchors.leftMargin: -Theme.s2
-            anchors.rightMargin: -Theme.s2
-            radius: 3
-            color: plHov.hovered ? FaceKit.instWash : "transparent"
-        }
-        Text {
-            renderType: Theme.textCrisp
-            id: plLab
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.topMargin: 2
-            width: Math.min(150, parent.width * 0.36)
-            text: pl.label
-            color: FaceKit.instDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            elide: Text.ElideRight
-        }
-        Text {
-            renderType: Theme.textCrisp
-            id: plVal
-            anchors.left: plLab.right
-            anchors.leftMargin: Theme.s3
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.topMargin: 2
-            text: win.n(pl.value)
-            color: pl.warn ? win.heatGlow : Theme.text
-            font.family: Theme.fNum
-            font.pixelSize: Theme.tCaption
-            wrapMode: Text.WrapAnywhere
-        }
-    }
-
-    // Page header used by the deep pages: title, a live line, trailing controls.
-    component PageHead: RowLayout {
-        id: ph
-        property string title: ""
-        property string line: ""
-        default property alias trailing: phTail.data
-        Layout.fillWidth: true
-        spacing: Theme.s4
-        ColumnLayout {
-            spacing: 0
-            Layout.fillWidth: true
-            Text {
-                renderType: Theme.textCrisp
-                text: ph.title
-                color: Theme.text
-                font.family: Theme.fUiTitle
-                font.pixelSize: Theme.tDisplay
-                font.weight: Font.DemiBold
-            }
-            Text {
-                renderType: Theme.textCrisp
-                Layout.fillWidth: true
-                visible: ph.line.length > 0
-                text: ph.line
-                color: FaceKit.instMuted
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                elide: Text.ElideRight
-            }
-        }
-        RowLayout {
-            id: phTail
-            spacing: Theme.s3
-        }
-    }
 
     RowLayout {
         anchors.fill: parent
@@ -2876,7 +2189,7 @@ AppWindow {
                         spacing: 0
                         Repeater {
                             model: win.tabs
-                            TabChip {
+                            HwTabChip { win: win;
                                 required property var modelData
                                 required property int index
                                 tid: modelData.id
@@ -2893,13 +2206,13 @@ AppWindow {
                     Layout.fillWidth: true
                     Layout.topMargin: Theme.s2
                     spacing: Theme.s2
-                    IceBtn {
+                    HwIceBtn {
                         Layout.fillWidth: true
                         primary: true
                         text: repProc.running || repCopy.running ? qsTr("Working…") : qsTr("Export report")
                         onTapped: win.exportMenu()
                     }
-                    IceBtn {
+                    HwIceBtn {
                         text: qsTr("Copy")
                         onTapped: win.copyReport()
                     }
@@ -2976,11 +2289,11 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.view === "Overview"
                 spacing: Theme.s4
-                PageHead {
+                HwPageHead {
                     title: qsTr("Overview")
                     line: win.invLoaded ? win.boardLine + " · " + win.pl(win.devs.length, qsTr("device"), qsTr("devices")) + ((win.uptime && win.uptime.text) ? qsTr(" · up %1").arg(win.uptime.text) : "")
                                         : qsTr("Reading this machine…")
-                    IceBtn {
+                    HwIceBtn {
                         text: win.invLoaded ? qsTr("Re-scan") : qsTr("Scanning…")
                         onTapped: win.rescan()
                     }
@@ -2990,7 +2303,7 @@ AppWindow {
                     Layout.preferredHeight: 112
                     Layout.maximumHeight: 112
                     spacing: Theme.s3
-                    LiveTile {
+                    HwLiveTile { win: win;
                         kicker: qsTr("PROCESSOR")
                         value: win.hasValue(win.cpu.pct) ? Number(win.cpu.pct).toFixed(0) : "—"
                         unit: win.hasValue(win.cpu.pct) ? "%" : ""
@@ -2999,7 +2312,7 @@ AppWindow {
                         warn: Number(win.cpu.pct) >= 85
                         go: "CPU"
                     }
-                    LiveTile {
+                    HwLiveTile { win: win;
                         kicker: qsTr("GRAPHICS")
                         value: win.gpu && win.gpu.detected && win.hasValue(win.gpu.util) ? Number(win.gpu.util).toFixed(0) : (win.gpu && win.gpu.detected ? qsTr("idle") : "—")
                         unit: win.gpu && win.gpu.detected && win.hasValue(win.gpu.util) ? "%" : ""
@@ -3008,7 +2321,7 @@ AppWindow {
                         series: win.hist.gpu
                         go: "Graphics"
                     }
-                    LiveTile {
+                    HwLiveTile { win: win;
                         kicker: qsTr("MEMORY")
                         value: win.mem.total ? (Number(win.mem.used) / 1073741824).toFixed(1) : "—"
                         unit: win.mem.total ? "GiB" : ""
@@ -3018,7 +2331,7 @@ AppWindow {
                         warn: Number(win.mem.pct) >= 90
                         go: "Memory"
                     }
-                    LiveTile {
+                    HwLiveTile { win: win;
                         readonly property var root: win.mountByTarget("/")
                         kicker: qsTr("DISK /")
                         tip: root ? qsTr("%1 · %2 · %3 free of %4").arg(root.src).arg(root.fstype).arg(win.gib(root.avail)).arg(win.gib(root.size)) : ""
@@ -3029,7 +2342,7 @@ AppWindow {
                         warn: !!root && root.pct >= 90
                         go: "Storage"
                     }
-                    LiveTile {
+                    HwLiveTile { win: win;
                         kicker: qsTr("HOTTEST")
                         value: win.hot ? String(win.toDisplay(win.hot.c)) : "—"
                         unit: win.hot ? win.degSuffix() : ""
@@ -3041,7 +2354,7 @@ AppWindow {
                         warn: win.hotWarn
                         go: "Thermal"
                     }
-                    LiveTile {
+                    HwLiveTile { win: win;
                         kicker: qsTr("BATTERY")
                         value: win.batt.present ? (win.hasValue(win.batt.pct) ? String(win.batt.pct) : "—") : (win.batt.ac === true ? qsTr("AC") : "—")
                         unit: win.batt.present && win.hasValue(win.batt.pct) ? "%" : ""
@@ -3055,7 +2368,7 @@ AppWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     spacing: Theme.s4
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 5
@@ -3066,7 +2379,7 @@ AppWindow {
                         bodySpacing: 1
                         Repeater {
                             model: win.facts
-                            FactLine {
+                            HwFactLine { win: win;
                                 required property var modelData
                                 label: modelData.l
                                 value: modelData.v
@@ -3088,7 +2401,7 @@ AppWindow {
                         Repeater {
                             id: volRep
                             model: (win.inv && win.inv.storage) ? (win.inv.storage.mounts || []) : []
-                            MeterRow {
+                            HwMeterRow { win: win;
                                 required property var modelData
                                 labelW: 92
                                 valueW: 150
@@ -3102,7 +2415,7 @@ AppWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Theme.s2
-                            IceBtn {
+                            HwIceBtn {
                                 text: qsTr("Copy summary")
                                 onTapped: {
                                     var t = [];
@@ -3116,7 +2429,7 @@ AppWindow {
                             Item { Layout.fillWidth: true }
                         }
                     }
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 3
@@ -3137,7 +2450,7 @@ AppWindow {
                                 spacing: 0
                                 Repeater {
                                     model: win.cats
-                                    CompRow {
+                                    HwCompRow { win: win;
                                         required property var modelData
                                         cat: modelData
                                     }
@@ -3145,7 +2458,7 @@ AppWindow {
                             }
                         }
                     }
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 4
@@ -3175,13 +2488,13 @@ AppWindow {
                                 id: healthCol
                                 width: parent.width
                                 spacing: Theme.s1
-                                NoticeRow {
+                                HwNoticeRow { win: win;
                                     visible: win.notices.length === 0
                                     nt: ({ level: 0, icon: "check", text: qsTr("Nothing needs attention. Every device has a driver, the disks have room and nothing is running hot."), go: "" })
                                 }
                                 Repeater {
                                     model: win.notices
-                                    NoticeRow {
+                                    HwNoticeRow { win: win;
                                         required property var modelData
                                         nt: modelData
                                     }
@@ -3199,7 +2512,7 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.view === "Devices"
                 spacing: Theme.s4
-                PageHead {
+                HwPageHead {
                     title: qsTr("Devices")
                     line: !win.devsLoaded ? qsTr("Reading every device…")
                           : win.pl(win.devs.length, qsTr("device"), qsTr("devices")) + (win.problems > 0 ? " · " + win.pl(win.problems, qsTr("needs attention"), qsTr("need attention")) : qsTr(" · every device has a driver"))
@@ -3209,12 +2522,12 @@ AppWindow {
                         value: win.devCat === "problems" ? "problems" : ""
                         onSelected: function (v) { win.devCat = v; }
                     }
-                    IceBtn {
+                    HwIceBtn {
                         text: qsTr("Expand all")
                         visible: Object.keys(win.devFold).length > 0
                         onTapped: win.devFold = ({})
                     }
-                    IceBtn {
+                    HwIceBtn {
                         text: qsTr("Collapse all")
                         visible: Object.keys(win.devFold).length === 0
                         onTapped: { var f = {}; for (var i = 0; i < win.cats.length; i++) f[win.cats[i].id] = true; win.devFold = f; }
@@ -3297,7 +2610,7 @@ AppWindow {
                                     } else return;
                                     ev.accepted = true;
                                 }
-                                delegate: ListLine {
+                                delegate: HwListLine { win: win;
                                     id: dl
                                     required property var modelData
                                     required property int index
@@ -3348,7 +2661,7 @@ AppWindow {
                             font.pixelSize: Theme.tCaption
                         }
                     }
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 520
@@ -3409,7 +2722,7 @@ AppWindow {
                                             o.push(win.devs[i]);
                                     return o;
                                 }
-                                PropLine {
+                                HwPropLine { win: win;
                                     required property var modelData
                                     label: modelData.kind || modelData.bus
                                     value: modelData.name + (modelData.driver ? "  ·  " + modelData.driver : "")
@@ -3434,7 +2747,7 @@ AppWindow {
                                 spacing: 1
                                 Repeater {
                                     model: win.selDev ? win.selDev.props : []
-                                    PropLine {
+                                    HwPropLine { win: win;
                                         required property var modelData
                                         label: modelData[0]
                                         value: String(modelData[1])
@@ -3450,9 +2763,9 @@ AppWindow {
                             Layout.fillWidth: true
                             visible: !!win.selDev
                             spacing: Theme.s2
-                            IceBtn { text: qsTr("Properties"); primary: true; onTapped: win.openProps() }
-                            IceBtn { text: qsTr("Copy all"); onTapped: { win.copyText(win.devText(win.selDev)); win.note = qsTr("Copied %1").arg(win.selDev.name); } }
-                            IceBtn {
+                            HwIceBtn { text: qsTr("Properties"); primary: true; onTapped: win.openProps() }
+                            HwIceBtn { text: qsTr("Copy all"); onTapped: { win.copyText(win.devText(win.selDev)); win.note = qsTr("Copied %1").arg(win.selDev.name); } }
+                            HwIceBtn {
                                 visible: win.selDev ? win.firstModule(win.selDev).length > 0 : false
                                 text: qsTr("Show driver")
                                 onTapped: win.showDriver(win.firstModule(win.selDev))
@@ -3470,7 +2783,7 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.view === "Drivers"
                 spacing: Theme.s4
-                PageHead {
+                HwPageHead {
                     title: qsTr("Drivers")
                     line: !win.drvLoaded ? qsTr("Reading the kernel's drivers…")
                           : win.pl((win.drv.modules || []).length, qsTr("module loaded"), qsTr("modules loaded")) + " · " + ((win.drv.total_size || 0) / 1e6).toFixed(1) + " MB · "
@@ -3486,21 +2799,21 @@ AppWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s3
-                    ChipTag { text: qsTr("Kernel %1").arg(win.kern.running || "—"); on: true }
-                    ChipTag {
+                    HwChipTag { text: qsTr("Kernel %1").arg(win.kern.running || "—"); on: true }
+                    HwChipTag {
                         visible: !!win.kern.pending
                         text: qsTr("Restart to use %1").arg(win.kern.pending || "")
                         accent: true
                     }
                     Repeater {
                         model: win.kern.taint || []
-                        ChipTag {
+                        HwChipTag {
                             required property var modelData
                             text: modelData.flag + " · " + modelData.what
                             on: ("POE").indexOf(modelData.flag) < 0
                         }
                     }
-                    ChipTag { visible: (win.kern.taint || []).length === 0 && win.drvLoaded; text: qsTr("Kernel not tainted"); on: true }
+                    HwChipTag { visible: (win.kern.taint || []).length === 0 && win.drvLoaded; text: qsTr("Kernel not tainted"); on: true }
                     Item { Layout.fillWidth: true }
                 }
                 RowLayout {
@@ -3573,7 +2886,7 @@ AppWindow {
                                     } else return;
                                     ev.accepted = true;
                                 }
-                                delegate: ListLine {
+                                delegate: HwListLine { win: win;
                                     required property var modelData
                                     width: modList.width - Theme.s4
                                     icon: modelData.builtin ? "chip" : ((modelData.devices || []).length ? "box" : "code")
@@ -3604,7 +2917,7 @@ AppWindow {
                             font.pixelSize: Theme.tCaption
                         }
                     }
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 500
@@ -3653,15 +2966,15 @@ AppWindow {
                                     id: modCol
                                     width: parent.width - Theme.s4
                                     spacing: 1
-                                    PropLine { visible: !!win.selMod && !win.selMod.builtin; label: qsTr("Size"); value: win.selMod ? Math.round((win.selMod.size || 0) / 1024) + " KB" : "" }
-                                    PropLine { visible: !!win.selMod && win.selMod.builtin === true; label: qsTr("Bus"); value: win.selMod ? String(win.selMod.bus || "") : "" }
-                                    PropLine { visible: !!win.selMod && !win.selMod.builtin; label: qsTr("State"); value: win.selMod ? String(win.selMod.state || "") : "" }
-                                    PropLine { visible: !!win.selMod && (win.selMod.devices || []).length > 0; label: qsTr("Drives"); value: win.selMod ? (win.selMod.devices || []).join("\n") : "" }
-                                    PropLine { visible: !!win.selMod && (win.selMod.drivers || []).length > 0; label: qsTr("Registers drivers"); value: win.selMod ? (win.selMod.drivers || []).join(", ") : "" }
-                                    PropLine { visible: !!win.selMod && (win.selMod.used_by || []).length > 0; label: qsTr("Used by"); value: win.selMod ? (win.selMod.used_by || []).join(", ") : "" }
+                                    HwPropLine { win: win; visible: !!win.selMod && !win.selMod.builtin; label: qsTr("Size"); value: win.selMod ? Math.round((win.selMod.size || 0) / 1024) + " KB" : "" }
+                                    HwPropLine { win: win; visible: !!win.selMod && win.selMod.builtin === true; label: qsTr("Bus"); value: win.selMod ? String(win.selMod.bus || "") : "" }
+                                    HwPropLine { win: win; visible: !!win.selMod && !win.selMod.builtin; label: qsTr("State"); value: win.selMod ? String(win.selMod.state || "") : "" }
+                                    HwPropLine { win: win; visible: !!win.selMod && (win.selMod.devices || []).length > 0; label: qsTr("Drives"); value: win.selMod ? (win.selMod.devices || []).join("\n") : "" }
+                                    HwPropLine { win: win; visible: !!win.selMod && (win.selMod.drivers || []).length > 0; label: qsTr("Registers drivers"); value: win.selMod ? (win.selMod.drivers || []).join(", ") : "" }
+                                    HwPropLine { win: win; visible: !!win.selMod && (win.selMod.used_by || []).length > 0; label: qsTr("Used by"); value: win.selMod ? (win.selMod.used_by || []).join(", ") : "" }
                                     Repeater {
                                         model: (win.modInfo && win.selMod && win.modInfo.name === win.selMod.name) ? (win.modInfo.fields || []).filter(function (f) { return f[0] !== "description"; }) : []
-                                        PropLine {
+                                        HwPropLine { win: win;
                                             required property var modelData
                                             label: String(modelData[0]).charAt(0).toUpperCase() + String(modelData[0]).slice(1)
                                             value: String(modelData[1])
@@ -3696,7 +3009,7 @@ AppWindow {
                                             required property var modelData
                                             Layout.fillWidth: true
                                             spacing: 0
-                                            PropLine { label: String(modelData[0]); value: String(modelData[1]) }
+                                            HwPropLine { win: win; label: String(modelData[0]); value: String(modelData[1]) }
                                             Text {
                                                 renderType: Theme.textCrisp
                                                 Layout.fillWidth: true
@@ -3720,8 +3033,8 @@ AppWindow {
                             Layout.fillWidth: true
                             visible: !!win.selMod
                             spacing: Theme.s2
-                            IceBtn { text: qsTr("Copy details"); onTapped: { win.copyText(win.modText(win.selMod)); win.note = qsTr("Copied %1").arg(win.selMod.name); } }
-                            IceBtn {
+                            HwIceBtn { text: qsTr("Copy details"); onTapped: { win.copyText(win.modText(win.selMod)); win.note = qsTr("Copied %1").arg(win.selMod.name); } }
+                            HwIceBtn {
                                 visible: !!win.selMod && (win.selMod.devices || []).length > 0
                                 text: qsTr("Show devices")
                                 onTapped: { win.devCat = ""; win.devQuery = win.selMod.name; win.tab = "Devices"; }
@@ -3750,19 +3063,19 @@ AppWindow {
                         clip: true
                     }
                     Item { Layout.fillWidth: true }
-                    ChipTag {
+                    HwChipTag {
                         Layout.alignment: Qt.AlignVCenter
                         visible: !!(win.cpu.driver)
                         text: win.cpu.driver ? String(win.cpu.driver) : ""
                         on: true
                     }
-                    ChipTag {
+                    HwChipTag {
                         Layout.alignment: Qt.AlignVCenter
                         visible: !!(win.cpu.epp)
                         text: win.cpu.epp ? (qsTr("EPP ") + win.cpu.epp) : ""
                         on: true
                     }
-                    ChipTag {
+                    HwChipTag {
                         Layout.alignment: Qt.AlignVCenter
                         visible: win.hasBoost
                         text: win.boost ? qsTr("boost on") : qsTr("boost off")
@@ -3822,7 +3135,7 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 3
                     spacing: Theme.s4
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 3
@@ -3843,7 +3156,7 @@ AppWindow {
                                 columnSpacing: Theme.s5
                                 Repeater {
                                     model: win.cpu.cores || []
-                                    MeterRow {
+                                    HwMeterRow { win: win;
                                         required property var modelData
                                         labelW: 40
                                         valueW: 74
@@ -3855,7 +3168,7 @@ AppWindow {
                             }
                         }
                     }
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 2
@@ -3873,24 +3186,24 @@ AppWindow {
                                 id: topoCol
                                 width: parent.width
                                 spacing: Theme.s2
-                                StatLine { label: qsTr("Model"); value: (win.inv.cpu && win.inv.cpu.model) ? win.inv.cpu.model : "—"; strong: true }
-                                StatLine { label: qsTr("Vendor"); value: (win.inv.cpu) ? win.n(win.inv.cpu.vendor) : "—" }
-                                StatLine { label: qsTr("Family"); value: (win.inv.cpu) ? win.n(win.inv.cpu.family) : "—" }
-                                StatLine { label: qsTr("Microcode"); value: (win.inv.cpu) ? win.n(win.inv.cpu.microcode) : "—" }
-                                StatLine { label: qsTr("Sockets"); value: (win.inv.cpu) ? win.n(win.inv.cpu.sockets) : "—" }
-                                StatLine { label: qsTr("Cores / threads"); value: (win.inv.cpu && win.inv.cpu.cores) ? (win.inv.cpu.cores + " / " + win.inv.cpu.threads) : "—" }
-                                StatLine { label: qsTr("Virtualisation"); value: (win.inv.cpu) ? win.n(win.inv.cpu.virt) : "—" }
-                                StatLine { label: qsTr("L1 data"); value: (win.inv.cpu && win.inv.cpu.cache) ? win.cacheStr(win.inv.cpu.cache.L1d) : "—" }
-                                StatLine { label: qsTr("L1 instr"); value: (win.inv.cpu && win.inv.cpu.cache) ? win.cacheStr(win.inv.cpu.cache.L1i) : "—" }
-                                StatLine { label: qsTr("L2"); value: (win.inv.cpu && win.inv.cpu.cache) ? win.cacheStr(win.inv.cpu.cache.L2) : "—" }
-                                StatLine { label: qsTr("L3"); value: (win.inv.cpu && win.inv.cpu.cache) ? win.cacheStr(win.inv.cpu.cache.L3) : "—" }
-                                StatLine { label: qsTr("Base clock"); value: win.cpu.base_mhz ? win.mhz(win.cpu.base_mhz) : qsTr("not exposed") }
-                                StatLine { label: qsTr("Max clock"); value: win.mhz(win.cpu.hw_max_mhz) }
+                                HwStatLine { win: win; label: qsTr("Model"); value: (win.inv.cpu && win.inv.cpu.model) ? win.inv.cpu.model : "—"; strong: true }
+                                HwStatLine { win: win; label: qsTr("Vendor"); value: (win.inv.cpu) ? win.n(win.inv.cpu.vendor) : "—" }
+                                HwStatLine { win: win; label: qsTr("Family"); value: (win.inv.cpu) ? win.n(win.inv.cpu.family) : "—" }
+                                HwStatLine { win: win; label: qsTr("Microcode"); value: (win.inv.cpu) ? win.n(win.inv.cpu.microcode) : "—" }
+                                HwStatLine { win: win; label: qsTr("Sockets"); value: (win.inv.cpu) ? win.n(win.inv.cpu.sockets) : "—" }
+                                HwStatLine { win: win; label: qsTr("Cores / threads"); value: (win.inv.cpu && win.inv.cpu.cores) ? (win.inv.cpu.cores + " / " + win.inv.cpu.threads) : "—" }
+                                HwStatLine { win: win; label: qsTr("Virtualisation"); value: (win.inv.cpu) ? win.n(win.inv.cpu.virt) : "—" }
+                                HwStatLine { win: win; label: qsTr("L1 data"); value: (win.inv.cpu && win.inv.cpu.cache) ? win.cacheStr(win.inv.cpu.cache.L1d) : "—" }
+                                HwStatLine { win: win; label: qsTr("L1 instr"); value: (win.inv.cpu && win.inv.cpu.cache) ? win.cacheStr(win.inv.cpu.cache.L1i) : "—" }
+                                HwStatLine { win: win; label: qsTr("L2"); value: (win.inv.cpu && win.inv.cpu.cache) ? win.cacheStr(win.inv.cpu.cache.L2) : "—" }
+                                HwStatLine { win: win; label: qsTr("L3"); value: (win.inv.cpu && win.inv.cpu.cache) ? win.cacheStr(win.inv.cpu.cache.L3) : "—" }
+                                HwStatLine { win: win; label: qsTr("Base clock"); value: win.cpu.base_mhz ? win.mhz(win.cpu.base_mhz) : qsTr("not exposed") }
+                                HwStatLine { win: win; label: qsTr("Max clock"); value: win.mhz(win.cpu.hw_max_mhz) }
                             }
                         }
                     }
                 }
-                Panel {
+                HwPanel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: 1
@@ -3903,7 +3216,7 @@ AppWindow {
                         spacing: Theme.s2
                         Repeater {
                             model: (win.inv.cpu && win.inv.cpu.features) ? win.inv.cpu.features : []
-                            ChipTag {
+                            HwChipTag {
                                 required property var modelData
                                 text: modelData.label
                                 on: modelData.on
@@ -3920,7 +3233,7 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.view === "Graphics"
                 spacing: Theme.s4
-                PageHead {
+                HwPageHead {
                     title: qsTr("Graphics")
                     line: (win.gpus || []).length ? win.pl(win.gpus.length, qsTr("GPU"), qsTr("GPUs")) + qsTr(" · the desktop renders on %1").arg((win.inv.gpu_caps && win.inv.gpu_caps.session_vendor) ? String(win.inv.gpu_caps.session_vendor).toUpperCase() : "—") : qsTr("No GPU found")
                 }
@@ -3931,7 +3244,7 @@ AppWindow {
                     spacing: Theme.s4
                     Repeater {
                         model: win.gpus || []
-                        Panel {
+                        HwPanel {
                             id: gpuPanel
                             required property var modelData
                             readonly property var g: gpuPanel.modelData
@@ -3964,7 +3277,7 @@ AppWindow {
                                 Item { Layout.fillWidth: true }
                             }
                             // live figures (awake)
-                            MeterRow {
+                            HwMeterRow { win: win;
                                 visible: !gpuPanel.asleep && win.hasValue(gpuPanel.g.util)
                                 labelW: 70
                                 valueW: 60
@@ -3972,7 +3285,7 @@ AppWindow {
                                 value: win.hasValue(gpuPanel.g.util) ? Number(gpuPanel.g.util).toFixed(0) + "%" : ""
                                 fill: win.frac(gpuPanel.g.util, 100)
                             }
-                            MeterRow {
+                            HwMeterRow { win: win;
                                 visible: !gpuPanel.asleep && !!gpuPanel.g.mem_total
                                 labelW: 70
                                 valueW: 120
@@ -3980,7 +3293,7 @@ AppWindow {
                                 value: gpuPanel.g.mem_total ? (win.vramStr(gpuPanel.g.mem_used) + " / " + win.vramStr(gpuPanel.g.mem_total)) : ""
                                 fill: win.frac(gpuPanel.g.mem_used, gpuPanel.g.mem_total)
                             }
-                            MeterRow {
+                            HwMeterRow { win: win;
                                 visible: win.hasValue(gpuPanel.g.sclk_mhz) && win.hasValue(gpuPanel.g.sclk_max_mhz)
                                 labelW: 70
                                 valueW: 120
@@ -4006,17 +3319,17 @@ AppWindow {
                                     if (g.vendor_id && g.device_id) r.push([qsTr("PCI ID"), String(g.vendor_id).replace("0x", "") + ":" + String(g.device_id).replace("0x", "") + (g.slot ? " · " + g.slot : "")]);
                                     return r;
                                 }
-                                StatLine { required property var modelData; label: modelData[0]; value: String(modelData[1]) }
+                                HwStatLine { win: win; required property var modelData; label: modelData[0]; value: String(modelData[1]) }
                             }
                             Item { Layout.fillHeight: true }
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.s2
-                                IceBtn {
+                                HwIceBtn {
                                     text: qsTr("Show in Devices")
                                     onTapped: win.openDeviceAt(gpuPanel.g.slot)
                                 }
-                                IceBtn {
+                                HwIceBtn {
                                     visible: !!win.gpuDevice(gpuPanel.g) && win.firstModule(win.gpuDevice(gpuPanel.g)).length > 0
                                     text: qsTr("Driver details")
                                     onTapped: win.showDriver(win.firstModule(win.gpuDevice(gpuPanel.g)))
@@ -4031,7 +3344,7 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 4
                     spacing: Theme.s4
-                    Panel {
+                    HwPanel {
                         id: gpuAct
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -4077,7 +3390,7 @@ AppWindow {
                             }
                         }
                     }
-                    Panel {
+                    HwPanel {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.preferredWidth: 1
@@ -4095,25 +3408,25 @@ AppWindow {
                                 id: capCol
                                 width: parent.width
                                 spacing: 1
-                                PropLine { visible: !!(win.inv.gpu_caps && win.inv.gpu_caps.gl_version); label: qsTr("OpenGL"); value: (win.inv.gpu_caps) ? String(win.inv.gpu_caps.gl_version || "").replace(/\(Compatibility Profile\) /, "") : "" }
+                                HwPropLine { win: win; visible: !!(win.inv.gpu_caps && win.inv.gpu_caps.gl_version); label: qsTr("OpenGL"); value: (win.inv.gpu_caps) ? String(win.inv.gpu_caps.gl_version || "").replace(/\(Compatibility Profile\) /, "") : "" }
                                 Repeater {
                                     model: (win.inv.gpu_caps && win.inv.gpu_caps.vulkan) ? win.inv.gpu_caps.vulkan : []
-                                    PropLine {
+                                    HwPropLine { win: win;
                                         required property var modelData
                                         label: qsTr("Vulkan %1").arg(modelData.api || "")
                                         value: win.shortGpu(modelData.name).replace(/\s*\(.*\)$/, "") + (modelData.driver ? " · " + modelData.driver : "")
                                     }
                                 }
-                                PropLine { visible: !!(win.inv.gpu_caps && win.inv.gpu_caps.vaapi_driver); label: qsTr("Video decode"); value: (win.inv.gpu_caps && win.inv.gpu_caps.vaapi_driver) ? String(win.inv.gpu_caps.vaapi_driver).replace(/ for Intel\(R\) Gen Graphics/, "").replace(/ - .*$/, "").replace(/ \(\)$/, "") + (win.inv.gpu_caps.vaapi_profiles ? qsTr(" · %1 profiles").arg(win.inv.gpu_caps.vaapi_profiles) : "") : "" }
+                                HwPropLine { win: win; visible: !!(win.inv.gpu_caps && win.inv.gpu_caps.vaapi_driver); label: qsTr("Video decode"); value: (win.inv.gpu_caps && win.inv.gpu_caps.vaapi_driver) ? String(win.inv.gpu_caps.vaapi_driver).replace(/ for Intel\(R\) Gen Graphics/, "").replace(/ - .*$/, "").replace(/ \(\)$/, "") + (win.inv.gpu_caps.vaapi_profiles ? qsTr(" · %1 profiles").arg(win.inv.gpu_caps.vaapi_profiles) : "") : "" }
                                 Repeater {
                                     model: win.gpuOutputs.filter(function (o) { return String(o.state).indexOf("connected") === 0; })
-                                    PropLine {
+                                    HwPropLine { win: win;
                                         required property var modelData
                                         label: modelData.name
                                         value: qsTr("in use · %1").arg(modelData.gpu)
                                     }
                                 }
-                                PropLine {
+                                HwPropLine { win: win;
                                     readonly property var idle: win.gpuOutputs.filter(function (o) { return String(o.state).indexOf("connected") !== 0; })
                                     visible: idle.length > 0
                                     label: qsTr("Free outputs")
@@ -4143,7 +3456,7 @@ AppWindow {
                         clip: true
                     }
                     Item { Layout.fillWidth: true }
-                    ChipTag {
+                    HwChipTag {
                         Layout.alignment: Qt.AlignVCenter
                         visible: !!win.mem.total
                         text: win.mem.total ? win.gib(win.mem.total) : ""
@@ -4197,13 +3510,13 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 2
                     spacing: Theme.s4
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 3
                         kicker: qsTr("COMPOSITION")
                         trailing: win.mem.total ? (Number(win.mem.pct).toFixed(0) + "%") : ""
-                        StackBar {
+                        HwStackBar {
                             Layout.topMargin: Theme.s2
                             implicitHeight: 20
                             segments: win.mem.total ? [
@@ -4232,22 +3545,22 @@ AppWindow {
                             }
                             Item { Layout.fillWidth: true }
                         }
-                        StatLine { label: qsTr("Total"); value: win.mem.total ? win.gib(win.mem.total) : "—" }
-                        StatLine { label: qsTr("In use"); value: win.mem.total ? win.gib(win.mem.used) : "—" }
-                        StatLine { label: qsTr("Cached"); value: win.mem.total ? win.gib(win.mem.cached) : "—" }
-                        StatLine { label: qsTr("Buffers"); value: win.mem.total ? win.gib(win.mem.buffers) : "—" }
-                        StatLine { label: qsTr("Shared"); value: win.mem.total ? win.gib(win.mem.shmem) : "—" }
-                        StatLine { label: qsTr("Available"); value: win.mem.total ? win.gib(win.mem.available) : "—" }
+                        HwStatLine { win: win; label: qsTr("Total"); value: win.mem.total ? win.gib(win.mem.total) : "—" }
+                        HwStatLine { win: win; label: qsTr("In use"); value: win.mem.total ? win.gib(win.mem.used) : "—" }
+                        HwStatLine { win: win; label: qsTr("Cached"); value: win.mem.total ? win.gib(win.mem.cached) : "—" }
+                        HwStatLine { win: win; label: qsTr("Buffers"); value: win.mem.total ? win.gib(win.mem.buffers) : "—" }
+                        HwStatLine { win: win; label: qsTr("Shared"); value: win.mem.total ? win.gib(win.mem.shmem) : "—" }
+                        HwStatLine { win: win; label: qsTr("Available"); value: win.mem.total ? win.gib(win.mem.available) : "—" }
                         Item { Layout.fillHeight: true }
                     }
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 2
                         kicker: qsTr("SWAP & COMPRESSION")
                         Repeater {
                             model: (win.mem.swap && win.mem.swap.devices) ? win.mem.swap.devices : []
-                            MeterRow {
+                            HwMeterRow { win: win;
                                 required property var modelData
                                 labelW: 92
                                 valueW: 118
@@ -4256,7 +3569,7 @@ AppWindow {
                                 fill: win.frac(modelData.used, modelData.total)
                             }
                         }
-                        StatLine {
+                        HwStatLine { win: win;
                             label: qsTr("zram codec")
                             value: {
                                 var ds = (win.mem.swap && win.mem.swap.devices) ? win.mem.swap.devices : [];
@@ -4266,7 +3579,7 @@ AppWindow {
                                 return qsTr("none");
                             }
                         }
-                        StatLine {
+                        HwStatLine { win: win;
                             label: qsTr("DIMM sensor")
                             value: win.findTemp(["spd5118", "dimm"]) ? (String(win.toDisplay(win.findTemp(["spd5118", "dimm"]).c)) + win.degSuffix()) : qsTr("none")
                         }
@@ -4304,7 +3617,7 @@ AppWindow {
                         clip: true
                     }
                     Item { Layout.fillWidth: true }
-                    ChipTag {
+                    HwChipTag {
                         Layout.alignment: Qt.AlignVCenter
                         visible: win.invLoaded && !!(win.inv.storage && win.inv.storage.disks)
                         text: ((win.inv.storage && win.inv.storage.disks) ? win.inv.storage.disks.length : 0) + qsTr(" disk(s)")
@@ -4318,7 +3631,7 @@ AppWindow {
                     spacing: Theme.s4
                     Repeater {
                         model: (win.inv.storage && win.inv.storage.disks) ? win.inv.storage.disks : []
-                        Panel {
+                        HwPanel {
                             id: diskPanel
                             required property var modelData
                             Layout.fillHeight: true
@@ -4328,22 +3641,22 @@ AppWindow {
                                     + (diskPanel.modelData.rotational === true ? qsTr("HDD")
                                        : (diskPanel.modelData.rotational === false ? qsTr("SSD") : qsTr("type not reported")))
                             trailing: win.n(diskPanel.modelData.name)
-                            StatLine { label: qsTr("Model"); value: win.n(diskPanel.modelData.model); strong: true }
-                            StatLine { label: qsTr("Capacity"); value: win.hasValue(diskPanel.modelData.size) ? win.tib(diskPanel.modelData.size) : qsTr("not reported") }
-                            StatLine {
+                            HwStatLine { win: win; label: qsTr("Model"); value: win.n(diskPanel.modelData.model); strong: true }
+                            HwStatLine { win: win; label: qsTr("Capacity"); value: win.hasValue(diskPanel.modelData.size) ? win.tib(diskPanel.modelData.size) : qsTr("not reported") }
+                            HwStatLine { win: win;
                                 label: qsTr("Temperature")
                                 value: (diskPanel.modelData.temp !== null && diskPanel.modelData.temp !== undefined) ? (String(win.toDisplay(diskPanel.modelData.temp)) + win.degSuffix()) : qsTr("no sensor")
                             }
-                            StatLine {
+                            HwStatLine { win: win;
                                 label: qsTr("SMART health")
                                 value: win.smartStatus(diskPanel.modelData.smart)
                                 tone: win.smartTone(diskPanel.modelData.smart)
                             }
-                            StatLine {
+                            HwStatLine { win: win;
                                 label: qsTr("Power-on hours")
                                 value: win.smartValue(diskPanel.modelData.smart, "power_on_hours", "")
                             }
-                            StatLine {
+                            HwStatLine { win: win;
                                 label: qsTr("Wear")
                                 value: win.smartValue(diskPanel.modelData.smart, "wear_pct", "%")
                             }
@@ -4355,17 +3668,17 @@ AppWindow {
                                             return win.devs[i].props.filter(function (p) { return ["Model", "Capacity", "Vendor"].indexOf(p[0]) < 0; });
                                     return [];
                                 }
-                                StatLine { required property var modelData; label: modelData[0]; value: String(modelData[1]) }
+                                HwStatLine { win: win; required property var modelData; label: modelData[0]; value: String(modelData[1]) }
                             }
                             Item { Layout.fillHeight: true }
-                            IceBtn {
+                            HwIceBtn {
                                 text: qsTr("Show in Devices")
                                 onTapped: win.openDeviceAt(diskPanel.modelData.name)
                             }
                         }
                     }
                 }
-                Panel {
+                HwPanel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: 2
@@ -4374,7 +3687,7 @@ AppWindow {
                     live: !win.invLoaded
                     Repeater {
                         model: (win.inv.storage && win.inv.storage.mounts) ? win.inv.storage.mounts : []
-                        MeterRow {
+                        HwMeterRow { win: win;
                             required property var modelData
                             labelW: 120
                             valueW: 168
@@ -4421,7 +3734,7 @@ AppWindow {
                         spacing: Theme.s4
                         Repeater {
                             model: win.net || []
-                            Panel {
+                            HwPanel {
                                 id: netPanel
                                 required property var modelData
                                 Layout.fillWidth: true
@@ -4440,19 +3753,19 @@ AppWindow {
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: Theme.s2
-                                            StatLine {
+                                            HwStatLine { win: win;
                                                 label: qsTr("Link speed")
                                                 value: win.linkSpeed(netPanel.modelData.speed_mbps)
                                             }
-                                            StatLine { label: qsTr("MAC"); value: netPanel.modelData.mac ? netPanel.modelData.mac : "—" }
-                                            StatLine { label: qsTr("MTU"); value: win.n(netPanel.modelData.mtu) }
+                                            HwStatLine { win: win; label: qsTr("MAC"); value: netPanel.modelData.mac ? netPanel.modelData.mac : "—" }
+                                            HwStatLine { win: win; label: qsTr("MTU"); value: win.n(netPanel.modelData.mtu) }
                                         }
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: Theme.s2
-                                            StatLine { label: qsTr("Down"); value: win.rate(netPanel.modelData.rx_rate, netPanel.modelData.rate_reason) }
-                                            StatLine { label: qsTr("Up"); value: win.rate(netPanel.modelData.tx_rate, netPanel.modelData.rate_reason) }
-                                            StatLine {
+                                            HwStatLine { win: win; label: qsTr("Down"); value: win.rate(netPanel.modelData.rx_rate, netPanel.modelData.rate_reason) }
+                                            HwStatLine { win: win; label: qsTr("Up"); value: win.rate(netPanel.modelData.tx_rate, netPanel.modelData.rate_reason) }
+                                            HwStatLine { win: win;
                                                 label: qsTr("Addresses")
                                                 value: (netPanel.modelData.addrs && netPanel.modelData.addrs.length) ? netPanel.modelData.addrs.join("  ") : qsTr("none")
                                             }
@@ -4462,7 +3775,7 @@ AppWindow {
                                         Layout.fillWidth: true
                                         spacing: Theme.s2
                                         visible: !!(netPanel.modelData.wifi && netPanel.modelData.wifi.connected)
-                                        MeterRow {
+                                        HwMeterRow { win: win;
                                             labelW: 80
                                             valueW: 128
                                             label: qsTr("Signal")
@@ -4472,14 +3785,14 @@ AppWindow {
                                         RowLayout {
                                             Layout.fillWidth: true
                                             spacing: Theme.s6
-                                            StatLine { label: qsTr("SSID"); value: netPanel.modelData.wifi ? win.n(netPanel.modelData.wifi.ssid) : "—" }
-                                            StatLine { label: qsTr("Band"); value: netPanel.modelData.wifi ? win.wifiBand(netPanel.modelData.wifi.freq_mhz) : "—" }
+                                            HwStatLine { win: win; label: qsTr("SSID"); value: netPanel.modelData.wifi ? win.n(netPanel.modelData.wifi.ssid) : "—" }
+                                            HwStatLine { win: win; label: qsTr("Band"); value: netPanel.modelData.wifi ? win.wifiBand(netPanel.modelData.wifi.freq_mhz) : "—" }
                                         }
                                         RowLayout {
                                             Layout.fillWidth: true
                                             spacing: Theme.s6
-                                            StatLine { label: qsTr("Rx rate"); value: win.wifiLinkText(netPanel.modelData.wifi, "rx_mbit") }
-                                            StatLine { label: qsTr("Tx rate"); value: win.wifiLinkText(netPanel.modelData.wifi, "tx_mbit") }
+                                            HwStatLine { win: win; label: qsTr("Rx rate"); value: win.wifiLinkText(netPanel.modelData.wifi, "rx_mbit") }
+                                            HwStatLine { win: win; label: qsTr("Tx rate"); value: win.wifiLinkText(netPanel.modelData.wifi, "tx_mbit") }
                                         }
                                     }
                                 }
@@ -4508,7 +3821,7 @@ AppWindow {
                         clip: true
                     }
                     Item { Layout.fillWidth: true }
-                    IceBtn {
+                    HwIceBtn {
                         text: win.invLoaded ? qsTr("Re-scan") : qsTr("Scanning…")
                         onTapped: win.kick(invSnap)
                     }
@@ -4518,23 +3831,23 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 2
                     spacing: Theme.s4
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 3
                         kicker: qsTr("FIRMWARE & PLATFORM")
                         pipKind: win.invLoaded ? "ice" : "off"
                         live: !win.invLoaded
-                        StatLine { label: qsTr("Vendor"); value: (win.inv.firmware) ? win.n(win.inv.firmware.vendor) : "—" }
-                        StatLine { label: qsTr("Product"); value: (win.inv.firmware) ? win.n(win.inv.firmware.product) : "—"; strong: true }
-                        StatLine { label: qsTr("Board"); value: (win.inv.firmware) ? win.n(win.inv.firmware.board) : "—" }
-                        StatLine { label: qsTr("Chassis"); value: (win.inv.firmware) ? win.n(win.inv.firmware.chassis) : "—" }
-                        StatLine {
+                        HwStatLine { win: win; label: qsTr("Vendor"); value: (win.inv.firmware) ? win.n(win.inv.firmware.vendor) : "—" }
+                        HwStatLine { win: win; label: qsTr("Product"); value: (win.inv.firmware) ? win.n(win.inv.firmware.product) : "—"; strong: true }
+                        HwStatLine { win: win; label: qsTr("Board"); value: (win.inv.firmware) ? win.n(win.inv.firmware.board) : "—" }
+                        HwStatLine { win: win; label: qsTr("Chassis"); value: (win.inv.firmware) ? win.n(win.inv.firmware.chassis) : "—" }
+                        HwStatLine { win: win;
                             label: qsTr("BIOS")
                             value: (win.inv.firmware) ? (win.n(win.inv.firmware.bios_version) + (win.inv.firmware.bios_date ? (" · " + win.inv.firmware.bios_date) : "")) : "—"
                         }
-                        StatLine { label: qsTr("Boot mode"); value: (win.inv.firmware) ? win.n(win.inv.firmware.boot_mode) : "—" }
-                        StatLine {
+                        HwStatLine { win: win; label: qsTr("Boot mode"); value: (win.inv.firmware) ? win.n(win.inv.firmware.boot_mode) : "—" }
+                        HwStatLine { win: win;
                             label: qsTr("Secure Boot")
                             value: {
                                 if (!win.inv.firmware)
@@ -4547,18 +3860,18 @@ AppWindow {
                             }
                             tone: (win.inv.firmware && win.inv.firmware.secure_boot === true) ? Theme.ok : Theme.text
                         }
-                        StatLine {
+                        HwStatLine { win: win;
                             label: qsTr("TPM")
                             value: (win.inv.firmware && win.inv.firmware.tpm && win.inv.firmware.tpm.present)
                                    ? (qsTr("present") + (win.inv.firmware.tpm.version ? (" · v" + win.inv.firmware.tpm.version) : ""))
                                    : ((win.inv.firmware) ? qsTr("absent") : "—")
                             tone: (win.inv.firmware && win.inv.firmware.tpm && win.inv.firmware.tpm.present) ? Theme.ok : Theme.text
                         }
-                        StatLine { label: qsTr("Kernel"); value: (win.inv.firmware) ? win.n(win.inv.firmware.kernel) : "—" }
-                        StatLine { label: qsTr("Architecture"); value: (win.inv.firmware) ? win.n(win.inv.firmware.arch) : "—" }
+                        HwStatLine { win: win; label: qsTr("Kernel"); value: (win.inv.firmware) ? win.n(win.inv.firmware.kernel) : "—" }
+                        HwStatLine { win: win; label: qsTr("Architecture"); value: (win.inv.firmware) ? win.n(win.inv.firmware.arch) : "—" }
                         Item { Layout.fillHeight: true }
                     }
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 2
@@ -4573,7 +3886,7 @@ AppWindow {
                                 Layout.fillWidth: true
                                 Layout.topMargin: Theme.s1
                                 spacing: 1
-                                StatLine {
+                                HwStatLine { win: win;
                                     label: win.n(displayRow.modelData.name) + (displayRow.modelData.focused ? qsTr(" (focused)") : "")
                                     value: win.displayMode(displayRow.modelData)
                                     strong: true
@@ -4597,7 +3910,7 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 3
                     spacing: Theme.s4
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 3
@@ -4669,7 +3982,7 @@ AppWindow {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 2
                         spacing: Theme.s4
-                        Panel {
+                        HwPanel {
                             Layout.fillHeight: true
                             Layout.fillWidth: true
                             Layout.preferredHeight: 1
@@ -4678,7 +3991,7 @@ AppWindow {
                             live: !win.invLoaded
                             Repeater {
                                 model: (win.inv.usb) ? win.inv.usb : []
-                                StatLine {
+                                HwStatLine { win: win;
                                     required property var modelData
                                     label: String(modelData.product).replace(/_/g, " ")
                                     value: win.usbSpeed(modelData.speed_mbps)
@@ -4696,7 +4009,7 @@ AppWindow {
                             }
                             Item { Layout.fillHeight: true }
                         }
-                        Panel {
+                        HwPanel {
                             Layout.fillHeight: true
                             Layout.fillWidth: true
                             Layout.preferredHeight: 1
@@ -4797,7 +4110,7 @@ AppWindow {
                     visible: win.mainFans.length > 0
                     Repeater {
                         model: win.mainFans
-                        LiveTile {
+                        HwLiveTile { win: win;
                             required property var modelData
                             kicker: String(modelData.name).toUpperCase()
                             value: modelData.pct !== null ? String(Math.round(modelData.pct)) : String(Math.round(modelData.rpm))
@@ -4821,7 +4134,7 @@ AppWindow {
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                 }
-                Panel {
+                HwPanel {
                     id: fanHist
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -4888,7 +4201,7 @@ AppWindow {
                     Item { Layout.fillHeight: true }
                 }
                 // firmware readings that cannot be the real speed, and channels nothing is plugged into
-                Panel {
+                HwPanel {
                     Layout.fillWidth: true
                     Layout.preferredHeight: fwCol.implicitHeight + 64
                     Layout.maximumHeight: fwCol.implicitHeight + 64
@@ -4915,14 +4228,14 @@ AppWindow {
                             spacing: Theme.s3
                             Repeater {
                                 model: win.hwFans.filter(function (f) { return !f.dead || win.fanShowAll; })
-                                ChipTag {
+                                HwChipTag {
                                     required property var modelData
                                     text: modelData.label + " · " + (modelData.dead ? qsTr("not connected") : (modelData.bogus ? qsTr("fault (%1 rpm)").arg(Math.round(modelData.rpm)) : Math.round(modelData.rpm).toLocaleString(Qt.locale(), "f", 0) + " rpm"))
                                     on: !modelData.dead && !modelData.bogus
                                 }
                             }
                         }
-                        IceBtn {
+                        HwIceBtn {
                             visible: win.fanHidden > 0
                             text: win.fanShowAll ? qsTr("Hide unconnected channels") : qsTr("Show all channels (%1 not connected)").arg(win.fanHidden)
                             onTapped: win.fanShowAll = !win.fanShowAll
@@ -4940,7 +4253,7 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.view === "Thermal"
                 spacing: Theme.s4
-                PageHead {
+                HwPageHead {
                     title: qsTr("Sensors")
                     line: !win.sensLoaded ? qsTr("Reading every sensor…")
                           : qsTr("%1 chips · %2 readings · warn above %3%4 · updates every %5 s")
@@ -4952,7 +4265,7 @@ AppWindow {
                         value: win.sensKind
                         onSelected: function (v) { win.sensKind = v; }
                     }
-                    IceBtn { text: qsTr("Reset min/max"); onTapped: win.resetMinMax() }
+                    HwIceBtn { text: qsTr("Reset min/max"); onTapped: win.resetMinMax() }
                 }
                 Item {
                     Layout.fillWidth: true
@@ -5184,10 +4497,10 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.view === "Search"
                 spacing: Theme.s4
-                PageHead {
+                HwPageHead {
                     title: qsTr("Search")
                     line: win.hits.length ? qsTr("%1 for “%2”").arg(win.pl(win.hits.length, qsTr("match"), qsTr("matches"))).arg(win.query.trim()) : qsTr("Nothing matches “%1”").arg(win.query.trim())
-                    IceBtn { text: qsTr("Clear"); onTapped: { win.query = ""; } }
+                    HwIceBtn { text: qsTr("Clear"); onTapped: { win.query = ""; } }
                 }
                 Item {
                     Layout.fillWidth: true
@@ -5218,7 +4531,7 @@ AppWindow {
                             else return;
                             ev.accepted = true;
                         }
-                        delegate: ListLine {
+                        delegate: HwListLine { win: win;
                             required property var modelData
                             required property int index
                             width: hitList.width - Theme.s4
@@ -5272,11 +4585,11 @@ AppWindow {
                 width: profFlick.width
                 height: Math.max(profFlick.height, implicitHeight)
                 spacing: Theme.s4
-                PageHead {
+                HwPageHead {
                     title: qsTr("Profiles")
                     line: win.profInUse >= 0 ? qsTr("In use: %1 · double-click a card to apply it").arg(win.profiles[win.profInUse].name)
                                              : qsTr("The machine's current settings match no saved profile · double-click a card to apply it")
-                    IceBtn { text: qsTr("New profile"); onTapped: win.kick(profNew) }
+                    HwIceBtn { text: qsTr("New profile"); onTapped: win.kick(profNew) }
                 }
                 GridLayout {
                     id: profileGrid
@@ -5512,7 +4825,7 @@ AppWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Theme.s3
-                            IceBtn {
+                            HwIceBtn {
                                 text: qsTr("Apply now")
                                 primary: true
                                 onTapped: {
@@ -5522,9 +4835,9 @@ AppWindow {
                                         win.applyProfile({ name: win.editName, governor: win.editGov, boost: win.editBoost, epp: win.editEpp, fan_mode: win.editFan, fan_pwm_pct: win.profiles[win.profIdx].fan_pwm_pct });
                                 }
                             }
-                            IceBtn { text: qsTr("Save"); enabled: win.editDirty; onTapped: win.saveEditor() }
-                            IceBtn { text: qsTr("Revert"); visible: win.editDirty; onTapped: win.loadEditor(win.profIdx) }
-                            IceBtn { text: qsTr("Duplicate"); onTapped: win.dupProfile() }
+                            HwIceBtn { text: qsTr("Save"); enabled: win.editDirty; onTapped: win.saveEditor() }
+                            HwIceBtn { text: qsTr("Revert"); visible: win.editDirty; onTapped: win.loadEditor(win.profIdx) }
+                            HwIceBtn { text: qsTr("Duplicate"); onTapped: win.dupProfile() }
                             Item { Layout.fillWidth: true }
                             SetButton {
                                 small: true
@@ -5639,7 +4952,7 @@ AppWindow {
                             { id: "breathing", label: qsTr("Breathing") },
                             { id: "off", label: qsTr("All off") }
                         ]
-                        IceBtn {
+                        HwIceBtn {
                             required property var modelData
                             text: modelData.label
                             onTapped: {
@@ -5654,14 +4967,14 @@ AppWindow {
                         }
                     }
                 }
-                Panel {
+                HwPanel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     kicker: qsTr("DEVICES")
                     trailing: win.rgb.n ? qsTr("%1 controller(s)").arg(win.rgb.n) : ""
                     Repeater {
                         model: win.rgb.devices || []
-                        StatLine {
+                        HwStatLine { win: win;
                             required property var modelData
                             label: "#" + modelData.id
                             value: String(modelData.name || qsTr("unnamed device"))
@@ -5955,14 +5268,14 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 2
                     spacing: Theme.s4
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         visible: !!win.batt.present
                         kicker: qsTr("BATTERY HEALTH")
                         trailing: win.batt.name ? String(win.batt.name) : ""
-                        MeterRow {
+                        HwMeterRow { win: win;
                             labelW: 64
                             valueW: 96
                             label: qsTr("Capacity")
@@ -5971,50 +5284,50 @@ AppWindow {
                                    : qsTr("not reported")
                             fill: win.frac(win.batt.full_wh, win.batt.design_wh)
                         }
-                        StatLine {
+                        HwStatLine { win: win;
                             label: qsTr("Health")
                             value: win.hasValue(win.batt.health_pct) ? (win.batt.health_pct + "%") : qsTr("not reported")
                             tone: (win.hasValue(win.batt.health_pct) && win.batt.health_pct < 80) ? Theme.warn : Theme.text
                         }
-                        StatLine { label: qsTr("Cycles"); value: (win.batt.cycle_count !== null && win.batt.cycle_count !== undefined) ? String(win.batt.cycle_count) : qsTr("not reported") }
-                        StatLine { label: qsTr("Charge now"); value: win.hasValue(win.batt.now_wh) ? (Number(win.batt.now_wh).toFixed(1) + " Wh") : qsTr("not reported") }
-                        StatLine { label: qsTr("Technology"); value: win.n(win.batt.technology) }
-                        StatLine { label: qsTr("Cell"); value: win.n(win.batt.model) }
+                        HwStatLine { win: win; label: qsTr("Cycles"); value: (win.batt.cycle_count !== null && win.batt.cycle_count !== undefined) ? String(win.batt.cycle_count) : qsTr("not reported") }
+                        HwStatLine { win: win; label: qsTr("Charge now"); value: win.hasValue(win.batt.now_wh) ? (Number(win.batt.now_wh).toFixed(1) + " Wh") : qsTr("not reported") }
+                        HwStatLine { win: win; label: qsTr("Technology"); value: win.n(win.batt.technology) }
+                        HwStatLine { win: win; label: qsTr("Cell"); value: win.n(win.batt.model) }
                         Item { Layout.fillHeight: true }
                     }
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         visible: !!win.batt.present
                         kicker: qsTr("POWER FLOW")
                         pipKind: win.batt.ac ? "ice" : "magma"
-                        StatLine {
+                        HwStatLine { win: win;
                             label: qsTr("Status")
                             value: win.batt.status ? String(win.batt.status) : "—"
                             strong: true
                         }
-                        StatLine {
+                        HwStatLine { win: win;
                             label: qsTr("AC adapter")
                             value: win.batt.ac === true ? qsTr("connected") : (win.batt.ac === false ? qsTr("on battery") : "—")
                             tone: win.batt.ac === true ? Theme.ok : Theme.text
                         }
-                        StatLine {
+                        HwStatLine { win: win;
                             label: qsTr("Draw")
                             value: (win.batt.power_w !== null && win.batt.power_w !== undefined) ? (Number(win.batt.power_w).toFixed(2) + " W") : qsTr("not reported")
                         }
-                        StatLine {
+                        HwStatLine { win: win;
                             label: qsTr("Voltage")
                             value: win.hasValue(win.batt.voltage_v) ? (Number(win.batt.voltage_v).toFixed(2) + " V") : qsTr("not reported")
                         }
-                        StatLine {
+                        HwStatLine { win: win;
                             label: (win.batt.time_kind === "full") ? qsTr("To full") : qsTr("Remaining")
                             value: win.hasValue(win.batt.time_min) ? (Math.floor(win.batt.time_min / 60) + "h " + (win.batt.time_min % 60) + "m") : qsTr("steady / not discharging")
                         }
-                        StatLine { label: qsTr("Vendor"); value: win.n(win.batt.manufacturer) }
+                        HwStatLine { win: win; label: qsTr("Vendor"); value: win.n(win.batt.manufacturer) }
                         Item { Layout.fillHeight: true }
                     }
-                    Panel {
+                    HwPanel {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         visible: !win.batt.present
@@ -6109,7 +5422,7 @@ AppWindow {
                             { id: "pid", label: qsTr("PID") },
                             { id: "name", label: qsTr("Name") }
                         ]
-                        IceBtn {
+                        HwIceBtn {
                             required property var modelData
                             text: modelData.label
                             checked: win.procSort === modelData.id
@@ -6377,7 +5690,7 @@ AppWindow {
                                     spacing: 1
                                     Repeater {
                                         model: win.selDev ? win.selDev.props : []
-                                        PropLine { required property var modelData; label: modelData[0]; value: String(modelData[1]) }
+                                        HwPropLine { win: win; required property var modelData; label: modelData[0]; value: String(modelData[1]) }
                                     }
                                 }
                             }
@@ -6391,8 +5704,8 @@ AppWindow {
                         spacing: Theme.s2
                         readonly property string mod: win.selDev ? win.firstModule(win.selDev) : ""
                         AppCap { label: qsTr("Driver") }
-                        PropLine { label: qsTr("Driver"); value: win.selDev ? (win.selDev.driver || qsTr("none")) : ""; warn: !!win.selDev && !win.selDev.driver }
-                        PropLine { label: qsTr("Kernel module"); value: win.selDev ? (win.selDev.module || "—") : "" }
+                        HwPropLine { win: win; label: qsTr("Driver"); value: win.selDev ? (win.selDev.driver || qsTr("none")) : ""; warn: !!win.selDev && !win.selDev.driver }
+                        HwPropLine { win: win; label: qsTr("Kernel module"); value: win.selDev ? (win.selDev.module || "—") : "" }
                         Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -6409,13 +5722,13 @@ AppWindow {
                                     spacing: 1
                                     Repeater {
                                         model: (win.selDev && win.modInfo && win.modInfo.name === win.firstModule(win.selDev)) ? (win.modInfo.fields || []) : []
-                                        PropLine {
+                                        HwPropLine { win: win;
                                             required property var modelData
                                             label: String(modelData[0]).charAt(0).toUpperCase() + String(modelData[0]).slice(1)
                                             value: String(modelData[1])
                                         }
                                     }
-                                    PropLine {
+                                    HwPropLine { win: win;
                                         visible: !!(win.selDev && win.modInfo && win.modInfo.name === win.firstModule(win.selDev) && (win.modInfo.params || []).length)
                                         label: qsTr("Parameters")
                                         value: (win.modInfo && win.modInfo.params) ? win.modInfo.params.map(function (p) { return p[0] + " = " + p[1]; }).join("\n") : ""
@@ -6440,14 +5753,14 @@ AppWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s3
-                    IceBtn { text: qsTr("Copy all"); onTapped: { win.copyText(win.devText(win.selDev)); win.note = qsTr("Copied %1").arg(win.selDev.name); } }
-                    IceBtn {
+                    HwIceBtn { text: qsTr("Copy all"); onTapped: { win.copyText(win.devText(win.selDev)); win.note = qsTr("Copied %1").arg(win.selDev.name); } }
+                    HwIceBtn {
                         visible: !!win.selDev && win.firstModule(win.selDev).length > 0
                         text: qsTr("Open in Drivers")
                         onTapped: { var m = win.firstModule(win.selDev); win.propsOpen = false; win.showDriver(m); }
                     }
                     Item { Layout.fillWidth: true }
-                    IceBtn { text: qsTr("Close"); primary: true; onTapped: { win.propsOpen = false; win.focusContent(); } }
+                    HwIceBtn { text: qsTr("Close"); primary: true; onTapped: { win.propsOpen = false; win.focusContent(); } }
                 }
             }
         }
