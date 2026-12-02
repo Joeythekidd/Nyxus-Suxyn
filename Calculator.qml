@@ -21,6 +21,7 @@ import QtQuick
 import QtQuick.Layouts
 import "CalcEngine.js" as Eng
 import "CalcUnits.js" as Units
+import "CalcProg.js" as Pg
 
 AppWindow {
     id: win
@@ -28,7 +29,8 @@ AppWindow {
     titleText: qsTr("Calculator")
     iconName: "nyxus-calculator"
     subtitleText: win.mode === "convert" ? (win.cvCat.asOf ? win.cvCat.name + " \u00B7 " + win.cvCat.asOf : win.cvCat.name)
-                : win.mode === "scientific" ? (win.degrees ? qsTr("DEG") : qsTr("RAD")) : ""
+                : win.mode === "scientific" ? (win.degrees ? qsTr("DEG") : qsTr("RAD"))
+                : win.mode === "programmer" ? Pg.baseName(win.pgBase) + " \u00B7 " + Pg.wordName(win.pgWord) : ""
     open: Bus.calculatorOpen
     onDismissed: Bus.calculatorOpen = false
 
@@ -45,7 +47,7 @@ AppWindow {
     readonly property int historyMax: Math.round(SettingsStore.numberValue("app_calc_history_max", 100))
 
     // ── calculator state ────────────────────────────────────────────────────
-    property string mode: "standard"          // standard | scientific | convert
+    property string mode: "standard"          // standard | scientific | programmer | convert
     property bool panelOpen: false            // the history / memory panel replaces the keys
     property string panelTab: "history"       // history | memory
     property string expr: ""                  // the sum being typed (internal spelling: × ÷ − ^ π sqrt( ...)
@@ -66,6 +68,22 @@ AppWindow {
     property string notice: ""                // a transient "Copied"
     property int recallIdx: -1                // Up / Down walk through the tape
 
+    // ── programmer state ────────────────────────────────────────────────────
+    // A value is a 64-bit two's-complement pattern { h, l } (CalcProg.js); every number is wrapped to pgWord bits.
+    readonly property bool prog: win.mode === "programmer"
+    property int pgBase: 16                   // the INPUT base: 16 | 10 | 8 | 2
+    property int pgWord: 64                   // 64 QWORD | 32 DWORD | 16 WORD | 8 BYTE
+    property var pgToks: []                   // the sum so far: { t:"n", v } | { t:"o", o } | { t:"(" } | { t:")" }
+    property string pgCur: ""                 // the number being typed, in pgBase (decimal may carry a "-")
+    property bool pgHasCur: false
+    property bool pgReplace: false            // NOT / +- / a bit flip made pgCur: the next digit starts a new number
+    property bool pgAwait: false              // "=" was just pressed: pgVal is the answer
+    property var pgVal: ({ h: 0, l: 0 })      // the last operand or answer shown when nothing is being typed
+    property var pgRepeat: null               // { o, rhs } so that "=" again repeats the last step
+    property string pgShift: "arith"          // what << and >> do: arith | logic | rot | rotc
+    property bool pgCarry: false              // the carry flag the rotate-through-carry shifts use
+    property bool pgBits: false               // the bit-toggling keypad replaces the number pad
+
     // ── converter state ─────────────────────────────────────────────────────
     property var ratesFeed: null              // from ~/.cache/nyxus/rates.json when something provides one
     readonly property var cvCats: Units.categories(win.ratesFeed)
@@ -85,13 +103,15 @@ AppWindow {
     // ── what the display shows ──────────────────────────────────────────────
     readonly property var opts: ({ degrees: win.degrees, ans: win.lastValue })
     readonly property string bigText: win.errText !== "" ? win.errText
+                                    : win.prog ? win.pgBig
                                     : win.awaiting ? Eng.format(win.lastValue, { group: win.group, precision: win.precision })
                                     : win.expr === "" ? "0"
                                     : win.previewText !== "" ? win.previewText : "0"
-    readonly property string exprText: win.awaiting ? Eng.pretty(win.doneExpr, win.group) + " ="
+    readonly property string exprText: win.prog ? win.pgExprText : win.awaiting ? Eng.pretty(win.doneExpr, win.group) + " ="
                                                     : Eng.pretty(win.expr, win.group)
     // the number the memory keys act on: the answer on screen, else the live preview, else 0
     readonly property real shownValue: {
+        if (win.prog) return Number(Pg.signedDec(win.pgShown, win.pgWord));
         if (win.awaiting) return win.lastValue;
         var p = win.expr === "" ? null : Eng.preview(win.expr, win.opts);
         return p ? p.value : 0;
@@ -280,6 +300,7 @@ AppWindow {
         win.flash(k);
         win.errText = "";
         if (win.mode === "convert") { win.cvPress(k); return; }
+        if (win.prog) { win.pgPress(k); return; }
         if (k === "C") { win.expr = ""; win.doneExpr = ""; win.awaiting = false; win.previewText = ""; win.recallIdx = -1; return; }
         if (k === "=") { win.evaluateNow(); return; }
         if (k === "\u232B") {
@@ -317,7 +338,7 @@ AppWindow {
     // test hooks (the harness drives these; nothing in the window calls them)
     function dump() {
         return JSON.stringify({ expr: win.expr, big: win.bigText, line: win.exprText, awaiting: win.awaiting, err: win.errText,
-                                mem: win.memList, tape: win.tape.length, mode: win.mode,
+                                mem: win.memList, tape: win.tape.length, mode: win.mode, pg: win.prog ? win.pgDump() : null,
                                 cv: { cat: win.cvCatId, from: win.cvFrom, to: win.cvTo, text: win.cvText,
                                       result: win.cvResult === null ? null : win.fmt(win.cvResult), rows: win.cvUnits.length } });
     }
@@ -333,6 +354,7 @@ AppWindow {
         win.expr = ""; win.doneExpr = ""; win.awaiting = false; win.previewText = ""; win.errText = ""; win.haveAns = false;
         win.lastValue = 0; win.lastRaw = ""; win.repeatTail = ""; win.memList = []; win.tape = []; win.second = false; win.hyper = false;
         win.cvText = "1"; win.mode = "standard"; win.panelOpen = false;
+        win.pgClear(); win.pgBase = 16; win.pgWord = 64; win.pgShift = "arith"; win.pgCarry = false; win.pgBits = false;
     }
     function recall(delta) {
         if (win.tape.length === 0) return;
@@ -398,6 +420,7 @@ AppWindow {
     function recallValue(v) {
         var raw = Eng.raw(v);
         if (win.mode === "convert") { win.cvText = raw.replace("E-", "e-").replace("E", "e"); return; }
+        if (win.prog) { win.pgLoadNumber(v); return; }
         if (win.awaiting) win.startNew(raw);
         else win.expr += (win.endsOperand() ? "\u00D7" : "") + (v < 0 ? "(" + raw + ")" : raw);
     }
@@ -416,11 +439,13 @@ AppWindow {
     function reuse(raw) {
         if (!raw || !String(raw).length) return;
         if (win.mode === "convert") { win.cvText = String(raw); return; }
+        if (win.prog) { win.pgLoadNumber(Number(String(raw).replace("E", "e"))); win.panelOpen = false; return; }
         if (win.awaiting) win.startNew(String(raw));
         else win.expr += (win.endsOperand() ? "\u00D7" : "") + String(raw);
         win.panelOpen = false;
     }
     function editSum(e) {
+        if (win.prog) win.mode = "standard";
         if (win.mode === "convert") win.mode = "standard";
         win.startNew(String(e));
         win.panelOpen = false;
@@ -443,6 +468,7 @@ AppWindow {
             if (win.cvResult !== null) win.copyText(Eng.raw(win.cvResult));
             return;
         }
+        if (win.prog) { win.pgCopy(win.pgBase, false); return; }
         var t = win.awaiting ? win.lastRaw : (win.shownValue !== 0 || win.expr !== "" ? Eng.raw(win.shownValue) : "0");
         win.copyText(t);
     }
@@ -453,6 +479,7 @@ AppWindow {
     function acceptPaste(raw) {
         var t = String(raw).trim().replace(/(\d),(?=\d{3}(?!\d))/g, "$1");
         if (t.length === 0 || t.length > 200) return;
+        if (win.prog) { win.pgPaste(String(raw)); return; }
         if (win.mode === "convert") {
             if (/^-?\d*\.?\d+$/.test(t.replace(/\u2212/g, "-"))) { win.cvText = t.replace(/\u2212/g, "-"); }
             return;
@@ -460,6 +487,318 @@ AppWindow {
         if (!Eng.evaluate(t, win.opts).ok && !Eng.preview(t, win.opts)) return;
         if (win.awaiting) win.startNew(t);
         else win.expr += t;
+    }
+
+    // ═════════════ programmer mode ═════════════
+    // Words: HEX/DEC/OCT/BIN show the same pattern four ways; DEC reads it SIGNED, the others as the bare bits. The
+    // word size is a hard wall: every number, operand and answer is wrapped to it (127 + 1 in a BYTE is -128).
+    readonly property var pgShown: win.pgHasCur ? Pg.parse(win.pgCur, win.pgBase, win.pgWord).v : win.pgVal
+    function pgText(v, b) { return Pg.toStr(v, b, win.pgWord, b === 10); }
+    function pgPlain(v, b) { return win.pgText(v, b); }
+    function pgPretty(v, b) { return Pg.pretty(win.pgText(v, b), b, win.group); }
+    readonly property string pgBig: win.pgHasCur ? Pg.pretty(win.pgCur, win.pgBase, win.group) : win.pgPretty(win.pgVal, win.pgBase)
+    readonly property string pgExprText: win.pgToks.length === 0 ? ""
+        : Pg.render(win.pgToks, win.pgBase, win.pgWord, win.group) + (win.pgAwait ? " =" : "")
+    // the four rows under the display; BIN is padded to the whole word and grouped in nibbles, as Windows shows it
+    readonly property var pgRows: {
+        var v = win.pgShown, out = [], bs = [16, 10, 8, 2];
+        for (var i = 0; i < 4; i++) {
+            var b = bs[i], t = win.pgText(v, b), shown;
+            if (b === 2) {
+                while (t.length < win.pgWord) t = "0" + t;
+                shown = Pg.pretty(t, 2, true);
+                if (win.pgWord === 64) { var parts = shown.split(" "); shown = parts.slice(0, 8).join(" ") + "\n" + parts.slice(8).join(" "); }
+            } else shown = Pg.pretty(t, b, win.group);
+            out.push({ b: b, name: Pg.baseName(b), plain: t, text: shown });
+        }
+        return out;
+    }
+    function pgDump() {
+        var rows = {};
+        for (var i = 0; i < win.pgRows.length; i++) rows[win.pgRows[i].name] = win.pgRows[i].plain;
+        return { base: Pg.baseName(win.pgBase), word: win.pgWord, cur: win.pgHasCur ? win.pgCur : null, expr: win.pgExprText,
+                 big: win.pgBig, rows: rows, awaiting: win.pgAwait, shift: win.pgShift, carry: win.pgCarry, bits: win.pgBits };
+    }
+    function pgFresh() {
+        win.pgToks = []; win.pgAwait = false; win.pgHasCur = false; win.pgCur = ""; win.pgRepeat = null; win.pgReplace = false;
+    }
+    function pgClear() { win.pgFresh(); win.pgVal = Pg.ZERO; win.recallIdx = -1; }
+    function pressClear() { if (win.prog) { win.errText = ""; win.flash("clr"); win.pgClear(); } else win.press("C"); }
+    function pgSetCur(v) { win.pgCur = win.pgText(v, win.pgBase); win.pgHasCur = true; }
+    function pgPush(tok) { var t = win.pgToks.slice(); t.push(tok); win.pgToks = t; }
+    function pgLast() { return win.pgToks.length ? win.pgToks[win.pgToks.length - 1] : null; }
+    function pgCommit() {
+        if (!win.pgHasCur) return false;
+        var r = Pg.parse(win.pgCur, win.pgBase, win.pgWord);
+        win.pgPush({ t: "n", v: r.v });
+        win.pgVal = r.v; win.pgHasCur = false; win.pgCur = ""; win.pgReplace = false;
+        return true;
+    }
+    function pgOpen() {
+        var n = 0, t = win.pgToks;
+        for (var i = 0; i < t.length; i++) { if (t[i].t === "(") n++; else if (t[i].t === ")") n--; }
+        return n;
+    }
+
+    function pgDigit(k) {
+        var d = Pg.digitVal(k);
+        if (d < 0 || d >= win.pgBase) return;
+        if (win.pgAwait) win.pgFresh();
+        else if (win.pgReplace) { win.pgHasCur = false; win.pgCur = ""; }
+        win.pgReplace = false;
+        var last = win.pgLast();
+        if (last && (last.t === "n" || last.t === ")")) return;
+        var cur = win.pgHasCur ? win.pgCur : "";
+        if (cur === "0" || cur === "-0") cur = cur.slice(0, -1);
+        var nx = cur + k.toUpperCase();
+        var r = Pg.parse(nx, win.pgBase, win.pgWord);
+        if (!r.ok) return;
+        // decimal is read signed: a bare positive number may not spill into the sign bit (200 does not fit a BYTE; -128 does)
+        if (win.pgBase === 10 && nx.charAt(0) !== "-" && Pg.isNeg(r.v, win.pgWord)) return;
+        win.pgCur = nx; win.pgHasCur = true;
+    }
+    function pgOp(o) {
+        win.pgReplace = false;
+        if (win.pgAwait) { win.pgToks = [{ t: "n", v: win.pgVal }]; win.pgAwait = false; win.pgRepeat = null; }
+        else if (win.pgHasCur) win.pgCommit();
+        else {
+            var last = win.pgLast();
+            if (last === null) win.pgPush({ t: "n", v: win.pgVal });
+            else if (last.t === "o") { var t = win.pgToks.slice(); t[t.length - 1] = { t: "o", o: o }; win.pgToks = t; return; }
+            else if (last.t === "(") win.pgPush({ t: "n", v: Pg.ZERO });
+        }
+        win.pgPush({ t: "o", o: o });
+    }
+    // NOT and +/- act on the number on screen at once and leave it to be typed over or used
+    function pgUnary(fn) {
+        var v;
+        if (win.pgAwait) { v = win.pgVal; win.pgFresh(); }
+        else v = win.pgShown;
+        var last = win.pgLast();
+        if (last && (last.t === "n" || last.t === ")")) return;
+        win.pgSetCur(fn(v));
+        win.pgReplace = true;
+    }
+    function pgParen(c) {
+        win.pgReplace = false;
+        var last = win.pgLast();
+        if (c === "(") {
+            if (win.pgAwait) win.pgFresh();
+            if (win.pgHasCur) return;
+            last = win.pgLast();
+            if (last && (last.t === "n" || last.t === ")")) return;
+            win.pgPush({ t: "(" });
+        } else {
+            if (win.pgAwait || win.pgOpen() <= 0) return;
+            win.pgCommit();
+            last = win.pgLast();
+            if (!last || last.t === "o" || last.t === "(") return;
+            win.pgPush({ t: ")" });
+        }
+    }
+    function pgBackspace() {
+        win.pgReplace = false;
+        if (win.pgAwait) {
+            win.pgCur = win.pgText(win.pgVal, win.pgBase); win.pgHasCur = true;
+            win.pgToks = []; win.pgAwait = false; win.pgRepeat = null;
+        }
+        if (!win.pgHasCur) return;
+        var c = win.pgCur.slice(0, -1);
+        win.pgCur = (c === "" || c === "-") ? "0" : c;
+    }
+    function pgEquals() {
+        win.pgReplace = false;
+        if (win.pgAwait) {
+            if (win.pgRepeat === null) return;
+            win.pgFinish([{ t: "n", v: win.pgVal }, { t: "o", o: win.pgRepeat.o }, { t: "n", v: win.pgRepeat.rhs }]);
+            return;
+        }
+        win.pgCommit();
+        var t = win.pgToks.slice();
+        if (t.length === 0) return;
+        var last = t[t.length - 1];
+        if (last.t === "o") t.push({ t: "n", v: win.pgVal });
+        else if (last.t === "(") t.push({ t: "n", v: Pg.ZERO });
+        var open = 0;
+        for (var i = 0; i < t.length; i++) { if (t[i].t === "(") open++; else if (t[i].t === ")") open--; }
+        while (open-- > 0) t.push({ t: ")" });
+        if (t.length === 1 && t[0].t === "n") { win.pgToks = []; win.pgVal = t[0].v; return; }
+        win.pgFinish(t);
+    }
+    function pgFinish(t) {
+        var res = Pg.evaluate(t, win.pgWord, win.pgCarry);
+        if (!res.ok) { win.errText = res.error; win.pgFresh(); return; }
+        win.pgRecord(t, res.v);
+        win.pgToks = t; win.pgVal = res.v; win.pgCarry = res.carry; win.pgAwait = true;
+        win.pgHasCur = false; win.pgCur = "";
+        win.pgRepeat = (t.length === 3 && t[1].t === "o") ? { o: t[1].o, rhs: t[2].v } : null;
+    }
+    function pgRecord(t, v) {
+        var next = win.tape.slice();
+        next.unshift({ expr: Pg.render(t, win.pgBase, win.pgWord, false), result: win.pgPretty(v, win.pgBase),
+                       raw: Pg.signedDec(v, win.pgWord), at: Date.now(),
+                       pg: { base: win.pgBase, word: win.pgWord, toks: Pg.pack(t), h: v.h, l: v.l, plain: win.pgText(v, win.pgBase) } });
+        var cap = Math.max(10, win.historyMax);
+        if (next.length > cap) next = next.slice(0, cap);
+        win.tape = next;
+        win.recallIdx = -1;
+        win.markDirty();
+        if (win.copyOnEquals) Quickshell.execDetached(["wl-copy", "-n", "--", win.pgText(v, win.pgBase)]);
+    }
+
+    function pgShiftOp(dir) {
+        var k = win.pgShift;
+        win.pgOp(dir === "L" ? (k === "rot" ? "ROL" : k === "rotc" ? "RCL" : "LSH")
+                             : (k === "rot" ? "ROR" : k === "rotc" ? "RCR" : k === "logic" ? "RSHL" : "RSH"));
+    }
+    function pgPress(k) {
+        if (k.length === 1 && Pg.digitVal(k) >= 0) { win.pgDigit(k); return; }
+        switch (k) {
+        case "clr": win.pgClear(); return;
+        case "⌫": win.pgBackspace(); return;
+        case "=": win.pgEquals(); return;
+        case "±": win.pgUnary(function (v) { return Pg.neg(v, win.pgWord); }); return;
+        case "NOT": win.pgUnary(function (v) { return Pg.not(v, win.pgWord); }); return;
+        case "(": case ")": win.pgParen(k); return;
+        case "+": win.pgOp("ADD"); return;
+        case "−": win.pgOp("SUB"); return;
+        case "×": win.pgOp("MUL"); return;
+        case "÷": win.pgOp("DIV"); return;
+        case "MOD": case "AND": case "OR": case "XOR": case "NAND": case "NOR": win.pgOp(k); return;
+        case "LSH": win.pgShiftOp("L"); return;
+        case "RSH": win.pgShiftOp("R"); return;
+        case "bits": win.pgBits = !win.pgBits; return;
+        }
+        if (/^w(64|32|16|8)$/.test(k)) { win.pgSetWord(Number(k.slice(1))); return; }
+        if (/^s(arith|logic|rot|rotc)$/.test(k)) { win.pgShift = k.slice(1); win.markDirty(); return; }
+    }
+    // a keyboard press in programmer mode; true when it was used. (Enter, Esc, Backspace, Delete, F9, Ctrl+ keys are shared and handled above.)
+    function pgKey(e) {
+        var bases = {}; bases[Qt.Key_F5] = 16; bases[Qt.Key_F6] = 10; bases[Qt.Key_F7] = 8; bases[Qt.Key_F8] = 2;
+        var words = {}; words[Qt.Key_F12] = 64; words[Qt.Key_F2] = 32; words[Qt.Key_F3] = 16; words[Qt.Key_F4] = 8;
+        if (bases[e.key] !== undefined) { win.pgSetBase(bases[e.key]); return true; }
+        if (words[e.key] !== undefined) { win.pgSetWord(words[e.key]); return true; }
+        var t = e.text;
+        if (t.length !== 1) return false;
+        if (/[0-9a-fA-F]/.test(t)) { win.press(t.toUpperCase()); return true; }
+        var map = { "+": "+", "-": "−", "−": "−", "*": "×", "×": "×", "/": "÷", "÷": "÷",
+                    "%": "MOD", "m": "MOD", "M": "MOD", "&": "AND", "|": "OR", "^": "XOR", "~": "NOT", "<": "LSH", ">": "RSH",
+                    "n": "NAND", "N": "NAND", "o": "NOR", "O": "NOR", "(": "(", ")": ")", "=": "=" };
+        if (map[t] === undefined) return false;
+        win.press(map[t]);
+        return true;
+    }
+    function pgSetBase(b) {
+        if (b === win.pgBase) return;
+        var keep = win.pgHasCur ? Pg.parse(win.pgCur, win.pgBase, win.pgWord).v : null;
+        win.pgBase = b;
+        if (keep !== null) win.pgSetCur(keep);
+        win.markDirty();
+        padFocus.forceActiveFocus();
+    }
+    // a smaller word cuts the high bits off; a larger one keeps the bit pattern (zero-extended)
+    function pgSetWord(w) {
+        if (w === win.pgWord) return;
+        var keep = win.pgHasCur ? Pg.parse(win.pgCur, win.pgBase, win.pgWord).v : null;
+        win.pgWord = w;
+        win.pgVal = Pg.mask(win.pgVal, w);
+        var t = win.pgToks.slice();
+        for (var i = 0; i < t.length; i++) if (t[i].t === "n") t[i] = { t: "n", v: Pg.mask(t[i].v, w) };
+        win.pgToks = t;
+        if (win.pgRepeat) win.pgRepeat = { o: win.pgRepeat.o, rhs: Pg.mask(win.pgRepeat.rhs, w) };
+        if (keep !== null) win.pgSetCur(Pg.mask(keep, w));
+        win.markDirty();
+        padFocus.forceActiveFocus();
+    }
+    function pgFlip(i) {
+        if (i < 0 || i >= win.pgWord) return;
+        var v;
+        if (win.pgAwait) { v = win.pgVal; win.pgFresh(); } else v = win.pgShown;
+        var last = win.pgLast();
+        if (last && (last.t === "n" || last.t === ")")) return;
+        win.pgSetCur(Pg.flip(v, i, win.pgWord));
+        win.pgReplace = true;
+        padFocus.forceActiveFocus();
+    }
+    function pgLoadValue(v) {
+        if (win.pgAwait) win.pgFresh();
+        var last = win.pgLast();
+        if (last && (last.t === "n" || last.t === ")")) return;
+        win.pgSetCur(Pg.mask(v, win.pgWord));
+        win.pgReplace = true;
+    }
+    function pgLoadNumber(n) { win.pgLoadValue(Pg.fromNumber(n, win.pgWord)); }
+    function pgCopy(b, prefixed) {
+        var t = win.pgText(win.pgShown, b);
+        win.copyText((prefixed ? Pg.prefix(b) : "") + t);
+    }
+    function pgPaste(raw) {
+        var c = Pg.cleanPaste(raw, win.pgBase);
+        if (c.text === "" || c.text.length > 80) return;
+        var b = c.base, r = Pg.parse(c.text, b, win.pgWord);
+        if (!r.ok && b === win.pgBase && /^-?[0-9]+$/.test(c.text)) { b = 10; r = Pg.parse(c.text, 10, win.pgWord); }
+        if (!r.ok) return;
+        if (win.pgAwait) win.pgFresh();
+        var last = win.pgLast();
+        if (last && (last.t === "n" || last.t === ")")) return;
+        var keepToks = win.pgToks;
+        win.pgBase = b;
+        win.pgToks = keepToks;
+        win.pgSetCur(r.v);
+        win.pgReplace = true;
+    }
+    // the copy items shared by the display and the base rows
+    function pgMenu(first) {
+        var items = [];
+        if (first) items.push(first);
+        var rows = win.pgRows;
+        for (var i = 0; i < rows.length; i++) {
+            (function (r) {
+                items.push({ label: qsTr("Copy ") + r.name + "  " + (r.plain.length > 18 ? r.plain.slice(0, 17) + "…" : r.plain),
+                             action: function () { win.pgCopy(r.b, false); } });
+            })(rows[i]);
+        }
+        items.push({ label: qsTr("Copy HEX with 0x prefix"), action: function () { win.pgCopy(16, true); } });
+        items.push({ label: qsTr("Copy all four bases"), action: function () {
+            var l = [];
+            for (var j = 0; j < rows.length; j++) l.push(rows[j].name + " " + rows[j].plain);
+            win.copyText(l.join("\n"));
+        } });
+        items.push({ label: qsTr("Paste"), action: function () { win.pasteNumber(); } });
+        return items;
+    }
+
+    // ── history entries remember their base and word ────────────────────────
+    function cleanPg(x) {
+        if (!x || typeof x !== "object" || !Array.isArray(x.toks)) return null;
+        if ([16, 10, 8, 2].indexOf(x.base) < 0 || [64, 32, 16, 8].indexOf(x.word) < 0) return null;
+        return { base: x.base, word: x.word, toks: x.toks, h: Number(x.h) >>> 0, l: Number(x.l) >>> 0, plain: String(x.plain || "") };
+    }
+    function entryCopyText(e) { return e.pg ? e.pg.plain : (e.raw || String(e.result).replace(/,/g, "")); }
+    // tapping a line uses its answer: a programmer line brings its base and word back with it
+    function useEntry(e) {
+        if (!e) return;
+        if (e.pg) {
+            if (!win.prog) { win.reuse(e.raw); return; }
+            win.pgWord = e.pg.word; win.pgBase = e.pg.base;
+            win.pgVal = Pg.mask(Pg.mk(e.pg.h, e.pg.l), e.pg.word);
+            win.pgLoadValue(win.pgVal);
+            win.panelOpen = false;
+            return;
+        }
+        win.reuse(e.raw || String(e.result).replace(/,/g, ""));
+    }
+    function editEntry(e) {
+        if (!e) return;
+        if (!e.pg) { win.editSum(e.expr); return; }
+        win.setMode("programmer");
+        win.pgWord = e.pg.word; win.pgBase = e.pg.base;
+        win.pgFresh();
+        var t = Pg.unpack(e.pg.toks, e.pg.word);
+        win.pgToks = t;
+        var last = t.length ? t[t.length - 1] : null;
+        if (last && last.t === "n") { win.pgToks = t.slice(0, -1); win.pgSetCur(last.v); win.pgVal = last.v; }
+        win.panelOpen = false;
     }
 
     // ── keyboard ────────────────────────────────────────────────────────────
@@ -483,6 +822,7 @@ AppWindow {
             case Qt.Key_1: win.setMode("standard"); break;
             case Qt.Key_2: win.setMode("scientific"); break;
             case Qt.Key_3: win.setMode("convert"); break;
+            case Qt.Key_4: win.setMode("programmer"); break;
             default: return;
             }
             e.accepted = true;
@@ -490,14 +830,15 @@ AppWindow {
         }
         if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { win.press("="); e.accepted = true; return; }
         if (e.key === Qt.Key_Escape) {
-            if (win.panelOpen) win.panelOpen = false; else win.press("C");
+            if (win.panelOpen) win.panelOpen = false; else win.pressClear();
             e.accepted = true; return;
         }
-        if (e.key === Qt.Key_Delete) { win.press("C"); e.accepted = true; return; }
+        if (e.key === Qt.Key_Delete) { win.pressClear(); e.accepted = true; return; }
         if (e.key === Qt.Key_Backspace) { win.press("\u232B"); e.accepted = true; return; }
         if (e.key === Qt.Key_F9) { win.press("\u00B1"); e.accepted = true; return; }
-        if (e.key === Qt.Key_Up) { if (win.mode !== "convert") { win.recall(1); e.accepted = true; } return; }
-        if (e.key === Qt.Key_Down) { if (win.mode !== "convert") { win.recall(-1); e.accepted = true; } return; }
+        if (e.key === Qt.Key_Up) { if (win.mode !== "convert" && !win.prog) { win.recall(1); e.accepted = true; } return; }
+        if (e.key === Qt.Key_Down) { if (win.mode !== "convert" && !win.prog) { win.recall(-1); e.accepted = true; } return; }
+        if (win.prog) { if (win.pgKey(e)) e.accepted = true; return; }
         if (t.length !== 1) return;
         if (win.mode === "convert") {
             if ("0123456789.".indexOf(t) >= 0) win.press(t);
@@ -617,6 +958,7 @@ AppWindow {
             cat: win.cvCatId,
             prefs: win.cvPrefs,
             mem: win.memList,
+            pg: { base: win.pgBase, word: win.pgWord, shift: win.pgShift },
             tape: win.keepHistory ? win.tape.slice(0, Math.max(10, win.historyMax)) : []
         };
         stateFile.setText(JSON.stringify(doc));
@@ -626,21 +968,26 @@ AppWindow {
     function applyStartMode() {
         var start = SettingsStore.stringValue("app_calc_start_mode", "Last used");
         win.mode = start === "Standard" ? "standard" : start === "Scientific" ? "scientific"
-                 : start === "Convert" ? "convert" : win.lastMode;
+                 : start === "Convert" ? "convert" : start === "Programmer" ? "programmer" : win.lastMode;
         win.startApplied = true;
     }
     function readState(text) {
         var d;
         try { d = JSON.parse(text); } catch (e) { return; }
         if (!d || d.v !== 1) return;
-        if (d.mode === "standard" || d.mode === "scientific" || d.mode === "convert") win.lastMode = d.mode;
+        if (d.mode === "standard" || d.mode === "scientific" || d.mode === "convert" || d.mode === "programmer") win.lastMode = d.mode;
+        if (d.pg && typeof d.pg === "object") {
+            if ([16, 10, 8, 2].indexOf(d.pg.base) >= 0) win.pgBase = d.pg.base;
+            if ([64, 32, 16, 8].indexOf(d.pg.word) >= 0) win.pgWord = d.pg.word;
+            if (["arith", "logic", "rot", "rotc"].indexOf(d.pg.shift) >= 0) win.pgShift = d.pg.shift;
+        }
         if (!win.startApplied) win.applyStartMode();
         if (typeof d.cat === "string") win.cvCatId = d.cat;
         if (d.prefs && typeof d.prefs === "object") win.cvPrefs = d.prefs;
         if (Array.isArray(d.mem)) win.memList = d.mem.filter(function (x) { return typeof x === "number" && isFinite(x); });
         if (Array.isArray(d.tape) && win.keepHistory)
             win.tape = d.tape.filter(function (x) { return x && typeof x.expr === "string" && typeof x.result === "string"; })
-                             .map(function (x) { return { expr: x.expr, result: x.result, raw: String(x.raw || ""), at: Number(x.at || 0) }; });
+                             .map(function (x) { return { expr: x.expr, result: x.result, raw: String(x.raw || ""), at: Number(x.at || 0), pg: win.cleanPg(x.pg) }; });
     }
 
     Timer { id: startTimer; interval: 300; onTriggered: if (!win.startApplied) win.applyStartMode() }
@@ -694,6 +1041,21 @@ AppWindow {
         function reuse(raw: string): string { win.reuse(raw); return win.expr; }
         function mode(m: string): string { win.setMode(m); return win.mode; }
         function state(): string { return win.expr + " | " + win.bigText + " | raw=" + win.lastRaw + " | tape=" + win.tape.length + " | mem=" + win.memList.length; }
+        function dump(): string { return win.dump(); }
+        function menuitems(): string { return JSON.stringify(win.pgMenu(null).map(function (m) { return m.label; })); }
+        function menucall(i: string): string { var m = win.pgMenu(null); m[Number(i)].action(); return m[Number(i)].label; }
+        function pastetext(s: string): string { win.acceptPaste(s); return win.bigText; }
+        function clear(): string { win.pressClear(); return win.bigText; }
+        function base(b: string): string { win.pgSetBase(Number(b)); return Pg.baseName(win.pgBase); }
+        function word(w: string): string { win.pgSetWord(Number(w)); return Pg.wordName(win.pgWord); }
+        function shift(k: string): string { win.pgShift = k; return win.pgShift; }
+        function flip(i: string): string { win.pgFlip(Number(i)); return win.pgBig; }
+        function bits(on: string): string { win.pgBits = on === "1" || on === "true"; return String(win.pgBits); }
+        function type(s: string): string { win.typeText(s); return win.exprText + " | " + win.bigText; }
+        function panel(on: string): string { win.panelOpen = on === "1"; return String(win.panelOpen); }
+        function tape(): string { return JSON.stringify(win.tape); }
+        function useEntry(i: string): string { win.useEntry(win.tape[Number(i)]); return win.exprText + " | " + win.bigText; }
+        function editEntry(i: string): string { win.editEntry(win.tape[Number(i)]); return win.exprText + " | " + win.bigText; }
     }
 
     Process {
@@ -902,10 +1264,11 @@ AppWindow {
             AppBar {
                 Layout.fillWidth: true
                 AppSeg {
-                    small: win.width < 400
+                    small: win.width < 480
                     options: [
                         { value: "standard", label: qsTr("Standard") },
-                        { value: "scientific", label: qsTr("Scientific") },
+                        { value: "scientific", label: qsTr("Sci") },
+                        { value: "programmer", label: qsTr("Prog") },
                         { value: "convert", label: qsTr("Convert") }
                     ]
                     value: win.mode
@@ -925,7 +1288,7 @@ AppWindow {
             Item {
                 id: display
                 Layout.fillWidth: true
-                Layout.preferredHeight: win.displayH
+                Layout.preferredHeight: win.prog ? 92 : win.displayH
                 visible: win.mode !== "convert"
 
                 StartSlab {
@@ -943,7 +1306,13 @@ AppWindow {
                     width: parent.width - 2 * Theme.s5
                     height: 22
                     spacing: Theme.s3
-                    DispChip { text: win.degrees ? qsTr("DEG") : qsTr("RAD"); onTapped: win.toggleAngle() }
+                    DispChip { visible: !win.prog; text: win.degrees ? qsTr("DEG") : qsTr("RAD"); onTapped: win.toggleAngle() }
+                    DispChip {
+                        visible: win.prog && win.pgShift === "rotc"
+                        text: qsTr("CARRY ") + (win.pgCarry ? "1" : "0")
+                        on: win.pgCarry
+                        onTapped: win.pgCarry = !win.pgCarry
+                    }
                     DispChip { text: "1,000"; on: win.group; onTapped: win.toggleGroup() }
                     DispChip {
                         visible: win.memList.length > 0
@@ -976,7 +1345,7 @@ AppWindow {
                     width: parent.width - 2 * Theme.s5
                     height: 22
                     text: win.exprText === "" ? " " : win.exprText
-                    color: win.awaiting ? Theme.textMuted : Theme.text
+                    color: (win.prog ? win.pgAwait : win.awaiting) ? Theme.textMuted : Theme.text
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tHead
                     horizontalAlignment: Text.AlignRight
@@ -993,9 +1362,10 @@ AppWindow {
                     width: parent.width - 2 * Theme.s5
                     height: parent.height - y - Theme.s4
                     text: win.bigText
-                    color: win.errText !== "" ? Theme.danger : win.awaiting ? Theme.text : Theme.textMuted
+                    color: win.errText !== "" ? Theme.danger : (win.prog ? (win.pgAwait || win.pgHasCur) : win.awaiting) ? Theme.text : Theme.textMuted
+                    elide: win.prog ? Text.ElideLeft : Text.ElideNone
                     font.family: Theme.fNum
-                    font.pixelSize: win.errText !== "" ? Theme.tTitle : Theme.typePx(38)
+                    font.pixelSize: win.errText !== "" ? Theme.tTitle : Theme.typePx(win.prog ? 30 : 38)
                     font.weight: Font.Medium
                     font.features: ({ "tnum": 1 })
                     fontSizeMode: Text.Fit
@@ -1008,7 +1378,7 @@ AppWindow {
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
-                    onTapped: Menu.openAtPointer([
+                    onTapped: Menu.openAtPointer(win.prog ? win.pgMenu(null) : [
                         { label: qsTr("Copy the answer"), action: function () { win.copyResult(); } },
                         { label: qsTr("Copy the sum"), action: function () { win.copyText(win.expr !== "" ? win.expr : win.doneExpr); } },
                         { label: qsTr("Paste"), action: function () { win.pasteNumber(); } }
@@ -1016,12 +1386,106 @@ AppWindow {
                 }
             }
 
+            // ── programmer: the four bases, then the word size ──────────────
+            Item {
+                id: baseBlock
+                readonly property int rowH: 24
+                readonly property int binH: 40
+                Layout.fillWidth: true
+                Layout.preferredHeight: 3 * baseBlock.rowH + baseBlock.binH + 3 * Theme.s2
+                visible: win.prog
+                Column {
+                    anchors.fill: parent
+                    spacing: Theme.s2
+                    Repeater {
+                        model: win.pgRows
+                        delegate: Item {
+                            id: brow
+                            required property var modelData
+                            readonly property bool picked: brow.modelData.b === win.pgBase
+                            width: baseBlock.width
+                            height: brow.modelData.b === 2 ? baseBlock.binH : baseBlock.rowH
+                            SmoothRect {
+                                anchors.fill: parent
+                                radius: Theme.r1
+                                color: brow.picked ? Theme.soften(Theme.accent, Theme.aHover) : "transparent"
+                                HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: browHov.hovered; pressed: browTap.pressed }
+                            }
+                            Rectangle {
+                                visible: brow.picked
+                                x: 0
+                                y: 4
+                                width: 3
+                                height: parent.height - 8
+                                radius: 1.5
+                                color: Theme.accent
+                            }
+                            Text {
+                                x: Theme.s5
+                                y: 0
+                                height: parent.height
+                                text: brow.modelData.name
+                                color: brow.picked ? Theme.accent : Theme.textMuted
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tLabel
+                                font.weight: brow.picked ? Font.DemiBold : Font.Medium
+                                font.letterSpacing: Theme.trackLabel * 0.5
+                                verticalAlignment: Text.AlignVCenter
+                                renderType: Theme.textCrisp
+                            }
+                            Text {
+                                anchors.right: parent.right
+                                anchors.rightMargin: Theme.s5
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - 2 * Theme.s5 - 44
+                                text: brow.modelData.text
+                                color: brow.picked ? Theme.text : Theme.textMuted
+                                font.family: Theme.fNum
+                                font.pixelSize: brow.modelData.b === 2 ? Theme.tCaption + 1 : Theme.tLabel + 1
+                                font.weight: brow.picked ? Font.DemiBold : Font.Normal
+                                font.features: ({ "tnum": 1 })
+                                lineHeight: 1.1
+                                horizontalAlignment: Text.AlignRight
+                                maximumLineCount: 2
+                                elide: Text.ElideLeft
+                                renderType: Theme.textCrisp
+                            }
+                            HoverHandler { id: browHov; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { id: browTap; onTapped: win.pgSetBase(brow.modelData.b) }
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: Menu.openAtPointer(win.pgMenu(
+                                    { label: qsTr("Type in ") + brow.modelData.name, action: function () { win.pgSetBase(brow.modelData.b); } }),
+                                    null, brow.modelData.name, 0, 0)
+                            }
+                        }
+                    }
+                }
+            }
+            KeyGrid {
+                id: wordRow
+                Layout.fillWidth: true
+                Layout.preferredHeight: 26
+                visible: win.prog
+                columns: 5
+                gap: Theme.s3
+                lit: win.flashKey
+                model: [
+                    { k: "w64", cap: "QWORD", role: "chip", on: win.pgWord === 64 },
+                    { k: "w32", cap: "DWORD", role: "chip", on: win.pgWord === 32 },
+                    { k: "w16", cap: "WORD", role: "chip", on: win.pgWord === 16 },
+                    { k: "w8", cap: "BYTE", role: "chip", on: win.pgWord === 8 },
+                    { k: "bits", cap: "BITS", role: "chip", on: win.pgBits }
+                ]
+                onPressed: function (k) { win.press(k); padFocus.forceActiveFocus(); }
+            }
+
             // ── memory row ──────────────────────────────────────────────────
             Item {
                 id: memRow
                 Layout.fillWidth: true
                 Layout.preferredHeight: win.memH
-                visible: win.mode !== "convert" && !win.panelOpen
+                visible: win.mode !== "convert" && !win.panelOpen && !win.prog
                 KeyGrid {
                     anchors.fill: parent
                     columns: 6
@@ -1051,7 +1515,7 @@ AppWindow {
                 Item {
                     id: keysArea
                     anchors.fill: parent
-                    visible: win.mode !== "convert" && !win.panelOpen
+                    visible: win.mode !== "convert" && !win.panelOpen && !win.prog
 
                     readonly property bool sci: win.mode === "scientific"
                     // a function key is the shell's one button height (32); in a short window it gives up height
@@ -1137,6 +1601,138 @@ AppWindow {
                     }
                 }
 
+                // programmer keys
+                Item {
+                    id: progArea
+                    anchors.fill: parent
+                    visible: win.prog && !win.panelOpen
+                    readonly property int kindH: 24
+                    readonly property int bitwH: Math.max(26, Math.min(32, Math.floor((progArea.height - 6 * 30 - 8 * win.keyGap) / 2)))
+
+                    KeyGrid {
+                        id: kindGrid
+                        width: parent.width
+                        height: progArea.kindH
+                        columns: 4
+                        gap: Theme.s3
+                        lit: win.flashKey
+                        model: [
+                            { k: "sarith", cap: qsTr("ARITH"), role: "chip", on: win.pgShift === "arith" },
+                            { k: "slogic", cap: qsTr("LOGIC"), role: "chip", on: win.pgShift === "logic" },
+                            { k: "srot", cap: qsTr("ROTATE"), role: "chip", on: win.pgShift === "rot" },
+                            { k: "srotc", cap: qsTr("ROT+C"), role: "chip", on: win.pgShift === "rotc" }
+                        ]
+                        onPressed: function (k) { win.press(k); padFocus.forceActiveFocus(); }
+                    }
+                    KeyGrid {
+                        id: bitwGrid
+                        y: kindGrid.height + win.keyGap
+                        width: parent.width
+                        height: progArea.bitwH
+                        columns: 6
+                        gap: Theme.s3
+                        lit: win.flashKey
+                        model: [
+                            { k: "AND", role: "fun", px: Theme.tLabel }, { k: "OR", role: "fun", px: Theme.tLabel },
+                            { k: "XOR", role: "fun", px: Theme.tLabel }, { k: "NOT", role: "fun", px: Theme.tLabel },
+                            { k: "NAND", role: "fun", px: Theme.tLabel }, { k: "NOR", role: "fun", px: Theme.tLabel }
+                        ]
+                        onPressed: function (k) { win.press(k); padFocus.forceActiveFocus(); }
+                    }
+                    KeyGrid {
+                        id: progPad
+                        visible: !win.pgBits
+                        y: bitwGrid.y + bitwGrid.height + win.keyGap
+                        width: parent.width
+                        height: parent.height - y
+                        columns: 5
+                        lit: win.flashKey
+                        model: {
+                            var b = win.pgBase;
+                            function dg(c, px) { var d = Pg.digitVal(c); return { k: c, dim: d >= b, px: px === undefined ? Theme.typePx(20) : px }; }
+                            var rsh = win.pgShift === "rot" ? "RoR" : win.pgShift === "rotc" ? "RCR" : win.pgShift === "logic" ? ">>>" : ">>";
+                            var lsh = win.pgShift === "rot" ? "RoL" : win.pgShift === "rotc" ? "RCL" : "<<";
+                            return [
+                                { k: "LSH", cap: lsh, role: "fun", px: Theme.tBody }, { k: "RSH", cap: rsh, role: "fun", px: Theme.tBody },
+                                { k: "clr", cap: "CLR", role: "op", px: Theme.tBody }, { k: "\u232B", cap: "\u232B", role: "op", px: Theme.typePx(20) },
+                                { k: "\u00F7", cap: "\u00F7", role: "op", px: Theme.typePx(20) },
+                                dg("A"), { k: "(", role: "fun", px: Theme.typePx(18) }, { k: ")", role: "fun", px: Theme.typePx(18) },
+                                { k: "MOD", cap: "MOD", role: "fun", px: Theme.tBody }, { k: "\u00D7", cap: "\u00D7", role: "op", px: Theme.typePx(20) },
+                                dg("B"), dg("7"), dg("8"), dg("9"), { k: "\u2212", cap: "\u2212", role: "op", px: Theme.typePx(20) },
+                                dg("C"), dg("4"), dg("5"), dg("6"), { k: "+", cap: "+", role: "op", px: Theme.typePx(20) },
+                                dg("D"), dg("1"), dg("2"), dg("3"), { k: "\u00B1", cap: "\u00B1", role: "aux", px: Theme.typePx(20) },
+                                dg("E"), dg("F"), { k: "0", span: 2, dim: false, px: Theme.typePx(20) }, { k: "=", cap: "=", role: "equals", px: Theme.typePx(20) }
+                            ];
+                        }
+                        onPressed: function (k) { win.press(k); padFocus.forceActiveFocus(); }
+                    }
+
+                    // the bit-toggling keypad: every bit of the word, tap to flip
+                    Item {
+                        id: bitPad
+                        visible: win.pgBits
+                        y: bitwGrid.y + bitwGrid.height + win.keyGap
+                        width: parent.width
+                        height: parent.height - y
+                        readonly property int lowH: 36
+                        readonly property int labelH: 14
+                        readonly property int cg: 2                       // between bits
+                        readonly property int ng: 6                       // extra between nibbles
+                        readonly property int cw: Math.max(10, Math.floor((bitPad.width - 15 * bitPad.cg - 3 * bitPad.ng) / 16))
+                        readonly property int x0: Math.floor((bitPad.width - (16 * bitPad.cw + 15 * bitPad.cg + 3 * bitPad.ng)) / 2)
+                        readonly property int rowH: Math.max(26, Math.floor((bitPad.height - bitPad.lowH - win.keyGap - 3 * win.keyGap) / 4))
+                        Repeater {
+                            model: 64
+                            delegate: Item {
+                                id: bcell
+                                required property int index
+                                readonly property int row: bcell.index >> 4
+                                readonly property int col: bcell.index & 15
+                                readonly property int bitNo: 63 - bcell.index
+                                x: bitPad.x0 + bcell.col * (bitPad.cw + bitPad.cg) + Math.floor(bcell.col / 4) * bitPad.ng
+                                y: bcell.row * (bitPad.rowH + win.keyGap)
+                                width: bitPad.cw
+                                height: bitPad.rowH
+                                Text {
+                                    visible: bcell.col % 4 === 0
+                                    x: 0
+                                    y: 0
+                                    height: bitPad.labelH
+                                    text: String(bcell.bitNo)
+                                    color: bcell.bitNo < win.pgWord ? Theme.textMuted : Theme.textDim
+                                    opacity: bcell.bitNo < win.pgWord ? 1 : 0.5
+                                    font.family: Theme.fNum
+                                    font.pixelSize: Theme.tCaption
+                                    verticalAlignment: Text.AlignVCenter
+                                    renderType: Theme.textCrisp
+                                }
+                                CalcKey {
+                                    y: bitPad.labelH
+                                    width: parent.width
+                                    height: parent.height - bitPad.labelH
+                                    role: "chip"
+                                    caption: String(Pg.bit(win.pgShown, bcell.bitNo))
+                                    on: Pg.bit(win.pgShown, bcell.bitNo) === 1
+                                    dim: bcell.bitNo >= win.pgWord
+                                    onTapped: win.pgFlip(bcell.bitNo)
+                                }
+                            }
+                        }
+                        KeyGrid {
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+                            height: bitPad.lowH
+                            columns: 4
+                            lit: win.flashKey
+                            model: [
+                                { k: "clr", cap: "CLR", role: "op", px: Theme.tBody }, { k: "\u232B", cap: "\u232B", role: "op", px: Theme.typePx(20) },
+                                { k: "\u00B1", cap: "\u00B1", role: "aux", px: Theme.typePx(20) }, { k: "=", cap: "=", role: "equals", px: Theme.typePx(20) }
+                            ]
+                            onPressed: function (k) { win.press(k); padFocus.forceActiveFocus(); }
+                        }
+                    }
+                }
+
                 // history / memory panel
                 Item {
                     id: panel
@@ -1208,7 +1804,7 @@ AppWindow {
                                 y: Theme.s4
                                 width: parent.width - 2 * Theme.s5 - editBtn.width - Theme.s4
                                 height: Theme.lhLabel
-                                text: Eng.pretty(trow.modelData.expr, win.group) + " ="
+                                text: (trow.modelData.pg ? trow.modelData.expr : Eng.pretty(trow.modelData.expr, win.group)) + " ="
                                 color: Theme.textMuted
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
@@ -1220,7 +1816,7 @@ AppWindow {
                             Text {
                                 x: Theme.s5
                                 y: parent.height - height - Theme.s4
-                                width: parent.width - 2 * Theme.s5 - editBtn.width - Theme.s4
+                                width: parent.width - 2 * Theme.s5 - editBtn.width - Theme.s4 - (trow.modelData.pg ? tagText.implicitWidth + Theme.s3 : 0)
                                 height: Theme.lhTitle - Theme.s2
                                 text: trow.modelData.result
                                 color: Theme.text
@@ -1233,14 +1829,27 @@ AppWindow {
                                 verticalAlignment: Text.AlignVCenter
                                 renderType: Theme.textCrisp
                             }
+                            Text {
+                                id: tagText
+                                visible: trow.modelData.pg !== null && trow.modelData.pg !== undefined
+                                anchors.right: editBtn.left
+                                anchors.rightMargin: Theme.s4
+                                y: parent.height - height - Theme.s4 - 2
+                                text: trow.modelData.pg ? Pg.baseName(trow.modelData.pg.base) + " \u00B7 " + Pg.wordName(trow.modelData.pg.word) : ""
+                                color: Theme.accent
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tCaption
+                                font.letterSpacing: Theme.trackLabel * 0.5
+                                renderType: Theme.textCrisp
+                            }
                             HoverHandler { id: trowHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { id: trowTap; onTapped: { win.reuse(trow.answerRaw); padFocus.forceActiveFocus(); } }
+                            TapHandler { id: trowTap; onTapped: { win.useEntry(trow.modelData); padFocus.forceActiveFocus(); } }
                             TapHandler {
                                 acceptedButtons: Qt.RightButton
                                 onTapped: Menu.openAtPointer([
-                                    { label: qsTr("Use the answer"), action: function () { win.reuse(trow.answerRaw); } },
-                                    { label: qsTr("Edit the sum"), action: function () { win.editSum(trow.modelData.expr); } },
-                                    { label: qsTr("Copy the answer"), action: function () { win.copyText(trow.answerRaw); } },
+                                    { label: qsTr("Use the answer"), action: function () { win.useEntry(trow.modelData); } },
+                                    { label: qsTr("Edit the sum"), action: function () { win.editEntry(trow.modelData); } },
+                                    { label: qsTr("Copy the answer"), action: function () { win.copyText(win.entryCopyText(trow.modelData)); } },
                                     { label: qsTr("Copy the sum"), action: function () { win.copyText(trow.modelData.expr); } },
                                     { label: qsTr("Remove this line"), action: function () { win.dropTape(trow.index); } }
                                 ], null, qsTr("History"), 0, 0)
@@ -1252,7 +1861,7 @@ AppWindow {
                                 anchors.right: parent.right
                                 anchors.rightMargin: Theme.s5
                                 anchors.verticalCenter: parent.verticalCenter
-                                onTapped: { win.editSum(trow.modelData.expr); padFocus.forceActiveFocus(); }
+                                onTapped: { win.editEntry(trow.modelData); padFocus.forceActiveFocus(); }
                             }
                         }
 
