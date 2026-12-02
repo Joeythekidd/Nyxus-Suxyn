@@ -479,6 +479,10 @@ Scope {
                         Rectangle {
                             id: card
                             anchors.fill: parent
+                            Accessible.role: Accessible.Button
+                            Accessible.name: cardSlot.modelData.title
+                            Accessible.description: cardSlot.modelData.mini ? qsTr("Minimised")
+                                : (cardSlot.modelData.onCur ? cardSlot.modelData.app : qsTr("Desktop %1").arg(cardSlot.modelData.wsId))
                             radius: Theme.r2
                             antialiasing: true
                             color: Theme.soften(Theme.stateLayer[5], cardSlot.picked ? 0.16 : (cardHov.hovered ? 0.11 : 0.06))
