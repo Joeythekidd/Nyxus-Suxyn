@@ -324,6 +324,8 @@ Item {
                                                 leftPadding: Theme.s5
                                                 rightPadding: Theme.s4
                                                 verticalAlignment: Text.AlignVCenter
+                                                horizontalAlignment: (blk.b.align && blk.b.align[index] === "right") ? Text.AlignRight
+                                                                   : (blk.b.align && blk.b.align[index] === "center") ? Text.AlignHCenter : Text.AlignLeft
                                                 text: tr.modelData[index] !== undefined ? NM.inlineHtml(tr.modelData[index], r.pal) : ""
                                                 textFormat: Text.RichText
                                                 elide: Text.ElideRight

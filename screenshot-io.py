@@ -5,6 +5,8 @@ Every op prints ONE json object on stdout. Same folder as the GTK app by default
 
   capture <region|window|fullscreen|lastregion|text>   take a shot (prefs decide the rest)
   recents [limit] [all]                                the library, newest first, with sizes
+  scroll [region]                                      scrolling capture: grab a region while the page scrolls, stitch
+  scrollstop                                           end a running scrolling capture
   eyedrop                                              hyprpicker
   record <region|window|fullscreen|stop>               nyxus-record
   copy <path>                                          the picture itself onto the clipboard
@@ -355,6 +357,174 @@ def cmd_trash(path: str) -> None:
     out({"ok": rc == 0, "error": "" if rc == 0 else (err or "Could not move it to the Trash.")})
 
 
+
+# ── scrolling capture ────────────────────────────────────────────────
+# grim has no "scroll" mode: the page is scrolled by the USER (or by a script) while this loop grabs the same
+# region every ~0.3 s, finds how far the picture moved between two grabs (a band of rows from the bottom of the
+# last frame, located in the new one, verified over the whole overlap) and appends only the new rows. Scrolling
+# DOWN only. Fixed headers / footers inside the region are not special-cased (pick the region inside the
+# scrolling part). Progress lines go to stdout as {"progress":..}; the last line is the result.
+SCROLL_STOP = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "nyxus-shot-scroll.stop"
+
+
+def _gray(a):
+    import numpy as np
+    return (a[:, ::2, :3].astype("int16") @ np.array([77, 150, 29], dtype="int16")) >> 8
+
+
+def scroll_shift(prev, cur, band=40, tol=3.0):
+    """How many rows `cur` moved up relative to `prev` (both HxWx3 uint8), or None. 0 = unchanged."""
+    import numpy as np
+    h = prev.shape[0]
+    if cur.shape != prev.shape:
+        return None
+    gp, gc = _gray(prev), _gray(cur)
+    if np.abs(gp - gc).mean() < 0.15:
+        return 0
+    band = min(band, max(8, h // 4))
+    # probe bands from the bottom of the last frame upwards; a blank band matches anywhere, so skip flat ones
+    for b0 in (h - band - 4, h - 2 * band - 8, h * 2 // 3, h // 2):
+        if b0 < 1 or b0 + band > h:
+            continue
+        probe = gp[b0:b0 + band]
+        if float(probe.std()) < 4.0:
+            continue
+        sig = probe.sum(axis=1).astype("float64")
+        rows = gc.sum(axis=1).astype("float64")
+        lim = 40 * gc.shape[1] / 100.0 + 1
+        best = None
+        for y in range(0, b0):
+            if np.abs(rows[y:y + band] - sig).mean() < lim:
+                d = float(np.abs(gc[y:y + band] - probe).mean())
+                if d < tol and (best is None or d < best[0]):
+                    best = (d, y)
+        if best is None:
+            continue
+        sft = b0 - best[1]
+        if sft <= 0:
+            continue
+        full = float(np.abs(gp[sft:] - gc[:h - sft]).mean())
+        if full < tol * 2:
+            return sft
+    return None
+
+
+def scroll_stitch(frames):
+    """Stitch a list of HxWx3 frames (scrolled down between them) into one tall array. Returns (array, used, lost)."""
+    import numpy as np
+    out_rows = [frames[0]]
+    prev, used, lost = frames[0], 1, 0
+    for f in frames[1:]:
+        sft = scroll_shift(prev, f)
+        if sft is None:
+            lost += 1
+            continue
+        if sft == 0:
+            continue
+        out_rows.append(f[f.shape[0] - sft:])
+        prev = f
+        used += 1
+    return np.concatenate(out_rows, axis=0), used, lost
+
+
+def cmd_scroll(region: str) -> None:
+    p = prefs()
+    if not have("grim"):
+        out({"ok": False, "error": "grim is not installed"})
+        return
+    try:
+        import numpy as np
+        from PIL import Image
+    except ImportError:
+        out({"ok": False, "error": "Scrolling capture needs python numpy and Pillow"})
+        return
+    geom = region.strip()
+    if not geom:
+        if not have("slurp"):
+            out({"ok": False, "error": "slurp is not installed"})
+            return
+        rc, geom, _ = _run(["slurp"], timeout=120)
+        if rc != 0 or not geom:
+            out({"ok": False, "error": "cancelled"})
+            return
+    try:
+        SCROLL_STOP.unlink()
+    except OSError:
+        pass
+    import io
+    import time
+
+    def grab():
+        r = subprocess.run(["grim", "-g", geom, "-t", "ppm", "-"], capture_output=True, timeout=15)
+        if r.returncode != 0:
+            raise RuntimeError((r.stderr or b"grim failed").decode(errors="replace").strip())
+        return np.array(Image.open(io.BytesIO(r.stdout)).convert("RGB"))
+
+    try:
+        first = grab()
+    except Exception as e:  # noqa: BLE001
+        out({"ok": False, "error": str(e)})
+        return
+    # keep the stitched rows incrementally so a long page never holds every frame in memory
+    rows = [first]
+    prev, used, lost, total = first, 1, 0, first.shape[0]
+    t0 = last_move = time.time()
+    MAXH = 24000
+    print(json.dumps({"progress": {"frames": 1, "height": total, "region": geom}}), flush=True)
+    while time.time() - t0 < 180 and total < MAXH:
+        if SCROLL_STOP.exists():
+            break
+        time.sleep(0.25)
+        try:
+            cur = grab()
+        except Exception:  # noqa: BLE001
+            continue
+        sft = scroll_shift(prev, cur)
+        if sft is None:
+            lost += 1
+            continue
+        if sft == 0:
+            # the page stopped moving: after it has moved at least once, 4 quiet seconds end the capture
+            if used > 1 and time.time() - last_move > 4:
+                break
+            continue
+        rows.append(cur[cur.shape[0] - sft:])
+        prev = cur
+        used += 1
+        total += sft
+        last_move = time.time()
+        print(json.dumps({"progress": {"frames": used, "height": total, "lost": lost}}), flush=True)
+    try:
+        SCROLL_STOP.unlink()
+    except OSError:
+        pass
+    if used < 2:
+        out({"ok": False, "error": "Nothing scrolled. Start the capture, then scroll the page down."})
+        return
+    big = np.concatenate(rows, axis=0)
+    path = target_path("scroll", p)
+    img = Image.fromarray(big)
+    if path.suffix == ".jpg":
+        img.save(path, quality=92)
+    else:
+        img.save(path)
+    if p.get("copy") and have("wl-copy"):
+        mime = "image/jpeg" if path.suffix == ".jpg" else "image/png"
+        subprocess.Popen(["wl-copy", "-t", mime], stdin=open(path, "rb"),
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    shutter(p)
+    out({"ok": True, "path": str(path), "w": int(big.shape[1]), "h": int(big.shape[0]),
+         "bytes": path.stat().st_size, "mode": "scroll", "frames": used, "lost": lost})
+
+
+def cmd_scrollstop() -> None:
+    try:
+        SCROLL_STOP.write_text("stop")
+        out({"ok": True})
+    except OSError as e:
+        out({"ok": False, "error": str(e)})
+
+
 if __name__ == "__main__":
     op = sys.argv[1] if len(sys.argv) > 1 else "recents"
     arg = sys.argv[2] if len(sys.argv) > 2 else ""
@@ -367,6 +537,10 @@ if __name__ == "__main__":
                     sys.argv[3] if len(sys.argv) > 3 else ("all" if arg == "all" else "today"))
     elif op == "eyedrop":
         cmd_eyedrop()
+    elif op == "scroll":
+        cmd_scroll(arg)
+    elif op == "scrollstop":
+        cmd_scrollstop()
     elif op == "record" and arg:
         cmd_record(arg)
     elif op == "copy" and arg:
