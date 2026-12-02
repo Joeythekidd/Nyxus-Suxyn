@@ -1,5 +1,20 @@
 pragma ComponentBehavior: Bound
-// Pokémon binder — neon glass FloatingWindow. Live prices from 127.0.0.1:8787.
+// Nyxus Suxyn — CARDS. A native, READ-ONLY view of Joey's card binder.
+//
+// 2026-12-01 rebuild. This window used to be a front for the old cardtracker
+// server on 127.0.0.1:8787, which was switched off on 2026-11-09 — so it opened
+// onto nothing. The binder that is kept up to date is ~/joeys-card-binder, and
+// its rules are the rules here (pricing/PRICING_METHOD.md):
+//   · prices are REAL SOLD LISTINGS only — a tier with no sales says "No sales",
+//     it is never estimated, averaged in, or guessed;
+//   · "if graded" is a ballpark from PSA 9 / PSA 10 sales, and is only summed
+//     over the cards that HAVE such sales (the count is shown beside the sum);
+//   · this app never writes to the binder. cards-io.py reads data/cards.json.
+// What it does: the whole collection as a sortable, searchable list; by set;
+// the cards whose details still need checking; totals for whatever is shown;
+// a card's full price ladder with how many sales and the last sale date; the
+// notes; its source pages (opened in the browser); copy, right-click, drag a
+// card's line out as text, keyboard throughout, export to CSV in Downloads.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -10,889 +25,665 @@ AppWindow {
     id: win
 
     titleText: qsTr("Cards")
+    subtitleText: !win.loaded ? qsTr("Reading the binder…")
+                  : (win.error.length ? qsTr("Binder not found") : qsTr("%1 cards · %2 raw").arg(win.totals.qty || 0).arg(win.money(win.totals.raw)))
     iconName: "nyxus-cards"
-    subtitleText: win.page === "hot" ? qsTr("What's hot")
-                : (win.page === "catalog" ? qsTr("Search the catalog") : qsTr("The wall"))
     open: Bus.cardsOpen
-    onDismissed: {
-        Bus.cardsOpen = false
-        win.selectedCard = null
-    }
+    onDismissed: Bus.cardsOpen = false
     implicitWidth: 1280
     implicitHeight: 820
-    minimumSize: Qt.size(860, 560)
+    minimumSize: Qt.size(920, 600)
 
-    property string page: "wall"
-    property var totals: ({ as_owned: 0, lucky_10: 0, raw_total: 0, graded_total: 0, count: 0, raw: 0, slabs: 0, graded_missing: 0 })
-    property var stats: ({ cards: 0, priced: 0, psa10: 0 })
+    readonly property color ice: Theme.tokenAccentPrimary
+    readonly property color heat: Theme.copper
+
     property var cards: []
-    property var wallCards: []
-    property var hot: ({ gainers: [], chase: [], wanted: [], losers: [], catalog_size: 0, gainers_ready: false })
-    property var catalogHits: []
+    property var totals: ({})
+    property var sets: []
+    property string updated: ""
+    property string newestSale: ""
+    property string sourcePath: ""
+    property string error: ""
+    property bool loaded: false
+    property string note: ""
+    property string lastExport: ""
+
     property string query: ""
-    property string filter: ""
-    property var selectedCard: null
-    property string toast: ""
-    property string backdropUrl: ""
-    property bool artPulse: false
+    property string filter: "all"            // all | needs | set:<name>
+    property string sortKey: "name"          // name | set | raw | psa9 | psa10 | qty
+    property bool sortDesc: false
+    property int sel: 0
+    readonly property var tiers: [
+        { k: "raw", name: qsTr("Raw (ungraded)") }, { k: "psa8", name: "PSA 8" }, { k: "psa9", name: "PSA 9" }, { k: "psa10", name: "PSA 10" },
+        { k: "cgc8", name: "CGC 8" }, { k: "cgc9", name: "CGC 9" }, { k: "cgc10", name: "CGC 10" }
+    ]
 
-    // Phase 10: right-click a card: open it, copy what identifies it
+    function io() { return Quickshell.shellPath("cards-io.py"); }
     function copyText(s) { Quickshell.execDetached(["wl-copy", "-n", "--", String(s)]); }
-    function cardMenu(c) {
-        if (!c) return;
-        var id = [c.name, c.set_name, c.number ? "#" + c.number : ""].filter(function (x) { return !!x; }).join(" · ");
-        var rows = [
-            { label: qsTr("Open"), icon: "eye", hint: "Enter", action: function () { win.selectedCard = c; } },
-            { separator: true },
-            { label: qsTr("Copy name"), icon: "copy", action: function () { win.copyText(c.name || ""); } },
-            { label: qsTr("Copy name, set and number"), icon: "clip", action: function () { win.copyText(id); } }
-        ];
-        if (c.raw_market) rows.push({ label: qsTr("Copy market price (%1)").arg(win.money(c.raw_market)), icon: "card", action: function () { win.copyText(win.money(c.raw_market)); } });
-        Menu.openAtPointer(rows, null, c.name || qsTr("Card"), 0, 0);
-    }
-
     function money(v) {
-        if (v === null || v === undefined || v === "")
-            return "—";
-        var n = Number(v);
-        if (isNaN(n))
-            return "—";
-        return "$" + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (v === null || v === undefined || v === "" || isNaN(Number(v)))
+            return qsTr("No sales");
+        return "$" + Number(v).toLocaleString(Qt.locale("en_US"), "f", 2);
+    }
+    function day(s) {
+        if (!s)
+            return "";
+        var d = new Date(String(s).length <= 10 ? s + "T12:00:00" : s);
+        return isNaN(d.getTime()) ? String(s) : Qt.formatDate(d, "d MMM yyyy");
+    }
+    function host(u) { var m = /^https?:\/\/(?:www\.)?([^\/]+)/.exec(String(u)); return m ? m[1] : String(u); }
+    function refresh() { listProc.running = false; listProc.running = true; }
+    function setSort(k) {
+        if (win.sortKey === k) win.sortDesc = !win.sortDesc;
+        else { win.sortKey = k; win.sortDesc = (k !== "name" && k !== "set"); }
+        win.sel = 0;
     }
 
-    function hoverArt(url, on) {
-        if (on && url) {
-            win.backdropUrl = url;
-            win.artPulse = true;
-        } else {
-            win.artPulse = false;
+    // ── what is shown ──────────────────────────────────────────────────────
+    readonly property var rows: {
+        var q = win.query.trim().toLowerCase(), f = win.filter, k = win.sortKey, desc = win.sortDesc;
+        var a = win.cards.filter(function (c) {
+            if (f === "needs" && c.status === "ok") return false;
+            if (f.indexOf("set:") === 0 && c.set !== f.slice(4)) return false;
+            if (q.length && (c.name + " " + c.set + " " + c.code + " " + c.variant + " " + c.statusText).toLowerCase().indexOf(q) < 0) return false;
+            return true;
+        });
+        a.sort(function (x, y) {
+            var r;
+            if (k === "name" || k === "set") {
+                r = String(x[k]).localeCompare(String(y[k])) || String(x.name).localeCompare(String(y.name));
+                return desc ? -r : r;
+            }
+            // numbers: a card with no sales always sorts last, whichever way the order runs
+            var xv = x[k], yv = y[k];
+            if (xv === null && yv === null) return String(x.name).localeCompare(String(y.name));
+            if (xv === null) return 1;
+            if (yv === null) return -1;
+            r = xv - yv;
+            return desc ? -r : r;
+        });
+        return a;
+    }
+    readonly property var card: win.rows[win.sel] || null
+    // totals of what is shown (so a set, or a search, has its own sums)
+    readonly property var shown: {
+        var t = { rows: win.rows.length, qty: 0, raw: 0, psa9: 0, psa9n: 0, psa10: 0, psa10n: 0, needs: 0 };
+        for (var i = 0; i < win.rows.length; i++) {
+            var c = win.rows[i];
+            t.qty += c.qty;
+            if (c.raw !== null) t.raw += c.raw * c.qty;
+            if (c.psa9 !== null) { t.psa9 += c.psa9 * c.qty; t.psa9n++; }
+            if (c.psa10 !== null) { t.psa10 += c.psa10 * c.qty; t.psa10n++; }
+            if (c.status !== "ok") t.needs++;
         }
+        return t;
     }
+    readonly property string filterName: win.filter === "all" ? qsTr("All cards") : (win.filter === "needs" ? qsTr("Needs checking") : win.filter.slice(4))
 
-    function postJson(url, body, cb) {
-        var xhr = new XMLHttpRequest();
-        xhr.onreadystatechange = function () {
-            if (xhr.readyState !== XMLHttpRequest.DONE)
-                return;
-            try { cb(JSON.parse(xhr.responseText)); } catch (e) { cb({}); }
-        };
-        xhr.open("POST", url);
-        xhr.setRequestHeader("Content-Type", "application/json");
-        xhr.send(JSON.stringify(body || {}));
+    function cardLine(c) { return c.name + " — " + c.set + " " + c.code + (c.variant ? " (" + c.variant + ")" : "") + " ×" + c.qty + " — " + qsTr("raw %1").arg(win.money(c.raw)); }
+    function cardText(c) {
+        var t = [c.name, c.set + " · " + c.code + (c.variant ? " · " + c.variant : ""), qsTr("Quantity: %1").arg(c.qty), ""];
+        for (var i = 0; i < win.tiers.length; i++) {
+            var k = win.tiers[i].k, m = c.m[k] || {};
+            t.push(win.tiers[i].name + ": " + win.money(c[k]) + (c[k] !== null && m.n ? qsTr("  (%1 sales, last %2)").arg(m.n).arg(win.day(m.last)) : ""));
+        }
+        if (c.statusText) t.push("", qsTr("Status: %1").arg(c.statusText));
+        if (c.note) t.push("", c.note);
+        if (c.src.length) t.push("", c.src.join("\n"));
+        return t.join("\n");
     }
-
-    function getJson(url, cb) {
-        var xhr = new XMLHttpRequest();
-        xhr.onreadystatechange = function () {
-            if (xhr.readyState !== XMLHttpRequest.DONE)
-                return;
-            if (xhr.status !== 200)
-                return;
-            try { cb(JSON.parse(xhr.responseText)); } catch (e) {}
-        };
-        xhr.open("GET", url);
-        xhr.send();
-    }
-
-    function applyFilter() {
-        var f = win.filter;
-        var src = win.cards || [];
-        if (!f) {
-            win.wallCards = src;
+    function openUrl(u) { if (u) Qt.openUrlExternally(u); }
+    function cardMenu(c) {
+        if (!c)
             return;
-        }
-        var out = [];
-        for (var i = 0; i < src.length; i++) {
-            var c = src[i];
-            if (f === "raw" && c.graded) continue;
-            if (f === "slabs" && !c.graded) continue;
-            if (f === "pokemon" && c.game !== "pokemon") continue;
-            if (f === "onepiece" && c.game !== "onepiece") continue;
-            if (f === "baseball" && c.game !== "baseball") continue;
-            if (f === "soccer" && c.game !== "soccer") continue;
-            out.push(c);
-        }
-        win.wallCards = out;
+        var rows = [];
+        for (var i = 0; i < c.src.length; i++)
+            (function (u) { rows.push({ label: qsTr("Open %1").arg(win.host(u)), icon: "next", action: function () { win.openUrl(u); } }); })(c.src[i]);
+        if (rows.length)
+            rows.push({ separator: true });
+        rows.push({ label: qsTr("Copy name"), icon: "clip", action: function () { win.copyText(c.name); } },
+                  { label: qsTr("Copy name, set and number"), icon: "clip", action: function () { win.copyText(c.name + " — " + c.set + " " + c.code); } },
+                  { label: qsTr("Copy the prices"), icon: "clip", action: function () { win.copyText(win.cardText(c)); win.note = qsTr("Card details copied"); } },
+                  { separator: true },
+                  { label: qsTr("Show only %1").arg(c.set), icon: "list", action: function () { win.filter = "set:" + c.set; win.sel = 0; } });
+        if (win.filter !== "all")
+            rows.push({ label: qsTr("Show all cards"), icon: "apps", action: function () { win.filter = "all"; win.sel = 0; } });
+        Menu.openAtPointer(rows, null, c.name, 0, 0);
     }
+    function exportCsv() { exportProc.running = false; exportProc.running = true; }
 
-    function refreshWall() {
-        win.getJson("http://127.0.0.1:8787/api/collection", function (j) {
-            win.totals = j.totals || win.totals;
-            win.stats = j.stats || win.stats;
-            win.cards = j.cards || [];
-            win.applyFilter();
-        });
-    }
-    function refreshHot() {
-        win.getJson("http://127.0.0.1:8787/api/hot", function (j) {
-            win.hot = j || win.hot;
-        });
-    }
-    function refreshCatalog() {
-        var q = encodeURIComponent((win.query || "").trim());
-        var url = "http://127.0.0.1:8787/api/catalog.json?q=" + q;
-        win.getJson(url, function (j) {
-            win.catalogHits = j.hits || [];
-            if (j.stats)
-                win.stats = j.stats;
-        });
-    }
-    function boot() {
-        win.refreshWall();
-        win.refreshHot();
-        win.refreshCatalog();
-        win.postJson("http://127.0.0.1:8787/api/refresh?kind=owned", {}, function () {});
-    }
-    readonly property var tickerItems: {
-        if (win.hot.gainers && win.hot.gainers.length)
-            return win.hot.gainers;
-        if (win.hot.chase && win.hot.chase.length)
-            return win.hot.chase;
-        if (win.hot.wanted && win.hot.wanted.length)
-            return win.hot.wanted;
-        return [];
-    }
-
-    onOpenChanged: if (win.open) win.boot()
-    onFilterChanged: win.applyFilter()
-    onPageChanged: {
-        if (win.page === "catalog")
-            win.refreshCatalog();
-        if (win.page === "hot")
-            win.refreshHot();
-        if (win.page === "wall")
-            win.refreshWall();
-    }
+    onOpenChanged: if (open) win.refresh()
+    Timer { id: noteClear; interval: 7000; onTriggered: win.note = "" }
+    onNoteChanged: if (win.note.length) noteClear.restart()
 
     IpcHandler {
         target: "cards"
         function ready(): string { return "ready"; }
-        function engage(): string {
-            Bus.cardsOpen = true;
-            win.boot();
-            return "cards";
-        }
-        function dismiss(): string {
-            Bus.cardsOpen = false;
-            return "hidden";
-        }
-        function closeCard(): string {
-            win.selectedCard = null;
-            return "wall";
-        }
-        function wall(): string { win.page = "wall"; return "wall"; }
-        function hot(): string { win.page = "hot"; win.refreshHot(); return "hot"; }
-        function catalog(): string { win.page = "catalog"; win.refreshCatalog(); return "catalog"; }
+        function engage(): string { Bus.cardsOpen = true; win.refresh(); return "cards"; }
+        function dismiss(): string { Bus.cardsOpen = false; return "hidden"; }
+        function closeCard(): string { return "ok"; }
+        function wall(): string { win.filter = "all"; return "all"; }
+        function hot(): string { win.setSort("psa10"); win.sortDesc = true; return "by psa10"; }
+        function catalog(): string { win.filter = "all"; return "all"; }
+        function needs(): string { win.filter = "needs"; return "needs"; }
+        function search(q: string): string { win.query = q; searchField.text = q; win.sel = 0; return String(win.rows.length); }
         function inspect(key: string): string {
-            if (!key)
-                return "";
-            if (/^[0-9]+$/.test(key)) {
-                var id = Number(key);
-                var found = null;
-                var src = win.cards || [];
-                for (var i = 0; i < src.length; i++) {
-                    if (Number(src[i].id) === id) {
-                        found = src[i];
-                        break;
+            for (var i = 0; i < win.rows.length; i++)
+                if (win.rows[i].key === key || win.rows[i].name.toLowerCase() === String(key).toLowerCase()) { win.sel = i; return win.rows[i].name; }
+            return "not found";
+        }
+        function state(): string {
+            return JSON.stringify({ open: win.visible, loaded: win.loaded, error: win.error, cards: win.cards.length, shown: win.rows.length,
+                                    sets: win.sets.length, filter: win.filter, sort: win.sortKey, raw: win.shown.raw, selected: win.card ? win.card.name : "" });
+        }
+    }
+
+    Process {
+        id: listProc
+        running: false
+        command: ["python3", win.io(), "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var j = null;
+                try { j = JSON.parse(String(this.text)); } catch (e) { j = { ok: false, error: qsTr("The binder gave no answer.") }; }
+                win.error = j.ok ? "" : (j.error || qsTr("The binder could not be read."));
+                win.cards = j.cards || [];
+                win.totals = j.totals || ({});
+                win.sets = j.sets || [];
+                win.updated = j.updated || "";
+                win.newestSale = j.newest_sale || "";
+                win.sourcePath = j.source || "";
+                win.loaded = true;
+                if (win.sel >= win.rows.length) win.sel = 0;
+            }
+        }
+    }
+    Process {
+        id: exportProc
+        running: false
+        command: ["python3", win.io(), "export"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j.ok) { win.lastExport = j.path; win.note = qsTr("Saved %1 cards to Downloads: %2").arg(j.rows).arg(String(j.path).replace(/^.*\//, "")); }
+                    else win.note = j.error || qsTr("Could not save the list.");
+                } catch (e) { win.note = qsTr("Could not save the list."); }
+            }
+        }
+    }
+
+    Shortcut { sequences: ["Ctrl+F"]; enabled: win.visible; onActivated: { searchField.inputItem.forceActiveFocus(); searchField.inputItem.selectAll(); } }
+    Shortcut { sequences: ["F5", "Ctrl+R"]; enabled: win.visible; onActivated: win.refresh() }
+    Shortcut { sequences: ["Ctrl+E", "Ctrl+S"]; enabled: win.visible && win.cards.length > 0; onActivated: win.exportCsv() }
+
+    component ColHead: Item {
+        id: ch
+        property string label: ""
+        property string key: ""
+        property bool alignRight: false
+        implicitHeight: 26
+        HoverHandler { id: chHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: win.setSort(ch.key) }
+        Text {
+            renderType: Theme.textCrisp
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: ch.alignRight ? undefined : parent.left
+            anchors.right: ch.alignRight ? parent.right : undefined
+            text: ch.label + (win.sortKey === ch.key ? (win.sortDesc ? " ↓" : " ↑") : "")
+            color: win.sortKey === ch.key ? Theme.text : (chHov.hovered ? FaceKit.instMuted : FaceKit.instDim)
+            font.family: FaceKit.fNum
+            font.pixelSize: Theme.instTLabel
+            font.weight: Font.DemiBold
+            font.letterSpacing: 0.10 * Theme.instTLabel
+        }
+    }
+    component Cell: Text {
+        renderType: Theme.textCrisp
+        horizontalAlignment: Text.AlignRight
+        verticalAlignment: Text.AlignVCenter
+        font.family: Theme.fNum
+        font.pixelSize: Theme.tCaption
+        elide: Text.ElideRight
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        spacing: Theme.s5
+
+        // ── rail: all / needs checking / sets ──
+        ColumnLayout {
+            Layout.preferredWidth: 228
+            Layout.maximumWidth: 228
+            Layout.fillHeight: true
+            spacing: Theme.s2
+            AppNav { cap: qsTr("Binder") }
+            AppNav { Layout.fillWidth: true; icon: "apps"; label: qsTr("All cards"); count: win.loaded ? String(win.cards.length) : ""; current: win.filter === "all"; onTapped: { win.filter = "all"; win.sel = 0; } }
+            AppNav { Layout.fillWidth: true; icon: "warn"; label: qsTr("Needs checking"); count: win.totals.needs ? String(win.totals.needs) : ""; current: win.filter === "needs"; onTapped: { win.filter = "needs"; win.sel = 0; } }
+            AppNav { cap: qsTr("Sets · %1").arg(win.sets.length) }
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Flickable {
+                    id: setFlick
+                    anchors.fill: parent
+                    anchors.rightMargin: Theme.s4
+                    clip: true
+                    contentWidth: width
+                    contentHeight: setCol.height
+                    boundsBehavior: Flickable.StopAtBounds
+                    Column {
+                        id: setCol
+                        width: parent.width
+                        Repeater {
+                            model: win.sets
+                            AppNav {
+                                required property var modelData
+                                width: setCol.width
+                                icon: "folder"
+                                label: modelData.name
+                                count: String(modelData.count)
+                                current: win.filter === "set:" + modelData.name
+                                onTapped: { win.filter = "set:" + modelData.name; win.sel = 0; }
+                            }
+                        }
                     }
                 }
-                win.selectedCard = found || { id: id };
-            } else {
-                win.selectedCard = { tcg_id: key };
+                ScrollRail { flick: setFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
             }
-            Bus.cardsOpen = true;
-            return key;
-        }
-        function search(q: string): string {
-            win.page = "catalog";
-            win.query = q;
-            searchIn.text = q;
-            win.refreshCatalog();
-            return q;
-        }
-    }
-
-    Timer {
-        interval: 8000
-        running: win.open
-        repeat: true
-        onTriggered: {
-            win.refreshWall();
-            if (win.page === "hot")
-                win.refreshHot();
-        }
-    }
-    Timer {
-        id: toastClear
-        interval: 2200
-        onTriggered: win.toast = ""
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        color: CardsTheme.appBackground
-        radius: 8
-
-        DynamicArtBackground {
-            anchors.fill: parent
-            source: {
-                var c = win.selectedCard;
-                if (c) {
-                    var u = c.image_hires || c.image_url || c.image || c.image_large || c.image_small || "";
-                    if (u)
-                        return u;
-                }
-                return win.backdropUrl;
-            }
-            pulse: win.artPulse || win.selectedCard !== null
         }
 
         ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 4
-            spacing: 10
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: Theme.s3
+
+            AppBar {
+                Layout.fillWidth: true
+                SetField {
+                    id: searchField
+                    Layout.fillWidth: true
+                    FieldMenu { target: parent.inputItem }
+                    placeholder: qsTr("Search %1 — name, set, number or variant  (Ctrl+F)").arg(win.filterName.toLowerCase())
+                    onEdited: function (t) { win.query = t; win.sel = 0; }
+                    inputItem.Keys.onDownPressed: function (e) { cardList.forceActiveFocus(); e.accepted = true; }
+                    inputItem.Keys.onEscapePressed: function (e) {
+                        if (searchField.text.length) { searchField.text = ""; win.query = ""; e.accepted = true; }
+                        else e.accepted = false;
+                    }
+                }
+                trailing: [
+                    SetButton { small: true; ghost: true; icon: "refresh"; onClicked: win.refresh() },
+                    SetButton { small: true; icon: "dl"; text: qsTr("Export CSV"); enabled: win.cards.length > 0; onClicked: win.exportCsv() }
+                ]
+            }
+
+            // totals of what is shown
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s3
+                AppStat { Layout.fillWidth: true; Layout.preferredWidth: 1; label: win.filterName.toUpperCase(); value: String(win.shown.rows); unit: win.shown.qty !== win.shown.rows ? qsTr("cards · %1 owned").arg(win.shown.qty) : qsTr("cards") }
+                AppStat { Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("RAW VALUE"); value: win.money(win.shown.raw); unit: qsTr("sold prices, ungraded") }
+                AppStat { Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("IF GRADED PSA 9"); value: win.shown.psa9n ? win.money(win.shown.psa9) : qsTr("No sales"); unit: qsTr("%1 of %2 have sales").arg(win.shown.psa9n).arg(win.shown.rows); level: -1 }
+                AppStat { Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("IF GRADED PSA 10"); value: win.shown.psa10n ? win.money(win.shown.psa10) : qsTr("No sales"); unit: qsTr("%1 of %2 have sales").arg(win.shown.psa10n).arg(win.shown.rows); level: -1 }
+            }
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
-                Repeater {
-                    model: [
-                        { id: "wall", label: "THE WALL" },
-                        { id: "hot", label: "WHAT'S HOT" },
-                        { id: "catalog", label: "SEARCH" }
-                    ]
-                    delegate: Rectangle {
-                        required property var modelData
-                        Layout.preferredHeight: 34
-                        Layout.preferredWidth: 128
-                        radius: 8
-                        color: win.page === modelData.id
-                               ? Qt.rgba(CardsTheme.neonCyan.r, CardsTheme.neonCyan.g, CardsTheme.neonCyan.b, 0.16)
-                               : "transparent"
-                        border.width: 2
-                        border.color: win.page === modelData.id ? CardsTheme.neonCyan
-                                    : Qt.rgba(CardsTheme.neonCyan.r, CardsTheme.neonCyan.g, CardsTheme.neonCyan.b, 0.22)
-                        Text {
-                            renderType: Theme.textCrisp
-                            anchors.centerIn: parent
-                            text: modelData.label
-                            color: win.page === modelData.id ? CardsTheme.neonCyan : CardsTheme.textMuted
-                            font.pixelSize: 11
-                            font.bold: true
-                            font.letterSpacing: 1.1
-                        }
-                        TapHandler { onTapped: win.page = modelData.id }
-                    }
-                }
-                Item { Layout.fillWidth: true }
-                Rectangle {
-                    Layout.preferredHeight: 28
-                    Layout.preferredWidth: 88
-                    radius: 8
-                    color: "transparent"
-                    border.width: 1
-                    border.color: CardsTheme.neonAmber
-                    Text {
-                        renderType: Theme.textCrisp
-                        anchors.centerIn: parent
-                        text: qsTr("REFRESH")
-                        color: CardsTheme.neonAmber
-                        font.pixelSize: 10
-                        font.bold: true
-                        font.letterSpacing: 0.8
-                    }
-                    TapHandler {
-                        onTapped: {
-                            win.postJson("http://127.0.0.1:8787/api/refresh?kind=owned", {}, function () {
-                                win.toast = qsTr("Refreshing live markets…");
-                                toastClear.restart();
-                            });
-                        }
-                    }
-                }
+                visible: win.note.length > 0
+                spacing: Theme.s3
                 Text {
                     renderType: Theme.textCrisp
-                    text: (win.stats.cards || 0).toLocaleString() + " catalog"
-                    color: CardsTheme.textMuted
-                    font.pixelSize: 12
+                    Layout.fillWidth: true
+                    text: win.note
+                    color: FaceKit.instMuted
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tCaption
+                    elide: Text.ElideRight
+                }
+                SetButton {
+                    visible: win.lastExport.length > 0 && win.note.indexOf(qsTr("Saved")) === 0
+                    small: true; ghost: true
+                    text: qsTr("Show in Files")
+                    onClicked: Quickshell.execDetached(["qs", "ipc", "call", "files", "at", win.lastExport.replace(/\/[^\/]*$/, "")])
                 }
             }
 
             RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 72
-                    radius: CardsTheme.radius
-                    color: CardsTheme.cardBackground
-                    border.width: CardsTheme.borderW
-                    border.color: CardsTheme.neonCyan
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 10
-                        spacing: 0
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("RAW OWNED")
-                            color: CardsTheme.neonCyan
-                            font.pixelSize: 10
-                            font.letterSpacing: 1.6
-                            font.bold: true
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: win.money(win.totals.raw_total)
-                            color: CardsTheme.textPrimary
-                            font.pixelSize: 26
-                            font.bold: true
-                            font.family: CardsTheme.fontMono
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("TCGPlayer market · %1 copies").arg(win.totals.count || 0)
-                            color: CardsTheme.textMuted
-                            font.pixelSize: 11
-                        }
-                    }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 72
-                    radius: CardsTheme.radius
-                    color: CardsTheme.cardBackground
-                    border.width: CardsTheme.borderW
-                    border.color: CardsTheme.neonMagenta
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 10
-                        spacing: 0
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("PSA / GRADED")
-                            color: CardsTheme.neonMagenta
-                            font.pixelSize: 10
-                            font.letterSpacing: 1.6
-                            font.bold: true
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: win.money(win.totals.graded_total)
-                            color: CardsTheme.textPrimary
-                            font.pixelSize: 26
-                            font.bold: true
-                            font.family: CardsTheme.fontMono
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: (win.totals.graded_missing || 0) > 0
-                                  ? qsTr("slabs locked · %1 raw still need a PSA 10").arg(win.totals.graded_missing)
-                                  : qsTr("PSA 10 on raw · slabs at their real grade")
-                            color: CardsTheme.textMuted
-                            font.pixelSize: 11
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                        }
-                    }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 72
-                    radius: CardsTheme.radius
-                    color: CardsTheme.cardBackground
-                    border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.12)
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 10
-                        spacing: 0
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("BOTH TOTALS")
-                            color: CardsTheme.textMuted
-                            font.pixelSize: 10
-                            font.letterSpacing: 1.6
-                            font.bold: true
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("Raw %1").arg(win.money(win.totals.raw_total))
-                            color: CardsTheme.neonCyan
-                            font.pixelSize: 14
-                            font.bold: true
-                            font.family: CardsTheme.fontMono
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("PSA / slabs %1").arg(win.money(win.totals.graded_total))
-                            color: CardsTheme.neonMagenta
-                            font.pixelSize: 14
-                            font.bold: true
-                            font.family: CardsTheme.fontMono
-                        }
-                    }
-                }
-            }
-
-            HotTicker {
-                Layout.fillWidth: true
-                visible: win.page !== "catalog"
-                items: win.tickerItems
-                onActivated: function (item) { win.selectedCard = item; }
-            }
-
-            Text {
-                renderType: Theme.textCrisp
-                visible: win.page === "wall" && (win.totals.missing || 0) > 0
-                Layout.fillWidth: true
-                text: qsTr("%1 copies have no raw market yet (new Mega sets, Classic 034, promos). Small dollars are the live sold price for that exact printing.").arg(win.totals.missing || 0)
-                color: CardsTheme.neonAmber
-                font.pixelSize: 11
-                wrapMode: Text.WordWrap
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                visible: win.page === "wall"
-                spacing: 8
-                Repeater {
-                    model: [
-                        { id: "", label: "ALL" },
-                        { id: "raw", label: "RAW" },
-                        { id: "slabs", label: "SLABS" },
-                        { id: "pokemon", label: "POKÉMON" },
-                        { id: "onepiece", label: "ONE PIECE" }
-                    ]
-                    delegate: Rectangle {
-                        required property var modelData
-                        Layout.preferredHeight: 26
-                        Layout.preferredWidth: 92
-                        radius: 8
-                        color: win.filter === modelData.id
-                               ? Qt.rgba(CardsTheme.neonAmber.r, CardsTheme.neonAmber.g, CardsTheme.neonAmber.b, 0.16)
-                               : "transparent"
-                        border.width: 1
-                        border.color: win.filter === modelData.id ? CardsTheme.neonAmber
-                                    : Qt.rgba(CardsTheme.textMuted.r, CardsTheme.textMuted.g, CardsTheme.textMuted.b, 0.35)
-                        Text {
-                            renderType: Theme.textCrisp
-                            anchors.centerIn: parent
-                            text: modelData.label
-                            color: win.filter === modelData.id ? CardsTheme.neonAmber : CardsTheme.textMuted
-                            font.pixelSize: 10
-                            font.bold: true
-                            font.letterSpacing: 0.8
-                        }
-                        TapHandler { onTapped: win.filter = modelData.id }
-                    }
-                }
-                Item { Layout.fillWidth: true }
-            }
-
-            StackLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                currentIndex: win.page === "wall" ? 0 : (win.page === "hot" ? 1 : 2)
+                spacing: Theme.s4
 
-                GridView {
-                    id: wall
-                    cellWidth: 210
-                    cellHeight: 360
-                    clip: true
-                    model: win.wallCards
-                    delegate: GlowingCard {
-                        id: wallTile
-                        required property var modelData
-                        width: 196
-                        height: 346
-                        onActivated: win.selectedCard = modelData
-                        // Phase 10: the card's own menu
-                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.cardMenu(wallTile.modelData) }
-                        onHoveredChanged: win.hoverArt(modelData.image_url || modelData.image_hires || "", hovered)
-                        chase: !!(modelData.printing && String(modelData.printing).indexOf("Illustration") >= 0)
-                        amber: !!(modelData.graded)
-                        ColumnLayout {
-                            anchors.fill: parent
-                            spacing: 6
-                            Item {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 180
-                                Image {
-                                    anchors.fill: parent
-                                    fillMode: Image.PreserveAspectFit
-                                    asynchronous: true
-                                    source: modelData.image_url || ""
-                                }
-                                Text {
-                                    renderType: Theme.textCrisp
-                                    anchors.centerIn: parent
-                                    visible: !(modelData.image_url)
-                                    text: qsTr("NO SCAN")
-                                    color: CardsTheme.textMuted
-                                    font.pixelSize: 11
-                                    font.letterSpacing: 1.4
-                                    font.bold: true
-                                }
-                                AdviceBadge {
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.bottom: parent.bottom
-                                    compact: true
-                                    advice: modelData.advice || ({})
-                                }
-                            }
-                            Text {
-                                renderType: Theme.textCrisp
-                                text: (modelData.name || "")
-                                      + ((modelData.qty && Number(modelData.qty) > 1)
-                                         ? ("  ×" + modelData.qty) : "")
-                                color: CardsTheme.textPrimary
-                                font.pixelSize: 13
-                                font.bold: true
-                                font.family: CardsTheme.fontUi
-                                style: Text.Raised
-                                styleColor: wallTile.lit ? Qt.rgba(CardsTheme.neonCyan.r, CardsTheme.neonCyan.g, CardsTheme.neonCyan.b, 0.5) : "transparent"
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                            Text {
-                                renderType: Theme.textCrisp
-                                text: (modelData.set_name || "") + " · " + (modelData.number || "")
-                                color: CardsTheme.textMuted
-                                font.pixelSize: 10
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                            PriceBadge {
-                                Layout.fillWidth: true
-                                kind: "raw"
-                                label: "RAW"
-                                value: win.money(modelData.raw)
-                                delta: modelData.pct_1d
-                                pulse: true
-                                confidence: modelData.raw_confidence || ""
-                                sampleCount: modelData.raw_sample_count
-                                note: modelData.raw_note || ""
-                            }
-                            PriceBadge {
-                                Layout.fillWidth: true
-                                kind: "graded"
-                                label: modelData.graded ? (modelData.graded_label || "SLAB") : "PSA 10"
-                                value: win.money(modelData.graded_price)
-                                delta: null
-                                confidence: modelData.psa10_confidence || (modelData.liquidity_flag || "")
-                                sampleCount: modelData.psa10_sample_count
-                                note: modelData.graded_note || ""
-                            }
-                        }
-                    }
-                }
-
-                Flickable {
-                    contentWidth: width
-                    contentHeight: hotCol.height
-                    clip: true
+                // ── the list ──
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
                     ColumnLayout {
-                        id: hotCol
-                        width: parent.width
-                        spacing: 14
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: win.hot.gainers_ready
-                                  ? qsTr("Top 7-day gainers · live TCGPlayer market")
-                                  : qsTr("7-day gainers need a second daily snapshot. Chase below is live market, not a guess.")
-                            color: CardsTheme.textMuted
-                            font.pixelSize: 12
-                            wrapMode: Text.WordWrap
+                        anchors.fill: parent
+                        anchors.margins: Theme.s3
+                        spacing: 0
+                        RowLayout {
                             Layout.fillWidth: true
+                            Layout.leftMargin: Theme.s3 + 18
+                            Layout.rightMargin: Theme.s4 + Theme.s3
+                            spacing: Theme.s4
+                            ColHead { Layout.fillWidth: true; Layout.preferredWidth: 5; label: qsTr("CARD"); key: "name" }
+                            ColHead { Layout.fillWidth: true; Layout.preferredWidth: 3; label: qsTr("SET · NUMBER"); key: "set" }
+                            ColHead { Layout.preferredWidth: 34; label: qsTr("QTY"); key: "qty"; alignRight: true }
+                            ColHead { Layout.preferredWidth: 78; label: qsTr("RAW"); key: "raw"; alignRight: true }
+                            ColHead { Layout.preferredWidth: 78; label: qsTr("PSA 9"); key: "psa9"; alignRight: true }
+                            ColHead { Layout.preferredWidth: 84; label: qsTr("PSA 10"); key: "psa10"; alignRight: true }
                         }
-                        Flow {
+                        ListView {
+                            id: cardList
                             Layout.fillWidth: true
-                            spacing: 12
-                            Repeater {
-                                model: (win.hot.gainers && win.hot.gainers.length) ? win.hot.gainers : (win.hot.wanted || [])
-                                delegate: GlowingCard {
-                                    id: hotTile
-                                    required property var modelData
-                                    width: 196
-                                    height: 286
-                                    onActivated: win.selectedCard = modelData
-                                    onHoveredChanged: win.hoverArt(modelData.image_small || modelData.image_large || "", hovered)
-                                    amber: true
+                            Layout.fillHeight: true
+                            clip: true
+                            activeFocusOnTab: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: win.rows
+                            currentIndex: win.sel
+                            onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                            Keys.onPressed: function (ev) {
+                                var n = win.rows.length, c = win.card;
+                                if (ev.key === Qt.Key_Down) win.sel = Math.min(n - 1, win.sel + 1);
+                                else if (ev.key === Qt.Key_Up) win.sel = Math.max(0, win.sel - 1);
+                                else if (ev.key === Qt.Key_PageDown) win.sel = Math.min(n - 1, win.sel + 10);
+                                else if (ev.key === Qt.Key_PageUp) win.sel = Math.max(0, win.sel - 10);
+                                else if (ev.key === Qt.Key_Home) win.sel = 0;
+                                else if (ev.key === Qt.Key_End) win.sel = n - 1;
+                                else if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && c && c.src.length) win.openUrl(c.src[0]);
+                                else if ((ev.modifiers & Qt.ControlModifier) && ev.key === Qt.Key_C && c) { win.copyText(win.cardLine(c)); win.note = qsTr("Copied"); }
+                                else if ((ev.key === Qt.Key_Menu || (ev.key === Qt.Key_F10 && (ev.modifiers & Qt.ShiftModifier))) && c) win.cardMenu(c);
+                                else return;
+                                ev.accepted = true;
+                            }
+                            delegate: Item {
+                                id: row
+                                required property var modelData
+                                required property int index
+                                width: cardList.width - Theme.s4
+                                height: 44
+                                HoverHandler { id: rowHov }
+                                TapHandler { onTapped: { cardList.forceActiveFocus(); win.sel = row.index; } onDoubleTapped: if (row.modelData.src.length) win.openUrl(row.modelData.src[0]) }
+                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win.sel = row.index; win.cardMenu(row.modelData); } }
+                                // drag a card's line out as text (into Notes, a message, a spreadsheet)
+                                DragHandler { target: null; onActiveChanged: row.Drag.active = active }
+                                Drag.dragType: Drag.Automatic
+                                Drag.supportedActions: Qt.CopyAction
+                                Drag.mimeData: ({ "text/plain": win.cardLine(row.modelData) })
+                                Rectangle {
+                                    anchors.fill: parent
+                                    anchors.topMargin: 1
+                                    anchors.bottomMargin: 1
+                                    radius: 5
+                                    color: win.sel === row.index ? FaceKit.instWashHot : (rowHov.hovered ? FaceKit.instWash : "transparent")
+                                    border.width: win.sel === row.index && cardList.activeFocus ? 1 : 0
+                                    border.color: Theme.tokenAccentInteractive
+                                }
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Theme.s3
+                                    anchors.rightMargin: Theme.s3
+                                    spacing: Theme.s4
+                                    Rectangle {
+                                        Layout.preferredWidth: 6; Layout.preferredHeight: 6; radius: 3
+                                        color: row.modelData.status === "ok" ? Theme.soften(win.ice, 0.7) : win.heat
+                                    }
                                     ColumnLayout {
-                                        anchors.fill: parent
-                                        spacing: 6
-                                        Image {
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 5
+                                        spacing: 0
+                                        Text {
+                                            renderType: Theme.textCrisp
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 160
-                                            fillMode: Image.PreserveAspectFit
-                                            asynchronous: true
-                                            source: modelData.image_small || ""
+                                            text: row.modelData.name
+                                            color: Theme.text
+                                            font.family: Theme.fUi
+                                            font.pixelSize: Theme.tLabel
+                                            elide: Text.ElideRight
                                         }
                                         Text {
                                             renderType: Theme.textCrisp
-                                            text: modelData.name || ""
-                                            color: CardsTheme.textPrimary
-                                            font.bold: true
-                                            font.pixelSize: 13
-                                            font.family: CardsTheme.fontUi
-                                            style: Text.Raised
-                                            styleColor: hotTile.lit ? Qt.rgba(CardsTheme.neonAmber.r, CardsTheme.neonAmber.g, CardsTheme.neonAmber.b, 0.5) : "transparent"
+                                            Layout.fillWidth: true
+                                            text: row.modelData.variant
+                                            color: FaceKit.instDim
+                                            font.family: Theme.fUi
+                                            font.pixelSize: Theme.tMicro
                                             elide: Text.ElideRight
-                                            Layout.fillWidth: true
-                                        }
-                                        PriceBadge {
-                                            Layout.fillWidth: true
-                                            kind: "raw"
-                                            label: "MARKET  7d"
-                                            value: win.money(modelData.raw_market)
-                                            delta: modelData.pct_7d
-                                            pulse: true
                                         }
                                     }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 3
+                                        spacing: 0
+                                        Text {
+                                            renderType: Theme.textCrisp
+                                            Layout.fillWidth: true
+                                            text: row.modelData.set
+                                            color: FaceKit.instMuted
+                                            font.family: Theme.fUi
+                                            font.pixelSize: Theme.tCaption
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            renderType: Theme.textCrisp
+                                            Layout.fillWidth: true
+                                            text: row.modelData.code
+                                            color: FaceKit.instDim
+                                            font.family: Theme.fNum
+                                            font.pixelSize: Theme.tMicro
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                    Cell { Layout.preferredWidth: 34; text: String(row.modelData.qty); color: row.modelData.qty > 1 ? Theme.text : FaceKit.instDim }
+                                    Cell { Layout.preferredWidth: 78; text: win.money(row.modelData.raw); color: row.modelData.raw === null ? FaceKit.instDim : Theme.text }
+                                    Cell { Layout.preferredWidth: 78; text: win.money(row.modelData.psa9); color: row.modelData.psa9 === null ? FaceKit.instDim : FaceKit.instMuted }
+                                    Cell { Layout.preferredWidth: 84; text: win.money(row.modelData.psa10); color: row.modelData.psa10 === null ? FaceKit.instDim : win.ice }
                                 }
                             }
                         }
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("Chase · Illustration Rare / Special Art / Secret")
-                            color: CardsTheme.neonMagenta
-                            font.pixelSize: 11
-                            font.letterSpacing: 1.2
-                            font.bold: true
-                        }
-                        Flow {
-                            Layout.fillWidth: true
-                            spacing: 12
-                            Repeater {
-                                model: win.hot.chase || []
-                                delegate: GlowingCard {
-                                    id: chaseTile
-                                    required property var modelData
-                                    width: 196
-                                    height: 286
-                                    onActivated: win.selectedCard = modelData
-                                    onHoveredChanged: win.hoverArt(modelData.image_small || modelData.image_large || "", hovered)
-                                    chase: true
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        spacing: 6
-                                        Image {
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 160
-                                            fillMode: Image.PreserveAspectFit
-                                            asynchronous: true
-                                            source: modelData.image_small || ""
-                                        }
-                                        Text {
-                                            renderType: Theme.textCrisp
-                                            text: modelData.name || ""
-                                            color: CardsTheme.textPrimary
-                                            font.bold: true
-                                            font.pixelSize: 13
-                                            font.family: CardsTheme.fontUi
-                                            style: Text.Raised
-                                            styleColor: chaseTile.lit ? Qt.rgba(CardsTheme.neonMagenta.r, CardsTheme.neonMagenta.g, CardsTheme.neonMagenta.b, 0.5) : "transparent"
-                                            elide: Text.ElideRight
-                                            Layout.fillWidth: true
-                                        }
-                                        Text {
-                                            renderType: Theme.textCrisp
-                                            text: (modelData.rarity || "") + " · " + win.money(modelData.raw_market)
-                                            color: CardsTheme.neonAmber
-                                            font.pixelSize: 11
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    }
+                    ScrollRail { flick: cardList; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: 30 }
+                    SetEmpty {
+                        visible: win.loaded && win.rows.length === 0
+                        anchors.fill: parent
+                        icon: win.error.length ? "warn" : "search"
+                        error: win.error.length > 0
+                        title: win.error.length ? qsTr("The binder is not here") : qsTr("No card matches")
+                        text: win.error.length ? win.error : (win.query.length ? qsTr("Nothing in %1 matches “%2”.").arg(win.filterName).arg(win.query) : qsTr("Nothing in this list yet."))
                     }
                 }
 
-                ColumnLayout {
-                    spacing: 10
-
-                    Rectangle {
-                        id: searchWrap
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 48
-                        radius: 12
-                        color: Qt.rgba(0.08, 0.11, 0.16, 0.9)
-                        border.width: 2
-                        border.color: searchIn.activeFocus ? CardsTheme.neonCyan
-                                      : Qt.rgba(CardsTheme.neonCyan.r, CardsTheme.neonCyan.g, CardsTheme.neonCyan.b, 0.25)
-                        Behavior on border.color { ColorAnimation { duration: 140 } }
-
-                        Rectangle {
-                            id: searchGlow
-                            anchors.fill: parent
-                            anchors.margins: -8
-                            radius: 16
-                            color: "transparent"
-                            border.width: searchIn.activeFocus ? 8 : 0
-                            border.color: Qt.rgba(CardsTheme.neonCyan.r, CardsTheme.neonCyan.g, CardsTheme.neonCyan.b, 0.28)
-                            opacity: searchIn.activeFocus ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 160 } }
-                            z: -1
-                        }
-
-                        TextInput {
-                            renderType: Theme.textCrisp
-                            id: searchIn
-                            FieldMenu { target: searchIn }   // Phase 10: Cut / Copy / Paste / Select all
-                            anchors.fill: parent
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 16
-                            verticalAlignment: Text.AlignVCenter
-                            color: CardsTheme.textPrimary
-                            font.pixelSize: 16
-                            clip: true
-                            text: win.query
-                            onTextEdited: {
-                                win.query = text;
-                                searchDebounce.restart();
-                            }
-                        }
-                        Text {
-                            renderType: Theme.textCrisp
-                            anchors.left: parent.left
-                            anchors.leftMargin: 16
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: qsTr("Search a card — raw + PSA 10")
-                            color: CardsTheme.textMuted
-                            visible: searchIn.text.length === 0 && !searchIn.activeFocus
-                            font.pixelSize: 15
-                        }
-                        Timer {
-                            id: searchDebounce
-                            interval: 220
-                            onTriggered: win.refreshCatalog()
-                        }
+                // ── the selected card ──
+                Item {
+                    Layout.preferredWidth: 344
+                    Layout.maximumWidth: 344
+                    Layout.fillHeight: true
+                    SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+                    SetEmpty {
+                        visible: win.card === null
+                        anchors.fill: parent
+                        icon: "info"
+                        title: qsTr("Pick a card")
+                        text: qsTr("Its sold prices, how many sales stand behind each, the notes and its source pages show here.")
                     }
-
-                    Text {
-                        renderType: Theme.textCrisp
-                        visible: win.catalogHits.length === 0
-                        text: qsTr("Type a name or set. Raw is TCGPlayer sold comps. PSA 10 shows when a verified sale exists.")
-                        color: CardsTheme.textMuted
-                        font.pixelSize: 12
-                    }
-
-                    GridView {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        cellWidth: 210
-                        cellHeight: 340
+                    Flickable {
+                        id: detFlick
+                        anchors.fill: parent
+                        anchors.margins: Theme.s4
+                        visible: win.card !== null
                         clip: true
-                        model: win.catalogHits
-                        delegate: GlowingCard {
-                            id: catTile
-                            required property var modelData
-                            width: 196
-                            height: 326
-                            onActivated: win.selectedCard = modelData
-                            onHoveredChanged: win.hoverArt(modelData.image_small || modelData.image_large || "", hovered)
-                            chase: String(modelData.rarity || "").indexOf("Illustration") >= 0
-                                   || String(modelData.rarity || "").indexOf("Secret") >= 0
-                            amber: String(modelData.rarity || "").indexOf("Rare") >= 0 && !chase
-                            ColumnLayout {
-                                anchors.fill: parent
-                                spacing: 6
-                                Item {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 160
-                                    Image {
-                                        anchors.fill: parent
-                                        fillMode: Image.PreserveAspectFit
-                                        asynchronous: true
-                                        source: modelData.image_small || ""
-                                    }
-                                    AdviceBadge {
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.bottom: parent.bottom
-                                        compact: true
-                                        advice: modelData.advice || ({})
-                                    }
-                                }
+                        contentWidth: width
+                        contentHeight: detCol.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        ColumnLayout {
+                            id: detCol
+                            width: parent.width - Theme.s3
+                            spacing: Theme.s3
+                            Text {
+                                renderType: Theme.textCrisp
+                                Layout.fillWidth: true
+                                text: win.card ? win.card.name : ""
+                                color: Theme.text
+                                font.family: Theme.fUiTitle
+                                font.pixelSize: Theme.tTitle
+                                font.weight: Font.DemiBold
+                                wrapMode: Text.WordWrap
+                            }
+                            Text {
+                                renderType: Theme.textCrisp
+                                Layout.fillWidth: true
+                                text: win.card ? (win.card.set + "  ·  " + win.card.code + (win.card.variant ? "\n" + win.card.variant : "") + (win.card.qty > 1 ? qsTr("\n%1 owned").arg(win.card.qty) : "")) : ""
+                                color: FaceKit.instMuted
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tCaption
+                                wrapMode: Text.WordWrap
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.s2
+                                Rectangle { Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 4; color: win.card && win.card.status === "ok" ? win.ice : win.heat }
                                 Text {
                                     renderType: Theme.textCrisp
-                                    text: modelData.name || ""
-                                    color: CardsTheme.textPrimary
-                                    font.bold: true
-                                    font.pixelSize: 13
-                                    font.family: CardsTheme.fontUi
-                                    style: Text.Raised
-                                    styleColor: catTile.lit ? Qt.rgba(CardsTheme.neonCyan.r, CardsTheme.neonCyan.g, CardsTheme.neonCyan.b, 0.5) : "transparent"
-                                    elide: Text.ElideRight
                                     Layout.fillWidth: true
+                                    text: win.card ? (win.card.statusText || (win.card.status === "ok" ? qsTr("Verified") : qsTr("Needs checking"))) : ""
+                                    color: win.card && win.card.status === "ok" ? FaceKit.instMuted : Theme.copperGlow
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tCaption
+                                    wrapMode: Text.WordWrap
                                 }
-                                Text {
-                                    renderType: Theme.textCrisp
-                                    text: (modelData.set_name || "") + " · " + (modelData.number || "")
-                                    color: CardsTheme.textMuted
-                                    font.pixelSize: 10
-                                    elide: Text.ElideRight
+                            }
+                            Text {
+                                renderType: Theme.textCrisp
+                                Layout.fillWidth: true
+                                Layout.topMargin: Theme.s2
+                                text: qsTr("SOLD PRICES")
+                                color: FaceKit.instDim
+                                font.family: FaceKit.fNum
+                                font.pixelSize: Theme.instTLabel
+                                font.weight: Font.DemiBold
+                                font.letterSpacing: 0.14 * Theme.instTLabel
+                            }
+                            Repeater {
+                                model: win.tiers
+                                RowLayout {
+                                    id: tierRow
+                                    required property var modelData
+                                    readonly property var price: win.card ? win.card[tierRow.modelData.k] : null
+                                    readonly property var meta: win.card ? (win.card.m[tierRow.modelData.k] || ({})) : ({})
                                     Layout.fillWidth: true
+                                    spacing: Theme.s3
+                                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: if (tierRow.price !== null) Menu.openAtPointer([{ label: qsTr("Copy %1").arg(win.money(tierRow.price)), icon: "clip", action: function () { win.copyText(win.money(tierRow.price)); } }], null, tierRow.modelData.name, 0, 0) }
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.preferredWidth: 104
+                                        text: tierRow.modelData.name
+                                        color: FaceKit.instMuted
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tCaption
+                                    }
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.fillWidth: true
+                                        text: tierRow.price !== null && tierRow.meta.n ? qsTr("%1 sales · %2").arg(tierRow.meta.n).arg(win.day(tierRow.meta.last)) : ""
+                                        color: FaceKit.instDim
+                                        font.family: Theme.fNum
+                                        font.pixelSize: Theme.tMicro
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        text: win.money(tierRow.price)
+                                        color: tierRow.price === null ? FaceKit.instDim : (tierRow.modelData.k === "raw" ? Theme.text : win.ice)
+                                        font.family: Theme.fNum
+                                        font.pixelSize: Theme.tLabel
+                                        font.weight: tierRow.price === null ? Font.Normal : Font.DemiBold
+                                    }
                                 }
-                                PriceBadge {
+                            }
+                            Text {
+                                renderType: Theme.textCrisp
+                                Layout.fillWidth: true
+                                visible: !!win.card && win.card.qty > 1 && win.card.raw !== null
+                                text: win.card ? qsTr("As owned (×%1): %2 raw").arg(win.card.qty).arg(win.money(win.card.raw * win.card.qty)) : ""
+                                color: FaceKit.instMuted
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tCaption
+                            }
+                            Text {
+                                renderType: Theme.textCrisp
+                                Layout.fillWidth: true
+                                Layout.topMargin: Theme.s2
+                                visible: !!win.card && win.card.note.length > 0
+                                text: qsTr("NOTES")
+                                color: FaceKit.instDim
+                                font.family: FaceKit.fNum
+                                font.pixelSize: Theme.instTLabel
+                                font.weight: Font.DemiBold
+                                font.letterSpacing: 0.14 * Theme.instTLabel
+                            }
+                            TextEdit {
+                                id: noteText
+                                Layout.fillWidth: true
+                                visible: !!win.card && win.card.note.length > 0
+                                readOnly: true
+                                selectByMouse: true
+                                text: win.card ? win.card.note : ""
+                                color: FaceKit.instMuted
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tCaption
+                                wrapMode: TextEdit.WordWrap
+                                FieldMenu { target: noteText }
+                            }
+                            Text {
+                                renderType: Theme.textCrisp
+                                Layout.fillWidth: true
+                                Layout.topMargin: Theme.s2
+                                visible: !!win.card && win.card.src.length > 0
+                                text: qsTr("WHERE THE PRICES COME FROM")
+                                color: FaceKit.instDim
+                                font.family: FaceKit.fNum
+                                font.pixelSize: Theme.instTLabel
+                                font.weight: Font.DemiBold
+                                font.letterSpacing: 0.14 * Theme.instTLabel
+                            }
+                            Repeater {
+                                model: win.card ? win.card.src : []
+                                SetButton {
+                                    required property string modelData
                                     Layout.fillWidth: true
-                                    kind: "raw"
-                                    label: "RAW"
-                                    value: win.money(modelData.raw_market)
-                                    delta: modelData.pct_7d
-                                    pulse: true
-                                    confidence: modelData.raw_confidence || ""
-                                    sampleCount: modelData.raw_sample_count
+                                    small: true; ghost: true
+                                    icon: "next"
+                                    text: qsTr("Open %1").arg(win.host(modelData))
+                                    onClicked: win.openUrl(modelData)
                                 }
-                                PriceBadge {
-                                    Layout.fillWidth: true
-                                    kind: "graded"
-                                    label: "PSA 10"
-                                    value: win.money(modelData.psa10)
-                                    confidence: modelData.liquidity_flag || ""
-                                }
+                            }
+                            SetButton {
+                                Layout.fillWidth: true
+                                Layout.topMargin: Theme.s2
+                                small: true
+                                icon: "clip"
+                                text: qsTr("Copy this card's details")
+                                onClicked: { if (win.card) { win.copyText(win.cardText(win.card)); win.note = qsTr("Card details copied"); } }
                             }
                         }
                     }
+                    ScrollRail { visible: win.card !== null; flick: detFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
                 }
             }
-        }
 
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: 8
-            visible: win.toast.length > 0
-            z: 90
-            radius: 8
-            implicitWidth: toastTxt.implicitWidth + 24
-            implicitHeight: 32
-            color: Qt.rgba(CardsTheme.neonCyan.r, CardsTheme.neonCyan.g, CardsTheme.neonCyan.b, 0.18)
-            border.width: 1
-            border.color: CardsTheme.neonCyan
             Text {
                 renderType: Theme.textCrisp
-                id: toastTxt
-                anchors.centerIn: parent
-                text: win.toast
-                color: CardsTheme.neonCyan
-                font.pixelSize: 12
-                font.bold: true
-            }
-        }
-
-        CardDetailModal {
-            anchors.fill: parent
-            card: win.selectedCard
-            onDismissed: win.selectedCard = null
-            onVaulted: {
-                win.refreshWall();
-                win.toast = qsTr("In the vault");
-                toastClear.restart();
+                Layout.fillWidth: true
+                text: win.loaded && !win.error.length
+                      ? qsTr("Real sold listings only — a tier with no sales says so, nothing is estimated.  ·  %1  ·  list updated %2%3").arg(win.sourcePath).arg(win.day(win.updated)).arg(win.newestSale ? qsTr("  ·  newest sale %1").arg(win.day(win.newestSale)) : "")
+                      : ""
+                color: FaceKit.instDim
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tMicro
+                elide: Text.ElideRight
             }
         }
     }
