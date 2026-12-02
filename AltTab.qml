@@ -180,7 +180,7 @@ Scope {
     function stateJson() {
         return JSON.stringify({ open: root.open, reveal: root.reveal, sticky: root.sticky, n: root.items.length,
                                 sel: root.sel, title: root.cur ? root.cur.title : "", address: root.cur ? root.cur.address : "",
-                                app: root.appFilter, commits: root.commits, by: root.lastBy,
+                                app: root.appFilter, commits: root.commits, by: root.lastBy, keys: root.gotKeys,
                                 order: root.items.map(function (x) { return x.title; }) });
     }
 
@@ -285,7 +285,8 @@ Scope {
     property real ptrX0: -1
     property real ptrY0: -1
     property bool sawAlt: false
-    onOpenChanged: { root.ptrX0 = -1; root.ptrY0 = -1; if (root.open) keys.forceActiveFocus(); }
+    property bool gotKeys: false        // the key surface has the keyboard (so the modifier state we see is current)
+    onOpenChanged: { root.ptrX0 = -1; root.ptrY0 = -1; if (root.open) keys.forceActiveFocus(); else root.gotKeys = false; }
 
 
     // ── the keyboard ─────────────────────────────────────────────────────
@@ -311,6 +312,7 @@ Scope {
             id: keys
             anchors.fill: parent
             focus: true
+            onActiveFocusChanged: root.gotKeys = keys.activeFocus && root.open
             Keys.onReleased: function (ev) {
                 if (ev.key === Qt.Key_Alt) {
                     root.release("alt-key");
@@ -354,6 +356,26 @@ Scope {
         WlrLayershell.namespace: "nyxus-alttab"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         anchors { left: true; right: true; top: true; bottom: true }
+
+        // Everything sits in one item whose hover handler sees every pointer move over the switcher:
+        //  • the pointer only counts once it has actually moved — the switcher appears under a resting pointer,
+        //    and that must not pick the card it happens to be over;
+        //  • a pointer event also carries the keyboard modifiers. If the keyboard is already ours and Alt is not
+        //    down, the tap was over before we could see the release: end the switch now instead of staying up.
+        Item {
+        id: stage
+        anchors.fill: parent
+        HoverHandler {
+            onPointChanged: {
+                var q = point.position;
+                if (root.open && !root.sticky && root.gotKeys && !(point.modifiers & Qt.AltModifier)) {
+                    root.release("pointer-no-alt");
+                    return;
+                }
+                if (root.ptrX0 < 0) { root.ptrX0 = q.x; root.ptrY0 = q.y; return; }
+                if (!root.ptrArmed && Math.abs(q.x - root.ptrX0) + Math.abs(q.y - root.ptrY0) > 6) root.ptrArmed = true;
+            }
+        }
 
         // the dimmed field; a click on it cancels
         Rectangle {
@@ -620,17 +642,6 @@ Scope {
             }
         }
 
-        // the pointer only counts once it has actually moved: the switcher appears under a resting pointer, and
-        // that must not pick the card it happens to be over
-        Item {
-            anchors.fill: parent
-            HoverHandler {
-                onPointChanged: {
-                    var q = point.position;
-                    if (root.ptrX0 < 0) { root.ptrX0 = q.x; root.ptrY0 = q.y; return; }
-                    if (!root.ptrArmed && Math.abs(q.x - root.ptrX0) + Math.abs(q.y - root.ptrY0) > 6) root.ptrArmed = true;
-                }
-            }
         }
     }
 }

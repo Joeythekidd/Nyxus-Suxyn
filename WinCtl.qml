@@ -395,8 +395,6 @@ Singleton {
             if (w && w.fs === 2 && on) ctl.d("fullscreen 0 unset");
             ctl.d("fullscreen 1 " + (on ? "set" : "unset"));
         }
-        // a snapped window that is maximised keeps its snap record: un-maximising returns it to that zone,
-        // and the size it had before it was ever snapped is not lost
         ctl.touch();
     }
     function toggleMax(a) {
@@ -484,7 +482,14 @@ Singleton {
         var m = onMon || ctl.monOfWin(w);
         if (!m) return false;
         if (zone === "max") {
-            if (preGeom) ctl._normal[a] = preGeom;
+            // Maximising a window that was snapped (or was dragged to the top edge) first gives it back the size
+            // it had as a free window: that is what "Restore" must return to, not the half it was a moment ago.
+            var back = preGeom ? preGeom : (ctl.snapRec[a] ? ctl.snapRec[a].pre : null);
+            if (ctl.snapRec[a]) ctl._dropSnap(a);
+            if (back && w.fs === 0) {
+                ctl._normal[a] = back;
+                ctl.place(a, back.x, back.y, back.w, back.h);
+            }
             ctl.setMax(a, true); ctl._knock(); return true;
         }
         var r = ctl.zoneRect(zone, m);

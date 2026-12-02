@@ -31,8 +31,10 @@ PanelWindow {
     property bool glide: false
     onPvChanged: {
         var p = root.pv;
-        if (!p || !root.mine || !root.mon) { root.glide = false; return; }
-        var ox = root.mon.x, oy = root.mon.y;
+        // (not `root.mine`: this handler can run before that binding has caught up with the new preview)
+        var here = p !== null && root.screen !== null && p.mon === root.screen.name;
+        if (!here) { root.glide = false; return; }
+        var ox = root.mon ? root.mon.x : 0, oy = root.mon ? root.mon.y : 0;
         if (!root.glide && p.from) {
             // first sight of this drag: start on the window itself, then grow to the zone
             ghost.x = p.from.x - ox; ghost.y = p.from.y - oy; ghost.width = p.from.w; ghost.height = p.from.h;
