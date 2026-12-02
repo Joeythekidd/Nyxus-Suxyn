@@ -479,7 +479,7 @@ Item {
                 text: sh.kindLabel(cov.book.kind)
                 color: Pal.coverDim
                 font.family: Theme.fNum
-                font.pixelSize: 9
+                font.pixelSize: Theme.typePx(9)
                 font.letterSpacing: 1
             }
             Image {

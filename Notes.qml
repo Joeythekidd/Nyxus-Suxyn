@@ -265,6 +265,10 @@ AppWindow {
         if (path === win.selectedPath)
             return;
         win.flush();
+        if (win.dirty && !win.noteLocked) {       // an edit is still waiting to be written: do not leave it behind
+            win.pendingOpen = path;
+            return;
+        }
         win.loading = true;
         win.selectedPath = path;
         win.dirty = false;
@@ -276,9 +280,18 @@ AppWindow {
         win.selText = "";
     }
 
-    function flush() {
-        if (!win.dirty || win.selectedPath.length === 0 || win.noteLocked || win.loading)
+    // A flush that has to be skipped (the note is still loading) never drops the edit: it stays dirty,
+    // the window says "Unsaved", and flushRetry tries again until the load ends.
+    function flush(force) {
+        if (!win.dirty || win.selectedPath.length === 0)
             return;
+        if (win.noteLocked)
+            return;
+        if (win.loading && force !== true) {
+            win.savedAt = "";
+            flushRetry.restart();
+            return;
+        }
         noteFile.setText(editor.text);
         win.dirty = false;
         win.liveText = editor.text;
@@ -1093,6 +1106,9 @@ AppWindow {
             win.refresh();
             return "notes";
         }
+        function focuseditor(): string { editor.forceActiveFocus(); return String(editor.activeFocus); }
+        function reload(): string { noteFile.reload(); return "reloading"; }
+        function pending(): string { return JSON.stringify({ dirty: win.dirty, loading: win.loading, saved: win.savedAt, text: editor.text }); }
         function dismiss(): string {
             win.flush();
             Bus.notesOpen = false;
@@ -1290,6 +1306,7 @@ AppWindow {
         watchChanges: true
         printErrors: false
         onFileChanged: noteFile.reload()
+        onLoadFailed: function (error) { win.loading = false; }
         onSaved: win.saveError = ""
         onSaveFailed: function (error) {
             // The note is NOT on disk: keep it marked unsaved, keep retrying on the
@@ -1300,7 +1317,7 @@ AppWindow {
         }
         onLoaded: {
             win.loading = true;
-            if (editor.activeFocus && win.dirty) {
+            if (win.dirty) {                  // an unsaved edit always wins over a reload of the file
                 win.loading = false;
                 return;
             }
@@ -1339,6 +1356,23 @@ AppWindow {
         }
     }
 
+    Timer {
+        id: flushRetry
+        interval: 400
+        repeat: false
+        onTriggered: {
+            win.flush();
+            if (win.dirty && !win.noteLocked) restart();
+            else if (win.pendingOpen.length > 0 && !win.dirty) { var p = win.pendingOpen; win.pendingOpen = ""; win.select(p); }
+        }
+    }
+    // closing the window, or the shell going down, must not lose the last edit: write it now, in this call
+    Component.onDestruction: {
+        if (win.dirty && win.selectedPath.length > 0 && !win.noteLocked) {
+            noteFile.blockWrites = true;
+            win.flush(true);
+        }
+    }
     Timer {
         id: saveTimer
         interval: Math.max(1, win.autosaveSecs) * 1000

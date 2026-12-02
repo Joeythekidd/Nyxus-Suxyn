@@ -130,7 +130,7 @@ Item {
             text: cover.subtitle
             color: Theme.textDim
             font.family: Theme.fUi
-            font.pixelSize: 18
+            font.pixelSize: Theme.typePx(18)
             elide: Text.ElideRight
         }
     }

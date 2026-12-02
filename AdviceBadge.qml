@@ -54,7 +54,7 @@ Rectangle {
             visible: !badge.compact && badge.reason.length > 0
             text: badge.reason
             color: CardsTheme.textPrimary
-            font.pixelSize: 10
+            font.pixelSize: Theme.typePx(10)
             font.family: CardsTheme.fontUi
             elide: Text.ElideRight
             Layout.fillWidth: true

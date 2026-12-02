@@ -303,6 +303,10 @@ FloatingWindow {
 
     // ── chrome ───────────────────────────────────────────────────────
     ColumnLayout {
+        // B7: the window's own title is the QWindow title; the content pane says what app it is
+        Accessible.role: Accessible.Pane
+        Accessible.name: win.titleText
+        Accessible.description: win.subtitleText
         anchors.fill: parent
         anchors.margins: 1
         spacing: 0

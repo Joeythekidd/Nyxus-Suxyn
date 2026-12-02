@@ -3170,6 +3170,11 @@ PanelWindow {
                     }
                     TextInput {
                         id: search
+                        Accessible.role: Accessible.EditableText
+                        Accessible.name: qsTr("Search apps, settings and files")
+                        Accessible.searchEdit: true
+                        // the highlighted result moves with the arrow keys while focus stays here: say which
+                        Accessible.description: root.kbApp() ? qsTr("Selected: %1").arg(root.kbApp().name || "") : ""
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
                         color: Theme.text
@@ -3483,6 +3488,10 @@ PanelWindow {
                             readonly property var modelData: cell.modelData
                             readonly property int index: cell.index
                             anchors.horizontalCenter: parent.horizontalCenter
+                            Accessible.role: Accessible.Button
+                            Accessible.name: tile.modelData.name
+                            Accessible.description: tile.modelData.kind === "settings" ? qsTr("Settings page") : (tile.modelData.kind === "file" ? qsTr("File") : "")
+                            Accessible.onPressAction: root.launch(tile.modelData.exec)
                             // 92, not 96: the label is the widest thing in a cell, so it, not the 56 px plate,
                             // sets the column width.
                             width: 92

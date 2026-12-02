@@ -1411,7 +1411,7 @@ Item {
             }
             visible: opacity > 0.01 && root.liveT > 0.004
             font.family: Theme.fUi
-            font.pixelSize: 16
+            font.pixelSize: Theme.typePx(16)
             // ⚠ OUTLINE FOR A WORD, RAISED FOR A NOTE, and it is the one
             // legibility decision that matters. A raised glyph reads fine
             // because a glyph is a shape; a WORD sits across a lit LED field

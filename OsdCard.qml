@@ -27,6 +27,10 @@ Item {
     property string message: ""         // the sentence, for kind "message"
     property bool silenced: false       // muted output / muted mic: the ember mark
     property bool shown: false
+    // B7: the OSD is an alert: "Volume 52%" / the message sentence
+    Accessible.role: Accessible.AlertMessage
+    Accessible.name: card.kind === "message" ? card.message
+        : ({ "volume": qsTr("Volume"), "brightness": qsTr("Brightness"), "mic": qsTr("Microphone") })[card.kind] + " " + card.readout
     property bool still: false          // reduced motion
 
     readonly property bool metered: card.kind !== "message"

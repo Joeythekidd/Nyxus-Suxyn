@@ -104,7 +104,7 @@ Item {
         Text {
             text: chrome.dateText
             color: chrome.dim
-            font.pixelSize: 15
+            font.pixelSize: Theme.typePx(15)
         }
     }
 
@@ -178,13 +178,13 @@ Item {
                 visible: chrome.netText !== ""
                 text: chrome.netText
                 color: chrome.dim
-                font.pixelSize: 14
+                font.pixelSize: Theme.typePx(14)
             }
             Text {
                 visible: chrome.battText !== ""
                 text: chrome.battText
                 color: chrome.dim
-                font.pixelSize: 14
+                font.pixelSize: Theme.typePx(14)
             }
         }
 
@@ -208,7 +208,7 @@ Item {
                         anchors.centerIn: parent
                         text: parent.modelData.glyph
                         color: hov.hovered ? chrome.hoverText : chrome.dim
-                        font.pixelSize: 16
+                        font.pixelSize: Theme.typePx(16)
                     }
                     HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: chrome.power(parent.modelData.what) }

@@ -50,6 +50,8 @@ SetPage {
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
+    // Privileged calls: a root-owned-only PATH (never the caller's ~/.local/bin). S-1.
+    readonly property string rootPath: "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin"
 
     property string profile: ""
     property string lastNote: ""
@@ -315,8 +317,8 @@ SetPage {
         // blank, [Login] or one of the five known keys with a lowercase value;
         // write to a temp file beside the target, mode 0644, rename over it
         // (atomic on one filesystem), then ask logind to re-read its config.
-        command: ["env", page.execPath, "timeout", "-k", "5", "60",
-                  "pkexec", "sh", "-c",
+        command: ["env", page.rootPath, "timeout", "-k", "5", "60",
+                  "/usr/bin/pkexec", "sh", "-c",
                   'set -e; d=/etc/systemd/logind.conf.d; mkdir -p "$d"; '
                 + 't=$(mktemp "$d/.10-nyxus-lid.XXXXXX"); trap \'rm -f "$t"\' EXIT; '
                 + 'cat > "$t"; '

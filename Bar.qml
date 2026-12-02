@@ -2166,7 +2166,7 @@ PanelWindow {
                     // second font family for one icon would be the worse fix.
                     text: "\uf0a0"
                     font.family: Theme.fIcon
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.typePx(13)
                     color: Theme.text
                     opacity: usbHov.hovered || Bus.usbDockOpen ? 1.0 : 0.78
                     Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }

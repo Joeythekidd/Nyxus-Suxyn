@@ -34,7 +34,7 @@ Item {
         anchors.margins: 8
         text: "WHAT'S HOT"
         color: CardsTheme.neonCyan
-        font.pixelSize: 10
+        font.pixelSize: Theme.typePx(10)
         font.letterSpacing: 2
         font.bold: true
         z: 2
@@ -109,7 +109,7 @@ Item {
                         renderType: Theme.textCrisp
                         text: chip.modelData.name || ""
                         color: CardsTheme.textPrimary
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.typePx(12)
                         font.bold: true
                         elide: Text.ElideRight
                         Layout.fillWidth: true
@@ -123,7 +123,7 @@ Item {
                                  : "")
                         color: (chip.modelData.pct_7d || 0) > 0.05 ? CardsTheme.successGreen
                              : ((chip.modelData.pct_7d || 0) < -0.05 ? CardsTheme.dangerRed : CardsTheme.textMuted)
-                        font.pixelSize: 11
+                        font.pixelSize: Theme.typePx(11)
                     }
                 }
             }

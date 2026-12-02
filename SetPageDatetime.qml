@@ -22,6 +22,8 @@ SetPage {
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
+    // Privileged calls: a root-owned-only PATH (never the caller's ~/.local/bin). S-1.
+    readonly property string rootPath: "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin"
     title: qsTr("Date & time")
     blurb: qsTr("Time zone, automatic time, and how the bar clock shows the time.")
 
@@ -151,8 +153,8 @@ SetPage {
     Process {
         id: autoTzWrite
         running: false
-        command: ["env", page.execPath,   // TRK-3435 — pkexec resolves via caller PATH
-                  "pkexec", "nyxus-autotz", page.autoTz ? "disable" : "enable"]
+        command: ["env", page.rootPath,   // TRK-3435 — pkexec resolves via caller PATH
+                  "/usr/bin/pkexec", "nyxus-autotz", page.autoTz ? "disable" : "enable"]
         onExited: function (code) {
             page.autoTzNote = code === 0
                               ? (page.autoTz ? qsTr("Automatic time zone off") : qsTr("Automatic time zone on"))
@@ -166,8 +168,8 @@ SetPage {
     Process {
         id: autoTzApply
         running: false
-        command: ["env", page.execPath,   // TRK-3435
-                  "pkexec", "nyxus-autotz", "apply", "--force", "--json"]
+        command: ["env", page.rootPath,   // TRK-3435
+                  "/usr/bin/pkexec", "nyxus-autotz", "apply", "--force", "--json"]
         stdout: StdioCollector {
             onStreamFinished: {
                 var raw = String(this.text || "").trim();
