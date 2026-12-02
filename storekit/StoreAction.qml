@@ -1,6 +1,6 @@
 // StoreAction — the one button an app shows, in whatever state it is in:
 //   Install · Checking… · Queued (click: take it out) · Installing / Removing…
-//   Update · Open (+ Remove when `full`)
+//   Update · Open (+ Uninstall when `full`)
 // Everything goes through store.request(), which shows the plan and asks.
 import ".."
 import QtQuick
@@ -10,7 +10,7 @@ RowLayout {
     id: act
     property var store: null
     property var app: null
-    property bool full: false          // details page: Open AND Remove AND Update
+    property bool full: false          // details page: Open AND Uninstall AND Update
     property bool compact: true
     property string srcOverride: ""
     property var pkgsOverride: null
@@ -44,7 +44,7 @@ RowLayout {
         visible: act.working
         small: act.compact
         busy: true
-        busyText: act.store && act.store.txCur ? (act.store.txCur.action === "remove" ? qsTr("Removing…") : act.store.txCur.action === "update" ? qsTr("Updating…") : qsTr("Installing…")) : qsTr("Working…")
+        busyText: act.store && act.store.txCur ? (act.store.txCur.action === "remove" ? qsTr("Uninstalling…") : act.store.txCur.action === "update" ? qsTr("Updating…") : qsTr("Installing…")) : qsTr("Working…")
         text: busyText
     }
     SetButton {
@@ -68,7 +68,7 @@ RowLayout {
         small: act.compact
         ghost: true
         icon: "trash"
-        text: qsTr("Remove")
+        text: qsTr("Uninstall")
         onClicked: act.store.request(act.app, "remove", act.srcOverride, act.pkgsOverride)
     }
     SetButton {

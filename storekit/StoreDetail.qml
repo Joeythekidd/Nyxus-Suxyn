@@ -87,7 +87,7 @@ Flickable {
         if (dt.upd) st.push({ label: qsTr("Update"), value: String(dt.upd.to || ""), level: 1 });
         if (i.downloadSize && !dt.inst) st.push({ label: qsTr("Download"), value: dt.s.fmtBytes(i.downloadSize) });
         if (i.installedSize) st.push({ label: dt.inst ? qsTr("On disk") : qsTr("Size"), value: dt.s.fmtBytes(i.installedSize) });
-        if (dt.pv && dt.pv.count > 1) st.push({ label: dt.pv.action === "remove" ? qsTr("Removes") : qsTr("Adds"), value: String(dt.pv.count), unit: qsTr("packages") });
+        if (dt.pv && dt.pv.count > 1) st.push({ label: dt.pv.action === "remove" ? qsTr("Uninstalls") : qsTr("Adds"), value: String(dt.pv.count), unit: qsTr("packages") });
         if (i.depends) st.push({ label: qsTr("Needs"), value: String(i.depends.length) });
         if (i.votes) st.push({ label: qsTr("Votes"), value: String(i.votes) });
         if (i.popularity) st.push({ label: qsTr("Popular"), value: Number(i.popularity).toFixed(2) });
@@ -270,6 +270,89 @@ Flickable {
                     }
                 }
 
+                // ── Ratings & reviews: only what the cached AppStream catalog carries (never fetched here) ──
+                AppCap { label: qsTr("Ratings & reviews"); Layout.topMargin: Theme.s5 }
+                ColumnLayout {
+                    id: rr
+                    Layout.fillWidth: true
+                    spacing: Theme.s3
+                    readonly property var rt: dt.as_.ratings || ({})
+                    readonly property bool hasStars: rt.count > 0 && rt.avg !== null && rt.avg !== undefined
+                    function ageText() {
+                        var l = rr.rt.ageLevel || 0;
+                        return l === 0 ? qsTr("Suitable for everyone") : l === 1 ? qsTr("Ages 10 and up") : l === 2 ? qsTr("Ages 13 and up") : qsTr("Ages 18 and up");
+                    }
+                    function reasons() {
+                        var c = dt.as_.contentRating || [], out = [];
+                        var names = { "violence-cartoon": qsTr("cartoon violence"), "violence-fantasy": qsTr("fantasy violence"), "violence-realistic": qsTr("realistic violence"),
+                                      "violence-bloodshed": qsTr("bloodshed"), "violence-sexual": qsTr("sexual violence"), "drugs-alcohol": qsTr("alcohol"), "drugs-narcotics": qsTr("drugs"),
+                                      "drugs-tobacco": qsTr("tobacco"), "sex-nudity": qsTr("nudity"), "sex-themes": qsTr("sexual themes"), "sex-homosexuality": qsTr("sexuality"),
+                                      "sex-prostitution": qsTr("prostitution"), "sex-adultery": qsTr("adultery"), "sex-appearance": qsTr("sexualised appearance"),
+                                      "language-profanity": qsTr("profanity"), "language-humor": qsTr("crude humour"), "language-discrimination": qsTr("discriminatory language"),
+                                      "social-chat": qsTr("online chat"), "social-info": qsTr("shares personal info"), "social-audio": qsTr("voice chat"),
+                                      "social-location": qsTr("shares location"), "social-contacts": qsTr("shares contacts"), "money-purchasing": qsTr("purchases"),
+                                      "money-gambling": qsTr("gambling"), "lang-profanity": qsTr("profanity") };
+                        for (var i = 0; i < c.length && out.length < 5; i++) out.push(names[c[i]] || c[i]);
+                        return out;
+                    }
+                    RowLayout {
+                        visible: rr.hasStars
+                        spacing: Theme.s4
+                        Text { renderType: Theme.textCrisp; text: rr.hasStars ? rr.rt.avg.toFixed(1) : ""
+                               color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tDisplay; font.weight: Font.DemiBold }
+                        Row {
+                            spacing: 2
+                            Repeater {
+                                model: 5
+                                delegate: SetGlyph { required property int index; name: "star"; size: 16
+                                                     color: rr.hasStars && rr.rt.avg >= index + 0.5 ? Theme.copper : Theme.textDim }
+                            }
+                        }
+                        Text { renderType: Theme.textCrisp; text: qsTr("%1 ratings in the catalog").arg(rr.rt.count || 0)
+                               color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
+                    }
+                    Repeater {
+                        model: rr.rt.reviews || []
+                        delegate: ColumnLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
+                                   text: (modelData.summary || qsTr("Review")) + "  ·  " + (modelData.rating / 20).toFixed(1) + " / 5" + (modelData.who ? "  ·  " + modelData.who : "")
+                                   color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold }
+                            Text { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight
+                                   visible: modelData.text !== ""; text: modelData.text
+                                   color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                        }
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        visible: !rr.hasStars
+                        wrapMode: Text.WordWrap
+                        text: dt.s && dt.s.detailInfoLoading ? qsTr("Reading the catalog…")
+                              : qsTr("No star ratings or reviews in this computer's catalog for this app. Nothing is fetched from the internet when you open it.")
+                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.s3
+                        visible: !(dt.s && dt.s.detailInfoLoading)
+                        StoreChip { visible: rr.rt.ageHas === true; text: rr.ageText(); tone: (rr.rt.ageLevel || 0) >= 2 ? Theme.warn : Theme.ok }
+                        StoreChip { visible: rr.rt.verified === true; text: rr.rt.verifiedBy ? qsTr("Verified · %1").arg(rr.rt.verifiedBy) : qsTr("Verified developer"); tone: Theme.accent }
+                        StoreChip { visible: (rr.rt.releaseCount || 0) > 0; text: rr.rt.releaseCount === 1 ? qsTr("1 release listed") : qsTr("%1 releases listed").arg(rr.rt.releaseCount); tone: Theme.textMuted }
+                        StoreChip { visible: !!dt.as_.license; text: dt.as_.license || ""; tone: Theme.textMuted }
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        visible: rr.reasons().length > 0
+                        wrapMode: Text.WordWrap
+                        text: qsTr("Age rating comes from: %1.").arg(rr.reasons().join(", "))
+                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                    }
+                }
+
                 AppCap { label: qsTr("What's new"); Layout.topMargin: Theme.s5 }
                 Text {
                     renderType: Theme.textCrisp
@@ -424,7 +507,7 @@ Flickable {
                         id: planCol
                         anchors.fill: parent; anchors.margins: Theme.s5
                         spacing: Theme.s2
-                        AppCap { label: dt.pv.action === "remove" ? qsTr("Removing it") : qsTr("Installing it") }
+                        AppCap { label: dt.pv.action === "remove" ? qsTr("Uninstalling it") : qsTr("Installing it") }
                         Text {
                             renderType: Theme.textCrisp; Layout.fillWidth: true
                             text: dt.s && dt.s.detailPreviewLoading ? qsTr("Working out what changes…")
