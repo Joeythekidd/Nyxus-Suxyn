@@ -315,6 +315,22 @@ SetPage {
     }
 
     SetCard {
+        heading: qsTr("Pairing")
+        tone: page.tone
+        SetRow {
+            title: qsTr("Show pairing codes and PIN prompts")
+            sub: qsTr("Nyxus asks you here: does the code match, type the PIN, allow this device · off = Bluetooth has no pairing prompt")
+            available: page.on
+            unavailableReason: qsTr("Bluetooth is off")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("bt_pair_agent", false)
+                onToggled: function (v) { SettingsStore.setValue("bt_pair_agent", v); }
+            }
+        }
+    }
+
+    SetCard {
         heading: qsTr("Your devices")
         tone: page.tone
         // each paired device is a group of rows (the device, its Forget, its audio profile) that draw

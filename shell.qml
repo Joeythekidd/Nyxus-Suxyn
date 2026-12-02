@@ -560,6 +560,8 @@ ShellRoot {
     SessionEnd {}
     // audit B1: the Nyxus password prompt (polkit agent; registers only when polkit_nyxus_agent is on)
     PolkitSheet {}
+    // audit B2: Bluetooth pairing codes / PIN / authorize (bt-agent.py behind it; setting bt_pair_agent)
+    BtPair {}
     Welcome {}
     Tour {}
     TaskView {}
