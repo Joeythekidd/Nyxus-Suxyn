@@ -48,6 +48,10 @@ Item {
     property string summary: ""
     property string body: ""
     property string urgency: "normal"   // normal | critical
+    // B7: a notification is an alert a screen reader announces when it appears
+    Accessible.role: Accessible.AlertMessage
+    Accessible.name: card.summary
+    Accessible.description: card.body
     property string iconSrc: ""         // the sender's own icon or image; "" = no plate (approved card has none)
     property var actions: []            // [{ text }] at most three, filtered by the host; [] = no button row
 

@@ -21,6 +21,30 @@ Item {
     // and tick and takes no wash: it is where you already are.
     readonly property bool hot: hov.hovered && !nav.current
 
+    // B7: the Settings index from the keyboard: Tab reaches an entry, Enter / Space opens it, Up / Down walk
+    // to the neighbouring entry, and a screen reader hears "<section>, <n> pages, button, checked".
+    readonly property bool isIndexRow: true
+    activeFocusOnTab: nav.enabled && nav.visible
+    Accessible.role: Accessible.Button
+    Accessible.name: nav.count.length > 0 ? qsTr("%1, %2 pages").arg(nav.label).arg(nav.count) : nav.label
+    Accessible.focusable: true
+    Accessible.checkable: true
+    Accessible.checked: nav.current
+    Accessible.onPressAction: nav.tapped()
+    function _step(fwd) {
+        var it = nav.nextItemInFocusChain(fwd), guard = 0;
+        while (it && it !== nav && guard++ < 64) {
+            if (it.isIndexRow === true && it.parent === nav.parent) { it.forceActiveFocus(Qt.TabFocusReason); return true; }
+            it = it.nextItemInFocusChain(fwd);
+        }
+        return false;
+    }
+    Keys.onReturnPressed: nav.tapped()
+    Keys.onEnterPressed: nav.tapped()
+    Keys.onSpacePressed: nav.tapped()
+    Keys.onUpPressed: function (e) { e.accepted = nav._step(false); }
+    Keys.onDownPressed: function (e) { e.accepted = nav._step(true); }
+
     SmoothRect {
         anchors.fill: parent; radius: Theme.r2
         color: nav.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
@@ -46,9 +70,9 @@ Item {
         text: nav.count; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tLabel
         renderType: Theme.textCrisp }
     SmoothRect {
-        anchors.fill: parent; radius: Theme.r2; visible: nav.focusRing
-        color: "transparent"; border.width: 2
-        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        anchors.fill: parent; radius: Theme.r2; visible: nav.focusRing || nav.activeFocus
+        color: "transparent"; border.width: Theme.focusW
+        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
     }
     HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
     TapHandler { id: tap; onTapped: nav.tapped() }

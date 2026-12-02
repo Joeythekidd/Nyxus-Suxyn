@@ -688,7 +688,7 @@ Item {
                                         renderType: Theme.textCrisp
                                         text: sf.modelData.name
                                         font.family: g.monoFamily
-                                        font.pixelSize: 11
+                                        font.pixelSize: Theme.typePx(11)
                                         color: sf.cur ? Theme.text : Theme.textMuted
                                     }
                                     Text {
@@ -877,7 +877,7 @@ Item {
                             renderType: Theme.textCrisp
                             text: g.host && g.host.runCmd ? "$ " + g.host.runCmd : ""
                             font.family: g.monoFamily
-                            font.pixelSize: 11
+                            font.pixelSize: Theme.typePx(11)
                             color: Theme.textMuted
                         }
                     }
@@ -914,7 +914,7 @@ Item {
                                     renderType: Theme.textCrisp
                                     text: g.host ? g.host.runOut : ""
                                     font.family: g.monoFamily
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.typePx(11)
                                     color: Theme.text
                                 }
                                 Text {
@@ -924,7 +924,7 @@ Item {
                                     renderType: Theme.textCrisp
                                     text: g.host ? g.host.runErr : ""
                                     font.family: g.monoFamily
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.typePx(11)
                                     color: Theme.danger
                                 }
                             }

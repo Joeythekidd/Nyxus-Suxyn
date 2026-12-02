@@ -249,7 +249,7 @@ Item {
                 }
             }
         }
-        TextMetrics { id: unitM; font.family: FaceKit.fTech; font.weight: 700; font.pixelSize: 18; text: face.mt.unit }
+        TextMetrics { id: unitM; font.family: FaceKit.fTech; font.weight: 700; font.pixelSize: Theme.typePx(18); text: face.mt.unit }
         FaceLabel {
             bx: slab.bx + slab.textW + 6; by: face.gy + 188 - slab.fitPx * 0.52
             text: face.mt.unit
@@ -286,7 +286,7 @@ Item {
             component Leg: Text {
                 renderType: Theme.textCrisp
                 property real gapR: 0
-                font.family: FaceKit.fNum; font.pixelSize: 9; font.features: { "tnum": 1 }
+                font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(9); font.features: { "tnum": 1 }
                 rightPadding: gapR
             }
             Leg { id: legendCpu; text: "━ CPU"; font.weight: 600; color: FaceKit.l5; gapR: 4 }

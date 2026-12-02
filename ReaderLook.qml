@@ -68,7 +68,7 @@ Item {
                             text: "Aa"
                             color: sw.t.ink
                             font.family: Pal.fonts.serif.family
-                            font.pixelSize: 15
+                            font.pixelSize: Theme.typePx(15)
                         }
                     }
                     Text {
