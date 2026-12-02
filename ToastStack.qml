@@ -67,6 +67,8 @@ Item {
             appName: String(n.appName || ""),
             urgency: n.urgency === "critical" ? "critical" : "normal",
             remId: String(n.remId || ""),
+            progId: String(n.progId || ""),
+            progress: n.progress !== undefined ? n.progress : -2,
             gone: false,
             at: n.at !== undefined ? n.at : Date.now()
         });
@@ -79,6 +81,36 @@ Item {
             toastModel.setProperty(toastModel.count - 1, "urgency", "critical");
     }
 
+    // ── a task card (Store install / update): one card per id, updated in place ──────────────
+    // value: -1 busy, 0..1 share, -2 finished (the bar goes, the card then leaves on its own dwell).
+    // cancel: optional function; it becomes a Cancel button that does NOT close the card.
+    property var progCancels: ({})
+    property var progMuted: ({})
+    function rowForProg(id) {
+        for (var i = 0; i < toastModel.count; i++)
+            if (toastModel.get(i).progId === id && !toastModel.get(i).gone)
+                return i;
+        return -1;
+    }
+    function progress(id, summary, body, value, cancel) {
+        id = String(id);
+        // closed by hand while it ran: stay quiet until the result, which always shows
+        if (stack.progMuted[id] && value !== -2) return;
+        if (value === -2) delete stack.progMuted[id];
+        var m = stack.progCancels;
+        if (cancel) m[id] = cancel; else if (value === -2) delete m[id];
+        stack.progCancels = m;
+        var i = stack.rowForProg(id);
+        if (i < 0) {
+            stack.push({ summary: summary, body: body, appName: "Store", progId: id, progress: value });
+            return;
+        }
+        toastModel.setProperty(i, "summary", String(summary));
+        toastModel.setProperty(i, "body", String(body || ""));
+        toastModel.setProperty(i, "progress", value);
+        var c = stack.cardAt(i);
+        if (c && value === -2) c.actions = [];
+    }
     function rowFor(key) {
         for (var i = 0; i < toastModel.count; i++)
             if (toastModel.get(i).key === key)
@@ -97,6 +129,8 @@ Item {
         var i = stack.rowFor(key);
         if (i < 0 || toastModel.get(i).gone)
             return;
+        if (toastModel.get(i).progId !== "" && toastModel.get(i).progress > -1.5)
+            stack.progMuted[toastModel.get(i).progId] = true;
         toastModel.setProperty(i, "gone", true);
     }
     // Called by a row when its collapse has finished playing.
@@ -209,6 +243,8 @@ Item {
                 required property string urgency
                 required property bool gone
                 required property string remId
+                required property string progId
+                required property real progress
                 required property real at
 
                 readonly property bool lit: slot.urgency === "critical"
@@ -253,6 +289,10 @@ Item {
                     repeat: false
                     running: true
                     onTriggered: {
+                        if (slot.progId !== "") {
+                            tc.actions = stack.progCancels[slot.progId] ? [{ text: qsTr("Cancel"), invoke: stack.progCancels[slot.progId] }] : [];
+                            return;
+                        }
                         if (!stack.host)
                             return;
                         var r = stack.host.resolve(slot.summary, slot.appName, slot.remId);
@@ -277,7 +317,8 @@ Item {
                     body: slot.body
                     urgency: slot.urgency
                     stayMs: stack.stayMs
-                    running: slot.shown && !slot.lit && !slot.gone
+                    running: slot.shown && !slot.lit && !slot.gone && slot.progress < -1.5
+                    progress: slot.progress
                     paused: stack.hovered
                     showDwell: stack.wantDwellBar
                     still: stack.still
@@ -303,7 +344,7 @@ Item {
                     }
                     onActionTriggered: function (index) {
                         stack.invoke(tc.actions[index]);
-                        stack.closeKey(slot.key);
+                        if (slot.progId === "") stack.closeKey(slot.key);
                     }
                     onMenuRequested: function (x, y) {
                         Menu.openAtPointer(stack.menuFor(slot.key, slot.appName), stack.screen,
