@@ -314,6 +314,10 @@ Singleton {
     // TRK-4147 — was #f7a83b, the same value `tealGlow` and `goldGlow` both
     // returned. Peach keeps it in the signature lane while separating it.
     readonly property color plumGlow:   lookMagma ? "#ffa07a" : "#F7A2FF"
+    // the WINDOW GLOW pair (BorderPulse): glacier <-> plum glow on the ice/Alien look, exactly as Joseph approved
+    // it live 2026-11-28; copper belongs to Magma (his rule: "copper on Magma, glacier on Glacier").
+    readonly property color windowGlowCool: lookMagma ? "#D96B3C" : "#B7E6F2"
+    readonly property color windowGlowWarm: lookMagma ? "#F2955F" : "#D765A2"
 
     // ── TRK-4213 · THE NEBULA PALETTE, WHICH WAS NEVER ACTUALLY DEFINED ──
     // 428b23d added a 7-uniform nebula palette to starlight.frag and bound

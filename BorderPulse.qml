@@ -188,14 +188,10 @@ Item {
     // pair on purpose (Joseph 11-28: the glow only, never the edges). Theme tokens are opaque, so
     // "#rrggbb" -> "rrggbb" is exact.
     function hex6(c): string { return String(c).replace("#", "").slice(-6).toLowerCase(); }
-    readonly property string gCool:   root.hex6(Theme.tealGlow)
-    readonly property string gWarm:   root.hex6(Theme.copper)
-    readonly property string gMid:    root.hex6(Theme.plum)   // cyan<->orange mixed directly goes muddy grey; the plum between keeps the layered look
-    readonly property string gStrike: root.hex6(Theme.copperGlow)
-    onGMidChanged: root.request()
-    function glowAt(t: real): string {
-        return t < 0.5 ? mixHex(root.gCool, root.gMid, t * 2) : mixHex(root.gMid, root.gWarm, t * 2 - 1);
-    }
+    readonly property string gCool:   root.hex6(Theme.windowGlowCool)    // ice: glacier #b7e6f2 (approved 11-28)
+    readonly property string gWarm:   root.hex6(Theme.windowGlowWarm)    // ice: plum glow #d765a2
+    readonly property string gStrike: root.hex6(Theme.windowGlowWarm)   // the beat strike lights toward the warm end, as before
+    function glowAt(t: real): string { return mixHex(root.gCool, root.gWarm, t); }
     onGCoolChanged: root.request()
     onGWarmChanged: root.request()
     onGStrikeChanged: root.request()
@@ -483,7 +479,7 @@ Item {
     // keeps it moving. rounding_power 2 so the rim meets at the corners.
     Component.onCompleted: {
         console.log("BorderPulse glow tokens: cool=" + root.gCool + " warm=" + root.gWarm + " strike=" + root.gStrike
-            + " mid=" + root.gMid + " t0=" + root.glowAt(0) + " t.25=" + root.glowAt(0.25) + " t.5=" + root.glowAt(0.5) + " t.75=" + root.glowAt(0.75) + " t1=" + root.glowAt(1));
+            + " " t0=" + root.glowAt(0) + " t.25=" + root.glowAt(0.25) + " t.5=" + root.glowAt(0.5) + " t.75=" + root.glowAt(0.75) + " t1=" + root.glowAt(1));
         write();
     }
 }
