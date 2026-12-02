@@ -110,7 +110,7 @@ PanelWindow {
     // keys flyout_tiles / flyout_tiles_hidden). Unknown keys are ignored and new tiles
     // are appended, so an old settings file can never lose a control.
     readonly property var tileDefault: ["wifi", "bluetooth", "dnd", "nightlight",
-                                        "mute", "mic", "airplane", "keepawake", "vpn"]
+                                        "mute", "mic", "airplane", "keepawake", "vpn", "hotspot", "access"]
     // r2 polish · ONE row height and ONE small-button height for the whole panel, both on the
     // 4 px grid the panel's own geometry uses (TRK-1801). Rows were 34 (and one 46, one 30).
     readonly property var tileOrder: {
@@ -135,6 +135,7 @@ PanelWindow {
             if (root.tileIsHidden(k)) continue;
             // a VPN tile with no profile behind it is a control that does nothing
             if (k === "vpn" && !root.vpnAvailable) continue;
+            if (k === "hotspot" && !Sys.hasWifi) continue;          // no Wi-Fi adapter: nothing to share from
             out.push(k);
         }
         return out;
@@ -185,6 +186,8 @@ PanelWindow {
         case "airplane": return qsTr("Airplane");
         case "keepawake": return qsTr("Keep Awake");
         case "vpn": return "VPN";
+        case "hotspot": return qsTr("Hotspot");
+        case "access": return qsTr("Accessibility");
         }
         return k;
     }
@@ -200,10 +203,13 @@ PanelWindow {
         case "airplane": return !Sys.wifiOn && !Sys.btOn;
         case "keepawake": return idle.running;
         case "vpn": return root.vpnActive;
+        case "hotspot": return root.hsActive;
+        case "access": return SettingsStore.boolValue("high_contrast", false) || SettingsStore.boolValue("reduced_motion", false);
         }
         return false;
     }
     function tileEnabled(k) {
+        if (k === "hotspot") return !root.hsBusy;
         return k === "vpn" ? (root.vpnAvailable && !root.vpnBusy) : true;
     }
     function tileSub(k) {
@@ -213,6 +219,8 @@ PanelWindow {
         case "mic": return Sys.micMuted ? qsTr("Muted") : qsTr("On");
         case "vpn": return !root.vpnAvailable ? qsTr("No profile")
                          : (root.vpnActive ? (root.vpnName || qsTr("On")) : qsTr("Off"));
+        case "hotspot": return !root.hsAvailable ? qsTr("Set up") : (root.hsBusy ? qsTr("Working…") : (root.hsActive ? qsTr("Sharing") : qsTr("Off")));
+        case "access": return root.tileActive("access") ? qsTr("On") : qsTr("Open");
         }
         return root.tileActive(k) ? qsTr("On") : qsTr("Off");
     }
@@ -238,7 +246,52 @@ PanelWindow {
             break;
         case "keepawake": idle.running = !idle.running; break;
         case "vpn": root.toggleVpn(); break;
+        case "hotspot": root.toggleHotspot(); break;
+        case "access": root.openAccessMenu(); break;
         }
+    }
+    // ── Mobile hotspot (audit D2): the profile Settings > Network made; this tile only switches it ──
+    property bool hsAvailable: false
+    property bool hsActive: false
+    property bool hsBusy: false
+    readonly property string hsName: "Nyxus hotspot"
+    Process {
+        id: hsProbe
+        running: false
+        command: ["nmcli", "-t", "-f", "NAME,DEVICE", "connection", "show"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var lines = String(this.text).split("\n"), have = false, act = false;
+                for (var i = 0; i < lines.length; i++) {
+                    var p = lines[i].split(":");
+                    if (p[0] === root.hsName) { have = true; act = (p[1] || "").length > 0; }
+                }
+                root.hsAvailable = have;
+                root.hsActive = act;
+            }
+        }
+    }
+    Process {
+        id: hsToggle
+        running: false
+        onRunningChanged: { root.hsBusy = running; if (!running) hsProbe.running = true; }
+    }
+    function toggleHotspot() {
+        if (root.hsBusy) return;
+        if (!root.hsAvailable) { Bus.openSettings("network"); return; }       // not set up yet: Settings makes the profile
+        hsToggle.command = ["nmcli", "-w", "30", "connection", root.hsActive ? "down" : "up", "id", root.hsName];
+        hsToggle.running = true;
+    }
+    // ── Accessibility (audit D2): the few switches people reach for in a hurry, and the page for the rest ──
+    function openAccessMenu() {
+        var hc = SettingsStore.boolValue("high_contrast", false), rm = SettingsStore.boolValue("reduced_motion", false);
+        Menu.openAtPointer([
+            { label: hc ? qsTr("High contrast: on") : qsTr("High contrast: off"), icon: "access", action: function () { SettingsStore.setValue("high_contrast", !hc); } },
+            { label: rm ? qsTr("Reduce motion: on") : qsTr("Reduce motion: off"), icon: "access", action: function () { SettingsStore.setValue("reduced_motion", !rm); } },
+            { label: qsTr("On-screen keyboard"), icon: "kb", action: function () { Quickshell.execDetached(["sh", "-c", "pgrep -x squeekboard >/dev/null 2>&1 || setsid -f squeekboard >/dev/null 2>&1 </dev/null"]); } },
+            { separator: true },
+            { label: qsTr("Accessibility settings…"), icon: "gear", action: function () { Bus.openSettings("access"); } }
+        ], null, qsTr("Accessibility"), 0, 0);
     }
 
     // Where the sound is going, for the flyout's Sound output row (SOUND & LIGHT).
@@ -509,6 +562,7 @@ PanelWindow {
             Sys.refreshFace();
             brightGet.running = true;
             vpnProbe.running = true;
+            hsProbe.running = true;
             profile.reload();
             disks.reload();
         } else {
