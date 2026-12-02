@@ -231,6 +231,13 @@ Item {
     }
 
     activeFocusOnTab: true
+    // B7: "<row title>, slider, 40" ; a reader's increase / decrease actions step like Left / Right
+    Accessible.role: Accessible.Slider
+    Accessible.name: Theme.a11yLabel(sld)
+    Accessible.description: String(Math.round(sld._shown * 100) / 100)
+    Accessible.focusable: true
+    Accessible.onIncreaseAction: sld._commit(sld._shown + sld._kbStep, true)
+    Accessible.onDecreaseAction: sld._commit(sld._shown - sld._kbStep, true)
     readonly property real _kbStep: sld.snap > 0 ? sld.snap : sld._span / 100
     Keys.onLeftPressed:  sld._commit(sld._shown - sld._kbStep, true)
     Keys.onRightPressed: sld._commit(sld._shown + sld._kbStep, true)
@@ -252,7 +259,7 @@ Item {
         radius: Theme.r1
         color: "transparent"
         visible: sld.activeFocus && sld.enabled
-        border.width: 2
-        border.color: Theme.soften(Theme.copper, 0.85)     // copper weave: keyboard ring
+        border.width: Theme.focusW
+        border.color: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
     }
 }
