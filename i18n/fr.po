@@ -3201,12 +3201,12 @@ msgstr "aujourd'hui"
 msgctxt "CalendarApp|"
 msgid "%n event(s)"
 msgid_plural "%n event(s)"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%n événement"
+msgstr[1] "%n événements"
 
 msgctxt "CalendarApp|"
 msgid "outside this month"
-msgstr ""
+msgstr "hors de ce mois"
 
 #, qt-format
 msgctxt "CalendarApp|"
@@ -3502,6 +3502,10 @@ msgstr ""
 msgctxt "CalendarApp|"
 msgid "Week starts on"
 msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Follow language"
+msgstr "Selon la langue"
 
 msgctxt "CalendarApp|"
 msgid "Monday"
@@ -6047,7 +6051,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "installed"
-msgstr ""
+msgstr "installée"
 
 msgctxt "Condition|"
 msgid "missing"
@@ -7433,7 +7437,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "video"
-msgstr ""
+msgstr "vidéo"
 
 msgctxt "Files|"
 msgid "audio"
@@ -7730,7 +7734,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Photo"
-msgstr ""
+msgstr "Photo"
 
 msgctxt "Files|"
 msgid "Nothing was renamed"
@@ -8320,7 +8324,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "folder"
-msgstr ""
+msgstr "dossier"
 
 msgctxt "Files|"
 msgid "text match"
@@ -15375,7 +15379,7 @@ msgstr ""
 
 msgctxt "MediaTracks|"
 msgid "playing"
-msgstr ""
+msgstr "en lecture"
 
 msgctxt "MediaTracks|"
 msgid "Unknown artist"
@@ -15400,14 +15404,14 @@ msgstr "aujourd'hui"
 
 msgctxt "MonthCalendar|"
 msgid "holiday"
-msgstr ""
+msgstr "jour férié"
 
 #, qt-format
 msgctxt "MonthCalendar|"
 msgid "%n reminder(s)"
 msgid_plural "%n reminder(s)"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%n rappel"
+msgstr[1] "%n rappels"
 
 #, qt-format
 msgctxt "NoteRender|"
@@ -15826,7 +15830,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "locked"
-msgstr ""
+msgstr "verrouillée"
 
 msgctxt "Notes|"
 msgid "Empty note"
@@ -17444,19 +17448,19 @@ msgstr "Vidéo"
 
 msgctxt "PhotosTile|"
 msgid "Photo"
-msgstr ""
+msgstr "Photo"
 
 msgctxt "PhotosTile|"
 msgid "video"
-msgstr ""
+msgstr "vidéo"
 
 msgctxt "PhotosTile|"
 msgid "favourite"
-msgstr ""
+msgstr "favori"
 
 msgctxt "PhotosTile|"
 msgid "selected"
-msgstr ""
+msgstr "sélectionné"
 
 msgctxt "PhotosTile|"
 msgid "No preview"
@@ -43614,11 +43618,11 @@ msgstr ""
 
 msgctxt "StoreTile|"
 msgid "installed"
-msgstr ""
+msgstr "installée"
 
 msgctxt "StoreTile|"
 msgid "update available"
-msgstr ""
+msgstr "mise à jour disponible"
 
 msgctxt "StoreTile|"
 msgid "Update"

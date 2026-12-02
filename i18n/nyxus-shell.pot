@@ -3501,6 +3501,10 @@ msgid "Week starts on"
 msgstr ""
 
 msgctxt "CalendarApp|"
+msgid "Follow language"
+msgstr ""
+
+msgctxt "CalendarApp|"
 msgid "Monday"
 msgstr ""
 

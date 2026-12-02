@@ -56,7 +56,9 @@ AppWindow {
     property string loadedA: ""              // the days win.events covers
     property string loadedB: ""
     property var viewBeforeSearch: ""
-    readonly property int weekStart: win.prefs.weekStart === "sun" ? 0 : 1
+    // "auto" follows the locale (Qt: 1 = Monday ... 7 = Sunday, JS: 0 = Sunday); the default stays "mon"
+    readonly property int weekStart: win.prefs.weekStart === "auto" ? (Qt.locale().firstDayOfWeek === 7 ? 0 : 1)
+                                     : win.prefs.weekStart === "sun" ? 0 : 1
     readonly property bool wideWin: win.width >= 1100
     readonly property bool tallWin: win.height >= 700
     property int viewYear: new Date().getFullYear()
@@ -3442,7 +3444,7 @@ AppWindow {
         FormRow {
             label: qsTr("Week starts on")
             AppSeg {
-                options: [{ value: "mon", label: qsTr("Monday") }, { value: "sun", label: qsTr("Sunday") }]
+                options: [{ value: "auto", label: qsTr("Follow language") }, { value: "mon", label: qsTr("Monday") }, { value: "sun", label: qsTr("Sunday") }]
                 value: win.prefs.weekStart
                 onSelected: function (v) { win.savePrefs({ weekStart: v }); }
             }
