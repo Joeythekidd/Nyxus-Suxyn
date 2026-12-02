@@ -15,6 +15,7 @@ import Quickshell.Networking
 import Quickshell.Bluetooth
 import Quickshell.Services.Notifications
 import Quickshell.Io
+import Quickshell.Hyprland
 import QtQuick
 
 Singleton {
@@ -32,6 +33,44 @@ Singleton {
     // in the flyout when you come back. Only the interruption is suppressed.
     property bool dnd: false
     property bool _dndReady: false
+    // AUTOMATIC Do Not Disturb (audit E2): while the window in front is fullscreen (a game, a film, a
+    // presentation) notifications wait like they do under Do Not Disturb; alarms that are allowed through
+    // quiet hours still come. `notify_auto_dnd` (Settings > Notifications, on by default). Event-driven:
+    // Hyprland says when a window goes fullscreen or focus moves; nothing polls.
+    property bool autoDnd: false
+    readonly property bool autoDndOn: SettingsStore.boolValue("notify_auto_dnd", true)
+    readonly property bool holdToasts: sys.dnd || sys.quietHoursActive() || (sys.autoDndOn && sys.autoDnd)
+    function checkFullscreen() {
+        if (!sys.autoDndOn) { sys.autoDnd = false; return; }
+        fsProc.running = false;
+        fsProc.running = true;
+    }
+    IpcHandler {
+        target: "autodnd"
+        function check(): string { sys.checkFullscreen(); return "checking"; }
+        function state(): string { return JSON.stringify({ on: sys.autoDndOn, fullscreen: sys.autoDnd, hold: sys.holdToasts, dnd: sys.dnd }); }
+    }
+    Timer { id: fsDebounce; interval: 350; onTriggered: sys.checkFullscreen() }
+    Connections {
+        target: Hyprland
+        enabled: sys.autoDndOn
+        function onRawEvent(ev) {
+            var n = ev.name;
+            if (n === "fullscreen" || n === "activewindowv2" || n === "closewindow" || n === "workspacev2" || n === "movewindowv2")
+                fsDebounce.restart();
+        }
+    }
+    Process {
+        id: fsProc
+        command: ["hyprctl", "activewindow", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var j = null;
+                try { j = JSON.parse(String(this.text)); } catch (e) { j = null; }
+                sys.autoDnd = !!(j && Number(j.fullscreen) > 0);
+            }
+        }
+    }
     // Emitted for each fresh notification so the transient toast layer
     // (Toasts.qml) can show it briefly; the flyout reads trackedNotifications.
     signal notified(string summary, string body, string appName)
@@ -368,7 +407,7 @@ Singleton {
             var block = SettingsStore.value("notifications", null);
             var always = block && typeof block === "object" && block.alarms_always;
             var crit = n.urgency === NotificationUrgency.Critical;
-            if ((sys.dnd || sys.quietHoursActive()) && !(always && crit))
+            if (sys.holdToasts && !(always && crit))
                 return;
             // TRK-3217 — an app the user has switched off does not interrupt.
             // Deliberately AFTER tracking and BEFORE the toast: the record
@@ -430,7 +469,7 @@ Singleton {
         var alarm = (soundEv === "alert") || isAlarm === true;
         var block = SettingsStore.value("notifications", null);
         var always = block && typeof block === "object" && block.alarms_always;
-        if ((sys.dnd || sys.quietHoursActive()) && !force && !(always && alarm))
+        if (sys.holdToasts && !force && !(always && alarm))
             return;
         sys.notified(summary || "", body || "", appName || "");
         sys.playSound(soundEv || "notification");
