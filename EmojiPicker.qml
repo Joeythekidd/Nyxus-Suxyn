@@ -201,21 +201,21 @@ PanelWindow {
     // several in a row is what a real emoji panel is for. Each pick replaces the clipboard.
     function pickKeep(glyph): void {
         if (!glyph || glyph.length === 0) return;
-        Quickshell.execDetached(["wl-copy", "-n", "--", root.toned(glyph)]);
-        Bus.emojiPicked(root.toned(glyph));
+        var tg = root.toned(glyph);
+        Run.copy(tg, function () { root.flash = tg; flashT.restart(); },
+                 function (why) { root.flash = ""; console.warn("[EmojiPicker] copy failed: " + why); });
+        Bus.emojiPicked(tg);
         var next = [glyph];
         for (var i = 0; i < root.recents.length; i++)
             if (root.recents[i] !== glyph) next.push(root.recents[i]);
         root.recents = next.slice(0, root.recentMax);
         recentsWriter.running = true;
-        root.flash = root.toned(glyph);
-        flashT.restart();
     }
     property string flash: ""
     Timer { id: flashT; interval: 1100; onTriggered: root.flash = "" }
     function copyText(s): void {
         if (!s || s.length === 0) return;
-        Quickshell.execDetached(["wl-copy", "-n", "--", s]);
+        Run.copy(s, null, function (why) { console.warn("[EmojiPicker] copy failed: " + why); });
     }
     // "U+1F600 U+FE0F" — every code point, so a sequence (flags, skin tones, ZWJ) reads true.
     function codePoints(glyph): string {

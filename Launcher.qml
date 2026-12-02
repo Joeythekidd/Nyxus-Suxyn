@@ -1088,8 +1088,8 @@ PanelWindow {
     property bool answerCopied: false
     function copyAnswer() {
         if (!root.answer) return;
-        Quickshell.execDetached(["wl-copy", "--", String(root.answer.copy)]);
-        root.answerCopied = true;
+        Run.copy(String(root.answer.copy), function () { root.answerCopied = true; },
+                 function (why) { root.answerCopied = false; console.warn("[Launcher] copy failed: " + why); });
     }
     // The matches, best first inside three groups (apps, settings, files). A name that
     // STARTS with what was typed beats a word inside the name, which beats a match on a
