@@ -108,10 +108,13 @@ Item {
         to: 0.0
         duration: card.stayMs
         running: card.running
-        onRunningChanged: if (running && card.paused) paused = true
+        onRunningChanged: if (running && card._hold) paused = true
         onFinished: card.expired()
     }
-    onPausedChanged: if (dwellRun.running) dwellRun.paused = card.paused
+    // an opened (expanded) card stays until it is closed: the countdown holds like it does under the pointer
+    property bool expanded: false
+    readonly property bool _hold: card.paused || card.expanded
+    on_HoldChanged: if (dwellRun.running) dwellRun.paused = card._hold
 
     // ── input on the card itself: left click, middle click, right click, swipe ──────────────
     HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
@@ -243,7 +246,7 @@ Item {
             antialiasing: true
             visible: card.showDwell && !card.lit
             width: Math.max(0, (parent.width - Theme.s6 * 2) * card._dwell)
-            color: Theme.soften(Theme.copper, card.paused ? 0.85 : 0.45)     // copper weave: the dwell timer is warm
+            color: Theme.soften(Theme.copper, card._hold ? 0.85 : 0.45)     // copper weave: the dwell timer is warm
             Behavior on color { ColorAnimation { duration: card.ms(Theme.durQuick) } }
         }
 
@@ -305,9 +308,34 @@ Item {
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 wrapMode: Text.WordWrap
-                maximumLineCount: 3
+                maximumLineCount: card.expanded ? 14 : 3
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
+                // the same text, unclamped and unseen: it says whether a click can show more (E3)
+                Text {
+                    id: bodyFull
+                    visible: false
+                    width: parent.width
+                    text: card.body
+                    wrapMode: Text.WordWrap
+                    font: parent.font
+                }
+            }
+            Text {
+                id: moreLink
+                visible: bodyFull.lineCount > 3
+                text: card.expanded ? qsTr("Show less") : qsTr("Show more")
+                color: Theme.accent
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                renderType: Theme.textCrisp
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -Theme.s2
+                    cursorShape: Qt.PointingHandCursor
+                    acceptedButtons: Qt.LeftButton
+                    onClicked: card.expanded = !card.expanded
+                }
             }
             // the notification's own actions, in the approved pill-button family (SetButton, small)
             Item {
