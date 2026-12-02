@@ -60,6 +60,7 @@ Item {
     height: glyph.implicitHeight + 2 * pad + 6
 
     component Glyphs: Text {
+        renderType: Theme.textCrisp
         text: st.shown
         font.family: FaceKit.fTech
         font.weight: 900

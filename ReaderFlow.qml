@@ -394,6 +394,7 @@ Item {
                 height: 96
                 Rectangle { width: parent.width; height: 1; color: fv.th.rule }
                 Text {
+                    renderType: Theme.textCrisp
                     y: Theme.s6
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
@@ -404,6 +405,7 @@ Item {
                     text: fv.ch + 1 < fv.chapters.length ? qsTr("NEXT") : qsTr("THE END")
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     id: nextName
                     y: Theme.s6 + 22
                     width: parent.width
@@ -490,6 +492,7 @@ Item {
         }
         // running head: the chapter; foot: where in it
         Text {
+            renderType: Theme.textCrisp
             x: leftWin.x
             y: Theme.s6
             width: pageArea.totalW
@@ -502,6 +505,7 @@ Item {
             text: fv.ch >= 0 && fv.chapters[fv.ch] ? fv.chapters[fv.ch].title : ""
         }
         Text {
+            renderType: Theme.textCrisp
             x: leftWin.x
             y: fv.height - fv.footH - Theme.s2
             width: pageArea.totalW

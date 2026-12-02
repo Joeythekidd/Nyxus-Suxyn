@@ -93,6 +93,7 @@ Item {
                 contentHeight: txt.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
                 TextEdit {
+                    renderType: Theme.textCrisp
                     id: txt
                     width: tf.width - Theme.s4
                     readOnly: true

@@ -5119,6 +5119,7 @@ AppWindow {
                         SetButton { small: true; text: "MD5"; onClicked: win.checksum("md5") }
                         SetButton { small: true; text: "SHA-256"; onClicked: win.checksum("sha256") }
                         TextEdit {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true

@@ -446,6 +446,7 @@ Item {
                 spacing: cov.tiny ? 2 : 6
                 Rectangle { visible: !cov.tiny; width: 22; height: 2; color: Pal.coverRule }
                 Text {
+                    renderType: Theme.textCrisp
                     width: parent.width
                     text: cov.book.title || ""
                     color: Pal.coverInk
@@ -458,6 +459,7 @@ Item {
                     lineHeight: 1.1
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     visible: !cov.tiny && (cov.book.author || "").length > 0
                     width: parent.width
                     text: cov.book.author || ""
@@ -469,6 +471,7 @@ Item {
                 }
             }
             Text {
+                renderType: Theme.textCrisp
                 visible: !cov.tiny && (!pic.visible || pic.status !== Image.Ready)
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom

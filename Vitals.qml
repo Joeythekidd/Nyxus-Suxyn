@@ -248,6 +248,7 @@ Row {
     // text collapses by width/opacity so the Reflection copy lays out the
     // same children as the live bar.
     Text {
+        renderType: Theme.textCrisp
         id: btPct
         readonly property bool present: Sys.btBarBatteryText !== ""
         opacity: present ? 1 : 0
@@ -474,6 +475,7 @@ Row {
     // Row contract stays width+opacity; the measurement moves to TextMetrics,
     // which has no dependency on this Text item's own width.
     Text {
+        renderType: Theme.textCrisp
         id: batteryPct
         readonly property bool present: Sys.hasBattery && Sys.batteryPercent <= 30 && !Sys.batteryCharging
         opacity: present ? 1 : 0

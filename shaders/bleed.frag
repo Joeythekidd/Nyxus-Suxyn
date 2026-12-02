@@ -70,6 +70,24 @@ vec3 pool(vec2 uv, vec2 c, vec2 rad, vec3 col, float a, float strength) {
     return col * (a * strength * t);
 }
 
+// -- dither (p27-dither) ---------------------------------------------
+// Static hash noise (no lattice), two taps -> triangular, +-1 level of 8-bit, added to the
+// premultiplied colour just before the screen rounds it, so a slow dark glow lands as a fine
+// mixture of two neighbouring levels instead of flat bands with a visible step. Mean colour is
+// unchanged; a channel is never pushed below 0 and empty pixels (rgb 0) stay exactly empty.
+// The same block is in pane / bleed / mirror / lip / swell .frag (GLSL here has no #include).
+float nyxNoise() {
+    // white-noise triangular -1..1 from an integer hash of the pixel (PCG-style): no lattice, no pattern
+    uvec2 v = uvec2(gl_FragCoord.xy) * 1664525u + 1013904223u;
+    v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u;
+    v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u;
+    return (float(v.x >> 8u) + float(v.y >> 8u)) / 16777216.0 - 1.0;
+}
+vec4 nyxDither(vec4 o) {
+    o.rgb += nyxNoise() * (1.0 / 255.0) * min(o.rgb * 255.0, vec3(1.0));
+    return o;
+}
+
 void main() {
     vec2 uv = qt_TexCoord0;
     vec2 px = uv * geom.xy;
@@ -100,5 +118,5 @@ void main() {
     // may exceed alpha — premultiplied output composites that as added light,
     // the same convention pane.frag uses for its rim.
     float a = clamp(max(max(c.r, c.g), c.b), 0.0, 1.0) * mask * qt_Opacity;
-    fragColor = vec4(c * mask * qt_Opacity, a);
+    fragColor = nyxDither(vec4(c * mask * qt_Opacity, a));
 }

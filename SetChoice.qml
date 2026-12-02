@@ -236,7 +236,7 @@ Item {
                 color: seg.on ? Theme.soften(Theme.accent, 0.30)
                               : Theme.soften(Theme.textDim, seg.lit ? Theme.aRim : 0.08)
                 border.width: 1
-                border.color: seg.on ? Theme.soften(Theme.accent, 0.9)
+                border.color: seg.on ? Theme.soften(Theme.copper, 0.8)     // copper weave
                                      : Theme.soften(Theme.lookSeam, seg.lit ? Theme.aFocus : 0.6)
                 Text {
                     renderType: Theme.textCrisp
@@ -261,7 +261,7 @@ Item {
         radius: Theme.r1 + 3
         color: "transparent"
         border.width: 2
-        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        border.color: Theme.soften(Theme.copper, 0.85)     // copper weave: keyboard ring
     }
 
     // ── MENU BUTTON ─────────────────────────────────────────────────────
@@ -286,8 +286,9 @@ Item {
         color: choice._opts.length === 0 ? "transparent"
              : Theme.soften(Theme.textDim, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
         border.width: choice._opts.length === 0 ? 0 : (choice.activeFocus ? 2 : 1)
-        border.color: choice.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
-                    : Theme.soften(Theme.lookSeam, (btnHov.hovered || menu.open) ? Theme.aFocus : Theme.aStrong)
+        border.color: choice.activeFocus ? Theme.soften(Theme.copper, 0.85)     // copper weave
+                    : (btnHov.hovered || menu.open) ? Theme.soften(Theme.copper, 0.5)
+                    : Theme.soften(Theme.lookSeam, Theme.aStrong)
 
         Text {
             renderType: Theme.textCrisp
@@ -304,6 +305,7 @@ Item {
             elide: Text.ElideRight
         }
         Text {
+            renderType: Theme.textCrisp
             id: chev
             anchors.right: parent.right
             anchors.rightMargin: Theme.s4 + 2

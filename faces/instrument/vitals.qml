@@ -63,12 +63,12 @@ Item {
                 required property var modelData
                 Layout.fillWidth: true
                 implicitHeight: 24
-                Text { text: modelData.k.toUpperCase(); width: 48; height: 24; verticalAlignment: Text.AlignVCenter
+                Text { renderType: Theme.textCrisp; text: modelData.k.toUpperCase(); width: 48; height: 24; verticalAlignment: Text.AlignVCenter
                     font.family: FaceKit.fNum; font.pixelSize: Theme.instTLabel; font.weight: Font.DemiBold
                     font.letterSpacing: 1.6; color: FaceKit.instDim }
                 SetPips { x: 56; width: parent.width - 56 - 64; anchors.verticalCenter: parent.verticalCenter
                     frac: modelData.f; hot: modelData.h }
-                Text { anchors.right: parent.right; width: 56; height: 24; horizontalAlignment: Text.AlignRight
+                Text { renderType: Theme.textCrisp; anchors.right: parent.right; width: 56; height: 24; horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter; text: modelData.t
                     font.family: FaceKit.fNum; font.pixelSize: 12; color: FaceKit.text }
             }
@@ -76,12 +76,12 @@ Item {
         Item {
             Layout.fillWidth: true
             implicitHeight: 24
-            Text { text: qsTr("NET"); width: 48; height: 24; verticalAlignment: Text.AlignVCenter
+            Text { renderType: Theme.textCrisp; text: qsTr("NET"); width: 48; height: 24; verticalAlignment: Text.AlignVCenter
                 font.family: FaceKit.fNum; font.pixelSize: Theme.instTLabel; font.weight: Font.DemiBold
                 font.letterSpacing: 1.6; color: FaceKit.instDim }
             SetPips { x: 56; width: parent.width - 56 - 64; anchors.verticalCenter: parent.verticalCenter
                 frac: face.sy ? face.sy.netPercent / 100 : 0 }
-            Text { anchors.right: parent.right; width: 56; height: 24; horizontalAlignment: Text.AlignRight
+            Text { renderType: Theme.textCrisp; anchors.right: parent.right; width: 56; height: 24; horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter; text: face.sy ? face.sy.netText : "—"
                 font.family: FaceKit.fNum; font.pixelSize: 12; color: FaceKit.text }
         }

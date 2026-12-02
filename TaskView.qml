@@ -624,7 +624,7 @@ PanelWindow {
                                                 color: Theme.soften(root.iceHover, wcHov.hovered ? 0.14 : 0.07)
                                                 border.width: (colItem.kbHere && root.kbRow === slot.index) ? 2 : 1
                                                 border.color: (colItem.kbHere && root.kbRow === slot.index)
-                                                              ? root.iceFocus : Theme.soften(Theme.lookSeam, 0.8)
+                                                              ? Theme.soften(Theme.copper, 0.9) : Theme.soften(Theme.lookSeam, 0.8)     // copper weave: the keyboard-focused window card
                                                 clip: true
 
                                                 Drag.active: wcDrag.active

@@ -1506,6 +1506,7 @@ AppWindow {
                             boundsBehavior: Flickable.StopAtBounds
                             Component.onCompleted: contentY = Math.max(0, contentHeight - height)
                             TextEdit {
+                                renderType: Theme.textCrisp
                                 id: logText
                                 width: parent.width - Theme.s4
                                 readOnly: true
@@ -2149,6 +2150,7 @@ AppWindow {
                         contentHeight: sheetText.implicitHeight
                         boundsBehavior: Flickable.StopAtBounds
                         TextEdit {
+                            renderType: Theme.textCrisp
                             id: sheetText
                             width: parent.width - Theme.s4
                             readOnly: true

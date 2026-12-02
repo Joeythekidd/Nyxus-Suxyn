@@ -29,6 +29,7 @@ Item {
             Layout.fillWidth: true
             SetNum { text: face.hhmm; size: 48; lineHeight: 48 }
             Text {
+                renderType: Theme.textCrisp
                 visible: face.ampm !== ""
                 text: face.ampm
                 anchors.baseline: parent.children[0].bottom
@@ -38,6 +39,7 @@ Item {
             }
         }
         Text {
+            renderType: Theme.textCrisp
             text: face.dateLine.toUpperCase()
             font.family: FaceKit.fNum; font.pixelSize: Theme.instTLabel; font.weight: Font.DemiBold
             font.letterSpacing: 1.6

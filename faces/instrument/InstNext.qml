@@ -23,12 +23,14 @@ Item {
         spacing: Theme.s4
         NyxIcon { name: nx.icon; size: 16; color: FaceKit.instAcc; anchors.verticalCenter: parent.verticalCenter }
         Text {
+            renderType: Theme.textCrisp
             visible: nx.caption !== ""
             text: nx.caption
             anchors.verticalCenter: parent.verticalCenter
             font.family: FaceKit.fNum; font.pixelSize: 12; color: FaceKit.instMuted
         }
         Text {
+            renderType: Theme.textCrisp
             text: nx.title
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, nx.width - 16 - nx.caption.length * 8 - valueText.implicitWidth - 24)
@@ -38,6 +40,7 @@ Item {
         }
     }
     Text {
+        renderType: Theme.textCrisp
         id: valueText
         anchors { right: parent.right; bottom: parent.bottom }
         height: 16

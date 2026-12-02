@@ -67,7 +67,7 @@ FocusScope {
                 color: chip.on ? Theme.soften(Theme.accent, 0.30)
                                : Theme.soften(Theme.textDim, chip.lit ? Theme.aRim : 0.08)
                 border.width: 1
-                border.color: chip.on ? Theme.soften(Theme.accent, 0.9)
+                border.color: chip.on ? Theme.soften(Theme.copper, 0.8)     // copper weave: the chosen segment's edge
                                       : Theme.soften(Theme.lookSeam, chip.lit ? Theme.aFocus : 0.6)
                 Text {
                     id: chipText
@@ -92,6 +92,6 @@ FocusScope {
         radius: Theme.r1 + 3
         color: "transparent"
         border.width: 2
-        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        border.color: Theme.soften(Theme.copper, 0.85)     // copper weave
     }
 }
