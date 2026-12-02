@@ -31,6 +31,7 @@ import Quickshell.Hyprland
 import QtQuick
 import QtQuick.Shapes
 import "./appkit"
+import "sysmon"
 import QtQuick.Layouts
 
 AppWindow {
@@ -1551,884 +1552,6 @@ AppWindow {
     Shortcut { sequences: ["Ctrl+9"]; enabled: win.visible && !ask.shown; onActivated: win.tab = win.tabs[8].id }
 
     // ═════════════════════════════════════════════════════════════════
-    // ── components ────────────────────────────────────────────────────
-    component TabChip: AppNav {
-        id: chip
-        property string tid: ""
-        property string label2: ""
-        property string glyph: ""
-        label: chip.label2
-        count: ""
-        current: win.tab === chip.tid
-        icon: chip.glyph
-        onTapped: win.tab = chip.tid
-    }
-
-    component Btn: AppGhost {
-        compact: true
-    }
-
-    // The family's quiet card (Weather's Panel): caption + optional note.
-    component Panel: Item {
-        id: pnl
-        property string title: ""
-        property string note: ""
-        property color noteColor: Theme.textDim
-        property int pad: Theme.s5
-        default property alias body: inner.data
-        property alias trailing: trail.data
-        Layout.fillWidth: true
-        clip: true
-        implicitHeight: pnl.pad * 2 + head.height + Theme.s3 + inner.implicitHeight
-        SmoothRect {
-            anchors.fill: parent
-            radius: Theme.r2
-            color: Theme.soften(Theme.text, Theme.aFaint)
-            border.width: 1
-            border.color: Theme.soften(Theme.text, Theme.aWash)
-        }
-        RowLayout {
-            id: head
-            x: pnl.pad; y: pnl.pad
-            width: parent.width - 2 * pnl.pad
-            height: Math.max(Theme.lhLabel, trail.implicitHeight)
-            spacing: Theme.s3
-            AppCap { Layout.fillWidth: true; label: pnl.title }
-            Text {
-                visible: pnl.note.length > 0
-                text: pnl.note
-                color: pnl.noteColor
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tCaption
-                font.features: ({ "tnum": 1 })
-                renderType: Theme.textCrisp
-                elide: Text.ElideRight
-                Layout.maximumWidth: 260
-            }
-            RowLayout { id: trail; spacing: Theme.s2 }
-        }
-        ColumnLayout {
-            id: inner
-            x: pnl.pad
-            y: pnl.pad + head.height + Theme.s3
-            width: parent.width - 2 * pnl.pad
-            height: Math.max(0, pnl.height - 2 * pnl.pad - head.height - Theme.s3)
-            spacing: Theme.s3
-        }
-    }
-
-    // ── the chart: time on x (the chosen range), up to four series ────
-    // Built from Shapes (retained, GPU-drawn) and rebuilt only while
-    // visible. Dense history is merged to one point per ~1.5 px keeping the
-    // PEAK, so a 1 h view still shows a short spike. A gap in time (window
-    // minimised, paused) breaks the line instead of joining across it.
-    // Hover shows a crosshair and every series' value at that moment.
-    component Chart: Item {
-        id: ch
-        property var series: []          // [{ key, color, label, fill }]
-        property real yMax: 100           // 0 = scale to the visible peak
-        property real floorMax: 1         // auto scale never goes below this
-        property var fmt: null            // function (v) → string
-        property bool axis: true
-        property bool legend: false
-        property string emptyText: qsTr("gathering…")
-        implicitHeight: 120
-        clip: false
-        readonly property int axisW: ch.axis ? 58 : 0
-        readonly property int axisH: ch.axis ? 14 : 0
-        readonly property real spanMs: win.rangeSecs * 1000
-        readonly property var g: (ch.visible && plot.width > 4 && plot.height > 4 && win.histRev >= 0) ? ch.build() : null
-        function f(v) {
-            if (!win.hasNum(v)) return "—";
-            if (ch.fmt) return ch.fmt(v);
-            return Math.round(v) + "%";
-        }
-        function niceCeil(v) {
-            if (v <= 0) return 1;
-            var e = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)), m = v / e;
-            var s = m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10;
-            return s * e;
-        }
-        function build() {
-            var T = win.hist.t, n = T.length, w = plot.width, h = plot.height;
-            var out = { lines: [[], [], [], []], fills: [[], [], [], []], max: ch.yMax > 0 ? ch.yMax : ch.floorMax, any: false, t0: 0 };
-            if (n === 0) return out;
-            var now = win.histNow, t0 = now - ch.spanMs;
-            out.t0 = t0;
-            var lo = 0, hi = n;
-            while (lo < hi) { var mid = (lo + hi) >> 1; if (T[mid] < t0) lo = mid + 1; else hi = mid; }
-            var i0 = Math.max(0, lo - 1), s, i;
-            var ymax = ch.yMax;
-            if (ymax <= 0) {
-                var pk = 0;
-                for (s = 0; s < ch.series.length; s++) {
-                    var a0 = win.hist[ch.series[s].key] || [];
-                    for (i = i0; i < n; i++) if (a0[i] !== null && a0[i] !== undefined && a0[i] > pk) pk = a0[i];
-                }
-                ymax = ch.niceCeil(Math.max(ch.floorMax, pk * 1.08));
-            }
-            out.max = ymax;
-            for (s = 0; s < Math.min(4, ch.series.length); s++) {
-                var arr = win.hist[ch.series[s].key] || [], segs = [], seg = null, lastT = -1, lastX = -99;
-                for (i = i0; i < n; i++) {
-                    var v = arr[i], t = T[i];
-                    if (v === null || v === undefined || isNaN(v)) { seg = null; continue; }
-                    if (lastT >= 0 && t - lastT > win.gapMs) seg = null;
-                    var x = (t - t0) / ch.spanMs * w;
-                    var y = h - Math.max(0, Math.min(1, v / ymax)) * (h - 1) - 0.5;
-                    if (!seg) { seg = []; segs.push(seg); lastX = -99; }
-                    if (x - lastX < 1.5 && seg.length) {
-                        var p = seg[seg.length - 1];
-                        if (y < p.y) seg[seg.length - 1] = Qt.point(p.x, y);
-                    } else {
-                        seg.push(Qt.point(x, y));
-                        lastX = x;
-                    }
-                    lastT = t;
-                    out.any = true;
-                }
-                var lines = [], fills = [];
-                for (var k = 0; k < segs.length; k++) {
-                    var sg = segs[k];
-                    if (sg.length === 1) sg = [Qt.point(sg[0].x - 1, sg[0].y), Qt.point(sg[0].x + 1, sg[0].y)];
-                    lines.push(sg);
-                    if (ch.series[s].fill !== false)
-                        fills.push(sg.concat([Qt.point(sg[sg.length - 1].x, h), Qt.point(sg[0].x, h)]));
-                }
-                out.lines[s] = lines;
-                out.fills[s] = fills;
-            }
-            return out;
-        }
-        function col(i) { return i < ch.series.length ? ch.series[i].color : "transparent"; }
-        // hover
-        readonly property real hoverX: hov.hovered ? hov.point.position.x : (win.pvHover >= 0 && ch.axis ? win.pvHover * plot.width : -1)
-        readonly property int hoverIdx: {
-            if (ch.hoverX < 0 || !ch.g || !win.hist.t.length) return -1;
-            var T = win.hist.t, t = ch.g.t0 + ch.hoverX / Math.max(1, plot.width) * ch.spanMs;
-            var lo = 0, hi = T.length - 1;
-            while (lo < hi) { var mid = (lo + hi) >> 1; if (T[mid] < t) lo = mid + 1; else hi = mid; }
-            if (lo > 0 && Math.abs(T[lo - 1] - t) < Math.abs(T[lo] - t)) lo--;
-            if (Math.abs(T[lo] - t) > Math.max(win.pollMs * 1.5, ch.spanMs / Math.max(1, plot.width) * 4)) return -1;
-            return lo;
-        }
-        Item {
-            id: plot
-            x: 0; y: 0
-            width: ch.width - ch.axisW
-            height: ch.height - ch.axisH
-            clip: true
-            // grid
-            Repeater {
-                model: 4
-                Rectangle {
-                    required property int index
-                    width: plot.width; height: 1
-                    y: Math.round(plot.height * (ch.axis ? index / 4 : (index + 1) / 4))
-                    visible: ch.axis || index > 0
-                    color: Theme.soften(Theme.text, index === 0 ? 0.06 : 0.045)
-                }
-            }
-            Rectangle { width: plot.width; height: 1; y: plot.height - 1; color: Theme.soften(Theme.text, 0.10) }
-            Shape {
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath { strokeColor: "transparent"; fillColor: Theme.soften(ch.col(0), 0.16); PathMultiline { paths: ch.g ? ch.g.fills[0] : [] } }
-                ShapePath { strokeColor: "transparent"; fillColor: Theme.soften(ch.col(1), 0.12); PathMultiline { paths: ch.g ? ch.g.fills[1] : [] } }
-                ShapePath { strokeColor: "transparent"; fillColor: Theme.soften(ch.col(2), 0.10); PathMultiline { paths: ch.g ? ch.g.fills[2] : [] } }
-                ShapePath { strokeColor: "transparent"; fillColor: Theme.soften(ch.col(3), 0.10); PathMultiline { paths: ch.g ? ch.g.fills[3] : [] } }
-                ShapePath { strokeColor: ch.col(3); strokeWidth: 1.4; fillColor: "transparent"; capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; PathMultiline { paths: ch.g ? ch.g.lines[3] : [] } }
-                ShapePath { strokeColor: ch.col(2); strokeWidth: 1.4; fillColor: "transparent"; capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; PathMultiline { paths: ch.g ? ch.g.lines[2] : [] } }
-                ShapePath { strokeColor: ch.col(1); strokeWidth: 1.6; fillColor: "transparent"; capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; PathMultiline { paths: ch.g ? ch.g.lines[1] : [] } }
-                ShapePath { strokeColor: ch.col(0); strokeWidth: 1.8; fillColor: "transparent"; capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; PathMultiline { paths: ch.g ? ch.g.lines[0] : [] } }
-            }
-            Text {
-                anchors.centerIn: parent
-                visible: !ch.g || !ch.g.any
-                text: ch.emptyText
-                color: FaceKit.instDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                renderType: Theme.textCrisp
-                width: Math.min(implicitWidth, plot.width - 24)
-                wrapMode: Text.WordWrap
-                maximumLineCount: 4
-                elide: Text.ElideRight
-                horizontalAlignment: Text.AlignHCenter
-            }
-            // crosshair
-            Rectangle {
-                visible: ch.hoverIdx >= 0
-                x: ch.hoverIdx >= 0 && ch.g ? Math.round((win.hist.t[ch.hoverIdx] - ch.g.t0) / ch.spanMs * plot.width) : 0
-                width: 1; height: plot.height
-                color: Theme.soften(Theme.text, 0.35)
-            }
-            Repeater {
-                model: ch.series
-                Rectangle {
-                    id: dot
-                    required property var modelData
-                    readonly property var v: ch.hoverIdx >= 0 && win.hist[dot.modelData.key] ? win.hist[dot.modelData.key][ch.hoverIdx] : null
-                    visible: ch.hoverIdx >= 0 && win.hasNum(dot.v) && !!ch.g
-                    width: 7; height: 7; radius: 3.5
-                    color: dot.modelData.color
-                    border.width: 1.5
-                    border.color: Theme.void_
-                    x: ch.g && ch.hoverIdx >= 0 ? (win.hist.t[ch.hoverIdx] - ch.g.t0) / ch.spanMs * plot.width - 3.5 : 0
-                    y: ch.g && win.hasNum(dot.v) ? plot.height - Math.max(0, Math.min(1, dot.v / ch.g.max)) * (plot.height - 1) - 4 : 0
-                }
-            }
-            HoverHandler { id: hov }
-        }
-        // y labels
-        Repeater {
-            model: ch.axis ? 3 : 0
-            Text {
-                required property int index
-                x: plot.width + 6
-                y: Math.round(plot.height * index / 2) - (index === 0 ? 0 : (index === 2 ? height : height / 2))
-                text: ch.g ? ch.f(ch.g.max * (1 - index / 2)) : ""
-                color: FaceKit.instDim
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tMicro
-                font.features: ({ "tnum": 1 })
-                renderType: Theme.textCrisp
-                width: ch.axisW - 6
-                elide: Text.ElideRight
-            }
-        }
-        // x labels
-        Text {
-            visible: ch.axis
-            x: 0; y: plot.height + 2
-            text: "−" + win.agoText(win.rangeSecs)
-            color: FaceKit.instDim
-            font.family: Theme.fNum; font.pixelSize: Theme.tMicro
-            renderType: Theme.textCrisp
-        }
-        Text {
-            visible: ch.axis
-            x: plot.width / 2 - width / 2; y: plot.height + 2
-            text: "−" + win.agoText(win.rangeSecs / 2)
-            color: FaceKit.instDim
-            font.family: Theme.fNum; font.pixelSize: Theme.tMicro
-            renderType: Theme.textCrisp
-        }
-        Text {
-            visible: ch.axis
-            x: plot.width - width; y: plot.height + 2
-            text: win.paused ? qsTr("paused") : qsTr("now")
-            color: win.paused ? win.cWarmGlow : FaceKit.instDim
-            font.family: Theme.fNum; font.pixelSize: Theme.tMicro
-            renderType: Theme.textCrisp
-        }
-        // hover readout
-        Rectangle {
-            id: tip
-            visible: ch.hoverIdx >= 0
-            z: 5
-            readonly property real px: ch.g && ch.hoverIdx >= 0 ? (win.hist.t[ch.hoverIdx] - ch.g.t0) / ch.spanMs * plot.width : 0
-            x: Math.max(0, Math.min(plot.width - width, px + (px > plot.width / 2 ? -width - 10 : 10)))
-            y: 4
-            width: tipCol.implicitWidth + 16
-            height: tipCol.implicitHeight + 10
-            radius: Theme.r1
-            color: Theme.soften(Theme.void_, 0.92)
-            border.width: 1
-            border.color: Theme.soften(Theme.text, 0.16)
-            Column {
-                id: tipCol
-                x: 8; y: 5
-                spacing: 2
-                Text {
-                    text: ch.hoverIdx >= 0 ? (win.clockText(win.hist.t[ch.hoverIdx]) + (win.hist.t[ch.hoverIdx] <= win.seedUntil ? qsTr(" · desktop vitals") : "")) : ""
-                    color: FaceKit.instDim
-                    font.family: Theme.fNum; font.pixelSize: Theme.tMicro
-                    renderType: Theme.textCrisp
-                }
-                Repeater {
-                    model: ch.series
-                    Row {
-                        id: tr
-                        required property var modelData
-                        spacing: 6
-                        Rectangle { width: 7; height: 7; radius: 2; color: tr.modelData.color; anchors.verticalCenter: parent.verticalCenter }
-                        Text {
-                            text: (tr.modelData.label || "") + "  " + ch.f(ch.hoverIdx >= 0 && win.hist[tr.modelData.key] ? win.hist[tr.modelData.key][ch.hoverIdx] : null)
-                            color: Theme.text
-                            font.family: Theme.fNum; font.pixelSize: Theme.tCaption
-                            font.features: ({ "tnum": 1 })
-                            renderType: Theme.textCrisp
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // A legend row for a chart: swatch · label · live value.
-    component Legend: RowLayout {
-        id: lg
-        property string label: ""
-        property string value: ""
-        property color swatch: win.cTeal
-        spacing: Theme.s2
-        Rectangle {
-            Layout.preferredWidth: 8
-            Layout.preferredHeight: 8
-            radius: 2
-            color: lg.swatch
-            Layout.alignment: Qt.AlignVCenter
-        }
-        Text {
-            renderType: Theme.textCrisp
-            text: lg.label
-            color: FaceKit.instMuted
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-        }
-        Text {
-            renderType: Theme.textCrisp
-            visible: lg.value.length > 0
-            text: lg.value
-            color: Theme.text
-            font.family: Theme.fNum
-            font.pixelSize: Theme.tCaption
-            font.features: ({ "tnum": 1 })
-        }
-    }
-
-    // Overview tile: what, how much now, a sub line, and the range's history.
-    component Tile: Item {
-        id: tl
-        property string kicker: ""
-        property string value: ""
-        property string unit: ""
-        property string sub: ""
-        property string tid: ""
-        property var series: []
-        property real yMax: 100
-        property real floorMax: 1
-        property var fmt: null
-        property int level: 0
-        property string emptyText: qsTr("gathering…")
-        Layout.fillWidth: true
-        Layout.preferredWidth: 1
-        implicitHeight: 118
-        readonly property bool hot: tlHov.hovered
-        SmoothRect {
-            anchors.fill: parent
-            radius: Theme.r2
-            color: Theme.soften(Theme.text, tl.hot ? Theme.aWash : Theme.aFaint)
-            border.width: 1
-            border.color: tl.level === 2 ? Theme.soften(win.cHot, 0.6) : tl.level === 1 ? Theme.soften(win.cWarmGlow, 0.5)
-                        : Theme.soften(tl.hot ? win.accentFocus : Theme.text, tl.hot ? 0.5 : Theme.aWash)
-        }
-        HoverHandler { id: tlHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: if (tl.tid.length) win.tab = tl.tid }
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: Theme.s4
-            spacing: 2
-            AppCap { Layout.fillWidth: true; label: tl.kicker }
-            RowLayout {
-                spacing: 4
-                Layout.fillWidth: true
-                Text {
-                    Layout.alignment: Qt.AlignBaseline
-                    text: tl.value
-                    color: tl.level === 2 ? win.cHot : tl.level === 1 ? win.cWarmGlow : Theme.text
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tHead + 5
-                    font.weight: Font.DemiBold
-                    font.features: ({ "tnum": 1 })
-                    renderType: Theme.textCrisp
-                }
-                Text {
-                    Layout.alignment: Qt.AlignBaseline
-                    Layout.fillWidth: true
-                    visible: tl.unit.length > 0
-                    text: tl.unit
-                    color: FaceKit.instDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    renderType: Theme.textCrisp
-                }
-            }
-            Text {
-                Layout.fillWidth: true
-                text: tl.sub
-                color: FaceKit.instMuted
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tMicro
-                font.features: ({ "tnum": 1 })
-                elide: Text.ElideRight
-                renderType: Theme.textCrisp
-            }
-            Chart {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.topMargin: 2
-                axis: false
-                series: tl.series
-                yMax: tl.yMax
-                floorMax: tl.floorMax
-                fmt: tl.fmt
-                emptyText: tl.emptyText
-            }
-        }
-    }
-
-    // Label · segmented meter · readout, in one aligned row.
-    component Meter: Item {
-        id: mt
-        property string label: ""
-        property real value: 0
-        property string readout: ""
-        property bool useOverride: false
-        property color overrideColor: "transparent"
-        property int labelW: 92
-        property int readW: 84
-        Layout.fillWidth: true
-        implicitHeight: 20
-        RowLayout {
-            anchors.fill: parent
-            spacing: Theme.s4
-            Text {
-                renderType: Theme.textCrisp
-                Layout.preferredWidth: mt.labelW
-                Layout.maximumWidth: mt.labelW
-                text: mt.label
-                color: FaceKit.instMuted
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                elide: Text.ElideRight
-            }
-            SetPips {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.instPipH
-                Layout.alignment: Qt.AlignVCenter
-                frac: Math.max(0, Math.min(1, mt.value))
-                hot: !mt.useOverride && mt.value >= 0.85
-                on: mt.useOverride ? mt.overrideColor : FaceKit.instAcc
-            }
-            Text {
-                renderType: Theme.textCrisp
-                Layout.preferredWidth: mt.readW
-                Layout.maximumWidth: mt.readW
-                text: mt.readout
-                color: Theme.text
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tCaption
-                font.features: ({ "tnum": 1 })
-                horizontalAlignment: Text.AlignRight
-                elide: Text.ElideRight
-            }
-        }
-    }
-
-    // A compact labelled statistic for the dense grids.
-    component StatCell: Item {
-        id: sc
-        property string label: ""
-        property string value: ""
-        property string sub: ""
-        property color valueColor: Theme.text
-        property string tip: ""
-        Layout.fillWidth: true
-        implicitHeight: scCol.implicitHeight
-        ColumnLayout {
-            id: scCol
-            width: parent.width
-            spacing: 0
-            Text {
-                renderType: Theme.textCrisp
-                Layout.fillWidth: true
-                text: sc.label
-                color: FaceKit.instDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tMicro
-                font.weight: Theme.wStrong
-                font.letterSpacing: Theme.trackMicro
-                elide: Text.ElideRight
-            }
-            Text {
-                renderType: Theme.textCrisp
-                Layout.fillWidth: true
-                text: sc.value
-                color: sc.valueColor
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tBody
-                font.weight: Font.DemiBold
-                font.features: ({ "tnum": 1 })
-                elide: Text.ElideRight
-            }
-            Text {
-                renderType: Theme.textCrisp
-                Layout.fillWidth: true
-                visible: sc.sub.length > 0
-                text: sc.sub
-                color: FaceKit.instMuted
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tMicro
-                elide: Text.ElideRight
-            }
-        }
-    }
-
-    component InfoLine: Item {
-        id: il
-        property string label: ""
-        property string value: ""
-        property string sub: ""
-        property color valueColor: Theme.text
-        property int labelW: 112
-        Layout.fillWidth: true
-        implicitHeight: 20
-        RowLayout {
-            anchors.fill: parent
-            spacing: Theme.s3
-            Text {
-                renderType: Theme.textCrisp
-                Layout.preferredWidth: il.labelW
-                Layout.maximumWidth: il.labelW
-                text: il.label
-                color: FaceKit.instDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                elide: Text.ElideRight
-            }
-            Text {
-                renderType: Theme.textCrisp
-                Layout.fillWidth: true
-                text: il.value
-                color: il.valueColor
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tCaption
-                font.features: ({ "tnum": 1 })
-                elide: Text.ElideMiddle
-            }
-            Text {
-                renderType: Theme.textCrisp
-                visible: il.sub.length > 0
-                Layout.maximumWidth: 200
-                text: il.sub
-                color: FaceKit.instMuted
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tMicro
-                elide: Text.ElideRight
-            }
-        }
-    }
-
-    // A proportional bar built from {val, color} parts.
-    component StackBar: Item {
-        id: sb
-        property var parts: []
-        readonly property real total: {
-            var t = 0;
-            for (var i = 0; i < sb.parts.length; i++)
-                t += Math.max(0, Number(sb.parts[i].val) || 0);
-            return t > 0 ? t : 1;
-        }
-        Layout.fillWidth: true
-        implicitHeight: 12
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: Theme.soften(Theme.void_, 0.5)
-        }
-        Row {
-            anchors.fill: parent
-            Repeater {
-                model: sb.parts
-                delegate: Item {
-                    id: seg
-                    required property var modelData
-                    required property int index
-                    height: sb.height
-                    width: sb.width * (Math.max(0, Number(seg.modelData.val) || 0) / sb.total)
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.rightMargin: seg.index < sb.parts.length - 1 ? 1 : 0
-                        color: seg.modelData.color
-                    }
-                }
-            }
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: "transparent"
-            border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.4)
-        }
-    }
-
-    // Page heading: title, live readout, and the shared controls
-    // (history range, pause, export) every graph page carries.
-    component PageHead: RowLayout {
-        id: ph
-        property string title: ""
-        property string sub: ""
-        property color subColor: FaceKit.instDim
-        property bool showRange: true
-        default property alias extra: phExtra.data
-        Layout.fillWidth: true
-        spacing: Theme.s4
-        Text {
-            renderType: Theme.textCrisp
-            text: ph.title
-            color: Theme.text
-            font.family: Theme.fUiTitle
-            font.pixelSize: Theme.tDisplay - 6
-            font.weight: Theme.wTitle
-        }
-        Text {
-            renderType: Theme.textCrisp
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignBaseline
-            text: ph.sub
-            color: ph.subColor
-            font.family: Theme.fNum
-            font.pixelSize: Theme.tCaption
-            font.features: ({ "tnum": 1 })
-            elide: Text.ElideRight
-        }
-        RowLayout { id: phExtra; spacing: Theme.s3 }
-        AppSeg {
-            visible: ph.showRange
-            small: true
-            options: [{ value: 60, label: qsTr("1 min") }, { value: 300, label: qsTr("5 min") }, { value: 3600, label: qsTr("1 h") }]
-            value: win.rangeSecs
-            onSelected: function (v) { SettingsStore.setValue("app_mon_graph_span", v); }
-        }
-        Btn {
-            mark: win.paused ? qsTr("Resume") : qsTr("Pause")
-            icon: win.paused ? "play" : "pause"
-            on: win.paused
-            checked: win.paused
-            onTapped: win.paused = !win.paused
-        }
-        Btn {
-            mark: qsTr("Export")
-            icon: "save"
-            onTapped: win.exportMenu()
-        }
-    }
-
-    // Header cell of the process / services / connections tables: click to
-    // sort (again to reverse), right-click for the column chooser, drag the
-    // right edge to resize.
-    component HeadCell: Item {
-        id: hc
-        property var col: ({})
-        property string sortKey: ""
-        property bool desc: true
-        property bool resizable: true
-        signal sortTapped()
-        signal menuWanted()
-        readonly property bool sorted: hc.sortKey === hc.col.id
-        implicitHeight: 26
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1 - 2
-            color: hcHov.hovered ? Theme.soften(Theme.text, Theme.aFaint) : "transparent"
-        }
-        Text {
-            anchors.fill: parent
-            anchors.leftMargin: 6
-            anchors.rightMargin: 8
-            text: hc.col.label + (hc.sorted ? (hc.desc ? "  ▾" : "  ▴") : "")
-            color: hc.sorted ? Theme.text : FaceKit.instDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            font.weight: hc.sorted ? Font.DemiBold : Theme.wStrong
-            horizontalAlignment: hc.col.alignRight ? Text.AlignRight : Text.AlignLeft
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-            renderType: Theme.textCrisp
-        }
-        HoverHandler { id: hcHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: hc.sortTapped() }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: hc.menuWanted() }
-        ToolTipLite { text: hc.col.tip || ""; shown: hcHov.hovered && (hc.col.tip || "").length > 0 }
-        Rectangle {
-            visible: hc.resizable && (hc.col.w || 0) > 0
-            anchors.right: parent.right
-            width: 5; height: parent.height
-            color: rzHov.hovered || rzDrag.active ? Theme.soften(win.accentFocus, 0.6) : "transparent"
-            HoverHandler { id: rzHov; cursorShape: Qt.SplitHCursor }
-            DragHandler {
-                id: rzDrag
-                target: null
-                xAxis.enabled: true; yAxis.enabled: false
-                property real w0: 0
-                onActiveChanged: if (active) w0 = win.colWidth(hc.col)
-                onTranslationChanged: {
-                    var c = Object.assign({}, win.colW);
-                    c[hc.col.id] = Math.max(40, Math.min(360, rzDrag.w0 + translation.x));
-                    win.colW = c;
-                }
-            }
-        }
-    }
-
-    // A small hover hint (no new window: drawn in the app's own layer).
-    component ToolTipLite: Rectangle {
-        id: tt
-        property string text: ""
-        property bool shown: false
-        visible: tt.shown && tt.text.length > 0 && ttDelay.ready
-        z: 50
-        x: 0
-        y: parent ? parent.height + 4 : 0
-        width: Math.min(300, ttText.implicitWidth + 16)
-        height: ttText.implicitHeight + 10
-        radius: Theme.r1
-        color: Theme.soften(Theme.void_, 0.94)
-        border.width: 1
-        border.color: Theme.soften(Theme.text, 0.16)
-        Text {
-            id: ttText
-            x: 8; y: 5
-            width: 284
-            text: tt.text
-            wrapMode: Text.WordWrap
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            renderType: Theme.textCrisp
-        }
-        Timer { id: ttDelay; property bool ready: false; interval: 600; running: tt.shown; onRunningChanged: if (!running) ready = false; onTriggered: ready = true }
-    }
-
-    // A modal sheet inside the window (affinity, alert rules).
-    component Sheet: Item {
-        id: shx
-        property bool shown: false
-        property string title: ""
-        property string body: ""
-        property int sheetW: 460
-        default property alias content: shBody.data
-        property alias buttons: shBtns.data
-        anchors.fill: parent
-        visible: shx.shown
-        z: 80
-        Rectangle {
-            anchors.fill: parent
-            color: Theme.soften(Theme.void_, 0.62)
-            TapHandler { onTapped: shx.shown = false }
-        }
-        FocusScope {
-            id: shFocus
-            anchors.centerIn: parent
-            width: shx.sheetW
-            height: shCol.implicitHeight + 2 * Theme.s7
-            focus: shx.shown
-            Keys.onEscapePressed: function (ev) { shx.shown = false; ev.accepted = true; }
-            SmoothRect {
-                anchors.fill: parent
-                radius: Theme.r3
-                color: Theme.elevated
-                border.width: 1
-                border.color: Theme.soften(win.accentFocus, 0.5)
-            }
-            TapHandler { }
-            ColumnLayout {
-                id: shCol
-                x: Theme.s7; y: Theme.s7
-                width: parent.width - 2 * Theme.s7
-                spacing: Theme.s4
-                Text {
-                    text: shx.title
-                    color: Theme.text
-                    font.family: Theme.fUiTitle
-                    font.pixelSize: Theme.tHead + 3
-                    font.weight: Theme.wTitle
-                    renderType: Theme.textCrisp
-                }
-                Text {
-                    Layout.fillWidth: true
-                    visible: shx.body.length > 0
-                    text: shx.body
-                    wrapMode: Text.WordWrap
-                    color: FaceKit.instMuted
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    renderType: Theme.textCrisp
-                }
-                ColumnLayout { id: shBody; Layout.fillWidth: true; spacing: Theme.s3 }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: Theme.s3
-                    Item { Layout.fillWidth: true }
-                    RowLayout { id: shBtns; spacing: Theme.s3 }
-                }
-            }
-        }
-        onShownChanged: if (shx.shown) shFocus.forceActiveFocus()
-    }
-
-    // − value + stepper bound to a numeric setting.
-    component Stepper: RowLayout {
-        id: st
-        property string label: ""
-        property string sub: ""
-        property string key: ""
-        property real def: 0
-        property real step: 5
-        property real lo: 0
-        property real hi: 100
-        property string unit: ""
-        readonly property real val: SettingsStore.numberValue(st.key, st.def)
-        Layout.fillWidth: true
-        spacing: Theme.s3
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-            Text { text: st.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp; Layout.fillWidth: true }
-            Text { visible: st.sub.length > 0; text: st.sub; color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight }
-        }
-        Btn { mark: "−"; onTapped: SettingsStore.setValue(st.key, Math.max(st.lo, st.val - st.step)) }
-        Text {
-            Layout.preferredWidth: 64
-            horizontalAlignment: Text.AlignHCenter
-            text: st.val + st.unit
-            color: Theme.text
-            font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.features: ({ "tnum": 1 })
-            renderType: Theme.textCrisp
-        }
-        Btn { mark: "+"; onTapped: SettingsStore.setValue(st.key, Math.min(st.hi, st.val + st.step)) }
-    }
-
-    // A plain row for the tables on Services / Connections / Startup.
-    component RowBg: Rectangle {
-        id: rb
-        property bool on: false
-        property bool lit: false
-        radius: Theme.r1 - 2
-        color: rb.on ? Theme.soften(win.accentFocus, 0.20) : rb.lit ? Theme.soften(Theme.text, Theme.aWash) : "transparent"
-        border.width: rb.on ? 1 : 0
-        border.color: Theme.soften(win.accentFocus, 0.55)
-    }
-
-    component CellText: Text {
-        id: ct
-        property bool alignRight: false
-        property bool mono: false
-        property bool dim: false
-        color: ct.dim ? FaceKit.instMuted : Theme.text
-        font.family: ct.mono ? Theme.fNum : Theme.fUi
-        font.pixelSize: Theme.tCaption
-        font.features: ({ "tnum": 1 })
-        horizontalAlignment: ct.alignRight ? Text.AlignRight : Text.AlignLeft
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
-        renderType: Theme.textCrisp
-    }
-
-    // ═════════════════════════════════════════════════════════════════
     RowLayout {
         anchors.fill: parent
         spacing: 0
@@ -2475,7 +1598,7 @@ AppWindow {
                 Item { Layout.preferredHeight: Theme.s4 }
                 Repeater {
                     model: win.tabs
-                    TabChip {
+                    SmTabChip { win: win;
                         required property var modelData
                         Layout.fillWidth: true
                         tid: modelData.id
@@ -2534,14 +1657,14 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.tab === "Overview"
                 spacing: Theme.s4
-                PageHead {
+                SmPageHead { win: win;
                     title: qsTr("Overview")
                     sub: win.everLoaded ? qsTr("%1 · load %2").arg(win.cpuInfo.model || win.host).arg(win.load.length ? Number(win.load[0]).toFixed(2) : "—") : qsTr("waiting for the first sample")
                 }
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s3
-                    Tile {
+                    SmTile { win: win;
                         kicker: qsTr("CPU")
                         value: win.hasNum(win.cpuPct) ? win.cpuPct.toFixed(0) : "—"
                         unit: "%"
@@ -2550,7 +1673,7 @@ AppWindow {
                         level: win.hasNum(win.cpuPct) && win.cpuPct >= win.cpuAlert ? 2 : 0
                         series: [{ key: "cpu", color: win.cTeal, label: qsTr("CPU") }]
                     }
-                    Tile {
+                    SmTile { win: win;
                         kicker: qsTr("MEMORY")
                         value: win.hasNum(win.memPct) ? win.memPct.toFixed(0) : "—"
                         unit: "%"
@@ -2559,7 +1682,7 @@ AppWindow {
                         level: win.hasNum(win.memPct) && win.memPct >= win.memAlert ? 1 : 0
                         series: [{ key: "mem", color: win.cPlum, label: qsTr("Memory") }]
                     }
-                    Tile {
+                    SmTile { win: win;
                         kicker: qsTr("DISK")
                         value: win.hasNum(win.diskBusy) ? win.diskBusy.toFixed(0) : "—"
                         unit: qsTr("% busy")
@@ -2569,7 +1692,7 @@ AppWindow {
                         yMax: 0; floorMax: 1048576
                         fmt: function (v) { return win.rateStr(v, false); }
                     }
-                    Tile {
+                    SmTile { win: win;
                         kicker: qsTr("NETWORK")
                         value: win.netStr(win.netRx)
                         sub: qsTr("down · up %1").arg(win.netStr(win.netTx))
@@ -2579,7 +1702,7 @@ AppWindow {
                         fmt: function (v) { return win.netStr(v); }
                         emptyText: win.net.ratesReason ? qsTr("no network counters") : qsTr("gathering…")
                     }
-                    Tile {
+                    SmTile { win: win;
                         kicker: qsTr("GPU")
                         value: win.hasNum(win.gpuUtil) ? win.gpuUtil.toFixed(0) : "—"
                         unit: "%"
@@ -2587,7 +1710,7 @@ AppWindow {
                         tid: "GPU"
                         series: win.gpus.map(function (g, i) { return { key: "gu:" + win.gid(g), color: i === 0 ? win.cLav : win.cTeal, label: g.vendor }; })
                     }
-                    Tile {
+                    SmTile { win: win;
                         kicker: qsTr("THERMAL")
                         value: win.hasNum(win.cpuTempC) ? win.cpuTempC.toFixed(0) : "—"
                         unit: "°C"
@@ -2603,16 +1726,16 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 3
                     spacing: Theme.s3
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 3
                         title: qsTr("ACTIVITY")
                         trailing: [
-                            Legend { label: qsTr("CPU"); value: win.pctInt(win.cpuPct); swatch: win.cTeal },
-                            Legend { label: qsTr("Memory"); value: win.pctInt(win.memPct); swatch: win.cPlum },
-                            Legend { label: qsTr("GPU"); value: win.pctInt(win.gpuUtil); swatch: win.cLav }
+                            SmLegend { win: win; label: qsTr("CPU"); value: win.pctInt(win.cpuPct); swatch: win.cTeal },
+                            SmLegend { win: win; label: qsTr("Memory"); value: win.pctInt(win.memPct); swatch: win.cPlum },
+                            SmLegend { win: win; label: qsTr("GPU"); value: win.pctInt(win.gpuUtil); swatch: win.cLav }
                         ]
-                        Chart {
+                        SmChart { win: win;
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             series: [{ key: "cpu", color: win.cTeal, label: qsTr("CPU") },
@@ -2620,15 +1743,15 @@ AppWindow {
                                      { key: "gpu", color: win.cLav, label: qsTr("GPU"), fill: false }]
                         }
                     }
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 2
                         title: qsTr("THROUGHPUT")
                         trailing: [
-                            Legend { label: qsTr("Net"); value: win.netStr((win.netRx || 0) + (win.netTx || 0)); swatch: win.cTeal },
-                            Legend { label: qsTr("Disk"); value: win.rateStr((win.diskR || 0) + (win.diskW || 0), false); swatch: win.cWarmGlow }
+                            SmLegend { win: win; label: qsTr("Net"); value: win.netStr((win.netRx || 0) + (win.netTx || 0)); swatch: win.cTeal },
+                            SmLegend { win: win; label: qsTr("Disk"); value: win.rateStr((win.diskR || 0) + (win.diskW || 0), false); swatch: win.cWarmGlow }
                         ]
-                        Chart {
+                        SmChart { win: win;
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             series: [{ key: "rx", color: win.cTeal, label: qsTr("Down") }, { key: "tx", color: win.cIce, label: qsTr("Up"), fill: false },
@@ -2643,7 +1766,7 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 3
                     spacing: Theme.s3
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 4
                         id: tcPanel
@@ -2667,20 +1790,20 @@ AppWindow {
                                 readonly property real metric: win.topKind === 0 ? (Number(tr.modelData.cpu) || 0) / Math.max(1, win.ncpu)
                                                               : win.topKind === 1 ? (Number(tr.modelData.rssKb) || 0) / Math.max(1, Number(win.mem.totalKb) || 1) * 100
                                                               : win.topKind === 3 ? Number(tr.modelData.gpu) || 0 : 0
-                                RowBg { anchors.fill: parent; lit: trHov.hovered }
+                                SmRowBg { win: win; anchors.fill: parent; lit: trHov.hovered }
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: 6; anchors.rightMargin: 6
                                     spacing: Theme.s3
-                                    CellText { Layout.preferredWidth: 16; text: String(tr.index + 1); dim: true; mono: true }
-                                    CellText { Layout.fillWidth: true; text: String(tr.modelData.name || "?") }
+                                    SmCellText { Layout.preferredWidth: 16; text: String(tr.index + 1); dim: true; mono: true }
+                                    SmCellText { Layout.fillWidth: true; text: String(tr.modelData.name || "?") }
                                     Rectangle {
                                         visible: win.topKind !== 2
                                         Layout.preferredWidth: 90; Layout.preferredHeight: 4; radius: 2
                                         color: Theme.soften(Theme.text, 0.08)
                                         Rectangle { width: parent.width * Math.min(1, tr.metric / 100); height: parent.height; radius: 2; color: win.topKind === 1 ? win.cPlum : win.topKind === 3 ? win.cLav : win.cTeal }
                                     }
-                                    CellText {
+                                    SmCellText {
                                         Layout.preferredWidth: 92
                                         alignRight: true; mono: true
                                         text: win.topKind === 0 ? (Number(tr.modelData.cpu) || 0).toFixed(1) + "%"
@@ -2702,13 +1825,13 @@ AppWindow {
                         }
                         Item { Layout.fillHeight: true }
                     }
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 3
                         title: qsTr("ALERTS")
                         note: win.alerts.length ? qsTr("%1 active").arg(win.alerts.length) : qsTr("all clear")
                         noteColor: win.anyHot ? win.cHot : win.alerts.length ? win.cWarmGlow : win.cOk
-                        trailing: [ Btn { mark: qsTr("Rules"); icon: "gear"; onTapped: alertSheet.shown = true } ]
+                        trailing: [ SmBtn { mark: qsTr("Rules"); icon: "gear"; onTapped: alertSheet.shown = true } ]
                         Text {
                             visible: win.alertLog.length === 0
                             Layout.fillWidth: true
@@ -2732,21 +1855,21 @@ AppWindow {
                                 required property var modelData
                                 width: ListView.view.width
                                 height: 22
-                                RowBg { anchors.fill: parent; lit: alHov.hovered }
+                                SmRowBg { win: win; anchors.fill: parent; lit: alHov.hovered }
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: 4
                                     spacing: Theme.s3
                                     StatusPip { kind: al.modelData.sev === "hot" ? "magma" : al.modelData.sev === "ok" ? "ice" : "amber" }
-                                    CellText { Layout.preferredWidth: 54; text: win.clockText(al.modelData.t); dim: true; mono: true }
-                                    CellText { Layout.fillWidth: true; text: al.modelData.label; color: al.modelData.kind === "clear" ? FaceKit.instMuted : Theme.text }
+                                    SmCellText { Layout.preferredWidth: 54; text: win.clockText(al.modelData.t); dim: true; mono: true }
+                                    SmCellText { Layout.fillWidth: true; text: al.modelData.label; color: al.modelData.kind === "clear" ? FaceKit.instMuted : Theme.text }
                                 }
                                 HoverHandler { id: alHov; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: win.tab = al.modelData.tab }
                             }
                         }
                     }
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 3
                         title: qsTr("SYSTEM")
@@ -2761,17 +1884,17 @@ AppWindow {
                                 id: sysInfoCol
                                 width: parent.width
                                 spacing: Theme.s3
-                                InfoLine { label: qsTr("Up for"); value: win.durText(win.uptimeSecs) }
-                                InfoLine { label: qsTr("Load 1·5·15"); value: win.load.length >= 3 ? win.load.map(function (x) { return Number(x).toFixed(2); }).join(" · ") : "—" }
-                                InfoLine { label: qsTr("Processes"); value: win.nproc !== null ? String(win.nproc) : "—"; sub: win.hasNum(win.cpu.threads) ? qsTr("%1 threads").arg(win.cpu.threads) : "" }
-                                InfoLine {
+                                SmInfoLine { label: qsTr("Up for"); value: win.durText(win.uptimeSecs) }
+                                SmInfoLine { label: qsTr("Load 1·5·15"); value: win.load.length >= 3 ? win.load.map(function (x) { return Number(x).toFixed(2); }).join(" · ") : "—" }
+                                SmInfoLine { label: qsTr("Processes"); value: win.nproc !== null ? String(win.nproc) : "—"; sub: win.hasNum(win.cpu.threads) ? qsTr("%1 threads").arg(win.cpu.threads) : "" }
+                                SmInfoLine {
                                     label: qsTr("Battery")
                                     value: win.bat ? (win.pctInt(win.bat.pct) + " · " + win.bat.status) : (Sys.hasBattery ? Sys.batteryPercent + "%" : qsTr("none"))
                                     sub: win.hasNum(win.batWatts) ? win.batWatts.toFixed(1) + " W" : ""
                                 }
-                                InfoLine { label: qsTr("Power"); value: (win.power.onAc === true ? qsTr("on AC") : win.power.onAc === false ? qsTr("on battery") : "—") + (win.power.profile ? " · " + win.power.profile : ""); sub: win.hasNum(win.power.pl1W) ? qsTr("cap %1 W").arg(win.power.pl1W) : "" }
-                                InfoLine { label: qsTr("Swap"); value: win.mem.swapTotalKb > 0 ? (win.sizeKb(win.mem.swapUsedKb) + " / " + win.sizeKb(win.mem.swapTotalKb)) : qsTr("none") }
-                                InfoLine { label: qsTr("Kernel"); value: win.kernel }
+                                SmInfoLine { label: qsTr("Power"); value: (win.power.onAc === true ? qsTr("on AC") : win.power.onAc === false ? qsTr("on battery") : "—") + (win.power.profile ? " · " + win.power.profile : ""); sub: win.hasNum(win.power.pl1W) ? qsTr("cap %1 W").arg(win.power.pl1W) : "" }
+                                SmInfoLine { label: qsTr("Swap"); value: win.mem.swapTotalKb > 0 ? (win.sizeKb(win.mem.swapUsedKb) + " / " + win.sizeKb(win.mem.swapTotalKb)) : qsTr("none") }
+                                SmInfoLine { label: qsTr("Kernel"); value: win.kernel }
                             }
                         }
                     }
@@ -2783,7 +1906,7 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.tab === "Processes"
                 spacing: Theme.s3
-                PageHead {
+                SmPageHead { win: win;
                     title: qsTr("Processes")
                     showRange: false
                     sub: win.everLoaded && win.nproc !== null ? qsTr("%1 running · %2 shown").arg(win.nproc).arg(win.shownProcs.length) : qsTr("sampling…")
@@ -2816,7 +1939,7 @@ AppWindow {
                         value: win.procView
                         onSelected: function (v) { win.procView = v; SettingsStore.setValue("app_mon_proc_view", v); win.refresh(); }
                     }
-                    Btn { mark: qsTr("Columns"); icon: "list"; onTapped: win.columnsMenu() }
+                    SmBtn { mark: qsTr("Columns"); icon: "list"; onTapped: win.columnsMenu() }
                 }
                 // table
                 Item {
@@ -2839,7 +1962,7 @@ AppWindow {
                             spacing: 0
                             Repeater {
                                 model: win.visCols
-                                HeadCell {
+                                SmHeadCell { win: win;
                                     required property var modelData
                                     col: modelData
                                     Layout.preferredWidth: modelData.w ? win.colWidth(modelData) : -1
@@ -2920,7 +2043,7 @@ AppWindow {
                                 width: procList.width
                                 height: 30
                                 readonly property bool on: win.selPid === pr.pid
-                                RowBg { anchors.fill: parent; on: pr.on; lit: prHov.hovered }
+                                SmRowBg { win: win; anchors.fill: parent; on: pr.on; lit: prHov.hovered }
                                 // under the cells, so the tree's fold arrow keeps its own click
                                 MouseArea {
                                     anchors.fill: parent
@@ -2963,7 +2086,7 @@ AppWindow {
                                                 TapHandler { onTapped: win.toggleCollapse(pr.pid) }
                                                 readonly property int foldPid: pr.pid
                                             }
-                                            CellText {
+                                            SmCellText {
                                                 anchors.fill: parent
                                                 anchors.leftMargin: cell.cid === "name" ? (win.procView === "tree" ? 22 + pr.depth * 14 : 12) : 6
                                                 anchors.rightMargin: 8
@@ -3040,7 +2163,7 @@ AppWindow {
                                         elide: Text.ElideRight; renderType: Theme.textCrisp
                                     }
                                 }
-                                Btn { mark: ""; icon: "x"; onTapped: win.closeDetail() }
+                                SmBtn { mark: ""; icon: "x"; onTapped: win.closeDetail() }
                             }
                             Flickable {
                                 Layout.fillWidth: true
@@ -3054,22 +2177,22 @@ AppWindow {
                                     width: parent.width
                                     spacing: 3
                                     AppCap { Layout.fillWidth: true; label: qsTr("RESOURCES") }
-                                    InfoLine { labelW: 100; label: qsTr("CPU"); value: dcol.p ? (Number(dcol.p.cpu) || 0).toFixed(1) + "%" : "—"; sub: dcol.d && win.hasNum(dcol.d.cpuSecs) ? qsTr("%1 total").arg(win.durText(dcol.d.cpuSecs)) : "" }
-                                    InfoLine { labelW: 100; label: qsTr("Memory (RSS)"); value: dcol.d ? win.sizeKb(dcol.d.rssKb) : "—"; sub: dcol.d && win.hasNum(dcol.d.peakKb) ? qsTr("peak %1").arg(win.sizeKb(dcol.d.peakKb)) : "" }
-                                    InfoLine { labelW: 100; label: qsTr("Proportional"); value: dcol.d && win.hasNum(dcol.d.pssKb) ? win.sizeKb(dcol.d.pssKb) : "—"; sub: qsTr("PSS, shared pages split") }
-                                    InfoLine { labelW: 100; label: qsTr("Virtual"); value: dcol.d ? win.sizeKb(dcol.d.vszKb) : "—"; sub: dcol.d && dcol.d.swapKb ? qsTr("swap %1").arg(win.sizeKb(dcol.d.swapKb)) : "" }
-                                    InfoLine { labelW: 100; label: qsTr("Disk I/O"); value: dcol.d && win.hasNum(dcol.d.ioReadBytes) ? qsTr("read %1 · wrote %2").arg(win.sizeB(dcol.d.ioReadBytes)).arg(win.sizeB(dcol.d.ioWriteBytes)) : qsTr("not readable"); }
-                                    InfoLine { labelW: 100; label: qsTr("GPU"); value: win.gpuByPid[String(win.detailPid)] ? (win.gpuByPid[String(win.detailPid)].pct.toFixed(1) + "%") : "—"; sub: win.gpuByPid[String(win.detailPid)] ? win.gpuByPid[String(win.detailPid)].src : "" }
-                                    InfoLine { labelW: 100; label: qsTr("Threads"); value: dcol.d ? String(dcol.d.threads) : "—"; sub: dcol.d ? qsTr("%1 / %2 switches").arg(win.kilo(dcol.d.volCtx)).arg(win.kilo(dcol.d.nonvolCtx)) : "" }
-                                    InfoLine { labelW: 100; label: qsTr("Priority"); value: dcol.d && win.hasNum(dcol.d.nice) ? qsTr("%1 (nice %2)").arg(win.niceWord(dcol.d.nice)).arg(dcol.d.nice) : "—" }
-                                    InfoLine { labelW: 100; label: qsTr("Affinity"); value: dcol.d && dcol.d.affinity ? (dcol.d.affinity.length === win.ncpu ? qsTr("all %1 processors").arg(win.ncpu) : dcol.d.affinity.join(", ")) : "—" }
-                                    InfoLine { labelW: 100; label: qsTr("OOM score"); value: dcol.d && win.hasNum(dcol.d.oomScore) ? String(dcol.d.oomScore) : "—"; sub: qsTr("higher = ended first if memory runs out") }
+                                    SmInfoLine { labelW: 100; label: qsTr("CPU"); value: dcol.p ? (Number(dcol.p.cpu) || 0).toFixed(1) + "%" : "—"; sub: dcol.d && win.hasNum(dcol.d.cpuSecs) ? qsTr("%1 total").arg(win.durText(dcol.d.cpuSecs)) : "" }
+                                    SmInfoLine { labelW: 100; label: qsTr("Memory (RSS)"); value: dcol.d ? win.sizeKb(dcol.d.rssKb) : "—"; sub: dcol.d && win.hasNum(dcol.d.peakKb) ? qsTr("peak %1").arg(win.sizeKb(dcol.d.peakKb)) : "" }
+                                    SmInfoLine { labelW: 100; label: qsTr("Proportional"); value: dcol.d && win.hasNum(dcol.d.pssKb) ? win.sizeKb(dcol.d.pssKb) : "—"; sub: qsTr("PSS, shared pages split") }
+                                    SmInfoLine { labelW: 100; label: qsTr("Virtual"); value: dcol.d ? win.sizeKb(dcol.d.vszKb) : "—"; sub: dcol.d && dcol.d.swapKb ? qsTr("swap %1").arg(win.sizeKb(dcol.d.swapKb)) : "" }
+                                    SmInfoLine { labelW: 100; label: qsTr("Disk I/O"); value: dcol.d && win.hasNum(dcol.d.ioReadBytes) ? qsTr("read %1 · wrote %2").arg(win.sizeB(dcol.d.ioReadBytes)).arg(win.sizeB(dcol.d.ioWriteBytes)) : qsTr("not readable"); }
+                                    SmInfoLine { labelW: 100; label: qsTr("GPU"); value: win.gpuByPid[String(win.detailPid)] ? (win.gpuByPid[String(win.detailPid)].pct.toFixed(1) + "%") : "—"; sub: win.gpuByPid[String(win.detailPid)] ? win.gpuByPid[String(win.detailPid)].src : "" }
+                                    SmInfoLine { labelW: 100; label: qsTr("Threads"); value: dcol.d ? String(dcol.d.threads) : "—"; sub: dcol.d ? qsTr("%1 / %2 switches").arg(win.kilo(dcol.d.volCtx)).arg(win.kilo(dcol.d.nonvolCtx)) : "" }
+                                    SmInfoLine { labelW: 100; label: qsTr("Priority"); value: dcol.d && win.hasNum(dcol.d.nice) ? qsTr("%1 (nice %2)").arg(win.niceWord(dcol.d.nice)).arg(dcol.d.nice) : "—" }
+                                    SmInfoLine { labelW: 100; label: qsTr("Affinity"); value: dcol.d && dcol.d.affinity ? (dcol.d.affinity.length === win.ncpu ? qsTr("all %1 processors").arg(win.ncpu) : dcol.d.affinity.join(", ")) : "—" }
+                                    SmInfoLine { labelW: 100; label: qsTr("OOM score"); value: dcol.d && win.hasNum(dcol.d.oomScore) ? String(dcol.d.oomScore) : "—"; sub: qsTr("higher = ended first if memory runs out") }
                                     Item { Layout.preferredHeight: Theme.s3 }
                                     AppCap { Layout.fillWidth: true; label: qsTr("PROGRAM") }
-                                    InfoLine { labelW: 100; label: qsTr("Executable"); value: dcol.d && dcol.d.exe ? dcol.d.exe : (dcol.d && dcol.d.reasons && dcol.d.reasons.exe ? dcol.d.reasons.exe : "—") }
-                                    InfoLine { labelW: 100; label: qsTr("Working dir"); value: dcol.d && dcol.d.cwd ? dcol.d.cwd : "—" }
-                                    InfoLine { labelW: 100; label: qsTr("Started"); value: dcol.d && dcol.d.startEpoch ? new Date(dcol.d.startEpoch * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat) : "—" }
-                                    InfoLine { labelW: 100; label: qsTr("Unit"); value: dcol.d && dcol.d.unit ? dcol.d.unit : "—" }
+                                    SmInfoLine { labelW: 100; label: qsTr("Executable"); value: dcol.d && dcol.d.exe ? dcol.d.exe : (dcol.d && dcol.d.reasons && dcol.d.reasons.exe ? dcol.d.reasons.exe : "—") }
+                                    SmInfoLine { labelW: 100; label: qsTr("Working dir"); value: dcol.d && dcol.d.cwd ? dcol.d.cwd : "—" }
+                                    SmInfoLine { labelW: 100; label: qsTr("Started"); value: dcol.d && dcol.d.startEpoch ? new Date(dcol.d.startEpoch * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat) : "—" }
+                                    SmInfoLine { labelW: 100; label: qsTr("Unit"); value: dcol.d && dcol.d.unit ? dcol.d.unit : "—" }
                                     Text {
                                         Layout.fillWidth: true
                                         text: dcol.d && dcol.d.cmd ? dcol.d.cmd : (dcol.p ? dcol.p.cmd : "")
@@ -3085,8 +2208,8 @@ AppWindow {
                                         Layout.fillWidth: true
                                         implicitHeight: 22
                                         visible: !!(dcol.d && dcol.d.ppid > 0)
-                                        RowBg { anchors.fill: parent; lit: parHov.hovered }
-                                        CellText { anchors.fill: parent; anchors.leftMargin: 6; text: qsTr("Parent: %1 (%2)").arg(dcol.d ? dcol.d.ppidName || "?" : "").arg(dcol.d ? dcol.d.ppid : ""); color: win.cTeal }
+                                        SmRowBg { win: win; anchors.fill: parent; lit: parHov.hovered }
+                                        SmCellText { anchors.fill: parent; anchors.leftMargin: 6; text: qsTr("Parent: %1 (%2)").arg(dcol.d ? dcol.d.ppidName || "?" : "").arg(dcol.d ? dcol.d.ppid : ""); color: win.cTeal }
                                         HoverHandler { id: parHov; cursorShape: Qt.PointingHandCursor }
                                         TapHandler { onTapped: if (dcol.d) { win.showProcess(dcol.d.ppid); win.openDetail(dcol.d.ppid); } }
                                     }
@@ -3097,8 +2220,8 @@ AppWindow {
                                             required property var modelData
                                             Layout.fillWidth: true
                                             implicitHeight: 22
-                                            RowBg { anchors.fill: parent; lit: kidHov.hovered }
-                                            CellText { anchors.fill: parent; anchors.leftMargin: 18; text: kid.modelData.name + "  (" + kid.modelData.pid + ")" }
+                                            SmRowBg { win: win; anchors.fill: parent; lit: kidHov.hovered }
+                                            SmCellText { anchors.fill: parent; anchors.leftMargin: 18; text: kid.modelData.name + "  (" + kid.modelData.pid + ")" }
                                             HoverHandler { id: kidHov; cursorShape: Qt.PointingHandCursor }
                                             TapHandler { onTapped: { win.showProcess(kid.modelData.pid); win.openDetail(kid.modelData.pid); } }
                                         }
@@ -3107,7 +2230,7 @@ AppWindow {
                                     AppCap { Layout.fillWidth: true; label: qsTr("CONNECTIONS · %1").arg(dcol.d && dcol.d.sockets ? dcol.d.sockets.length : 0) }
                                     Repeater {
                                         model: dcol.d && dcol.d.sockets ? dcol.d.sockets.slice(0, 10) : []
-                                        CellText {
+                                        SmCellText {
                                             required property var modelData
                                             Layout.fillWidth: true
                                             mono: true
@@ -3119,7 +2242,7 @@ AppWindow {
                                     AppCap { Layout.fillWidth: true; label: qsTr("OPEN FILES · %1").arg(dcol.d && win.hasNum(dcol.d.fdCount) ? dcol.d.fdCount : "—") }
                                     Repeater {
                                         model: dcol.d && dcol.d.fds ? dcol.d.fds.filter(function (f) { return f.target.indexOf("/") === 0 && f.target.indexOf("/dev/") !== 0; }).slice(0, 14) : []
-                                        CellText {
+                                        SmCellText {
                                             required property var modelData
                                             Layout.fillWidth: true
                                             mono: true; dim: true
@@ -3140,12 +2263,12 @@ AppWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.s2
-                                Btn { mark: qsTr("End task"); primary: true; visible: win.detailPid > 1; onTapped: win.askAction("term") }
-                                Btn { mark: qsTr("Force quit"); visible: win.detailPid > 1; onTapped: win.askAction("kill") }
-                                Btn { mark: dcol.p && dcol.p.state === "T" ? qsTr("Resume") : qsTr("Pause"); visible: win.detailPid > 1; onTapped: win.askAction(dcol.p && dcol.p.state === "T" ? "cont" : "stop") }
+                                SmBtn { mark: qsTr("End task"); primary: true; visible: win.detailPid > 1; onTapped: win.askAction("term") }
+                                SmBtn { mark: qsTr("Force quit"); visible: win.detailPid > 1; onTapped: win.askAction("kill") }
+                                SmBtn { mark: dcol.p && dcol.p.state === "T" ? qsTr("Resume") : qsTr("Pause"); visible: win.detailPid > 1; onTapped: win.askAction(dcol.p && dcol.p.state === "T" ? "cont" : "stop") }
                                 Item { Layout.fillWidth: true }
-                                Btn { mark: ""; icon: "folder"; visible: !!(dcol.d && dcol.d.exeDir); onTapped: win.openInFiles(dcol.d.exeDir) }
-                                Btn { mark: ""; icon: "menu"; onTapped: win.openProcMenu(win.detailPid) }
+                                SmBtn { mark: ""; icon: "folder"; visible: !!(dcol.d && dcol.d.exeDir); onTapped: win.openInFiles(dcol.d.exeDir) }
+                                SmBtn { mark: ""; icon: "menu"; onTapped: win.openProcMenu(win.detailPid) }
                             }
                         }
                     }
@@ -3164,8 +2287,8 @@ AppWindow {
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
                     }
-                    Btn { mark: qsTr("Details"); visible: win.selPid > 0; onTapped: win.openDetail(win.selPid) }
-                    Btn { mark: qsTr("End task"); primary: true; visible: win.selPid > 1; onTapped: win.askAction("term") }
+                    SmBtn { mark: qsTr("Details"); visible: win.selPid > 0; onTapped: win.openDetail(win.selPid) }
+                    SmBtn { mark: qsTr("End task"); primary: true; visible: win.selPid > 1; onTapped: win.askAction("term") }
                 }
             }
 
@@ -3174,7 +2297,7 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.tab === "CPU"
                 spacing: Theme.s3
-                PageHead {
+                SmPageHead { win: win;
                     title: qsTr("CPU")
                     sub: win.hasNum(win.cpuPct) ? qsTr("%1 · %2").arg(win.pct1(win.cpuPct)).arg(win.cpuInfo.model || "") : "—"
                 }
@@ -3183,31 +2306,31 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 5
                     spacing: Theme.s3
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 5
                         title: qsTr("UTILISATION")
                         trailing: [
-                            Legend { label: qsTr("Total"); value: win.pct1(win.cpuPct); swatch: win.cTeal },
-                            Legend { label: qsTr("User"); value: win.pct1(win.split.user); swatch: win.cIce },
-                            Legend { label: qsTr("System"); value: win.pct1(win.split.system); swatch: win.cPlum }
+                            SmLegend { win: win; label: qsTr("Total"); value: win.pct1(win.cpuPct); swatch: win.cTeal },
+                            SmLegend { win: win; label: qsTr("User"); value: win.pct1(win.split.user); swatch: win.cIce },
+                            SmLegend { win: win; label: qsTr("System"); value: win.pct1(win.split.system); swatch: win.cPlum }
                         ]
-                        Chart {
+                        SmChart { win: win;
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             series: [{ key: "cpu", color: win.cTeal, label: qsTr("Total") }, { key: "user", color: win.cIce, label: qsTr("User"), fill: false }, { key: "sys", color: win.cPlum, label: qsTr("System"), fill: false }]
                         }
-                        StackBar { parts: win.cpuParts }
+                        SmStackBar { parts: win.cpuParts }
                         Flow {
                             Layout.fillWidth: true
                             spacing: Theme.s5
                             Repeater {
                                 model: win.cpuParts
-                                Legend { required property var modelData; label: modelData.key; value: modelData.val.toFixed(1) + "%"; swatch: modelData.color }
+                                SmLegend { win: win; required property var modelData; label: modelData.key; value: modelData.val.toFixed(1) + "%"; swatch: modelData.color }
                             }
                         }
                     }
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 3
                         title: qsTr("PROCESSOR")
@@ -3222,22 +2345,22 @@ AppWindow {
                                 id: cpuInfoCol
                                 width: parent.width
                                 spacing: Theme.s3
-                                InfoLine { label: qsTr("Model"); value: win.cpuInfo.model || "—" }
-                                InfoLine { label: qsTr("Cores"); value: qsTr("%1 cores · %2 threads").arg(win.nn(win.cpuInfo.physical)).arg(win.ncpu) }
-                                InfoLine { label: qsTr("Speed"); value: win.hasNum(win.avgFreq) ? qsTr("%1 GHz avg").arg((win.avgFreq / 1000).toFixed(2)) : "—"; sub: win.hasNum(win.cpuInfo.maxMhz) ? qsTr("max %1 GHz").arg((win.cpuInfo.maxMhz / 1000).toFixed(1)) : "" }
-                                InfoLine { label: qsTr("Governor"); value: win.nn(win.cpuInfo.governor); sub: win.cpuInfo.epp ? String(win.cpuInfo.epp) : "" }
-                                InfoLine { label: qsTr("Power cap"); value: win.hasNum(win.power.pl1W) ? qsTr("%1 W (PL1)").arg(win.power.pl1W) : "—" }
-                                InfoLine { label: qsTr("Load 1·5·15"); value: win.load.length >= 3 ? win.load.map(function (x) { return Number(x).toFixed(2); }).join(" · ") : "—" }
-                                InfoLine { label: qsTr("Processes"); value: win.nproc !== null ? String(win.nproc) : "—"; sub: win.hasNum(win.cpu.threads) ? qsTr("%1 threads").arg(win.cpu.threads) : "" }
-                                InfoLine { label: qsTr("Switches"); value: win.hasNum(win.cpu.ctxtPerSec) ? win.kilo(win.cpu.ctxtPerSec) + "/s" : "—"; sub: win.hasNum(win.cpu.intrPerSec) ? qsTr("%1 irq/s").arg(win.kilo(win.cpu.intrPerSec)) : "" }
-                                InfoLine { label: qsTr("New processes"); value: win.hasNum(win.cpu.forkPerSec) ? win.kilo(win.cpu.forkPerSec) + "/s" : "—" }
-                                InfoLine { label: qsTr("Waiting (PSI)"); value: win.cpuPsi ? win.pct1(win.cpuPsi.some10) : "—"; sub: qsTr("time something waited for a CPU") }
-                                InfoLine { label: qsTr("Up for"); value: win.durText(win.uptimeSecs) }
+                                SmInfoLine { label: qsTr("Model"); value: win.cpuInfo.model || "—" }
+                                SmInfoLine { label: qsTr("Cores"); value: qsTr("%1 cores · %2 threads").arg(win.nn(win.cpuInfo.physical)).arg(win.ncpu) }
+                                SmInfoLine { label: qsTr("Speed"); value: win.hasNum(win.avgFreq) ? qsTr("%1 GHz avg").arg((win.avgFreq / 1000).toFixed(2)) : "—"; sub: win.hasNum(win.cpuInfo.maxMhz) ? qsTr("max %1 GHz").arg((win.cpuInfo.maxMhz / 1000).toFixed(1)) : "" }
+                                SmInfoLine { label: qsTr("Governor"); value: win.nn(win.cpuInfo.governor); sub: win.cpuInfo.epp ? String(win.cpuInfo.epp) : "" }
+                                SmInfoLine { label: qsTr("Power cap"); value: win.hasNum(win.power.pl1W) ? qsTr("%1 W (PL1)").arg(win.power.pl1W) : "—" }
+                                SmInfoLine { label: qsTr("Load 1·5·15"); value: win.load.length >= 3 ? win.load.map(function (x) { return Number(x).toFixed(2); }).join(" · ") : "—" }
+                                SmInfoLine { label: qsTr("Processes"); value: win.nproc !== null ? String(win.nproc) : "—"; sub: win.hasNum(win.cpu.threads) ? qsTr("%1 threads").arg(win.cpu.threads) : "" }
+                                SmInfoLine { label: qsTr("Switches"); value: win.hasNum(win.cpu.ctxtPerSec) ? win.kilo(win.cpu.ctxtPerSec) + "/s" : "—"; sub: win.hasNum(win.cpu.intrPerSec) ? qsTr("%1 irq/s").arg(win.kilo(win.cpu.intrPerSec)) : "" }
+                                SmInfoLine { label: qsTr("New processes"); value: win.hasNum(win.cpu.forkPerSec) ? win.kilo(win.cpu.forkPerSec) + "/s" : "—" }
+                                SmInfoLine { label: qsTr("Waiting (PSI)"); value: win.cpuPsi ? win.pct1(win.cpuPsi.some10) : "—"; sub: qsTr("time something waited for a CPU") }
+                                SmInfoLine { label: qsTr("Up for"); value: win.durText(win.uptimeSecs) }
                             }
                         }
                     }
                 }
-                Panel {
+                SmPanel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: 5
@@ -3272,7 +2395,7 @@ AppWindow {
                                     font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.features: ({ "tnum": 1 })
                                     renderType: Theme.textCrisp
                                 }
-                                Chart {
+                                SmChart { win: win;
                                     anchors.top: ccLbl.bottom
                                     anchors.topMargin: 2
                                     anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
@@ -3283,7 +2406,7 @@ AppWindow {
                             }
                         }
                     }
-                    Chart {
+                    SmChart { win: win;
                         visible: !win.perCore
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -3299,7 +2422,7 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.tab === "Memory"
                 spacing: Theme.s3
-                PageHead {
+                SmPageHead { win: win;
                     title: qsTr("Memory")
                     sub: win.mem.available ? qsTr("%1 of %2 in use · %3 available").arg(win.sizeKb(win.mem.usedKb)).arg(win.sizeKb(win.mem.totalKb)).arg(win.sizeKb(win.mem.availKb)) : "—"
                 }
@@ -3308,30 +2431,30 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 5
                     spacing: Theme.s3
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 5
                         title: qsTr("USAGE")
                         trailing: [
-                            Legend { label: qsTr("Memory"); value: win.pct1(win.memPct); swatch: win.cPlum },
-                            Legend { label: qsTr("Swap"); value: win.mem.swapTotalKb > 0 ? win.pct1(win.swapPct) : qsTr("none"); swatch: win.cWarmGlow }
+                            SmLegend { win: win; label: qsTr("Memory"); value: win.pct1(win.memPct); swatch: win.cPlum },
+                            SmLegend { win: win; label: qsTr("Swap"); value: win.mem.swapTotalKb > 0 ? win.pct1(win.swapPct) : qsTr("none"); swatch: win.cWarmGlow }
                         ]
-                        Chart {
+                        SmChart { win: win;
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             series: [{ key: "mem", color: win.cPlum, label: qsTr("Memory") }, { key: "swap", color: win.cWarmGlow, label: qsTr("Swap"), fill: false }]
                         }
-                        StackBar { parts: win.memParts }
+                        SmStackBar { parts: win.memParts }
                         Flow {
                             Layout.fillWidth: true
                             spacing: Theme.s5
                             Repeater {
                                 model: win.memParts
-                                Legend { required property var modelData; label: modelData.key; value: win.sizeKb(modelData.kb); swatch: modelData.color }
+                                SmLegend { win: win; required property var modelData; label: modelData.key; value: win.sizeKb(modelData.kb); swatch: modelData.color }
                             }
                         }
                     }
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 3
                         title: qsTr("TOP MEMORY USERS")
@@ -3342,11 +2465,11 @@ AppWindow {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 implicitHeight: 22
-                                RowBg { anchors.fill: parent; lit: muHov.hovered }
+                                SmRowBg { win: win; anchors.fill: parent; lit: muHov.hovered }
                                 RowLayout {
                                     anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6
-                                    CellText { Layout.fillWidth: true; text: mu.modelData.name }
-                                    CellText { Layout.preferredWidth: 80; alignRight: true; mono: true; text: win.sizeKb(mu.modelData.rssKb) }
+                                    SmCellText { Layout.fillWidth: true; text: mu.modelData.name }
+                                    SmCellText { Layout.preferredWidth: 80; alignRight: true; mono: true; text: win.sizeKb(mu.modelData.rssKb) }
                                 }
                                 HoverHandler { id: muHov; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: win.showProcess(mu.modelData.pid) }
@@ -3356,7 +2479,7 @@ AppWindow {
                         Item { Layout.fillHeight: true }
                     }
                 }
-                Panel {
+                SmPanel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: 3
@@ -3367,24 +2490,24 @@ AppWindow {
                         columns: 6
                         rowSpacing: Theme.s4
                         columnSpacing: Theme.s4
-                        StatCell { label: qsTr("In use"); value: win.sizeKb(win.mem.usedKb); valueColor: win.cPlum }
-                        StatCell { label: qsTr("Available"); value: win.sizeKb(win.mem.availKb); valueColor: win.cTeal }
-                        StatCell { label: qsTr("Cached"); value: win.sizeKb(win.mem.cachedKb); sub: qsTr("reclaimable") }
-                        StatCell { label: qsTr("Buffers"); value: win.sizeKb(win.mem.buffersKb) }
-                        StatCell { label: qsTr("Free"); value: win.sizeKb(win.mem.freeKb) }
-                        StatCell { label: qsTr("Shared"); value: win.sizeKb(win.mem.shmemKb) }
-                        StatCell { label: qsTr("Committed"); value: win.sizeKb(win.mem.committedKb); sub: win.hasNum(win.mem.commitLimitKb) ? qsTr("of %1 limit").arg(win.sizeKb(win.mem.commitLimitKb)) : "" }
-                        StatCell { label: qsTr("Active / inactive"); value: win.sizeKb(win.mem.activeKb); sub: win.sizeKb(win.mem.inactiveKb) + qsTr(" inactive") }
-                        StatCell { label: qsTr("Kernel slab"); value: win.sizeKb(win.mem.slabKb); sub: win.hasNum(win.mem.sunreclaimKb) ? qsTr("%1 pinned").arg(win.sizeKb(win.mem.sunreclaimKb)) : "" }
-                        StatCell { label: qsTr("Page tables"); value: win.sizeKb(win.mem.pageTablesKb); sub: win.hasNum(win.mem.kernelStackKb) ? qsTr("stacks %1").arg(win.sizeKb(win.mem.kernelStackKb)) : "" }
-                        StatCell { label: qsTr("Dirty / writeback"); value: win.sizeKb(win.mem.dirtyKb); sub: win.sizeKb(win.mem.writebackKb) }
-                        StatCell { label: qsTr("Mapped files"); value: win.sizeKb(win.mem.mappedKb) }
-                        StatCell { label: qsTr("Swap"); value: win.mem.swapTotalKb > 0 ? win.sizeKb(win.mem.swapUsedKb) : qsTr("none"); sub: win.mem.swapTotalKb > 0 ? qsTr("of %1").arg(win.sizeKb(win.mem.swapTotalKb)) : "" ; valueColor: win.cWarmGlow }
-                        StatCell { label: qsTr("Swap cached"); value: win.sizeKb(win.mem.swapCachedKb) }
-                        StatCell { label: qsTr("zram"); value: win.zram.present ? win.sizeKb(win.zram.usedKb) : qsTr("none"); sub: win.zram.present ? qsTr("%1 · %2× ratio").arg(win.zram.algo).arg(win.zram.ratio) : "" }
-                        StatCell { label: qsTr("Huge pages"); value: win.hasNum(win.mem.hugeTotal) && win.mem.hugeTotal > 0 ? qsTr("%1 of %2 free").arg(win.mem.hugeFree).arg(win.mem.hugeTotal) : qsTr("none") }
-                        StatCell { label: qsTr("Memory stalls"); value: win.memPsi ? win.pct1(win.memPsi.some10) : "—"; sub: qsTr("PSI, 10 s") }
-                        StatCell { label: qsTr("Anonymous"); value: win.sizeKb(win.mem.anonKb); sub: qsTr("program data") }
+                        SmStatCell { label: qsTr("In use"); value: win.sizeKb(win.mem.usedKb); valueColor: win.cPlum }
+                        SmStatCell { label: qsTr("Available"); value: win.sizeKb(win.mem.availKb); valueColor: win.cTeal }
+                        SmStatCell { label: qsTr("Cached"); value: win.sizeKb(win.mem.cachedKb); sub: qsTr("reclaimable") }
+                        SmStatCell { label: qsTr("Buffers"); value: win.sizeKb(win.mem.buffersKb) }
+                        SmStatCell { label: qsTr("Free"); value: win.sizeKb(win.mem.freeKb) }
+                        SmStatCell { label: qsTr("Shared"); value: win.sizeKb(win.mem.shmemKb) }
+                        SmStatCell { label: qsTr("Committed"); value: win.sizeKb(win.mem.committedKb); sub: win.hasNum(win.mem.commitLimitKb) ? qsTr("of %1 limit").arg(win.sizeKb(win.mem.commitLimitKb)) : "" }
+                        SmStatCell { label: qsTr("Active / inactive"); value: win.sizeKb(win.mem.activeKb); sub: win.sizeKb(win.mem.inactiveKb) + qsTr(" inactive") }
+                        SmStatCell { label: qsTr("Kernel slab"); value: win.sizeKb(win.mem.slabKb); sub: win.hasNum(win.mem.sunreclaimKb) ? qsTr("%1 pinned").arg(win.sizeKb(win.mem.sunreclaimKb)) : "" }
+                        SmStatCell { label: qsTr("Page tables"); value: win.sizeKb(win.mem.pageTablesKb); sub: win.hasNum(win.mem.kernelStackKb) ? qsTr("stacks %1").arg(win.sizeKb(win.mem.kernelStackKb)) : "" }
+                        SmStatCell { label: qsTr("Dirty / writeback"); value: win.sizeKb(win.mem.dirtyKb); sub: win.sizeKb(win.mem.writebackKb) }
+                        SmStatCell { label: qsTr("Mapped files"); value: win.sizeKb(win.mem.mappedKb) }
+                        SmStatCell { label: qsTr("Swap"); value: win.mem.swapTotalKb > 0 ? win.sizeKb(win.mem.swapUsedKb) : qsTr("none"); sub: win.mem.swapTotalKb > 0 ? qsTr("of %1").arg(win.sizeKb(win.mem.swapTotalKb)) : "" ; valueColor: win.cWarmGlow }
+                        SmStatCell { label: qsTr("Swap cached"); value: win.sizeKb(win.mem.swapCachedKb) }
+                        SmStatCell { label: qsTr("zram"); value: win.zram.present ? win.sizeKb(win.zram.usedKb) : qsTr("none"); sub: win.zram.present ? qsTr("%1 · %2× ratio").arg(win.zram.algo).arg(win.zram.ratio) : "" }
+                        SmStatCell { label: qsTr("Huge pages"); value: win.hasNum(win.mem.hugeTotal) && win.mem.hugeTotal > 0 ? qsTr("%1 of %2 free").arg(win.mem.hugeFree).arg(win.mem.hugeTotal) : qsTr("none") }
+                        SmStatCell { label: qsTr("Memory stalls"); value: win.memPsi ? win.pct1(win.memPsi.some10) : "—"; sub: qsTr("PSI, 10 s") }
+                        SmStatCell { label: qsTr("Anonymous"); value: win.sizeKb(win.mem.anonKb); sub: qsTr("program data") }
                     }
                     Item { Layout.fillHeight: true }
                 }
@@ -3395,7 +2518,7 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.tab === "Storage"
                 spacing: Theme.s3
-                PageHead {
+                SmPageHead { win: win;
                     title: qsTr("Storage")
                     sub: qsTr("read %1 · write %2").arg(win.rateStr(win.diskR, false)).arg(win.rateStr(win.diskW, false))
                 }
@@ -3414,7 +2537,7 @@ AppWindow {
                         columnSpacing: Theme.s3
                         Repeater {
                             model: win.diskCards
-                            Panel {
+                            SmPanel {
                                 id: dv
                                 required property var modelData
                                 readonly property var info: win.diskInfo[dv.modelData.name] || ({})
@@ -3428,7 +2551,7 @@ AppWindow {
                                 Layout.preferredHeight: 196
                                 title: dv.modelData.name.toUpperCase() + (dv.info.model ? "  ·  " + dv.info.model : "")
                                 note: [dv.info.sizeKb ? win.sizeKb(dv.info.sizeKb) : "", dv.modelData.name.indexOf("nvme") === 0 ? "NVMe SSD" : dv.info.rotational ? qsTr("hard disk") : "SSD", dv.info.removable ? qsTr("removable") : "", win.hasNum(dv.tmp) ? win.tempText(dv.tmp) : ""].filter(function (x) { return x.length; }).join(" · ")
-                                Chart {
+                                SmChart { win: win;
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
                                     series: [{ key: "dr:" + dv.modelData.name, color: win.cTeal, label: qsTr("Read") }, { key: "dw:" + dv.modelData.name, color: win.cPlum, label: qsTr("Write") }]
@@ -3438,16 +2561,16 @@ AppWindow {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: Theme.s5
-                                    Legend { label: qsTr("Read"); value: win.rateStr(dv.modelData.rBps, false); swatch: win.cTeal }
-                                    Legend { label: qsTr("Write"); value: win.rateStr(dv.modelData.wBps, false); swatch: win.cPlum }
+                                    SmLegend { win: win; label: qsTr("Read"); value: win.rateStr(dv.modelData.rBps, false); swatch: win.cTeal }
+                                    SmLegend { win: win; label: qsTr("Write"); value: win.rateStr(dv.modelData.wBps, false); swatch: win.cPlum }
                                     Item { Layout.fillWidth: true }
-                                    CellText { mono: true; dim: true; text: qsTr("%1 / %2 IOPS · %3% busy").arg(dv.modelData.rIops).arg(dv.modelData.wIops).arg(Number(dv.modelData.busyPct).toFixed(0)) }
+                                    SmCellText { mono: true; dim: true; text: qsTr("%1 / %2 IOPS · %3% busy").arg(dv.modelData.rIops).arg(dv.modelData.wIops).arg(Number(dv.modelData.busyPct).toFixed(0)) }
                                 }
                             }
                         }
                     }
                 }
-                Panel {
+                SmPanel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     title: qsTr("FILESYSTEMS")
@@ -3455,13 +2578,13 @@ AppWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        CellText { Layout.preferredWidth: 170; text: qsTr("Mounted at"); dim: true; leftPadding: 6 }
-                        CellText { Layout.preferredWidth: 110; text: qsTr("Device"); dim: true }
-                        CellText { Layout.preferredWidth: 60; text: qsTr("Type"); dim: true }
-                        CellText { Layout.fillWidth: true; text: qsTr("Used"); dim: true }
-                        CellText { Layout.preferredWidth: 80; alignRight: true; text: qsTr("Free"); dim: true }
-                        CellText { Layout.preferredWidth: 80; alignRight: true; text: qsTr("Size"); dim: true }
-                        CellText { Layout.preferredWidth: 74; alignRight: true; text: qsTr("Inodes"); dim: true; rightPadding: 6 }
+                        SmCellText { Layout.preferredWidth: 170; text: qsTr("Mounted at"); dim: true; leftPadding: 6 }
+                        SmCellText { Layout.preferredWidth: 110; text: qsTr("Device"); dim: true }
+                        SmCellText { Layout.preferredWidth: 60; text: qsTr("Type"); dim: true }
+                        SmCellText { Layout.fillWidth: true; text: qsTr("Used"); dim: true }
+                        SmCellText { Layout.preferredWidth: 80; alignRight: true; text: qsTr("Free"); dim: true }
+                        SmCellText { Layout.preferredWidth: 80; alignRight: true; text: qsTr("Size"); dim: true }
+                        SmCellText { Layout.preferredWidth: 74; alignRight: true; text: qsTr("Inodes"); dim: true; rightPadding: 6 }
                     }
                     Repeater {
                         model: win.fsList
@@ -3470,13 +2593,13 @@ AppWindow {
                             required property var modelData
                             Layout.fillWidth: true
                             implicitHeight: 28
-                            RowBg { anchors.fill: parent; lit: frHov.hovered }
+                            SmRowBg { win: win; anchors.fill: parent; lit: frHov.hovered }
                             RowLayout {
                                 anchors.fill: parent
                                 spacing: 0
-                                CellText { Layout.preferredWidth: 170; leftPadding: 6; text: fr.modelData.mount; font.weight: Font.Medium }
-                                CellText { Layout.preferredWidth: 110; text: String(fr.modelData.dev).replace("/dev/", ""); dim: true; mono: true }
-                                CellText { Layout.preferredWidth: 60; text: fr.modelData.fstype; dim: true }
+                                SmCellText { Layout.preferredWidth: 170; leftPadding: 6; text: fr.modelData.mount; font.weight: Font.Medium }
+                                SmCellText { Layout.preferredWidth: 110; text: String(fr.modelData.dev).replace("/dev/", ""); dim: true; mono: true }
+                                SmCellText { Layout.preferredWidth: 60; text: fr.modelData.fstype; dim: true }
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: Theme.s3
@@ -3491,11 +2614,11 @@ AppWindow {
                                             color: Number(fr.modelData.pct) >= win.diskAlert ? win.cHot : Number(fr.modelData.pct) >= 80 ? win.cWarmGlow : win.cTeal
                                         }
                                     }
-                                    CellText { Layout.preferredWidth: 46; alignRight: true; mono: true; text: Number(fr.modelData.pct).toFixed(0) + "%" }
+                                    SmCellText { Layout.preferredWidth: 46; alignRight: true; mono: true; text: Number(fr.modelData.pct).toFixed(0) + "%" }
                                 }
-                                CellText { Layout.preferredWidth: 80; alignRight: true; mono: true; text: win.sizeKb(fr.modelData.freeKb); color: win.cTeal }
-                                CellText { Layout.preferredWidth: 80; alignRight: true; mono: true; text: win.sizeKb(fr.modelData.totalKb); dim: true }
-                                CellText { Layout.preferredWidth: 74; alignRight: true; mono: true; rightPadding: 6; text: win.hasNum(fr.modelData.inodePct) ? win.pct1(fr.modelData.inodePct) : qsTr("n/a"); dim: true }
+                                SmCellText { Layout.preferredWidth: 80; alignRight: true; mono: true; text: win.sizeKb(fr.modelData.freeKb); color: win.cTeal }
+                                SmCellText { Layout.preferredWidth: 80; alignRight: true; mono: true; text: win.sizeKb(fr.modelData.totalKb); dim: true }
+                                SmCellText { Layout.preferredWidth: 74; alignRight: true; mono: true; rightPadding: 6; text: win.hasNum(fr.modelData.inodePct) ? win.pct1(fr.modelData.inodePct) : qsTr("n/a"); dim: true }
                             }
                             HoverHandler { id: frHov; cursorShape: Qt.PointingHandCursor }
                             MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onDoubleClicked: win.openInFiles(fr.modelData.mount) }
@@ -3518,7 +2641,7 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.tab === "Network"
                 spacing: Theme.s3
-                PageHead {
+                SmPageHead { win: win;
                     title: qsTr("Network")
                     sub: qsTr("down %1 · up %2").arg(win.netStr(win.netRx)).arg(win.netStr(win.netTx))
                 }
@@ -3537,7 +2660,7 @@ AppWindow {
                         columnSpacing: Theme.s3
                         Repeater {
                             model: win.ifaceList
-                            Panel {
+                            SmPanel {
                                 id: ifc
                                 required property var modelData
                                 readonly property var a: win.addrs[ifc.modelData.name] || ({})
@@ -3547,7 +2670,7 @@ AppWindow {
                                 note: (ifc.modelData.up ? qsTr("up") : qsTr("down")) + " · " + (ifc.a.virtual ? qsTr("virtual") : ifc.modelData.kind === "wifi" ? "Wi-Fi" : qsTr("wired"))
                                       + (ifc.modelData.speedMbps > 0 ? " · " + ifc.modelData.speedMbps + " Mb/s" : (ifc.modelData.wifiQual >= 0 ? qsTr(" · signal %1%").arg(Math.round(100 * Math.min(70, ifc.modelData.wifiQual) / 70)) : ""))
                                 noteColor: ifc.modelData.up ? win.cTeal : FaceKit.instMuted
-                                Chart {
+                                SmChart { win: win;
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
                                     series: [{ key: "rx:" + ifc.modelData.name, color: win.cTeal, label: qsTr("Down") }, { key: "tx:" + ifc.modelData.name, color: win.cPlum, label: qsTr("Up") }]
@@ -3557,11 +2680,11 @@ AppWindow {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: Theme.s4
-                                    Legend { label: qsTr("Down"); value: win.netStr(ifc.modelData.rxBps); swatch: win.cTeal }
-                                    Legend { label: qsTr("Up"); value: win.netStr(ifc.modelData.txBps); swatch: win.cPlum }
+                                    SmLegend { win: win; label: qsTr("Down"); value: win.netStr(ifc.modelData.rxBps); swatch: win.cTeal }
+                                    SmLegend { win: win; label: qsTr("Up"); value: win.netStr(ifc.modelData.txBps); swatch: win.cPlum }
                                 }
-                                CellText { Layout.fillWidth: true; mono: true; dim: true; text: (ifc.a.v4 && ifc.a.v4.length ? ifc.a.v4.join(", ") : qsTr("no IPv4")) + (ifc.a.mac ? "  ·  " + ifc.a.mac : "") }
-                                CellText { Layout.fillWidth: true; mono: true; dim: true; text: qsTr("since boot ↓ %1  ↑ %2").arg(win.sizeB(ifc.modelData.rxTotal)).arg(win.sizeB(ifc.modelData.txTotal)) + (ifc.a.rxErrs || ifc.a.txErrs ? qsTr(" · %1 errors").arg((ifc.a.rxErrs || 0) + (ifc.a.txErrs || 0)) : "") }
+                                SmCellText { Layout.fillWidth: true; mono: true; dim: true; text: (ifc.a.v4 && ifc.a.v4.length ? ifc.a.v4.join(", ") : qsTr("no IPv4")) + (ifc.a.mac ? "  ·  " + ifc.a.mac : "") }
+                                SmCellText { Layout.fillWidth: true; mono: true; dim: true; text: qsTr("since boot ↓ %1  ↑ %2").arg(win.sizeB(ifc.modelData.rxTotal)).arg(win.sizeB(ifc.modelData.txTotal)) + (ifc.a.rxErrs || ifc.a.txErrs ? qsTr(" · %1 errors").arg((ifc.a.rxErrs || 0) + (ifc.a.txErrs || 0)) : "") }
                                 TapHandler {
                                     acceptedButtons: Qt.RightButton
                                     onTapped: Menu.openAtPointer([
@@ -3574,7 +2697,7 @@ AppWindow {
                         }
                     }
                 }
-                Panel {
+                SmPanel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     title: qsTr("CONNECTIONS")
@@ -3590,11 +2713,11 @@ AppWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        CellText { Layout.preferredWidth: 52; text: qsTr("Proto"); dim: true; leftPadding: 6 }
-                        CellText { Layout.preferredWidth: 220; text: qsTr("Local"); dim: true }
-                        CellText { Layout.fillWidth: true; text: qsTr("Remote"); dim: true }
-                        CellText { Layout.preferredWidth: 96; text: qsTr("State"); dim: true }
-                        CellText { Layout.preferredWidth: 160; text: qsTr("Process"); dim: true }
+                        SmCellText { Layout.preferredWidth: 52; text: qsTr("Proto"); dim: true; leftPadding: 6 }
+                        SmCellText { Layout.preferredWidth: 220; text: qsTr("Local"); dim: true }
+                        SmCellText { Layout.fillWidth: true; text: qsTr("Remote"); dim: true }
+                        SmCellText { Layout.preferredWidth: 96; text: qsTr("State"); dim: true }
+                        SmCellText { Layout.preferredWidth: 160; text: qsTr("Process"); dim: true }
                     }
                     ListView {
                         Layout.fillWidth: true
@@ -3607,15 +2730,15 @@ AppWindow {
                             required property var modelData
                             width: ListView.view.width
                             height: 24
-                            RowBg { anchors.fill: parent; lit: crHov.hovered }
+                            SmRowBg { win: win; anchors.fill: parent; lit: crHov.hovered }
                             RowLayout {
                                 anchors.fill: parent
                                 spacing: 0
-                                CellText { Layout.preferredWidth: 52; leftPadding: 6; text: cr.modelData.proto; dim: true; mono: true }
-                                CellText { Layout.preferredWidth: 220; text: cr.modelData.local; mono: true }
-                                CellText { Layout.fillWidth: true; text: cr.modelData.state === "LISTEN" || cr.modelData.state === "UNCONN" ? "—" : cr.modelData.remote; mono: true }
-                                CellText { Layout.preferredWidth: 96; text: cr.modelData.state.toLowerCase(); color: cr.modelData.state === "ESTABLISHED" ? win.cTeal : FaceKit.instMuted }
-                                CellText { Layout.preferredWidth: 160; text: cr.modelData.proc ? cr.modelData.proc + "  " + cr.modelData.pid : qsTr("(other user)"); dim: !cr.modelData.proc }
+                                SmCellText { Layout.preferredWidth: 52; leftPadding: 6; text: cr.modelData.proto; dim: true; mono: true }
+                                SmCellText { Layout.preferredWidth: 220; text: cr.modelData.local; mono: true }
+                                SmCellText { Layout.fillWidth: true; text: cr.modelData.state === "LISTEN" || cr.modelData.state === "UNCONN" ? "—" : cr.modelData.remote; mono: true }
+                                SmCellText { Layout.preferredWidth: 96; text: cr.modelData.state.toLowerCase(); color: cr.modelData.state === "ESTABLISHED" ? win.cTeal : FaceKit.instMuted }
+                                SmCellText { Layout.preferredWidth: 160; text: cr.modelData.proc ? cr.modelData.proc + "  " + cr.modelData.pid : qsTr("(other user)"); dim: !cr.modelData.proc }
                             }
                             HoverHandler { id: crHov; cursorShape: cr.modelData.pid ? Qt.PointingHandCursor : Qt.ArrowCursor }
                             MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onDoubleClicked: if (cr.modelData.pid) win.showProcess(cr.modelData.pid) }
@@ -3637,7 +2760,7 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.tab === "GPU"
                 spacing: Theme.s3
-                PageHead {
+                SmPageHead { win: win;
                     title: qsTr("GPU")
                     sub: win.gpus.length ? qsTr("%1 GPU%2").arg(win.gpus.length).arg(win.gpus.length > 1 ? "s" : "") : qsTr("no readable GPU counters")
                 }
@@ -3648,7 +2771,7 @@ AppWindow {
                     spacing: Theme.s3
                     Repeater {
                         model: win.gpus
-                        Panel {
+                        SmPanel {
                             id: gp
                             required property var modelData
                             readonly property string k: win.gid(gp.modelData)
@@ -3658,7 +2781,7 @@ AppWindow {
                             title: (gp.modelData.vendor === "nvidia" ? "NVIDIA · " : gp.modelData.vendor === "intel" ? "INTEL · " : "") + String(gp.modelData.name || "GPU").replace("NVIDIA ", "")
                             note: gp.modelData.asleep ? qsTr("asleep — powered down, no work") : gp.modelData.unreadable ? qsTr("no reading — %1").arg(gp.modelData.utilReason) : win.pct1(gp.modelData.utilPct)
                             noteColor: gp.modelData.asleep ? win.cLav : Theme.textDim
-                            Chart {
+                            SmChart { win: win;
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 series: [{ key: "gu:" + gp.k, color: gp.modelData.vendor === "nvidia" ? win.cLav : win.cTeal, label: qsTr("Busy") }, { key: "gm:" + gp.k, color: win.cPlum, label: qsTr("Memory"), fill: false }]
@@ -3669,16 +2792,16 @@ AppWindow {
                                 columns: 3
                                 rowSpacing: Theme.s3
                                 columnSpacing: Theme.s4
-                                StatCell { label: qsTr("Busy"); value: gp.modelData.asleep ? qsTr("asleep") : win.pct1(gp.modelData.utilPct); sub: gp.modelData.utilNote || "" }
-                                StatCell { label: qsTr("Memory"); value: win.hasNum(gp.modelData.memUsedMb) ? qsTr("%1 / %2 MiB").arg(Math.round(gp.modelData.memUsedMb)).arg(Math.round(gp.modelData.memTotalMb)) : qsTr("shared"); sub: win.hasNum(gp.modelData.memUsedMb) ? "" : (gp.modelData.memUsedReason || "") }
-                                StatCell { label: qsTr("Temperature"); value: win.tempText(gp.modelData.tempC); valueColor: win.tempColor(gp.modelData.tempC); sub: win.hasNum(gp.modelData.tempC) ? "" : (gp.modelData.tempReason || "") }
-                                StatCell { label: qsTr("Power"); value: win.hasNum(gp.modelData.powerW) ? Number(gp.modelData.powerW).toFixed(1) + " W" : "—"; sub: win.hasNum(gp.modelData.powerLimitW) ? qsTr("limit %1 W").arg(Number(gp.modelData.powerLimitW).toFixed(0)) : (gp.modelData.powerReason || "") ; valueColor: win.cWarmGlow }
-                                StatCell { label: qsTr("Clock"); value: win.hasNum(gp.modelData.clockMhz) ? Math.round(gp.modelData.clockMhz) + " MHz" : "—"; sub: win.hasNum(gp.modelData.maxClockMhz) ? qsTr("max %1 MHz").arg(Math.round(gp.modelData.maxClockMhz)) : "" }
-                                StatCell { label: qsTr("Bus"); value: gp.modelData.slot || gp.modelData.id || "—" }
+                                SmStatCell { label: qsTr("Busy"); value: gp.modelData.asleep ? qsTr("asleep") : win.pct1(gp.modelData.utilPct); sub: gp.modelData.utilNote || "" }
+                                SmStatCell { label: qsTr("Memory"); value: win.hasNum(gp.modelData.memUsedMb) ? qsTr("%1 / %2 MiB").arg(Math.round(gp.modelData.memUsedMb)).arg(Math.round(gp.modelData.memTotalMb)) : qsTr("shared"); sub: win.hasNum(gp.modelData.memUsedMb) ? "" : (gp.modelData.memUsedReason || "") }
+                                SmStatCell { label: qsTr("Temperature"); value: win.tempText(gp.modelData.tempC); valueColor: win.tempColor(gp.modelData.tempC); sub: win.hasNum(gp.modelData.tempC) ? "" : (gp.modelData.tempReason || "") }
+                                SmStatCell { label: qsTr("Power"); value: win.hasNum(gp.modelData.powerW) ? Number(gp.modelData.powerW).toFixed(1) + " W" : "—"; sub: win.hasNum(gp.modelData.powerLimitW) ? qsTr("limit %1 W").arg(Number(gp.modelData.powerLimitW).toFixed(0)) : (gp.modelData.powerReason || "") ; valueColor: win.cWarmGlow }
+                                SmStatCell { label: qsTr("Clock"); value: win.hasNum(gp.modelData.clockMhz) ? Math.round(gp.modelData.clockMhz) + " MHz" : "—"; sub: win.hasNum(gp.modelData.maxClockMhz) ? qsTr("max %1 MHz").arg(Math.round(gp.modelData.maxClockMhz)) : "" }
+                                SmStatCell { label: qsTr("Bus"); value: gp.modelData.slot || gp.modelData.id || "—" }
                             }
                         }
                     }
-                    Panel {
+                    SmPanel {
                         visible: win.gpus.length === 0
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -3686,7 +2809,7 @@ AppWindow {
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.unavailable("gpu", win.gpu.reason || "no readable GPU utilisation counter"); color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                     }
                 }
-                Panel {
+                SmPanel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: 4
@@ -3695,11 +2818,11 @@ AppWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        CellText { Layout.fillWidth: true; text: qsTr("Process"); dim: true; leftPadding: 6 }
-                        CellText { Layout.preferredWidth: 70; text: qsTr("PID"); dim: true; alignRight: true }
-                        CellText { Layout.preferredWidth: 120; text: qsTr("GPU"); dim: true; leftPadding: 16 }
-                        CellText { Layout.preferredWidth: 80; text: qsTr("Busy"); dim: true; alignRight: true }
-                        CellText { Layout.preferredWidth: 90; text: qsTr("VRAM"); dim: true; alignRight: true; rightPadding: 6 }
+                        SmCellText { Layout.fillWidth: true; text: qsTr("Process"); dim: true; leftPadding: 6 }
+                        SmCellText { Layout.preferredWidth: 70; text: qsTr("PID"); dim: true; alignRight: true }
+                        SmCellText { Layout.preferredWidth: 120; text: qsTr("GPU"); dim: true; leftPadding: 16 }
+                        SmCellText { Layout.preferredWidth: 80; text: qsTr("Busy"); dim: true; alignRight: true }
+                        SmCellText { Layout.preferredWidth: 90; text: qsTr("VRAM"); dim: true; alignRight: true; rightPadding: 6 }
                     }
                     ListView {
                         Layout.fillWidth: true
@@ -3717,15 +2840,15 @@ AppWindow {
                             required property var modelData
                             width: ListView.view.width
                             height: 24
-                            RowBg { anchors.fill: parent; lit: grHov.hovered }
+                            SmRowBg { win: win; anchors.fill: parent; lit: grHov.hovered }
                             RowLayout {
                                 anchors.fill: parent
                                 spacing: 0
-                                CellText { Layout.fillWidth: true; leftPadding: 6; text: gr.modelData.name }
-                                CellText { Layout.preferredWidth: 70; alignRight: true; mono: true; dim: true; text: String(gr.modelData.pid) }
-                                CellText { Layout.preferredWidth: 120; leftPadding: 16; dim: true; text: gr.modelData.src }
-                                CellText { Layout.preferredWidth: 80; alignRight: true; mono: true; text: gr.modelData.pct.toFixed(1) + "%"; color: gr.modelData.pct >= 50 ? win.cWarmGlow : Theme.text }
-                                CellText { Layout.preferredWidth: 90; alignRight: true; mono: true; rightPadding: 6; dim: true; text: win.hasNum(gr.modelData.memMb) ? Math.round(gr.modelData.memMb) + " MiB" : "—" }
+                                SmCellText { Layout.fillWidth: true; leftPadding: 6; text: gr.modelData.name }
+                                SmCellText { Layout.preferredWidth: 70; alignRight: true; mono: true; dim: true; text: String(gr.modelData.pid) }
+                                SmCellText { Layout.preferredWidth: 120; leftPadding: 16; dim: true; text: gr.modelData.src }
+                                SmCellText { Layout.preferredWidth: 80; alignRight: true; mono: true; text: gr.modelData.pct.toFixed(1) + "%"; color: gr.modelData.pct >= 50 ? win.cWarmGlow : Theme.text }
+                                SmCellText { Layout.preferredWidth: 90; alignRight: true; mono: true; rightPadding: 6; dim: true; text: win.hasNum(gr.modelData.memMb) ? Math.round(gr.modelData.memMb) + " MiB" : "—" }
                             }
                             HoverHandler { id: grHov; cursorShape: Qt.PointingHandCursor }
                             MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onDoubleClicked: win.showProcess(gr.modelData.pid) }
@@ -3747,7 +2870,7 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.tab === "Thermal"
                 spacing: Theme.s3
-                PageHead {
+                SmPageHead { win: win;
                     title: qsTr("Thermal")
                     sub: win.hottest ? qsTr("hottest: %1 at %2").arg(win.hottest.name).arg(win.tempText(win.hottest.c)) : "—"
                     subColor: win.hottest && Number(win.hottest.c) >= win.tempAlert ? win.cHot : FaceKit.instDim
@@ -3757,15 +2880,15 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 5
                     spacing: Theme.s3
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 1
                         title: qsTr("TEMPERATURES")
                         trailing: [
-                            Legend { label: qsTr("CPU"); value: win.tempText(win.cpuTempC); swatch: win.cWarmGlow },
-                            Legend { label: qsTr("Hottest"); value: win.hottest ? win.tempText(win.hottest.c) : "—"; swatch: win.cWarm }
+                            SmLegend { win: win; label: qsTr("CPU"); value: win.tempText(win.cpuTempC); swatch: win.cWarmGlow },
+                            SmLegend { win: win; label: qsTr("Hottest"); value: win.hottest ? win.tempText(win.hottest.c) : "—"; swatch: win.cWarm }
                         ]
-                        Chart {
+                        SmChart { win: win;
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             series: [{ key: "cpuT", color: win.cWarmGlow, label: qsTr("CPU") }, { key: "hot", color: win.cWarm, label: qsTr("Hottest"), fill: false }].concat(win.gpus.filter(function (g) { return win.hasNum(g.tempC); }).map(function (g) { return { key: "gt:" + win.gid(g), color: win.cLav, label: qsTr("GPU"), fill: false }; }))
@@ -3773,12 +2896,12 @@ AppWindow {
                             fmt: function (v) { return Math.round(v) + " °C"; }
                         }
                     }
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 1
                         title: qsTr("FANS")
                         note: win.fanList.length ? qsTr("%1 tachometers").arg(win.fanList.length) : qsTr("none readable")
-                        Chart {
+                        SmChart { win: win;
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             series: win.fanList.slice(0, 4).map(function (f, i) { return { key: "fan:" + f.id, color: [win.cWarm, win.cWarmGlow, win.cWarmDeep, win.cLav][i], label: f.label || qsTr("Fan %1").arg(String(f.id).replace("fan", "")), fill: i === 0 }; })
@@ -3788,7 +2911,7 @@ AppWindow {
                         }
                         Repeater {
                             model: win.fanList
-                            Meter {
+                            SmMeter {
                                 required property var modelData
                                 label: modelData.label || qsTr("Fan %1").arg(String(modelData.id).replace("fan", ""))
                                 value: modelData.rpm / Math.max(1, modelData.maxRpm || 9000)
@@ -3800,7 +2923,7 @@ AppWindow {
                         }
                     }
                 }
-                Panel {
+                SmPanel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: 4
@@ -3821,7 +2944,7 @@ AppWindow {
                             columnSpacing: Theme.s7
                             Repeater {
                                 model: win.temps.sensors || []
-                                Meter {
+                                SmMeter {
                                     required property var modelData
                                     label: String(modelData.chip) + " · " + String(modelData.label)
                                     value: win.hasNum(modelData.c) ? Math.min(1, Number(modelData.c) / 100) : 0
@@ -3842,7 +2965,7 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.tab === "Power"
                 spacing: Theme.s3
-                PageHead {
+                SmPageHead { win: win;
                     title: qsTr("Power")
                     sub: (win.power.onAc === true ? qsTr("plugged in") : win.power.onAc === false ? qsTr("on battery") : "—")
                          + (win.bat ? " · " + win.pctInt(win.bat.pct) + " · " + win.bat.status : "")
@@ -3852,7 +2975,7 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 5
                     spacing: Theme.s3
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 3
                         title: qsTr("BATTERY")
@@ -3878,7 +3001,7 @@ AppWindow {
                             }
                             Item { Layout.fillWidth: true }
                         }
-                        Chart {
+                        SmChart { win: win;
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             series: [{ key: "bat", color: win.cTeal, label: qsTr("Charge") }]
@@ -3890,17 +3013,17 @@ AppWindow {
                             rowSpacing: Theme.s3
                             columnSpacing: Theme.s4
                             visible: !!win.bat
-                            StatCell { label: qsTr("Rate"); value: win.hasNum(win.batWatts) ? win.batWatts.toFixed(1) + " W" : "—"; sub: win.bat && !win.hasNum(win.batWatts) ? (win.bat.wattsReason || "") : (win.bat && win.bat.status === "Charging" ? qsTr("charging") : qsTr("drawing")); valueColor: win.cWarmGlow }
-                            StatCell { label: qsTr("Energy"); value: win.bat && win.hasNum(win.bat.energyWh) ? win.bat.energyWh + " Wh" : "—"; sub: win.bat && win.hasNum(win.bat.fullWh) ? qsTr("of %1 Wh").arg(win.bat.fullWh) : "" }
-                            StatCell { label: qsTr("Health"); value: win.bat && win.hasNum(win.bat.healthPct) ? win.bat.healthPct + "%" : "—"; sub: win.bat && win.hasNum(win.bat.designWh) ? qsTr("design %1 Wh").arg(win.bat.designWh) : ""; valueColor: win.bat && Number(win.bat.healthPct) < 70 ? win.cWarmGlow : Theme.text }
-                            StatCell { label: qsTr("Cycles"); value: win.bat && win.hasNum(win.bat.cycles) && win.bat.cycles > 0 ? String(win.bat.cycles) : "—"; sub: win.bat && win.bat.tech ? win.bat.tech + (win.hasNum(win.bat.voltage) ? " · " + win.bat.voltage + " V" : "") : "" }
+                            SmStatCell { label: qsTr("Rate"); value: win.hasNum(win.batWatts) ? win.batWatts.toFixed(1) + " W" : "—"; sub: win.bat && !win.hasNum(win.batWatts) ? (win.bat.wattsReason || "") : (win.bat && win.bat.status === "Charging" ? qsTr("charging") : qsTr("drawing")); valueColor: win.cWarmGlow }
+                            SmStatCell { label: qsTr("Energy"); value: win.bat && win.hasNum(win.bat.energyWh) ? win.bat.energyWh + " Wh" : "—"; sub: win.bat && win.hasNum(win.bat.fullWh) ? qsTr("of %1 Wh").arg(win.bat.fullWh) : "" }
+                            SmStatCell { label: qsTr("Health"); value: win.bat && win.hasNum(win.bat.healthPct) ? win.bat.healthPct + "%" : "—"; sub: win.bat && win.hasNum(win.bat.designWh) ? qsTr("design %1 Wh").arg(win.bat.designWh) : ""; valueColor: win.bat && Number(win.bat.healthPct) < 70 ? win.cWarmGlow : Theme.text }
+                            SmStatCell { label: qsTr("Cycles"); value: win.bat && win.hasNum(win.bat.cycles) && win.bat.cycles > 0 ? String(win.bat.cycles) : "—"; sub: win.bat && win.bat.tech ? win.bat.tech + (win.hasNum(win.bat.voltage) ? " · " + win.bat.voltage + " V" : "") : "" }
                         }
                     }
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 2
                         title: qsTr("POWER DRAW")
-                        Chart {
+                        SmChart { win: win;
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             series: [{ key: "batW", color: win.cWarmGlow, label: qsTr("Battery") }].concat(win.gpus.filter(function (g) { return g.vendor === "nvidia"; }).map(function (g) { return { key: "gp:" + win.gid(g), color: win.cLav, label: qsTr("NVIDIA GPU"), fill: false }; }))
@@ -3911,11 +3034,11 @@ AppWindow {
                                        ? qsTr("No readable power draw right now: the battery is %1 (no current flowing) and the CPU energy counter is root-only.").arg(String(win.bat.status).toLowerCase())
                                        : qsTr("gathering…")
                         }
-                        InfoLine { label: qsTr("Adapter"); value: win.power.mains && win.power.mains.length ? win.power.mains.map(function (m) { return m.name + (m.online ? qsTr(" online") : qsTr(" offline")); }).join(", ") : "—" }
-                        InfoLine { label: qsTr("Profile"); value: win.nn(win.power.profile); sub: win.power.platformProfile ? qsTr("firmware: %1").arg(win.power.platformProfile) : "" }
-                        InfoLine { label: qsTr("CPU power cap"); value: win.hasNum(win.power.pl1W) ? win.power.pl1W + " W" : "—"; sub: qsTr("sustained limit (PL1)") }
-                        InfoLine { label: qsTr("CPU package"); value: win.hasNum(win.power.packageW) ? Number(win.power.packageW).toFixed(1) + " W" : qsTr("unavailable"); sub: win.hasNum(win.power.packageW) ? "" : qsTr("energy counter is root-only") }
-                        InfoLine { label: qsTr("Battery maker"); value: win.bat ? [win.bat.mfr, win.bat.model].filter(function (x) { return !!x; }).join(" ") || "—" : "—" }
+                        SmInfoLine { label: qsTr("Adapter"); value: win.power.mains && win.power.mains.length ? win.power.mains.map(function (m) { return m.name + (m.online ? qsTr(" online") : qsTr(" offline")); }).join(", ") : "—" }
+                        SmInfoLine { label: qsTr("Profile"); value: win.nn(win.power.profile); sub: win.power.platformProfile ? qsTr("firmware: %1").arg(win.power.platformProfile) : "" }
+                        SmInfoLine { label: qsTr("CPU power cap"); value: win.hasNum(win.power.pl1W) ? win.power.pl1W + " W" : "—"; sub: qsTr("sustained limit (PL1)") }
+                        SmInfoLine { label: qsTr("CPU package"); value: win.hasNum(win.power.packageW) ? Number(win.power.packageW).toFixed(1) + " W" : qsTr("unavailable"); sub: win.hasNum(win.power.packageW) ? "" : qsTr("energy counter is root-only") }
+                        SmInfoLine { label: qsTr("Battery maker"); value: win.bat ? [win.bat.mfr, win.bat.model].filter(function (x) { return !!x; }).join(" ") || "—" : "—" }
                     }
                 }
             }
@@ -3925,18 +3048,18 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.tab === "Startup"
                 spacing: Theme.s3
-                PageHead {
+                SmPageHead { win: win;
                     title: qsTr("Startup")
                     showRange: false
                     sub: qsTr("%1 apps start when you sign in · %2 started by the desktop").arg(win.startupApps.rows.filter(function (r) { return r.enabled && win.startsHere(r); }).length).arg(win.session.rows.length)
                 }
-                Panel {
+                SmPanel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: 5
                     title: qsTr("APPS THAT START WHEN YOU SIGN IN")
                     note: qsTr("off writes your own override")
-                    trailing: [ Btn { mark: qsTr("Open folder"); icon: "folder"; onTapped: win.openInFiles(win.startupApps.userDir || (win.homeDir + "/.config/autostart")) } ]
+                    trailing: [ SmBtn { mark: qsTr("Open folder"); icon: "folder"; onTapped: win.openInFiles(win.startupApps.userDir || (win.homeDir + "/.config/autostart")) } ]
                     ListView {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -3949,7 +3072,7 @@ AppWindow {
                             required property var modelData
                             width: ListView.view.width
                             height: 40
-                            RowBg { anchors.fill: parent; lit: suHov.hovered }
+                            SmRowBg { win: win; anchors.fill: parent; lit: suHov.hovered }
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: 8; anchors.rightMargin: 8
@@ -3957,11 +3080,11 @@ AppWindow {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 0
-                                    CellText { Layout.fillWidth: true; text: su.modelData.name; font.weight: Font.Medium; color: su.modelData.enabled ? Theme.text : FaceKit.instMuted }
-                                    CellText { Layout.fillWidth: true; text: (su.modelData.comment ? su.modelData.comment + "  ·  " : "") + su.modelData.exec; dim: true; font.pixelSize: Theme.tMicro }
+                                    SmCellText { Layout.fillWidth: true; text: su.modelData.name; font.weight: Font.Medium; color: su.modelData.enabled ? Theme.text : FaceKit.instMuted }
+                                    SmCellText { Layout.fillWidth: true; text: (su.modelData.comment ? su.modelData.comment + "  ·  " : "") + su.modelData.exec; dim: true; font.pixelSize: Theme.tMicro }
                                 }
-                                CellText { Layout.preferredWidth: 150; text: !win.startsHere(su.modelData) ? qsTr("%1 only").arg(String(su.modelData.onlyShowIn || "").replace(/;$/, "").replace(/;/g, ", ") || qsTr("other desktops")) : su.modelData.scope === "user" ? qsTr("yours") : qsTr("system"); dim: true }
-                                CellText { Layout.preferredWidth: 110; alignRight: true
+                                SmCellText { Layout.preferredWidth: 150; text: !win.startsHere(su.modelData) ? qsTr("%1 only").arg(String(su.modelData.onlyShowIn || "").replace(/;$/, "").replace(/;/g, ", ") || qsTr("other desktops")) : su.modelData.scope === "user" ? qsTr("yours") : qsTr("system"); dim: true }
+                                SmCellText { Layout.preferredWidth: 110; alignRight: true
                                     text: !su.modelData.enabled ? qsTr("Off") : win.startsHere(su.modelData) ? qsTr("On") : qsTr("not on %1").arg(win.desktopName)
                                     color: su.modelData.enabled && win.startsHere(su.modelData) ? win.cTeal : FaceKit.instMuted }
                                 SetSwitch {
@@ -3987,7 +3110,7 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 4
                     spacing: Theme.s3
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 3
                         title: qsTr("STARTED BY THE DESKTOP SESSION")
@@ -4003,14 +3126,14 @@ AppWindow {
                                 required property var modelData
                                 width: ListView.view.width
                                 height: 24
-                                RowBg { anchors.fill: parent; lit: ssHov.hovered }
+                                SmRowBg { win: win; anchors.fill: parent; lit: ssHov.hovered }
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: 6; anchors.rightMargin: 6
                                     spacing: Theme.s4
-                                    CellText { Layout.preferredWidth: 190; text: ss.modelData.program; font.weight: Font.Medium }
-                                    CellText { Layout.fillWidth: true; text: ss.modelData.cmd; dim: true; mono: true; elide: Text.ElideRight }
-                                    CellText { Layout.preferredWidth: 150; text: String(ss.modelData.file).split("/").pop() + ":" + ss.modelData.line; dim: true; alignRight: true }
+                                    SmCellText { Layout.preferredWidth: 190; text: ss.modelData.program; font.weight: Font.Medium }
+                                    SmCellText { Layout.fillWidth: true; text: ss.modelData.cmd; dim: true; mono: true; elide: Text.ElideRight }
+                                    SmCellText { Layout.preferredWidth: 150; text: String(ss.modelData.file).split("/").pop() + ":" + ss.modelData.line; dim: true; alignRight: true }
                                 }
                                 HoverHandler { id: ssHov }
                                 TapHandler {
@@ -4023,7 +3146,7 @@ AppWindow {
                             }
                         }
                     }
-                    Panel {
+                    SmPanel {
                         Layout.fillHeight: true
                         Layout.preferredWidth: 2
                         title: qsTr("USER SERVICES")
@@ -4042,8 +3165,8 @@ AppWindow {
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: 6; anchors.rightMargin: 6
-                                    CellText { Layout.fillWidth: true; text: us.modelData.name.replace(/\.service$/, "") }
-                                    CellText { text: us.modelData.active; color: us.modelData.active === "active" ? win.cTeal : us.modelData.active === "failed" ? win.cHot : FaceKit.instMuted }
+                                    SmCellText { Layout.fillWidth: true; text: us.modelData.name.replace(/\.service$/, "") }
+                                    SmCellText { text: us.modelData.active; color: us.modelData.active === "active" ? win.cTeal : us.modelData.active === "failed" ? win.cHot : FaceKit.instMuted }
                                 }
                                 MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onDoubleClicked: { win.tab = "Services"; win.svcQuery = us.modelData.name; } }
                             }
@@ -4057,7 +3180,7 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.tab === "Services"
                 spacing: Theme.s3
-                PageHead {
+                SmPageHead { win: win;
                     title: qsTr("Services")
                     showRange: false
                     sub: qsTr("%1 running · %2 failed · read-only overview").arg(win.svc.rows.filter(function (r) { return r.active === "active"; }).length).arg(win.svc.rows.filter(function (r) { return r.active === "failed"; }).length)
@@ -4105,7 +3228,7 @@ AppWindow {
                             spacing: 0
                             Repeater {
                                 model: win.svcCols
-                                HeadCell {
+                                SmHeadCell { win: win;
                                     required property var modelData
                                     col: modelData
                                     resizable: false
@@ -4131,17 +3254,17 @@ AppWindow {
                                 required property var modelData
                                 width: ListView.view.width
                                 height: 26
-                                RowBg { anchors.fill: parent; lit: svHov.hovered }
+                                SmRowBg { win: win; anchors.fill: parent; lit: svHov.hovered }
                                 RowLayout {
                                     anchors.fill: parent
                                     spacing: 0
-                                    CellText { Layout.preferredWidth: 250; leftPadding: 6; text: sv.modelData.name.replace(/\.service$/, ""); font.weight: Font.Medium }
-                                    CellText { Layout.fillWidth: true; text: sv.modelData.desc; dim: true }
-                                    CellText { Layout.preferredWidth: 110; text: sv.modelData.active + (sv.modelData.sub && sv.modelData.sub !== sv.modelData.active ? " · " + sv.modelData.sub : ""); color: sv.modelData.active === "active" ? win.cTeal : sv.modelData.active === "failed" ? win.cHot : FaceKit.instMuted }
-                                    CellText { Layout.preferredWidth: 80; text: sv.modelData.enabled || "—"; dim: true }
-                                    CellText { Layout.preferredWidth: 60; text: sv.modelData.scope === "user" ? qsTr("mine") : qsTr("system"); dim: true }
-                                    CellText { Layout.preferredWidth: 70; alignRight: true; mono: true; text: sv.modelData.pid ? String(sv.modelData.pid) : "—"; dim: true }
-                                    CellText { Layout.preferredWidth: 84; alignRight: true; mono: true; rightPadding: 6; text: win.hasNum(sv.modelData.memKb) ? win.sizeKb(sv.modelData.memKb) : "—" }
+                                    SmCellText { Layout.preferredWidth: 250; leftPadding: 6; text: sv.modelData.name.replace(/\.service$/, ""); font.weight: Font.Medium }
+                                    SmCellText { Layout.fillWidth: true; text: sv.modelData.desc; dim: true }
+                                    SmCellText { Layout.preferredWidth: 110; text: sv.modelData.active + (sv.modelData.sub && sv.modelData.sub !== sv.modelData.active ? " · " + sv.modelData.sub : ""); color: sv.modelData.active === "active" ? win.cTeal : sv.modelData.active === "failed" ? win.cHot : FaceKit.instMuted }
+                                    SmCellText { Layout.preferredWidth: 80; text: sv.modelData.enabled || "—"; dim: true }
+                                    SmCellText { Layout.preferredWidth: 60; text: sv.modelData.scope === "user" ? qsTr("mine") : qsTr("system"); dim: true }
+                                    SmCellText { Layout.preferredWidth: 70; alignRight: true; mono: true; text: sv.modelData.pid ? String(sv.modelData.pid) : "—"; dim: true }
+                                    SmCellText { Layout.preferredWidth: 84; alignRight: true; mono: true; rightPadding: 6; text: win.hasNum(sv.modelData.memKb) ? win.sizeKb(sv.modelData.memKb) : "—" }
                                 }
                                 HoverHandler { id: svHov; cursorShape: sv.modelData.pid ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                 MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onDoubleClicked: if (sv.modelData.pid) win.showProcess(sv.modelData.pid) }
@@ -4202,8 +3325,8 @@ AppWindow {
                         elide: Text.ElideRight
                         renderType: Theme.textCrisp
                     }
-                    Btn { visible: win.noticePath.length > 0; mark: qsTr("Show in Files"); onTapped: win.openInFiles(String(win.noticePath).replace(/\/[^\/]*$/, "")) }
-                    Btn { mark: ""; icon: "x"; onTapped: { win.actMsg = ""; win.noticePath = ""; } }
+                    SmBtn { visible: win.noticePath.length > 0; mark: qsTr("Show in Files"); onTapped: win.openInFiles(String(win.noticePath).replace(/\/[^\/]*$/, "")) }
+                    SmBtn { mark: ""; icon: "x"; onTapped: { win.actMsg = ""; win.noticePath = ""; } }
                 }
             }
         }
@@ -4290,7 +3413,7 @@ AppWindow {
     }
 
     // ── sheets ────────────────────────────────────────────────────────
-    Sheet {
+    SmSheet { win: win;
         id: affSheet
         title: qsTr("Processor affinity")
         body: {
@@ -4328,24 +3451,24 @@ AppWindow {
             }
         }
         buttons: [
-            Btn { mark: qsTr("All"); onTapped: win.affSel = win.affSel.map(function () { return true; }) },
-            Btn { mark: qsTr("Cancel"); onTapped: affSheet.shown = false },
-            Btn { mark: qsTr("Apply"); primary: true; onTapped: win.applyAffinity() }
+            SmBtn { mark: qsTr("All"); onTapped: win.affSel = win.affSel.map(function () { return true; }) },
+            SmBtn { mark: qsTr("Cancel"); onTapped: affSheet.shown = false },
+            SmBtn { mark: qsTr("Apply"); primary: true; onTapped: win.applyAffinity() }
         ]
     }
 
-    Sheet {
+    SmSheet { win: win;
         id: alertSheet
         title: qsTr("Alert rules")
         body: qsTr("Monitor raises an alert when a reading stays past its limit for the hold time. Alerts show on the Overview, in the side rail, and in the log.")
         sheetW: 520
-        Stepper { label: qsTr("Processor busy"); sub: qsTr("total CPU use"); key: "app_mon_cpu_alert"; def: 90; step: 5; lo: 50; hi: 100; unit: "%" }
-        Stepper { label: qsTr("Memory in use"); key: "app_mon_mem_alert"; def: 85; step: 5; lo: 50; hi: 99; unit: "%" }
-        Stepper { label: qsTr("Swap in use"); key: "app_mon_swap_alert"; def: 50; step: 10; lo: 10; hi: 100; unit: "%" }
-        Stepper { label: qsTr("Disk full"); sub: qsTr("any mounted filesystem"); key: "app_mon_disk_alert"; def: 90; step: 1; lo: 50; hi: 99; unit: "%" }
-        Stepper { label: qsTr("Temperature"); sub: qsTr("hottest sensor"); key: "app_mon_temp_alert"; def: 85; step: 5; lo: 50; hi: 105; unit: " °C" }
-        Stepper { label: qsTr("Battery low"); sub: qsTr("while discharging"); key: "app_mon_batt_alert"; def: 15; step: 5; lo: 5; hi: 50; unit: "%" }
-        Stepper { label: qsTr("Hold for"); sub: qsTr("how long it must last before it counts"); key: "app_mon_alert_hold"; def: 10; step: 5; lo: 0; hi: 120; unit: " s" }
+        SmStepper { label: qsTr("Processor busy"); sub: qsTr("total CPU use"); key: "app_mon_cpu_alert"; def: 90; step: 5; lo: 50; hi: 100; unit: "%" }
+        SmStepper { label: qsTr("Memory in use"); key: "app_mon_mem_alert"; def: 85; step: 5; lo: 50; hi: 99; unit: "%" }
+        SmStepper { label: qsTr("Swap in use"); key: "app_mon_swap_alert"; def: 50; step: 10; lo: 10; hi: 100; unit: "%" }
+        SmStepper { label: qsTr("Disk full"); sub: qsTr("any mounted filesystem"); key: "app_mon_disk_alert"; def: 90; step: 1; lo: 50; hi: 99; unit: "%" }
+        SmStepper { label: qsTr("Temperature"); sub: qsTr("hottest sensor"); key: "app_mon_temp_alert"; def: 85; step: 5; lo: 50; hi: 105; unit: " °C" }
+        SmStepper { label: qsTr("Battery low"); sub: qsTr("while discharging"); key: "app_mon_batt_alert"; def: 15; step: 5; lo: 5; hi: 50; unit: "%" }
+        SmStepper { label: qsTr("Hold for"); sub: qsTr("how long it must last before it counts"); key: "app_mon_alert_hold"; def: 10; step: 5; lo: 0; hi: 120; unit: " s" }
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.s3
@@ -4358,9 +3481,9 @@ AppWindow {
             SetSwitch { key: "app_mon_alert_notify"; defaultValue: false }
         }
         buttons: [
-            Btn { mark: qsTr("Reset"); onTapped: SettingsStore.clearValues(["app_mon_cpu_alert", "app_mon_mem_alert", "app_mon_swap_alert", "app_mon_disk_alert", "app_mon_temp_alert", "app_mon_batt_alert", "app_mon_alert_hold", "app_mon_alert_notify"]) },
-            Btn { mark: qsTr("Clear log"); onTapped: win.alertLog = [] },
-            Btn { mark: qsTr("Done"); primary: true; onTapped: alertSheet.shown = false }
+            SmBtn { mark: qsTr("Reset"); onTapped: SettingsStore.clearValues(["app_mon_cpu_alert", "app_mon_mem_alert", "app_mon_swap_alert", "app_mon_disk_alert", "app_mon_temp_alert", "app_mon_batt_alert", "app_mon_alert_hold", "app_mon_alert_notify"]) },
+            SmBtn { mark: qsTr("Clear log"); onTapped: win.alertLog = [] },
+            SmBtn { mark: qsTr("Done"); primary: true; onTapped: alertSheet.shown = false }
         ]
     }
 
