@@ -123,7 +123,7 @@ AppWindow {
     }
     function say(s) { win.flash = s; flashT.restart(); }
     Timer { id: flashT; interval: 3200; onTriggered: win.flash = "" }
-    function copyText(s) { Quickshell.execDetached(["wl-copy", "-n", "--", String(s)]); win.say(qsTr("Copied")); }
+    function copyText(s) { Run.copy(s, function () { win.say(qsTr("Copied")); }, function (why) { win.say(qsTr("Couldn't copy — %1").arg(why)); }); }
     function dayKey(d) { return d.getFullYear() + "-" + win.pad(d.getMonth() + 1) + "-" + win.pad(d.getDate()); }
 
     // ── persistence (clock.json through clock-io.py; save() merges, so nothing else in the file is lost) ──

@@ -924,8 +924,8 @@ AppWindow {
         Quickshell.execDetached(["xdg-open", u]);
     }
     function copyText(t) {
-        Quickshell.execDetached(["wl-copy", "--", String(t)]);
-        win.status = qsTr("Copied “%1”.").arg(t);
+        Run.cmd(["wl-copy", "--", String(t)], function () { win.status = qsTr("Copied “%1”.").arg(t); },
+                function (why) { win.status = qsTr("Couldn't copy — %1").arg(why); });
     }
     function openSettingsUpdates() { Bus.openSettings("updates"); }
 

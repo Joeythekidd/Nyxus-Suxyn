@@ -383,7 +383,7 @@ AppWindow {
     readonly property var viewNames: ({ overview: qsTr("Overview"), hourly: qsTr("Hourly"), days: qsTr("10 days"), details: qsTr("Details"), rain: qsTr("Rain and radar") })
     readonly property bool typing: qField.inputItem.activeFocus
     property bool _menuTaken: false
-    function copyText(t) { Quickshell.execDetached(["wl-copy", "-n", "--", String(t)]); win.status = qsTr("Copied."); }
+    function copyText(t) { Run.copy(t, function () { win.status = qsTr("Copied."); }, function (why) { win.status = qsTr("Couldn't copy — %1").arg(why); }); }
     function nowText() {
         if (!win.has)
             return "";

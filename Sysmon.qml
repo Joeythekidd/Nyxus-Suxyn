@@ -365,8 +365,8 @@ AppWindow {
         return n < 60 ? win.cTeal : (n < win.tempAlert ? win.cWarmGlow : win.cHot);
     }
     function copy(text) {
-        Quickshell.execDetached(["wl-copy", "--", String(text)]);
-        win.say(qsTr("Copied"), "");
+        Run.cmd(["wl-copy", "--", String(text)], function () { win.say(qsTr("Copied"), ""); },
+                function (why) { win.say(qsTr("Couldn't copy — %1").arg(why), ""); });
     }
     function openInFiles(dir) {
         if (!dir) return;

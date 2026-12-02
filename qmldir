@@ -20,6 +20,7 @@ module nyxus
 singleton Theme 1.0 Theme.qml
 singleton ArcadeLibrary 1.0 ArcadeLibrary.qml
 singleton Bus   1.0 Bus.qml
+singleton Run   1.0 Run.qml
 singleton Sys   1.0 Sys.qml
 singleton Beat  1.0 Beat.qml
 singleton Prefs 1.0 Prefs.qml
