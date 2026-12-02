@@ -28,11 +28,11 @@ msgstr ""
 #, qt-format
 msgctxt "AppSeg|"
 msgid "%1 of %2"
-msgstr ""
+msgstr "%1 sur %2"
 
 msgctxt "AppSheet|"
 msgid "Password"
-msgstr ""
+msgstr "Mot de passe"
 
 msgctxt "AppSheet|"
 msgid "OK"
@@ -52,7 +52,7 @@ msgstr ""
 
 msgctxt "AppWindow|"
 msgid "Restore"
-msgstr ""
+msgstr "Restaurer"
 
 msgctxt "AppWindow|"
 msgid "Maximise"
@@ -69,7 +69,11 @@ msgstr ""
 
 msgctxt "AppWindow|"
 msgid "Close"
-msgstr ""
+msgstr "Fermer"
+
+msgctxt "AppWindow|"
+msgid "Help"
+msgstr "Aide"
 
 msgctxt "ArcadeRack|"
 msgid "PRESS ENTER TO PLAY"
@@ -220,7 +224,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "Archive|"
 msgid "Packed"
@@ -233,7 +237,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Modified"
-msgstr ""
+msgstr "Modifié"
 
 msgctxt "Archive|"
 msgid "Files inside"
@@ -253,7 +257,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Password"
-msgstr ""
+msgstr "Mot de passe"
 
 msgctxt "Archive|"
 msgid "Files"
@@ -282,7 +286,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Format"
-msgstr ""
+msgstr "Format"
 
 msgctxt "Archive|"
 msgid "Stopped. Nothing was left half-done."
@@ -321,7 +325,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Keep both"
-msgstr ""
+msgstr "Garder les deux"
 
 msgctxt "Archive|"
 msgid "Replace older"
@@ -387,6 +391,11 @@ msgctxt "Archive|"
 msgid "Copied %1 items. Paste them in Files or on the desktop."
 msgstr ""
 
+#, qt-format
+msgctxt "Archive|"
+msgid "Couldn't copy — %1"
+msgstr ""
+
 msgctxt "Archive|"
 msgid "Copied the name"
 msgstr ""
@@ -422,7 +431,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Replace"
-msgstr ""
+msgstr "Remplacer"
 
 #, qt-format
 msgctxt "Archive|"
@@ -483,7 +492,7 @@ msgstr ""
 #, qt-format
 msgctxt "Archive|"
 msgid "Renamed to “%1”"
-msgstr ""
+msgstr "Renommé en « %1 »"
 
 msgctxt "Archive|"
 msgid "Making a folder"
@@ -509,7 +518,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 msgctxt "Archive|"
 msgid "This archive has problems"
@@ -553,7 +562,7 @@ msgstr ""
 #, qt-format
 msgctxt "Archive|"
 msgid "Made “%1”"
-msgstr ""
+msgstr "« %1 » créé"
 
 #, qt-format
 msgctxt "Archive|"
@@ -628,7 +637,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Rename…"
-msgstr ""
+msgstr "Renommer…"
 
 msgctxt "Archive|"
 msgid "Delete from archive"
@@ -641,7 +650,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Select all"
-msgstr ""
+msgstr "Tout sélectionner"
 
 msgctxt "Archive|"
 msgid "Show folders"
@@ -683,6 +692,11 @@ msgctxt "Archive|"
 msgid "Copied the path"
 msgstr ""
 
+#, qt-format
+msgctxt "Archive|"
+msgid "Couldn't copy the path — %1"
+msgstr ""
+
 msgctxt "Archive|"
 msgid "Reload"
 msgstr ""
@@ -693,7 +707,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "New folder"
-msgstr ""
+msgstr "Nouveau dossier"
 
 msgctxt "Archive|"
 msgid "This archive could not be read."
@@ -739,7 +753,7 @@ msgstr "Récents"
 
 msgctxt "Archive|"
 msgid "All files"
-msgstr ""
+msgstr "Tous les fichiers"
 
 #, qt-format
 msgctxt "Archive|"
@@ -752,7 +766,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 msgctxt "Archive|"
 msgid "Copied out of the archive"
@@ -760,12 +774,12 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "1 item"
-msgstr ""
+msgstr "1 élément"
 
 #, qt-format
 msgctxt "Archive|"
 msgid "%1 items"
-msgstr ""
+msgstr "%1 éléments"
 
 #, qt-format
 msgctxt "Archive|"
@@ -823,7 +837,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Stopping…"
-msgstr ""
+msgstr "Arrêt…"
 
 msgctxt "Archive|"
 msgid "Cancel"
@@ -983,7 +997,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Create"
-msgstr ""
+msgstr "Créer"
 
 #, qt-format
 msgctxt "Archive|"
@@ -1043,7 +1057,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Skip"
-msgstr ""
+msgstr "Ignorer"
 
 msgctxt "Archive|"
 msgid "When done"
@@ -1083,7 +1097,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Close"
-msgstr ""
+msgstr "Fermer"
 
 msgctxt "Archive|"
 msgid "Size on drive"
@@ -1466,6 +1480,11 @@ msgctxt "Brain|"
 msgid "Copied."
 msgstr ""
 
+#, qt-format
+msgctxt "Brain|"
+msgid "Couldn't copy — %1"
+msgstr ""
+
 msgctxt "Brain|"
 msgid "New conversation."
 msgstr ""
@@ -1805,7 +1824,7 @@ msgstr ""
 
 msgctxt "CalEditor|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 msgctxt "CalEditor|"
 msgid "Mark done"
@@ -1813,7 +1832,7 @@ msgstr ""
 
 msgctxt "CalEditor|"
 msgid "Location"
-msgstr ""
+msgstr "Emplacement"
 
 msgctxt "CalEditor|"
 msgid "Notes"
@@ -1845,7 +1864,7 @@ msgstr ""
 
 msgctxt "CalEditor|"
 msgid "Duplicate"
-msgstr ""
+msgstr "Dupliquer"
 
 msgctxt "CalEditor|"
 msgid "Ctrl+Enter saves"
@@ -1857,7 +1876,7 @@ msgstr "Annuler"
 
 msgctxt "CalEditor|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "CalTimeGrid|"
 msgid "all-day"
@@ -1992,6 +2011,11 @@ msgctxt "Calculator|"
 msgid "Copied"
 msgstr "Copié"
 
+#, qt-format
+msgctxt "Calculator|"
+msgid "Couldn't copy — %1"
+msgstr ""
+
 msgctxt "Calculator|"
 msgid "Copy "
 msgstr ""
@@ -2006,7 +2030,7 @@ msgstr ""
 
 msgctxt "Calculator|"
 msgid "Paste"
-msgstr ""
+msgstr "Coller"
 
 msgctxt "Calculator|"
 msgid "Slots"
@@ -2183,7 +2207,7 @@ msgstr ""
 
 msgctxt "Calculator|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "Calculator|"
 msgid "Exchange rates"
@@ -2377,7 +2401,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Details"
-msgstr ""
+msgstr "Détails"
 
 msgctxt "CalendarApp|"
 msgid "Open"
@@ -2401,7 +2425,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Duplicate"
-msgstr ""
+msgstr "Dupliquer"
 
 msgctxt "CalendarApp|"
 msgid "Copy details"
@@ -2418,7 +2442,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Delete…"
-msgstr ""
+msgstr "Supprimer…"
 
 msgctxt "CalendarApp|"
 msgid "Delete"
@@ -2479,7 +2503,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Print…"
-msgstr ""
+msgstr "Imprimer…"
 
 msgctxt "CalendarApp|"
 msgid "Hide holidays"
@@ -2578,7 +2602,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Could not delete"
-msgstr ""
+msgstr "Impossible de supprimer"
 
 msgctxt "CalendarApp|"
 msgid "No answer from the calendar helper."
@@ -3159,7 +3183,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Year"
-msgstr ""
+msgstr "Année"
 
 msgctxt "CalendarApp|"
 msgid "Agenda"
@@ -3167,7 +3191,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "New"
-msgstr ""
+msgstr "Nouveau"
 
 msgctxt "CalendarApp|"
 msgid "Search all events"
@@ -3220,7 +3244,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Searching…"
-msgstr ""
+msgstr "Recherche…"
 
 #, qt-format
 msgctxt "CalendarApp|"
@@ -3319,11 +3343,11 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "CalendarApp|"
 msgid "Create"
-msgstr ""
+msgstr "Créer"
 
 msgctxt "CalendarApp|"
 msgid "Subscription"
@@ -3350,7 +3374,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 msgctxt "CalendarApp|"
 msgid "Taken from the calendar if left empty"
@@ -3358,7 +3382,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "CalendarApp|"
 msgid "Checking…"
@@ -3432,7 +3456,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Close"
-msgstr ""
+msgstr "Fermer"
 
 msgctxt "CalendarApp|"
 msgid "Replace it"
@@ -3580,7 +3604,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 msgctxt "CalendarApp|"
 msgid "Quick add"
@@ -3968,7 +3992,7 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Code"
-msgstr ""
+msgstr "Code"
 
 msgctxt "Clipboard|"
 msgid "Colour"
@@ -4002,7 +4026,7 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 msgctxt "Clipboard|"
 msgid "Copied as edited"
@@ -4103,7 +4127,7 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Pictures"
-msgstr ""
+msgstr "Images"
 
 msgctxt "Clipboard|"
 msgid "Recorder"
@@ -4183,7 +4207,7 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 msgctxt "Clipboard|"
 msgid "Copy edited"
@@ -4191,7 +4215,7 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Paste"
-msgstr ""
+msgstr "Coller"
 
 msgctxt "Clipboard|"
 msgid "Plain text"
@@ -4199,7 +4223,7 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "Clipboard|"
 msgid "Remove"
@@ -4403,11 +4427,16 @@ msgstr ""
 #, qt-format
 msgctxt "ClockApp|"
 msgid "%1 min"
-msgstr ""
+msgstr "%1 min"
 
 msgctxt "ClockApp|"
 msgid "Copied"
 msgstr "Copié"
+
+#, qt-format
+msgctxt "ClockApp|"
+msgid "Couldn't copy — %1"
+msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Today"
@@ -4450,7 +4479,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Rename…"
-msgstr ""
+msgstr "Renommer…"
 
 msgctxt "ClockApp|"
 msgid "Move up"
@@ -4569,7 +4598,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Duplicate"
-msgstr ""
+msgstr "Dupliquer"
 
 msgctxt "ClockApp|"
 msgid "Delete"
@@ -4983,7 +5012,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Skip"
-msgstr ""
+msgstr "Ignorer"
 
 msgctxt "ClockApp|"
 msgid "End"
@@ -5083,7 +5112,7 @@ msgstr "Annuler"
 
 msgctxt "ClockApp|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "ClockApp|"
 msgid "Name this clock"
@@ -5289,7 +5318,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Disk"
-msgstr ""
+msgstr "Disque"
 
 #, qt-format
 msgctxt "Condition|"
@@ -5580,7 +5609,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Restore"
-msgstr ""
+msgstr "Restaurer"
 
 msgctxt "Condition|"
 msgid "Reading the crash record…"
@@ -6055,7 +6084,7 @@ msgstr "installée"
 
 msgctxt "Condition|"
 msgid "missing"
-msgstr ""
+msgstr "introuvable"
 
 msgctxt "Condition|"
 msgid "Age"
@@ -6112,11 +6141,11 @@ msgstr ""
 #, qt-format
 msgctxt "Condition|"
 msgid "%1 of %2"
-msgstr ""
+msgstr "%1 sur %2"
 
 msgctxt "Condition|"
 msgid "file"
-msgstr ""
+msgstr "fichier"
 
 msgctxt "Condition|"
 msgid "files"
@@ -6137,7 +6166,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Details"
-msgstr ""
+msgstr "Détails"
 
 msgctxt "Condition|"
 msgid "Keep"
@@ -6149,7 +6178,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Delete…"
-msgstr ""
+msgstr "Supprimer…"
 
 msgctxt "Condition|"
 msgid "The scanner is not installed, so nothing can be held."
@@ -6231,7 +6260,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 msgctxt "Condition|"
 msgid "Read again"
@@ -6395,22 +6424,22 @@ msgstr "Copié"
 
 msgctxt "Condition|"
 msgid "Close"
-msgstr ""
+msgstr "Fermer"
 
 #, qt-format
 msgctxt "Condition|"
 msgid "%1 s"
-msgstr ""
+msgstr "%1 s"
 
 #, qt-format
 msgctxt "Condition|"
 msgid "%1 min"
-msgstr ""
+msgstr "%1 min"
 
 #, qt-format
 msgctxt "Condition|"
 msgid "%1 h %2 min"
-msgstr ""
+msgstr "%1 h %2 min"
 
 msgctxt "Condition|"
 msgid "Copy name"
@@ -6634,16 +6663,16 @@ msgstr ""
 
 msgctxt "ContextMenu|"
 msgid "Paste"
-msgstr ""
+msgstr "Coller"
 
 msgctxt "ContextMenu|"
 msgid "1 item"
-msgstr ""
+msgstr "1 élément"
 
 #, qt-format
 msgctxt "ContextMenu|"
 msgid "%1 items"
-msgstr ""
+msgstr "%1 éléments"
 
 msgctxt "ContextMenu|"
 msgid "Nothing was pasted"
@@ -6711,7 +6740,7 @@ msgstr ""
 
 msgctxt "ContextMenu|"
 msgid "New"
-msgstr ""
+msgstr "Nouveau"
 
 msgctxt "ContextMenu|"
 msgid "Add app to desktop…"
@@ -6775,7 +6804,7 @@ msgstr "Ajouter au bureau"
 
 msgctxt "ContextMenu|"
 msgid "Cut"
-msgstr ""
+msgstr "Couper"
 
 msgctxt "ContextMenu|"
 msgid "Copy"
@@ -6856,7 +6885,7 @@ msgstr "Afficher dans Fichiers"
 
 msgctxt "DropGlance|"
 msgid "Move to Trash"
-msgstr ""
+msgstr "Déplacer dans la corbeille"
 
 msgctxt "DropGlance|"
 msgid "Unpin"
@@ -6909,23 +6938,23 @@ msgstr "Annuler"
 
 msgctxt "DropGlance|"
 msgid "Redo"
-msgstr ""
+msgstr "Rétablir"
 
 msgctxt "DropGlance|"
 msgid "Cut"
-msgstr ""
+msgstr "Couper"
 
 msgctxt "DropGlance|"
 msgid "Paste"
-msgstr ""
+msgstr "Coller"
 
 msgctxt "DropGlance|"
 msgid "Select all"
-msgstr ""
+msgstr "Tout sélectionner"
 
 msgctxt "DropGlance|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "DropGlance|"
 msgid "Run"
@@ -6984,7 +7013,7 @@ msgstr ""
 
 msgctxt "DropGlance|"
 msgid "New"
-msgstr ""
+msgstr "Nouveau"
 
 msgctxt "DropGlance|"
 msgid "Run  ▶"
@@ -7325,7 +7354,7 @@ msgstr ""
 
 msgctxt "FieldMenu|"
 msgid "Cut"
-msgstr ""
+msgstr "Couper"
 
 msgctxt "FieldMenu|"
 msgid "Copy"
@@ -7333,11 +7362,11 @@ msgstr "Copier"
 
 msgctxt "FieldMenu|"
 msgid "Paste"
-msgstr ""
+msgstr "Coller"
 
 msgctxt "FieldMenu|"
 msgid "Select all"
-msgstr ""
+msgstr "Tout sélectionner"
 
 msgctxt "Files|"
 msgid "Files"
@@ -7345,31 +7374,31 @@ msgstr "Fichiers"
 
 msgctxt "Files|"
 msgid "Save a file"
-msgstr ""
+msgstr "Enregistrer un fichier"
 
 msgctxt "Files|"
 msgid "Choose a folder"
-msgstr ""
+msgstr "Choisir un dossier"
 
 msgctxt "Files|"
 msgid "Open files"
-msgstr ""
+msgstr "Ouvrir des fichiers"
 
 msgctxt "Files|"
 msgid "Open a file"
-msgstr ""
+msgstr "Ouvrir un fichier"
 
 msgctxt "Files|"
 msgid "Replace"
-msgstr ""
+msgstr "Remplacer"
 
 msgctxt "Files|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "Files|"
 msgid "Choose this folder"
-msgstr ""
+msgstr "Choisir ce dossier"
 
 msgctxt "Files|"
 msgid "Open"
@@ -7377,31 +7406,31 @@ msgstr "Ouvrir"
 
 msgctxt "Files|"
 msgid "Open a folder to save into — this view is not one."
-msgstr ""
+msgstr "Ouvrez un dossier où enregistrer — cette vue n'en est pas un."
 
 #, qt-format
 msgctxt "Files|"
 msgid "“%1” is already in %2. Saving replaces it."
-msgstr ""
+msgstr "« %1 » existe déjà dans %2. L'enregistrement le remplacera."
 
 #, qt-format
 msgctxt "Files|"
 msgid "Saves “%1” into %2"
-msgstr ""
+msgstr "Enregistre « %1 » dans %2"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Type a name. It is saved into %1"
-msgstr ""
+msgstr "Saisissez un nom. Il sera enregistré dans %1"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Open the folder you want, then choose it. Now: %1"
-msgstr ""
+msgstr "Ouvrez le dossier voulu, puis choisissez-le. Actuellement : %1"
 
 msgctxt "Files|"
 msgid "Open a folder — this view is not one."
-msgstr ""
+msgstr "Ouvrez un dossier — cette vue n'en est pas un."
 
 #, qt-format
 msgctxt "Files|"
@@ -7411,21 +7440,25 @@ msgstr "Sélectionné : %1"
 #, qt-format
 msgctxt "Files|"
 msgid "%1 files selected"
-msgstr ""
+msgstr "%1 fichiers sélectionnés"
 
 msgctxt "Files|"
 msgid ""
 "Click files to select them (click again to drop one). Double-click opens one "
 "straight away."
 msgstr ""
+"Cliquez sur des fichiers pour les sélectionner (cliquez à nouveau pour en "
+"retirer un). Un double-clic en ouvre un immédiatement."
 
 msgctxt "Files|"
 msgid "Click a file to select it, or double-click to open it straight away."
 msgstr ""
+"Cliquez sur un fichier pour le sélectionner, ou double-cliquez pour l'ouvrir "
+"immédiatement."
 
 msgctxt "Files|"
 msgid "Folder link"
-msgstr ""
+msgstr "Lien vers un dossier"
 
 msgctxt "Files|"
 msgid "Folder"
@@ -7433,7 +7466,7 @@ msgstr "Dossier"
 
 msgctxt "Files|"
 msgid "image"
-msgstr ""
+msgstr "image"
 
 msgctxt "Files|"
 msgid "video"
@@ -7441,31 +7474,31 @@ msgstr "vidéo"
 
 msgctxt "Files|"
 msgid "audio"
-msgstr ""
+msgstr "audio"
 
 msgctxt "Files|"
 msgid "archive"
-msgstr ""
+msgstr "archive"
 
 msgctxt "Files|"
 msgid "source"
-msgstr ""
+msgstr "code source"
 
 msgctxt "Files|"
 msgid "text"
-msgstr ""
+msgstr "texte"
 
 msgctxt "Files|"
 msgid "document"
-msgstr ""
+msgstr "document"
 
 msgctxt "Files|"
 msgid "PDF document"
-msgstr ""
+msgstr "Document PDF"
 
 msgctxt "Files|"
 msgid "file"
-msgstr ""
+msgstr "fichier"
 
 msgctxt "Files|"
 msgid "File"
@@ -7474,211 +7507,211 @@ msgstr "Fichier"
 #, qt-format
 msgctxt "Files|"
 msgid "%1 s"
-msgstr ""
+msgstr "%1 s"
 
 #, qt-format
 msgctxt "Files|"
 msgid "%1 min"
-msgstr ""
+msgstr "%1 min"
 
 #, qt-format
 msgctxt "Files|"
 msgid "%1 h %2 min"
-msgstr ""
+msgstr "%1 h %2 min"
 
 msgctxt "Files|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 msgctxt "Files|"
 msgid "That did not work"
-msgstr ""
+msgstr "Cela n'a pas fonctionné"
 
 msgctxt "Files|"
 msgid "No closed tab to reopen"
-msgstr ""
+msgstr "Aucun onglet fermé à rouvrir"
 
 msgctxt "Files|"
 msgid "Restore it first to open it"
-msgstr ""
+msgstr "Restaurez-le d'abord pour l'ouvrir"
 
 msgctxt "Files|"
 msgid "Type a name for the file"
-msgstr ""
+msgstr "Saisissez un nom pour le fichier"
 
 msgctxt "Files|"
 msgid "Open a folder to save into first"
-msgstr ""
+msgstr "Ouvrez d'abord un dossier où enregistrer"
 
 msgctxt "Files|"
 msgid "That is not a place to save into"
-msgstr ""
+msgstr "On ne peut pas enregistrer à cet endroit"
 
 #, qt-format
 msgctxt "Files|"
 msgid "The folder “%1” does not exist"
-msgstr ""
+msgstr "Le dossier « %1 » n'existe pas"
 
 msgctxt "Files|"
 msgid "All files"
-msgstr ""
+msgstr "Tous les fichiers"
 
 msgctxt "Files|"
 msgid "That did not work. Please try again."
-msgstr ""
+msgstr "Cela n'a pas fonctionné. Veuillez réessayer."
 
 #, qt-format
 msgctxt "Files|"
 msgid "Undid: %1"
-msgstr ""
+msgstr "Annulé : %1"
 
 msgctxt "Files|"
 msgid "Could not undo"
-msgstr ""
+msgstr "Impossible d'annuler"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Redid: %1"
-msgstr ""
+msgstr "Rétabli : %1"
 
 msgctxt "Files|"
 msgid "Could not redo"
-msgstr ""
+msgstr "Impossible de rétablir"
 
 msgctxt "Files|"
 msgid "Moved to Trash"
-msgstr ""
+msgstr "Déplacé dans la corbeille"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Moved %1 items to Trash"
-msgstr ""
+msgstr "%1 éléments déplacés dans la corbeille"
 
 msgctxt "Files|"
 msgid "Select something in the Trash to restore"
-msgstr ""
+msgstr "Sélectionnez un élément de la corbeille à restaurer"
 
 msgctxt "Files|"
 msgid "Restored 1 item"
-msgstr ""
+msgstr "1 élément restauré"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Restored %1 items"
-msgstr ""
+msgstr "%1 éléments restaurés"
 
 msgctxt "Files|"
 msgid "Empty the Trash?"
-msgstr ""
+msgstr "Vider la corbeille ?"
 
 msgctxt "Files|"
 msgid "Trash emptied"
-msgstr ""
+msgstr "Corbeille vidée"
 
 msgctxt "Files|"
 msgid "Delete permanently?"
-msgstr ""
+msgstr "Supprimer définitivement ?"
 
 msgctxt "Files|"
 msgid "Deleted permanently"
-msgstr ""
+msgstr "Supprimé définitivement"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Deleted %1 items permanently"
-msgstr ""
+msgstr "%1 éléments supprimés définitivement"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Deleted %1. "
-msgstr ""
+msgstr "%1 supprimé. "
 
 msgctxt "Files|"
 msgid "Could not delete"
-msgstr ""
+msgstr "Impossible de supprimer"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Cut %1 — paste to move"
-msgstr ""
+msgstr "%1 coupé — collez pour déplacer"
 
 #, qt-format
 msgctxt "Files|"
 msgid "%1 items"
-msgstr ""
+msgstr "%1 éléments"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Copied %1"
-msgstr ""
+msgstr "%1 copié"
 
 msgctxt "Files|"
 msgid "Open a folder to paste into"
-msgstr ""
+msgstr "Ouvrez un dossier où coller"
 
 msgctxt "Files|"
 msgid "Nothing to paste"
-msgstr ""
+msgstr "Rien à coller"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Queued: %1 %2 after the current one"
-msgstr ""
+msgstr "En attente : %1 %2 après l'opération en cours"
 
 msgctxt "Files|"
 msgid "move"
-msgstr ""
+msgstr "déplacer"
 
 msgctxt "Files|"
 msgid "copy"
-msgstr ""
+msgstr "copier"
 
 #, qt-format
 msgctxt "Files|"
 msgid "“%1” already exists"
-msgstr ""
+msgstr "« %1 » existe déjà"
 
 msgctxt "Files|"
 msgid "Nothing was copied"
-msgstr ""
+msgstr "Rien n'a été copié"
 
 msgctxt "Files|"
 msgid "Moved 1 item"
-msgstr ""
+msgstr "1 élément déplacé"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Moved %1 items"
-msgstr ""
+msgstr "%1 éléments déplacés"
 
 msgctxt "Files|"
 msgid "Copied 1 item"
-msgstr ""
+msgstr "1 élément copié"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Copied %1 items"
-msgstr ""
+msgstr "%1 éléments copiés"
 
 msgctxt "Files|"
 msgid "Something could not be copied"
-msgstr ""
+msgstr "Un élément n'a pas pu être copié"
 
 msgctxt "Files|"
 msgid "Open a folder first"
-msgstr ""
+msgstr "Ouvrez d'abord un dossier"
 
 msgctxt "Files|"
 msgid "New folder"
-msgstr ""
+msgstr "Nouveau dossier"
 
 msgctxt "Files|"
 msgid "New empty file"
-msgstr ""
+msgstr "Nouveau fichier vide"
 
 msgctxt "Files|"
 msgid "New file.txt"
-msgstr ""
+msgstr "Nouveau fichier.txt"
 
 msgctxt "Files|"
 msgid "Rename"
@@ -7686,51 +7719,51 @@ msgstr "Renommer"
 
 msgctxt "Files|"
 msgid "Rename bookmark"
-msgstr ""
+msgstr "Renommer le favori"
 
 msgctxt "Files|"
 msgid "Connect to server"
-msgstr ""
+msgstr "Se connecter à un serveur"
 
 msgctxt "Files|"
 msgid "Connected."
-msgstr ""
+msgstr "Connecté."
 
 msgctxt "Files|"
 msgid "This server asks you to sign in."
-msgstr ""
+msgstr "Ce serveur demande de vous connecter."
 
 msgctxt "Files|"
 msgid "Could not connect."
-msgstr ""
+msgstr "Connexion impossible."
 
 msgctxt "Files|"
 msgid "Could not rename it"
-msgstr ""
+msgstr "Impossible de renommer"
 
 msgctxt "Files|"
 msgid "A name cannot contain “/”"
-msgstr ""
+msgstr "Un nom ne peut pas contenir « / »"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Renamed to “%1”"
-msgstr ""
+msgstr "Renommé en « %1 »"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Folder “%1” made"
-msgstr ""
+msgstr "Dossier « %1 » créé"
 
 #, qt-format
 msgctxt "Files|"
 msgid "File “%1” made"
-msgstr ""
+msgstr "Fichier « %1 » créé"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Rename %1 items"
-msgstr ""
+msgstr "Renommer %1 éléments"
 
 msgctxt "Files|"
 msgid "Photo"
@@ -7738,7 +7771,7 @@ msgstr "Photo"
 
 msgctxt "Files|"
 msgid "Nothing was renamed"
-msgstr ""
+msgstr "Rien n'a été renommé"
 
 msgctxt "Files|"
 msgid "Properties"
@@ -7747,15 +7780,15 @@ msgstr "Propriétés"
 #, qt-format
 msgctxt "Files|"
 msgid "Properties of %1 items"
-msgstr ""
+msgstr "Propriétés de %1 éléments"
 
 msgctxt "Files|"
 msgid "Open with"
-msgstr ""
+msgstr "Ouvrir avec"
 
 msgctxt "Files|"
 msgid "Could not open"
-msgstr ""
+msgstr "Impossible d'ouvrir"
 
 msgctxt "Files|"
 msgid "Archive"
@@ -7764,113 +7797,115 @@ msgstr "Archives"
 #, qt-format
 msgctxt "Files|"
 msgid "Compress “%1”"
-msgstr ""
+msgstr "Compresser « %1 »"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Compress %1 items"
-msgstr ""
+msgstr "Compresser %1 éléments"
 
 msgctxt "Files|"
 msgid "Compressing…"
-msgstr ""
+msgstr "Compression…"
 
 msgctxt "Files|"
 msgid "Extracting…"
-msgstr ""
+msgstr "Extraction…"
 
 msgctxt "Files|"
 msgid "Some files are already here"
-msgstr ""
+msgstr "Certains fichiers sont déjà ici"
 
 msgctxt "Files|"
 msgid "Opening in Archive…"
-msgstr ""
+msgstr "Ouverture dans Archives…"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Made “%1”"
-msgstr ""
+msgstr "« %1 » créé"
 
 msgctxt "Files|"
 msgid "Setting wallpaper…"
-msgstr ""
+msgstr "Application du fond d'écran…"
 
 msgctxt "Files|"
 msgid "Could not add it to the sidebar"
-msgstr ""
+msgstr "Impossible de l'ajouter à la barre latérale"
 
 msgctxt "Files|"
 msgid "Could not remove it"
-msgstr ""
+msgstr "Impossible de le retirer"
 
 msgctxt "Files|"
 msgid "That place cannot be opened from here"
-msgstr ""
+msgstr "Cet emplacement ne peut pas être ouvert d'ici"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Mounting “%1”…"
-msgstr ""
+msgstr "Montage de « %1 »…"
 
 msgctxt "Files|"
 msgid "It could not be mounted."
-msgstr ""
+msgstr "Le montage a échoué."
 
 msgctxt "Files|"
 msgid "Mounted."
-msgstr ""
+msgstr "Monté."
 
 msgctxt "Files|"
 msgid "Unmounted."
-msgstr ""
+msgstr "Démonté."
 
 msgctxt "Files|"
 msgid "It could not be unmounted."
-msgstr ""
+msgstr "Le démontage a échoué."
 
 msgctxt "Files|"
 msgid "Files cannot print this kind of file yet. Open it in an app that can."
 msgstr ""
+"Fichiers ne peut pas encore imprimer ce type de fichier. Ouvrez-le dans une "
+"application qui le peut."
 
 #, qt-format
 msgctxt "Files|"
 msgid "Restore %1 items"
-msgstr ""
+msgstr "Restaurer %1 éléments"
 
 msgctxt "Files|"
 msgid "Restore"
-msgstr ""
+msgstr "Restaurer"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Delete %1 items permanently…"
-msgstr ""
+msgstr "Supprimer définitivement %1 éléments…"
 
 msgctxt "Files|"
 msgid "Delete permanently…"
-msgstr ""
+msgstr "Supprimer définitivement…"
 
 msgctxt "Files|"
 msgid "Empty Trash…"
-msgstr ""
+msgstr "Vider la corbeille…"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Open %1 items"
-msgstr ""
+msgstr "Ouvrir %1 éléments"
 
 msgctxt "Files|"
 msgid "Open in new tab"
-msgstr ""
+msgstr "Ouvrir dans un nouvel onglet"
 
 msgctxt "Files|"
 msgid "Open in other pane"
-msgstr ""
+msgstr "Ouvrir dans l'autre panneau"
 
 msgctxt "Files|"
 msgid "Open in split view"
-msgstr ""
+msgstr "Ouvrir en vue partagée"
 
 msgctxt "Files|"
 msgid "Open with…"
@@ -7878,7 +7913,7 @@ msgstr "Ouvrir avec…"
 
 msgctxt "Files|"
 msgid "Print…"
-msgstr ""
+msgstr "Imprimer…"
 
 msgctxt "Files|"
 msgid "Set as wallpaper"
@@ -7886,11 +7921,11 @@ msgstr "Définir comme fond d'écran"
 
 msgctxt "Files|"
 msgid "Open terminal here"
-msgstr ""
+msgstr "Ouvrir un terminal ici"
 
 msgctxt "Files|"
 msgid "Cut"
-msgstr ""
+msgstr "Couper"
 
 msgctxt "Files|"
 msgid "Copy"
@@ -7898,52 +7933,52 @@ msgstr "Copier"
 
 msgctxt "Files|"
 msgid "Paste into folder"
-msgstr ""
+msgstr "Coller dans le dossier"
 
 msgctxt "Files|"
 msgid "Duplicate"
-msgstr ""
+msgstr "Dupliquer"
 
 msgctxt "Files|"
 msgid "Copy to other pane"
-msgstr ""
+msgstr "Copier vers l'autre panneau"
 
 msgctxt "Files|"
 msgid "Move to other pane"
-msgstr ""
+msgstr "Déplacer vers l'autre panneau"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Rename %1 items…"
-msgstr ""
+msgstr "Renommer %1 éléments…"
 
 msgctxt "Files|"
 msgid "Rename…"
-msgstr ""
+msgstr "Renommer…"
 
 msgctxt "Files|"
 msgid "Remove from Starred"
-msgstr ""
+msgstr "Retirer des favoris"
 
 msgctxt "Files|"
 msgid "Add to Starred"
-msgstr ""
+msgstr "Ajouter aux favoris"
 
 msgctxt "Files|"
 msgid "Add to sidebar"
-msgstr ""
+msgstr "Ajouter à la barre latérale"
 
 msgctxt "Files|"
 msgid "Make links"
-msgstr ""
+msgstr "Créer des liens"
 
 msgctxt "Files|"
 msgid "Make link"
-msgstr ""
+msgstr "Créer un lien"
 
 msgctxt "Files|"
 msgid "Compress…"
-msgstr ""
+msgstr "Compresser…"
 
 msgctxt "Files|"
 msgid "Extract here"
@@ -7955,11 +7990,11 @@ msgstr "Extraire dans un dossier"
 
 msgctxt "Files|"
 msgid "Open in Archive"
-msgstr ""
+msgstr "Ouvrir dans Archives"
 
 msgctxt "Files|"
 msgid "Copy paths"
-msgstr ""
+msgstr "Copier les chemins"
 
 msgctxt "Files|"
 msgid "Copy path"
@@ -7967,40 +8002,40 @@ msgstr "Copier le chemin"
 
 msgctxt "Files|"
 msgid "Show in folder"
-msgstr ""
+msgstr "Afficher dans le dossier"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Move %1 items to Trash"
-msgstr ""
+msgstr "Déplacer %1 éléments dans la corbeille"
 
 msgctxt "Files|"
 msgid "Move to Trash"
-msgstr ""
+msgstr "Déplacer dans la corbeille"
 
 msgctxt "Files|"
 msgid "Empty file"
-msgstr ""
+msgstr "Fichier vide"
 
 msgctxt "Files|"
 msgid "Open Templates folder"
-msgstr ""
+msgstr "Ouvrir le dossier Modèles"
 
 msgctxt "Files|"
 msgid "Templates: put files in ~/Templates"
-msgstr ""
+msgstr "Modèles : placez des fichiers dans ~/Templates"
 
 msgctxt "Files|"
 msgid "List"
-msgstr ""
+msgstr "Liste"
 
 msgctxt "Files|"
 msgid "Grid"
-msgstr ""
+msgstr "Grille"
 
 msgctxt "Files|"
 msgid "Columns"
-msgstr ""
+msgstr "Colonnes"
 
 msgctxt "Files|"
 msgid "Zoom in"
@@ -8012,76 +8047,76 @@ msgstr "Dézoomer"
 
 msgctxt "Files|"
 msgid "Normal size"
-msgstr ""
+msgstr "Taille normale"
 
 msgctxt "Files|"
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 msgctxt "Files|"
 msgid "Modified"
-msgstr ""
+msgstr "Modifié"
 
 msgctxt "Files|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "Files|"
 msgid "Type"
-msgstr ""
+msgstr "Type"
 
 msgctxt "Files|"
 msgid "Descending"
-msgstr ""
+msgstr "Décroissant"
 
 msgctxt "Files|"
 msgid "Folders first"
-msgstr ""
+msgstr "Dossiers d'abord"
 
 msgctxt "Files|"
 msgid "Restore all"
-msgstr ""
+msgstr "Tout restaurer"
 
 msgctxt "Files|"
 msgid "New"
-msgstr ""
+msgstr "Nouveau"
 
 msgctxt "Files|"
 msgid "Paste"
-msgstr ""
+msgstr "Coller"
 
 msgctxt "Files|"
 msgid "Select all"
-msgstr ""
+msgstr "Tout sélectionner"
 
 msgctxt "Files|"
 msgid "Invert selection"
-msgstr ""
+msgstr "Inverser la sélection"
 
 msgctxt "Files|"
 msgid "View"
-msgstr ""
+msgstr "Affichage"
 
 msgctxt "Files|"
 msgid "Sort by"
-msgstr ""
+msgstr "Trier par"
 
 msgctxt "Files|"
 msgid "Show hidden files"
-msgstr ""
+msgstr "Afficher les fichiers cachés"
 
 msgctxt "Files|"
 msgid "Preview pane"
-msgstr ""
+msgstr "Volet d'aperçu"
 
 msgctxt "Files|"
 msgid "Split view"
-msgstr ""
+msgstr "Vue partagée"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Undo: %1"
-msgstr ""
+msgstr "Annuler : %1"
 
 msgctxt "Files|"
 msgid "Undo"
@@ -8090,71 +8125,71 @@ msgstr "Annuler"
 #, qt-format
 msgctxt "Files|"
 msgid "Redo: %1"
-msgstr ""
+msgstr "Rétablir : %1"
 
 msgctxt "Files|"
 msgid "Redo"
-msgstr ""
+msgstr "Rétablir"
 
 msgctxt "Files|"
 msgid "Add this folder to sidebar"
-msgstr ""
+msgstr "Ajouter ce dossier à la barre latérale"
 
 msgctxt "Files|"
 msgid "Search in this folder"
-msgstr ""
+msgstr "Rechercher dans ce dossier"
 
 msgctxt "Files|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "Files|"
 msgid "Mount"
-msgstr ""
+msgstr "Monter"
 
 msgctxt "Files|"
 msgid "Rename bookmark…"
-msgstr ""
+msgstr "Renommer le favori…"
 
 msgctxt "Files|"
 msgid "Remove from sidebar"
-msgstr ""
+msgstr "Retirer de la barre latérale"
 
 msgctxt "Files|"
 msgid "Disconnect"
-msgstr ""
+msgstr "Déconnecter"
 
 msgctxt "Files|"
 msgid "Eject"
-msgstr ""
+msgstr "Éjecter"
 
 msgctxt "Files|"
 msgid "Unmount"
-msgstr ""
+msgstr "Démonter"
 
 msgctxt "Files|"
 msgid "New tab"
-msgstr ""
+msgstr "Nouvel onglet"
 
 msgctxt "Files|"
 msgid "Duplicate tab"
-msgstr ""
+msgstr "Dupliquer l'onglet"
 
 msgctxt "Files|"
 msgid "Reopen closed tab"
-msgstr ""
+msgstr "Rouvrir l'onglet fermé"
 
 msgctxt "Files|"
 msgid "Close other tabs"
-msgstr ""
+msgstr "Fermer les autres onglets"
 
 msgctxt "Files|"
 msgid "Close tab"
-msgstr ""
+msgstr "Fermer l'onglet"
 
 msgctxt "Files|"
 msgid "Connect to server…"
-msgstr ""
+msgstr "Se connecter à un serveur…"
 
 msgctxt "Files|"
 msgid "Keyboard shortcuts"
@@ -8162,19 +8197,21 @@ msgstr "Raccourcis clavier"
 
 msgctxt "Files|"
 msgid "Select one PDF, picture or text file to print."
-msgstr ""
+msgstr "Sélectionnez un PDF, une image ou un fichier texte à imprimer."
 
 msgctxt "Files|"
 msgid "The copy stopped unexpectedly. Check the folder for unfinished files."
 msgstr ""
+"La copie s'est arrêtée de façon inattendue. Vérifiez le dossier : des "
+"fichiers peuvent être incomplets."
 
 msgctxt "Files|"
 msgid "Could not read the file"
-msgstr ""
+msgstr "Impossible de lire le fichier"
 
 msgctxt "Files|"
 msgid "Trash"
-msgstr ""
+msgstr "Corbeille"
 
 msgctxt "Files|"
 msgid "Recent"
@@ -8182,7 +8219,7 @@ msgstr "Récents"
 
 msgctxt "Files|"
 msgid "Starred"
-msgstr ""
+msgstr "Favoris"
 
 msgctxt "Files|"
 msgid "Home"
@@ -8190,49 +8227,49 @@ msgstr "Accueil"
 
 msgctxt "Files|"
 msgid "Computer"
-msgstr ""
+msgstr "Ordinateur"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Jump to: %1"
-msgstr ""
+msgstr "Aller à : %1"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Nothing starts with “%1”"
-msgstr ""
+msgstr "Rien ne commence par « %1 »"
 
 #, qt-format
 msgctxt "Files|"
 msgid "First %1 results — narrow the search"
-msgstr ""
+msgstr "%1 premiers résultats — affinez la recherche"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Stopped after a while — %1 results so far"
-msgstr ""
+msgstr "Arrêtée après un moment — %1 résultats pour l'instant"
 
 msgctxt "Files|"
 msgid "1 result"
-msgstr ""
+msgstr "1 résultat"
 
 #, qt-format
 msgctxt "Files|"
 msgid "%1 results"
-msgstr ""
+msgstr "%1 résultats"
 
 msgctxt "Files|"
 msgid "That place does not exist"
-msgstr ""
+msgstr "Cet emplacement n'existe pas"
 
 msgctxt "Files|"
 msgid "· search"
-msgstr ""
+msgstr "· recherche"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Search %1…"
-msgstr ""
+msgstr "Rechercher dans %1…"
 
 msgctxt "Files|"
 msgid "Filter"
@@ -8240,11 +8277,11 @@ msgstr "Filtre"
 
 msgctxt "Files|"
 msgid "This folder"
-msgstr ""
+msgstr "Ce dossier"
 
 msgctxt "Files|"
 msgid "Any kind"
-msgstr ""
+msgstr "Tout type"
 
 msgctxt "Files|"
 msgid "Folders"
@@ -8252,31 +8289,31 @@ msgstr "Dossiers"
 
 msgctxt "Files|"
 msgid "Pictures"
-msgstr ""
+msgstr "Images"
 
 msgctxt "Files|"
 msgid "Documents"
-msgstr ""
+msgstr "Documents"
 
 msgctxt "Files|"
 msgid "Music"
-msgstr ""
+msgstr "Musique"
 
 msgctxt "Files|"
 msgid "Videos"
-msgstr ""
+msgstr "Vidéos"
 
 msgctxt "Files|"
 msgid "Archives"
-msgstr ""
+msgstr "Archives"
 
 msgctxt "Files|"
 msgid "Code"
-msgstr ""
+msgstr "Code"
 
 msgctxt "Files|"
 msgid "Any time"
-msgstr ""
+msgstr "Toute date"
 
 msgctxt "Files|"
 msgid "Today"
@@ -8284,43 +8321,43 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "7 days"
-msgstr ""
+msgstr "7 jours"
 
 msgctxt "Files|"
 msgid "30 days"
-msgstr ""
+msgstr "30 jours"
 
 msgctxt "Files|"
 msgid "Year"
-msgstr ""
+msgstr "Année"
 
 msgctxt "Files|"
 msgid "Search inside files"
-msgstr ""
+msgstr "Rechercher dans les fichiers"
 
 msgctxt "Files|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 msgctxt "Files|"
 msgid "Original location"
-msgstr ""
+msgstr "Emplacement d'origine"
 
 msgctxt "Files|"
 msgid "Location"
-msgstr ""
+msgstr "Emplacement"
 
 msgctxt "Files|"
 msgid "Kind"
-msgstr ""
+msgstr "Genre"
 
 msgctxt "Files|"
 msgid "Deleted"
-msgstr ""
+msgstr "Supprimé"
 
 msgctxt "Files|"
 msgid "Last used"
-msgstr ""
+msgstr "Dernière utilisation"
 
 msgctxt "Files|"
 msgid "folder"
@@ -8328,15 +8365,15 @@ msgstr "dossier"
 
 msgctxt "Files|"
 msgid "text match"
-msgstr ""
+msgstr "correspondance de texte"
 
 msgctxt "Files|"
 msgid "Searching…"
-msgstr ""
+msgstr "Recherche…"
 
 msgctxt "Files|"
 msgid "No results"
-msgstr ""
+msgstr "Aucun résultat"
 
 #, qt-format
 msgctxt "Files|"
@@ -8345,135 +8382,140 @@ msgstr "Rien ne correspond à « %1 »"
 
 msgctxt "Files|"
 msgid "The Trash is empty"
-msgstr ""
+msgstr "La corbeille est vide"
 
 msgctxt "Files|"
 msgid "Nothing opened recently"
-msgstr ""
+msgstr "Rien d'ouvert récemment"
 
 msgctxt "Files|"
 msgid "Nothing starred yet"
-msgstr ""
+msgstr "Aucun favori pour l'instant"
 
 msgctxt "Files|"
 msgid "This folder is empty"
-msgstr ""
+msgstr "Ce dossier est vide"
 
 msgctxt "Files|"
 msgid "Press Esc to clear the filter."
-msgstr ""
+msgstr "Appuyez sur Esc pour effacer le filtre."
 
 msgctxt "Files|"
 msgid "Right-click a file or folder and choose Add to Starred."
 msgstr ""
+"Faites un clic droit sur un fichier ou un dossier et choisissez Ajouter aux "
+"favoris."
 
 msgctxt "Files|"
 msgid "Drop files here, paste with Ctrl+V, or right-click for New."
 msgstr ""
+"Déposez des fichiers ici, collez avec Ctrl+V, ou faites un clic droit pour "
+"créer un élément."
 
 msgctxt "Files|"
 msgid "Reading this folder…"
-msgstr ""
+msgstr "Lecture de ce dossier…"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Search: %1"
-msgstr ""
+msgstr "Recherche : %1"
 
 msgctxt "Files|"
 msgid "Loading…"
-msgstr ""
+msgstr "Chargement…"
 
 msgctxt "Files|"
 msgid "Tab"
-msgstr ""
+msgstr "Onglet"
 
 #, qt-format
 msgctxt "Files|"
 msgid "%1 files, %2 folders"
-msgstr ""
+msgstr "%1 fichiers, %2 dossiers"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Inside · %1 entries"
-msgstr ""
+msgstr "Contenu · %1 entrées"
 
 msgctxt "Files|"
 msgid "Locked with a password — open it in Archive to look inside."
 msgstr ""
+"Protégé par mot de passe — ouvrez-le dans Archives pour voir son contenu."
 
 msgctxt "Files|"
 msgid "Details"
-msgstr ""
+msgstr "Détails"
 
 msgctxt "Files|"
 msgid "folders"
-msgstr ""
+msgstr "dossiers"
 
 msgctxt "Files|"
 msgid "Kinds"
-msgstr ""
+msgstr "Genres"
 
 msgctxt "Files|"
 msgid "Dimensions"
-msgstr ""
+msgstr "Dimensions"
 
 msgctxt "Files|"
 msgid "Length"
-msgstr ""
+msgstr "Durée"
 
 msgctxt "Files|"
 msgid "Contains"
-msgstr ""
+msgstr "Contient"
 
 msgctxt "Files|"
 msgid "1 item"
-msgstr ""
+msgstr "1 élément"
 
 msgctxt "Files|"
 msgid "Opened"
-msgstr ""
+msgstr "Ouvert"
 
 msgctxt "Files|"
 msgid "Link to"
-msgstr ""
+msgstr "Lien vers"
 
 msgctxt "Files|"
 msgid "missing"
-msgstr ""
+msgstr "introuvable"
 
 msgctxt "Files|"
 msgid "Access"
-msgstr ""
+msgstr "Accès"
 
 msgctxt "Files|"
 msgid "Owner"
-msgstr ""
+msgstr "Propriétaire"
 
 msgctxt "Files|"
 msgid "Disk"
-msgstr ""
+msgstr "Disque"
 
 #, qt-format
 msgctxt "Files|"
 msgid "%1 of %2"
-msgstr ""
+msgstr "%1 sur %2"
 
 msgctxt "Files|"
 msgid "Places"
-msgstr ""
+msgstr "Emplacements"
 
 msgctxt "Files|"
 msgid "Bookmarks"
-msgstr ""
+msgstr "Favoris"
 
 msgctxt "Files|"
 msgid "Devices"
-msgstr ""
+msgstr "Appareils"
 
 msgctxt "Files|"
 msgid "mount"
-msgstr ""
+msgstr "monter"
 
 msgctxt "Files|"
 msgid "Network"
@@ -8481,41 +8523,41 @@ msgstr "Réseau"
 
 msgctxt "Files|"
 msgid "Cols"
-msgstr ""
+msgstr "Col."
 
 msgctxt "Files|"
 msgid "Checking the copy of"
-msgstr ""
+msgstr "Vérification de la copie de"
 
 msgctxt "Files|"
 msgid "Moving"
-msgstr ""
+msgstr "Déplacement de"
 
 msgctxt "Files|"
 msgid "Copying"
-msgstr ""
+msgstr "Copie de"
 
 msgctxt "Files|"
 msgid "of"
-msgstr ""
+msgstr "sur"
 
 msgctxt "Files|"
 msgid "verifying before the original is removed"
-msgstr ""
+msgstr "vérification avant la suppression de l'original"
 
 #, qt-format
 msgctxt "Files|"
 msgid "about %1 left"
-msgstr ""
+msgstr "environ %1 restant"
 
 #, qt-format
 msgctxt "Files|"
 msgid "%1 more queued"
-msgstr ""
+msgstr "%1 de plus en attente"
 
 msgctxt "Files|"
 msgid "Stopping…"
-msgstr ""
+msgstr "Arrêt…"
 
 msgctxt "Files|"
 msgid "Cancel"
@@ -8524,79 +8566,81 @@ msgstr "Annuler"
 #, qt-format
 msgctxt "Files|"
 msgid "Searching… %1 found"
-msgstr ""
+msgstr "Recherche… %1 trouvés"
 
 msgctxt "Files|"
 msgid "Type at least two letters, or pick a kind or date"
-msgstr ""
+msgstr "Saisissez au moins deux lettres, ou choisissez un genre ou une date"
 
 msgctxt "Files|"
 msgid "1 folder"
-msgstr ""
+msgstr "1 dossier"
 
 #, qt-format
 msgctxt "Files|"
 msgid "%1 folders"
-msgstr ""
+msgstr "%1 dossiers"
 
 msgctxt "Files|"
 msgid "1 file"
-msgstr ""
+msgstr "1 fichier"
 
 #, qt-format
 msgctxt "Files|"
 msgid "%1 files"
-msgstr ""
+msgstr "%1 fichiers"
 
 #, qt-format
 msgctxt "Files|"
 msgid "%1 shown"
-msgstr ""
+msgstr "%1 affichés"
 
 #, qt-format
 msgctxt "Files|"
 msgid "%1 selected"
-msgstr ""
+msgstr "%1 sélectionnés"
 
 #, qt-format
 msgctxt "Files|"
 msgid "%1 hidden"
-msgstr ""
+msgstr "%1 cachés"
 
 #, qt-format
 msgctxt "Files|"
 msgid "%1 queued"
-msgstr ""
+msgstr "%1 en attente"
 
 msgctxt "Files|"
 msgid "Delete…"
-msgstr ""
+msgstr "Supprimer…"
 
 msgctxt "Files|"
 msgid "Empty Trash"
-msgstr ""
+msgstr "Vider la corbeille"
 
 msgctxt "Files|"
 msgid "File name"
-msgstr ""
+msgstr "Nom du fichier"
 
 msgctxt "Files|"
 msgid "File type"
-msgstr ""
+msgstr "Type de fichier"
 
 msgctxt "Files|"
 msgid "Press again to replace"
-msgstr ""
+msgstr "Appuyez à nouveau pour remplacer"
 
 msgctxt "Files|"
 msgid ""
 "Click the picture to see it full size  ·  arrow keys step to the next file  "
 "·  Enter opens  ·  Space or Esc closes"
 msgstr ""
+"Cliquez sur l'image pour l'afficher en taille réelle  ·  les flèches passent "
+"au fichier suivant  ·  Entrée ouvre  ·  Espace ou Échap ferme"
 
 msgctxt "Files|"
 msgid "Close"
-msgstr ""
+msgstr "Fermer"
 
 msgctxt "Files|"
 msgid ""
@@ -8604,132 +8648,140 @@ msgid ""
 "davs://host/path. Leave the name and password empty to try the server "
 "without signing in; if it asks, the sign-in fields below are used."
 msgstr ""
+"smb://nas/photos, sftp://pi@raspberrypi/home/pi, ftp://host ou "
+"davs://host/path. Laissez le nom et le mot de passe vides pour essayer le "
+"serveur sans vous connecter ; s'il le demande, les champs de connexion "
+"ci-dessous sont utilisés."
 
 msgctxt "Files|"
 msgid "User name"
-msgstr ""
+msgstr "Nom d'utilisateur"
 
 msgctxt "Files|"
 msgid "optional"
-msgstr ""
+msgstr "facultatif"
 
 msgctxt "Files|"
 msgid "Password"
-msgstr ""
+msgstr "Mot de passe"
 
 msgctxt "Files|"
 msgid "Domain"
-msgstr ""
+msgstr "Domaine"
 
 msgctxt "Files|"
 msgid "WORKGROUP"
-msgstr ""
+msgstr "WORKGROUP"
 
 msgctxt "Files|"
 msgid "Remember this password in the keyring"
-msgstr ""
+msgstr "Mémoriser ce mot de passe dans le trousseau"
 
 msgctxt "Files|"
 msgid "Format"
-msgstr ""
+msgstr "Format"
 
 msgctxt "Files|"
 msgid ""
 "Made next to the first item. An existing archive is never replaced — a free "
 "name is picked."
 msgstr ""
+"Créée à côté du premier élément. Une archive existante n'est jamais "
+"remplacée — un nom libre est choisi."
 
 #, qt-format
 msgctxt "Files|"
 msgid "“%1”"
-msgstr ""
+msgstr "« %1 »"
 
 #, qt-format
 msgctxt "Files|"
 msgid "These %1 items"
-msgstr ""
+msgstr "Ces %1 éléments"
 
 msgctxt "Files|"
 msgid ""
 " will be deleted for good, not moved to the Trash. This cannot be undone."
 msgstr ""
+" seront supprimés définitivement, et non déplacés dans la corbeille. Cette "
+"action est irréversible."
 
 msgctxt "Files|"
 msgid "The 1 item in the Trash"
-msgstr ""
+msgstr "L'unique élément de la corbeille"
 
 #, qt-format
 msgctxt "Files|"
 msgid "All %1 items in the Trash"
-msgstr ""
+msgstr "Les %1 éléments de la corbeille"
 
 msgctxt "Files|"
 msgid "Everything in the Trash"
-msgstr ""
+msgstr "Tout le contenu de la corbeille"
 
 msgctxt "Files|"
 msgid " will be deleted for good. This cannot be undone."
-msgstr ""
+msgstr " sera supprimé définitivement. Cette action est irréversible."
 
 msgctxt "Files|"
 msgid "Selection"
-msgstr ""
+msgstr "Sélection"
 
 msgctxt "Files|"
 msgid "General"
-msgstr ""
+msgstr "Général"
 
 msgctxt "Files|"
 msgid "Measuring…"
-msgstr ""
+msgstr "Calcul en cours…"
 
 msgctxt "Files|"
 msgid "Problem"
-msgstr ""
+msgstr "Problème"
 
 msgctxt "Files|"
 msgid "Items"
-msgstr ""
+msgstr "Éléments"
 
 msgctxt "Files|"
 msgid "Total size"
-msgstr ""
+msgstr "Taille totale"
 
 msgctxt "Files|"
 msgid "the target is missing"
-msgstr ""
+msgstr "la cible est introuvable"
 
 msgctxt "Files|"
 msgid "Opens with"
-msgstr ""
+msgstr "S'ouvre avec"
 
 msgctxt "Files|"
 msgid "Accessed"
-msgstr ""
+msgstr "Dernier accès"
 
 msgctxt "Files|"
 msgid "Changed"
-msgstr ""
+msgstr "Changé"
 
 msgctxt "Files|"
 msgid "Permissions"
-msgstr ""
+msgstr "Permissions"
 
 msgctxt "Files|"
 msgid "Group"
-msgstr ""
+msgstr "Groupe"
 
 msgctxt "Files|"
 msgid "Others"
-msgstr ""
+msgstr "Autres"
 
 msgctxt "Files|"
 msgid "Read"
-msgstr ""
+msgstr "Lecture"
 
 msgctxt "Files|"
 msgid "Write"
-msgstr ""
+msgstr "Écriture"
 
 msgctxt "Files|"
 msgid "Run"
@@ -8737,80 +8789,80 @@ msgstr "Exécuter"
 
 msgctxt "Files|"
 msgid "(not applied yet)"
-msgstr ""
+msgstr "(pas encore appliqué)"
 
 msgctxt "Files|"
 msgid "Apply permissions"
-msgstr ""
+msgstr "Appliquer les permissions"
 
 msgctxt "Files|"
 msgid "Checksum"
-msgstr ""
+msgstr "Somme de contrôle"
 
 msgctxt "Files|"
 msgid "Reading the whole file…"
-msgstr ""
+msgstr "Lecture du fichier complet…"
 
 msgctxt "Files|"
 msgid "Looking for apps…"
-msgstr ""
+msgstr "Recherche d'applications…"
 
 #, qt-format
 msgctxt "Files|"
 msgid "No app is registered for %1"
-msgstr ""
+msgstr "Aucune application n'est enregistrée pour %1"
 
 msgctxt "Files|"
 msgid "this file"
-msgstr ""
+msgstr "ce fichier"
 
 msgctxt "Files|"
 msgid "default"
-msgstr ""
+msgstr "par défaut"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Always use this app for %1"
-msgstr ""
+msgstr "Toujours utiliser cette application pour %1"
 
 msgctxt "Files|"
 msgid "this type of file"
-msgstr ""
+msgstr "ce type de fichier"
 
 #, qt-format
 msgctxt "Files|"
 msgid "A folder with this name is already in %1."
-msgstr ""
+msgstr "Un dossier portant ce nom existe déjà dans %1."
 
 #, qt-format
 msgctxt "Files|"
 msgid "A file with this name is already in %1."
-msgstr ""
+msgstr "Un fichier portant ce nom existe déjà dans %1."
 
 msgctxt "Files|"
 msgid "Replace moves the old one to the Trash first, so nothing is lost."
-msgstr ""
+msgstr "Remplacer place d'abord l'ancien dans la corbeille : rien n'est perdu."
 
 msgctxt "Files|"
 msgid "Already there"
-msgstr ""
+msgstr "Déjà présent"
 
 msgctxt "Files|"
 msgid "Moving in"
-msgstr ""
+msgstr "Déplacement vers"
 
 msgctxt "Files|"
 msgid "Copying in"
-msgstr ""
+msgstr "Copie vers"
 
 msgctxt "Files|"
 msgid "newer"
-msgstr ""
+msgstr "plus récent"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Do this for all %1 that already exist"
-msgstr ""
+msgstr "Faire de même pour les %1 qui existent déjà"
 
 #, qt-format
 msgctxt "Files|"
@@ -8819,42 +8871,45 @@ msgid ""
 "ones; Skip leaves the existing ones and adds the rest. Nothing is "
 "overwritten."
 msgstr ""
+"%1 des fichiers de « %2 » existent déjà ici (%3). Garder les deux renomme "
+"les nouveaux ; Ignorer laisse les existants et ajoute le reste. Rien n'est "
+"écrasé."
 
 msgctxt "Files|"
 msgid "Find & replace"
-msgstr ""
+msgstr "Rechercher et remplacer"
 
 msgctxt "Files|"
 msgid "Numbered"
-msgstr ""
+msgstr "Numéroté"
 
 msgctxt "Files|"
 msgid "Change case"
-msgstr ""
+msgstr "Changer la casse"
 
 msgctxt "Files|"
 msgid "Find"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "Files|"
 msgid "Replace with"
-msgstr ""
+msgstr "Remplacer par"
 
 msgctxt "Files|"
 msgid "Keep extension"
-msgstr ""
+msgstr "Conserver l'extension"
 
 msgctxt "Files|"
 msgid "lowercase"
-msgstr ""
+msgstr "minuscules"
 
 msgctxt "Files|"
 msgid "UPPERCASE"
-msgstr ""
+msgstr "MAJUSCULES"
 
 msgctxt "Files|"
 msgid "Title Case"
-msgstr ""
+msgstr "Casse Titre"
 
 msgctxt "Files|"
 msgid "Preview"
@@ -8866,46 +8921,48 @@ msgid ""
 "%1 new names clash or are empty — fix them first. Nothing is renamed until "
 "every name is free."
 msgstr ""
+"%1 nouveaux noms sont en conflit ou vides — corrigez-les d'abord. Rien n'est "
+"renommé tant que tous les noms ne sont pas libres."
 
 msgctxt "Files|"
 msgid "Open folder in new tab"
-msgstr ""
+msgstr "Ouvrir le dossier dans un nouvel onglet"
 
 msgctxt "Files|"
 msgid "Quick look"
-msgstr ""
+msgstr "Aperçu rapide"
 
 msgctxt "Files|"
 msgid "Rename (many: batch)"
-msgstr ""
+msgstr "Renommer (plusieurs : par lot)"
 
 msgctxt "Files|"
 msgid "Trash / delete for good"
-msgstr ""
+msgstr "Corbeille / supprimer définitivement"
 
 msgctxt "Files|"
 msgid "Copy / cut / paste"
-msgstr ""
+msgstr "Copier / couper / coller"
 
 msgctxt "Files|"
 msgid "Undo / redo"
-msgstr ""
+msgstr "Annuler / rétablir"
 
 msgctxt "Files|"
 msgid "New / close tab"
-msgstr ""
+msgstr "Nouvel onglet / fermer"
 
 msgctxt "Files|"
 msgid "Next tab"
-msgstr ""
+msgstr "Onglet suivant"
 
 msgctxt "Files|"
 msgid "Split view / other pane"
-msgstr ""
+msgstr "Vue partagée / autre panneau"
 
 msgctxt "Files|"
 msgid "List / grid / columns"
-msgstr ""
+msgstr "Liste / grille / colonnes"
 
 msgctxt "Files|"
 msgid "Zoom"
@@ -8913,7 +8970,7 @@ msgstr "Zoom"
 
 msgctxt "Files|"
 msgid "Type a path (Tab completes)"
-msgstr ""
+msgstr "Saisir un chemin (Tab complète)"
 
 msgctxt "Files|"
 msgid "Search"
@@ -8921,81 +8978,81 @@ msgstr "Rechercher"
 
 msgctxt "Files|"
 msgid "Select all / invert"
-msgstr ""
+msgstr "Tout sélectionner / inverser"
 
 msgctxt "Files|"
 msgid "Hidden files"
-msgstr ""
+msgstr "Fichiers cachés"
 
 msgctxt "Files|"
 msgid "Context menu"
-msgstr ""
+msgstr "Menu contextuel"
 
 msgctxt "Files|"
 msgid "Back / forward / up"
-msgstr ""
+msgstr "Précédent / suivant / dossier parent"
 
 msgctxt "Files|"
 msgid "Bookmark folder"
-msgstr ""
+msgstr "Ajouter le dossier aux favoris"
 
 msgctxt "Files|"
 msgid "Other application…"
-msgstr ""
+msgstr "Autre application…"
 
 msgctxt "Files|"
 msgid "Skip"
-msgstr ""
+msgstr "Ignorer"
 
 msgctxt "Files|"
 msgid "Keep both"
-msgstr ""
+msgstr "Garder les deux"
 
 msgctxt "Files|"
 msgid "Skip existing"
-msgstr ""
+msgstr "Ignorer les existants"
 
 msgctxt "Files|"
 msgid "Connect"
-msgstr ""
+msgstr "Se connecter"
 
 msgctxt "Files|"
 msgid "Create"
-msgstr ""
+msgstr "Créer"
 
 msgctxt "Files|"
 msgid "Connecting…"
-msgstr ""
+msgstr "Connexion…"
 
 msgctxt "Files|"
 msgid "Compress"
-msgstr ""
+msgstr "Compresser"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Rename %1"
-msgstr ""
+msgstr "Renommer %1"
 
 msgctxt "Files|"
 msgid "Delete permanently"
-msgstr ""
+msgstr "Supprimer définitivement"
 
 #, qt-format
 msgctxt "Files|"
 msgid "Click again to delete %1"
-msgstr ""
+msgstr "Cliquez à nouveau pour supprimer %1"
 
 msgctxt "Files|"
 msgid "it"
-msgstr ""
+msgstr "cet élément"
 
 msgctxt "Files|"
 msgid "all"
-msgstr ""
+msgstr "tout"
 
 msgctxt "Files|"
 msgid "Click again to empty"
-msgstr ""
+msgstr "Cliquez à nouveau pour vider"
 
 msgctxt "FloorHub|"
 msgid "Games"
@@ -9015,7 +9072,7 @@ msgstr ""
 
 msgctxt "FloorHub|"
 msgid "Music"
-msgstr ""
+msgstr "Musique"
 
 msgctxt "FloorHub|"
 msgid "YOUR LIBRARY"
@@ -9079,7 +9136,7 @@ msgstr ""
 
 msgctxt "FloorPageMusic|"
 msgid "Music"
-msgstr ""
+msgstr "Musique"
 
 #, qt-format
 msgctxt "FloorPageMusic|"
@@ -9198,7 +9255,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Close"
-msgstr ""
+msgstr "Fermer"
 
 msgctxt "FlyCard|"
 msgid "Choose"
@@ -9315,15 +9372,15 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Connecting…"
-msgstr ""
+msgstr "Connexion…"
 
 msgctxt "FlyCard|"
 msgid "Disconnect"
-msgstr ""
+msgstr "Déconnecter"
 
 msgctxt "FlyCard|"
 msgid "Connect"
-msgstr ""
+msgstr "Se connecter"
 
 msgctxt "FlyCard|"
 msgid "Forget this network"
@@ -9612,7 +9669,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Eject"
-msgstr ""
+msgstr "Éjecter"
 
 msgctxt "FlyCard|"
 msgid "All settings"
@@ -9705,7 +9762,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Devices"
-msgstr ""
+msgstr "Appareils"
 
 msgctxt "Hardware|"
 msgid "Drivers"
@@ -10303,11 +10360,11 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Duplicate"
-msgstr ""
+msgstr "Dupliquer"
 
 msgctxt "Hardware|"
 msgid "Delete…"
-msgstr ""
+msgstr "Supprimer…"
 
 msgctxt "Hardware|"
 msgid "Properties"
@@ -10857,7 +10914,7 @@ msgstr ""
 #, qt-format
 msgctxt "Hardware|"
 msgid "Copied %1"
-msgstr ""
+msgstr "%1 copié"
 
 #, qt-format
 msgctxt "Hardware|"
@@ -10962,7 +11019,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "Hardware|"
 msgid "Use"
@@ -11762,11 +11819,11 @@ msgstr ""
 #, qt-format
 msgctxt "Hardware|"
 msgid "%1 of %2"
-msgstr ""
+msgstr "%1 sur %2"
 
 msgctxt "Hardware|"
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 msgctxt "Hardware|"
 msgid "Profile name"
@@ -11836,7 +11893,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "Hardware|"
 msgid "Revert"
@@ -12069,7 +12126,7 @@ msgstr ""
 #, qt-format
 msgctxt "Hardware|"
 msgid "%1 shown"
-msgstr ""
+msgstr "%1 affichés"
 
 #, qt-format
 msgctxt "Hardware|"
@@ -12099,7 +12156,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Close"
-msgstr ""
+msgstr "Fermer"
 
 msgctxt "Help|"
 msgid "Help"
@@ -12139,7 +12196,7 @@ msgstr ""
 
 msgctxt "Help|"
 msgid "Select all"
-msgstr ""
+msgstr "Tout sélectionner"
 
 msgctxt "Help|"
 msgid "Find on this page"
@@ -12220,7 +12277,7 @@ msgstr ""
 
 msgctxt "Help|"
 msgid "Bookmarks"
-msgstr ""
+msgstr "Favoris"
 
 msgctxt "Help|"
 msgid "Copy the shortcut"
@@ -12296,6 +12353,18 @@ msgid "  ·  topic %1 of %2"
 msgstr ""
 
 msgctxt "Help|"
+msgid "Find in page"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Zoom out"
+msgstr "Dézoomer"
+
+msgctxt "Help|"
+msgid "Zoom in"
+msgstr "Zoomer"
+
+msgctxt "Help|"
 msgid "Saved"
 msgstr ""
 
@@ -12306,7 +12375,7 @@ msgstr "Afficher dans Fichiers"
 #, qt-format
 msgctxt "Help|"
 msgid "%1 of %2"
-msgstr ""
+msgstr "%1 sur %2"
 
 msgctxt "Help|"
 msgid "not on this page"
@@ -12399,63 +12468,7 @@ msgid "Store"
 msgstr "Boutique"
 
 msgctxt "Launcher|"
-msgid "Helm"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "House"
-msgstr ""
-
-msgctxt "Launcher|"
 msgid "Cards"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Gen Studio"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Bambu Studio"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Games on TV"
-msgstr "Jeux sur la télé"
-
-msgctxt "Launcher|"
-msgid "Neon Abyss on TV"
-msgstr "Neon Abyss sur la télé"
-
-msgctxt "Launcher|"
-msgid "Commands"
-msgstr "Commandes"
-
-msgctxt "Launcher|"
-msgid "Pi Zero"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Board on TV"
-msgstr "Plateau sur la télé"
-
-msgctxt "Launcher|"
-msgid "GSL"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "AI Cyber Defense Trainer"
-msgstr "Entraîneur de cyberdéfense IA"
-
-msgctxt "Launcher|"
-msgid "RedForge"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Forge"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "CIPHER"
 msgstr ""
 
 msgctxt "Launcher|"
@@ -12505,10 +12518,6 @@ msgstr "Aide"
 msgctxt "Launcher|"
 msgid "Condition"
 msgstr "État"
-
-msgctxt "Launcher|"
-msgid "Brain"
-msgstr "Cerveau"
 
 msgctxt "Launcher|"
 msgid "Hardware"
@@ -12995,7 +13004,7 @@ msgstr ""
 
 msgctxt "Lock|"
 msgid "Password"
-msgstr ""
+msgstr "Mot de passe"
 
 msgctxt "Lock|"
 msgid "CAPS"
@@ -13199,7 +13208,7 @@ msgstr ""
 #, qt-format
 msgctxt "Media|"
 msgid "Made “%1”"
-msgstr ""
+msgstr "« %1 » créé"
 
 #, qt-format
 msgctxt "Media|"
@@ -13361,7 +13370,7 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Rename…"
-msgstr ""
+msgstr "Renommer…"
 
 msgctxt "Media|"
 msgid "Rename playlist"
@@ -13369,7 +13378,7 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Duplicate"
-msgstr ""
+msgstr "Dupliquer"
 
 msgctxt "Media|"
 msgid "Export…"
@@ -13377,7 +13386,7 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Delete…"
-msgstr ""
+msgstr "Supprimer…"
 
 msgctxt "Media|"
 msgid "Edit rules…"
@@ -13574,11 +13583,11 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Year"
-msgstr ""
+msgstr "Année"
 
 msgctxt "Media|"
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 msgctxt "Media|"
 msgid "Songs"
@@ -14237,7 +14246,7 @@ msgstr ""
 #, qt-format
 msgctxt "MediaHome|"
 msgid "“%1”"
-msgstr ""
+msgstr "« %1 »"
 
 msgctxt "MediaHome|"
 msgid "300+ songs"
@@ -14339,7 +14348,7 @@ msgstr ""
 
 msgctxt "MediaNow|"
 msgid "Details"
-msgstr ""
+msgstr "Détails"
 
 msgctxt "MediaNow|"
 msgid "Visualiser"
@@ -14429,7 +14438,7 @@ msgstr ""
 
 msgctxt "MediaNow|"
 msgid "Year"
-msgstr ""
+msgstr "Année"
 
 msgctxt "MediaNow|"
 msgid "Track"
@@ -14437,11 +14446,11 @@ msgstr ""
 
 msgctxt "MediaNow|"
 msgid "Length"
-msgstr ""
+msgstr "Durée"
 
 msgctxt "MediaNow|"
 msgid "Format"
-msgstr ""
+msgstr "Format"
 
 msgctxt "MediaNow|"
 msgid "Bit rate"
@@ -14510,7 +14519,7 @@ msgstr ""
 
 msgctxt "MediaSheets|"
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 msgctxt "MediaSheets|"
 msgid "Cancel"
@@ -14518,7 +14527,7 @@ msgstr "Annuler"
 
 msgctxt "MediaSheets|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "MediaSheets|"
 msgid "Get info"
@@ -14526,7 +14535,7 @@ msgstr ""
 
 msgctxt "MediaSheets|"
 msgid "Format"
-msgstr ""
+msgstr "Format"
 
 msgctxt "MediaSheets|"
 msgid "Bit rate"
@@ -14546,11 +14555,11 @@ msgstr ""
 
 msgctxt "MediaSheets|"
 msgid "Length"
-msgstr ""
+msgstr "Durée"
 
 msgctxt "MediaSheets|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "MediaSheets|"
 msgid "Plays"
@@ -14606,7 +14615,7 @@ msgstr ""
 
 msgctxt "MediaSheets|"
 msgid "Year"
-msgstr ""
+msgstr "Année"
 
 msgctxt "MediaSheets|"
 msgid "Track"
@@ -14852,7 +14861,7 @@ msgstr ""
 
 msgctxt "MediaSheets|"
 msgid "Close"
-msgstr ""
+msgstr "Fermer"
 
 msgctxt "MediaShelf|"
 msgid "Albums"
@@ -15343,7 +15352,7 @@ msgstr ""
 
 msgctxt "MediaTracks|"
 msgid "Year"
-msgstr ""
+msgstr "Année"
 
 msgctxt "MediaTracks|"
 msgid "Genre"
@@ -15375,7 +15384,7 @@ msgstr ""
 
 msgctxt "MediaTracks|"
 msgid "Type"
-msgstr ""
+msgstr "Type"
 
 msgctxt "MediaTracks|"
 msgid "playing"
@@ -15575,7 +15584,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Cut"
-msgstr ""
+msgstr "Couper"
 
 msgctxt "Notes|"
 msgid "Copy"
@@ -15583,7 +15592,7 @@ msgstr "Copier"
 
 msgctxt "Notes|"
 msgid "Paste"
-msgstr ""
+msgstr "Coller"
 
 msgctxt "Notes|"
 msgid "Insert picture…"
@@ -15628,7 +15637,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Move to Trash"
-msgstr ""
+msgstr "Déplacer dans la corbeille"
 
 msgctxt "Notes|"
 msgid "Blank note"
@@ -15640,7 +15649,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "New"
-msgstr ""
+msgstr "Nouveau"
 
 msgctxt "Notes|"
 msgid "Export as PDF"
@@ -15656,7 +15665,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Print…"
-msgstr ""
+msgstr "Imprimer…"
 
 msgctxt "Notes|"
 msgid "Copy as Markdown"
@@ -15672,7 +15681,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Duplicate"
-msgstr ""
+msgstr "Dupliquer"
 
 msgctxt "Notes|"
 msgid "Lock the note"
@@ -15704,7 +15713,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Pictures"
-msgstr ""
+msgstr "Images"
 
 msgctxt "Notes|"
 msgid "The file picker is busy. Close it and try again."
@@ -15728,6 +15737,11 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Picture copied"
+msgstr ""
+
+#, qt-format
+msgctxt "Notes|"
+msgid "Couldn't copy the picture — %1"
 msgstr ""
 
 msgctxt "Notes|"
@@ -15884,7 +15898,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Read"
-msgstr ""
+msgstr "Lecture"
 
 msgctxt "Notes|"
 msgid "min"
@@ -15908,7 +15922,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "Notes|"
 msgid "KB"
@@ -15920,7 +15934,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Write"
-msgstr ""
+msgstr "Écriture"
 
 msgctxt "Notes|"
 msgid "Split"
@@ -15932,7 +15946,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Replace"
-msgstr ""
+msgstr "Remplacer"
 
 msgctxt "Notes|"
 msgid "One"
@@ -16038,7 +16052,7 @@ msgstr "Épinglées"
 
 msgctxt "NotesTasks|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 msgctxt "NotesTasks|"
 msgid "Notes"
@@ -16172,12 +16186,12 @@ msgstr ""
 
 msgctxt "PhotosCards|"
 msgid "1 item"
-msgstr ""
+msgstr "1 élément"
 
 #, qt-format
 msgctxt "PhotosCards|"
 msgid "%1 items"
-msgstr ""
+msgstr "%1 éléments"
 
 msgctxt "PhotosCards|"
 msgid "No named people yet"
@@ -16310,12 +16324,12 @@ msgstr ""
 
 msgctxt "PhotosGrid|"
 msgid "1 item"
-msgstr ""
+msgstr "1 élément"
 
 #, qt-format
 msgctxt "PhotosGrid|"
 msgid "%1 items"
-msgstr ""
+msgstr "%1 éléments"
 
 #, qt-format
 msgctxt "PhotosGrid|"
@@ -16467,7 +16481,7 @@ msgstr ""
 
 msgctxt "PhotosLib|"
 msgid "Videos"
-msgstr ""
+msgstr "Vidéos"
 
 msgctxt "PhotosLib|"
 msgid "Screenshots"
@@ -16503,7 +16517,7 @@ msgstr ""
 
 msgctxt "PhotosLib|"
 msgid "Places"
-msgstr ""
+msgstr "Emplacements"
 
 msgctxt "PhotosLib|"
 msgid "Recently Deleted"
@@ -16604,7 +16618,7 @@ msgstr ""
 #, qt-format
 msgctxt "PhotosLib|"
 msgid "Made “%1”"
-msgstr ""
+msgstr "« %1 » créé"
 
 #, qt-format
 msgctxt "PhotosLib|"
@@ -16721,7 +16735,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Delete permanently…"
-msgstr ""
+msgstr "Supprimer définitivement…"
 
 #, qt-format
 msgctxt "PhotosLibrary|"
@@ -16788,7 +16802,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Print…"
-msgstr ""
+msgstr "Imprimer…"
 
 msgctxt "PhotosLibrary|"
 msgid "Set as wallpaper"
@@ -16817,7 +16831,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Select all"
-msgstr ""
+msgstr "Tout sélectionner"
 
 msgctxt "PhotosLibrary|"
 msgid "Import…"
@@ -16894,7 +16908,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Rename…"
-msgstr ""
+msgstr "Renommer…"
 
 msgctxt "PhotosLibrary|"
 msgid "Delete album…"
@@ -16903,7 +16917,7 @@ msgstr ""
 #, qt-format
 msgctxt "PhotosLibrary|"
 msgid "%1 selected"
-msgstr ""
+msgstr "%1 sélectionnés"
 
 msgctxt "PhotosLibrary|"
 msgid "Library"
@@ -16919,7 +16933,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Videos"
-msgstr ""
+msgstr "Vidéos"
 
 msgctxt "PhotosLibrary|"
 msgid "Screenshots"
@@ -16943,7 +16957,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Places"
-msgstr ""
+msgstr "Emplacements"
 
 msgctxt "PhotosLibrary|"
 msgid "Albums"
@@ -17018,7 +17032,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 msgctxt "PhotosLibrary|"
 msgid "Select"
@@ -17046,7 +17060,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Delete…"
-msgstr ""
+msgstr "Supprimer…"
 
 msgctxt "PhotosLibrary|"
 msgid "Favourite (F)"
@@ -17094,12 +17108,12 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "1 folder"
-msgstr ""
+msgstr "1 dossier"
 
 #, qt-format
 msgctxt "PhotosLibrary|"
 msgid "%1 folders"
-msgstr ""
+msgstr "%1 dossiers"
 
 #, qt-format
 msgctxt "PhotosLibrary|"
@@ -17327,7 +17341,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Delete permanently"
-msgstr ""
+msgstr "Supprimer définitivement"
 
 #, qt-format
 msgctxt "PhotosLibrary|"
@@ -17379,16 +17393,16 @@ msgstr ""
 
 msgctxt "PhotosMap|"
 msgid "Places"
-msgstr ""
+msgstr "Emplacements"
 
 msgctxt "PhotosMap|"
 msgid "1 item"
-msgstr ""
+msgstr "1 élément"
 
 #, qt-format
 msgctxt "PhotosMap|"
 msgid "%1 items"
-msgstr ""
+msgstr "%1 éléments"
 
 msgctxt "PhotosShow|"
 msgid "Previous (←)"
@@ -17800,6 +17814,15 @@ msgid "On"
 msgstr "Activé"
 
 msgctxt "PullDown|"
+msgid "Airplane mode did not change"
+msgstr ""
+
+#, qt-format
+msgctxt "PullDown|"
+msgid "Couldn't switch the radios — %1"
+msgstr ""
+
+msgctxt "PullDown|"
 msgid "Do Not Disturb"
 msgstr ""
 
@@ -17910,7 +17933,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "PDF document"
-msgstr ""
+msgstr "Document PDF"
 
 msgctxt "Reader|"
 msgid "EPUB book"
@@ -17927,12 +17950,12 @@ msgstr ""
 #, qt-format
 msgctxt "Reader|"
 msgid "%1 min"
-msgstr ""
+msgstr "%1 min"
 
 #, qt-format
 msgctxt "Reader|"
 msgid "%1 h %2 min"
-msgstr ""
+msgstr "%1 h %2 min"
 
 #, qt-format
 msgctxt "Reader|"
@@ -17947,7 +17970,7 @@ msgstr ""
 #, qt-format
 msgctxt "Reader|"
 msgid "%1 of %2"
-msgstr ""
+msgstr "%1 sur %2"
 
 msgctxt "Reader|"
 msgid "Opening…"
@@ -18099,7 +18122,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Bookmarks"
-msgstr ""
+msgstr "Favoris"
 
 msgctxt "Reader|"
 msgid "Words read"
@@ -18246,7 +18269,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Print…"
-msgstr ""
+msgstr "Imprimer…"
 
 msgctxt "Reader|"
 msgid "Add a folder to the library…"
@@ -18355,7 +18378,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "View"
-msgstr ""
+msgstr "Affichage"
 
 msgctxt "Reader|"
 msgid "Covers"
@@ -18363,15 +18386,15 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "List"
-msgstr ""
+msgstr "Liste"
 
 msgctxt "Reader|"
 msgid "Sort by"
-msgstr ""
+msgstr "Trier par"
 
 msgctxt "Reader|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "Reader|"
 msgid "1 book in the library"
@@ -18651,7 +18674,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Rename bookmark"
-msgstr ""
+msgstr "Renommer le favori"
 
 msgctxt "Reader|"
 msgid "Write a note… (Ctrl+Enter saves)"
@@ -18671,11 +18694,11 @@ msgstr "Annuler"
 
 msgctxt "Reader|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "Reader|"
 msgid "Format"
-msgstr ""
+msgstr "Format"
 
 msgctxt "Reader|"
 msgid "Pages"
@@ -18715,7 +18738,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Close"
-msgstr ""
+msgstr "Fermer"
 
 msgctxt "ReaderFlow|"
 msgid "This part of the book could not be shown."
@@ -18740,7 +18763,7 @@ msgstr ""
 #, qt-format
 msgctxt "ReaderFlow|"
 msgid "%1 of %2"
-msgstr ""
+msgstr "%1 sur %2"
 
 msgctxt "ReaderFlow|"
 msgid "1 page left in this chapter"
@@ -18761,7 +18784,7 @@ msgstr ""
 
 msgctxt "ReaderLook|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "ReaderLook|"
 msgid "Spacing"
@@ -18848,6 +18871,14 @@ msgid "Fit page"
 msgstr ""
 
 msgctxt "ReaderLook|"
+msgid "Zoom out"
+msgstr "Dézoomer"
+
+msgctxt "ReaderLook|"
+msgid "Zoom in"
+msgstr "Zoomer"
+
+msgctxt "ReaderLook|"
 msgid "Rotate"
 msgstr ""
 
@@ -18882,11 +18913,11 @@ msgstr ""
 
 msgctxt "ReaderShelf|"
 msgid "Opened"
-msgstr ""
+msgstr "Ouvert"
 
 msgctxt "ReaderShelf|"
 msgid "New"
-msgstr ""
+msgstr "Nouveau"
 
 msgctxt "ReaderShelf|"
 msgid "Never"
@@ -18925,7 +18956,7 @@ msgstr ""
 
 msgctxt "ReaderShelf|"
 msgid "Type"
-msgstr ""
+msgstr "Type"
 
 msgctxt "ReaderShelf|"
 msgid "Progress"
@@ -18937,7 +18968,7 @@ msgstr ""
 
 msgctxt "ReaderShelf|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "ReaderShelf|"
 msgid "Open a file…"
@@ -18957,7 +18988,7 @@ msgstr ""
 
 msgctxt "ReaderSide|"
 msgid "Bookmarks"
-msgstr ""
+msgstr "Favoris"
 
 msgctxt "ReaderSide|"
 msgid "Notes"
@@ -18965,7 +18996,7 @@ msgstr "Notes"
 
 msgctxt "ReaderSide|"
 msgid "Find"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "ReaderSide|"
 msgid "Go to this section"
@@ -19019,7 +19050,7 @@ msgstr ""
 
 msgctxt "ReaderSide|"
 msgid "Rename…"
-msgstr ""
+msgstr "Renommer…"
 
 msgctxt "ReaderSide|"
 msgid "No bookmarks"
@@ -19055,7 +19086,7 @@ msgstr ""
 
 msgctxt "ReaderSide|"
 msgid "Searching…"
-msgstr ""
+msgstr "Recherche…"
 
 #, qt-format
 msgctxt "ReaderSide|"
@@ -19176,6 +19207,122 @@ msgctxt "Screenshot|"
 msgid "%1 capture"
 msgstr ""
 
+msgctxt "SetButton|"
+msgid "Close"
+msgstr "Fermer"
+
+msgctxt "SetButton|"
+msgid "Add"
+msgstr "Ajouter"
+
+msgctxt "SetButton|"
+msgid "Remove"
+msgstr "Retirer"
+
+msgctxt "SetButton|"
+msgid "Refresh"
+msgstr "Actualiser"
+
+msgctxt "SetButton|"
+msgid "Delete"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Save"
+msgstr "Enregistrer"
+
+msgctxt "SetButton|"
+msgid "List"
+msgstr "Liste"
+
+msgctxt "SetButton|"
+msgid "More"
+msgstr "Plus"
+
+msgctxt "SetButton|"
+msgid "Search"
+msgstr "Rechercher"
+
+msgctxt "SetButton|"
+msgid "Previous"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Next"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Up one level"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Home"
+msgstr "Accueil"
+
+msgctxt "SetButton|"
+msgid "Bookmark"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Copy"
+msgstr "Copier"
+
+msgctxt "SetButton|"
+msgid "Edit"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Preview"
+msgstr "Aperçu"
+
+msgctxt "SetButton|"
+msgid "Play"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Undo"
+msgstr "Annuler"
+
+msgctxt "SetButton|"
+msgid "Share"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Print"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Open folder"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Filter"
+msgstr "Filtre"
+
+msgctxt "SetButton|"
+msgid "Swap"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Done"
+msgstr "Terminé"
+
+msgctxt "SetButton|"
+msgid "Settings"
+msgstr "Paramètres"
+
+msgctxt "SetButton|"
+msgid "Details"
+msgstr "Détails"
+
+msgctxt "SetButton|"
+msgid "Zoom"
+msgstr "Zoom"
+
+msgctxt "SetButton|"
+msgid "History"
+msgstr ""
+
 msgctxt "SetChoice|"
 msgid "None found"
 msgstr ""
@@ -19186,7 +19333,7 @@ msgstr ""
 
 msgctxt "SetField|"
 msgid "Cut"
-msgstr ""
+msgstr "Couper"
 
 msgctxt "SetField|"
 msgid "Copy"
@@ -19194,11 +19341,11 @@ msgstr "Copier"
 
 msgctxt "SetField|"
 msgid "Paste"
-msgstr ""
+msgstr "Coller"
 
 msgctxt "SetField|"
 msgid "Select all"
-msgstr ""
+msgstr "Tout sélectionner"
 
 msgctxt "SetHubDock|"
 msgid "UTILITY HUB"
@@ -19206,7 +19353,7 @@ msgstr ""
 
 msgctxt "SetHubDock|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 msgctxt "SetHubDock|"
 msgid "LOOK"
@@ -19392,7 +19539,7 @@ msgstr " utilisé"
 
 msgctxt "SetInstHome|"
 msgid "Measuring…"
-msgstr ""
+msgstr "Calcul en cours…"
 
 msgctxt "SetInstHome|"
 msgid "Open Storage  ›"
@@ -19550,7 +19697,7 @@ msgstr ""
 
 msgctxt "SetInstWifi|"
 msgid "Disconnect"
-msgstr ""
+msgstr "Déconnecter"
 
 #, qt-format
 msgctxt "SetInstWifi|"
@@ -19735,7 +19882,7 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 #, qt-format
 msgctxt "SetPageAbout|"
@@ -19875,7 +20022,7 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "SetPageAbout|"
 msgid "Computer name"
@@ -20702,7 +20849,7 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "Password"
-msgstr ""
+msgstr "Mot de passe"
 
 msgctxt "SetPageAccount|"
 msgid ""
@@ -20929,7 +21076,7 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 msgctxt "SetPageAccount|"
 msgid "Not changed"
@@ -21036,7 +21183,7 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "Create"
-msgstr ""
+msgstr "Créer"
 
 msgctxt "SetPageAccount|"
 msgid "Also on this machine"
@@ -22050,7 +22197,7 @@ msgstr ""
 
 msgctxt "SetPageApps|"
 msgid "Documents"
-msgstr ""
+msgstr "Documents"
 
 msgctxt "SetPageApps|"
 msgid "Plain text opens in Notes and PDFs open in Reader."
@@ -22151,7 +22298,7 @@ msgstr ""
 
 msgctxt "SetPageBackground|"
 msgid "Pictures"
-msgstr ""
+msgstr "Images"
 
 msgctxt "SetPageBackground|"
 msgid "On"
@@ -22399,12 +22546,12 @@ msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "1 file"
-msgstr ""
+msgstr "1 fichier"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "%1 files"
-msgstr ""
+msgstr "%1 fichiers"
 
 #, qt-format
 msgctxt "SetPageBackup|"
@@ -22460,7 +22607,7 @@ msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 #, qt-format
 msgctxt "SetPageBackup|"
@@ -22473,7 +22620,7 @@ msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "SetPageBackup|"
 msgid "Kept"
@@ -22980,7 +23127,7 @@ msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 msgctxt "SetPageBackup|"
 msgid "A short name you will recognise"
@@ -23009,7 +23156,7 @@ msgstr "Ajouter"
 
 msgctxt "SetPageBackup|"
 msgid "Restore"
-msgstr ""
+msgstr "Restaurer"
 
 msgctxt "SetPageBackup|"
 msgid ""
@@ -23345,11 +23492,11 @@ msgstr ""
 
 msgctxt "SetPageBluetooth|"
 msgid "Disconnect"
-msgstr ""
+msgstr "Déconnecter"
 
 msgctxt "SetPageBluetooth|"
 msgid "Connect"
-msgstr ""
+msgstr "Se connecter"
 
 #, qt-format
 msgctxt "SetPageBluetooth|"
@@ -23481,7 +23628,7 @@ msgstr ""
 
 msgctxt "SetPageBluetooth|"
 msgid "Devices"
-msgstr ""
+msgstr "Appareils"
 
 msgctxt "SetPageBluetooth|"
 msgid "Wi-Fi, sound, displays, printers — the same Devices story."
@@ -23924,7 +24071,7 @@ msgstr ""
 
 msgctxt "SetPageCursor|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "SetPageCursor|"
 msgid "Bigger pointers are easier to follow"
@@ -25367,15 +25514,15 @@ msgstr ""
 
 msgctxt "SetPageDrives|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "SetPageDrives|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 msgctxt "SetPageDrives|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 msgctxt "SetPageDrives|"
 msgid "System disk"
@@ -25421,7 +25568,7 @@ msgstr ""
 
 msgctxt "SetPageDrives|"
 msgid "Eject"
-msgstr ""
+msgstr "Éjecter"
 
 #, qt-format
 msgctxt "SetPageDrives|"
@@ -25448,7 +25595,7 @@ msgstr ""
 
 msgctxt "SetPageDrives|"
 msgid "Close"
-msgstr ""
+msgstr "Fermer"
 
 msgctxt "SetPageDrives|"
 msgid "Open"
@@ -25678,7 +25825,7 @@ msgstr ""
 
 msgctxt "SetPageFirewall|"
 msgid "default"
-msgstr ""
+msgstr "par défaut"
 
 msgctxt "SetPageFirewall|"
 msgid "Pick a service"
@@ -25761,7 +25908,7 @@ msgstr ""
 
 msgctxt "SetPageFirewall|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 msgctxt "SetPageFirewall|"
 msgid "Not changed"
@@ -26058,7 +26205,7 @@ msgstr ""
 
 msgctxt "SetPageFonts|"
 msgid "Type"
-msgstr ""
+msgstr "Type"
 
 #, qt-format
 msgctxt "SetPageFonts|"
@@ -26103,7 +26250,7 @@ msgstr ""
 
 msgctxt "SetPageFonts|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "SetPageFonts|"
 msgid ""
@@ -26285,7 +26432,7 @@ msgstr "Retirer"
 
 msgctxt "SetPageFonts|"
 msgid "Move to Trash"
-msgstr ""
+msgstr "Déplacer dans la corbeille"
 
 msgctxt "SetPageFonts|"
 msgid "INTERFACE"
@@ -26558,7 +26705,7 @@ msgstr ""
 
 msgctxt "SetPageHardware|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 msgctxt "SetPageHardware|"
 msgid "Shown, but this firmware does not let you change it"
@@ -27244,7 +27391,7 @@ msgstr ""
 
 msgctxt "SetPageHealth|"
 msgid "Create"
-msgstr ""
+msgstr "Créer"
 
 msgctxt "SetPageHealth|"
 msgid "Writing…"
@@ -27278,7 +27425,7 @@ msgstr ""
 
 msgctxt "SetPageHealth|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "SetPageHealth|"
 msgid "Service"
@@ -27365,7 +27512,7 @@ msgstr ""
 #, qt-format
 msgctxt "SetPageIdle|"
 msgid "%1 min"
-msgstr ""
+msgstr "%1 min"
 
 #, qt-format
 msgctxt "SetPageIdle|"
@@ -27375,7 +27522,7 @@ msgstr ""
 #, qt-format
 msgctxt "SetPageIdle|"
 msgid "%1 h %2 min"
-msgstr ""
+msgstr "%1 h %2 min"
 
 msgctxt "SetPageIdle|"
 msgid "Screensaver"
@@ -28241,7 +28388,7 @@ msgstr ""
 
 msgctxt "SetPageLogs|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 msgctxt "SetPageLogs|"
 msgid "1 error"
@@ -28376,7 +28523,7 @@ msgstr ""
 
 msgctxt "SetPageLogs|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "SetPageLogs|"
 msgid "Copy these lines"
@@ -28581,7 +28728,7 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "SetPageMonitor|"
 msgid "History"
@@ -29259,7 +29406,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Connect"
-msgstr ""
+msgstr "Se connecter"
 
 #, qt-format
 msgctxt "SetPageNetwork|"
@@ -29349,7 +29496,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Password"
-msgstr ""
+msgstr "Mot de passe"
 
 msgctxt "SetPageNetwork|"
 msgid "Type the network's name first"
@@ -29921,7 +30068,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "optional"
-msgstr ""
+msgstr "facultatif"
 
 msgctxt "SetPageNetwork|"
 msgid "Hidden"
@@ -30236,7 +30383,7 @@ msgstr ""
 
 msgctxt "SetPageNotes|"
 msgid "Format"
-msgstr ""
+msgstr "Format"
 
 msgctxt "SetPageNotes|"
 msgid "Autosave"
@@ -30835,7 +30982,7 @@ msgstr ""
 
 msgctxt "SetPageOnline|"
 msgid "User name"
-msgstr ""
+msgstr "Nom d'utilisateur"
 
 msgctxt "SetPageOnline|"
 msgid "you"
@@ -30843,7 +30990,7 @@ msgstr ""
 
 msgctxt "SetPageOnline|"
 msgid "Password"
-msgstr ""
+msgstr "Mot de passe"
 
 msgctxt "SetPageOnline|"
 msgid "Stored in the keyring, never written to a file"
@@ -30851,7 +30998,7 @@ msgstr ""
 
 msgctxt "SetPageOnline|"
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 msgctxt "SetPageOnline|"
 msgid "Optional: how this account is listed"
@@ -31066,7 +31213,7 @@ msgstr ""
 
 msgctxt "SetPagePhone|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "SetPagePhone|"
 msgid "KDE Connect app"
@@ -31595,7 +31742,7 @@ msgstr ""
 
 msgctxt "SetPagePower|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 msgctxt "SetPagePower|"
 msgid "Not available"
@@ -32286,7 +32433,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "Location"
-msgstr ""
+msgstr "Emplacement"
 
 msgctxt "SetPagePrivacy|"
 msgid "Screenshots"
@@ -32458,7 +32605,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "SetPagePrivacy|"
 msgid "Clipboard"
@@ -32480,7 +32627,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 msgctxt "SetPagePrivacy|"
 msgid "Empty · nothing is kept right now"
@@ -32584,7 +32731,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 msgctxt "SetPagePrivacy|"
 msgid "Not changed"
@@ -32811,7 +32958,7 @@ msgstr ""
 
 msgctxt "SetPageReset|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 msgctxt "SetPageReset|"
 msgid "Unreadable"
@@ -33711,11 +33858,11 @@ msgstr ""
 #, qt-format
 msgctxt "SetPageSecurity|"
 msgid "%1 of %2"
-msgstr ""
+msgstr "%1 sur %2"
 
 msgctxt "SetPageSecurity|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 msgctxt "SetPageSecurity|"
 msgid "Not done"
@@ -34117,7 +34264,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Restore"
-msgstr ""
+msgstr "Restaurer"
 
 msgctxt "SetPageSecurity|"
 msgid "Keep it here"
@@ -34425,7 +34572,7 @@ msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 msgctxt "SetPageServices|"
 msgid "Unreadable"
@@ -34533,7 +34680,7 @@ msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "SetPageServices|"
 msgid "Selected service"
@@ -34595,7 +34742,7 @@ msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "Stopping…"
-msgstr ""
+msgstr "Arrêt…"
 
 msgctxt "SetPageServices|"
 msgid "Restart it"
@@ -34794,7 +34941,7 @@ msgstr ""
 
 msgctxt "SetPageSessions|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "SetPageSessions|"
 msgid "Saving…"
@@ -34814,7 +34961,7 @@ msgstr ""
 
 msgctxt "SetPageSessions|"
 msgid "Restore"
-msgstr ""
+msgstr "Restaurer"
 
 msgctxt "SetPageSessions|"
 msgid "Restoring…"
@@ -35554,7 +35701,7 @@ msgstr ""
 
 msgctxt "SetPageShortcuts|"
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 msgctxt "SetPageShortcuts|"
 msgid "Optional · shown in this list, for example Open Firefox"
@@ -35571,7 +35718,7 @@ msgstr ""
 
 msgctxt "SetPageShortcuts|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "SetPageShortcuts|"
 msgid "Saving…"
@@ -36799,7 +36946,7 @@ msgstr ""
 
 msgctxt "SetPageStation|"
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 #, qt-format
 msgctxt "SetPageStation|"
@@ -37138,7 +37285,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 #, qt-format
 msgctxt "SetPageStorage|"
@@ -37212,7 +37359,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "Measuring…"
-msgstr ""
+msgstr "Calcul en cours…"
 
 msgctxt "SetPageStorage|"
 msgid "Keeps the last two versions of each package · nothing to clean now"
@@ -37259,7 +37406,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "Trash"
-msgstr ""
+msgstr "Corbeille"
 
 #, qt-format
 msgctxt "SetPageStorage|"
@@ -37288,7 +37435,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "30 days"
-msgstr ""
+msgstr "30 jours"
 
 msgctxt "SetPageStorage|"
 msgid "60 days"
@@ -37326,7 +37473,7 @@ msgstr "Afficher"
 
 msgctxt "SetPageStorage|"
 msgid "Move to Trash"
-msgstr ""
+msgstr "Déplacer dans la corbeille"
 
 #, qt-format
 msgctxt "SetPageStorage|"
@@ -37597,11 +37744,11 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "Mount"
-msgstr ""
+msgstr "Monter"
 
 msgctxt "SetPageStorage|"
 msgid "Unmount"
-msgstr ""
+msgstr "Démonter"
 
 msgctxt "SetPageStorage|"
 msgid "SMART"
@@ -37609,7 +37756,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "Format"
-msgstr ""
+msgstr "Format"
 
 msgctxt "SetPageStorage|"
 msgid "exFAT"
@@ -37937,7 +38084,7 @@ msgstr ""
 
 msgctxt "SetPageStoreSearch|"
 msgid "Searching…"
-msgstr ""
+msgstr "Recherche…"
 
 #, qt-format
 msgctxt "SetPageStoreSearch|"
@@ -38420,12 +38567,12 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "1 file"
-msgstr ""
+msgstr "1 fichier"
 
 #, qt-format
 msgctxt "SetPageUpdates|"
 msgid "%1 files"
-msgstr ""
+msgstr "%1 fichiers"
 
 msgctxt "SetPageUpdates|"
 msgid ""
@@ -38542,7 +38689,7 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Details"
-msgstr ""
+msgstr "Détails"
 
 msgctxt "SetPageUpdates|"
 msgid "Copy the row above for the whole list"
@@ -38844,7 +38991,7 @@ msgstr ""
 
 msgctxt "SetPageUsb|"
 msgid "Devices"
-msgstr ""
+msgstr "Appareils"
 
 msgctxt "SetPageUsb|"
 msgid "Mounted"
@@ -38917,7 +39064,7 @@ msgstr ""
 
 msgctxt "SetPageUsb|"
 msgid "Eject"
-msgstr ""
+msgstr "Éjecter"
 
 msgctxt "SetPageUsb|"
 msgid "Open"
@@ -39154,12 +39301,12 @@ msgstr ""
 
 msgctxt "SetPageWallpaper|"
 msgid "Pictures"
-msgstr ""
+msgstr "Images"
 
 #, qt-format
 msgctxt "SetPageWallpaper|"
 msgid "%1 of %2"
-msgstr ""
+msgstr "%1 sur %2"
 
 msgctxt "SetPageWallpaper|"
 msgid "Click to preview, double-click to set. Drop pictures here to add them."
@@ -39269,7 +39416,7 @@ msgstr ""
 #, qt-format
 msgctxt "SetPageWallpaper|"
 msgid "%1 min"
-msgstr ""
+msgstr "%1 min"
 
 msgctxt "SetPageWallpaper|"
 msgid "Per workspace"
@@ -39362,7 +39509,7 @@ msgstr ""
 
 msgctxt "SetPageWeather|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "SetPageWeather|"
 msgid "Sky picture"
@@ -40711,7 +40858,7 @@ msgstr ""
 
 msgctxt "ShotEditor|"
 msgid "Duplicate"
-msgstr ""
+msgstr "Dupliquer"
 
 msgctxt "ShotEditor|"
 msgid "Bring to front"
@@ -40727,7 +40874,7 @@ msgstr "Annuler"
 
 msgctxt "ShotEditor|"
 msgid "Redo"
-msgstr ""
+msgstr "Rétablir"
 
 msgctxt "ShotEditor|"
 msgid "Copy to clipboard"
@@ -40820,7 +40967,7 @@ msgstr ""
 
 msgctxt "ShotEditor|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "ShotEditor|"
 msgid "Soft"
@@ -41083,7 +41230,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Move to Trash"
-msgstr ""
+msgstr "Déplacer dans la corbeille"
 
 msgctxt "ShotHub|"
 msgid "Capture"
@@ -41229,7 +41376,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "File name"
-msgstr ""
+msgstr "Nom du fichier"
 
 #, qt-format
 msgctxt "ShotHub|"
@@ -41238,7 +41385,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Format"
-msgstr ""
+msgstr "Format"
 
 msgctxt "ShotHub|"
 msgid "Quick-share folder"
@@ -41356,7 +41503,7 @@ msgstr ""
 
 msgctxt "SidePanel|"
 msgid "Access"
-msgstr ""
+msgstr "Accès"
 
 msgctxt "SidePanel|"
 msgid "Project"
@@ -41387,8 +41534,17 @@ msgid "Open"
 msgstr "Ouvrir"
 
 msgctxt "SidePanel|"
-msgid "Duplicate"
+msgid "Airplane mode did not change"
 msgstr ""
+
+#, qt-format
+msgctxt "SidePanel|"
+msgid "Couldn't switch the radios — %1"
+msgstr ""
+
+msgctxt "SidePanel|"
+msgid "Duplicate"
+msgstr "Dupliquer"
 
 msgctxt "SidePanel|"
 msgid "Extend"
@@ -41475,6 +41631,15 @@ msgstr ""
 msgctxt "SidePanel|"
 msgid "Power"
 msgstr "Énergie"
+
+msgctxt "SidePanel|"
+msgid "Power profile did not change"
+msgstr ""
+
+#, qt-format
+msgctxt "SidePanel|"
+msgid "Couldn't set the profile — %1"
+msgstr ""
 
 msgctxt "StartCard|"
 msgid "Settings"
@@ -41793,7 +41958,7 @@ msgstr ""
 
 msgctxt "StickyNote|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "Store|"
 msgid "Store"
@@ -41883,12 +42048,24 @@ msgctxt "Store|"
 msgid "The catalog could not be read."
 msgstr ""
 
+#, qt-format
+msgctxt "Store|"
+msgid ""
+"Couldn't read which apps are installed — %1. Install buttons may be wrong "
+"until this works."
+msgstr ""
+
 msgctxt "Store|"
 msgid "Checking for updates…"
 msgstr ""
 
 msgctxt "Store|"
-msgid "Could not check for updates."
+msgid "the update helper did not answer"
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Couldn't check for updates — %1."
 msgstr ""
 
 msgctxt "Store|"
@@ -42346,7 +42523,7 @@ msgstr ""
 
 msgctxt "Store|"
 msgid "Stopping…"
-msgstr ""
+msgstr "Arrêt…"
 
 msgctxt "Store|"
 msgid "test mode"
@@ -42445,13 +42622,18 @@ msgctxt "Store|"
 msgid "Copied “%1”."
 msgstr ""
 
+#, qt-format
+msgctxt "Store|"
+msgid "Couldn't copy — %1"
+msgstr ""
+
 msgctxt "Store|"
 msgid "Open"
 msgstr "Ouvrir"
 
 msgctxt "Store|"
 msgid "Details"
-msgstr ""
+msgstr "Détails"
 
 msgctxt "Store|"
 msgid "Take out of the queue"
@@ -42608,7 +42790,7 @@ msgstr ""
 
 msgctxt "StoreBrowse|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "StoreBrowse|"
 msgid "Installed first"
@@ -42737,7 +42919,7 @@ msgstr ""
 
 msgctxt "StoreDetail|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "StoreDetail|"
 msgid "Removes"
@@ -42812,7 +42994,7 @@ msgstr ""
 
 msgctxt "StoreDetail|"
 msgid "New"
-msgstr ""
+msgstr "Nouveau"
 
 msgctxt "StoreDetail|"
 msgid "No notes published for this release."
@@ -42951,7 +43133,7 @@ msgstr ""
 
 msgctxt "StoreHistory|"
 msgid "Details"
-msgstr ""
+msgstr "Détails"
 
 msgctxt "StoreHistory|"
 msgid "Copy"
@@ -42988,11 +43170,11 @@ msgstr ""
 
 msgctxt "StoreHistory|"
 msgid "7 days"
-msgstr ""
+msgstr "7 jours"
 
 msgctxt "StoreHistory|"
 msgid "30 days"
-msgstr ""
+msgstr "30 jours"
 
 msgctxt "StoreHistory|"
 msgid "All"
@@ -43028,7 +43210,7 @@ msgstr ""
 
 msgctxt "StoreHome|"
 msgid "Details"
-msgstr ""
+msgstr "Détails"
 
 msgctxt "StoreHome|"
 msgid "This computer"
@@ -43152,7 +43334,7 @@ msgstr ""
 
 msgctxt "StoreHome|"
 msgid "New"
-msgstr ""
+msgstr "Nouveau"
 
 msgctxt "StoreInstalled|"
 msgid "Apps"
@@ -43168,7 +43350,7 @@ msgstr ""
 
 msgctxt "StoreInstalled|"
 msgid "Disk"
-msgstr ""
+msgstr "Disque"
 
 msgctxt "StoreInstalled|"
 msgid "AUR"
@@ -43410,7 +43592,7 @@ msgstr ""
 
 msgctxt "StoreSearch|"
 msgid "Searching…"
-msgstr ""
+msgstr "Recherche…"
 
 msgctxt "StoreSearch|"
 msgid "Nothing found. Try another word, or fewer words."
@@ -43652,11 +43834,11 @@ msgstr ""
 
 msgctxt "StoreTx|"
 msgid "Details"
-msgstr ""
+msgstr "Détails"
 
 msgctxt "StoreTx|"
 msgid "Stopping…"
-msgstr ""
+msgstr "Arrêt…"
 
 msgctxt "StoreTx|"
 msgid "Cancel"
@@ -43714,7 +43896,7 @@ msgstr ""
 
 msgctxt "StoreUpdates|"
 msgid "Disk"
-msgstr ""
+msgstr "Disque"
 
 msgctxt "StoreUpdates|"
 msgid "Restart"
@@ -43788,7 +43970,7 @@ msgstr ""
 
 msgctxt "StoreUpdates|"
 msgid "Read"
-msgstr ""
+msgstr "Lecture"
 
 msgctxt "StoreUpdates|"
 msgid "Update system"
@@ -43842,8 +44024,22 @@ msgctxt "StoreUpdates|"
 msgid "Checking every source for updates…"
 msgstr ""
 
+#, qt-format
+msgctxt "StoreUpdates|"
+msgid "Couldn't check for updates — %1"
+msgstr ""
+
 msgctxt "StoreUpdates|"
 msgid "Everything is up to date"
+msgstr ""
+
+#, qt-format
+msgctxt "StoreUpdates|"
+msgid "Press Check again to retry. Last good check: %1"
+msgstr ""
+
+msgctxt "StoreUpdates|"
+msgid "never"
 msgstr ""
 
 #, qt-format
@@ -43946,12 +44142,12 @@ msgstr ""
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 min"
-msgstr ""
+msgstr "%1 min"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 s"
-msgstr ""
+msgstr "%1 s"
 
 msgctxt "Sysmon|"
 msgid "Running"
@@ -44008,6 +44204,11 @@ msgstr ""
 msgctxt "Sysmon|"
 msgid "Copied"
 msgstr "Copié"
+
+#, qt-format
+msgctxt "Sysmon|"
+msgid "Couldn't copy — %1"
+msgstr ""
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -44146,7 +44347,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 msgctxt "Sysmon|"
 msgid "Program name. In the tree view its children sit under it."
@@ -44182,7 +44383,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Disk"
-msgstr ""
+msgstr "Disque"
 
 msgctxt "Sysmon|"
 msgid ""
@@ -44252,7 +44453,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Columns"
-msgstr ""
+msgstr "Colonnes"
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -44676,11 +44877,11 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Read"
-msgstr ""
+msgstr "Lecture"
 
 msgctxt "Sysmon|"
 msgid "Write"
-msgstr ""
+msgstr "Écriture"
 
 msgctxt "Sysmon|"
 msgid "NETWORK"
@@ -44837,7 +45038,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "List"
-msgstr ""
+msgstr "Liste"
 
 msgctxt "Sysmon|"
 msgid "Tree"
@@ -44994,7 +45195,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Details"
-msgstr ""
+msgstr "Détails"
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -45254,7 +45455,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Type"
-msgstr ""
+msgstr "Type"
 
 msgctxt "Sysmon|"
 msgid "Used"
@@ -45262,7 +45463,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "Sysmon|"
 msgid "Inodes"
@@ -45901,7 +46102,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 #, qt-format
 msgctxt "TapeState|"
@@ -46001,7 +46202,7 @@ msgstr ""
 
 msgctxt "Tasks|"
 msgid "Close"
-msgstr ""
+msgstr "Fermer"
 
 #, qt-format
 msgctxt "Tasks|"
@@ -46018,11 +46219,11 @@ msgstr "Ouvrir"
 
 msgctxt "Tasks|"
 msgid "Restore all"
-msgstr ""
+msgstr "Tout restaurer"
 
 msgctxt "Tasks|"
 msgid "Restore"
-msgstr ""
+msgstr "Restaurer"
 
 msgctxt "Tasks|"
 msgid "Minimise all"
@@ -46206,7 +46407,7 @@ msgstr ""
 
 msgctxt "UpdateReport|"
 msgid "Details"
-msgstr ""
+msgstr "Détails"
 
 msgctxt "UpdateReport|"
 msgid "Dismiss"
@@ -46248,11 +46449,11 @@ msgstr "Ouvrir"
 
 msgctxt "UsbDock|"
 msgid "Mount"
-msgstr ""
+msgstr "Monter"
 
 msgctxt "UsbDock|"
 msgid "Eject"
-msgstr ""
+msgstr "Éjecter"
 
 msgctxt "UsbDock|"
 msgid "USB settings"
@@ -46276,7 +46477,7 @@ msgstr "Copier"
 
 msgctxt "Viewer|"
 msgid "Print…"
-msgstr ""
+msgstr "Imprimer…"
 
 msgctxt "Viewer|"
 msgid "Edit"
@@ -46308,7 +46509,7 @@ msgstr "Définir comme fond d'écran"
 
 msgctxt "Viewer|"
 msgid "Setting wallpaper…"
-msgstr ""
+msgstr "Application du fond d'écran…"
 
 msgctxt "Viewer|"
 msgid "Open containing folder"
@@ -46690,7 +46891,7 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Open a file"
-msgstr ""
+msgstr "Ouvrir un fichier"
 
 msgctxt "Viewer|"
 msgid "Cancel"
@@ -46698,7 +46899,7 @@ msgstr "Annuler"
 
 msgctxt "Viewer|"
 msgid "Done"
-msgstr ""
+msgstr "Terminé"
 
 msgctxt "Viewer|"
 msgid "Back to the picture (Esc)"
@@ -46886,6 +47087,11 @@ msgctxt "Viewer|"
 msgid "Paths copied"
 msgstr ""
 
+#, qt-format
+msgctxt "Viewer|"
+msgid "Couldn't copy — %1"
+msgstr ""
+
 msgctxt "Viewer|"
 msgid "Untick (Esc)"
 msgstr ""
@@ -46909,7 +47115,7 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Move to Trash"
-msgstr ""
+msgstr "Déplacer dans la corbeille"
 
 #, qt-format
 msgctxt "Viewer|"
@@ -47275,11 +47481,11 @@ msgstr ""
 
 msgctxt "ViewerInfo|"
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 msgctxt "ViewerInfo|"
 msgid "Type"
-msgstr ""
+msgstr "Type"
 
 #, qt-format
 msgctxt "ViewerInfo|"
@@ -47288,7 +47494,7 @@ msgstr ""
 
 msgctxt "ViewerInfo|"
 msgid "Size"
-msgstr ""
+msgstr "Taille"
 
 msgctxt "ViewerInfo|"
 msgid "Aspect"
@@ -47304,7 +47510,7 @@ msgstr ""
 
 msgctxt "ViewerInfo|"
 msgid "Modified"
-msgstr ""
+msgstr "Modifié"
 
 msgctxt "ViewerInfo|"
 msgid "Camera"
@@ -47405,7 +47611,7 @@ msgstr ""
 
 msgctxt "ViewerInfo|"
 msgid "Location"
-msgstr ""
+msgstr "Emplacement"
 
 msgctxt "ViewerInfo|"
 msgid "Histogram"
@@ -47413,7 +47619,7 @@ msgstr ""
 
 msgctxt "ViewerInfo|"
 msgid "Reading…"
-msgstr ""
+msgstr "Lecture…"
 
 #, qt-format
 msgctxt "ViewerInfo|"
@@ -47458,11 +47664,11 @@ msgstr ""
 
 msgctxt "ViewerSaveSheet|"
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 msgctxt "ViewerSaveSheet|"
 msgid "Format"
-msgstr ""
+msgstr "Format"
 
 msgctxt "ViewerSaveSheet|"
 msgid "Same"
@@ -47775,7 +47981,7 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Details"
-msgstr ""
+msgstr "Détails"
 
 msgctxt "Weather|"
 msgid "Rain and radar"
@@ -47783,6 +47989,11 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Copied."
+msgstr ""
+
+#, qt-format
+msgctxt "Weather|"
+msgid "Couldn't copy — %1"
 msgstr ""
 
 #, qt-format
@@ -47863,7 +48074,7 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 msgctxt "Weather|"
 msgid "Show °C"
@@ -47896,7 +48107,7 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Places"
-msgstr ""
+msgstr "Emplacements"
 
 msgctxt "Weather|"
 msgid "No saved places yet."
@@ -48073,7 +48284,7 @@ msgstr ""
 #, qt-format
 msgctxt "Weather|"
 msgid "%1 h %2 min"
-msgstr ""
+msgstr "%1 h %2 min"
 
 msgctxt "Weather|"
 msgid "Rain, next hours"
@@ -48435,7 +48646,7 @@ msgstr "Copier"
 
 msgctxt "WidgetColumn|"
 msgid "Refresh"
-msgstr ""
+msgstr "Actualiser"
 
 #, qt-format
 msgctxt "WidgetColumn|"
@@ -48710,7 +48921,7 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 msgctxt "WidgetColumn|"
 msgid "Type, Enter.  @fri a day,  ! pins,  # heading,  - note"
@@ -48859,7 +49070,7 @@ msgstr ""
 #, qt-format
 msgctxt "WidgetColumn|"
 msgid "%1 of %2"
-msgstr ""
+msgstr "%1 sur %2"
 
 msgctxt "WidgetColumn|"
 msgid "That is the last track in the queue."

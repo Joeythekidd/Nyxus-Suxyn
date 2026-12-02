@@ -69,6 +69,10 @@ msgctxt "AppWindow|"
 msgid "Close"
 msgstr ""
 
+msgctxt "AppWindow|"
+msgid "Help"
+msgstr ""
+
 msgctxt "ArcadeRack|"
 msgid "PRESS ENTER TO PLAY"
 msgstr ""
@@ -385,6 +389,11 @@ msgctxt "Archive|"
 msgid "Copied %1 items. Paste them in Files or on the desktop."
 msgstr ""
 
+#, qt-format
+msgctxt "Archive|"
+msgid "Couldn't copy — %1"
+msgstr ""
+
 msgctxt "Archive|"
 msgid "Copied the name"
 msgstr ""
@@ -679,6 +688,11 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Copied the path"
+msgstr ""
+
+#, qt-format
+msgctxt "Archive|"
+msgid "Couldn't copy the path — %1"
 msgstr ""
 
 msgctxt "Archive|"
@@ -1464,6 +1478,11 @@ msgctxt "Brain|"
 msgid "Copied."
 msgstr ""
 
+#, qt-format
+msgctxt "Brain|"
+msgid "Couldn't copy — %1"
+msgstr ""
+
 msgctxt "Brain|"
 msgid "New conversation."
 msgstr ""
@@ -1988,6 +2007,11 @@ msgstr ""
 
 msgctxt "Calculator|"
 msgid "Copied"
+msgstr ""
+
+#, qt-format
+msgctxt "Calculator|"
+msgid "Couldn't copy — %1"
 msgstr ""
 
 msgctxt "Calculator|"
@@ -4404,6 +4428,11 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Copied"
+msgstr ""
+
+#, qt-format
+msgctxt "ClockApp|"
+msgid "Couldn't copy — %1"
 msgstr ""
 
 msgctxt "ClockApp|"
@@ -12293,6 +12322,18 @@ msgid "  ·  topic %1 of %2"
 msgstr ""
 
 msgctxt "Help|"
+msgid "Find in page"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Zoom out"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Zoom in"
+msgstr ""
+
+msgctxt "Help|"
 msgid "Saved"
 msgstr ""
 
@@ -12396,63 +12437,7 @@ msgid "Store"
 msgstr ""
 
 msgctxt "Launcher|"
-msgid "Helm"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "House"
-msgstr ""
-
-msgctxt "Launcher|"
 msgid "Cards"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Gen Studio"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Bambu Studio"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Games on TV"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Neon Abyss on TV"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Commands"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Pi Zero"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Board on TV"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "GSL"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "AI Cyber Defense Trainer"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "RedForge"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Forge"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "CIPHER"
 msgstr ""
 
 msgctxt "Launcher|"
@@ -12501,10 +12486,6 @@ msgstr ""
 
 msgctxt "Launcher|"
 msgid "Condition"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Brain"
 msgstr ""
 
 msgctxt "Launcher|"
@@ -15724,6 +15705,11 @@ msgctxt "Notes|"
 msgid "Picture copied"
 msgstr ""
 
+#, qt-format
+msgctxt "Notes|"
+msgid "Couldn't copy the picture — %1"
+msgstr ""
+
 msgctxt "Notes|"
 msgid "Remove from the note"
 msgstr ""
@@ -17794,6 +17780,15 @@ msgid "On"
 msgstr ""
 
 msgctxt "PullDown|"
+msgid "Airplane mode did not change"
+msgstr ""
+
+#, qt-format
+msgctxt "PullDown|"
+msgid "Couldn't switch the radios — %1"
+msgstr ""
+
+msgctxt "PullDown|"
 msgid "Do Not Disturb"
 msgstr ""
 
@@ -18842,6 +18837,14 @@ msgid "Fit page"
 msgstr ""
 
 msgctxt "ReaderLook|"
+msgid "Zoom out"
+msgstr ""
+
+msgctxt "ReaderLook|"
+msgid "Zoom in"
+msgstr ""
+
+msgctxt "ReaderLook|"
 msgid "Rotate"
 msgstr ""
 
@@ -19168,6 +19171,122 @@ msgstr ""
 #, qt-format
 msgctxt "Screenshot|"
 msgid "%1 capture"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Close"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Add"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Remove"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Refresh"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Delete"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Save"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "List"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "More"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Search"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Previous"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Next"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Up one level"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Home"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Bookmark"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Copy"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Edit"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Preview"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Play"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Undo"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Share"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Print"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Open folder"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Filter"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Swap"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Done"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Settings"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Details"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "Zoom"
+msgstr ""
+
+msgctxt "SetButton|"
+msgid "History"
 msgstr ""
 
 msgctxt "SetChoice|"
@@ -41258,6 +41377,15 @@ msgid "Open"
 msgstr ""
 
 msgctxt "SidePanel|"
+msgid "Airplane mode did not change"
+msgstr ""
+
+#, qt-format
+msgctxt "SidePanel|"
+msgid "Couldn't switch the radios — %1"
+msgstr ""
+
+msgctxt "SidePanel|"
 msgid "Duplicate"
 msgstr ""
 
@@ -41345,6 +41473,15 @@ msgstr ""
 
 msgctxt "SidePanel|"
 msgid "Power"
+msgstr ""
+
+msgctxt "SidePanel|"
+msgid "Power profile did not change"
+msgstr ""
+
+#, qt-format
+msgctxt "SidePanel|"
+msgid "Couldn't set the profile — %1"
 msgstr ""
 
 msgctxt "StartCard|"
@@ -41747,12 +41884,24 @@ msgctxt "Store|"
 msgid "The catalog could not be read."
 msgstr ""
 
+#, qt-format
+msgctxt "Store|"
+msgid ""
+"Couldn't read which apps are installed — %1. Install buttons may be wrong "
+"until this works."
+msgstr ""
+
 msgctxt "Store|"
 msgid "Checking for updates…"
 msgstr ""
 
 msgctxt "Store|"
-msgid "Could not check for updates."
+msgid "the update helper did not answer"
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Couldn't check for updates — %1."
 msgstr ""
 
 msgctxt "Store|"
@@ -42307,6 +42456,11 @@ msgstr ""
 #, qt-format
 msgctxt "Store|"
 msgid "Copied “%1”."
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Couldn't copy — %1"
 msgstr ""
 
 msgctxt "Store|"
@@ -43706,8 +43860,22 @@ msgctxt "StoreUpdates|"
 msgid "Checking every source for updates…"
 msgstr ""
 
+#, qt-format
+msgctxt "StoreUpdates|"
+msgid "Couldn't check for updates — %1"
+msgstr ""
+
 msgctxt "StoreUpdates|"
 msgid "Everything is up to date"
+msgstr ""
+
+#, qt-format
+msgctxt "StoreUpdates|"
+msgid "Press Check again to retry. Last good check: %1"
+msgstr ""
+
+msgctxt "StoreUpdates|"
+msgid "never"
 msgstr ""
 
 #, qt-format
@@ -43871,6 +44039,11 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Copied"
+msgstr ""
+
+#, qt-format
+msgctxt "Sysmon|"
+msgid "Couldn't copy — %1"
 msgstr ""
 
 #, qt-format
@@ -46750,6 +46923,11 @@ msgctxt "Viewer|"
 msgid "Paths copied"
 msgstr ""
 
+#, qt-format
+msgctxt "Viewer|"
+msgid "Couldn't copy — %1"
+msgstr ""
+
 msgctxt "Viewer|"
 msgid "Untick (Esc)"
 msgstr ""
@@ -47647,6 +47825,11 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Copied."
+msgstr ""
+
+#, qt-format
+msgctxt "Weather|"
+msgid "Couldn't copy — %1"
 msgstr ""
 
 #, qt-format

@@ -533,3 +533,363 @@ video	vidéo
 Photo	Photo
 %n event(s)	%n événement ¦ %n événements
 %n reminder(s)	%n rappel ¦ %n rappels
+Save a file	Enregistrer un fichier
+Choose a folder	Choisir un dossier
+Open files	Ouvrir des fichiers
+Open a file	Ouvrir un fichier
+Replace	Remplacer
+Save	Enregistrer
+Choose this folder	Choisir ce dossier
+Open a folder to save into — this view is not one.	Ouvrez un dossier où enregistrer — cette vue n'en est pas un.
+“%1” is already in %2. Saving replaces it.	« %1 » existe déjà dans %2. L'enregistrement le remplacera.
+Saves “%1” into %2	Enregistre « %1 » dans %2
+Type a name. It is saved into %1	Saisissez un nom. Il sera enregistré dans %1
+Open the folder you want, then choose it. Now: %1	Ouvrez le dossier voulu, puis choisissez-le. Actuellement : %1
+Open a folder — this view is not one.	Ouvrez un dossier — cette vue n'en est pas un.
+%1 files selected	%1 fichiers sélectionnés
+Click files to select them (click again to drop one). Double-click opens one straight away.	Cliquez sur des fichiers pour les sélectionner (cliquez à nouveau pour en retirer un). Un double-clic en ouvre un immédiatement.
+Click a file to select it, or double-click to open it straight away.	Cliquez sur un fichier pour le sélectionner, ou double-cliquez pour l'ouvrir immédiatement.
+Folder link	Lien vers un dossier
+image	image
+audio	audio
+archive	archive
+source	code source
+text	texte
+document	document
+PDF document	Document PDF
+file	fichier
+%1 s	%1 s
+%1 min	%1 min
+%1 h %2 min	%1 h %2 min
+Done	Terminé
+That did not work	Cela n'a pas fonctionné
+No closed tab to reopen	Aucun onglet fermé à rouvrir
+Restore it first to open it	Restaurez-le d'abord pour l'ouvrir
+Type a name for the file	Saisissez un nom pour le fichier
+Open a folder to save into first	Ouvrez d'abord un dossier où enregistrer
+That is not a place to save into	On ne peut pas enregistrer à cet endroit
+The folder “%1” does not exist	Le dossier « %1 » n'existe pas
+All files	Tous les fichiers
+That did not work. Please try again.	Cela n'a pas fonctionné. Veuillez réessayer.
+Undid: %1	Annulé : %1
+Could not undo	Impossible d'annuler
+Redid: %1	Rétabli : %1
+Could not redo	Impossible de rétablir
+Moved to Trash	Déplacé dans la corbeille
+Moved %1 items to Trash	%1 éléments déplacés dans la corbeille
+Select something in the Trash to restore	Sélectionnez un élément de la corbeille à restaurer
+Restored 1 item	1 élément restauré
+Restored %1 items	%1 éléments restaurés
+Empty the Trash?	Vider la corbeille ?
+Trash emptied	Corbeille vidée
+Delete permanently?	Supprimer définitivement ?
+Deleted permanently	Supprimé définitivement
+Deleted %1 items permanently	%1 éléments supprimés définitivement
+Deleted %1. 	%1 supprimé. 
+Could not delete	Impossible de supprimer
+Cut %1 — paste to move	%1 coupé — collez pour déplacer
+%1 items	%1 éléments
+Copied %1	%1 copié
+Open a folder to paste into	Ouvrez un dossier où coller
+Nothing to paste	Rien à coller
+Queued: %1 %2 after the current one	En attente : %1 %2 après l'opération en cours
+move	déplacer
+copy	copier
+“%1” already exists	« %1 » existe déjà
+Nothing was copied	Rien n'a été copié
+Moved 1 item	1 élément déplacé
+Moved %1 items	%1 éléments déplacés
+Copied 1 item	1 élément copié
+Copied %1 items	%1 éléments copiés
+Something could not be copied	Un élément n'a pas pu être copié
+Open a folder first	Ouvrez d'abord un dossier
+New folder	Nouveau dossier
+New empty file	Nouveau fichier vide
+New file.txt	Nouveau fichier.txt
+Rename bookmark	Renommer le favori
+Connect to server	Se connecter à un serveur
+Connected.	Connecté.
+This server asks you to sign in.	Ce serveur demande de vous connecter.
+Could not connect.	Connexion impossible.
+Could not rename it	Impossible de renommer
+A name cannot contain “/”	Un nom ne peut pas contenir « / »
+Renamed to “%1”	Renommé en « %1 »
+Folder “%1” made	Dossier « %1 » créé
+File “%1” made	Fichier « %1 » créé
+Rename %1 items	Renommer %1 éléments
+Nothing was renamed	Rien n'a été renommé
+Properties of %1 items	Propriétés de %1 éléments
+Open with	Ouvrir avec
+Could not open	Impossible d'ouvrir
+Compress “%1”	Compresser « %1 »
+Compress %1 items	Compresser %1 éléments
+Compressing…	Compression…
+Extracting…	Extraction…
+Some files are already here	Certains fichiers sont déjà ici
+Opening in Archive…	Ouverture dans Archives…
+Made “%1”	« %1 » créé
+Setting wallpaper…	Application du fond d'écran…
+Could not add it to the sidebar	Impossible de l'ajouter à la barre latérale
+Could not remove it	Impossible de le retirer
+That place cannot be opened from here	Cet emplacement ne peut pas être ouvert d'ici
+Mounting “%1”…	Montage de « %1 »…
+It could not be mounted.	Le montage a échoué.
+Mounted.	Monté.
+Unmounted.	Démonté.
+It could not be unmounted.	Le démontage a échoué.
+Files cannot print this kind of file yet. Open it in an app that can.	Fichiers ne peut pas encore imprimer ce type de fichier. Ouvrez-le dans une application qui le peut.
+Restore %1 items	Restaurer %1 éléments
+Restore	Restaurer
+Delete %1 items permanently…	Supprimer définitivement %1 éléments…
+Delete permanently…	Supprimer définitivement…
+Empty Trash…	Vider la corbeille…
+Open %1 items	Ouvrir %1 éléments
+Open in new tab	Ouvrir dans un nouvel onglet
+Open in other pane	Ouvrir dans l'autre panneau
+Open in split view	Ouvrir en vue partagée
+Print…	Imprimer…
+Open terminal here	Ouvrir un terminal ici
+Cut	Couper
+Paste into folder	Coller dans le dossier
+Duplicate	Dupliquer
+Copy to other pane	Copier vers l'autre panneau
+Move to other pane	Déplacer vers l'autre panneau
+Rename %1 items…	Renommer %1 éléments…
+Rename…	Renommer…
+Remove from Starred	Retirer des favoris
+Add to Starred	Ajouter aux favoris
+Add to sidebar	Ajouter à la barre latérale
+Make links	Créer des liens
+Make link	Créer un lien
+Compress…	Compresser…
+Open in Archive	Ouvrir dans Archives
+Copy paths	Copier les chemins
+Show in folder	Afficher dans le dossier
+Move %1 items to Trash	Déplacer %1 éléments dans la corbeille
+Move to Trash	Déplacer dans la corbeille
+Empty file	Fichier vide
+Open Templates folder	Ouvrir le dossier Modèles
+Templates: put files in ~/Templates	Modèles : placez des fichiers dans ~/Templates
+List	Liste
+Grid	Grille
+Columns	Colonnes
+Normal size	Taille normale
+Name	Nom
+Modified	Modifié
+Size	Taille
+Type	Type
+Descending	Décroissant
+Folders first	Dossiers d'abord
+Restore all	Tout restaurer
+New	Nouveau
+Paste	Coller
+Select all	Tout sélectionner
+Invert selection	Inverser la sélection
+View	Affichage
+Sort by	Trier par
+Show hidden files	Afficher les fichiers cachés
+Preview pane	Volet d'aperçu
+Split view	Vue partagée
+Undo: %1	Annuler : %1
+Redo: %1	Rétablir : %1
+Redo	Rétablir
+Add this folder to sidebar	Ajouter ce dossier à la barre latérale
+Search in this folder	Rechercher dans ce dossier
+Refresh	Actualiser
+Mount	Monter
+Rename bookmark…	Renommer le favori…
+Remove from sidebar	Retirer de la barre latérale
+Disconnect	Déconnecter
+Eject	Éjecter
+Unmount	Démonter
+New tab	Nouvel onglet
+Duplicate tab	Dupliquer l'onglet
+Reopen closed tab	Rouvrir l'onglet fermé
+Close other tabs	Fermer les autres onglets
+Close tab	Fermer l'onglet
+Connect to server…	Se connecter à un serveur…
+Select one PDF, picture or text file to print.	Sélectionnez un PDF, une image ou un fichier texte à imprimer.
+The copy stopped unexpectedly. Check the folder for unfinished files.	La copie s'est arrêtée de façon inattendue. Vérifiez le dossier : des fichiers peuvent être incomplets.
+Could not read the file	Impossible de lire le fichier
+Trash	Corbeille
+Starred	Favoris
+Computer	Ordinateur
+Jump to: %1	Aller à : %1
+Nothing starts with “%1”	Rien ne commence par « %1 »
+First %1 results — narrow the search	%1 premiers résultats — affinez la recherche
+Stopped after a while — %1 results so far	Arrêtée après un moment — %1 résultats pour l'instant
+1 result	1 résultat
+%1 results	%1 résultats
+That place does not exist	Cet emplacement n'existe pas
+· search	· recherche
+Search %1…	Rechercher dans %1…
+This folder	Ce dossier
+Any kind	Tout type
+Pictures	Images
+Documents	Documents
+Music	Musique
+Videos	Vidéos
+Archives	Archives
+Code	Code
+Any time	Toute date
+7 days	7 jours
+30 days	30 jours
+Year	Année
+Search inside files	Rechercher dans les fichiers
+Reading…	Lecture…
+Original location	Emplacement d'origine
+Location	Emplacement
+Kind	Genre
+Deleted	Supprimé
+Last used	Dernière utilisation
+text match	correspondance de texte
+Searching…	Recherche…
+No results	Aucun résultat
+The Trash is empty	La corbeille est vide
+Nothing opened recently	Rien d'ouvert récemment
+Nothing starred yet	Aucun favori pour l'instant
+This folder is empty	Ce dossier est vide
+Press Esc to clear the filter.	Appuyez sur Esc pour effacer le filtre.
+Right-click a file or folder and choose Add to Starred.	Faites un clic droit sur un fichier ou un dossier et choisissez Ajouter aux favoris.
+Drop files here, paste with Ctrl+V, or right-click for New.	Déposez des fichiers ici, collez avec Ctrl+V, ou faites un clic droit pour créer un élément.
+Reading this folder…	Lecture de ce dossier…
+Search: %1	Recherche : %1
+Loading…	Chargement…
+Tab	Onglet
+%1 files, %2 folders	%1 fichiers, %2 dossiers
+Inside · %1 entries	Contenu · %1 entrées
+Locked with a password — open it in Archive to look inside.	Protégé par mot de passe — ouvrez-le dans Archives pour voir son contenu.
+Details	Détails
+folders	dossiers
+Kinds	Genres
+Dimensions	Dimensions
+Length	Durée
+Contains	Contient
+1 item	1 élément
+Opened	Ouvert
+Link to	Lien vers
+missing	introuvable
+Access	Accès
+Owner	Propriétaire
+Disk	Disque
+%1 of %2	%1 sur %2
+Places	Emplacements
+Bookmarks	Favoris
+Devices	Appareils
+mount	monter
+Cols	Col.
+Checking the copy of	Vérification de la copie de
+Moving	Déplacement de
+Copying	Copie de
+of	sur
+verifying before the original is removed	vérification avant la suppression de l'original
+about %1 left	environ %1 restant
+%1 more queued	%1 de plus en attente
+Stopping…	Arrêt…
+Searching… %1 found	Recherche… %1 trouvés
+Type at least two letters, or pick a kind or date	Saisissez au moins deux lettres, ou choisissez un genre ou une date
+1 folder	1 dossier
+%1 folders	%1 dossiers
+1 file	1 fichier
+%1 files	%1 fichiers
+%1 shown	%1 affichés
+%1 selected	%1 sélectionnés
+%1 hidden	%1 cachés
+%1 queued	%1 en attente
+Delete…	Supprimer…
+Empty Trash	Vider la corbeille
+File name	Nom du fichier
+File type	Type de fichier
+Press again to replace	Appuyez à nouveau pour remplacer
+Click the picture to see it full size  ·  arrow keys step to the next file  ·  Enter opens  ·  Space or Esc closes	Cliquez sur l'image pour l'afficher en taille réelle  ·  les flèches passent au fichier suivant  ·  Entrée ouvre  ·  Espace ou Échap ferme
+Close	Fermer
+smb://nas/photos, sftp://pi@raspberrypi/home/pi, ftp://host or davs://host/path. Leave the name and password empty to try the server without signing in; if it asks, the sign-in fields below are used.	smb://nas/photos, sftp://pi@raspberrypi/home/pi, ftp://host ou davs://host/path. Laissez le nom et le mot de passe vides pour essayer le serveur sans vous connecter ; s'il le demande, les champs de connexion ci-dessous sont utilisés.
+User name	Nom d'utilisateur
+optional	facultatif
+Password	Mot de passe
+Domain	Domaine
+WORKGROUP	WORKGROUP
+Remember this password in the keyring	Mémoriser ce mot de passe dans le trousseau
+Format	Format
+Made next to the first item. An existing archive is never replaced — a free name is picked.	Créée à côté du premier élément. Une archive existante n'est jamais remplacée — un nom libre est choisi.
+“%1”	« %1 »
+These %1 items	Ces %1 éléments
+ will be deleted for good, not moved to the Trash. This cannot be undone.	 seront supprimés définitivement, et non déplacés dans la corbeille. Cette action est irréversible.
+The 1 item in the Trash	L'unique élément de la corbeille
+All %1 items in the Trash	Les %1 éléments de la corbeille
+Everything in the Trash	Tout le contenu de la corbeille
+ will be deleted for good. This cannot be undone.	 sera supprimé définitivement. Cette action est irréversible.
+Selection	Sélection
+General	Général
+Measuring…	Calcul en cours…
+Problem	Problème
+Items	Éléments
+Total size	Taille totale
+the target is missing	la cible est introuvable
+Opens with	S'ouvre avec
+Accessed	Dernier accès
+Changed	Changé
+Permissions	Permissions
+Group	Groupe
+Others	Autres
+Read	Lecture
+Write	Écriture
+(not applied yet)	(pas encore appliqué)
+Apply permissions	Appliquer les permissions
+Checksum	Somme de contrôle
+Reading the whole file…	Lecture du fichier complet…
+Looking for apps…	Recherche d'applications…
+No app is registered for %1	Aucune application n'est enregistrée pour %1
+this file	ce fichier
+default	par défaut
+Always use this app for %1	Toujours utiliser cette application pour %1
+this type of file	ce type de fichier
+A folder with this name is already in %1.	Un dossier portant ce nom existe déjà dans %1.
+A file with this name is already in %1.	Un fichier portant ce nom existe déjà dans %1.
+Replace moves the old one to the Trash first, so nothing is lost.	Remplacer place d'abord l'ancien dans la corbeille : rien n'est perdu.
+Already there	Déjà présent
+Moving in	Déplacement vers
+Copying in	Copie vers
+newer	plus récent
+Do this for all %1 that already exist	Faire de même pour les %1 qui existent déjà
+%1 of the files in “%2” already exist here (%3). Keep both renames the new ones; Skip leaves the existing ones and adds the rest. Nothing is overwritten.	%1 des fichiers de « %2 » existent déjà ici (%3). Garder les deux renomme les nouveaux ; Ignorer laisse les existants et ajoute le reste. Rien n'est écrasé.
+Find & replace	Rechercher et remplacer
+Numbered	Numéroté
+Change case	Changer la casse
+Find	Rechercher
+Replace with	Remplacer par
+Keep extension	Conserver l'extension
+lowercase	minuscules
+UPPERCASE	MAJUSCULES
+Title Case	Casse Titre
+%1 new names clash or are empty — fix them first. Nothing is renamed until every name is free.	%1 nouveaux noms sont en conflit ou vides — corrigez-les d'abord. Rien n'est renommé tant que tous les noms ne sont pas libres.
+Open folder in new tab	Ouvrir le dossier dans un nouvel onglet
+Quick look	Aperçu rapide
+Rename (many: batch)	Renommer (plusieurs : par lot)
+Trash / delete for good	Corbeille / supprimer définitivement
+Copy / cut / paste	Copier / couper / coller
+Undo / redo	Annuler / rétablir
+New / close tab	Nouvel onglet / fermer
+Next tab	Onglet suivant
+Split view / other pane	Vue partagée / autre panneau
+List / grid / columns	Liste / grille / colonnes
+Type a path (Tab completes)	Saisir un chemin (Tab complète)
+Select all / invert	Tout sélectionner / inverser
+Hidden files	Fichiers cachés
+Context menu	Menu contextuel
+Back / forward / up	Précédent / suivant / dossier parent
+Bookmark folder	Ajouter le dossier aux favoris
+Other application…	Autre application…
+Skip	Ignorer
+Keep both	Garder les deux
+Skip existing	Ignorer les existants
+Connect	Se connecter
+Create	Créer
+Connecting…	Connexion…
+Compress	Compresser
+Rename %1	Renommer %1
+Delete permanently	Supprimer définitivement
+Click again to delete %1	Cliquez à nouveau pour supprimer %1
+it	cet élément
+all	tout
+Click again to empty	Cliquez à nouveau pour vider

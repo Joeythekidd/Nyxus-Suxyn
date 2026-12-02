@@ -536,3 +536,363 @@ video	vídeo
 Photo	Foto
 %n event(s)	%n evento ¦ %n eventos
 %n reminder(s)	%n recordatorio ¦ %n recordatorios
+Save a file	Guardar un archivo
+Choose a folder	Elegir una carpeta
+Open files	Abrir archivos
+Open a file	Abrir un archivo
+Replace	Reemplazar
+Save	Guardar
+Choose this folder	Elegir esta carpeta
+Open a folder to save into — this view is not one.	Abre una carpeta donde guardar: esta vista no lo es.
+“%1” is already in %2. Saving replaces it.	«%1» ya está en %2. Al guardar se reemplazará.
+Saves “%1” into %2	Guarda «%1» en %2
+Type a name. It is saved into %1	Escribe un nombre. Se guarda en %1
+Open the folder you want, then choose it. Now: %1	Abre la carpeta que quieras y elígela. Ahora: %1
+Open a folder — this view is not one.	Abre una carpeta: esta vista no lo es.
+%1 files selected	%1 archivos seleccionados
+Click files to select them (click again to drop one). Double-click opens one straight away.	Haz clic en los archivos para seleccionarlos (otro clic para quitar uno). Con doble clic se abre directamente.
+Click a file to select it, or double-click to open it straight away.	Haz clic en un archivo para seleccionarlo, o doble clic para abrirlo directamente.
+Folder link	Enlace a carpeta
+image	imagen
+audio	audio
+archive	archivo comprimido
+source	código fuente
+text	texto
+document	documento
+PDF document	Documento PDF
+file	archivo
+%1 s	%1 s
+%1 min	%1 min
+%1 h %2 min	%1 h %2 min
+Done	Hecho
+That did not work	No ha funcionado
+No closed tab to reopen	No hay ninguna pestaña cerrada que reabrir
+Restore it first to open it	Restáuralo primero para abrirlo
+Type a name for the file	Escribe un nombre para el archivo
+Open a folder to save into first	Abre antes una carpeta donde guardar
+That is not a place to save into	Ahí no se puede guardar
+The folder “%1” does not exist	La carpeta «%1» no existe
+All files	Todos los archivos
+That did not work. Please try again.	No ha funcionado. Inténtalo de nuevo.
+Undid: %1	Deshecho: %1
+Could not undo	No se pudo deshacer
+Redid: %1	Rehecho: %1
+Could not redo	No se pudo rehacer
+Moved to Trash	Movido a la papelera
+Moved %1 items to Trash	%1 elementos movidos a la papelera
+Select something in the Trash to restore	Selecciona algo de la papelera para restaurarlo
+Restored 1 item	1 elemento restaurado
+Restored %1 items	%1 elementos restaurados
+Empty the Trash?	¿Vaciar la papelera?
+Trash emptied	Papelera vaciada
+Delete permanently?	¿Eliminar definitivamente?
+Deleted permanently	Eliminado definitivamente
+Deleted %1 items permanently	%1 elementos eliminados definitivamente
+Deleted %1. 	Eliminado %1. 
+Could not delete	No se pudo eliminar
+Cut %1 — paste to move	%1 cortado: pega para mover
+%1 items	%1 elementos
+Copied %1	%1 copiado
+Open a folder to paste into	Abre una carpeta donde pegar
+Nothing to paste	Nada que pegar
+Queued: %1 %2 after the current one	En cola: %1 %2 tras la actual
+move	mover
+copy	copiar
+“%1” already exists	«%1» ya existe
+Nothing was copied	No se copió nada
+Moved 1 item	1 elemento movido
+Moved %1 items	%1 elementos movidos
+Copied 1 item	1 elemento copiado
+Copied %1 items	%1 elementos copiados
+Something could not be copied	No se pudo copiar algo
+Open a folder first	Abre una carpeta primero
+New folder	Carpeta nueva
+New empty file	Archivo vacío nuevo
+New file.txt	Archivo nuevo.txt
+Rename bookmark	Renombrar marcador
+Connect to server	Conectar con un servidor
+Connected.	Conectado.
+This server asks you to sign in.	Este servidor te pide iniciar sesión.
+Could not connect.	No se pudo conectar.
+Could not rename it	No se pudo renombrar
+A name cannot contain “/”	Un nombre no puede contener «/»
+Renamed to “%1”	Renombrado a «%1»
+Folder “%1” made	Carpeta «%1» creada
+File “%1” made	Archivo «%1» creado
+Rename %1 items	Renombrar %1 elementos
+Nothing was renamed	No se renombró nada
+Properties of %1 items	Propiedades de %1 elementos
+Open with	Abrir con
+Could not open	No se pudo abrir
+Compress “%1”	Comprimir «%1»
+Compress %1 items	Comprimir %1 elementos
+Compressing…	Comprimiendo…
+Extracting…	Extrayendo…
+Some files are already here	Algunos archivos ya están aquí
+Opening in Archive…	Abriendo en Archivador…
+Made “%1”	«%1» creado
+Setting wallpaper…	Aplicando fondo de pantalla…
+Could not add it to the sidebar	No se pudo añadir a la barra lateral
+Could not remove it	No se pudo quitar
+That place cannot be opened from here	Ese lugar no se puede abrir desde aquí
+Mounting “%1”…	Montando «%1»…
+It could not be mounted.	No se pudo montar.
+Mounted.	Montado.
+Unmounted.	Desmontado.
+It could not be unmounted.	No se pudo desmontar.
+Files cannot print this kind of file yet. Open it in an app that can.	Archivos aún no puede imprimir este tipo de archivo. Ábrelo en una aplicación que pueda.
+Restore %1 items	Restaurar %1 elementos
+Restore	Restaurar
+Delete %1 items permanently…	Eliminar %1 elementos definitivamente…
+Delete permanently…	Eliminar definitivamente…
+Empty Trash…	Vaciar la papelera…
+Open %1 items	Abrir %1 elementos
+Open in new tab	Abrir en pestaña nueva
+Open in other pane	Abrir en el otro panel
+Open in split view	Abrir en vista dividida
+Print…	Imprimir…
+Open terminal here	Abrir terminal aquí
+Cut	Cortar
+Paste into folder	Pegar en la carpeta
+Duplicate	Duplicar
+Copy to other pane	Copiar al otro panel
+Move to other pane	Mover al otro panel
+Rename %1 items…	Renombrar %1 elementos…
+Rename…	Renombrar…
+Remove from Starred	Quitar de Destacados
+Add to Starred	Añadir a Destacados
+Add to sidebar	Añadir a la barra lateral
+Make links	Crear enlaces
+Make link	Crear enlace
+Compress…	Comprimir…
+Open in Archive	Abrir en Archivador
+Copy paths	Copiar rutas
+Show in folder	Mostrar en la carpeta
+Move %1 items to Trash	Mover %1 elementos a la papelera
+Move to Trash	Mover a la papelera
+Empty file	Archivo vacío
+Open Templates folder	Abrir la carpeta Plantillas
+Templates: put files in ~/Templates	Plantillas: pon archivos en ~/Templates
+List	Lista
+Grid	Cuadrícula
+Columns	Columnas
+Normal size	Tamaño normal
+Name	Nombre
+Modified	Modificado
+Size	Tamaño
+Type	Tipo
+Descending	Descendente
+Folders first	Carpetas primero
+Restore all	Restaurar todo
+New	Nuevo
+Paste	Pegar
+Select all	Seleccionar todo
+Invert selection	Invertir selección
+View	Vista
+Sort by	Ordenar por
+Show hidden files	Mostrar archivos ocultos
+Preview pane	Panel de vista previa
+Split view	Vista dividida
+Undo: %1	Deshacer: %1
+Redo: %1	Rehacer: %1
+Redo	Rehacer
+Add this folder to sidebar	Añadir esta carpeta a la barra lateral
+Search in this folder	Buscar en esta carpeta
+Refresh	Actualizar
+Mount	Montar
+Rename bookmark…	Renombrar marcador…
+Remove from sidebar	Quitar de la barra lateral
+Disconnect	Desconectar
+Eject	Expulsar
+Unmount	Desmontar
+New tab	Pestaña nueva
+Duplicate tab	Duplicar pestaña
+Reopen closed tab	Reabrir pestaña cerrada
+Close other tabs	Cerrar las demás pestañas
+Close tab	Cerrar pestaña
+Connect to server…	Conectar con un servidor…
+Select one PDF, picture or text file to print.	Selecciona un PDF, imagen o archivo de texto para imprimir.
+The copy stopped unexpectedly. Check the folder for unfinished files.	La copia se detuvo inesperadamente. Revisa la carpeta por si quedan archivos sin terminar.
+Could not read the file	No se pudo leer el archivo
+Trash	Papelera
+Starred	Destacados
+Computer	Equipo
+Jump to: %1	Ir a: %1
+Nothing starts with “%1”	Nada empieza por «%1»
+First %1 results — narrow the search	Primeros %1 resultados: acota la búsqueda
+Stopped after a while — %1 results so far	Detenida tras un rato: %1 resultados por ahora
+1 result	1 resultado
+%1 results	%1 resultados
+That place does not exist	Ese lugar no existe
+· search	· búsqueda
+Search %1…	Buscar en %1…
+This folder	Esta carpeta
+Any kind	Cualquier tipo
+Pictures	Imágenes
+Documents	Documentos
+Music	Música
+Videos	Vídeos
+Archives	Archivos comprimidos
+Code	Código
+Any time	Cualquier fecha
+7 days	7 días
+30 days	30 días
+Year	Año
+Search inside files	Buscar dentro de los archivos
+Reading…	Leyendo…
+Original location	Ubicación original
+Location	Ubicación
+Kind	Tipo
+Deleted	Eliminado
+Last used	Último uso
+text match	coincidencia de texto
+Searching…	Buscando…
+No results	Sin resultados
+The Trash is empty	La papelera está vacía
+Nothing opened recently	Nada abierto recientemente
+Nothing starred yet	Aún no hay destacados
+This folder is empty	Esta carpeta está vacía
+Press Esc to clear the filter.	Pulsa Esc para borrar el filtro.
+Right-click a file or folder and choose Add to Starred.	Haz clic derecho en un archivo o carpeta y elige Añadir a Destacados.
+Drop files here, paste with Ctrl+V, or right-click for New.	Suelta archivos aquí, pega con Ctrl+V o haz clic derecho para crear algo nuevo.
+Reading this folder…	Leyendo esta carpeta…
+Search: %1	Búsqueda: %1
+Loading…	Cargando…
+Tab	Pestaña
+%1 files, %2 folders	%1 archivos, %2 carpetas
+Inside · %1 entries	Contenido · %1 entradas
+Locked with a password — open it in Archive to look inside.	Protegido con contraseña: ábrelo en Archivador para ver su contenido.
+Details	Detalles
+folders	carpetas
+Kinds	Tipos
+Dimensions	Dimensiones
+Length	Duración
+Contains	Contiene
+1 item	1 elemento
+Opened	Abierto
+Link to	Enlace a
+missing	no encontrado
+Access	Acceso
+Owner	Propietario
+Disk	Disco
+%1 of %2	%1 de %2
+Places	Lugares
+Bookmarks	Marcadores
+Devices	Dispositivos
+mount	montar
+Cols	Cols.
+Checking the copy of	Comprobando la copia de
+Moving	Moviendo
+Copying	Copiando
+of	de
+verifying before the original is removed	verificando antes de quitar el original
+about %1 left	quedan unos %1
+%1 more queued	%1 más en cola
+Stopping…	Deteniendo…
+Searching… %1 found	Buscando… %1 encontrados
+Type at least two letters, or pick a kind or date	Escribe al menos dos letras, o elige un tipo o una fecha
+1 folder	1 carpeta
+%1 folders	%1 carpetas
+1 file	1 archivo
+%1 files	%1 archivos
+%1 shown	%1 mostrados
+%1 selected	%1 seleccionados
+%1 hidden	%1 ocultos
+%1 queued	%1 en cola
+Delete…	Eliminar…
+Empty Trash	Vaciar la papelera
+File name	Nombre de archivo
+File type	Tipo de archivo
+Press again to replace	Pulsa de nuevo para reemplazar
+Click the picture to see it full size  ·  arrow keys step to the next file  ·  Enter opens  ·  Space or Esc closes	Haz clic en la imagen para verla a tamaño completo  ·  las flechas pasan al siguiente archivo  ·  Enter abre  ·  Espacio o Esc cierra
+Close	Cerrar
+smb://nas/photos, sftp://pi@raspberrypi/home/pi, ftp://host or davs://host/path. Leave the name and password empty to try the server without signing in; if it asks, the sign-in fields below are used.	smb://nas/photos, sftp://pi@raspberrypi/home/pi, ftp://host o davs://host/path. Deja el nombre y la contraseña vacíos para probar el servidor sin iniciar sesión; si lo pide, se usan los campos de acceso de abajo.
+User name	Nombre de usuario
+optional	opcional
+Password	Contraseña
+Domain	Dominio
+WORKGROUP	WORKGROUP
+Remember this password in the keyring	Recordar esta contraseña en el llavero
+Format	Formato
+Made next to the first item. An existing archive is never replaced — a free name is picked.	Se crea junto al primer elemento. Nunca se reemplaza un archivo existente: se elige un nombre libre.
+“%1”	«%1»
+These %1 items	Estos %1 elementos
+ will be deleted for good, not moved to the Trash. This cannot be undone.	 se eliminarán definitivamente, no se moverán a la papelera. No se puede deshacer.
+The 1 item in the Trash	El único elemento de la papelera
+All %1 items in the Trash	Los %1 elementos de la papelera
+Everything in the Trash	Todo lo que hay en la papelera
+ will be deleted for good. This cannot be undone.	 se eliminará definitivamente. No se puede deshacer.
+Selection	Selección
+General	General
+Measuring…	Calculando…
+Problem	Problema
+Items	Elementos
+Total size	Tamaño total
+the target is missing	falta el destino
+Opens with	Se abre con
+Accessed	Último acceso
+Changed	Cambiado
+Permissions	Permisos
+Group	Grupo
+Others	Otros
+Read	Lectura
+Write	Escritura
+(not applied yet)	(aún sin aplicar)
+Apply permissions	Aplicar permisos
+Checksum	Suma de verificación
+Reading the whole file…	Leyendo el archivo completo…
+Looking for apps…	Buscando aplicaciones…
+No app is registered for %1	No hay ninguna aplicación registrada para %1
+this file	este archivo
+default	predeterminada
+Always use this app for %1	Usar siempre esta aplicación para %1
+this type of file	este tipo de archivo
+A folder with this name is already in %1.	Ya hay una carpeta con este nombre en %1.
+A file with this name is already in %1.	Ya hay un archivo con este nombre en %1.
+Replace moves the old one to the Trash first, so nothing is lost.	Reemplazar envía primero el antiguo a la papelera, así que no se pierde nada.
+Already there	Ya existe
+Moving in	Moviendo a
+Copying in	Copiando a
+newer	más reciente
+Do this for all %1 that already exist	Hacer esto con los %1 que ya existen
+%1 of the files in “%2” already exist here (%3). Keep both renames the new ones; Skip leaves the existing ones and adds the rest. Nothing is overwritten.	%1 de los archivos de «%2» ya existen aquí (%3). Conservar ambos renombra los nuevos; Omitir deja los existentes y añade el resto. No se sobrescribe nada.
+Find & replace	Buscar y reemplazar
+Numbered	Numerado
+Change case	Cambiar mayúsculas/minúsculas
+Find	Buscar
+Replace with	Reemplazar con
+Keep extension	Conservar extensión
+lowercase	minúsculas
+UPPERCASE	MAYÚSCULAS
+Title Case	Tipo Título
+%1 new names clash or are empty — fix them first. Nothing is renamed until every name is free.	%1 nombres nuevos chocan o están vacíos: corrígelos primero. No se renombra nada hasta que todos los nombres estén libres.
+Open folder in new tab	Abrir carpeta en pestaña nueva
+Quick look	Vista rápida
+Rename (many: batch)	Renombrar (varios: por lotes)
+Trash / delete for good	Papelera / eliminar definitivamente
+Copy / cut / paste	Copiar / cortar / pegar
+Undo / redo	Deshacer / rehacer
+New / close tab	Pestaña nueva / cerrar
+Next tab	Pestaña siguiente
+Split view / other pane	Vista dividida / otro panel
+List / grid / columns	Lista / cuadrícula / columnas
+Type a path (Tab completes)	Escribe una ruta (Tab completa)
+Select all / invert	Seleccionar todo / invertir
+Hidden files	Archivos ocultos
+Context menu	Menú contextual
+Back / forward / up	Atrás / adelante / subir
+Bookmark folder	Marcar carpeta
+Other application…	Otra aplicación…
+Skip	Omitir
+Keep both	Conservar ambos
+Skip existing	Omitir existentes
+Connect	Conectar
+Create	Crear
+Connecting…	Conectando…
+Compress	Comprimir
+Rename %1	Renombrar %1
+Delete permanently	Eliminar definitivamente
+Click again to delete %1	Haz clic de nuevo para eliminar %1
+it	esto
+all	todo
+Click again to empty	Haz clic de nuevo para vaciar
