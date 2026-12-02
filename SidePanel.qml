@@ -188,7 +188,7 @@ PanelWindow {
         case "keepawake": return qsTr("Keep Awake");
         case "vpn": return "VPN";
         case "hotspot": return qsTr("Hotspot");
-        case "access": return qsTr("Accessibility");
+        case "access": return qsTr("Access");
         case "project": return qsTr("Project");
         }
         return k;
